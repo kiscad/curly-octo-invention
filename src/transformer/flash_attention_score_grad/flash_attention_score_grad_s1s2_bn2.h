@@ -2023,6 +2023,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
 
         DoMulsScale(mm2Tensor, emitInsn);
 
+        if (PSE_CFG == 0 && !isFirst) {
+            wait_flag(PIPE_MTE3, PIPE_V, pipeID); // x4
+        }
+
         if constexpr (ATTEN_MASK_CFG != 0) {
             if (compressMode == PREFIX_COMPRESS_MODE) { // prefix compress
                 if (prefixCompressCanSimplify == false) {
@@ -2061,10 +2065,6 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         }
 
         DoSimpleSoftMax(mm2Tensor, sumTensor, maxTensor, b8Node0, emitInsn);
-
-        if (PSE_CFG == 0 && !isFirst) {
-            wait_flag(PIPE_MTE3, PIPE_V, pipeID); // x4
-        }
 
         if constexpr (DROPOUT_CFG != 0) {
             // for compute dropout mask
@@ -2327,7 +2327,6 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         // STFGrad结果外提
         DoSoftmaxGrad(softmaxGradOutTensor); // [rp.SFTS1Inner, 8] FP32
 
-        // ZYT
         pipe_barrier(PIPE_ALL);
 
         rp.SFTLoopS1 = SFTLoopS1;
