@@ -1,0 +1,88 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+#
+# ascendc_ops is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#
+# http://license.coscl.org.cn/MulanPSL2
+#
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+# ============================================================================
+
+if(CUSTOM_ASCEND_CANN_PACKAGE_PATH)
+    set(ASCEND_CANN_PACKAGE_PATH  ${CUSTOM_ASCEND_CANN_PACKAGE_PATH})
+elseif(DEFINED ENV{ASCEND_HOME_PATH})
+    set(ASCEND_CANN_PACKAGE_PATH  $ENV{ASCEND_HOME_PATH})
+else()
+    set(ASCEND_CANN_PACKAGE_PATH  "/usr/local/Ascend/latest")
+endif()
+
+set(ASCEND_COMPUTE_UNIT           "ascend910b"                    CACHE   STRING   "soc that need to be compiled")
+set(ASCEND_OP_NAME                "ALL"                           CACHE   STRING   "Operators that need to be compiled")
+set(VENDOR_NAME                   "customize"                     CACHE   STRING   "vendor name")
+set(HI_PYTHON                     "python3"                       CACHE   STRING   "python executor")
+
+if (NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE          "Debug"                         CACHE STRING "Build type Release/Debug (default Debug)" FORCE)
+endif ()
+
+if (CMAKE_INSTALL_PREFIX STREQUAL /usr/local)
+    set(CMAKE_INSTALL_PREFIX     "${CMAKE_CURRENT_SOURCE_DIR}/build_out"  CACHE STRING "path for install()" FORCE)
+endif ()
+
+option(PREPARE_BUILD              "Prepare build." OFF)
+if(TESTS_EXAMPLE_OPS_TEST OR TESTS_UT_OPS_TEST)
+    set(ENABLE_OPS_KERNEL         OFF)
+endif()
+
+set(ASCEND_IMPL_OUT_DIR           ${CMAKE_CURRENT_BINARY_DIR}/impl                     CACHE   STRING "ascend impl output directories")
+set(ASCEND_BINARY_OUT_DIR         ${CMAKE_CURRENT_BINARY_DIR}/binary                   CACHE   STRING "ascend binary output directories")
+set(ASCEND_AUTOGEN_DIR            ${CMAKE_CURRENT_BINARY_DIR}/autogen                  CACHE   STRING "Auto generate file directories")
+set(ASCEND_CUSTOM_OPTIONS         ${ASCEND_AUTOGEN_DIR}/custom_compile_options.ini)
+set(ASCEND_CUSTOM_TILING_KEYS     ${ASCEND_AUTOGEN_DIR}/custom_tiling_keys.ini)
+set(OP_BUILD_TOOL                 ${ASCEND_CANN_PACKAGE_PATH}/tools/opbuild/op_build   CACHE   STRING   "op_build tool")
+
+get_filename_component(OPS_DIR    "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
+set(OPS_UTILS_INC_KERNEL          ${OPS_DIR}/src/utils/inc/kernel)
+
+if (BUILD_OPEN_PROJECT)
+    if (TESTS_UT_OPS_TEST)
+        set(CMAKE_SKIP_RPATH FALSE)
+    else ()
+        set(CMAKE_SKIP_RPATH TRUE)
+    endif ()
+    set(ASCEND_PROJECT_DIR       ${ASCEND_CANN_PACKAGE_PATH}/tools/ascend_project)
+    set(ASCEND_CMAKE_DIR         ${ASCEND_PROJECT_DIR}/cmake   CACHE   STRING   "ascend project cmake")
+    set(IMPL_INSTALL_DIR         packages/vendors/${VENDOR_NAME}/op_impl/ai_core/tbe/${VENDOR_NAME}_impl)
+    set(IMPL_DYNAMIC_INSTALL_DIR packages/vendors/${VENDOR_NAME}/op_impl/ai_core/tbe/${VENDOR_NAME}_impl/dynamic)
+    set(ACLNN_INC_INSTALL_DIR    packages/vendors/${VENDOR_NAME}/op_api/include)
+
+    option(ENABLE_CCACHE "Enable ccache capability" ON)
+
+    if(ENABLE_CCACHE)
+        if(CUSTOM_CCACHE)
+            set(CCACHE_PROGRAM ${CUSTOM_CCACHE})
+        else()
+            find_program(CCACHE_PROGRAM ccache)
+        endif()
+
+        if (CCACHE_PROGRAM)
+            set(CMAKE_C_COMPILER_LAUNCHER   ${CCACHE_PROGRAM} CACHE PATH "C cache Compiler")
+            set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM} CACHE PATH "CXX cache Compiler")
+        endif ()
+    endif()
+else()
+    set(ASCEND_CMAKE_DIR         ${TOP_DIR}/asl/ops/cann/ops/built-in/ascendc/samples/cmake   CACHE   STRING   "ascend project cmake")
+    set(IMPL_INSTALL_DIR         lib/ascendc/impl)
+    set(IMPL_DYNAMIC_INSTALL_DIR lib/ascendc/impl/dynamic)
+    set(ACLNN_INC_INSTALL_DIR    lib/include)
+endif ()
+
+set(ASCENDC_CMAKE_UTIL_DIR       ${ASCEND_CMAKE_DIR}/util)
+
+set(CUSTOM_DIR         ${CMAKE_BINARY_DIR}/custom)
+set(TILING_CUSTOM_DIR  ${CUSTOM_DIR}/op_impl/ai_core/tbe/op_tiling)
+set(TILING_CUSTOM_FILE ${TILING_CUSTOM_DIR}/liboptiling.so)

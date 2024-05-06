@@ -1,0 +1,104 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+#
+# ascendc_ops is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#
+# http://license.coscl.org.cn/MulanPSL2
+#
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+# ============================================================================
+
+########################################################################################################################
+# 调用编译方法, 生成对应编译目标
+########################################################################################################################
+
+# 正向
+file(GLOB _FAS_TilingSourcesExt_cc
+        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling*.cc"
+)
+file(GLOB _FAS_TilingSourcesExt_cpp
+        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling*.cpp"
+)
+set(_FAS_TilingSourcesExt
+        ${_FAS_TilingSourcesExt_cc}
+        ${_FAS_TilingSourcesExt_cpp}
+)
+set(_FAS_TilingPrivateIncludesExt
+        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost
+)
+set(_FAS_KernelTilingDataDefH
+        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling.h
+)
+aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score _FAS_KernelSourcesExt)
+
+# 反向
+file(GLOB _FASG_TilingSourcesExt_cc
+        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*.cc"
+)
+file(GLOB _FASG_TilingSourcesExt_cpp
+        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*.cpp"
+)
+set(_FASG_TilingSourcesExt
+        ${_FASG_TilingSourcesExt_cc}
+        ${_FASG_TilingSourcesExt_cpp}
+)
+set(_FASG_TilingPrivateIncludesExt
+)
+file(GLOB _FASG_KernelTilingDataDefH_def
+        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*_def.h"
+)
+set(_FASG_KernelTilingDataDefH
+        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling_common.h
+        ${_FASG_KernelTilingDataDefH_def}
+        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling.h
+)
+aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad _FASG_KernelSourcesExt)
+
+# 自动反向
+set(_FA_TilingSourcesExt
+        ${_FAS_TilingSourcesExt}
+        ${_FASG_TilingSourcesExt}
+)
+set(_FA_TilingPrivateIncludesExt
+        ${_FAS_TilingPrivateIncludesExt}
+        ${_FASG_TilingPrivateIncludesExt}
+)
+set(_FA_KernelSourcesExt
+        ${_FAS_KernelSourcesExt}
+        ${_FASG_KernelSourcesExt}
+)
+set(_FA_KernelTilingDataDefH
+        ${CMAKE_SOURCE_DIR}/src/utils/inc/tiling/data_copy_transpose_tiling_def.h
+        ${_FAS_KernelTilingDataDefH}
+        ${_FASG_KernelTilingDataDefH}
+)
+set(_FA_KernelPrivateCompileDefinitionsExt
+        KernelSoSuffix fp16 ORIG_DTYPE_QUERY=DT_FLOAT16 DTYPE_DQ=half
+        KernelSoSuffix bf16 ORIG_DTYPE_QUERY=DT_BF16    DTYPE_DQ=bfloat16_t
+)
+set(_FA_TargetPrivateIncludeExt
+        ${ASCEND_CANN_PACKAGE_PATH}/runtime/include
+)
+set(_FA_TargetPrivateLinkLibrariesExt
+        ops_utils_tiling_headers            # 用于 FAG 制定模板优先级相关实现
+)
+
+OpsTest_Level2_AddOp(
+        BRIEF                                   Fa
+        SNAKE                                   flash_attention
+        TILING_SOURCES_EXT                      ${_FA_TilingSourcesExt}
+        TILING_PRIVATE_INCLUDES_EXT             ${_FA_TilingPrivateIncludesExt}
+        KERNEL_SOURCES_EXT                      ${_FA_KernelSourcesExt}
+        KERNEL_TILING_DATA_DEF_H                ${_FA_KernelTilingDataDefH}
+        KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT  ${_FA_KernelPrivateCompileDefinitionsExt}
+        TARGET_PRIVATE_INCLUDES_EXT             ${_FA_TargetPrivateIncludeExt}
+        TARGET_PRIVATE_LINK_LIBRARIES_EXT       ${_FA_TargetPrivateLinkLibrariesExt}
+)
+
+if (ASCENDC_OP_UT_FA_TRAINING_SAMPLE)
+    add_subdirectory(sample)
+endif ()

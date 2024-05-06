@@ -1,0 +1,139 @@
+/**
+ * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ *
+ * ascendc_ops is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *
+ * http://license.coscl.org.cn/MulanPSL2
+ *
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
+/*!
+ * \file ts.h
+ * \brief UTest 基类定义, 用于辅助算子实现对应 TestSuite.
+ */
+
+#pragma once
+
+#include <gtest/gtest.h>
+#include "tests/utils/case.h"
+#include "tests/utils/tensor.h"
+#include "tests/utils/op_info.h"
+#include "tests/utils/platform.h"
+
+using Case = ascendc::op::test::utils::Case;
+using Tensor = ascendc::op::test::utils::Tensor;
+using OpInfo = ascendc::op::test::utils::OpInfo;
+using ControlInfo = ascendc::op::test::utils::ControlInfo;
+using ExpectInfo = ascendc::op::test::utils::ExpectInfo;
+using Platform = ascendc::op::test::utils::Platform;
+using SocVersion = Platform::SocVersion;
+
+/**
+ * 基础 TestSuite
+ */
+template <class C> class Ts : public testing::Test {
+protected:
+    C *case_ = nullptr;
+    Platform *platform_ = nullptr;
+    SocVersion socVersion_ = SocVersion::Ascend910B2;
+
+protected:
+    void SetUp() override
+    {
+        if (case_ == nullptr) {
+            case_ = new C();
+            ASSERT_NE(case_, nullptr);
+        }
+        platform_ = Platform::GetGlobalPlatform();
+        ASSERT_NE(platform_, nullptr);
+        platform_->SetSocVersion(socVersion_);
+    }
+
+    void TearDown() override
+    {
+        ASSERT_NE(case_, nullptr);
+        delete case_;
+        case_ = nullptr;
+        platform_ = nullptr;
+        socVersion_ = SocVersion::Ascend910B2;
+    }
+
+    [[maybe_unused]] [[nodiscard]] int64_t GetCoreNum() const
+    {
+        return platform_->GetCoreNum();
+    }
+};
+
+template <class C> class Ts_Ascend910B1 : public Ts<C> {
+protected:
+    void SetUp() override
+    {
+        Ts<C>::socVersion_ = SocVersion::Ascend910B1;
+        Ts<C>::SetUp();
+    }
+};
+
+template <class C> class Ts_Ascend910B2 : public Ts<C> {
+protected:
+    void SetUp() override
+    {
+        Ts<C>::socVersion_ = SocVersion::Ascend910B2;
+        Ts<C>::SetUp();
+    }
+};
+
+template <class C> class Ts_Ascend910B3 : public Ts<C> {
+protected:
+    void SetUp() override
+    {
+        Ts<C>::socVersion_ = SocVersion::Ascend910B3;
+        Ts<C>::SetUp();
+    }
+};
+
+/**
+ * 支持 TEST_P 类型用例的 TestSuite
+ */
+template <class C> class Ts_WithParam : public Ts<C>, public ::testing::WithParamInterface<C> {
+protected:
+    void SetUp() override
+    {
+        auto &p = ::testing::WithParamInterface<C>::GetParam();
+        Ts<C>::case_ = new C(p);
+        ASSERT_NE(Ts<C>::case_, nullptr);
+        Ts<C>::SetUp();
+    }
+};
+
+template <class C> class Ts_WithParam_Ascend910B1 : public Ts_WithParam<C> {
+protected:
+    void SetUp() override
+    {
+        Ts_WithParam<C>::socVersion_ = SocVersion::Ascend910B1;
+        Ts_WithParam<C>::SetUp();
+    }
+};
+
+template <class C> class Ts_WithParam_Ascend910B2 : public Ts_WithParam<C> {
+protected:
+    void SetUp() override
+    {
+        Ts_WithParam<C>::socVersion_ = SocVersion::Ascend910B2;
+        Ts_WithParam<C>::SetUp();
+    }
+};
+
+template <class C> class Ts_WithParam_Ascend910B3 : public Ts_WithParam<C> {
+protected:
+    void SetUp() override
+    {
+        Ts_WithParam<C>::socVersion_ = SocVersion::Ascend910B3;
+        Ts_WithParam<C>::SetUp();
+    }
+};

@@ -1,0 +1,88 @@
+#!/bin/bash
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+#
+# ascendc_ops is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#
+# http://license.coscl.org.cn/MulanPSL2
+#
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+# ============================================================================
+
+CPU_NUM=$(($(nproc)*2))
+JOB_NUM="-j${CPU_NUM}"
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+    -s)
+        PATH_TO_SOURCE="$2"
+        shift 2
+        ;;
+    -b)
+        PATH_TO_BUILD="$2"
+        shift 2
+        ;;
+    -p)
+        ASCEND_CANN_PACKAGE_PATH="$2"
+        shift 2
+        ;;
+    --autogen-dir)
+        ASCEND_AUTOGEN_DIR="$2"
+        shift 2
+        ;;
+    --build-open-project)
+        BUILD_OPEN_PROJECT="$2"
+        shift 2
+        ;;
+    --binary-out-dir)
+        ASCEND_BINARY_OUT_DIR="$2"
+        shift 2
+        ;;
+    --impl-out-dir)
+        ASCEND_IMPL_OUT_DIR="$2"
+        shift 2
+        ;;
+    --op-build-tool)
+        OP_BUILD_TOOL="$2"
+        shift 2
+        ;;
+    --ascend-cmake-dir)
+        ASCEND_CMAKE_DIR="$2"
+        shift 2
+        ;;
+    *)
+        break
+        ;;
+    esac
+done
+
+function clean() {
+    if [ -n "${PATH_TO_BUILD}" ];then
+        rm -rf ${PATH_TO_BUILD}
+        mkdir -p ${PATH_TO_BUILD}
+    fi
+}
+
+function build() {
+    cd ${PATH_TO_BUILD}
+    cmake ${PATH_TO_SOURCE} \
+        -DBUILD_OPEN_PROJECT=${BUILD_OPEN_PROJECT} \
+        -DPREPARE_BUILD=ON \
+        -DCUSTOM_ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH} \
+        -DASCEND_AUTOGEN_DIR=${ASCEND_AUTOGEN_DIR} \
+        -DASCEND_BINARY_OUT_DIR=${ASCEND_BINARY_OUT_DIR} \
+        -DASCEND_IMPL_OUT_DIR=${ASCEND_IMPL_OUT_DIR} \
+        -DOP_BUILD_TOOL=${OP_BUILD_TOOL} \
+        -DASCEND_CMAKE_DIR=${ASCEND_CMAKE_DIR}
+
+    make ${JOB_NUM} prepare_build
+}
+
+clean
+
+build
+

@@ -1,0 +1,293 @@
+/**
+ * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ *
+ * ascendc_ops is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *
+ * http://license.coscl.org.cn/MulanPSL2
+ *
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
+/*!
+ * \file fa_param.cpp
+ * \brief FlashAttentionScore / FlashAttentionScoreGrad 参数信息.
+ */
+
+#include "fa_param.h"
+#include "tests/utils/log.h"
+
+using Tensor = ascendc::op::test::utils::Tensor;
+
+namespace {
+template <class T> bool InitTensor(Tensor &tensor, std::vector<T> &hostData)
+{
+    if (hostData.empty()) {
+        return true;
+    }
+    int64_t expMinSize = hostData.size() * sizeof(T);
+    if (tensor.AllocDevData(0, expMinSize) == nullptr) {
+        LOG_ERR("Tensor(%s, %ld) AllocDevData Failed.", tensor.Name().c_str(), expMinSize);
+        return false;
+    }
+    return tensor.CopyHostToDevData(hostData);
+}
+} // namespace
+
+using namespace ascendc::op::test::fa;
+
+FaParam::FaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64_t d, ge::DataType dtype,
+                 LayoutType layoutType, float scale, float keepProb, int64_t preTokens, int64_t nxtTokens,
+                 int64_t innerPrecise, int64_t sparseMode, PseShapeType pseShapeType,
+                 DropMaskShapeType dropMaskShapeType, PaddingMaskShapeType paddingMaskShapeType,
+                 AttenMaskShapeType attenMaskShapeType, ge::DataType attenMaskDtype, PrefixShapeType prefixShapeType)
+    : FaParam(b, n2, g, s1, s2, d, dtype, layoutType, scale, keepProb, preTokens, nxtTokens, innerPrecise, sparseMode,
+              pseShapeType, dropMaskShapeType, paddingMaskShapeType, attenMaskShapeType, attenMaskDtype,
+              prefixShapeType, {}, {}, {})
+{
+}
+
+FaParam::FaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64_t d, ge::DataType dtype,
+                 LayoutType layoutType, float scale, float keepProb, int64_t preTokens, int64_t nxtTokens,
+                 int64_t innerPrecise, int64_t sparseMode, PseShapeType pseShapeType,
+                 DropMaskShapeType dropMaskShapeType, PaddingMaskShapeType paddingMaskShapeType,
+                 AttenMaskShapeType attenMaskShapeType, ge::DataType attenMaskDtype, PrefixShapeType prefixShapeType,
+                 std::vector<int64_t> prefixTensorData, std::vector<int64_t> actualSeqQLenTensorData,
+                 std::vector<int64_t> actualSeqKvLenTensorData)
+    : b(b), n2(n2), g(g), s1(s1), s2(s2), d(d), dtype(dtype), layoutType(layoutType), scale(scale), keepProb(keepProb),
+      preTokens(preTokens), nxtTokens(nxtTokens), innerPrecise(innerPrecise), sparseMode(sparseMode),
+      pseShapeType(pseShapeType), dropMaskShapeType(dropMaskShapeType), paddingMaskShapeType(paddingMaskShapeType),
+      attenMaskShapeType(attenMaskShapeType), attenMaskDtype(attenMaskDtype), prefixShapeType(prefixShapeType),
+      prefixTensorData(std::move(prefixTensorData)), actualSeqQLenTensorData(std::move(actualSeqQLenTensorData)),
+      actualSeqKVLenTensorData(std::move(actualSeqKvLenTensorData))
+{
+}
+
+bool FaParam::Init()
+{
+    n1 = n2 * g;
+    h1 = n1 * d;
+    h2 = n2 * d;
+
+    /* 由于是自动反向用例, 对于 Fas/Fag 均需使用的 Tensor, 以正向视角设置 TensorType */
+
+    std::vector<int64_t> layout1;
+    std::vector<int64_t> layout2;
+    switch (layoutType) {
+        case LayoutType::BSH:
+            layout = "BSH";
+            layout1 = {b, s1, h1};
+            layout2 = {b, s2, h2};
+            break;
+        case LayoutType::SBH:
+            layout = "SBH";
+            layout1 = {s1, b, h1};
+            layout2 = {s2, b, h2};
+            break;
+        case LayoutType::BNSD:
+            layout = "BNSD";
+            layout1 = {b, n1, s1, d};
+            layout2 = {b, n2, s2, d};
+            break;
+        case LayoutType::BSND:
+            layout = "BSND";
+            layout1 = {b, s1, n1, d};
+            layout2 = {b, s2, n2, d};
+            break;
+        case LayoutType::TND:
+            layout = "TND";
+            t1 = actualSeqQLenTensorData.empty() ? t1 : actualSeqQLenTensorData.back();
+            t2 = actualSeqKVLenTensorData.empty() ? t2 : actualSeqKVLenTensorData.back();
+            layout1 = {t1, n1, d};
+            layout2 = {t2, n2, d};
+            break;
+        default:
+            LOG_ERR("Unknown LayoutType=%d", static_cast<int32_t>(layoutType));
+            return false;
+    }
+    query = Tensor("query", layout1, layout.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    key = Tensor("key", layout2, layout.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    value = Tensor("value", layout2, layout.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    dy = Tensor("dy", layout1, layout.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    attenRes = Tensor("atten_res", layout1, layout.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+    dq = Tensor("dq", layout1, layout.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+    dk = Tensor("dk", layout2, layout.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+    dv = Tensor("dv", layout2, layout.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+
+    std::string layoutPseStr;
+    std::vector<int64_t> layoutPse;
+    switch (pseShapeType) {
+        case PseShapeType::B_N1_S1_S2:
+            layoutPseStr = "B_N1_S1_S2";
+            layoutPse = {b, n1, s1, s2};
+            break;
+        case PseShapeType::B_N1_1_S2:
+            layoutPseStr = "B_N1_1_S2";
+            layoutPse = {b, n1, 1, s2};
+            break;
+        case PseShapeType::B_N1_ALIBI_S1_S2:
+            layoutPseStr = "B_N1_ALIBI_S1_S2";
+            layoutPse = {b, n1, kPseAlibiS1, s2};
+            break;
+        case PseShapeType::_1_N1_ALIBI_S1_S2:
+            layoutPseStr = "1_N1_ALIBI_S1_S2";
+            layoutPse = {1, n1, kPseAlibiS1, s2};
+            break;
+        case PseShapeType::_1_N1_S1_S2:
+            layoutPseStr = "1_N1_S1_S2";
+            layoutPse = {1, n1, s1, s2};
+            break;
+        case PseShapeType::S1_S2:
+            layoutPseStr = "S1_S2";
+            layoutPse = {s1, s2};
+            break;
+        default:
+            layoutPseStr = "None";
+            layoutPse = {};
+            break;
+    }
+    pse = Tensor("pse", layoutPse, layoutPseStr.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    dPse = Tensor("dPse", layoutPse, layoutPseStr.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+
+    std::string layoutDropMaskStr;
+    std::vector<int64_t> layoutDropMask;
+    switch (dropMaskShapeType) {
+        case DropMaskShapeType::B_N1_S1_S2DIV8:
+            layoutDropMaskStr = "B_N1_S1_S2DIV8/8";
+            layoutDropMask = {b, n1, s1, s2 / 8};
+            break;
+        case DropMaskShapeType::B_N1_S1_S2:
+            layoutDropMaskStr = "B_N1_S1_S2";
+            layoutDropMask = {b * n1 * s1, s2};
+            break;
+        default:
+            layoutDropMaskStr = "None";
+            layoutDropMask = {};
+            break;
+    }
+    dropMask = Tensor("drop_mask", layoutDropMask, layoutDropMaskStr.c_str(), dtype, ge::FORMAT_ND,
+                      Tensor::TensorType::OPTIONAL_INPUT);
+
+    std::string layoutPaddingMaskStr;
+    std::vector<int64_t> layoutPaddingMask;
+    switch (paddingMaskShapeType) {
+        case PaddingMaskShapeType::S1_S2:
+            layoutPaddingMaskStr = "S1_S2";
+            layoutPaddingMask = {s1, s2};
+            break;
+        default:
+            layoutPaddingMaskStr = "None";
+            layoutPaddingMask = {};
+            break;
+    }
+    paddingMask = Tensor("padding_mask", layoutPaddingMask, layoutPaddingMaskStr.c_str(), dtype, ge::FORMAT_ND,
+                         Tensor::TensorType::OPTIONAL_INPUT);
+
+    std::string layoutAttenMaskStr;
+    std::vector<int64_t> layoutAttenMask;
+    switch (attenMaskShapeType) {
+        case AttenMaskShapeType::S1_S2:
+            layoutAttenMaskStr = "S1_S2";
+            layoutAttenMask = {s1, s2};
+            break;
+        case AttenMaskShapeType::_1_1_S1_S2:
+            layoutAttenMaskStr = "1_1_S1_S2";
+            layoutAttenMask = {1, 1, s1, s2};
+            break;
+        case AttenMaskShapeType::B_1_S1_S2:
+            layoutAttenMaskStr = "B_1_S1_S2";
+            layoutAttenMask = {b, 1, s1, s2};
+            break;
+        case AttenMaskShapeType::B_N1_S1_S2:
+            layoutAttenMaskStr = "B_N1_S1_S2";
+            layoutAttenMask = {b, n1, s1, s2};
+            break;
+        case AttenMaskShapeType::SPARSE:
+            layoutAttenMaskStr = "SPARSE";
+            layoutAttenMask = {2048, 2048};
+            break;
+        case AttenMaskShapeType::PREFIXCOMPRESS:
+            layoutAttenMaskStr = "PREFIXCOMPRESS";
+            layoutAttenMask = {3072, 2048};
+            break;
+        default:
+            layoutAttenMaskStr = "None";
+            layoutAttenMask = {};
+            break;
+    }
+    attenMask = Tensor("atten_mask", layoutAttenMask, layoutAttenMaskStr.c_str(), attenMaskDtype, ge::FORMAT_ND,
+                       Tensor::TensorType::OPTIONAL_INPUT);
+
+    std::string layoutPrefixStr;
+    std::vector<int64_t> layoutPrefix;
+    switch (prefixShapeType) {
+        case PrefixShapeType::B:
+            layoutPrefixStr = "B";
+            layoutPrefix = {b};
+            break;
+        default:
+            layoutPrefixStr = "None";
+            layoutPrefix = {};
+            break;
+    }
+    prefix = Tensor("prefix", layoutPrefix, layoutPrefixStr.c_str(), ge::DataType::DT_INT64, ge::FORMAT_ND,
+                    Tensor::TensorType::OPTIONAL_INPUT);
+
+    std::string layoutSoftmaxStr;
+    std::vector<int64_t> layoutSoftmax;
+    if (layoutType == LayoutType::TND) {
+        layoutSoftmaxStr = "T_N1_8";
+        layoutSoftmax = {t1, n1, 8};
+    } else {
+        layoutSoftmaxStr = "B_N1_S1_8";
+        layoutSoftmax = {b, n1, s1, 8};
+    }
+    /* softmaxMax, softmaxSum, softmaxRes 作为正向输出, 设置为 Optional */
+    softmaxMax = Tensor("softmax_max", layoutSoftmax, layoutSoftmaxStr.c_str(), ge::DataType::DT_FLOAT, ge::FORMAT_ND,
+                        Tensor::TensorType::REQUIRED_OUTPUT);
+    softmaxSum = Tensor("softmax_sum", layoutSoftmax, layoutSoftmaxStr.c_str(), ge::DataType::DT_FLOAT, ge::FORMAT_ND,
+                        Tensor::TensorType::REQUIRED_OUTPUT);
+    softmaxRes = Tensor("softmax_res", layoutSoftmax, layoutSoftmaxStr.c_str(), ge::DataType::DT_FLOAT, ge::FORMAT_ND,
+                        Tensor::TensorType::REQUIRED_OUTPUT);
+
+    if (!actualSeqQLenTensorData.empty()) {
+        actualSeqQLen = Tensor("actualSeqQLen", {b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND,
+                               Tensor::TensorType::OPTIONAL_INPUT);
+    } else {
+        actualSeqQLen = Tensor("actualSeqQLen", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND,
+                               Tensor::TensorType::OPTIONAL_INPUT);
+    }
+    if (!actualSeqKVLenTensorData.empty()) {
+        actualSeqKvLen = Tensor("actualSeqKvLen", {b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND,
+                                Tensor::TensorType::OPTIONAL_INPUT);
+    } else {
+        actualSeqKvLen = Tensor("actualSeqKvLen", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND,
+                                Tensor::TensorType::OPTIONAL_INPUT);
+    }
+
+    /**
+     * TensorData 初始化
+     * 出于性能角度考虑, 此处仅申请 Tiling 阶段必需的 TensorData
+     */
+    if (!InitTensor(prefix, prefixTensorData)) {
+        return false;
+    }
+    if (!InitTensor(actualSeqQLen, actualSeqQLenTensorData)) {
+        return false;
+    }
+    if (!InitTensor(actualSeqKvLen, actualSeqKVLenTensorData)) {
+        return false;
+    }
+
+    return true;
+}
+
+bool FaParam::IsUnPaddingAttention()
+{
+    return actualSeqQLen.GetDimNum() != 0 && actualSeqKvLen.GetDimNum() != 0 && !actualSeqQLenTensorData.empty() &&
+           !actualSeqKVLenTensorData.empty();
+}

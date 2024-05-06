@@ -1,0 +1,78 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+#
+# ascendc_ops is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#
+# http://license.coscl.org.cn/MulanPSL2
+#
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+# ============================================================================
+
+cmake:
+  module: True
+  src:
+    - cmake
+    - CMakeLists.txt
+  tests:
+    ut:
+      ops_test:
+        options:
+          - all
+
+src:
+  transformer:
+
+    flash_attention_score:
+      module: True
+      src:
+        - src/transformer/flash_attention_score
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/flash_attention
+            options:
+              - flash_attention
+
+    flash_attention_score_grad:
+      module: True
+      src:
+        - src/transformer/flash_attention_score_grad
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/flash_attention
+            options:
+              - flash_attention
+
+  utils:
+    module: True
+    src:
+      - src/utils
+    tests:
+      ut:
+        ops_test:
+          options:
+            - all
+
+tests:
+  ut:
+    ops_test:
+      module: True
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/cmake
+              - tests/ut/ops_test/stubs
+              - tests/ut/ops_test/utest
+              - tests/ut/ops_test/utils
+              - tests/ut/ops_test/CMakeLists.txt
+              - tests/ut/ops_test/main.cpp
+            options:
+              - all
