@@ -13,7 +13,7 @@
 # See the Mulan PSL v2 for more details.
 # ============================================================================
 
-CPU_NUM=$(($(nproc)*2))
+CPU_NUM=$(($(cat /proc/cpuinfo | grep "^processor" | wc -l)*2))
 JOB_NUM="-j${CPU_NUM}"
 
 while [[ $# -gt 0 ]]; do
@@ -54,6 +54,10 @@ while [[ $# -gt 0 ]]; do
         ASCEND_CMAKE_DIR="$2"
         shift 2
         ;;
+    --tiling-key)
+        TILING_KEY="$2"
+        shift 2
+        ;;
     *)
         break
         ;;
@@ -67,6 +71,19 @@ function clean() {
     fi
 }
 
+function convert_string() {
+    local _input=$1
+    _output=$(echo $_input | sed 's/::/;/g')
+    echo "${_output}"
+}
+
+function set_env() {
+    CONVERT_TILING_KEY="$(convert_string ${TILING_KEY})"
+    if [ -z "${CONVERT_TILING_KEY}" ];then
+        CONVERT_TILING_KEY="FALSE"
+    fi
+}
+
 function build() {
     cd ${PATH_TO_BUILD}
     cmake ${PATH_TO_SOURCE} \
@@ -77,12 +94,16 @@ function build() {
         -DASCEND_BINARY_OUT_DIR=${ASCEND_BINARY_OUT_DIR} \
         -DASCEND_IMPL_OUT_DIR=${ASCEND_IMPL_OUT_DIR} \
         -DOP_BUILD_TOOL=${OP_BUILD_TOOL} \
-        -DASCEND_CMAKE_DIR=${ASCEND_CMAKE_DIR}
+        -DASCEND_CMAKE_DIR=${ASCEND_CMAKE_DIR} \
+        -DTILING_KEY="${CONVERT_TILING_KEY}"
 
     make ${JOB_NUM} prepare_build
 }
 
-clean
+function main() {
+    clean
+    set_env
+    build
+}
 
-build
-
+main

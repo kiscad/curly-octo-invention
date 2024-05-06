@@ -23,23 +23,24 @@
 
 using Platform = ascendc::op::test::utils::Platform;
 
-int main(int argc, char** argv) {
-  /**
-   * 加载 Tiling.so
-   * 注意必须加载 liboptiling.so, 因为 liboptiling.so 加载时框架才会执行算子处理函数注册.
-   */
-  Platform platform;
-  Platform::SetGlobalPlatform(&platform);
-  if (!platform.InitArgsInfo(argc, argv)) {
-    return 1;
-  }
-  if (!platform.LoadTilingSo("libAsdcOpTestUt_Tiling.so")) {
-    return 2;
-  }
+int main(int argc, char **argv)
+{
+    /**
+     * 加载 Tiling.so
+     * 注意必须加载 liboptiling.so, 因为 liboptiling.so 加载时框架才会执行算子处理函数注册.
+     */
+    Platform platform;
+    Platform::SetGlobalPlatform(&platform);
+    if (!platform.InitArgsInfo(argc, argv)) {
+        return 1;
+    }
+    if (!platform.LoadTilingSo("libAsdcOpTestUt_Tiling.so")) {
+        return 2;
+    }
 
-  testing::InitGoogleTest(&argc, argv);
-  int ret = RUN_ALL_TESTS();
+    testing::InitGoogleTest(&argc, argv);
+    int ret = RUN_ALL_TESTS();
 
-  (void)platform.UnLoadTilingSo();
-  return ret;
+    (void)platform.UnLoadTilingSo();
+    return ret;
 }

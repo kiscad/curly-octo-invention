@@ -38,12 +38,12 @@ endif ()
 
 target_sources(optiling PRIVATE
         flash_attention_score_grad_tiling.cpp
-        flash_attention_score_grad_tiling_bngs1s2_b.cc
+        flash_attention_score_grad_tiling_bngs1s2_b.cpp
         flash_attention_score_grad_tiling_common.cpp
-        flash_attention_score_grad_tiling_ngs1s2_bn.cc
-        flash_attention_score_grad_tiling_s1s2_bn2.cc
-        flash_attention_score_grad_tiling_s1s2_bn2gs1s2.cc
-        flash_attention_score_grad_tiling_unpadded_attension.cc
+        flash_attention_score_grad_tiling_ngs1s2_bn.cpp
+        flash_attention_score_grad_tiling_s1s2_bn2.cpp
+        flash_attention_score_grad_tiling_s1s2_bn2gs1s2.cpp
+        flash_attention_score_grad_tiling_unpadded_attension.cpp
 )
 
 target_sources(opsproto PRIVATE

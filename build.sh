@@ -16,11 +16,14 @@
 set -e
 
 CURRENT_DIR=$(dirname $(readlink -f ${BASH_SOURCE[0]}))
-BUILD_DIR=${CURRENT_DIR}/build_out
+BUILD_DIR=${CURRENT_DIR}/build
+OUTPUT_DIR=${CURRENT_DIR}/output
 USER_ID=$(id -u)
 BUILD="all"
 PARENT_JOB="false"
 CHECK_COMPATIABLE="true"
+ASAN="false"
+COV="false"
 
 if [ "${USER_ID}" != "0" ]; then
     DEFAULT_TOOLKIT_INSTALL_DIR="${HOME}/Ascend/ascend-toolkit/latest"
@@ -77,6 +80,10 @@ function clean()
         rm -rf ${BUILD_DIR}
     fi
 
+    if [ -n "${OUTPUT_DIR}" ];then
+        rm -rf ${OUTPUT_DIR}
+    fi
+
     mkdir ${BUILD_DIR}
 }
 
@@ -119,7 +126,7 @@ function build_package(){
 }
 
 function build_host(){
-    build package
+    build_package
 }
 
 function build_kernel(){
@@ -185,7 +192,7 @@ while [[ $# -gt 0 ]]; do
     -f|--changed_list)
         filelist_path="$2"
         shift 2
-        changed_list=`python3 $CURRENT_DIR/cmake/scripts/parse_changed_files.py -c $CURRENT_DIR/classify_rule.yaml -f $filelist_path get_related_ut`
+        changed_list=$(python3 $CURRENT_DIR/cmake/scripts/parse_changed_files.py -c $CURRENT_DIR/classify_rule.yaml -f $filelist_path get_related_ut)
         ;;
     --parent_job)
         PARENT_JOB="true"
@@ -201,6 +208,18 @@ while [[ $# -gt 0 ]]; do
         ;;
     --ascend_cmake_dir)
         ascend_cmake_dir="$2"
+        shift 2
+        ;;
+    --asan)
+        ASAN="true"
+        shift
+        ;;
+    --cov)
+        COV="true"
+        shift
+        ;;
+    --tiling-key)
+        TILING_KEY="$2"
         shift 2
         ;;
     *)
@@ -230,17 +249,31 @@ if [ -n "${changed_list}" ];then
 fi
 
 if [ -n "${TEST}" ];then
-    CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST=${TEST} -DENABLE_ASAN=true"
+    CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST=${TEST}"
+fi
+
+if [ "${ASAN}" == "true" ];then
+    CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_ASAN=true"
+fi
+
+if [ "${COV}" == "true" ];then
+    CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_GCOV=true"
 fi
 
 if [ -n "${EXAMPLE}" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_EXAMPLE_OPS_TEST=${EXAMPLE}"
 fi
 
+if [ -n "${TILING_KEY}" ];then
+    CUSTOM_OPTION="${CUSTOM_OPTION} -DTILING_KEY=${TILING_KEY}"
+fi
+
 if [ -n "${ascend_package_path}" ];then
     ASCEND_CANN_PACKAGE_PATH=${ascend_package_path}
-elif [ -d "${ASCEND_HOME_PATH}" ];then
+elif [ -n "${ASCEND_HOME_PATH}" ];then
     ASCEND_CANN_PACKAGE_PATH=${ASCEND_HOME_PATH}
+elif [ -n "${ASCEND_OPP_PATH}" ];then
+    ASCEND_CANN_PACKAGE_PATH=$(dirname ${ASCEND_OPP_PATH})
 elif [ -d "${DEFAULT_TOOLKIT_INSTALL_DIR}" ];then
     ASCEND_CANN_PACKAGE_PATH=${DEFAULT_TOOLKIT_INSTALL_DIR}
 elif [ -d "${DEFAULT_INSTALL_DIR}" ];then
@@ -251,7 +284,7 @@ else
 fi
 
 if [ "${PARENT_JOB}" == "false" ];then
-    CPU_NUM=$(($(nproc)*2))
+    CPU_NUM=$(($(cat /proc/cpuinfo | grep "^processor" | wc -l)*2))
     JOB_NUM="-j${CPU_NUM}"
 fi
 
@@ -289,6 +322,10 @@ if [ -n "${TEST}" ];then
 elif [ "${BUILD}" == "host" ];then
     cmake_config -DENABLE_OPS_KERNEL=OFF
     build_host
+    # TO DO
+    rm -rf ${CURRENT_DIR}/output
+    mkdir -p ${CURRENT_DIR}/output
+    cp ${BUILD_DIR}/*.run ${CURRENT_DIR}/output
 elif [ "${BUILD}" == "kernel" ];then
     cmake_config -DENABLE_OPS_HOST=OFF
     build_kernel

@@ -212,6 +212,13 @@ if (BUILD_OPEN_PROJECT)
     install(FILES ${compat_optiling_file}
             DESTINATION packages/vendors/${VENDOR_NAME}/op_impl/ai_core/tbe/op_tiling
     )
+
+    if(TILING_KEY)
+        add_ops_tiling_keys(
+                OP_NAME "ALL"
+                TILING_KEYS ${TILING_KEY}
+        )
+    endif()
 endif ()
 
 add_subdirectory(src/utils)
@@ -590,7 +597,7 @@ if (BUILD_OPEN_PROJECT)
     set(CPACK_PACKAGE_VERSION ${CMAKE_PROJECT_VERSION})
     set(CPACK_PACKAGE_DESCRIPTION "CPack ops project")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "CPack ops project")
-    set(CPACK_PACKAGE_DIRECTORY ${CMAKE_INSTALL_PREFIX})
+    set(CPACK_PACKAGE_DIRECTORY ${CMAKE_BINARY_DIR})
     set(CPACK_PACKAGE_FILE_NAME "CANN-custom_ops-linux.${CMAKE_SYSTEM_PROCESSOR}.run")
     set(CPACK_GENERATOR External)
     set(CPACK_CMAKE_GENERATOR "Unix Makefiles")
