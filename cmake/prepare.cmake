@@ -25,6 +25,7 @@ if(NOT PREPARE_BUILD AND ENABLE_OPS_KERNEL)
                             --op-build-tool ${OP_BUILD_TOOL}
                             --ascend-cmake-dir ${ASCEND_CMAKE_DIR}
                             --tiling-key ${EP_TILING_KEY}
+                            --check-compatiable ${CHECK_COMPATIABLE}
         RESULT_VARIABLE result
         OUTPUT_STRIP_TRAILING_WHITESPACE
         OUTPUT_VARIABLE PREPARE_BUILD_OUTPUT_VARIABLE)

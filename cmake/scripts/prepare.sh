@@ -53,6 +53,10 @@ while [[ $# -gt 0 ]]; do
         TILING_KEY="$2"
         shift 2
         ;;
+    --check-compatiable)
+        CHECK_COMPATIABLE="$2"
+        shift 2
+        ;;
     *)
         break
         ;;
@@ -90,6 +94,7 @@ function build() {
         -DASCEND_IMPL_OUT_DIR=${ASCEND_IMPL_OUT_DIR} \
         -DOP_BUILD_TOOL=${OP_BUILD_TOOL} \
         -DASCEND_CMAKE_DIR=${ASCEND_CMAKE_DIR} \
+        -DCHECK_COMPATIABLE=${CHECK_COMPATIABLE} \
         -DTILING_KEY="${CONVERT_TILING_KEY}"
 
     make ${JOB_NUM} prepare_build

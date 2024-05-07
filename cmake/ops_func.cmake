@@ -407,3 +407,22 @@ function(add_execute_example)
         )
     endif()
 endfunction()
+
+function(redefine_file_macro)
+    cmake_parse_arguments(_FILE "" "" "TARGET_NAME" ${ARGN})
+    
+    foreach(_target_name ${_FILE_TARGET_NAME})
+        target_compile_options(${_target_name} PRIVATE
+                -Wno-builtin-macro-redefined
+        )
+
+        get_target_property(_srcs ${_target_name} SOURCES)
+
+        foreach(_src ${_srcs})
+            get_filename_component(_src_name "${_src}" NAME)
+            set_source_files_properties(${_src}
+                    PROPERTIES COMPILE_DEFINITIONS __FILE__="${_src_name}"
+            )
+        endforeach()
+    endforeach()
+endfunction()

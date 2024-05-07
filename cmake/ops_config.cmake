@@ -46,6 +46,24 @@ get_filename_component(OPS_DIR    "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
 set(OPS_UTILS_INC_KERNEL          ${OPS_DIR}/src/utils/inc/kernel)
 
 if (BUILD_OPEN_PROJECT)
+    option(CHECK_COMPATIABLE      "check compatibility"         ON)
+    if (CHECK_COMPATIABLE)
+        execute_process(COMMAND  bash ${OPS_DIR}/cmake/scripts/check_version_compatiable.sh
+                                ${ASCEND_CANN_PACKAGE_PATH}
+                                toolkit
+                                ${OPS_DIR}/version.info
+                RESULT_VARIABLE result
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                OUTPUT_VARIABLE CANN_VERSION
+        )
+
+        if (result)
+            message(FATAL_ERROR "${CANN_VERSION}")
+        else()
+            string(TOLOWER ${CANN_VERSION} CANN_VERSION)
+        endif()
+    endif()
+
     if (TESTS_UT_OPS_TEST)
         set(CMAKE_SKIP_RPATH FALSE)
     else ()

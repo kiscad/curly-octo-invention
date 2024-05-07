@@ -352,6 +352,17 @@ if (BUILD_OPEN_PROJECT)
     install(FILES ${generate_proto_headers}
             DESTINATION packages/vendors/${VENDOR_NAME}/op_proto/inc OPTIONAL
     )
+
+    redefine_file_macro(
+            TARGET_NAME
+            op_host_aclnn
+            op_host_aclnnInner
+            op_host_aclnnExc
+            opapi
+            opsproto
+            optiling
+            ops_aclnn
+    )
 else()
     if (generate_aclnn_srcs OR generate_aclnn_inner_srcs)
         set_source_files_properties(${generate_aclnn_srcs} ${generate_aclnn_inner_srcs}
@@ -593,7 +604,7 @@ if (BUILD_OPEN_PROJECT)
     set(CPACK_PACKAGE_DESCRIPTION "CPack ops project")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "CPack ops project")
     set(CPACK_PACKAGE_DIRECTORY ${CMAKE_BINARY_DIR})
-    set(CPACK_PACKAGE_FILE_NAME "CANN-custom_ops-linux.${CMAKE_SYSTEM_PROCESSOR}.run")
+    set(CPACK_PACKAGE_FILE_NAME "CANN-custom_ops-${CANN_VERSION}-linux.${CMAKE_SYSTEM_PROCESSOR}.run")
     set(CPACK_GENERATOR External)
     set(CPACK_CMAKE_GENERATOR "Unix Makefiles")
     set(CPACK_EXTERNAL_ENABLE_STAGING TRUE)

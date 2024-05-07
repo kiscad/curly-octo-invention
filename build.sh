@@ -47,28 +47,6 @@ function set_env()
     fi
 }
 
-function check_version_compatiable()
-{
-    local cann_version_info=$ASCEND_CANN_PACKAGE_PATH/toolkit/version.info
-    local local_version_info=${CURRENT_DIR}/version.info
-
-    if [ ! -f "${cann_version_info}" ];then
-        log "Error: ${cann_version_info} does not exist, please check whether the toolkit package is installed."
-        exit 1
-    fi
-
-    cann_version=$(grep -w "Version"  ${cann_version_info} | cut -d"=" -f2)
-    local_version=$(grep -w "Version"  ${local_version_info} | cut -d"=" -f2)
-
-    _cann_version=$(echo ${cann_version} | cut -d'.' -f1-4)
-    _local_version=$(echo ${local_version} | cut -d'.' -f1-4)
-
-    if [ "$_cann_version" != "$_local_version" ]; then
-        log "Error: The version number of the ops code is ${local_version}, and the version number of the cann package used is ${cann_version}. Please install version ${local_version} of the cann package."
-        exit 1
-    fi
-}
-
 function clean()
 {
     if [ -n "${BUILD_DIR}" ];then
@@ -283,13 +261,9 @@ if [ "${PARENT_JOB}" == "false" ];then
     JOB_NUM="-j${CPU_NUM}"
 fi
 
-CUSTOM_OPTION="${CUSTOM_OPTION} -DCUSTOM_ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH}"
+CUSTOM_OPTION="${CUSTOM_OPTION} -DCUSTOM_ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH} -DCHECK_COMPATIABLE=${CHECK_COMPATIABLE}"
 
 set_env
-
-if [ "${CHECK_COMPATIABLE}" == "true" ];then
-    check_version_compatiable
-fi
 
 clean
 
