@@ -1,16 +1,11 @@
 /**
  * Copyright (c) 2024 Huawei Technologies Co., Ltd.
- *
- * ascendc_ops is licensed under Mulan PSL v2.
- * You can use this software according to the terms and conditions of the Mulan PSL v2.
- * You may obtain a copy of Mulan PSL v2 at:
- *
- * http://license.coscl.org.cn/MulanPSL2
- *
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
- * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
- * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
- * See the Mulan PSL v2 for more details.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 /*!
@@ -20,9 +15,9 @@
 
 #include "ts_fas.h"
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Layout_Case)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Layout_Case)
 {
-    FasCase cs("Tc_Fas_Invaild_Layout_Case", true,                     /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Layout_Case", true,                     /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -44,9 +39,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Layout_Case)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_HeadNum_Case_001)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_HeadNum_Case_001)
 {
-    FasCase cs("Tc_Fas_Invaild_HeadNum_Case_001", true,                /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_HeadNum_Case_001", true,                /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -68,9 +63,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_HeadNum_Case_001)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_HeadNum_Case_002)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_HeadNum_Case_002)
 {
-    FasCase cs("Tc_Fas_Invaild_HeadNum_Case_002", true,                /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_HeadNum_Case_002", true,                /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -92,9 +87,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_HeadNum_Case_002)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_001)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_QKVShape_Case_001)
 {
-    FasCase cs("Tc_Fas_Invaild_QKVShape_Case_001", true,               /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_QKVShape_Case_001", true,               /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -117,9 +112,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_001)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_002)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_QKVShape_Case_002)
 {
-    FasCase cs("Tc_Fas_Invaild_QKVShape_Case_002", true,               /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_QKVShape_Case_002", true,               /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -142,9 +137,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_002)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_003)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_QKVShape_Case_003)
 {
-    FasCase cs("Tc_Fas_Invaild_QKVShape_Case_003", true,               /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_QKVShape_Case_003", true,               /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -167,9 +162,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_003)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_004)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_QKVShape_Case_004)
 {
-    FasCase cs("Tc_Fas_Invaild_QKVShape_Case_004", true,               /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_QKVShape_Case_004", true,               /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -192,9 +187,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_004)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_005)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_QKVShape_Case_005)
 {
-    FasCase cs("Tc_Fas_Invaild_QKVShape_Case_005", true,               /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_QKVShape_Case_005", true,               /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -216,9 +211,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_005)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_006)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_QKVShape_Case_006)
 {
-    FasCase cs("Tc_Fas_Invaild_QKVShape_Case_006", true,               /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_QKVShape_Case_006", true,               /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -243,9 +238,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_006)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_001)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_AttenMask_Case_001)
 {
-    FasCase cs("Tc_Fas_Invaild_AttenMask_Case_001", true,              /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_AttenMask_Case_001", true,              /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -269,9 +264,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_001)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_002)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_AttenMask_Case_002)
 {
-    FasCase cs("Tc_Fas_Invaild_AttenMask_Case_002", true,              /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_AttenMask_Case_002", true,              /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -295,9 +290,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_002)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_003)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_AttenMask_Case_003)
 {
-    FasCase cs("Tc_Fas_Invaild_AttenMask_Case_003", true,              /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_AttenMask_Case_003", true,              /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -321,9 +316,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_003)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_004)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_AttenMask_Case_004)
 {
-    FasCase cs("Tc_Fas_Invaild_AttenMask_Case_004", true,              /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_AttenMask_Case_004", true,              /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -347,9 +342,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_004)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_001)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_001)
 {
-    FasCase cs("Tc_Fas_Invaild_Pse_Case_001", true,                    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Pse_Case_001", true,                    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -373,9 +368,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_001)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_002)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_002)
 {
-    FasCase cs("Tc_Fas_Invaild_Pse_Case_002", true,                    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Pse_Case_002", true,                    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -402,9 +397,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_002)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_003)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_003)
 {
-    FasCase cs("Tc_Fas_Invaild_Pse_Case_003", true,                    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Pse_Case_003", true,                    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -426,9 +421,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_003)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_004)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_004)
 {
-    FasCase cs("Tc_Fas_Invaild_Pse_Case_004", true,                    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Pse_Case_004", true,                    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -453,9 +448,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_004)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_005)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_005)
 {
-    FasCase cs("Tc_Fas_Invaild_Pse_Case_005", true,                    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Pse_Case_005", true,                    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -480,9 +475,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_005)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_001)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_001)
 {
-    FasCase cs("Tc_Fas_Invaild_Prefix_Case_001", true,                 /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Prefix_Case_001", true,                 /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -508,9 +503,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_001)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_002)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_002)
 {
-    FasCase cs("Tc_Fas_Invaild_Prefix_Case_002", true,                 /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Prefix_Case_002", true,                 /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -536,9 +531,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_002)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_003)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_003)
 {
-    FasCase cs("Tc_Fas_Invaild_Prefix_Case_003", true,                 /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Prefix_Case_003", true,                 /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -563,9 +558,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_003)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_004)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_004)
 {
-    FasCase cs("Tc_Fas_Invaild_Prefix_Case_004", true,                 /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Prefix_Case_004", true,                 /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -590,9 +585,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_004)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_005)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_005)
 {
-    FasCase cs("Tc_Fas_Invaild_Prefix_Case_005", true,                 /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Prefix_Case_005", true,                 /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -617,9 +612,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_005)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_006)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_006)
 {
-    FasCase cs("Tc_Fas_Invaild_Prefix_Case_006", true,                 /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Prefix_Case_006", true,                 /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -644,9 +639,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_006)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_007)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_007)
 {
-    FasCase cs("Tc_Fas_Invaild_Prefix_Case_007", true,                 /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_Prefix_Case_007", true,                 /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -671,9 +666,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_007)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_KeepProb_Case)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_KeepProb_Case)
 {
-    FasCase cs("Tc_Fas_Invaild_KeepProb_Case", true,                   /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_KeepProb_Case", true,                   /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -695,9 +690,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_KeepProb_Case)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case001)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case001)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case001", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case001", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -719,9 +714,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case001)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case002)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case002)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case002", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case002", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -743,9 +738,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case002)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case003)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case003)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case003", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case003", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -767,9 +762,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case003)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case004)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case004)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case004", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case004", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -794,9 +789,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case004)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case005)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case005)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case005", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case005", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -821,9 +816,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case005)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case006)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case006)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case006", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case006", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -848,9 +843,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case006)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case007)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case007)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case007", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case007", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -875,9 +870,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case007)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case008)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case008)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case008", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case008", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -902,9 +897,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case008)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case009)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case009)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case009", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case009", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -929,9 +924,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case009)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case010)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case010)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case010", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case010", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -956,9 +951,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case010)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case011)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case011)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case011", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case011", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -983,9 +978,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case011)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case012)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case012)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case012", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case012", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -1010,9 +1005,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case012)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case013)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case013)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case013", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case013", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -1037,9 +1032,9 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case013)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
-TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case014)
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case014)
 {
-    FasCase cs("Tc_Fas_Invaild_PreTokens_NextTokens_Case014", true,    /* CaseName, Enable */
+    FasCase cs("Tc_Fas_Invalid_PreTokens_NextTokens_Case014", true,    /* CaseName, Enable */
                "",                                                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */

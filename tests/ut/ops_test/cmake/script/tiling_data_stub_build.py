@@ -1,18 +1,13 @@
 #!/usr/bin/env python3
 # coding: utf-8
 # Copyright (c) 2024 Huawei Technologies Co., Ltd.
-#
-# ascendc_ops is licensed under Mulan PSL v2.
-# You can use this software according to the terms and conditions of the Mulan PSL v2.
-# You may obtain a copy of Mulan PSL v2 at:
-#
-# http://license.coscl.org.cn/MulanPSL2
-#
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-# See the Mulan PSL v2 for more details.
-# ============================================================================
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
 
 import argparse
 import datetime
@@ -38,17 +33,14 @@ class Process:
         bgn_src: str = \
             ("/**\n"
              " * Copyright (c) {year} Huawei Technologies Co., Ltd.\n"
-             " *\n"
-             " * ascendc_ops is licensed under Mulan PSL v2.\n"
-             " * You can use this software according to the terms and conditions of the Mulan PSL v2.\n"
-             " * You may obtain a copy of Mulan PSL v2 at:\n"
-             " *\n"
-             " * http://license.coscl.org.cn/MulanPSL2\n"
-             " *\n"
-             " * THIS SOFTWARE IS PROVIDED ON AN \"AS IS\" BASIS, WITHOUT WARRANTIES OF ANY KIND,\n"
-             " * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,\n"
-             " * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.\n"
-             " * See the Mulan PSL v2 for more details.\n"
+             " * This file is a part of the CANN Open Software.\n"
+             " * Licensed under CANN Open Software License Agreement Version 1.0 (the \"License\").\n"
+             " * Please refer to the License for details. "
+             "You may not use this file except in compliance with the License.\n"
+             " * THIS SOFTWARE IS PROVIDED ON AN \"AS IS\" BASIS, "
+             "WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,\n"
+             " * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.\n"
+             " * See LICENSE in the root of the software repository for the full text of the License.\n"
              " */\n").format(year=datetime.datetime.today().year)
         bgn_src += "\n"
         bgn_src += \

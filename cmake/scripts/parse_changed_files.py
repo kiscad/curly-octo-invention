@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
 # coding: utf-8
 # Copyright (c) 2024 Huawei Technologies Co., Ltd.
-#
-# ascendc_ops is licensed under Mulan PSL v2.
-# You can use this software according to the terms and conditions of the Mulan PSL v2.
-# You may obtain a copy of Mulan PSL v2 at:
-#
-# http://license.coscl.org.cn/MulanPSL2
-#
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-# See the Mulan PSL v2 for more details.
-# ============================================================================
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
 import argparse
 import logging
 from pathlib import Path
@@ -140,9 +136,9 @@ class Parser:
             lines = fh.readlines()
 
         ops_test_option_lst: List[str] = []
-        for l in lines:
-            l = l.strip()
-            f = Path(l)
+        for cur_line in lines:
+            cur_line = cur_line.strip()
+            f = Path(cur_line)
             if f.is_absolute():
                 logging.error("%s is absolute path.", f)
                 return ""
@@ -165,6 +161,7 @@ class Parser:
         for m in self.modules:
             m.print()
 
+
 class Process:
 
     @staticmethod
@@ -176,7 +173,6 @@ class Process:
         parser.print()
         tests_ut_ops_test = parser.get_tests_ut_ops_test(file=args.file[0])
         return tests_ut_ops_test
-
 
     @staticmethod
     def main() -> str:

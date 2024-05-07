@@ -1,22 +1,18 @@
 /**
  * Copyright (c) 2023-2024 Huawei Technologies Co., Ltd.
- *
- * ascendc_ops is licensed under Mulan PSL v2.
- * You can use this software according to the terms and conditions of the Mulan PSL v2.
- * You may obtain a copy of Mulan PSL v2 at:
- *
- * http://license.coscl.org.cn/MulanPSL2
- *
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
- * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
- * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
- * See the Mulan PSL v2 for more details.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 /*!
  * \file flash_attention_score_grad_bngs1s2_b.h
  * \brief
  */
+
 #ifndef FLASH_ATTENTION_SCORE_GRAD_BNGS1S2_B_H_
 #define FLASH_ATTENTION_SCORE_GRAD_BNGS1S2_B_H_
 
@@ -1158,4 +1154,5 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
     }
     SyncAll();
 }
-#endif
+
+#endif  // FLASH_ATTENTION_SCORE_GRAD_BNGS1S2_B_H_
