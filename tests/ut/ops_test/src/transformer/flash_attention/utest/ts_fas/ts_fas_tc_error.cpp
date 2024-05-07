@@ -35,8 +35,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Layout_Case)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -59,8 +59,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_HeadNum_Case_001)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -83,8 +83,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_HeadNum_Case_002)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -107,8 +107,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_001)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -132,8 +132,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_002)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -157,8 +157,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_003)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -182,8 +182,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_004)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -207,8 +207,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_005)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -231,8 +231,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_QKVShape_Case_006)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
     ASSERT_TRUE(cs.Init());
@@ -258,8 +258,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_001)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -284,8 +284,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_002)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -310,8 +310,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_003)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -336,8 +336,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_AttenMask_Case_004)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -362,8 +362,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_001)
                        PseShapeType::B_N1_S1_S2,                       /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -388,8 +388,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_002)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -417,8 +417,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_003)
                        PseShapeType::B_N1_ALIBI_S1_S2,                 /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -441,8 +441,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_004)
                        PseShapeType::B_N1_ALIBI_S1_S2,                 /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -468,8 +468,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Pse_Case_005)
                        PseShapeType::B_N1_ALIBI_S1_S2,                 /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -495,8 +495,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_001)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {},                                             /* ActualSeqQTensorData */
@@ -523,8 +523,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_002)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {},                                             /* ActualSeqQTensorData */
@@ -551,8 +551,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_003)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {1536, 128, 1536},                              /* PrefixTensorData */
                        {},                                             /* ActualSeqQTensorData */
@@ -578,8 +578,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_004)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {4096, 128, 1536},                              /* PrefixTensorData */
                        {},                                             /* ActualSeqQTensorData */
@@ -605,8 +605,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_005)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {4096, 512, 512},                               /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -632,8 +632,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_006)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {512, 512, 512},                                /* PrefixTensorData */
                        {1024, 2048, 3072},                             /* ActualSeqQTensorData */
@@ -659,8 +659,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_Prefix_Case_007)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {128, 512, 512},                                /* PrefixTensorData */
                        {},                                             /* ActualSeqQTensorData */
@@ -686,8 +686,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_KeepProb_Case)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -710,8 +710,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case001)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -734,8 +734,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case002)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -758,8 +758,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case003)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                          /* PrefixShapeType */
     );
 
@@ -782,8 +782,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case004)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -809,8 +809,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case005)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -836,8 +836,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case006)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -863,8 +863,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case007)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -890,8 +890,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case008)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -917,8 +917,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case009)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -944,8 +944,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case010)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -971,8 +971,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case011)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -998,8 +998,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case012)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -1025,8 +1025,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case013)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */
@@ -1052,8 +1052,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invaild_PreTokens_NextTokens_Case014)
                        PseShapeType::NONE,                             /* PseShapeType */
                        DropMaskShapeType::NONE,                        /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
                        {2048, 4096, 6144},                             /* ActualSeqQTensorData */

@@ -43,8 +43,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {28, 41, 57},                                   /* ActualSeqQTensorData */
@@ -65,8 +65,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2800, 4100, 5700},                             /* ActualSeqQTensorData */
@@ -86,8 +86,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {28, 41, 57},                                   /* ActualSeqQTensorData */
@@ -107,8 +107,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {28, 41, 57},                                   /* ActualSeqQTensorData */
@@ -128,8 +128,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {28, 41, 57},                                   /* ActualSeqQTensorData */
@@ -149,8 +149,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_ALIBI_S1_S2,                 /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048, 2321, 2515},                             /* ActualSeqQTensorData */
@@ -170,8 +170,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::_1_N1_ALIBI_S1_S2,                /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048, 2321, 2515},                             /* ActualSeqQTensorData */
@@ -191,8 +191,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048, 2321, 2515},                             /* ActualSeqQTensorData */
@@ -212,8 +212,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {100, 120, 130, 230, 234},                      /* ActualSeqQTensorData */
@@ -234,8 +234,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                 PseShapeType::NONE,                             /* PseShapeType */
                 DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                 PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                 PrefixShapeType::NONE,                          /* PrefixShapeType */
                 {},                                             /* PrefixTensorData */
                 {59, 1568, 1713, 1771, 1818, 1861, 2424, 3026, 3165, 3216, 3241, 4573, 4645}, /* ActualSeqQTensorData */
@@ -256,8 +256,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048, 4096, 6144, 8192},                       /* ActualSeqQTensorData */
@@ -277,8 +277,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032, 1033},  /* ActualSeqQTensorData */
@@ -298,8 +298,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032, 1033},  /* ActualSeqQTensorData */
@@ -319,8 +319,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_ALIBI_S1_S2,                 /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048},                                         /* ActualSeqQTensorData */
@@ -340,8 +340,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::_1_N1_ALIBI_S1_S2,                /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048},                                         /* ActualSeqQTensorData */
@@ -361,8 +361,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048, 2321, 2515},                             /* ActualSeqQTensorData */
@@ -382,8 +382,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048, 2321, 2515},                             /* ActualSeqQTensorData */
@@ -403,8 +403,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::B,                             /* PrefixShapeType */
                     {32, 64, 32, 64},                               /* PrefixTensorData */
                     {64, 192, 256, 384},                            /* ActualSeqQTensorData */
@@ -424,8 +424,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::_1_N1_ALIBI_S1_S2,                /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048},                                         /* ActualSeqQTensorData */
@@ -445,8 +445,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::_1_N1_ALIBI_S1_S2,                /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048},                                         /* ActualSeqQTensorData */
@@ -466,8 +466,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048, 2321, 2515},                             /* ActualSeqQTensorData */
@@ -487,8 +487,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {2048, 2321, 2515},                             /* ActualSeqQTensorData */
@@ -539,8 +539,8 @@ const auto Tc_Fag_UnpaddedAttention_InvalidParam_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
                     {28, 41, 57},                                   /* ActualSeqQTensorData */

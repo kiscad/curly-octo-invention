@@ -50,8 +50,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_FullCore_SpecCase_001)
                        PseShapeType::NONE,                          /* PseShapeType */
                        DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                       /* PrefixShapeType */
                        {},                                          /* PrefixTensorData */
                        {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -79,8 +79,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_001)
                        PseShapeType::NONE,                          /* PseShapeType */
                        DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                       /* PrefixShapeType */
                        {},                                          /* PrefixTensorData */
                        {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -107,8 +107,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_002)
                        PseShapeType::NONE,                          /* PseShapeType */
                        DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                       /* PrefixShapeType */
                        {},                                          /* PrefixTensorData */
                        {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -135,8 +135,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_003)
                        PseShapeType::NONE,                          /* PseShapeType */
                        DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                       /* PrefixShapeType */
                        {},                                          /* PrefixTensorData */
                        {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -164,8 +164,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_004)
                        PseShapeType::NONE,                          /* PseShapeType */
                        DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                       /* PrefixShapeType */
                        {},                                          /* PrefixTensorData */
                        {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -192,8 +192,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_005)
                        PseShapeType::B_N1_S1_S2,                    /* PseShapeType */
                        DropMaskShapeType::B_N1_S1_S2,               /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                       AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                       AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                        PrefixShapeType::NONE)                       /* PrefixShapeType */
     );
 
@@ -217,8 +217,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                    /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,               /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_002", true,       /* CaseName, Enable */
@@ -234,8 +234,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_003", true,       /* CaseName, Enable */
@@ -251,8 +251,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                     /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_004", true,       /* CaseName, Enable */
@@ -268,8 +268,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                    /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,               /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_005", true,       /* CaseName, Enable */
@@ -285,8 +285,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_006", true,       /* CaseName, Enable */
@@ -302,8 +302,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_007", true,       /* CaseName, Enable */
@@ -319,8 +319,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_008", true,       /* CaseName, Enable */
@@ -336,8 +336,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                    /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::NONE,                    /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::NONE,                    /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_009", true,       /* CaseName, Enable */
@@ -353,8 +353,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::B,                          /* PrefixShapeType */
                     {512, 1024, 1536},                           /* PrefixTensorData */
                     {},                                          /* ActualSeqQTensorData */
@@ -373,8 +373,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_012", true,       /* CaseName, Enable */
@@ -390,8 +390,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::NONE,                    /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::NONE,                    /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_Redline_FullCore_Case_013", true,       /* CaseName, Enable */
@@ -407,8 +407,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -427,8 +427,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,               /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -447,8 +447,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -467,8 +467,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -487,8 +487,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -507,8 +507,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -527,8 +527,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -547,8 +547,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -567,8 +567,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6000},                          /* ActualSeqQTensorData */
@@ -587,8 +587,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -607,8 +607,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {1600, 3200, 4800},                          /* ActualSeqQTensorData */
@@ -627,8 +627,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {1600, 3200, 4800},                          /* ActualSeqQTensorData */
@@ -647,8 +647,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {1600, 3200, 4800},                          /* ActualSeqQTensorData */
@@ -667,8 +667,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -687,8 +687,8 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                       /* PrefixShapeType */
                     {},                                          /* PrefixTensorData */
                     {2048, 4096, 6144},                          /* ActualSeqQTensorData */
@@ -728,8 +728,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                         /* PseShapeType */
                     DropMaskShapeType::NONE,                    /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::NONE,                   /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::NONE,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                      /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_002", true,             /* CaseName, Enable */
@@ -745,8 +745,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                  /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,             /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,            /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,            /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_f16_run_kernel)", true,  /* CaseName, Enable */
@@ -762,8 +762,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,              /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                      /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_bf16_run_kernel)", true, /* CaseName, Enable */
@@ -779,8 +779,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,              /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                      /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_003", true,              /* CaseName, Enable */
@@ -796,8 +796,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                         /* PseShapeType */
                     DropMaskShapeType::NONE,                    /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                      /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_004", true,             /* CaseName, Enable */
@@ -813,8 +813,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_005", true,             /* CaseName, Enable */
@@ -830,8 +830,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                     /* PrefixShapeType */
                     {512, 1024, 1536},                         /* PrefixTensorData */
                     {},                                        /* ActualSeqQTensorData */
@@ -850,8 +850,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,              /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                      /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_007", true,              /* CaseName, Enable */
@@ -867,8 +867,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,              /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::SPARSE,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::SPARSE,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                      /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_008", true,              /* CaseName, Enable */
@@ -884,8 +884,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,              /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::B,                         /* PrefixShapeType */
                     {512, 1024, 1536},                          /* PrefixTensorData */
                     {},                                         /* ActualSeqQTensorData */
@@ -904,8 +904,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,              /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::B,                         /* PrefixShapeType*/
                     {512, 1024, 1536},                          /* PrefixTensorData */
                     {},                                         /* ActualSeqQTensorData */
@@ -924,8 +924,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2,              /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::B,                         /* PrefixShapeType */
                     {512, 1024, 1536},                          /* PrefixTensorData */
                     {},                                         /* ActualSeqQTensorData */
@@ -944,8 +944,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::NONE,                    /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::B,                         /* PrefixShapeType */
                     {512, 1024, 1536},                          /* PrefixTensorData */
                     {},                                         /* ActualSeqQTensorData */
@@ -964,8 +964,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                   /* PseShapeType */
                     DropMaskShapeType::NONE,                    /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                     PrefixShapeType::B,                         /* PrefixShapeType */
                     {512, 1024, 1536},                          /* PrefixTensorData */
                     {},                                         /* ActualSeqQTensorData */
@@ -984,8 +984,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::NONE,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::NONE,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_014", true,             /* CaseName, Enable */
@@ -1001,8 +1001,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_015", true,             /* CaseName, Enable */
@@ -1018,8 +1018,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_016", true,             /* CaseName, Enable */
@@ -1035,8 +1035,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_017", true,             /* CaseName, Enable */
@@ -1052,8 +1052,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_018", true,             /* CaseName, Enable */
@@ -1069,8 +1069,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_019", true,             /* CaseName, Enable */
@@ -1086,8 +1086,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_020", true,             /* CaseName, Enable */
@@ -1103,8 +1103,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_021", true,             /* CaseName, Enable */
@@ -1120,8 +1120,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_022", true,             /* CaseName, Enable */
@@ -1137,8 +1137,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_023", true,             /* CaseName, Enable */
@@ -1154,8 +1154,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_024", true,             /* CaseName, Enable */
@@ -1171,8 +1171,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_025", true,             /* CaseName, Enable */
@@ -1188,8 +1188,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_026", true,             /* CaseName, Enable */
@@ -1205,8 +1205,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_027", true,             /* CaseName, Enable */
@@ -1222,8 +1222,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_028", true,             /* CaseName, Enable */
@@ -1239,8 +1239,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                        /* PseShapeType */
                     DropMaskShapeType::NONE,                   /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                     /* PrefixShapeType */
             ),
     FasCase("Fas_Redline_SpecCore_Case_029", true,               /* CaseName, Enable */
@@ -1256,8 +1256,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::PREFIXCOMPRESS,          /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::PREFIXCOMPRESS,          /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::B,                          /* PrefixShapeType */
                     {1000, 0, 2952},                             /* PrefixTensorData */
                     {2048, 3072, 4000},                          /* ActualSeqQTensorData */
@@ -1276,8 +1276,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::PREFIXCOMPRESS,          /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
+                    AttenMaskShapeType::PREFIXCOMPRESS,          /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::B,                          /* PrefixShapeType */
                     {100, 0, 200}, {}, {})                       /* PrefixTensorData */
             )

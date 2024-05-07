@@ -35,8 +35,8 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_Us1s2Bbn2_IllegalAttenMaskShape_001)
                        PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                        DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                        PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                       AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE),                         /* PrefixShapeType */
                FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
     );
@@ -62,8 +62,8 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_Us1s2Bbn2_IllegalAttenMaskShape_002)
                        PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                        DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                        PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                       AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType*/
-                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                       AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE),                         /* PrefixShapeType */
                FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
     );
@@ -88,8 +88,8 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_Us1s2Bbn2_IllegalPseShape_001)
                        PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                        DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                        PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_UINT8,                         /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_UINT8,                         /* AttentionMaskDtype */
                        PrefixShapeType::NONE),                         /* PrefixShapeType */
                FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
     );
@@ -114,8 +114,8 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_Us1s2Bbn2_IllegalPseShape_002)
                        PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                        DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                        PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                       ge::DataType::DT_UINT8,                         /* AttentionMaskDtype*/
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_UINT8,                         /* AttentionMaskDtype */
                        PrefixShapeType::NONE),                         /* PrefixShapeType */
                FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
     );
@@ -148,8 +148,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -166,8 +166,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -184,8 +184,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -202,8 +202,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -220,8 +220,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -238,8 +238,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_1_S1_S2,                  /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_1_S1_S2,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -256,8 +256,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::_1_1_S1_S2,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::_1_1_S1_S2,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -274,8 +274,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -292,8 +292,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_FLOAT,                         /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_FLOAT,                         /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -310,8 +310,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_INT32,                         /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_INT32,                         /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -328,8 +328,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -346,8 +346,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -364,8 +364,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::B_N1_S1_S2,                 /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -382,8 +382,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_S1_S2,                       /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -400,8 +400,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::_1_N1_S1_S2,                      /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -418,8 +418,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_ALIBI_S1_S2,                 /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_UINT8,                         /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_UINT8,                         /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -436,8 +436,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::_1_N1_ALIBI_S1_S2,                /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_UINT8,                         /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_UINT8,                         /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -454,8 +454,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::_1_N1_S1_S2,                      /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_UINT8,                         /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_UINT8,                         /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -472,8 +472,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -490,8 +490,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -508,8 +508,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -526,8 +526,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -544,8 +544,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -562,8 +562,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -580,8 +580,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -598,8 +598,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -616,8 +616,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -634,8 +634,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
@@ -652,8 +652,8 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::B,                             /* PrefixShapeType */
                     {332, 482, 196, 245, 177, 71},                  /* PrefixTensorData */
                     {},                                             /* ActualSeqQTensorData */
@@ -705,8 +705,8 @@ const auto Tc_Fag_Us1s2Bbn2_InvalidShape_BatchCase = ::testing::Values(
                     PseShapeType::B_N1_1_S2,                        /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             )
@@ -718,18 +718,18 @@ class Ts_Fag_Ascend910B2_Us1s2Bbn2_InvalidPrefixCompressShape : public Ts_Fag_As
 
 TEST_P(Ts_Fag_Ascend910B2_Us1s2Bbn2_InvalidPrefixCompressShape, Tc_AttenmaskErrShapeForPrefixCompress)
 {
-//    ASSERT_TRUE(case_->Init());
-//    case_->param.attenMask =
-//        Tensor("attenMask", {2048, 2048}, "not_3072_2048(Invalid)", case_->param.dtype, ge::FORMAT_ND);
-//    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
+    //    ASSERT_TRUE(case_->Init());
+    //    case_->param.attenMask =
+    //        Tensor("attenMask", {2048, 2048}, "not_3072_2048(Invalid)", case_->param.dtype, ge::FORMAT_ND);
+    //    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
 }
 
 TEST_P(Ts_Fag_Ascend910B2_Us1s2Bbn2_InvalidPrefixCompressShape, Tc_PrefixErrShapeForPrefixCompress)
 {
-//    ASSERT_TRUE(case_->Init());
-//    case_->param.prefix = Tensor("prefix", {110, 110, 110, 110, 110, 110, 110}, "prefixN_gt_B(Invalid)",
-//                                 case_->param.dtype, ge::FORMAT_ND);
-//    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
+    //    ASSERT_TRUE(case_->Init());
+    //    case_->param.prefix = Tensor("prefix", {110, 110, 110, 110, 110, 110, 110}, "prefixN_gt_B(Invalid)",
+    //                                 case_->param.dtype, ge::FORMAT_ND);
+    //    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
 }
 
 const auto Tc_Fag_Us1s2Bbn2_InvalidPrefixCompressShape_BatchCase = ::testing::Values(
@@ -747,8 +747,8 @@ const auto Tc_Fag_Us1s2Bbn2_InvalidPrefixCompressShape_BatchCase = ::testing::Va
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
                     PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                    AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType*/
-                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::B,                             /* PrefixShapeType */
                     {332, 482, 196, 245, 177, 71},                  /* PrefixTensorData */
                     {},                                             /* ActualSeqQTensorData */
