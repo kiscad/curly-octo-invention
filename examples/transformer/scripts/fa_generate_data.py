@@ -14,9 +14,9 @@ import sys
 
 case_name = sys.argv[1]
 if case_name == 'test_flash_attention_score':
-    query = np.random.uniform(-0.1, 0.1, (256,1,512)).astype(np.float16)
-    key = np.random.uniform(-0.1, 0.1, (256,1,512)).astype(np.float16)
-    value = np.random.uniform(-0.1, 0.1, (256,1,512)).astype(np.float16)
+    query = np.random.uniform(-0.1, 0.1, (2048,1,128)).astype(np.float16)
+    key = np.random.uniform(-0.1, 0.1, (2048,1,128)).astype(np.float16)
+    value = np.random.uniform(-0.1, 0.1, (2048,1,128)).astype(np.float16)
     query.tofile('query.bin')
     key.tofile('key.bin')
     value.tofile('value.bin')

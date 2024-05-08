@@ -18,18 +18,17 @@ echo "=========================================== Run $case_name ===============
 echo "=========================================== Generate input data ======================================"
 python3 ${CURRENT_DIR}/fa_generate_data.py $case_name
 
-echo "=========================================== Excute ${test_program} sample start ================="
+echo "=========================================== Excute $case_name sample start ===================="
 # execute test program
 ${test_program}
 if [ $? -ne 0 ];then
     echo "Error: Excute ${test_program} failed."
     exit 1
 fi
-echo "=========================================== Excute ${test_program} sample end ==================="
+echo "=========================================== Excute $case_name sample end ======================"
 
-echo "=========================================== Show sample result start ================================="
 python3 ${CURRENT_DIR}/fa_print_result.py $case_name
-echo "=========================================== Show sample result end ==================================="
+
 rm -rf *.bin
 echo "=========================================== Run $case_name success =============================="
 exit 0

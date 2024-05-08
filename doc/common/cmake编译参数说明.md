@@ -16,7 +16,7 @@
 - 指定tilingkey编译，支持指定一个或者多个，多个tilingkey以分号分割，并用引号包含；不设置时默认编译所有tilingkey，建议配合ASCEND_OP_NAME参数一起使用，示例如下：
 
   ```
-  -DASCEND_OP_NAME="flash_attention_score" -DTILING_KEY="1000;2000;2022"
+  -DASCEND_OP_NAME="flash_attention_score" -DTILING_KEY="10000000000220132943;10000000100220130943"
   ```
 
 - ASCEND_COMPUTE_UNIT：编译指定产品类型，支持指定一个或者多个，多个产品类型以逗号分隔，并用引号包含；不设置时默认编译Atlas A2 训练系列产品，示例如下：

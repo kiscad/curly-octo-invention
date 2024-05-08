@@ -11,24 +11,38 @@
 
 import numpy as np
 import sys
+import multiprocessing
 
-case_name = sys.argv[1]
-if case_name == 'test_flash_attention_score' or case_name == 'test_flash_attention_varLen_score':
-    softmaxMax = np.fromfile('softmaxMax.bin', dtype=np.float32)
-    print('softmaxMax: ', softmaxMax)
+def show():
+    case_name = sys.argv[1]
+    print_head = "=========================================== Show sample " + case_name + " result start ================="
+    print(print_head)
+    if case_name == 'test_flash_attention_score' or case_name == 'test_flash_attention_varLen_score':
+        softmaxMax = np.fromfile('softmaxMax.bin', dtype=np.float32)
+        print('softmaxMax: ', softmaxMax)
 
-    softmaxSum = np.fromfile('softmaxSum.bin', dtype=np.float32)
-    print('softmaxSum: ', softmaxSum)
+        softmaxSum = np.fromfile('softmaxSum.bin', dtype=np.float32)
+        print('softmaxSum: ', softmaxSum)
 
-    attentionOut = np.fromfile('attentionOut.bin', dtype=np.float16)
-    print('attentionOut: ', attentionOut)
+        attentionOut = np.fromfile('attentionOut.bin', dtype=np.float16)
+        print('attentionOut: ', attentionOut)
 
-else:
-    dq = np.fromfile('dq.bin', dtype=np.float16)
-    print('dq: ', dq)
+    else:
+        dq = np.fromfile('dq.bin', dtype=np.float16)
+        print('dq: ', dq)
 
-    dk = np.fromfile('dk.bin', dtype=np.float16)
-    print('dk: ', dk)
+        dk = np.fromfile('dk.bin', dtype=np.float16)
+        print('dk: ', dk)
 
-    dv = np.fromfile('dv.bin', dtype=np.float16)
-    print('dv: ', dv)
+        dv = np.fromfile('dv.bin', dtype=np.float16)
+        print('dv: ', dv)
+    print_end = "=========================================== Show sample " + case_name +" result end ==================="
+    print(print_end)
+
+if __name__ == '__main__':
+    # 创建进程对象
+    p = multiprocessing.Process(target=show)
+    # 启动进程
+    p.start()
+    # 等待进程结束
+    p.join()
