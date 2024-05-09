@@ -117,4 +117,4 @@ __aicore__ inline void ComputeDropMask(LocalTensor<T>& dstTensor, LocalTensor<T>
     }
 }
 
-#endif  // DROPMASK_H
+#endif // DROPMASK_H

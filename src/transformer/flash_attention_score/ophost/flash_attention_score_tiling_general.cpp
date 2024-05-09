@@ -988,9 +988,17 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
                     "Query T(%ld) and key T(%ld) need equal to respectively sum of seqLen(%ld) and sekvLen(%ld).",
                     t1Size, t2Size, accumS1, accumS2),
                 return false);
+            for (int64_t i = 0; i < bSize; ++i) {
+                OPS_ERR_IF(actualSeqLenData[i] != 0 && actualSeqLenKvData[i] == 0,
+                    OPS_REPORT_VECTOR_INNER_ERR(
+                        opName,
+                        "Batch(%ld) seqLen is not 0 and sekvLen is 0, this scene is not supported.",
+                        i),
+                    return false);
+            }
             uint32_t firstValidIndex = 0;
             uint32_t lastValidIndex = bSize - 1;
-            for (auto i = 0; i < bSize; ++i) {
+            for (int64_t i = 0; i < bSize; ++i) {
                 if (actualSeqLenData[i] != 0) {
                     firstValidIndex = static_cast<uint32_t>(i);
                     break;

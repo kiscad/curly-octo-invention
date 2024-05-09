@@ -43,7 +43,7 @@ const auto Tc_Fa_Redline_Case = ::testing::Values(
                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(24, 5, 1, 9216, 9216, 64,                       /* B,N2,G,S1,S2,D */
-                   ge::DataType::DT_FLOAT16, LayoutType::BNSD,     /* Dtype,Layout*/
+                   ge::DataType::DT_FLOAT16, LayoutType::BNSD,     /* Dtype,Layout */
                    0.125f, 0.9f, 65536, 65536,                     /* Scale,KeepProb,PreTokens,NxtTokens */
                    0, 0,                                           /* InnerPrecise,SparseMode */
                    PseShapeType::NONE,                             /* PseShapeType */

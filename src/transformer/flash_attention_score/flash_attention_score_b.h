@@ -1293,4 +1293,4 @@ FlashAttentionScoreB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T
     }
 }
 
-#endif  // FLASH_ATTENTION_SCORE_B_H
+#endif // FLASH_ATTENTION_SCORE_B_H

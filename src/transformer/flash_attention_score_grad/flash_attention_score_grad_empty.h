@@ -82,4 +82,4 @@ template <typename T> __aicore__ inline void FlashAttentionScoreGradEmpty<T>::Pr
     }
 }
 
-#endif  // FLASH_ATTENTION_SCORE_GRAD_EMPTY_H_
+#endif // FLASH_ATTENTION_SCORE_GRAD_EMPTY_H_

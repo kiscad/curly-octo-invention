@@ -134,4 +134,4 @@ __aicore__ inline int32_t Align(int32_t shape)
     return alignedSize;
 }
 
-#endif  // FLASH_ATTENTION_UTIL_H
+#endif // FLASH_ATTENTION_UTIL_H

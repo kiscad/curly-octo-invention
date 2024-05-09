@@ -1155,4 +1155,4 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
     SyncAll();
 }
 
-#endif  // FLASH_ATTENTION_SCORE_GRAD_BNGS1S2_B_H_
+#endif // FLASH_ATTENTION_SCORE_GRAD_BNGS1S2_B_H_

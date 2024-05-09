@@ -315,4 +315,4 @@ __aicore__ inline void PseCompute(LocalTensor<T> &dstTensor, LocalTensor<T> &pse
     }
 }
 
-#endif  // FLASH_ATTENTION_SCORE_PSE_H
+#endif // FLASH_ATTENTION_SCORE_PSE_H

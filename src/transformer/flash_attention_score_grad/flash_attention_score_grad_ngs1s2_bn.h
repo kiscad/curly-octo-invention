@@ -1273,4 +1273,4 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16
     SyncAll();
 }
 
-#endif  // FLASH_ATTENTION_SCORE_GRAD_NGS1S2_BN_H_
+#endif // FLASH_ATTENTION_SCORE_GRAD_NGS1S2_BN_H_

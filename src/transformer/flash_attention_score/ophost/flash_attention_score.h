@@ -25,4 +25,4 @@ FlashAttentionScore(const aclTensor *query, const aclTensor *key, const aclTenso
                     int64_t innerPreciseOptional, int64_t sparseModeOptional, aclOpExecutor *executor);
 }
 
-#endif  // OP_API_INC_LEVEL0_OP_FLASH_ATTENTION_SCORE_OP_H_
+#endif // OP_API_INC_LEVEL0_OP_FLASH_ATTENTION_SCORE_OP_H_

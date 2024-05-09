@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-
 /*!
  * \file ts_fas_tc_redline.cpp
  * \brief FlashAttentionScore 正向用例.
