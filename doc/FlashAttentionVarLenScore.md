@@ -9,17 +9,19 @@ Atlas A2 训练系列产品
 ## 功能描述
 
 -   算子功能：训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**跟FlashAttentionScore接口的区别是该接口支持可变长S的计算**。
--   计算公式：
+- 计算公式：
 
     注意力的正向计算公式如下：
 
     $$
-    Attention(Q,K,V)=Dropout(Softmax(Mask(\frac{QK^T+pse}{\sqrt{d}})))V
+    attention\_out=Dropout(Softmax(Mask(scale*(pse+query*key^T),atten\_mask)),keep\_prob)*value
     $$
+
+
 
 ##  实现原理
 
-实现原理同[FlashAttentionScore](./FlashAttentionScore.md).
+实现原理同[FlashAttentionScore](./FlashAttentionScore.md)。
 
 ## 算子执行接口
 每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnFlashAttentionVarLenScoreGetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionVarLenScore”接口执行计算。
@@ -36,68 +38,59 @@ Atlas A2 训练系列产品
 
 - **参数说明：**
 
-  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型支持FLOAT16、BFLOAT16，数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND，综合约束请见**约束与限制**。
+  - query（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16，数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
 
-  - key（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，数据类型支持FLOAT16、BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND，综合约束请见**约束与限制**。
+  - key（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
 
-  - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型支持FLOAT16、BFLOAT16，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND，综合约束请见**约束与限制**。
+  - value（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
 
-  - realShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，数据类型支持FLOAT16、BFLOAT16，数据类型与query的数据类型一致，[数据格式](common/数据格式.md)支持ND，varlen场景为多个batch的pse连续内存排布，其shape和数据排布可表示为![img](https://resource.idp.huawei.com/idpresource/nasshare/editor/image/34040284354/1_zh-cn_formulaimage_0000001886527709.png)，其中sq表示每个batch上query的sequence length，skv表示每个batch上key、value的sequence length。如果maxSq大于1024、每个batch的Sq与Skv等长且是sparseModeOptional为0、2、3的下三角掩码场景，可使能alibi位置编码压缩，此时只需要输入原始PSE最后1024行进行内存优化，即alibi_compress = ori_pse\[:, :, -1024:, :\]，参数每个batch不相同时，输入BNHSkv(H=1024)，每个batch相同时，输入1NHSkv(H=1024)。后续章节如无特殊说明，S表示query或key、value的sequence length，Sq表示query的sequence length，Skv表示key、value的sequence length，SS表示Sq*Skv。
+  - realShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，数据类型支持FLOAT16、BFLOAT16，数据类型与query的数据类型一致，[数据格式](common/数据格式.md)支持ND。如果maxSq大于1024、每个batch的Sq与Skv等长且是sparseModeOptional为0、2、3的下三角掩码场景，可使能alibi位置编码压缩，此时只需要输入原始PSE最后1024行进行内存优化，即alibi_compress = ori_pse\[:, :, -1024:, :\]，参数每个batch不相同时，输入BNHSkv(H=1024)，每个batch相同时，输入1NHSkv(H=1024)。后续章节如无特殊说明，S表示query或key、value的sequence length，Sq表示query的sequence length，Skv表示key、value的sequence length，SS表示Sq*Skv。
 
-  - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的dropout，可选参数。数据类型支持UINT8（标识8个1bit BOOL），[数据格式](common/数据格式.md)支持ND。
+  - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的Dropout，可选参数。数据类型支持UINT8（标识8个1bit BOOL），[数据格式](common/数据格式.md)支持ND，其shape和数据排布可表示为：
+    $$
+    (\sum_{b=0}^{B-1} (\sum_{n=0}^{N-1}(Sq*Skv)))/8
+    $$
 
   - paddingMaskOptional（aclTensor\*，计算输入）：**预留参数，暂未使用**。
 
-  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的mask，可选参数，数据类型支持BOOL、UINT8，[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[maxSq,maxSkv\]。
+  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的atten_mask，可选参数，取值为1代表该位不参与计算（不生效），为0代表该位参与计算，数据类型支持BOOL、UINT8，[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[maxSq, maxSkv\]。
 
-  - prefixOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表prefix稀疏计算场景每个Batch的N值，[数据格式](common/数据格式.md)支持ND，综合约束请见**约束与限制**。
+  - prefixOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，代表prefix稀疏计算场景每个Batch的N值，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
 
-  - actualSeqQLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。描述了每个Batch对应的query S大小。
+  - actualSeqQLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。描述了每个Batch对应的query的sequence length。
 
-  - actualSeqKvLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。描述了每个Batch对应的key/value S大小。
+  - actualSeqKvLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。描述了每个Batch对应的key/value的sequence length。
 
-  - scaleValueOptional（double，计算输入）：Host侧的double，公式中d开根号的倒数，数据类型支持DOUBLE，代表缩放系数，作为计算流中Muls的scalar值。
+  - scaleValueOptional（double，计算输入）：Host侧的double，公式中的scale，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE，一般设置为D^-0.5。
 
-  - keepProbOptional（double，计算输入）：Host侧的double，数据类型支持DOUBLE，代表dropMaskOptional中1的比例。
+  - keepProbOptional（double，计算输入）：Host侧的double，可选参数，代表dropMaskOptional中1的比例，数据类型支持DOUBLE。综合约束请见**约束与限制**。
 
-  - preTockensOptional（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于稀疏计算 ，表示slides window的左边界。综合约束请见**约束与限制**。
+  - preTockensOptional（int64\_t，计算输入）：Host侧的int64_t，可选参数，用于稀疏计算 ，表示slides window的左边界，数据类型支持INT64。综合约束请见**约束与限制**。
 
-  - nextTockensOptional（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于稀疏计算，表示slides window的右边界。综合约束请见**约束与限制**。
+  - nextTockensOptional（int64\_t，计算输入）：Host侧的int64_t，可选参数，用于稀疏计算，表示slides window的右边界，数据类型支持INT64。综合约束请见**约束与限制**。
 
-  - headNum（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，代表单卡的head个数。
+  - headNum（int64\_t，计算输入）：Host侧的int64_t，代表单卡的head个数，即输入shape中的N轴长度。数据类型支持INT64。综合约束请见**约束与限制**。
 
-  - inputLayout（string\*，计算输入）：Host侧的string，数据类型支持String，代表输入query、key、value的数据排布格式，支持TND。
-
-    **说明：** 
-    query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
-
-  - innerPreciseOptional（int64_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于提升精度，默认配置为0即可。
+  - inputLayout（string\*，计算输入）：Host侧的string。数据类型支持String，代表输入query、key、value的数据排布格式，支持TND。
 
     **说明：** 
-    当前0、1为保留配置值，当计算过程中存在整行mask进而导致精度有损失时，可以尝试将该参数配置为2以提升精度，但是该配置会导致性能下降。
+    query、key、value数据排布格式仅支持TND，T是B和S合轴紧密排列的数据（每个batch的SeqLenQ和SeqLenKV），其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
 
-  - sparseModeOptional（int64\_t，计算输入）：Host侧的int64_t；数据类型支持INT64；用户不特意指定时可传入默认值0，支持配置值为0、1、2、3、4、6、7、8。当整网的atten_mask都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量。综合约束请见**约束与限制**。
+  - innerPreciseOptional（int64_t，计算输入）：Host侧的int64_t。数据类型支持INT64，用于提升精度，默认配置为0即可。
 
-    - sparseModeOptional为0时，代表defaultMask模式，如果attenMaskOptional未传入则不做mask操作，忽略preTockensOptional和nextTockensOptional；如果传入，则需要传入完整的attenMaskOptional矩阵（maxSq \* maxSkv），表示preTockensOptional和nextTockensOptional之间的部分需要计算。
-    - sparseModeOptional为1时，代表allMask，即传入完整的attenMaskOptional矩阵。
-    - sparseModeOptional为2时，代表leftUpCausal模式的mask，对应以左上顶点为划分的下三角场景，需要传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
-    - sparseModeOptional为3时，代表rightDownCausal模式的mask，对应以右下顶点为划分的下三角场景，需要传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
-    - sparseModeOptional为4时，代表band场景，即计算preTockensOptional和nextTockensOptional之间的部分，需要传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
-    - sparseModeOptional为5时，**不支持**。
-    - sparseModeOptional为6时，代表prefix压缩场景，需要传入shape为\[3072, 2048\]的attenMaskOptional矩阵；分为两部分：\[2048, 2048\]的下三角矩阵；\[1024, 2048\]的矩阵，左半部分全0，右半部分全1。
-    - sparseModeOptional为7时，代表rightDownCausal_Band场景，该场景由长序列外切产生（即长序列在模型脚本中进行多卡切query的sequence length ），需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵；band表示的是最后一个Batch的sparse类型；如果只有一个Batch，即为最后一个Batch，需要配置band模式的参数综合约束请见**约束与限制**。
-    - sparseModeOptional为8时，代表band_LeftUpCausal场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵；band表示的是第一个Batch的sparse类型；如果只有一个Batch，既为第一个Batch，需要配置band模式的参数；综合约束请见**约束与限制**。
+    **说明：** 当前0、1为保留配置值，2为使能无效行计算，其功能是避免在计算过程中存在整行mask进而导致精度有损失，但是该配置会导致性能下降。
 
-    **说明：**
-    sparseModeOptional配置为1、2、3、6时，用户配置的preTockensOptional和nextTockensOptional不会生效；sparseModeOptional配置为0、4时，须保证attenMaskOptional与preTockensOptional、nextTockensOptional的范围一致。
+    如果算子可判断出存在无效行场景，会自动使能无效行计算，例如sparseModeOptional为3，Sq > Skv场景。
 
-  - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。
+  - sparseModeOptional（int64\_t，计算输入）：Host侧的int64_t，表示sparse的模式，可选参数 。数据类型支持INT64。默认配置为0即可，支持配置值为0、1、2、3、4、6、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
-  - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。
+  - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]。[数据格式](common/数据格式.md)支持ND。
 
-  - softmaxOutOut（aclTensor\*，计算输出）：**预留参数，暂未使用**。
+  - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]。[数据格式](common/数据格式.md)支持ND。
 
-  - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16，数据类型query的数据类型一致。[数据格式](common/数据格式.md)支持ND。
+  - softmaxOutOut（aclTensor\*，计算输出）：预留参数，暂未使用。
+
+  - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，计算公式的最终输出。数据类型支持FLOAT16、BFLOAT16。数据类型query的数据类型一致，输出的shape类型为[B,N,Sq,D]。[数据格式](common/数据格式.md)支持ND。
 
   - workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
 
@@ -130,19 +123,29 @@ Atlas A2 训练系列产品
 - 该接口与pytorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配
 - 输入query、key、value的B：batchsize必须相等。
 - 输入query、key、value的input_layout必须一致。
+- 输入query、key、value、realShiftOptional的数据类型必须一致。
 - 输入key/value的shape必须一致。 
+- 支持输入query的N和key/value的N不相等，但必须成比例关系，即Nq/Nkv必须是非0整数，Nq取值范围1~256。当Nq/Nkv > 1时，即为GQA(grouped-query attention)；当Nkv=1时，即为MQA(multi-query attention)。本文如无特殊说明，N表示的是Nq。
 - 关于数据shape的约束，以inputLayout的TND为例，其中：
+    - T(B*S)：取值范围为1\~1M。
     - B：取值范围为1\~2K。
     - N：取值范围为1\~256。
     - S：取值范围为1\~1M。
     - D：取值范围为1\~512。
-    - T(B*S)：取值范围为1\~1M。
-- prefix稀疏计算场景B不大于32。
+- keepProbOptional的取值范围为(0, 1]。
+- prefix稀疏计算场景即sparseModeOptional=6，要求B不大于32。当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
 - band场景，preTockensOptional和nextTockensOptional之间必须要有交集。
+- sparseModeOptional配置为1、2、3、6时，用户配置的preTockensOptional、nextTockensOptional不会生效；sparseModeOptional配置为0、4、7、8时，须保证attenMaskOptional与preTockensOptional、nextTockensOptional的范围一致。
+- sparseModeOptional为1、2、3、4、6、7、8时，应传入对应正确的attenMaskOptional，否则将导致计算结果错误。当attenMaskOptional输入为None时，sparseModeOptional、preTockensOptional、nextTockensOptional参数不生效，固定为全计算。
+- sparseModeOptional为7时，band表示的是最后一个非空tensor的Batch的sparse类型；如果只有一个Batch，既为最后一个Batch，需要配置band模式的参数，参数应符合以下条件：
+    - preTockensOptional >= last_skv。
+    - nextTockensOptional <= 0。
+- sparseModeOptional为8时，band表示的是第一个非空tensor的Batch的sparse类型；如果只有一个Batch，即为第一个Batch，需要配置band模式的参数，参数应符合以下条件：
+    - preTockensOptional >= first_Skv。
+    - nextTockensOptional范围无约束，根据实际情况进行配置。
 - sparseModeOptional=7或者8时，不支持可选输入realShiftOptional。
-- actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入realShiftOptional。
 - attenMaskOptional输入不支持补pad，即attenMaskOptional中不能存在某一行全1的场景。
-- 支持actualSeqQLenOptional中某个Batch上的S长度为0；如果存在S为0的情况，不支持pse输入，
+- actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入realShiftOptional，
     假设真实的S长度为\[2,2,0,2,2\]，则传入的actualSeqQLenOptional为\[2,4,4,6,8\]。不支持某个batch中Sq不为0，但是Skv为0的场景。
 
 ## 算子原型
@@ -178,12 +181,11 @@ REG_OP(FlashAttentionScore)
 
 ## 调用示例
 
-该融合算子有两种调用方式：通过PyTorch框架在网络模型中调用，通过aclnn单算子进行调用：
+该融合算子有两种调用方式：
 
 - PyTorch框架调用
 
-  - 如果通过PyTorch单算子方式调用该融合算子，则需要参考PyTorch融合算子[torch_npu.npu_fusion_attention](https://www.hiascend.com/document/detail/zh/Pytorch/60RC1/apiref/apilist/ptaoplist_000139.html)；如果用户定制了该融合算子，则需要参考《Ascend C算子开发》手册[适配PyTorch框架](https://hiascend.com/document/redirect/CannCommunityAscendCInvorkOnNetwork)。
-  - 如果通过PyTorch图模式调用该融合算子，需要用户参见《TorchAir 图模式使用指南》的[新增自定义算子并入图](https://www.hiascend.com/document/detail/zh/Pytorch/60RC1/modthirdparty/torchairuseguide/torchair_0031.html)章节。
+  如果通过PyTorch单算子方式调用该融合算子，则需要参考PyTorch融合算子[torch_npu.npu_fusion_attention](https://www.hiascend.com/document/detail/zh/Pytorch/60RC1/apiref/apilist/ptaoplist_000139.html)；如果用户定制了该融合算子，则需要参考《Ascend C算子开发》手册[适配PyTorch框架](https://hiascend.com/document/redirect/CannCommunityAscendCInvorkOnNetwork)。
 
 - aclnn单算子调用方式
 

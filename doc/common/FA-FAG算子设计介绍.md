@@ -1,3 +1,5 @@
+声明：本文使用[Creative Commons License version 4.0](https://creativecommons.org/licenses/by/4.0/legalcode)许可协议，转载、引用或修改等操作请遵循此许可协议。
+
 # FA/FAG算子设计介绍
 
 ## 1 多模板设计
@@ -149,11 +151,11 @@ constexpr uint64_t RecursiveSum(T templateId, Args... templateIds) {
 V侧流水设计需要考虑Vector内部的搬运及计算过程，实施的优化手段主要是double buffer。
 以下面的流水任务示意图为例，Vec的功能被拆分成2个流水任务：subA、subB，每个任务专注于完成单一功能；需要处理的数据被切分成2片，使用ping-pong表示两个数据处理任务，每个任务需要依次搬运DataCopy与计算Clc操作。任务间的箭头表达数据间的依赖关系，比如subA处理完DataCopy之后，subB才能对Clc进行处理。
 从图上可以看出，不进行流水设计时，搬运与计算任务之间是串行执行的，会出现断流现象，即第一次DataCopy完成之后的搬运流水就一直处于空闲状态，直到第一次搬入的数据计算完成并搬出之后搬运流水才会继续工作，进行第二次DataCopy（Vector计算和搬出流水也存在同样问题）。通常这种情况下，性能是极差的。
-![设计图1](../fig/fig1.png)
+![设计图1](../fig/设计图1.svg)
 
 将上图的流水任务做ping-pong流水间的double buffer处理后，流水任务运行起来的示意图如下，从运行图中可以看出，对于同一片数据，搬运DataCopy与计算Clc之间的处理具有依赖关系，需要串行处理；不同的数据切片，同一时间点，可以有多个任务在并行处理，由此达到任务并行、提升性能的目的。
 
-![设计图2](../fig/fig2.png)
+![设计图2](../fig/设计图2.svg)
 
 实现伪码如下：
 ```python
@@ -176,10 +178,10 @@ def Vec():
 
   该场景流水特征下，Vector计算节点少，计算速度快，在Atlas A2 训练系列产品 C:V=1:2的情况下，Cube的搬运时长足以掩盖Vector的计算时长，因此只要关注Cube的MTE2耗时即可，最终达成MTE2 bound。在Cube双发机制下，提前发射两块Cube计算，Cube1、Cube2计算可以衔接，使得Cube利用率最高，达成Cube bound。
 
-  ![设计图3](../fig/fig3.png)
+  ![设计图3](../fig/设计图3.svg)
 - C侧总耗时 < V侧总耗时 
 
   该场景流水特征下，Vector计算节点多，Vector计算是瓶颈，C侧的搬运不足以掩盖V侧的流水，因此需要进行CV流水排布，尽量达到CV并行的效果，最通用的优化手段是C侧提前发射。
 
-  ![设计图4](../fig/fig4.png)
+  ![设计图4](../fig/设计图4.svg)
   		C侧连续发射两块Cube计算，这样可以保证V侧计算完上一轮时，可以立马启动当前轮的计算，而不用等待Cube1的数据。这样可以使V侧一直在工作，达成Vector bound。

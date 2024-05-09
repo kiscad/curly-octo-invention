@@ -8,7 +8,7 @@
 
 例如对于大语言模型（Large Language Model, LLM）核心计算为Saled dot product attention。其核心实现如下图。图中Matmul算子（Cube）、Scale算子（Vector）、Mask算子（Vector）、SoftMax算子（Vector）融合为一个融合算子。
 
-![readme图](./doc/fig/readme图.png)
+![原理图](./doc/fig/readme图.svg)
 
 融合算子通常有如下优势：
 
@@ -49,43 +49,43 @@
 |           ├── log                                # 日志源代码
 |           ├── tiling                             # 公共tiling源代码
 ├── tests
-|   ├── ut                                         #算子UT用例       
+|   ├── ut                                         # 算子UT用例       
 ```
 
 ## 融合算子列表
 
 
-| 算子名                     | 概述                                                    | 详细说明                                                                                                                                                 |
-|-------------------------|-------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| FlashAttentionScore     | 使用FlashAttention算法实现self-attention（自注意力）的计算。          | <li>[FlashAttentionScore说明](./doc/FlashAttentionScore.md)<li>[FlashAttentionVarLenScore说明](./doc/FlashAttentionVarLenScore.md)                       |
-| FlashAttentionScoreGrad | 完成FlashAttentionScore算子的反向计算。                         | <li>[FlashAttentionScoreGrad说明](./doc/FlashAttentionScoreGrad.md)<li>[FlashAttentionUnpaddingScoreGrad说明](./doc/FlashAttentionUnpaddingScoreGrad.md) |
-
+| 算子名  | 概述 | 详细说明 |
+| ------------ | ------------ | ------------ |
+| FlashAttentionScore |使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore说明](./doc/FlashAttentionScore.md)<li>[FlashAttentionVarLenScore说明](./doc/lashAttentionVarLenScore.md) |
+| FlashAttentionScoreGrad | 完成FlashAttentionScore算子的反向计算。 | <li>[FlashAttentionScoreGrad说明](./doc/FlashAttentionScoreGrad.md)<li>[FlashAttentionUnpaddingScoreGrad说明](./doc/FlashAttentionUnpaddingScoreGrad.md)|
+| MoeFinalizeRouting | MoE（Mixture-of-Experts，混合专家系统）计算中，最后处理合并MoE FFN的输出结果。 | [MoeFinalizeRouting说明](./doc/MoeFinalizeRouting.md)  |
 
 ## 环境准备<a name="1"></a>
 
 ops支持由源码编译，进行源码编译前，首先确保系统满足以下要求：
 
-- 已安装CANN开发套件包Ascend-cann-toolkit\_\<cann_version>\_linux\-\<arch>.run和算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run（二进制包，算子编译时依赖），并设置相关环境变量。
+- 已安装CANN开发套件包Ascend-cann-toolkit\_\<cann_version>\_linux\-\<arch>.run和算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run（二进制包，算子运行时依赖），并设置相关环境变量。
 
 - 已安装如下依赖：
 
-    - python >= 3.7.0
+  - python >= 3.7.0
 
-    - gcc >= 7.3.0
+  - gcc >= 7.3.0
 
-    - cmake >= 3.16.0
+  - cmake >= 3.16.0
 
-    - gtest（可选，仅在执行UT时需要安装该依赖）
+  - gtest（可选，仅在执行UT时需要安装该依赖）
 
-      如下以gtest[源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
-      
-      ```bash
-      mkdir temp & cd temp                 # 在gtest源码根目录下创建临时目录并进入
-      cmake .. -DCMAKE_CXX_FLAGS="-fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
-      make
-      make install                         # root用户安装gtest
-      # sudo make install                  # 非root用户安装gtest
-      ```
+    如下以[gtest源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
+
+    ```bash
+    mkdir temp & cd temp                 # 在gtest源码根目录下创建临时目录并进入
+    cmake .. -DCMAKE_CXX_FLAGS="-fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
+    make
+    make install                         # root用户安装gtest
+    # sudo make install                  # 非root用户安装gtest
+    ```
 
 其中，CANN开发套件包和算子二进制包请从[Link](https://www.hiascend.com/developer/download/community/result?module=cann)获取；支持的操作系统、安装依赖及安装步骤请参见对应的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)的“CANN软件包支持的操作系统”与“安装开发环境”章节。
 
@@ -94,7 +94,7 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 - 使用默认路径安装
 
   ```bash
-  ./Ascend-cann-toolkit_<cann_version>_linux_<arch>.run --install
+  ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
   ```
 
   若使用root用户安装，安装完成后相关软件存储在“/usr/local/Ascend/ascend-toolkit/latest”路径下；若使用非root用户安装，安装完成后相关软件存储在“$HOME/Ascend/ascend-toolkit/latest”路径下。
@@ -102,10 +102,19 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 - 指定路径安装
 
   ```bash
-  ./Ascend-cann-toolkit_<cann_version>_linux_<arch>.run --install --install-path=${install_path}
+  ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
   ```
 
   安装完成后，相关软件存储在${install_path}指定路径下。
+
+**算子二进制包安装**：
+
+算子执行时，需要安装该软件包，算子二进制包依赖CANN开发套件包，安装时确保已安装配套版本的toolkit，并使用同一用户安装，请参见CANN开发套件包的步骤安装算子二进制包。
+
+安装完成后所在路径如下（以默认路径安装为例）：
+
+- root用户：“/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel”
+- 非root用户：“${HOME}/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel”
 
 **环境变量设置示例：**
 
@@ -129,6 +138,8 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 
 ## 源码下载
 
+执行如下命令，下载ops仓源码：
+
 ```bash
 git clone git@gitee.com:ascend/cann-ops-adv.git
 ```
@@ -151,7 +162,7 @@ make package -j 16          # 编译并生成自定义算子run包（生成在op
 Self-extractable archive "CANN-custom_ops-<cann_version>-linux.<arch>.run" successfully created.
 ```
 
-编译成功后在 `ops/output` 目录生成自定义算子包：CANN-custom_ops-\<cann_version>\-linux.\<arch>.run。
+编译成功后在 `ops/output` 目录生成自定义算子包：CANN-custom_ops-\<cann_version>-linux.\<arch>.run。
 
 **说明：**
 
@@ -162,8 +173,8 @@ Self-extractable archive "CANN-custom_ops-<cann_version>-linux.<arch>.run" succe
 安装前，需确保所安装的自定义算子包与所安装CANN开发套件包CPU架构一致，并且要先设置CANN开发套件包环境变量，然后再进行安装，仅支持在配套版本安装自定义算子包，安装命令如下：
 
 ```bash
-source /usr/local/Ascend/ascend-toolkit/set_env.sh  # 设置CANN开发套件包环境变量，以root用户默认路径为例，如已设置，则请忽略该操作
-./CANN-custom_ops-<cann_version>-linux.<arch>.run --quiet          # 安装自定义算子run包       
+source /usr/local/Ascend/ascend-toolkit/set_env.sh # 设置CANN开发套件包环境变量，以root用户默认路径为例，如已设置，则请忽略该操作 
+./CANN-custom_ops-<cann_version>-linux.<arch>.run --quiet         # 安装自定义算子run包     
 ```
 
 执行上述命令后，自定义算子run包会默认安装到CANN软件包目录，例如，`/usr/local/Ascend/ascend-toolkit/latest/opp/vendors/` 目录。
@@ -178,6 +189,8 @@ mkdir build && cd build             # 在融合算子源码根目录下创建临
 cmake .. -DTESTS_UT_OPS_TEST=ALL    # 指定编译所有融合算子的单元测试用例
 make -j 16                          # 编译并执所有融合算子的单元测试用例
 ```
+
+执行UT用例依赖gtest单元测试框架，关于gtest更多功能请参见[gtest官网](https://google.github.io/googletest/advanced.html#running-a-subset-of-the-tests)。
 
 ### 示例编译执行
 
@@ -215,7 +228,7 @@ bash build.sh -e      #编译并执行所有算子examples用例
 
 ops仓欢迎广大开发者体验并参与贡献，在参与社区贡献之前。请参见[cann-community](https://gitee.com/ascend/cann-community)了解行为准则，进行CLA协议签署，以及参与开源仓贡献的详细流程。
 
-针对ops仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
+ 针对ops仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
 
 1. 提交PR时，请按照PR模板仔细填写本次PR的业务背景、目的、方案等信息。
 2. 若您的修改不是简单的bug修复，而是涉及到新增特性、新增接口、新增配置参数或者修改代码流程等，请务必先通过Issue进行方案讨论，以避免您的代码被拒绝合入。若您不确定本次修改是否可被归为“简单的bug修复”，亦可通过提交Issue进行方案讨论。

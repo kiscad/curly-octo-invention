@@ -14,17 +14,17 @@ Atlas A2 训练系列产品
     已知注意力的正向计算公式为：
 
     $$
-    Y=Dropout(Softmax(Mask(\frac{QK^T+pse}{\sqrt{d}})))V
+    Y=Dropout(Softmax(Mask(\frac{QK^T+pse}{\sqrt{d}}),atten\_mask),keep\_prob)V
     $$
 
     为方便表达，以变量$S$和$P$表示计算公式：
 
     $$
-    S=Mask(\frac{QK^T+pse}{\sqrt{d}})
+    S=Mask(\frac{QK^T+pse}{\sqrt{d}},atten\_mask)
     $$
     
     $$
-    P=Dropout(Softmax(S))
+    P=Dropout(Softmax(S),keep\_prob)
     $$
     
     $$
@@ -52,7 +52,7 @@ Atlas A2 训练系列产品
 ## 实现原理
 
 图1 计算流程图
- ![FAG图](./fig/FlashAttentionScoreGrad.png)
+ ![FAG图](./fig/FlashAttentionScoreGrad.svg)
 
 按照flashAttention反向计算流程实现，整体计算流程如下：
 1. 重计算p，$p = SimpledSoftmax(Mask(Matmul(query, key^T) + pse) * scale)$，本步骤重计算了fa流程中的softmax结果p，计算结果保存的ub中。
@@ -157,7 +157,7 @@ dq, dk, dv = FlashAttentionScoreGrad(query, key, value, dy, pse, drop_mask, atte
     - sparseModeOptional为7时，代表rightDownCausal_Band场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
     - sparseModeOptional为8时，代表band_LeftUpCausal场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
 
-    用户不特意指定时可传入默认值0。
+    用户不特意指定时可传入默认值0。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
     **说明：**
     当所有的attenMaskOptional的shape小于2048且相同的时候，建议使用default模式，来减少内存使用量；sparseModeOptional配置为1、2、3、5、6时，用户配置的preTockensOptional、nextTockensOptional不会生效；sparseModeOptional配置为0、4时，须保证attenMaskOptional与preTockensOptional、nextTockensOptional的范围一致。
@@ -251,7 +251,7 @@ REG_OP(FlashAttentionScoreGrad)
 
   通过aclnn单算子调用示例如下：
 
-  ```c++
+  ```
   #include <iostream>
   #include <vector>
   #include "acl/acl.h"

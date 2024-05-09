@@ -14,16 +14,16 @@ Atlas A2 训练系列产品
     已知注意力的正向计算公式为：
 
     $$
-    Y=Dropout(Softmax(Mask(\frac{QK^T+pse}{\sqrt{d}})))V
+    Y=Dropout(Softmax(Mask(\frac{QK^T+pse}{\sqrt{d}}),atten\_mask),keep\_prob)V
     $$
 
-    为方便表达，以变量$S$和$P$表示计算公式：
+    为方便表达，以变量$S$和$P​$表示计算公式：
 
     $$
-    S=Mask(\frac{QK^T+pse}{\sqrt{d}})
+    S=Mask(\frac{QK^T+pse}{\sqrt{d}}),atten\_mask
     $$
     $$
-    P=Dropout(Softmax(S))
+    P=Dropout(Softmax(S),keep\_prob)
     $$
     $$
     Y=PV
@@ -130,7 +130,7 @@ Atlas A2 训练系列产品
     -   sparseModeOptional为7时，代表rightDownCausal_Band场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
     -   sparseModeOptional为8时，代表band_LeftUpCausal场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
 
-    用户不特意指定时可传入默认值0。
+    用户不特意指定时可传入默认值0。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
     **说明：**
     当所有的attenMaskOptional的shape小于2048且相同的时候，建议使用default模式，来减少内存使用量；sparseModeOptional配置为1、2、3、5、6时，用户配置的preTockensOptional、nextTockensOptional不会生效；sparse\_mode配置为0、4时，须保证attenMaskOptional与preTockensOptional、nextTockensOptional的范围一致。
@@ -176,7 +176,7 @@ Atlas A2 训练系列产品
 - prefix稀疏计算仅支持压缩场景，即sparse_mode=6，同时batch数不超过32。
 - sparseModeOptional=7或者8时，不支持可选输入pseShiftOptional。
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入pseShiftOptional。
-- 关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\],TND的输入格式除外，此时为\[T, N, 8\],注：T=B*S。
+- 关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\]，TND的输入格式除外，此时为\[T, N, 8\]，注：T=B*S。
 - headNum的取值必须和传入的Query中的N值保持一致。
 
 ## 算子原型
@@ -213,8 +213,6 @@ REG_OP(FlashAttentionScoreGrad)
     .OP_END_FACTORY_REG(FlashAttentionScoreGrad)
 ```
 
-参数解释请参见**算子执行接口**。
-
 ## 调用示例
 
 该融合算子有两种调用方式：通过PyTorch框架在网络模型中调用，通过aclnn单算子进行调用：
@@ -228,7 +226,7 @@ REG_OP(FlashAttentionScoreGrad)
 
   通过aclnn单算子调用示例如下：
 
-  ```c++
+  ```
   #include <iostream>
   #include <vector>
   #include "acl/acl.h"
