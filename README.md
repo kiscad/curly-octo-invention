@@ -1,4 +1,4 @@
-# ops（融合算子）
+# cann-ops-adv（融合算子）
 
 ## 概述
 
@@ -65,7 +65,7 @@
 
 ops支持由源码编译，进行源码编译前，首先确保系统满足以下要求：
 
-- 已安装CANN开发套件包（Ascend-cann-toolkit_\<soc_version>\_linux\_\<arch>）和算子二进制包 Ascend-cann-kernels-<xxx>.run（二进制包，算子编译时依赖），并设置相关环境变量。
+- 已安装CANN开发套件包Ascend-cann-toolkit\_\<cann_version>\_linux\-\<arch>.run和算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run（二进制包，算子编译时依赖），并设置相关环境变量。
 
 - 已安装如下依赖：
 
@@ -75,12 +75,16 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 
     - cmake >= 3.16.0
 
-    - gtest（可选，仅在执行UT时需要安装该依赖），安装命令如下：
+    - gtest（可选，仅在执行UT时需要安装该依赖）
 
-      ```
+      如下以gtest[源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
+      
+      ```bash
+      mkdir temp & cd temp                 # 在gtest源码根目录下创建临时目录并进入
       cmake .. -DCMAKE_CXX_FLAGS="-fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
       make
-      make install
+      make install                         # root用户安装gtest
+      # sudo make install                  # 非root用户安装gtest
       ```
 
 其中，CANN开发套件包和算子二进制包请从[Link](https://www.hiascend.com/developer/download/community/result?module=cann)获取；支持的操作系统、安装依赖及安装步骤请参见对应的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)的“CANN软件包支持的操作系统”与“安装开发环境”章节。
@@ -90,7 +94,7 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 - 使用默认路径安装
 
   ```bash
-  ./Ascend-cann-toolkit_<soc_version>_linux_<arch>.run --install
+  ./Ascend-cann-toolkit_<cann_version>_linux_<arch>.run --install
   ```
 
   若使用root用户安装，安装完成后相关软件存储在“/usr/local/Ascend/ascend-toolkit/latest”路径下；若使用非root用户安装，安装完成后相关软件存储在“$HOME/Ascend/ascend-toolkit/latest”路径下。
@@ -98,7 +102,7 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 - 指定路径安装
 
   ```bash
-  ./Ascend-cann-toolkit_<soc_version>_linux_<arch>.run --install --install-path=${install_path}
+  ./Ascend-cann-toolkit_<cann_version>_linux_<arch>.run --install --install-path=${install_path}
   ```
 
   安装完成后，相关软件存储在${install_path}指定路径下。
@@ -126,7 +130,7 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 ## 源码下载
 
 ```bash
-git clone git@gitee.com:cann/ops-dev.git
+git clone git@gitee.com:ascend/cann-ops-adv.git
 ```
 
 
@@ -135,7 +139,7 @@ git clone git@gitee.com:cann/ops-dev.git
 ### 自定义算子包编译
 
 ```bash
-cd ops
+cd cann-ops-adv
 mkdir build && cd build     # 在融合算子源码根目录下创建临时目录并进入
 cmake ..                  
 make package -j 16          # 编译并生成自定义算子run包（生成在ops/output目录）
@@ -144,10 +148,10 @@ make package -j 16          # 编译并生成自定义算子run包（生成在op
 若提示如下信息，则说明编译成功。
 
 ```
-Self-extractable archive "CANN-custom_ops-linux.<arch>.run" successfully created.
+Self-extractable archive "CANN-custom_ops-<cann_version>-linux.<arch>.run" successfully created.
 ```
 
-编译成功后在 `ops/output` 目录生成自定义算子包：CANN-custom_ops-linux.<arch>.run。
+编译成功后在 `ops/output` 目录生成自定义算子包：CANN-custom_ops-\<cann_version>\-linux.\<arch>.run。
 
 **说明：**
 
@@ -159,7 +163,7 @@ Self-extractable archive "CANN-custom_ops-linux.<arch>.run" successfully created
 
 ```bash
 source /usr/local/Ascend/ascend-toolkit/set_env.sh  # 设置CANN开发套件包环境变量，以root用户默认路径为例，如已设置，则请忽略该操作
-./CANN-custom_ops-linux.<arch>.run --quiet          # 安装自定义算子run包       
+./CANN-custom_ops-<cann_version>-linux.<arch>.run --quiet          # 安装自定义算子run包       
 ```
 
 执行上述命令后，自定义算子run包会默认安装到CANN软件包目录，例如，`/usr/local/Ascend/ascend-toolkit/latest/opp/vendors/` 目录。
@@ -169,7 +173,7 @@ source /usr/local/Ascend/ascend-toolkit/set_env.sh  # 设置CANN开发套件包�
 UT（单元测试用例），用来看护编译是否正常，依次执行如下命令：
 
 ```bash
-cd ops
+cd cann-ops-adv
 mkdir build && cd build             # 在融合算子源码根目录下创建临时目录并进入
 cmake .. -DTESTS_UT_OPS_TEST=ALL    # 指定编译所有融合算子的单元测试用例
 make -j 16                          # 编译并执所有融合算子的单元测试用例
@@ -180,7 +184,7 @@ make -j 16                          # 编译并执所有融合算子的单元测
 此操作需要在真实NPU环境上进行，并且依赖CANN开发套件包和算子二进制包，因此在编译前，需要参见[环境准备](#1)章节安装配套版本的CANN开发套件包和算子二进制包，并设置环境变量。
 
 ```bash
-cd ops
+cd cann-ops-adv
 mkdir build && cd build                 # 在融合算子源码根目录下创建临时目录并进入
 cmake .. -DTESTS_EXAMPLE_OPS_TEST=ALL   # 指定编译所有examples用例示例
 make -j 16                              # 编译并执行所有examples用例
@@ -191,7 +195,7 @@ make -j 16                              # 编译并执行所有examples用例
 **说明**：当前还提供了一键式编译脚本，命令如下：
 
 ```bash
-cd ops
+cd cann-ops-adv
 bash build.sh         #编译所有算子
 bash build.sh -t      #编译并执行所有算子UT
 bash build.sh -e      #编译并执行所有算子examples用例
@@ -201,11 +205,11 @@ bash build.sh -e      #编译并执行所有算子examples用例
 
 ### 融合算子源码导读
 
-学习一个全新的代码库并不是一件容易的事情，特别是CANN软件栈中的融合算子库，组件间以较为隐蔽的方式进行交互。在本导读中，我们尝试通过一个简单的、具体的示例来说明整个融合算子的编译、执行过程。对于每一个重要的步骤，我们都会给出其在代码中的具体位置，希望通过本导读，能够让新加入的开发人员和感兴趣的用户更快地、更深入地的理解融合算子代码库。[融合算子源码导读](./融合算子API流程简介.md)
+学习一个全新的代码库并不是一件容易的事情，特别是CANN软件栈中的融合算子库，组件间以较为隐蔽的方式进行交互。在本导读中，我们尝试通过一个简单的、具体的示例来说明整个融合算子的编译、执行过程。对于每一个重要的步骤，我们都会给出其在代码中的具体位置，希望通过本导读，能够让新加入的开发人员和感兴趣的用户更快地、更深入地的理解融合算子代码库，单击[Link](./doc/common/融合算子源码导读.md)查看详情。
 
 ### 融合算子设计介绍
 
-[FA/FAG算子设计介绍](./FA算子设计理念.md)
+详情请参见[FA/FAG算子设计介绍](./doc/common/FA-FAG算子设计介绍.md)。
 
 ## 贡献指南
 
