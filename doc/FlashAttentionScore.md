@@ -15,7 +15,7 @@ Atlas A2 训练系列产品
     注意力的正向计算公式如下： 
 
     $$
-    attention\_out=Dropout(Softmax(Mask(scale*(pse+query*key^T),atten\_mask)),keep\_prob)*value
+    attention\\_out = Dropout(Softmax(Mask(scale*(pse+query*key^T), atten\\_mask)), keep\\_prob)*value
     $$
 
 ## 实现原理
@@ -26,7 +26,30 @@ Atlas A2 训练系列产品
 
 按照flashAttention正向计算流程实现，整体计算流程如下：
 
-   
+1. querry与转置后的key做matmul计算后得到最初步的attention_score，然后与位置编码pse相加后再乘以缩放系数scale_value。此时的结果通过atten_mask进行select操作，将atten_mask中为true的位置进行遮蔽，得到结果masked_attention_score，即atten_mask中为true的位置在select后结果为负的极小值，经过softmax计算之后变成0从而达到遮蔽效果。
+
+2. 为了实现FlashAttention加速算法，使用FlashSoftmax操作对masked_attention_score进行运算，用以代替原公式中的softmax运算，而后将结果与value做matmul运算。由于FlashSoftmax操作对masked_attention_score的Skv(输入key、value的sequence length)方向进行了切分，故实现过程中存在一个刷新流程，具体如下：
+    1. 每次FlashSoftmax计算只对切分后的一个SkvSplit（SkvSplit是针对Skv轴进行切分之后的序列长度的简称）进行操作，并从第二次循环开始记录exp，其中 i 表示Skv切分后的循环变量，针对exp的i是从1开始 ，exp的计算公式如下：
+       $$
+       exp[i] = e^{max_{i - 1} - max_{i}}
+       $$
+    2. 当i = 0时，计算出的MM[PV]结果直接保存到ub_attention_out[0]的ub中。
+    3. 从i = 1开始，需要增加Mul和Add操作，即将上一次的MM[PV]的结果和当前exp相乘，相乘完的结果和本次MM[PV]的结果相加得到的结果保存到ub_attention_out[1]的ub中。以此类推，遍历Skv计算完成。
+    4. 由于FlashSoftmax计算中的除sum被后移到输出attention_out之前，因此最后需要将ub中的ub_attention_out按行除以softmax_sum并将最终完整的结果保存到输出内存attention_out(Final)上。
+
+伪码实现：
+
+```c++
+for 0 <= i < SkvSplit
+    attention_score[i] = Matmul(Dropout(FlashSoftmax(i), drop_mask), value[i]^T) 
+    if i == 0
+        ub_attention_out[0] = attention_score[i]
+    else
+        ub_attention_out[i] = attention_score[i-1] * exp[i] + attention_score[i]
+    if i == (SkvSplit - 1)
+        attention_out = ub_attention_out / softmax_sum
+```
+
 
 如下代码示例给出小算子和FlashAttentionScore融合算子的对应关系，小算子没有上述刷新动作：
 

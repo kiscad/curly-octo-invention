@@ -8,15 +8,14 @@ Atlas A2 训练系列产品
 
 ## 功能描述
 
--   算子功能：训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**跟FlashAttentionScore接口的区别是该接口支持可变长S的计算**。
+-   算子功能：训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**跟[FlashAttentionScore](./FlashAttentionScore.md)接口的区别是该接口支持可变长S的计算，即可以一次传入多个长度不相等的sequence。使用此接口时，querry，key和value使用TND的格式传入数据，其中T意为total number，表示其所有sequence的length总和，同时使用actualSeqQLenOptional与actualSeqKvLenOptional输入传入每个sequence依次的累积长度以区分不同sequence。每个sequence单独计算其注意力结果**。
 - 计算公式：
 
     注意力的正向计算公式如下：
 
     $$
-    attention\_out=Dropout(Softmax(Mask(scale*(pse+query*key^T),atten\_mask)),keep\_prob)*value
+    attention\\_out=Dropout(Softmax(Mask(scale*(pse+query*key^T),atten\\_mask)),keep\\_prob)*value
     $$
-
 
 
 ##  实现原理
@@ -137,16 +136,8 @@ Atlas A2 训练系列产品
 - band场景，preTockensOptional和nextTockensOptional之间必须要有交集。
 - sparseModeOptional配置为1、2、3、6时，用户配置的preTockensOptional、nextTockensOptional不会生效；sparseModeOptional配置为0、4、7、8时，须保证attenMaskOptional与preTockensOptional、nextTockensOptional的范围一致。
 - sparseModeOptional为1、2、3、4、6、7、8时，应传入对应正确的attenMaskOptional，否则将导致计算结果错误。当attenMaskOptional输入为None时，sparseModeOptional、preTockensOptional、nextTockensOptional参数不生效，固定为全计算。
-- sparseModeOptional为7时，band表示的是最后一个非空tensor的Batch的sparse类型；如果只有一个Batch，既为最后一个Batch，需要配置band模式的参数，参数应符合以下条件：
-    - preTockensOptional >= last_skv。
-    - nextTockensOptional <= 0。
-- sparseModeOptional为8时，band表示的是第一个非空tensor的Batch的sparse类型；如果只有一个Batch，即为第一个Batch，需要配置band模式的参数，参数应符合以下条件：
-    - preTockensOptional >= first_Skv。
-    - nextTockensOptional范围无约束，根据实际情况进行配置。
-- sparseModeOptional=7或者8时，不支持可选输入realShiftOptional。
 - attenMaskOptional输入不支持补pad，即attenMaskOptional中不能存在某一行全1的场景。
-- actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入realShiftOptional，
-    假设真实的S长度为\[2,2,0,2,2\]，则传入的actualSeqQLenOptional为\[2,4,4,6,8\]。不支持某个batch中Sq不为0，但是Skv为0的场景。
+- actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入realShiftOptional，假设真实的S长度为\[2,2,0,2,2\]，则传入的actualSeqQLenOptional为\[2,4,4,6,8\]。不支持某个batch中Sq不为0，但是Skv为0的场景。
 
 ## 算子原型
 
