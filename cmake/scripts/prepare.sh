@@ -57,6 +57,10 @@ while [[ $# -gt 0 ]]; do
         CHECK_COMPATIABLE="$2"
         shift 2
         ;;
+    --ascend-compute_unit)
+        ASCEND_COMPUTE_UNIT="$2"
+        shift 2
+        ;;
     *)
         break
         ;;
@@ -81,6 +85,8 @@ function set_env() {
     if [ -z "${CONVERT_TILING_KEY}" ];then
         CONVERT_TILING_KEY="FALSE"
     fi
+
+    CONVERT_ASCEND_COMPUTE_UNIT="$(convert_string ${ASCEND_COMPUTE_UNIT})"
 }
 
 function build() {
@@ -95,7 +101,8 @@ function build() {
         -DOP_BUILD_TOOL=${OP_BUILD_TOOL} \
         -DASCEND_CMAKE_DIR=${ASCEND_CMAKE_DIR} \
         -DCHECK_COMPATIABLE=${CHECK_COMPATIABLE} \
-        -DTILING_KEY="${CONVERT_TILING_KEY}"
+        -DTILING_KEY="${CONVERT_TILING_KEY}" \
+        -DASCEND_COMPUTE_UNIT=${CONVERT_ASCEND_COMPUTE_UNIT}
 
     make ${JOB_NUM} prepare_build
 }

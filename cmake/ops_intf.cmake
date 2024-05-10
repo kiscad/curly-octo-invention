@@ -11,7 +11,6 @@ add_library(intf_pub INTERFACE)
 
 target_include_directories(intf_pub INTERFACE
         ${ASCEND_CANN_PACKAGE_PATH}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/extra_inc
 )
 
 target_link_directories(intf_pub INTERFACE

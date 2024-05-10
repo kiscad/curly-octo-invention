@@ -14,6 +14,8 @@ if(NOT PREPARE_BUILD AND ENABLE_OPS_KERNEL)
         set(EP_TILING_KEY FALSE)
     endif()
 
+    string(REPLACE ";" "::" EP_ASCEND_COMPUTE_UNIT "${ASCEND_COMPUTE_UNIT}")
+
     execute_process(COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cmake/scripts/prepare.sh
                             -s ${CMAKE_CURRENT_SOURCE_DIR}
                             -b ${CMAKE_CURRENT_BINARY_DIR}/prepare_build
@@ -26,6 +28,7 @@ if(NOT PREPARE_BUILD AND ENABLE_OPS_KERNEL)
                             --ascend-cmake-dir ${ASCEND_CMAKE_DIR}
                             --tiling-key ${EP_TILING_KEY}
                             --check-compatiable ${CHECK_COMPATIABLE}
+                            --ascend-compute_unit ${EP_ASCEND_COMPUTE_UNIT}
         RESULT_VARIABLE result
         OUTPUT_STRIP_TRAILING_WHITESPACE
         OUTPUT_VARIABLE PREPARE_BUILD_OUTPUT_VARIABLE)
