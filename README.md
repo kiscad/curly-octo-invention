@@ -55,11 +55,10 @@
 ## 融合算子列表
 
 
-| 算子名  | 概述 | 详细说明 |
+| 算子名  | 概述 | 实现接口 |
 | ------------ | ------------ | ------------ |
-| FlashAttentionScore |使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore说明](./doc/FlashAttentionScore.md)<li>[FlashAttentionVarLenScore说明](./doc/lashAttentionVarLenScore.md) |
-| FlashAttentionScoreGrad | 完成FlashAttentionScore算子的反向计算。 | <li>[FlashAttentionScoreGrad说明](./doc/FlashAttentionScoreGrad.md)<li>[FlashAttentionUnpaddingScoreGrad说明](./doc/FlashAttentionUnpaddingScoreGrad.md)|
-| MoeFinalizeRouting | MoE（Mixture-of-Experts，混合专家系统）计算中，最后处理合并MoE FFN的输出结果。 | [MoeFinalizeRouting说明](./doc/MoeFinalizeRouting.md)  |
+| FlashAttentionScore |使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/lashAttentionVarLenScore.md) |
+| FlashAttentionScoreGrad | 完成FlashAttentionScore算子的反向计算。 | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md)|
 
 ## 环境准备<a name="1"></a>
 

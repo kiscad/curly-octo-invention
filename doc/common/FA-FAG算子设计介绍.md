@@ -112,33 +112,33 @@ constexpr uint64_t RecursiveSum(T templateId, Args... templateIds) {
 }
 ```
 
-**tilingKey生成规则：**按十进制位组装tilingkey，最多支持19个参数，当前实现包含以下关键参数，从低位到高位依次是：UB0、UB1、Block、ImplMode、DataType、Format、Sparse、BIG_DOUBLE_BUFFER、tilingKeyBmm1Format、hasDropOut、hasAttenMask、hasPse、enableL1Reuse，各参数说明如下：
+**tilingKey生成规则**：按十进制位组装tilingkey，最多支持19个参数，当前实现包含以下关键参数，从低位到高位依次是：UB0、UB1、Block、ImplMode、DataType、Format、Sparse、BIG_DOUBLE_BUFFER、tilingKeyBmm1Format、hasDropOut、hasAttenMask、hasPse、enableL1Reuse，各参数说明如下：
 
-- **UB0, UB1：**表示UB核内切分的轴，使用枚举AxisEnum表示，因为允许最多切分两根轴，所以存在UB0和UB1，如果没有UB核内切分，则填AXIS_NONE。UB0和UB1各占一个十进制位。
+- **UB0, UB1**：表示UB核内切分的轴，使用枚举AxisEnum表示，因为允许最多切分两根轴，所以存在UB0和UB1，如果没有UB核内切分，则填AXIS_NONE。UB0和UB1各占一个十进制位。
 
-- **Block：**表示UB用来分核的轴，即核间切分轴，使用枚举AxisEnum表示，占一个十进制位。
+- **Block**：表示UB用来分核的轴，即核间切分轴，使用枚举AxisEnum表示，占一个十进制位。
 
-- **ImplMode：**表示当前tiling key是否使能高精度的无效行计算，使用枚举ImplMode表示，占用一个十进制位。
+- **ImplMode**：表示当前tiling key是否使能高精度的无效行计算，使用枚举ImplMode表示，占用一个十进制位。
 
-- **DataType：**表示当前tiling key支持的输入输出的数据类型，使用枚举DtypeEnum来表示，占一个十进制位。
+- **DataType**：表示当前tiling key支持的输入输出的数据类型，使用枚举DtypeEnum来表示，占一个十进制位。
 
-- **Format：**表示当前tiling key支持的数据格式, 使用枚举LayoutEnum表示，占一个十进制位。
+- **Format**：表示当前tiling key支持的数据格式, 使用枚举LayoutEnum表示，占一个十进制位。
 
-- **Sparse：**表示当前tiling key是否支持Sparse，使用枚举SparseEnum表示，占一个十进制位。
+- **Sparse**：表示当前tiling key是否支持Sparse，使用枚举SparseEnum表示，占一个十进制位。
 
-- **BIG_DOUBLE_BUFFER：**表示当前tiling key是否支持双缓冲机制，使用枚举PerformanceOrientedEnum表示，占一个十进制位。
+- **BIG_DOUBLE_BUFFER**：表示当前tiling key是否支持双缓冲机制，使用枚举PerformanceOrientedEnum表示，占一个十进制位。
 
 - **tilingKeyBmm1Format**：表示当前tiling key支持bmm1的输出格式，使用枚举CubeFormatEnum表示，占一个十进制位。
 
-- **tilingKeyBmm2Source：**表示当前tiling key支持bmm2的数据来自GM还是L1，使用枚举CubeInputSourceEnum表示，占一个十进制位。
+- **tilingKeyBmm2Source**：表示当前tiling key支持bmm2的数据来自GM还是L1，使用枚举CubeInputSourceEnum表示，占一个十进制位。
 
-- **hasDropOut：**表示当前tiling key是否支持可选输入drop_mask，使用bool类型表示，占一个十进制位。
+- **hasDropOut**：表示当前tiling key是否支持可选输入drop_mask，使用bool类型表示，占一个十进制位。
 
-- **hasAttenMask：**表示当前tiling key是否支持可选输入atten_mask，使用bool类型表示，占一个十进制位。
+- **hasAttenMask**：表示当前tiling key是否支持可选输入atten_mask，使用bool类型表示，占一个十进制位。
 
-- **hasPse：**表示当前tiling key是否支持可选输入real_shift，使用bool类型表示，占一个十进制位。
+- **hasPse**：表示当前tiling key是否支持可选输入real_shift，使用bool类型表示，占一个十进制位。
 
-- **enableL1Reuse：**表示当前tiling key是否使能了L1复用，使用bool类型表示，占一个十进制位。
+- **enableL1Reuse**：表示当前tiling key是否使能了L1复用，使用bool类型表示，占一个十进制位。
 
 **其余特化场景，可以依次在后面定义自己的位域和值。**
 
@@ -184,4 +184,5 @@ def Vec():
   该场景流水特征下，Vector计算节点多，Vector计算是瓶颈，C侧的搬运不足以掩盖V侧的流水，因此需要进行CV流水排布，尽量达到CV并行的效果，最通用的优化手段是C侧提前发射。
 
   ![设计图4](../fig/设计图4.svg)
-  		C侧连续发射两块Cube计算，这样可以保证V侧计算完上一轮时，可以立马启动当前轮的计算，而不用等待Cube1的数据。这样可以使V侧一直在工作，达成Vector bound。
+  
+  C侧连续发射两块Cube计算，这样可以保证V侧计算完上一轮时，可以立马启动当前轮的计算，而不用等待Cube1的数据。这样可以使V侧一直在工作，达成Vector bound。
