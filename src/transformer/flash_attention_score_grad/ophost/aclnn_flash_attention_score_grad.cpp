@@ -634,6 +634,9 @@ static aclnnStatus PostFlashAttentionScoreGrad(std::array<const aclTensor *, l0o
         return ACLNN_SUCCESS;
     }
 
+    auto dpseOutViewCopyRes = l0op::ViewCopy(fagOut[3], *dpseOut, executor);
+    CHECK_RET(dpseOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
+
     return ACLNN_SUCCESS;
 }
 

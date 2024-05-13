@@ -246,7 +246,8 @@ bool FaCase::InitOpInfo()
                                       {"head_num", param.n1},
                                       {"input_layout", param.layout},
                                       {"inner_precise", param.innerPrecise},
-                                      {"sparse_mode", param.sparseMode}});
+                                      {"sparse_mode", param.sparseMode},
+                                      {"pse_type", param.pseType}});
     rst = rst && reverseCtx.SetTilingMaxDataSize(2560);
     rst = rst && reverseCtx.SetKernelSoRelPath(kernelSoRelPath.c_str());
     rst = rst && reverseCtx.SetKernelFuncName("flash_attention_score_grad");

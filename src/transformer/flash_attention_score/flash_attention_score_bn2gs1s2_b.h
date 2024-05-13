@@ -745,13 +745,12 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
                 }
             }
             this->GetBmm1Result(extraInfo, stage1PongTensor, loopIdx);
+            SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+            WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
             if (this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
-                  pipe_barrier(PIPE_V);
                   Muls(stage1PongTensor, stage1PongTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
                        extraInfo.vecS1BaseSize * extraInfo.s2AlignSize);
             }
-            SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
-            WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
             if constexpr (hasPse == true) {
                 pipe_barrier(PIPE_V);
                 PseCompute<T, hasPse>(stage1PongTensor, stage1PingTensor, this->pseInfo);

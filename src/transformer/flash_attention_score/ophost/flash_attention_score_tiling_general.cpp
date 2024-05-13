@@ -885,7 +885,7 @@ bool FlashAttentionScoreTilingBase::AnalyzeAttrs()
     scaleValue = *scaleValuePtr;
     n1Size = *n1SizePtr;
     OPS_ERR_IF(n1Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "head num is zero."), return false);
-    OPS_ERR_IF(keepProb < 0.0 || keepProb > 1.0,
+    OPS_ERR_IF(keepProb <= 0.0 || keepProb > 1.0,
                OPS_REPORT_VECTOR_INNER_ERR(opName, "keepProb value must be in range of [0, 1]."), return false);
 
     implMode = ImplMode::AA_HIGH_PRECISION;
