@@ -41,8 +41,8 @@ FaParam::FaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64
                  DropMaskShapeType dropMaskShapeType, PaddingMaskShapeType paddingMaskShapeType,
                  AttenMaskShapeType attenMaskShapeType, ge::DataType attenMaskDtype, PrefixShapeType prefixShapeType)
     : FaParam(b, n2, g, s1, s2, d, dtype, layoutType, scale, keepProb, preTokens, nxtTokens, innerPrecise, sparseMode,
-              pseShapeType, dropMaskShapeType, paddingMaskShapeType, attenMaskShapeType, attenMaskDtype,
-              prefixShapeType, {}, {}, {})
+              1, pseShapeType, dropMaskShapeType, paddingMaskShapeType, attenMaskShapeType, attenMaskDtype,
+              prefixShapeType, {}, {}, {}, {}, {})
 {
 }
 
@@ -59,6 +59,25 @@ FaParam::FaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64
       attenMaskShapeType(attenMaskShapeType), attenMaskDtype(attenMaskDtype), prefixShapeType(prefixShapeType),
       prefixTensorData(std::move(prefixTensorData)), actualSeqQLenTensorData(std::move(actualSeqQLenTensorData)),
       actualSeqKVLenTensorData(std::move(actualSeqKvLenTensorData))
+{
+}
+
+FaParam::FaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64_t d, ge::DataType dtype,
+                 LayoutType layoutType, float scale, float keepProb, int64_t preTokens, int64_t nxtTokens,
+                 int64_t innerPrecise, int64_t sparseMode, int64_t pseType, PseShapeType pseShapeType,
+                 DropMaskShapeType dropMaskShapeType, PaddingMaskShapeType paddingMaskShapeType,
+                 AttenMaskShapeType attenMaskShapeType, ge::DataType attenMaskDtype, PrefixShapeType prefixShapeType,
+                 std::vector<int64_t> prefixTensorData, std::vector<int64_t> actualSeqQLenTensorData,
+                 std::vector<int64_t> actualSeqKvLenTensorData,
+                 std::vector<int64_t> qStartIdxTensorData, std::vector<int64_t> kvStartIdxTensorData)
+    : b(b), n2(n2), g(g), s1(s1), s2(s2), d(d), dtype(dtype), layoutType(layoutType), scale(scale), keepProb(keepProb),
+      preTokens(preTokens), nxtTokens(nxtTokens), innerPrecise(innerPrecise), sparseMode(sparseMode), pseType(pseType),
+      pseShapeType(pseShapeType), dropMaskShapeType(dropMaskShapeType), paddingMaskShapeType(paddingMaskShapeType),
+      attenMaskShapeType(attenMaskShapeType), attenMaskDtype(attenMaskDtype), prefixShapeType(prefixShapeType),
+      prefixTensorData(std::move(prefixTensorData)), actualSeqQLenTensorData(std::move(actualSeqQLenTensorData)),
+      actualSeqKVLenTensorData(std::move(actualSeqKvLenTensorData)),
+      qStartIdxTensorData(std::move(qStartIdxTensorData)),
+      kvStartIdxTensorData(std::move(kvStartIdxTensorData))
 {
 }
 
@@ -140,12 +159,26 @@ bool FaParam::Init()
             layoutPseStr = "S1_S2";
             layoutPse = {s1, s2};
             break;
+        case PseShapeType::SLOPE_B_N1:
+            layoutPseStr = "b_n1";
+            layoutPse = {b, n1};
+            break;
+        case PseShapeType::SLOPE_N1:
+            layoutPseStr = "n1";
+            layoutPse = {n1};
+            break;
         default:
             layoutPseStr = "None";
             layoutPse = {};
             break;
     }
-    pse = Tensor("pse", layoutPse, layoutPseStr.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    if (pseType != 3 && pseType != 2) {
+        pse = Tensor("pse", layoutPse, layoutPseStr.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    } else {
+        pse = Tensor("pse", layoutPse, layoutPseStr.c_str(), ge::DT_FLOAT, ge::FORMAT_ND,
+                     Tensor::TensorType::OPTIONAL_INPUT);
+    }
+
     dPse = Tensor("dPse", layoutPse, layoutPseStr.c_str(), dtype, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
 
     std::string layoutDropMaskStr;
@@ -263,6 +296,20 @@ bool FaParam::Init()
         actualSeqKvLen = Tensor("actualSeqKvLen", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND,
                                 Tensor::TensorType::OPTIONAL_INPUT);
     }
+    if (!qStartIdxTensorData.empty()) {
+        qStartIdx = Tensor("qStartIdx", {b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND,
+                           Tensor::TensorType::OPTIONAL_INPUT);
+    } else {
+        qStartIdx = Tensor("qStartIdx", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND,
+                           Tensor::TensorType::OPTIONAL_INPUT);
+    }
+    if (!kvStartIdxTensorData.empty()) {
+        kvStartIdx = Tensor("kvStartIdx", {b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND,
+                            Tensor::TensorType::OPTIONAL_INPUT);
+    } else {
+        kvStartIdx = Tensor("kvStartIdx", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND,
+                            Tensor::TensorType::OPTIONAL_INPUT);
+    }
 
     /**
      * TensorData 初始化
@@ -277,7 +324,12 @@ bool FaParam::Init()
     if (!InitTensor(actualSeqKvLen, actualSeqKVLenTensorData)) {
         return false;
     }
-
+    if (!InitTensor(qStartIdx, qStartIdxTensorData)) {
+        return false;
+    }
+    if (!InitTensor(kvStartIdx, kvStartIdxTensorData)) {
+        return false;
+    }
     return true;
 }
 

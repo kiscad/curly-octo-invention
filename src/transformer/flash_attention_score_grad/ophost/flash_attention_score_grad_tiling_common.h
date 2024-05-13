@@ -49,7 +49,7 @@ constexpr uint32_t FP16_DATA_TYPE_SIZE = 2;
 constexpr uint32_t BF16_DATA_TYPE_SIZE = 2;
 constexpr uint32_t FP16_MASK = 128;
 constexpr uint32_t BF16_MASK = 64;
-constexpr uint32_t FRACTAL_NUM = 16;    // 16 is 分形大小
+constexpr int64_t FRACTAL_NUM = 16;    // 16 is 分形大小
 constexpr uint32_t CUBE_ALIGN_NUM = 16; // 16 is cube align num
 constexpr uint32_t BYTE_BLOCK = 32;     // 32 B in block
 constexpr uint32_t BATCH_MAX_SIZE = 64;
@@ -58,6 +58,9 @@ constexpr uint32_t ATTEN_MASK_COMPRESS_LIMIT = 2048;
 constexpr uint32_t UNPAD_S1S2_BATCH_MAX_SIZE = 2048;
 constexpr uint32_t BOOL_BLOCK_NUMS = 32;
 constexpr uint32_t DROPOUT4BIT_LEN = 16;
+const size_t Q_START_IDX_INPUT_INDEX = 10UL;
+const size_t KV_START_IDX_INPUT_INDEX = 11UL;
+const int64_t UB_BASIC_LIMIT_SIZE = 8 * 1024;
 
 enum TilingDataType {
     FP16 = 1,
@@ -131,7 +134,8 @@ enum AttrIndex {
     HEAD_NUM,
     INPUT_LAYOUT,
     INNER_PRECISE,
-    SPARSE_MODE
+    SPARSE_MODE,
+    PSETYPE
 };
 
 enum PseShapeType {
@@ -139,7 +143,17 @@ enum PseShapeType {
     PSE_SHAPE_TYPE_BN1S,
     PSE_SHAPE_TYPE_1NSS,
     PSE_SHAPE_TYPE_BNHS,
-    PSE_SHAPE_TYPE_1NHS
+    PSE_SHAPE_TYPE_1NHS,
+    PSE_B_N2_G_SLOPE,
+    PSE_1_N2_G_SLOPE
+};
+
+enum PseType : uint8_t {
+    PSE_OUTER_MUL_ADD_TYPE = 0,
+    PSE_OUTER_ADD_MUL_TYPE, // default
+    PSE_INNER_MUL_ADD_TYPE,
+    PSE_INNER_MUL_ADD_SQRT_TYPE,
+    PSE_INVALID_TYPE
 };
 
 enum AttenDataType {
@@ -211,6 +225,17 @@ template <class T> inline T AlignTo(const T n, const T alignSize)
         return 0;
     }
     return (n + alignSize - 1) & (~(alignSize - 1));
+}
+
+template <typename T> static T AlignUp(T num1, T num2)
+{
+    if (num2 == 0) {
+        return 0;
+    }
+    if (num1 < 0) {
+        return -(-num1 / num2) * num2;
+    }
+    return (num1 + num2 - 1) / num2 * num2;
 }
 
 ge::graphStatus CheckShapeValid(gert::TilingContext *context, uint32_t b, uint32_t n1, uint32_t s1, uint32_t d);

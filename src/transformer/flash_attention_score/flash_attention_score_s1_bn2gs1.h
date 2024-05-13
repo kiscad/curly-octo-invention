@@ -173,6 +173,7 @@ protected:
 
     GlobalTensor<T> mm1Res[2];
     GlobalTensor<INPUT_T> stage1Res[2];
+    GlobalTensor<half> pseAlibiGm;
     GlobalTensor<T> mm2Res[2];
     TSCM<TPosition::GM, 1> valueScm;
     LocalTensor<INPUT_T> valueScmTensor;
@@ -228,6 +229,7 @@ protected:
     GlobalTensor<INPUT_T> queryGm;
     GlobalTensor<INPUT_T> keyGm;
     GlobalTensor<INPUT_T> pseGm;
+    __gm__ uint8_t *pseSlope;
     GlobalTensor<INPUT_T> valueGm;
     GlobalTensor<INPUT_T> attentionOutGm;
     GlobalTensor<float> softmaxMaxGm;
@@ -281,6 +283,10 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
     this->InitBuffer();
     LocalTensor<T> apiTmpBuffer = this->commonTBuf.template Get<T>();
     DropOutBitModeInit(apiTmpBuffer);
+    if (this->blockIdx < this->tilingData->multiCoreParams.coreNum) {
+        LocalTensor<half> pseHelpBuffer = this->stage1PingBuf.template Get<half>();
+        PseInnerAlibiCreate<hasPse>(this->pseAlibiGm, pseHelpBuffer, this->pseInfo);
+    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -304,6 +310,8 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
     this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)key);
     this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
     this->pseGm.SetGlobalBuffer((__gm__ INPUT_T *)pse);
+    this->pseSlope = pse;
+
     this->dropMaskUnAligned = this->tilingData->inputParams.needDropMaskOp == 1;
     if (this->dropMaskUnAligned) {
         this->dropMaskGm.SetGlobalBuffer(workspace);
@@ -328,7 +336,9 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
 
     // d一定会对齐，这里考虑开乒乓，申请两份workspace
     int64_t bmm2ResultOffset = CeilDiv(s1BaseSize * this->tilingData->inputParams.dSize, 256) * 256 * sizeof(T);
-    int64_t totalOffset = this->blockIdx * (mmNRatioOffset * 2 + stage1WorkspaceOffset + 2 * bmm2ResultOffset);
+    int64_t pseInnerAlibiSize = this->tilingData->coreParams.pseAlibiBaseS1 * this->tilingData->coreParams.pseAlibiBaseS2 * sizeof(half);
+    int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;
+    int64_t totalOffset = this->blockIdx * (mmNRatioOffset * 2 + stage1WorkspaceOffset + 2 * bmm2ResultOffset + pseAlibiOffset);
 
     // bmm1Result， 占用mmNRatioOffset空间
     this->mm1Res[0].SetGlobalBuffer((__gm__ T *)(workspace + totalOffset));
@@ -346,6 +356,9 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
     this->mm2Res[0].SetGlobalBuffer((__gm__ T *)(workspace + totalOffset + mmNRatioOffset * 2 + stage1WorkspaceOffset));
     this->mm2Res[1].SetGlobalBuffer(
         (__gm__ T *)(workspace + totalOffset + mmNRatioOffset * 2 + stage1WorkspaceOffset + bmm2ResultOffset));
+
+    uint64_t pseAlibiAddr = totalOffset + mmNRatioOffset * 2 + stage1WorkspaceOffset + 2 * bmm2ResultOffset;
+    this->pseAlibiGm.SetGlobalBuffer((__gm__ half*)(workspace + pseAlibiAddr));
 
     if constexpr (IsSameType<T, half>::value) {
         this->negativeIntScalar = NEGATIVE_MIN_VAULE_FP16;
@@ -520,6 +533,11 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
         this->pseInfo.n2G = this->n2G;
         this->pseInfo.pseBSize = this->tilingData->inputParams.pseBSize;
         this->pseInfo.s1BaseSize = this->s1BaseSize;
+        this->pseInfo.pseType = this->tilingData->inputParams.pseType;
+        this->pseInfo.pseAlibiBaseS1 = this->tilingData->coreParams.pseAlibiBaseS1;
+        this->pseInfo.pseAlibiBaseS2 = this->tilingData->coreParams.pseAlibiBaseS2;
+        this->pseInfo.qStartIdx = this->tilingData->inputParams.qStartIdx;
+        this->pseInfo.kvStartIdx = this->tilingData->inputParams.kvStartIdx;
     }
     if constexpr (hasDrop == true) {
         this->dropMaskInfo.s2Size = this->tilingData->inputParams.s2Size;
@@ -1179,23 +1197,34 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
             this->pseInfo.vec1S1BaseSize = extraInfo.vecS1BaseSize;
             this->pseInfo.needCast = true;
 
-            LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
-            PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
+            if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+                this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+                LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
+                PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
+            } else {
+                LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
+                PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
+            }
         }
         this->GetBmm1Result(extraInfo, actualUseTensor, loopIdx);
-
+        if (this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
+            pipe_barrier(PIPE_V);
+            Muls(stage1PingTensor, actualUseTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
+                 extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+        }
         SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         if constexpr (hasPse == true) {
             pipe_barrier(PIPE_V);
-            PseCompute<T, hasPse>(actualUseTensor, commonTBuf, this->pseInfo);
+            PseCompute<T, hasPse>(this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE ? stage1PingTensor : actualUseTensor, commonTBuf, this->pseInfo);
         }
         this->CopyInAttenMask(extraInfo, loopIdx, -1);
-        pipe_barrier(PIPE_V);
 
-        Muls(stage1PingTensor, actualUseTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
-             extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
-
+        if (this->tilingData->inputParams.pseType == (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
+            pipe_barrier(PIPE_V);
+            Muls(stage1PingTensor, actualUseTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
+                 extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+        }
         SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
 

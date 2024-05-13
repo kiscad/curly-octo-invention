@@ -60,11 +60,16 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
     int64_t t2 = 0;
     int64_t sumS1S2Product = 0;
 
-    uint32_t queryType;
+    int64_t pseType = PSE_OUTER_ADD_MUL_TYPE;
+    int64_t pseAlibiBaseS1 = 0;
+    int64_t pseAlibiBaseS2 = 0;
+    int64_t qStartIdx = 0;
+    int64_t kvStartIdx = 0;
     uint32_t pseOptional;
-    uint32_t pseType = 0x10;
     uint32_t pseShapeType = 0;
     uint32_t pseDtype = 0;
+ 
+    uint32_t queryType;
     uint32_t attenMaskOptional;
     uint32_t attenMaskShapeType = 0;
     uint32_t attenMaskDtype = 0;
@@ -138,6 +143,7 @@ protected:
     void DoPreTiling();
     ge::graphStatus DoPostTiling();
     void DetermineMode();
+    virtual void SetQKVStartIdx();
     ge::graphStatus CheckAttenMaskShape();
     ge::graphStatus ProcessPseInfo(const char *inputLayout);
     ge::graphStatus ProcessSparseModeInfo();

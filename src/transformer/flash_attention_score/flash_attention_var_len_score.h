@@ -78,6 +78,10 @@ FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT
 
     LocalTensor<T> apiTmpBuffer = this->commonTBuf.template Get<T>();
     DropOutBitModeInit(apiTmpBuffer);
+    if (this->blockIdx < this->tilingData->multiCoreParams.coreNum) {
+        LocalTensor<half> pseHelpBuffer = this->stage1PingBuf.template Get<half>();
+        PseInnerAlibiCreate<hasPse>(this->pseAlibiGm, pseHelpBuffer, this->pseInfo);
+    }
     // 初始化unpack
     actualSeqQlenAddr = actualSeqLengths;
     actualSeqKvlenAddr = actualSeqLengthsKv;
@@ -117,6 +121,11 @@ FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT
         this->pseInfo.pseS2Size = this->tilingData->inputParams.pseS2Size;
         this->pseInfo.s2BaseNratioSize = this->s2BaseNratioSize;
         this->pseInfo.pseEncodeType = (uint32_t)this->tilingData->inputParams.pseEncodeType;
+        this->pseInfo.pseType = this->tilingData->inputParams.pseType;
+        this->pseInfo.pseAlibiBaseS1 = this->tilingData->coreParams.pseAlibiBaseS1;
+        this->pseInfo.pseAlibiBaseS2 = this->tilingData->coreParams.pseAlibiBaseS2;
+        this->pseInfo.qStartIdx = this->tilingData->inputParams.qStartIdx;
+        this->pseInfo.kvStartIdx = this->tilingData->inputParams.kvStartIdx;
     }
 
     if constexpr (hasDrop == true) {

@@ -239,7 +239,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingPrepareForFlashAttentionScoreGrad(gert::T
 
 IMPL_OP(FlashAttentionScoreGrad)
     .Tiling(TilingFlashAttentionGradScore)
-    .TilingInputsDataDependency({12, 13, 14})
+    .TilingInputsDataDependency({12, 13, 14, 15, 16})
     .TilingParse<FlashAttentionScoreGradCompileInfo>(TilingPrepareForFlashAttentionScoreGrad); // 向框架注册入口函数
 
 } // namespace optiling

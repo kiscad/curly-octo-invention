@@ -20,9 +20,11 @@ FlashAttentionScore(const aclTensor *query, const aclTensor *key, const aclTenso
                     const aclTensor *realShiftOptional, const aclTensor *dropMaskOptional,
                     const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
                     const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
-                    const aclIntArray *actualSeqKvLenOptional, double scaleValueOptional, double keepProbOptional,
+                    const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional,
+                    const aclIntArray *kvStartIdxOptional, double scaleValueOptional, double keepProbOptional,
                     int64_t preTockensOptional, int64_t nextTockensOptional, int64_t headNum, const char *inputLayout,
-                    int64_t innerPreciseOptional, int64_t sparseModeOptional, aclOpExecutor *executor);
+                    int64_t innerPreciseOptional, int64_t sparseModeOptional, int64_t pseTypeOptional,
+                    aclOpExecutor *executor);
 }
 
 #endif // OP_API_INC_LEVEL0_OP_FLASH_ATTENTION_SCORE_OP_H_

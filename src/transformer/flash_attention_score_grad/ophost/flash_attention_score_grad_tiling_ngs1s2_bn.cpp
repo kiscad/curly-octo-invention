@@ -39,7 +39,7 @@ constexpr uint32_t WORKSPACE_ALIGN_SIZE = 512;
 constexpr uint32_t POST_COEX_NODE = 3;
 constexpr uint32_t BASE_LEN_256 = 256;
 constexpr uint32_t BUFFER_NUM = 1;
-
+constexpr uint32_t MAX_KV_SEQLEN = 1536;
 
 #define CHECK_ZERO(num)                                                                                                \
     do {                                                                                                               \
@@ -159,8 +159,15 @@ public:
         OPS_LOG_D(context_, "Ungs1s2Bbn check is capable.");
         int64_t gSqSkvSize = td_.opInfo.get_g() * td_.opInfo.get_sQ() * td_.opInfo.get_sKVAlignSizeVec();
         /* 计算g * sQ * sKVAlign的大小是否小于当前 */
-        if (gSqSkvSize == 0 || td_.opInfo.get_g() != 1) {
-            return false;
+        if (gSqSkvSize == 0 || td_.opInfo.get_g() != 1 || td_.opInfo.get_sKVAlignSizeVec() > MAX_KV_SEQLEN) {
+          return false;
+        }
+
+        if (context_->GetAttrs()->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
+            auto psetype = *context_->GetAttrs()->GetAttrPointer<int>(PSETYPE); // 8
+            if (psetype != 1) {
+                return false;
+            }
         }
 
         if (gSqSkvSize <= BEST_BASIC_BLOCK_SIZE) {

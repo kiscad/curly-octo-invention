@@ -35,6 +35,11 @@ struct TempParamsS1s2Bn2 {
     int64_t s2;
     int64_t d;
     uint32_t layout;
+    int64_t pseType = PSE_OUTER_ADD_MUL_TYPE;
+    int64_t pseAlibiBaseS1 = 0;
+    int64_t pseAlibiBaseS2 = 0;
+    int64_t qStartIdx = 0;
+    int64_t kvStartIdx = 0;
     int64_t bN2idxStarts[CORE_LIST_NUM];
     int64_t bN2idxEnds[CORE_LIST_NUM];
     int64_t actualSeqQlen[UNPAD_S1S2_BATCH_MAX_SIZE];
@@ -82,6 +87,7 @@ private:
     ge::graphStatus SetBmm4TilingData(uint32_t sOut, uint32_t sFla, uint32_t l1SizeRemain);
     ge::graphStatus SetBaseInfo(const gert::Shape &queryShape, const gert::Shape &keyShape, int64_t dimN1);
     ge::graphStatus SetMaskShapeType(const gert::Shape &storageShape, const uint32_t maskShapeDims);
+    virtual void SetQKVStartIdx();
     void DecideBranch();
     void NMDStrategy();
     void DecideBaseMND();

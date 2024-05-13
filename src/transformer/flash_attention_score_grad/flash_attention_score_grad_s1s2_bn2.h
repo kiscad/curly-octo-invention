@@ -255,6 +255,9 @@ protected:
     GlobalTensor<int32_t> syncAtomicCleanGlobal;
     GlobalTensor<int32_t> syncCastGlobal;
 
+    GlobalTensor<half> pseAlibiGm;
+    __gm__ uint8_t *pseSlope;
+
     PseInfo pseInfo = {0};
 
     TPipe *pipe;
@@ -518,6 +521,14 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 
     InitUB(pipe_in);
 
+    if constexpr (PSE_CFG != 0) {
+        if (blockIdx < usedCoreNum && (tilingData->opInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+            tilingData->opInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE)) {
+            LocalTensor<half> pseHelpBuffer = vecQue.GetWithOffset<half>(16 * 1024 / sizeof(half), 116 * 1024);
+            PseInnerAlibiCreate<true>(this->pseAlibiGm, pseHelpBuffer, pseInfo);
+        }
+    }
+
     if constexpr (DROPOUT_CFG != 0) {
         if constexpr (LAYOUT != TND) {
             dropMaskInfo.s1Size = dimS1;
@@ -558,6 +569,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
                                                               GM_ADDR attention_in)
 {
     // 可选输入初始化
+    pseSlope = pse_shift;
     pseShiftGm.SetGlobalBuffer((__gm__ T1 *)pse_shift);
     dropMaskGm.SetGlobalBuffer((__gm__ uint8_t *)drop_mask);
     paddingMaskGm.SetGlobalBuffer((__gm__ T1 *)padding_mask);
@@ -630,12 +642,19 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         pseInfo.s1Size = dimS1;
         pseInfo.gSize = dimG;
         pseInfo.n2G = dimN2 * dimG;
+        pseInfo.pseType = tilingData->opInfo.pseType;
         pseInfo.pseShapeType = pseShapeType;
-        if (pseShapeType == 2) {
+        if (pseShapeType == 2 || pseShapeType == 3 || pseShapeType == 4) {
             pseInfo.pseShapeType = 0;
-        } else if (pseShapeType == 4) {
+        } else if (pseShapeType == 5) {
+            pseInfo.pseShapeType = 2;
+        } else if (pseShapeType == 6) {
             pseInfo.pseShapeType = 3;
         }
+        pseInfo.pseAlibiBaseS1 = tilingData->opInfo.pseAlibiBaseS1;
+        pseInfo.pseAlibiBaseS2 = tilingData->opInfo.pseAlibiBaseS2;
+        pseInfo.qStartIdx = tilingData->opInfo.qStartIdx;
+        pseInfo.kvStartIdx = tilingData->opInfo.kvStartIdx;
         pseInfo.pseBSize = (pseShapeType == 2 || pseShapeType == 4) ? 1 : dimB;
         pseInfo.pseEncodeType = (pseShapeType == 3 || pseShapeType == 4) ? 0x11 : 0;
         pseInfo.pseS1Size = 1024;
@@ -831,6 +850,14 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     dvWorkspaceGm.SetGlobalBuffer((__gm__ float *)workspace + dvAddr);
 
     usedWorkspaceLen += dqWorkspaceLen + dkWorkspaceLen + dvWorkspaceLen;
+
+    int64_t pseInnerAlibiSize = tilingData->opInfo.pseAlibiBaseS1 *
+                                this->tilingData->opInfo.pseAlibiBaseS2 * sizeof(T1);
+    int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;
+ 
+    uint64_t pseAlibiAddr = dvAddr + dvWorkspaceLen / sizeof(float);
+    this->pseAlibiGm.SetGlobalBuffer((__gm__ half*)workspace + pseAlibiAddr * 2 +
+                                    blockIdx * pseAlibiOffset / sizeof(half));
 }
 
 
@@ -1957,27 +1984,34 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             wait_flag(PIPE_V, PIPE_MTE2, pipeID); // x3
         }
 
+        LocalTensor<half> pseTensorHalf = pseTensor.template ReinterpretCast<half>();
         if constexpr (PSE_CFG != 0) {
             if (!isFirst) {
                 wait_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
             }
-
-            if constexpr (PSE_CFG != 0) {
-                pseInfo.vec1S1RealSize = emitInsn.s1Inner;
-                pseInfo.s1oIdx = emitInsn.s1Index;
-                pseInfo.s2StartIdx = emitInsn.s2Index;
-                pseInfo.s1BaseSize = 1;
-                pseInfo.s2RealSize = emitInsn.s2Inner;
-                pseInfo.s2AlignedSize = emitInsn.s2InnerAlign;
-            }
+ 
+            pseInfo.vec1S1RealSize = emitInsn.s1Inner;
+            pseInfo.s1oIdx = emitInsn.s1Index;
+            pseInfo.s2StartIdx = emitInsn.s2Index;
+            pseInfo.s1BaseSize = 1;
+            pseInfo.s2RealSize = emitInsn.s2Inner;
+            pseInfo.s2AlignedSize = emitInsn.s2InnerAlign;
+            pseInfo.vec1S1BaseSize = emitInsn.s1Inner;
+ 
             auto noCastedPseTensor = vecQue.GetWithOffset<T2>(0 / sizeof(T1), 0);
-            pseTensor.SetSize(pseShapeType == 1 ? emitInsn.s2InnerAlign : emitInsn.s1Inner * emitInsn.s2InnerAlign);
-            if constexpr (LAYOUT == TND) {
-                PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(noCastedPseTensor, pseTensor, this->pseShiftGm,
-                                                                    this->pseInfo);
+            if (pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+                pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+                PseSlopeCopyIn<T2, true>(noCastedPseTensor, pseTensorHalf, pseSlope, this->pseAlibiGm, this->pseInfo);
+ 
             } else {
-                PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(noCastedPseTensor, pseTensor, this->pseShiftGm,
-                                                                     this->pseInfo);
+                pseTensor.SetSize(pseShapeType == 1 ? emitInsn.s2InnerAlign : emitInsn.s1Inner * emitInsn.s2InnerAlign);
+                if constexpr (LAYOUT == TND) {
+                    PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(noCastedPseTensor, pseTensor, this->pseShiftGm,
+                                                                        this->pseInfo);
+                } else {
+                    PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(noCastedPseTensor, pseTensor, this->pseShiftGm,
+                                                                         this->pseInfo);
+                }
             }
         }
 
@@ -2008,8 +2042,16 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         }
 
         if constexpr (PSE_CFG != 0) {
-            uint32_t count = pseShapeType == 1 ? emitInsn.s2InnerAlign : emitInsn.s1Inner * emitInsn.s2InnerAlign;
-            CastTo32(b32Node0, pseTensor, count);
+            if (pseInfo.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
+                DoMulsScale(mm2Tensor, emitInsn);
+            }
+            if (!(pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+                pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE)) {
+                uint32_t count = pseShapeType == 1 ? emitInsn.s2InnerAlign : emitInsn.s1Inner * emitInsn.s2InnerAlign;
+                CastTo32(b32Node0, pseTensor, count);
+            } else {
+                PseSlopeCast<T2, true>(b32Node0, pseTensorHalf, pseSlope, pseInfo);
+            }
             mm2Tensor.SetSize(emitInsn.s1Inner * emitInsn.s2InnerAlign);
             b32Node0.SetSize(emitInsn.s1Inner * emitInsn.s2InnerAlign);
             pipe_barrier(PIPE_V);
@@ -2017,7 +2059,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             pipe_barrier(PIPE_V);
         }
 
-        DoMulsScale(mm2Tensor, emitInsn);
+        if (tilingData->opInfo.pseType == (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
+            DoMulsScale(mm2Tensor, emitInsn);
+        }
 
         if (PSE_CFG == 0 && !isFirst) {
             wait_flag(PIPE_MTE3, PIPE_V, pipeID); // x4

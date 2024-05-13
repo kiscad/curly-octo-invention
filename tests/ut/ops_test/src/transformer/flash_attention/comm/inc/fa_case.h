@@ -41,6 +41,8 @@ public:
         gert::Tensor *prefixTensor = nullptr;
         gert::Tensor *actSeqQLenTensor = nullptr;
         gert::Tensor *actSeqKVLenTensor = nullptr;
+        gert::Tensor *qStartIdxTensor = nullptr;
+        gert::Tensor *kvStartIdxTensor = nullptr;
     };
 
 public:

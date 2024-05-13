@@ -203,6 +203,7 @@ protected:
     GlobalTensor<T> mm2Res[2];
     GlobalTensor<T> vec2Res[2];
     GlobalTensor<INPUT_T> stage1Res[2];
+    GlobalTensor<half> pseAlibiGm;
 
     // 轴的乘积
     int64_t gS1o;
@@ -267,6 +268,7 @@ protected:
     GlobalTensor<INPUT_T> queryGm;
     GlobalTensor<INPUT_T> keyGm;
     GlobalTensor<INPUT_T> pseGm;
+    __gm__ uint8_t *pseSlope;
     GlobalTensor<INPUT_T> valueGm;
     GlobalTensor<INPUT_T> attentionOutGm;
     GlobalTensor<float> softmaxMaxGm;
@@ -300,6 +302,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     this->InitBuffer();
     LocalTensor<T> apiTmpBuffer = this->commonTBuf.template Get<T>();
     DropOutBitModeInit(apiTmpBuffer);
+    if (this->blockIdx < this->tilingData->multiCoreParams.coreNum) {
+        LocalTensor<half> pseHelpBuffer = this->stage1PingBuf.template Get<half>();
+        PseInnerAlibiCreate<hasPse>(this->pseAlibiGm, pseHelpBuffer, this->pseInfo);
+    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -325,6 +331,8 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)key);
     this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
     this->pseGm.SetGlobalBuffer((__gm__ INPUT_T *)pse);
+    this->pseSlope = pse;
+
     this->dropMaskUnAligned = this->tilingData->inputParams.needDropMaskOp == 1;
     if (this->dropMaskUnAligned) {
         this->dropMaskGm.SetGlobalBuffer(workspace);
@@ -359,6 +367,11 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2 * GM_DOUBLE_BUFFER;
     }
 
+    int64_t pseInnerAlibiSize = this->tilingData->coreParams.pseAlibiBaseS1 *
+                                this->tilingData->coreParams.pseAlibiBaseS2 * sizeof(half);
+    int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;
+    totalOffset += pseAlibiOffset;
+
     // bmm1Result， 占用mmNRatioOffset空间
     this->mm1Res[0].SetGlobalBuffer((__gm__ T *)(workspace + this->blockIdx * totalOffset));
     this->mm1Res[1].SetGlobalBuffer((__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset));
@@ -375,14 +388,17 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     this->mm2Res[1].SetGlobalBuffer(
         (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset));
 
+    uint64_t pseAlibiAddr = this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + 2 * mm2Offset;
+
     // vec2阶段。占用mmOffset空间， 仅在D轴大于64的情况下出现
     if (dSize > 64) {
         this->vec2Res[0].SetGlobalBuffer(
             (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2));
         this->vec2Res[1].SetGlobalBuffer(
             (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 3));
+        pseAlibiAddr = this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + 4 * mm2Offset;
     }
-
+    this->pseAlibiGm.SetGlobalBuffer((__gm__ half*)(workspace + pseAlibiAddr));
     if constexpr (IsSameType<T, half>::value) {
         this->negativeIntScalar = NEGATIVE_MIN_VAULE_FP16;
     }
@@ -513,6 +529,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
     if constexpr (hasPse == true) {
         this->pseInfo.gSize = this->tilingData->inputParams.gSize;
         this->pseInfo.pseShapeType = this->tilingData->inputParams.pseShapeType;
+        this->pseInfo.pseType = this->tilingData->inputParams.pseType;
         this->pseInfo.n2G = this->n2G;
         this->pseInfo.pseBSize = this->tilingData->inputParams.pseBSize;
         this->pseInfo.s1BaseSize = this->s1BaseSize;
@@ -520,6 +537,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
         this->pseInfo.pseS2Size = this->tilingData->inputParams.pseS2Size;
         this->pseInfo.s2BaseNratioSize = this->s2BaseNratioSize;
         this->pseInfo.pseEncodeType = (uint32_t)this->tilingData->inputParams.pseEncodeType;
+        this->pseInfo.pseAlibiBaseS1 = this->tilingData->coreParams.pseAlibiBaseS1;
+        this->pseInfo.pseAlibiBaseS2 = this->tilingData->coreParams.pseAlibiBaseS2;
+        this->pseInfo.qStartIdx = this->tilingData->inputParams.qStartIdx;
+        this->pseInfo.kvStartIdx = this->tilingData->inputParams.kvStartIdx;
     }
     if constexpr (hasDrop == true) {
         this->dropMaskInfo.gSize = this->tilingData->inputParams.gSize;
@@ -1101,6 +1122,11 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
 
         this->CopyInAttenMask(extraInfo, loopIdx, -1);
+        if (this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
+            pipe_barrier(PIPE_V);
+            Muls(stage1PingTensor, actualUseTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
+                 extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
+        }
         if constexpr (hasPse == true) {
             this->pseInfo.loopIdx = loopIdx;
             this->pseInfo.s2StartIdx = extraInfo.s2StartIdx;
@@ -1119,18 +1145,27 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             this->pseInfo.s2RealSize = extraInfo.s2RealSize;
             this->pseInfo.needCast = true;
 
-            LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
+
             event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
             SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
             WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
-            pipe_barrier(PIPE_V);
-            PseCompute<T, hasPse>(actualUseTensor, commonTBuf, this->pseInfo);
-        }
-        pipe_barrier(PIPE_V);
-        Muls(stage1PingTensor, actualUseTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
-             extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
 
+            if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+                this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+                LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
+                PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
+            } else {
+                LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
+                PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
+            }
+            pipe_barrier(PIPE_V);
+            PseCompute<T, hasPse>(this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE ? stage1PingTensor : actualUseTensor, commonTBuf, this->pseInfo);
+        }
+        if (this->tilingData->inputParams.pseType == (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
+            pipe_barrier(PIPE_V);
+            Muls(stage1PingTensor, actualUseTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
+            extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
+        }
         if constexpr (hasAtten) {
             SelectWithBytesMaskShapeInfo shapeInfo;
             shapeInfo.firstAxis = extraInfo.vec1S1RealSize;

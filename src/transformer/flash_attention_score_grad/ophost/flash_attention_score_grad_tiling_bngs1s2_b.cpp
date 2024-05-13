@@ -123,11 +123,19 @@ public:
 
     bool IsCapable() override
     {
+        if (context_->GetAttrs()->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
+            auto psetype = *context_->GetAttrs()->GetAttrPointer<int>(PSETYPE); // 8
+            if (psetype != 1) {
+                return false;
+            }
+        }
+        
         if ((td_.opInfo.get_n() * td_.opInfo.get_g() * Align(td_.opInfo.get_sQ(), FP16_BLOCK_ELES) *
              Align(td_.opInfo.get_sKV(), FP16_BLOCK_ELES)) <= BEST_BASIC_BLOCK_NUM) {
             OPS_LOG_D("FlashAttentionScoreGradUbngs1s2BbTiling", "Ubngs1s2Bb isCapable check true.");
             return true;
         }
+        
         OPS_LOG_D("FlashAttentionScoreGradUbngs1s2BbTiling", "Ubngs1s2Bb isCapable check false.");
         return false;
     }

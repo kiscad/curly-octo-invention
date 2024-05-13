@@ -36,6 +36,8 @@ const size_t ATTENTION_MASK_INPUT_INDEX = 6UL;
 const size_t PREFIX_INPUT_INDEX = 7UL;
 const size_t ACTUAL_SEQ_LENGTH_INPUT_INDEX = 8UL;
 const size_t ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX = 9UL;
+const size_t Q_START_IDX_INPUT_INDEX = 10UL;
+const size_t KV_START_IDX_INPUT_INDEX = 11UL;
 const size_t ATTEN_OUT_INDEX = 3UL;
 const size_t ATTENTION_MASK_DIM_NUM_4 = 4UL;
 const size_t ATTENTION_MASK_DIM_NUM_2 = 2UL;
@@ -77,17 +79,22 @@ const int64_t S2_SPECIFIC_SIZE_928 = 928L;
 const int64_t S2_NZTOND_SIZE_128 = 128L;
 const int64_t MAX_PAD_S_DIM_SIZE = 512 * 1024;
 const int64_t MAX_UNPAD_S_DIM_SIZE = 64 * 1024;
-
+const int64_t UB_BASIC_LIMIT_SIZE = 8 * 1024;
+const int64_t SLOPE_BN_DIM_NUM = 2L;
+const int64_t SLOPE_N_DIM_NUM = 1L;
 const int64_t L1REUSE_D_Limit = 128L;
 const int64_t L1REUSE_BNG_Limit = 10L;
 const int64_t L1REUSE_S2_Limit_1024 = 1024;
 const int64_t L1REUSE_S2_Limit_2048 = 2048L;
+const int64_t L1REUSE_S2_LIMIT_256 = 256;
+const int64_t L1REUSE_S2_LIMIT_4032 = 4032;
 const int64_t AICAIV_RATIO_2 = 2L;
 const int64_t L1REUSE_S2_LIMIT_512 = 512;
 const int64_t L1REUSE_BNG_LIMIT_64 = 64;
 const int64_t L1REUSE_BNG_LIMIT_4800 = 4800L;
 const int64_t L1REUSE_D_Limit_144 = 144L;
 const int64_t INVALID_ROW_SPARSE_RATIO = 6L;
+const int64_t HEAD_DIM_MAX_VALUE = 512L;
 enum LayoutType : uint8_t {
     None = 0,
     LAYOUT_BSH = 1,
@@ -107,6 +114,8 @@ enum AttenMaskShapeType : uint8_t {
 enum PseShapeType : uint8_t {
     PSE_B_N2_G_S1_S2 = 0,
     PSE_B_N2_G_1_S2 = 1,
+    PSE_B_N2_G_SLOPE,
+    PSE_1_N2_G_SLOPE
 };
 
 enum SparseMode : uint8_t {
@@ -136,6 +145,15 @@ enum ImplMode : uint8_t {
     AA_HIGH_PERFORMANCE = 1,
     AA_INVALID_LINE_HIGH_PRECISION = 2
 };
+
+enum PseType : uint8_t {
+    PSE_OUTER_MUL_ADD_TYPE = 0, // v2 default
+    PSE_OUTER_ADD_MUL_TYPE, // v1 current usage
+    PSE_INNER_MUL_ADD_TYPE,
+    PSE_INNER_MUL_ADD_SQRT_TYPE,
+    PSE_INVALID_TYPE
+};
+
 
 enum PseEncodeType : uint8_t {
     PES_ENCODE_NONE = 0,
@@ -322,6 +340,7 @@ protected:
                          matmul_tiling::MatmulApiTiling &bmm1, matmul_tiling::MatmulApiTiling &bmm2);
     bool SetMatMulTiling(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock, int64_t batch = 1);
     virtual void SetCoreParams();
+    virtual void SetQKVStartIdx();
     virtual void SetMultiBatchCoreParams();
     virtual void SetMultiCoreParams();
     virtual void SetSoftMaxTiling();
@@ -374,6 +393,11 @@ protected:
     int64_t s1SparseValidSize;
     int64_t s2SparseValidSize;
     int64_t sparseMode;
+    int64_t pseType;
+    int64_t pseAlibiBaseS1;
+    int64_t pseAlibiBaseS2;
+    int64_t qStartIdx;
+    int64_t kvStartIdx;
     int64_t maxS1Val;
     int64_t minS1Val;
     int64_t accumS1;
@@ -428,7 +452,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetPlatformInfo()
 {
     aicoreParams_.blockDim = 0;
     auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreCompileInfo *>(context_->GetCompileInfo());
-    OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "compileInfoPtr is null"),
+    OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "compileInfoPtr is null."),
                return ge::GRAPH_FAILED);
 
     aivNum = compileInfoPtr->aivNum;
@@ -436,7 +460,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetPlatformInfo()
     aicoreParams_.ubSize = compileInfoPtr->ubSize;
     aicoreParams_.l1Size = compileInfoPtr->l1Size;
     aicoreParams_.l0cSize = compileInfoPtr->l0cSize;
-    OPS_LOG_I(context_, "get platform from compileInfo. aivNum(%u) aicNum(%u) ubSize(%lu) l1Size(%lu) l0cSize(%lu)",
+    OPS_LOG_I(context_, "get platform from compileInfo. aivNum(%u) aicNum(%u) ubSize(%lu) l1Size(%lu) l0cSize(%lu).",
               aivNum, aicNum, aicoreParams_.ubSize, aicoreParams_.l1Size, aicoreParams_.l0cSize);
 
     return ge::GRAPH_SUCCESS;
@@ -451,7 +475,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::CheckContext()
     auto keepProbPtr = attrs->GetAttrPointer<float>(idx++);
     auto preTokensPtr = attrs->GetAttrPointer<int64_t>(idx++);
     auto nextTokensPtr = attrs->GetAttrPointer<int64_t>(idx++);
-    auto n1SizePtr = attrs->GetAttrPointer<uint32_t>(idx++);
+    auto n1SizePtr = attrs->GetAttrPointer<int64_t>(idx++);
     auto inputLayoutPtr = attrs->GetAttrPointer<char>(idx++);
     size_t *workspaces = context_->GetWorkspaceSizes(1);
 
@@ -475,7 +499,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::CheckContext()
     OPS_LOG_E_IF_NULL(context_, context_->GetRawTilingData(), return ge::GRAPH_FAILED)
     OPS_LOG_E_IF_NULL(context_, context_->GetRawTilingData()->GetData(), return ge::GRAPH_FAILED)
     OPS_ERR_IF(context_->GetRawTilingData()->GetCapacity() < tilingData.GetDataSize(),
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "context tiling data capacity %zu < actual tiling data size %zu",
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "context tiling data capacity %zu < actual tiling data size %zu.",
                                            context_->GetRawTilingData()->GetCapacity(), tilingData.GetDataSize()),
                return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
@@ -558,13 +582,7 @@ bool FlashAttentionScoreTilingBase::PretokenAndNexttokenAdjustment(SparseEnum &s
             preTokens = s1Size - s2Size + preTokens;
             nextTokens = s2Size - s1Size + nextTokens;
         }
-        int64_t minS1Val = s1Size;
-        int64_t minS2Val = s2Size;
-        if (tilingKeyLayout == LayoutType::LAYOUT_TND) {
-            minS1Val = *std::min_element(actualSeqLenData.begin(), actualSeqLenData.begin() + bSize);
-            minS2Val = *std::min_element(actualSeqLenKvData.begin(), actualSeqLenKvData.begin() + bSize);
-        }
-        if (!SparseBandModeCheck(s1Size, s2Size, minS1Val, minS2Val, sparseType)) {
+        if (!SparseBandModeCheck(s1Size, s2Size, s1Size, s2Size, sparseType)) {
             return false;
         }
     }
@@ -668,8 +686,7 @@ bool FlashAttentionScoreTilingBase::SparseModeProcess(SparseEnum &sparseType)
 
 bool FlashAttentionScoreTilingBase::GetSparseInfo(SparseEnum &sparseType)
 {
-    OPS_LOG_D(context_,
-              "check sparse info: preTokens[%ld], nextTokens[%ld], s1[%ld], s2[%ld], attenMaskExistFlag[%d]",
+    OPS_LOG_D(context_, "check sparse info: preTokens[%ld], nextTokens[%ld], s1[%ld], s2[%ld], attenMaskExistFlag[%d].",
               preTokens, nextTokens, s1Size, s2Size, attenMaskExistFlag);
     if (attenMaskExistFlag != 1) {
         return true;
@@ -710,15 +727,22 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetShapeAttrsInfo()
 {
     opName = context_->GetNodeName();
     OPS_LOG_D_FULL(opName, "TilingContext: %s.", GetTilingContextDebugStr().c_str());
-    OPS_ERR_IF(CheckContext() != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid context"),
+    OPS_ERR_IF(CheckContext() != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid context."),
                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(!AnalyzeAttrs() || !AnalyzeDtype() || !AnalyzeLayout() || !AnalyzeOptionalInput(),
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to analyze context info"), return ge::GRAPH_FAILED);
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to analyze context info."), return ge::GRAPH_FAILED);
 
     alignedS1 = AlignUp(s1Size, FRACTAL_NUM);
     alignedS2 = AlignUp(s2Size, FRACTAL_NUM);
     alignedD = AlignUp(dSize, FRACTAL_NUM);
+
+    OPS_ERR_IF(alignedS1 <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedS1 %ld.", alignedS1),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF(alignedS2 <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedS2 %ld.", alignedS2),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF(alignedD <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedD %ld.", alignedD),
+        return ge::GRAPH_FAILED);
 
     auto &inputParams = tilingData.inputParams;
     inputParams.set_bSize(bSize);
@@ -730,8 +754,9 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetShapeAttrsInfo()
     inputParams.set_keepProb(keepProb);
     inputParams.set_scaleValue(scaleValue);
     inputParams.set_alignedS2(alignedS2);
-    OPS_LOG_D(context_, "input params: bn2gs1s2d[%ld, %ld, %ld, %ld, %ld, %ld], keepProb[%f], scaleValue[%f].", bSize,
-              n2Size, gSize, s1Size, s2Size, dSize, keepProb, scaleValue);
+    inputParams.set_pseType(static_cast<uint32_t>(pseType));
+    OPS_LOG_D(context_, "input params: bn2gs1s2d[%ld, %ld, %ld, %ld, %ld, %ld], keepProb[%f], scaleValue[%f],"
+              "pseType:%ld.", bSize, n2Size, gSize, s1Size, s2Size, dSize, keepProb, scaleValue, pseType);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -754,27 +779,32 @@ void FlashAttentionScoreTilingBase::Reset()
     tilingKeyBmm1Format = CubeFormatEnum::ND;
     tilingKeyBmm1Source = CubeInputSourceEnum::GM;
 
-    bSize = 0;
-    gSize = 0;
-    dSize = 0;
-    n1Size = 0;
-    n2Size = 0;
-    s1Size = 0;
-    s2Size = 0;
-    maxS1Val = 0;
-    minS1Val = 0;
-    accumS1 = 0;
-    accumS2 = 0;
-    bandIndex = 0;
-    dropTotalSize = 0;
-    maxS2Val = 0;
-    minS2Val = 0;
+    bSize = 0LL;
+    gSize = 0LL;
+    dSize = 0LL;
+    n1Size = 0LL;
+    n2Size = 0LL;
+    s1Size = 0LL;
+    s2Size = 0LL;
+    maxS1Val = 0LL;
+    minS1Val = 0LL;
+    accumS1 = 0LL;
+    accumS2 = 0LL;
+    bandIndex = 0LL;
+    dropTotalSize = 0LL;
+    maxS2Val = 0LL;
+    minS2Val = 0LL;
 
-    s1StrideSize = 0;
-    s2StrideSize = 0;
+    s1StrideSize = 0LL;
+    s2StrideSize = 0LL;
     preTokens = std::numeric_limits<int32_t>::max();
     nextTokens = std::numeric_limits<int32_t>::max();
     sparseMode = static_cast<int64_t>(NO_MASK);
+    pseType = PSE_OUTER_ADD_MUL_TYPE;
+    pseAlibiBaseS1 = 0;
+    pseAlibiBaseS2 = 0;
+    qStartIdx = 0;
+    kvStartIdx = 0;
     keepProb = 1.0f;
     scaleValue = 1.0f;
     pseExistFlag = 0;
@@ -783,18 +813,18 @@ void FlashAttentionScoreTilingBase::Reset()
     dropMaskExistFlag = 0;
     isHighPercision = true;
 
-    alignedS1 = 0;
-    alignedS2 = 0;
-    alignedD = 0;
+    alignedS1 = 0LL;
+    alignedS2 = 0LL;
+    alignedD = 0LL;
 
     s1BasicBlock = std::numeric_limits<int64_t>::max();
     s2BasicBlock = std::numeric_limits<int64_t>::max();
     dBasicBlock = std::numeric_limits<int64_t>::max();
     nRatio = GetNRatio();
 
-    minUsedUBSize = 0;
-    maxValidS2Len = 0;
-    batchBasic = 1;
+    minUsedUBSize = 0LL;
+    maxValidS2Len = 0LL;
+    batchBasic = 1LL;
 
     opName = nullptr;
     inputLayout = nullptr;
@@ -854,9 +884,9 @@ bool FlashAttentionScoreTilingBase::AnalyzeAttrs()
     keepProb = *keepProbPtr;
     scaleValue = *scaleValuePtr;
     n1Size = *n1SizePtr;
-    OPS_ERR_IF(n1Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "head num is zero"), return false);
+    OPS_ERR_IF(n1Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "head num is zero."), return false);
     OPS_ERR_IF(keepProb < 0.0 || keepProb > 1.0,
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "keepProb value must be in range of [0, 1]"), return false);
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "keepProb value must be in range of [0, 1]."), return false);
 
     implMode = ImplMode::AA_HIGH_PRECISION;
     if (attrs->GetAttrNum() > idx) {
@@ -885,11 +915,15 @@ bool FlashAttentionScoreTilingBase::AnalyzeAttrs()
         }
         OPS_LOG_D(context_, "The current value of attenMaskCompressMode is %u.", attenMaskCompressMode);
     }
-
-    OPS_LOG_D(context_,
-              "attrs: scale_value[%f] keep_prob[%f] pre_tockens[%ld] next_tockens[%ld] head_num[%ld]"
-              "input_layout[%s] inner_precise[%d] sparse_mode[%ld].",
-              scaleValue, keepProb, preTokens, nextTokens, n1Size, inputLayout, implMode, sparseMode);
+    if (attrs->GetAttrNum() > idx) {
+        auto pseTypePtr = attrs->GetAttrPointer<int64_t>(idx++);
+        pseType = *pseTypePtr;
+        OPS_ERR_IF(pseType < 0 || pseType >= PSE_INVALID_TYPE,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "pseType value is out of range"), return false);
+    }
+    OPS_LOG_D(context_, "attrs: scale_value[%f] keep_prob[%f] pre_tockens[%ld] next_tockens[%ld] head_num[%ld]"
+              "input_layout[%s] inner_precise[%d] sparse_mode[%ld] pseType[%ld].",
+              scaleValue, keepProb, preTokens, nextTokens, n1Size, inputLayout, implMode,sparseMode, pseType);
     return true;
 }
 
@@ -899,14 +933,16 @@ bool FlashAttentionScoreTilingBase::AnalyzeLayout()
     auto &keyShape = context_->GetInputShape(1)->GetStorageShape();
 
     size_t layoutLen = strlen(inputLayout);
-    OPS_LOG_D(context_, "get input_layout [%s]", inputLayout);
+    OPS_LOG_D(context_, "get input_layout [%s].", inputLayout);
     OPS_ERR_IF(queryShape.GetDimNum() != layoutLen || keyShape.GetDimNum() != layoutLen,
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid layout[%s]", inputLayout), return false);
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid layout[%s].", inputLayout), return false);
     OPS_ERR_IF(!Analyze3DimLayout(queryShape, keyShape, layoutLen) ||
                    !Analyze4DimLayout(queryShape, keyShape, layoutLen),
                OPS_REPORT_VECTOR_INNER_ERR(opName, "get unsupported layout: %s", inputLayout), return false);
     OPS_ERR_IF(gSize == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "gSize is zero"), return false);
     OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "n2Size is zero"), return false);
+    OPS_ERR_IF(dSize > HEAD_DIM_MAX_VALUE || dSize <= 0L,
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "dSize is not in range:(0, 512]"), return false);
     OPS_ERR_IF(n1Size % n2Size != 0,
                OPS_REPORT_VECTOR_INNER_ERR(opName, "n1Size [%ld] should be a multiple of n2Size [%ld]", n1Size, n2Size),
                return false);
@@ -977,7 +1013,7 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             GetActualSeqLenData(ACTUAL_SEQ_LENGTH_INPUT_INDEX, actualSeqLenData, actualSeqQLen);
             GetActualSeqLenData(ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX, actualSeqLenKvData, actualSeqKVLen);
             OPS_ERR_IF(actualSeqQLen != actualSeqKVLen,
-                       OPS_REPORT_VECTOR_INNER_ERR(opName, "VarLen scene, q is not equal kv"), return false);
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "VarLen scene, q is not equal kv."), return false);
             bSize = actualSeqQLen;
             accumS1 = std::accumulate(actualSeqLenData.begin(), actualSeqLenData.end(), 0LL);
             accumS2 = std::accumulate(actualSeqLenKvData.begin(), actualSeqLenKvData.end(), 0LL);
@@ -1023,11 +1059,11 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             s1Size = maxS1Val;
             s2Size = maxS2Val;
             OPS_ERR_IF(n1Size != queryShape.GetDim(1),
-                       OPS_REPORT_VECTOR_INNER_ERR(opName, "head_num is [%ld], but got query dim1 [%ld]", n1Size,
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "head_num is [%ld], but got query dim1 [%ld].", n1Size,
                                                    queryShape.GetDim(1)),
                        return false);
             n2Size = keyShape.GetDim(1);
-            OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "N2 is zero"), return false);
+            OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "N2 is zero."), return false);
             gSize = queryShape.GetDim(1) / n2Size;
             dSize = queryShape.GetDim(2);
             h1 = n1Size * dSize;
@@ -1039,9 +1075,9 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
         } else {
             return false;
         }
-        OPS_ERR_IF(h1 == 0 || h2 == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "H is zero"), return false);
+        OPS_ERR_IF(h1 == 0 || h2 == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "H is zero."), return false);
         OPS_ERR_IF(h1 % n1Size != 0,
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "h1 [%ld] should be a multiple of n1Size [%ld]", h1, n1Size),
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "h1 [%ld] should be a multiple of n1Size [%ld].", h1, n1Size),
                    return false);
         dSize = h1 / n1Size;
         gSize = h1 / h2;
@@ -1061,9 +1097,9 @@ bool FlashAttentionScoreTilingBase::Analyze4DimLayout(const gert::Shape &querySh
             s1Size = queryShape.GetDim(1);
             s2Size = keyShape.GetDim(1);
             n2Size = keyShape.GetDim(2); // 2: N idx
-            OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "N2 is zero"), return false);
+            OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "N2 is zero."), return false);
             OPS_ERR_IF(n1Size != queryShape.GetDim(2),
-                       OPS_REPORT_VECTOR_INNER_ERR(opName, "head_num is [%ld], but got query dim2 [%ld]", n1Size,
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "head_num is [%ld], but got query dim2 [%ld].", n1Size,
                                                    queryShape.GetDim(2)),
                        return false);
             gSize = queryShape.GetDim(2) / n2Size; // 2: N idx
@@ -1077,9 +1113,9 @@ bool FlashAttentionScoreTilingBase::Analyze4DimLayout(const gert::Shape &querySh
                    inputLayout[2] == 'S' && inputLayout[3] == 'D') {
             bSize = queryShape.GetDim(0);
             n2Size = keyShape.GetDim(1); // 1: N idx
-            OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "N2 is zero"), return false);
+            OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "N2 is zero."), return false);
             OPS_ERR_IF(n1Size != queryShape.GetDim(1),
-                       OPS_REPORT_VECTOR_INNER_ERR(opName, "head_num is [%ld], but got query dim1 [%ld]", n1Size,
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "head_num is [%ld], but got query dim1 [%ld].", n1Size,
                                                    queryShape.GetDim(1)),
                        return false);
             gSize = queryShape.GetDim(1) / n2Size;
@@ -1114,13 +1150,11 @@ SparseEnum FlashAttentionScoreTilingBase::GetPrefixNList(std::ostringstream &fai
         failReason << "prefixN shape is invalid, DimNum should be 1, but it is " << prefixShape.GetDimNum();
         return SparseEnum::ALL;
     }
-    if (prefixShape.GetDim(0) != bSize || prefixShape.GetDim(0) > MAX_PREFIX_N_SIZE) {
-        OPS_LOG_W(context_,
-                  "[%s] prefixN is invalid, it should be the same size as bSize[%ld] and no larger than 32, but it "
-                  "is %ld.",
+    if (prefixShape.GetDim(0) != bSize) {
+        OPS_LOG_W(context_, "[%s] prefixN is invalid, it should be the same size as bSize[%ld], but it is %ld.",
                   templateName, bSize, prefixShape.GetDim(0));
         failReason << "prefixN is invalid, it should be the same size as bSize[" << bSize
-                   << "] and no larger than 32, but it is " << prefixShape.GetDim(0);
+                   << "], but it is " << prefixShape.GetDim(0);
         return SparseEnum::ALL;
     }
     /* Get Data from tensor. */
@@ -1146,10 +1180,54 @@ SparseEnum FlashAttentionScoreTilingBase::GetPrefixNList(std::ostringstream &fai
             OPS_LOG_D(context_, "Enable invalid line impl mode.");
         }
     }
+    if (prefixShape.GetDim(0) > MAX_PREFIX_N_SIZE) {
+        OPS_LOG_W(context_, "[%s] prefixN is invalid, it shouldn't be larger than 32, but it is %ld.",
+                  templateName, prefixShape.GetDim(0));
+        failReason << "prefixN is invalid, it shouldn't be larger than 32, but it is " << prefixShape.GetDim(0);
+        return SparseEnum::ALL;
+    }
 
     return SparseEnum::PREFIX;
 }
+void FlashAttentionScoreTilingBase::SetQKVStartIdx() {
+    tilingData.inputParams.set_qStartIdx(0);
+    tilingData.inputParams.set_kvStartIdx(0);
+    auto qStartIdxTensor = context_->GetOptionalInputTensor(Q_START_IDX_INPUT_INDEX);
+    if (qStartIdxTensor == nullptr) {
+        OPS_LOG_W(context_, "[%s]qStartIdxTensor is null pointer", templateName);
+        return;
+    }
+    auto &qStartIdxShape = qStartIdxTensor->GetShape().GetStorageShape();
+    if (qStartIdxShape.GetDimNum() != 1) {
+        return;
+    }
+    /* Get Data from tensor. */
+    const int64_t *value = qStartIdxTensor->GetData<int64_t>();
+    if (value == nullptr) {
+        return;
+    }
+    qStartIdx = value[0];
 
+    auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX_INPUT_INDEX);
+    if (kvStartIdxTensor == nullptr) {
+        OPS_LOG_W(context_, "[%s]kvStartIdxTensor is null pointer", templateName);
+        return;
+    }
+    auto &kvStartIdxShape = kvStartIdxTensor->GetShape().GetStorageShape();
+    if (kvStartIdxShape.GetDimNum() != 1) {
+        return;
+    }
+    /* Get Data from tensor. */
+    const int64_t *kvValue = kvStartIdxTensor->GetData<int64_t>();
+    if (kvValue == nullptr) {
+        return;
+    }
+    kvStartIdx = kvValue[0];
+
+    tilingData.inputParams.set_qStartIdx(qStartIdx);
+    tilingData.inputParams.set_kvStartIdx(kvStartIdx);
+    OPS_LOG_D(context_, "[%s] SetQKVStartIdx qStartIdx:%ld, kvStartIdx:%ld", templateName, qStartIdx, kvStartIdx);
+}
 bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
 {
     // 0: (B,N2,G,S1,S2), 1: (B,N2,G,1,S2)
@@ -1160,7 +1238,17 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
         auto &pseShapeDims = pseShape->GetStorageShape();
         size_t pseDimNum = pseShapeDims.GetDimNum();
         int64_t pseBSize = pseShapeDims.GetDim(0);
-        if (tilingData.inputParams.get_layoutType() == LAYOUT_TND) {
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            if (pseDimNum != SLOPE_BN_DIM_NUM && pseDimNum != SLOPE_N_DIM_NUM) {
+                OPS_LOG_E(context_, "pse inner mode, unsupported pse shape");
+                return false;
+            }
+            pseShapeType = PSE_B_N2_G_SLOPE;
+            if (pseDimNum == 1) {
+                pseShapeType = PSE_1_N2_G_SLOPE;
+                pseBSize = 1;
+            }
+        } else if (tilingData.inputParams.get_layoutType() == LAYOUT_TND) {
             int64_t accumS1S2 = 0;
             for (auto i = 0; i < bSize; i++) {
                 accumS1S2 += (actualSeqLenData[i] * actualSeqLenKvData[i]);
@@ -1213,7 +1301,7 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
         attenMaskExistFlag = 1;
         auto attenMaskType = attenMaskInput->GetDataType();
         OPS_ERR_IF(attenMaskType != ge::DT_BOOL && attenMaskType != ge::DT_UINT8,
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid attenMask dtype[%s], only support bool or uint8",
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid attenMask dtype[%s], only support bool or uint8.",
                                                ge::TypeUtils::DataTypeToSerialString(attenMaskType).c_str()),
                    return false);
 
@@ -1289,7 +1377,7 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
         tilingData.inputParams.set_needDropMaskOp(static_cast<uint8_t>(needDropMaskOp));
     }
 
-    OPS_LOG_D(context_, "pseExistFlag: %d, attenMaskExistFlag: %d, dropMaskExistFlag: %d", pseExistFlag,
+    OPS_LOG_D(context_, "pseExistFlag: %d, attenMaskExistFlag: %d, dropMaskExistFlag: %d.", pseExistFlag,
               attenMaskExistFlag, dropMaskExistFlag);
     return true;
 }
@@ -1309,7 +1397,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::DoOpTiling()
     }
 
     SparseEnum sparseType = SparseEnum::ALL;
-    OPS_ERR_IF(!GetSparseInfo(sparseType), OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to get sparse info"),
+    OPS_ERR_IF(!GetSparseInfo(sparseType), OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to get sparse info."),
                return ge::GRAPH_FAILED);
     SetSparseTilingInfo(sparseType);
     inputParams.set_implMode(implMode);
@@ -1317,12 +1405,12 @@ ge::graphStatus FlashAttentionScoreTilingBase::DoOpTiling()
         s1SparseValidSize = preTokens;
         s2SparseValidSize = nextTokens;
     }
-
+    SetQKVStartIdx();
     SetCoreParams();
     SetMultiCoreParams();
     SetTensorSizeParams();
     SetSparseParams();
-    OPS_ERR_IF(!SetPseAlibiParams(), OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to set pse alibi info"),
+    OPS_ERR_IF(!SetPseAlibiParams(), OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to set pse alibi info."),
                return ge::GRAPH_FAILED);
 
     return ge::GRAPH_SUCCESS;
@@ -1354,7 +1442,7 @@ bool FlashAttentionScoreTilingBase::MatchTemplate()
 
     if (IsTemplateMatched()) {
         (void)CalcUBSize(bufferNum, s1BasicBlock, s2BasicBlock, dBasicBlock);
-        OPS_LOG_D(context_, "[%s]final basic block: [%ld, %ld, %ld], match template[%s]", templateName, s1BasicBlock,
+        OPS_LOG_D(context_, "[%s]final basic block: [%ld, %ld, %ld], match template[%s].", templateName, s1BasicBlock,
                   s2BasicBlock, dBasicBlock, actualTemplate.ToString().c_str());
         return true;
     }
@@ -1565,7 +1653,15 @@ ge::graphStatus FlashAttentionScoreTilingBase::PostTiling()
         workspaces[0] += static_cast<size_t>(shapeTotalSize);
     }
 
-    OPS_LOG_D(context_, "[%s]final workspace size: %zu", templateName, workspaces[0]);
+    if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+        tilingData.coreParams.set_pseAlibiBaseS1(pseAlibiBaseS1);
+        tilingData.coreParams.set_pseAlibiBaseS2(pseAlibiBaseS2);
+        int64_t pseAlibiBytes = AlignUp(pseAlibiBaseS2 * pseAlibiBaseS1 * 2, GM_ALIGN) *
+                                tilingData.multiCoreParams.get_coreNum();
+        workspaces[0] += pseAlibiBytes;
+    }
+    OPS_LOG_D(context_, "[%s]final workspace size: %zu, pseAlibiBaseS1:%ld, pseAlibiBaseS2:%ld.",
+              templateName, workspaces[0], pseAlibiBaseS1, pseAlibiBaseS2);
     OPS_LOG_D_FULL(opName, "[%s]tiling data: %s", templateName, GetTilingDataDebugStr().c_str());
     OPS_LOG_D(context_, "[%s]tiling data size: %zu", templateName, tilingData.GetDataSize());
 
@@ -1582,8 +1678,12 @@ bool FlashAttentionScoreTilingBase::SetBmm1TilingInput(int64_t tmpS1BasicBlock, 
     bmm1.SetShape(std::min(tmpS1BasicBlock, s1Size), std::min(tmpS2BasicBlock, s2Size), dSize);
     bmm1.SetOrgShape(s1Size, s2Size, s1StrideSize, s2StrideSize);
     bmm1.SetBias(false);
-    bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-    bmm1.SetFixSplit(tmpS1BasicBlock, tmpS2BasicBlock);
+    if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+        return false;
+    }
+    if (bmm1.SetFixSplit(tmpS1BasicBlock, tmpS2BasicBlock) != 0) {
+        return false;
+    }
 
     return true;
 }
@@ -2021,7 +2121,7 @@ protected:
     bool AnalyzeDtype() override
     {
         OPS_ERR_IF(!FlashAttentionScoreTilingBase::AnalyzeDtype(),
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to anlyze base dtype"), return false);
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to analyze base dtype."), return false);
         bmm2OutDtype = bmmDtype;
         return true;
     }
@@ -2177,14 +2277,20 @@ protected:
         bmm1.SetShape(std::min(static_cast<int64_t>(tilingData.coreParams.get_s1BaseSize()), s1Size), s2Size, dSize);
         bmm1.SetOrgShape(s1Size, s2Size, s1StrideSize, s2StrideSize);
         bmm1.SetBias(false);
-        bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-        bmm1.SetFixSplit(tmpS1BasicBlock, tmpS2BasicBlock);
+        if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
+        if (bmm1.SetFixSplit(tmpS1BasicBlock, tmpS2BasicBlock) != 0) {
+            return false;
+        }
         if (tilingKeyBmm2Source == CubeInputSourceEnum::L1) {
             l1SizeRemain = aicoreParams_.l1Size - alignedS2 * alignedD * elementSize;
         } else {
             l1SizeRemain = aicoreParams_.l1Size;
         }
-        bmm1.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize);
+        if (bmm1.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
         return true;
     }
 
@@ -2197,13 +2303,19 @@ protected:
         bmm2.SetShape(std::min(static_cast<int64_t>(tilingData.coreParams.get_s1BaseSize()), s1Size), dSize, s2Size);
         bmm2.SetOrgShape(s1Size, s2StrideSize, s2Size, s2StrideSize);
         bmm2.SetBias(false);
-        bmm2.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize);
+        if (bmm2.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
         // 在S1=S2，S2大于S2_SPECIFIC_SIZE_928且D=64时，使用性能更亲和的BMM2基本块
         if (s1Size == s2Size && s2Size >= S2_SPECIFIC_SIZE_928 && dSize == D_SPECIFIC_SIZE &&
             tilingData.inputParams.get_sparseType() == 0) {
-            bmm2.SetFixSplit(BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_N_64, BMM2_BASICBLOCK_K_256);
+            if (bmm2.SetFixSplit(BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_N_64, BMM2_BASICBLOCK_K_256) != 0) {
+                return false;
+            }
         } else {
-            bmm2.SetFixSplit(tmpS1BasicBlock, tmpDBasicBlock);
+            if (bmm2.SetFixSplit(tmpS1BasicBlock, tmpDBasicBlock) != 0) {
+                return false;
+            }
         }
         return true;
     }
@@ -2270,6 +2382,11 @@ protected:
         workspaces[0] = static_cast<size_t>((bmm1AlignBytes + stage1AlignBytes + bmm2AlignBytes) *
                                             tilingData.multiCoreParams.get_coreNum()) +
                         WORK_SPACE_RESERVE_SIZE;
+	if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            pseAlibiBaseS2 = alignedS2;
+            pseAlibiBaseS1 = std::min(s1BasicBlock, UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
+            pseAlibiBaseS1 = std::max(pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1BasicBlock);
+        }
         return ge::GRAPH_SUCCESS;
     }
 };
@@ -2314,12 +2431,7 @@ protected:
         int64_t g = inputParams.get_gSize();
         int64_t b = inputParams.get_bSize();
         int64_t s1 = inputParams.get_s1Size();
-        int64_t bIn = blockBL2SizeLimit_ / (n2 * g * alignedS1 * alignedS2);
-        if (b <= aivNum) {
-            bIn = 1; // 优先分满核
-        }
-        bIn = std::min(bIn, b);
-        bIn = 1;
+        int64_t bIn = 1;
         coreParams.set_bBaseSize(bIn);
         coreParams.set_bBaseTailSize(CalcTailSize(b, bIn));
         coreParams.set_bOuterSize(CeilDivision(b, bIn));
@@ -2338,16 +2450,16 @@ protected:
         coreParams.set_s1SparseValidSize(s1SparseValidSize);
         coreParams.set_s2SparseValidSize(s2SparseValidSize);
         batchBasic = coreParams.get_bBaseSize() * n2 * g;
-        OPS_LOG_D(context_, "[b:%ld, n2:%ld, g:%ld, s1:%ld, s2:%ld, batchBasic:%ld]", b, n2, g, s1,
+        OPS_LOG_D(context_, "[b:%ld, n2:%ld, g:%ld, s1:%ld, s2:%ld, batchBasic:%ld].", b, n2, g, s1,
                   inputParams.get_s2Size(), batchBasic);
-        OPS_LOG_D(context_, "[bBaseSize:%d, bBaseTailSize:%d, bOuterSize:%ld]", coreParams.get_bBaseSize(),
+        OPS_LOG_D(context_, "[bBaseSize:%d, bBaseTailSize:%d, bOuterSize:%ld].", coreParams.get_bBaseSize(),
                   coreParams.get_bBaseTailSize(), coreParams.get_bOuterSize());
-        OPS_LOG_D(context_, "[s1BaseSize:%d, s1BaseTailSize:%d, s1OuterSize:%ld]", coreParams.get_s1BaseSize(),
+        OPS_LOG_D(context_, "[s1BaseSize:%d, s1BaseTailSize:%d, s1OuterSize:%ld].", coreParams.get_s1BaseSize(),
                   coreParams.get_s1BaseTailSize(), coreParams.get_s1OuterSize());
-        OPS_LOG_D(context_, "[s1Vec2BaseSize:%d, s1Vec2BaseTailSize:%d, s1Vec2OuterSize:%ld] ",
+        OPS_LOG_D(context_, "[s1Vec2BaseSize:%d, s1Vec2BaseTailSize:%d, s1Vec2OuterSize:%ld].",
                   coreParams.get_s1Vec2BaseSize(), coreParams.get_s1Vec2BaseTailSize(),
                   coreParams.get_s1Vec2OuterSize());
-        OPS_LOG_D(context_, "[s2BaseSize:%d, s2BaseTailSize:%d, s2OuterSize: %ld] ", coreParams.get_s2BaseSize(),
+        OPS_LOG_D(context_, "[s2BaseSize:%d, s2BaseTailSize:%d, s2OuterSize: %ld].", coreParams.get_s2BaseSize(),
                   coreParams.get_s2BaseTailSize(), coreParams.get_s2OuterSize());
     }
 
@@ -2364,7 +2476,7 @@ protected:
         multiCoreParams.set_coreNum(
             static_cast<int32_t>(CeilDivision(totalSize, multiCoreParams.get_splitFactorSize())));
         OPS_LOG_D(context_,
-                  "[totalSize:%ld, tempUsedAivNum:%ld, splitFactorSize:%ld, splitFactorTailSize:%ld, coreNum:%d]",
+                  "[totalSize:%ld, tempUsedAivNum:%ld, splitFactorSize:%ld, splitFactorTailSize:%ld, coreNum:%d].",
                   totalSize, tempUsedAivNum, multiCoreParams.get_splitFactorSize(),
                   multiCoreParams.get_splitFactorTailSize(), multiCoreParams.get_coreNum());
     }
@@ -2420,8 +2532,12 @@ protected:
         bmm1.SetCLayout(bSize, s1Size, n2Size, gSize, s2Size);
         bmm1.SetBatchNum(batch);
         bmm1.SetBias(false);
-        bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-        bmm1.SetFixSplit(tmpS1BasicBlock, tmpS2BasicBlock);
+        if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
+        if (bmm1.SetFixSplit(tmpS1BasicBlock, tmpS2BasicBlock) != 0) {
+            return false;
+        }
         return true;
     }
 
@@ -2438,8 +2554,12 @@ protected:
         bmm2.SetCLayout(bSize, s1Size, n2Size, gSize, dSize);
         bmm2.SetBatchNum(batch);
         bmm2.SetBias(false);
-        bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-        bmm2.SetFixSplit(tmpS1BasicBlock, tmpDBasicBlock);
+        if (bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
+        if (bmm2.SetFixSplit(tmpS1BasicBlock, tmpDBasicBlock) != 0) {
+            return false;
+        }
         return true;
     }
 
@@ -2501,6 +2621,12 @@ protected:
         size_t pingPongNum = 2;
         workspaces[0] = WORK_SPACE_RESERVE_SIZE +
                         static_cast<size_t>((bmm1Byetes + bmm2Byetes) * pingPongNum * multiCoreParams.get_coreNum());
+
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            pseAlibiBaseS2 = alignedS2;
+            pseAlibiBaseS1 = std::min(s1BasicBlock, UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
+            pseAlibiBaseS1 = std::max(pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1BasicBlock);
+        }
         return ge::GRAPH_SUCCESS;
     }
 
@@ -2570,7 +2696,8 @@ protected:
                       L1REUSE_D_Limit);
             return;
         }
-        if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD) {
+        if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
+            !(s2Size % L1REUSE_S2_LIMIT_256 == 0 || s2Size == L1REUSE_S2_LIMIT_4032)) {
             OPS_LOG_D(context_, "Current condition [dSize(%ld) && layout(BNSD)] does not enable L1Reuse", dSize);
             return;
         }
@@ -2582,7 +2709,7 @@ protected:
         if (tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::CAUSAL) ||
             tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::PREFIX)) {
             if (bSize * n1Size * gSize <= L1REUSE_BNG_Limit && s2Size <= L1REUSE_S2_Limit_2048) {
-                OPS_LOG_D(context_, "Current condition [BNG(%ld) && s2Size(%ld)] does not enable L1Reuse",
+                OPS_LOG_D(context_, "Current condition [BNG(%ld) && s2Size(%ld)] does not enable L1Reuse.",
                           bSize * n1Size * gSize, s2Size);
                 return;
             }
@@ -2593,7 +2720,7 @@ protected:
         if (tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::BAND)) {
             if ((bSize * n1Size * gSize <= L1REUSE_BNG_Limit && maxValidS2Len <= L1REUSE_S2_Limit_2048) ||
                 (maxValidS2Len <= L1REUSE_S2_Limit_1024)) {
-                OPS_LOG_D(context_, "Current condition [BNG(%ld) && maxValidS2Len(%ld)] does not enable L1Reuse",
+                OPS_LOG_D(context_, "Current condition [BNG(%ld) && maxValidS2Len(%ld)] does not enable L1Reuse.",
                           bSize * n1Size * gSize, maxValidS2Len);
                 return;
             }
@@ -2612,9 +2739,13 @@ protected:
                       std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size), dSize);
         bmm1.SetOrgShape(s1Size, tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s1StrideSize, s2StrideSize);
         bmm1.SetBias(false);
-        bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
+        if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
         if (IsSpecialShape()) {
-            bmm1.SetFixSplit(BMM1_BASICBLOCK_M_128, BMM1_BASICBLOCK_N_256, BMM1_BASICBLOCK_K_64);
+            if (bmm1.SetFixSplit(BMM1_BASICBLOCK_M_128, BMM1_BASICBLOCK_N_256, BMM1_BASICBLOCK_K_64) != 0) {
+                return false;
+            }
         }
         return true;
     }
@@ -2630,10 +2761,14 @@ protected:
         bmm2.SetOrgShape(s1Size, s2StrideSize, std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size),
                          s2StrideSize);
         bmm2.SetBias(false);
-        bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
+        if (bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
         if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
             tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::ALL)) {
-            bmm2.SetFixSplit(BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_K_256);
+            if (bmm2.SetFixSplit(BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_K_256) != 0) {
+                return false;
+            }
         }
         return true;
     }
@@ -2714,6 +2849,16 @@ protected:
                                 WORK_SPACE_RESERVE_SIZE;
             }
         }
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            pseAlibiBaseS2 = s2sizeLimitMin;
+            int64_t s2Tail = s2Size % s2sizeLimitMin;
+            if (s2Tail != 0) {
+                pseAlibiBaseS1 = std::min(s1BasicBlock, UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
+            } else {
+                pseAlibiBaseS1 = std::min(s1BasicBlock, UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
+            }
+            pseAlibiBaseS1 = std::max(pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1BasicBlock);
+        }
 
         return ge::GRAPH_SUCCESS;
     }
@@ -2730,6 +2875,14 @@ protected:
     {
         auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
         if (pseShape == nullptr) {
+            return true;
+        }
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            if (s1Size != s2Size ||
+                tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL)) {
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse inner alibi only support same S1 S2 and causal sparse type.");
+                return false;
+            }
             return true;
         }
         // 2: pre last axiss
@@ -2798,7 +2951,9 @@ protected:
         }
         bmm1.SetOrgShape(s1Size, tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s1StrideSize, s2StrideSize);
         bmm1.SetBias(false);
-        bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
+        if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
 
         return true;
     }
@@ -2814,7 +2969,9 @@ protected:
         bmm2.SetOrgShape(s1Size, s2StrideSize, std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size),
                          s2StrideSize);
         bmm2.SetBias(false);
-        bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
+        if (bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
         return true;
     }
 
@@ -2828,10 +2985,25 @@ protected:
 
     bool SetPseAlibiParams() override
     {
-        OPS_LOG_D(context_, "SetPseAlibiParams");
+        OPS_LOG_D(context_, "SetPseAlibiParams.");
         auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
         if (pseShape == nullptr) {
-            OPS_LOG_D(context_, "SetPseAlibiParams pseShape == nullptr");
+            OPS_LOG_D(context_, "SetPseAlibiParams pseShape == nullptr.");
+            return true;
+        }
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            for (int64_t i = 0L; i < bSize; ++i) {
+                if (actualSeqLenData[i] != actualSeqLenKvData[i]) {
+                    OPS_LOG_E(context_, "Pse inner alibi only support when actualSeqQLen and"
+                              "actualSeqKvLen are equal.");
+                    return false;
+                }
+            }
+            if (tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL) &&
+                tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::RIGHT_DOWN_CAUSAL)) {
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse inner alibi only support causal sparse type.");
+                return false;
+            }
             return true;
         }
         // 2: pre last axiss
@@ -2839,7 +3011,7 @@ protected:
         auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
 
         PseEncodeType pseEncodeType = PES_ENCODE_NONE;
-        OPS_LOG_D(context_, "[%s] pseS1Size:%ld, pseS2Size:%ld", templateName, pseS1Size, pseS2Size);
+        OPS_LOG_D(context_, "[%s] pseS1Size:%ld, pseS2Size:%ld.", templateName, pseS1Size, pseS2Size);
         if (pseS1Size == PSE_ALIBI_S_SIZE) {
             for (int64_t i = 0L; i < bSize; ++i) {
                 if (actualSeqLenData[i] != actualSeqLenKvData[i]) {
@@ -2852,7 +3024,7 @@ protected:
                                static_cast<uint8_t>(SparseEnum::RIGHT_DOWN_CAUSAL),
                        OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support causal sparse type."), return false);
             pseEncodeType = PSE_ENCODE_ALIBI_S2_FULL;
-            OPS_LOG_D(context_, "[%s] PSE_ENCODE_ALIBI_S2_FULL", templateName);
+            OPS_LOG_D(context_, "[%s] PSE_ENCODE_ALIBI_S2_FULL.", templateName);
         }
         tilingData.inputParams.set_pseEncodeType(pseEncodeType);
         tilingData.inputParams.set_pseS1Size(pseS1Size);
@@ -2873,8 +3045,8 @@ protected:
         auto &coreParams = tilingData.coreParams;
         accumS1BlockNum = 0;
         for (int64_t i = 0; i < bSize; i++) {
-            OPS_LOG_D(context_, "[%s]actualSeqLenData data %ld is %ld", templateName, i, actualSeqLenData[i]);
-            OPS_LOG_D(context_, "[%s]actualSeqLenKvData data %ld is %ld", templateName, i, actualSeqLenKvData[i]);
+            OPS_LOG_D(context_, "[%s]actualSeqLenData data %ld is %ld.", templateName, i, actualSeqLenData[i]);
+            OPS_LOG_D(context_, "[%s]actualSeqLenKvData data %ld is %ld.", templateName, i, actualSeqLenKvData[i]);
             accumS1BlockNum += CeilDivision(actualSeqLenData[i], s1BasicBlock);
         }
         int64_t totalSize = accumS1BlockNum * coreParams.get_n2OuterSize() * coreParams.get_gOuterSize();
@@ -2916,7 +3088,14 @@ protected:
                                 (bmm1Byetes * 2 + 4 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) * aivNum) +
                             WORK_SPACE_RESERVE_SIZE;
         }
-
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            if (s2Size > s2sizeLimitMax) {
+                pseAlibiBaseS2 = s2sizeLimitMax;
+            } else {
+                pseAlibiBaseS2 = alignedS2;
+            }
+            pseAlibiBaseS1 = s1BasicBlock;
+        }
         return ge::GRAPH_SUCCESS;
     }
 
@@ -3395,7 +3574,7 @@ protected:
                 dropTotalSize += (actualSeqLenData[i] * actualSeqLenKvData[i]);
             }
             shapeTotalSize = inputParams.get_n2Size() * inputParams.get_gSize() * dropTotalSize;
-            OPS_LOG_D(context_, "shapeTotalSize %ld dropTotalSize  %ld", shapeTotalSize, dropTotalSize);
+            OPS_LOG_D(context_, "shapeTotalSize %ld dropTotalSize %ld.", shapeTotalSize, dropTotalSize);
         }
         // 保证每核计算数据量256倍数，2048表示bit位，256 * 8
         const int64_t ubCalFactor = 2048;

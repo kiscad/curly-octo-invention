@@ -1086,11 +1086,7 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
 
             if (hasAttenMask == 1) {
                 int64_t compressMode = ordTilingData_->opInfo.attenMaskCompressMode;
-                if (compressMode == 1) {
-                    CalcCausalAttenMaskOffset(bCvAttenMaskOffset, 0);
-                } else if (compressMode == 2) {
-                    CalcCausalAttenMaskOffset(bCvAttenMaskOffset, sKV - sQ);
-                } else if (attenMaskShapeType == 0) { // SS 11SS
+                if (compressMode == 1 || compressMode == 2 || attenMaskShapeType == 0) {
                     bCvAttenMaskOffset = 0;
                 } else if (attenMaskShapeType == 1) { // B1SS
                     bCvAttenMaskOffset = bCvIndex * bIn * sQ * sKV;

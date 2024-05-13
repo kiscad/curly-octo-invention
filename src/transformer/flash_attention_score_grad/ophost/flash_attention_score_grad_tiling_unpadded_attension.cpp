@@ -20,8 +20,8 @@ namespace optiling {
 
 class FlashAttentionScoreGradTilingUnpaddedAttension : public FlashAttentionScoreGradTilingS1s2Bn2gs1s2 {
 public:
-    explicit FlashAttentionScoreGradTilingUnpaddedAttension(gert::TilingContext *context_)
-        : FlashAttentionScoreGradTilingS1s2Bn2gs1s2(context_)
+    explicit FlashAttentionScoreGradTilingUnpaddedAttension(gert::TilingContext *context)
+        : FlashAttentionScoreGradTilingS1s2Bn2gs1s2(context)
     {
     }
 

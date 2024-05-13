@@ -21,7 +21,18 @@
 
 constexpr static int64_t pseS1S2 = 0;
 constexpr static int64_t pse1S2 = 1;
+constexpr static int64_t pseSlopeBn = 2;
+constexpr static int64_t pseSlopeN = 3;
+
 constexpr static uint8_t pseEncodeALibiS2Full = 0x11;
+
+enum class PseTypeEnum {
+    PSE_OUTER_MUL_ADD_TYPE = 0, // default
+    PSE_OUTER_ADD_MUL_TYPE,
+    PSE_INNER_MUL_ADD_TYPE,
+    PSE_INNER_MUL_ADD_SQRT_TYPE,
+    PSE_INVALID_TYPE
+};
 
 struct PseInfo {
     int64_t blockCount;
@@ -51,6 +62,11 @@ struct PseInfo {
     int64_t vec1S1BaseSize;
     int64_t vec1S1RealSize;
     uint32_t pseEncodeType; // for distinguish alibi
+    uint32_t pseType; // 0: outer, mul-add   1:outer, add-mul   2:inner, mul-add   3:inner, mul-add-sqrt
+    int64_t pseAlibiBaseS1;
+    int64_t pseAlibiBaseS2;
+    int64_t qStartIdx;
+    int64_t kvStartIdx;
     bool needCast;
 };
 
@@ -126,7 +142,7 @@ __aicore__ inline void PseBroadcastAdd(int32_t s1Size, int32_t s2Size, int32_t c
                                        const LocalTensor<T> &dstTensor, uint32_t pseShapeType)
 {
     if constexpr (hasPse == true) {
-        if (pseShapeType == pseS1S2) {
+        if (pseShapeType == pseS1S2 || pseShapeType == pseSlopeBn || pseShapeType == pseSlopeN) {
             Add(dstTensor, dstTensor, pseUb, computeSize);
         } else {
             /* Total repeated times should be <= repeatMaxTimes. If larger,
@@ -261,6 +277,85 @@ __aicore__ inline void PseAlibiCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INP
     }
 }
 
+template <typename T, bool hasPse>
+__aicore__ inline void PseSlopeCopyIn(LocalTensor<T> &dstTensor, LocalTensor<half> &helpTensor,
+                                      __gm__ uint8_t *pseSlope, GlobalTensor<half> &alibiGm, PseInfo &pseInfo) {
+    if constexpr (hasPse == true) {
+        int64_t bOffset = 0;
+        int64_t n2Offset = pseInfo.n2oIdx * pseInfo.gSize;
+        int64_t gOffset = pseInfo.goIdx;
+
+        if (pseInfo.pseShapeType == pseSlopeBn) {
+          bOffset = pseInfo.boIdx * pseInfo.n2G;
+        }
+        int64_t offset = bOffset + n2Offset + gOffset;
+
+        DataCopyIn<half, hasPse>(helpTensor, alibiGm, 0, pseInfo.vec1S1RealSize,
+                                 pseInfo.s2RealSize, pseInfo.pseAlibiBaseS2);
+        event_t eventIdMte2ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+        SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+        WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+
+        if (pseInfo.needCast) {
+            int64_t computeSize = pseInfo.vec1S1RealSize * pseInfo.s2AlignedSize;
+            Cast(dstTensor, helpTensor, RoundMode::CAST_NONE, computeSize);
+            pipe_barrier(PIPE_V);
+  
+            int64_t s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
+            int64_t s2Offset = pseInfo.s2StartIdx + pseInfo.s2LoopCount * pseInfo.s2BaseNratioSize;
+  
+            float posShift = float(s2Offset + pseInfo.kvStartIdx - s1Offset - pseInfo.qStartIdx);
+  
+            Adds(dstTensor, dstTensor, posShift, computeSize);
+            pipe_barrier(PIPE_V);
+            Abs(dstTensor, dstTensor, computeSize);
+            pipe_barrier(PIPE_V);
+            float slopes = ((__gm__ T *)pseSlope)[offset] * -1;
+            if (pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+                Sqrt(dstTensor, dstTensor, computeSize);
+                pipe_barrier(PIPE_V);
+            }
+            Muls(dstTensor, dstTensor, slopes, computeSize);
+            pipe_barrier(PIPE_V);
+        }
+    }
+}
+
+template <typename T, bool hasPse>
+__aicore__ inline void PseSlopeCast(LocalTensor<T> &dstTensor, LocalTensor<half> &helpTensor,
+                                    __gm__ uint8_t *pseSlope, PseInfo &pseInfo) {
+    if constexpr (hasPse == true) {
+        int64_t bOffset = 0;
+        int64_t n2Offset = pseInfo.n2oIdx * pseInfo.gSize;
+        int64_t gOffset = pseInfo.goIdx;
+ 
+        if (pseInfo.pseShapeType == pseSlopeBn) {
+            bOffset = pseInfo.boIdx * pseInfo.n2G;
+        }
+        int64_t offset = bOffset + n2Offset + gOffset;
+        int64_t computeSize = pseInfo.vec1S1RealSize * pseInfo.s2AlignedSize;
+        Cast(dstTensor, helpTensor, RoundMode::CAST_NONE, computeSize);
+        pipe_barrier(PIPE_V);
+ 
+        int64_t s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
+        int64_t s2Offset = pseInfo.s2StartIdx + pseInfo.s2LoopCount * pseInfo.s2BaseNratioSize;
+ 
+        float posShift = float(s2Offset + pseInfo.kvStartIdx - s1Offset - pseInfo.qStartIdx);
+ 
+        Adds(dstTensor, dstTensor, posShift, computeSize);
+        pipe_barrier(PIPE_V);
+        Abs(dstTensor, dstTensor, computeSize);
+        pipe_barrier(PIPE_V);
+        float slopes = ((__gm__ T *)pseSlope)[offset] * -1;
+        if (pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            Sqrt(dstTensor, dstTensor, computeSize);
+            pipe_barrier(PIPE_V);
+        }
+        Muls(dstTensor, dstTensor, slopes, computeSize);
+        pipe_barrier(PIPE_V);
+    }     
+}
+
 template <typename INPUT_T, typename T, LayOutTypeEnum layOutType, bool hasPse>
 __aicore__ inline void PseCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INPUT_T> &tmpTensor,
                                  GlobalTensor<INPUT_T> &srcTensor, PseInfo &pseInfo)
@@ -307,12 +402,37 @@ __aicore__ inline void PseCompute(LocalTensor<T> &dstTensor, LocalTensor<T> &pse
         if (pseInfo.pseEncodeType == pseEncodeALibiS2Full) {
             return PseAlibiCompute<T, hasPse>(dstTensor, pseTensor, pseInfo);
         }
-        int32_t computeSize =
-            pseInfo.pseShapeType == pseS1S2 ? pseInfo.vec1S1RealSize * pseInfo.s2AlignedSize : pseInfo.s2AlignedSize;
-        PseBroadcastAdd<T, hasPse>(pseInfo.vec1S1RealSize, pseInfo.s2AlignedSize, computeSize, pseTensor, dstTensor,
-                                   pseInfo.pseShapeType);
+        int64_t computeSize = (pseInfo.pseShapeType == pseS1S2 || pseInfo.pseShapeType == pseSlopeBn ||
+                               pseInfo.pseShapeType == pseSlopeN)
+                              ? pseInfo.vec1S1RealSize * pseInfo.s2AlignedSize
+                              : pseInfo.s2AlignedSize;
+        PseBroadcastAdd<T, hasPse>(pseInfo.vec1S1RealSize, pseInfo.s2AlignedSize, computeSize, pseTensor,
+                                   dstTensor, pseInfo.pseShapeType);
         return;
     }
 }
 
-#endif // FLASH_ATTENTION_SCORE_PSE_H
+template <bool hasPse>
+__aicore__ inline void PseInnerAlibiCreate(GlobalTensor<half> &dstTensor, LocalTensor<half> &helpTensor, PseInfo &pseInfo) {
+    if constexpr (hasPse == true) {
+        if (pseInfo.pseType != (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE && pseInfo.pseType != (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            return;
+        }
+        event_t eventIdMte3ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
+        event_t eventIdMte3ToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_S));
+        event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+        float tmpValue = -1.0;
+
+        for (int64_t i = 0; i < pseInfo.pseAlibiBaseS1; i++) {
+            CreateVecIndex(helpTensor, (half)(i * tmpValue), pseInfo.pseAlibiBaseS2);
+            SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            DataCopy(dstTensor[i * pseInfo.pseAlibiBaseS2], helpTensor, pseInfo.pseAlibiBaseS2);
+            SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
+            WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
+            SetFlag<HardEvent::MTE3_S>(eventIdMte3ToS);
+            WaitFlag<HardEvent::MTE3_S>(eventIdMte3ToS);
+        }
+    }
+}
+#endif

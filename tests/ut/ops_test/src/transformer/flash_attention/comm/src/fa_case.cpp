@@ -37,6 +37,10 @@ namespace {
 const size_t FAS_PREFIX_INPUT_INDEX = 7UL;
 const size_t FAS_ACTUAL_SEQ_LENGTH_INPUT_INDEX = 8UL;
 const size_t FAS_ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX = 9UL;
+const size_t FAS_Q_START_IDX_INPUT_INDEX = 10UL;
+const size_t FAS_KV_START_IDX_INPUT_INDEX = 11UL;
+
+
 
 const size_t FAG_PREFIX_INPUT_INDEX = 12UL;
 const size_t FAG_ACTUAL_SEQ_LENGTH_INPUT_INDEX = 13UL;
@@ -54,6 +58,11 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreTilingFuncStub(gert::TilingC
             const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_ACTUAL_SEQ_LENGTH_INPUT_INDEX));
         p.actSeqKVLenTensor =
             const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX));
+        p.qStartIdxTensor =
+            const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_Q_START_IDX_INPUT_INDEX));
+        p.kvStartIdxTensor =
+            const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_KV_START_IDX_INPUT_INDEX));
+
         if (faCase->DoOpTiling(p)) {
             return p.ret;
         }
@@ -207,7 +216,8 @@ bool FaCase::InitOpInfo()
     rst = rst && forwardCtx.SetDeterministic(forward.ctr.deterministic);
     rst = rst &&
           forwardCtx.SetInputs({&param.query, &param.key, &param.value, &param.pse, &param.dropMask, &param.paddingMask,
-                                &param.attenMask, &param.prefix, &param.actualSeqQLen, &param.actualSeqKvLen});
+                                &param.attenMask, &param.prefix, &param.actualSeqQLen, &param.actualSeqKvLen,
+                                &param.qStartIdx, &param.kvStartIdx});
     rst = rst && forwardCtx.SetOutputs({&param.softmaxMax, &param.softmaxSum, &param.softmaxRes, &param.attenRes});
     rst = rst && forwardCtx.SetAttrs({{"scale_value", param.scale},
                                       {"keep_prob", param.keepProb},
@@ -216,7 +226,8 @@ bool FaCase::InitOpInfo()
                                       {"head_num", param.n1},
                                       {"input_layout", param.layout},
                                       {"inner_precise", param.innerPrecise},
-                                      {"sparse_mode", param.sparseMode}});
+                                      {"sparse_mode", param.sparseMode},
+                                      {"pse_type", param.pseType}});
     rst = rst && forwardCtx.SetKernelSoRelPath(kernelSoRelPath.c_str());
     rst = rst && forwardCtx.SetKernelFuncName("flash_attention_score");
     rst = rst && forwardCtx.SetKernelRunCbf(RunFlashAttention);
@@ -289,7 +300,12 @@ bool FaCase::DoOpTiling(DoTilingParam &tilingParam)
     if (tilingParam.actSeqKVLenTensor != nullptr) {
         tilingParam.actSeqKVLenTensor->SetData(gert::TensorData{param.actualSeqKVLenTensorData.data()});
     }
-
+    if (tilingParam.qStartIdxTensor != nullptr) {
+        tilingParam.qStartIdxTensor->SetData(gert::TensorData{param.qStartIdxTensorData.data()});
+    }
+    if (tilingParam.kvStartIdxTensor != nullptr) {
+        tilingParam.kvStartIdxTensor->SetData(gert::TensorData{param.kvStartIdxTensorData.data()});
+    }
     /* 按优先级 Tiling */
     auto priority = tilingTemplatePriority;
     if (priority == Case::kTilingTemplatePriority_Invalid) {

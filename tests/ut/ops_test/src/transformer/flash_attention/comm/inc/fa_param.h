@@ -40,6 +40,8 @@ public:
         _1_N1_ALIBI_S1_S2,
         _1_N1_S1_S2,
         S1_S2,
+        SLOPE_B_N1,
+        SLOPE_N1,
     };
 
     enum class DropMaskShapeType {
@@ -92,6 +94,7 @@ public:
     int64_t nxtTokens = 0;
     int64_t innerPrecise = 0;
     int64_t sparseMode = 0;
+    int64_t pseType = 0;
     PseShapeType pseShapeType = PseShapeType::NONE;
     DropMaskShapeType dropMaskShapeType = DropMaskShapeType::NONE;
     PaddingMaskShapeType paddingMaskShapeType = PaddingMaskShapeType::NONE;
@@ -101,6 +104,8 @@ public:
     std::vector<int64_t> prefixTensorData = {};
     std::vector<int64_t> actualSeqQLenTensorData = {};
     std::vector<int64_t> actualSeqKVLenTensorData = {};
+    std::vector<int64_t> qStartIdxTensorData = {};
+    std::vector<int64_t> kvStartIdxTensorData = {};
 
     /* 生成参数 */
     int64_t n1 = 0;
@@ -112,7 +117,7 @@ public:
 
     /* 输入输出 */
     Tensor query, key, value, dy, pse, dropMask, paddingMask, attenMask, prefix, softmaxMax, softmaxSum, softmaxRes,
-        attenRes, dq, dk, dv, dPse, actualSeqQLen, actualSeqKvLen;
+        attenRes, dq, dk, dv, dPse, actualSeqQLen, actualSeqKvLen, qStartIdx, kvStartIdx;
 
 public:
     FaParam() = default;
@@ -127,6 +132,14 @@ public:
             PaddingMaskShapeType paddingMaskShapeType, AttenMaskShapeType attenMaskShapeType,
             ge::DataType attenMaskDtype, PrefixShapeType prefixShapeType, std::vector<int64_t> prefixTensorData,
             std::vector<int64_t> actualSeqQLenTensorData, std::vector<int64_t> actualSeqKvLenTensorData);
+    FaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64_t d, ge::DataType dtype,
+            LayoutType layoutType, float scale, float keepProb, int64_t preTokens, int64_t nxtTokens,
+            int64_t innerPrecise, int64_t sparseMode, int64_t pseType, PseShapeType pseShapeType,
+            DropMaskShapeType dropMaskShapeType, PaddingMaskShapeType paddingMaskShapeType,
+            AttenMaskShapeType attenMaskShapeType, ge::DataType attenMaskDtype, PrefixShapeType prefixShapeType,
+            std::vector<int64_t> prefixTensorData, std::vector<int64_t> actualSeqQLenTensorData,
+            std::vector<int64_t> actualSeqKvLenTensorData, std::vector<int64_t> qStartIdxTensorData,
+            std::vector<int64_t> kvStartIdxTensorData);
 
     virtual bool Init();
 

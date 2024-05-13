@@ -40,7 +40,7 @@ constexpr uint32_t INPUT_BUFFER_LEN = 60 * 1024;
 constexpr uint32_t OUTPUT_BUFFER_LEN = 30 * 1024;
 constexpr uint32_t NUMBER_2 = 2;
 constexpr uint32_t BITNUM = 8;
-constexpr uint32_t GM_ALIGN = 512;
+constexpr int64_t GM_ALIGN = 512;
 constexpr uint32_t MAX_STRIDE_LIMIT = 65535;
 constexpr uint32_t MM_RATIO_4 = 4;
 constexpr uint32_t PSE_ALIBI_S1_SIZE = 1024;
@@ -49,6 +49,7 @@ constexpr uint32_t VEC_REPEAT_LIMIT = 255;
 constexpr uint32_t BAND_MODE = 3;
 constexpr uint32_t POST_COEX_NODE = 3;
 constexpr uint32_t BUFFER_NUM = 1;
+const char* templateNameBn2 = "FlashAttentionScoreGradTilingS1s2Bn2";
 const std::vector<gert::Shape> MODULE1_TEMPLATE_SUPPORTED_SHAPE = {
     // 5d shape [B, N,S1,S2,D]
     {24, 5, 9216, 9216, 64},
@@ -259,6 +260,51 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetAttenMaskInfo()
     return ge::GRAPH_SUCCESS;
 }
 
+void FlashAttentionScoreGradTilingS1s2Bn2::SetQKVStartIdx() {
+    td_.opInfo.set_qStartIdx(0);
+    td_.opInfo.set_kvStartIdx(0);
+    auto qStartIdxTensor = context_->GetOptionalInputTensor(Q_START_IDX_INPUT_INDEX);
+    if (qStartIdxTensor == nullptr) {
+        OPS_LOG_W(context_, "[%s]qStartIdxTensor is null pointer", templateNameBn2);
+        return;
+    }
+    auto &qStartIdxShape = qStartIdxTensor->GetShape().GetStorageShape();
+    if (qStartIdxShape.GetDimNum() != 1) {
+        OPS_LOG_W(context_, "[%s]qStartIdxShape is invalid %ld %ld", templateNameBn2, qStartIdxShape.GetDimNum(),
+                  qStartIdxShape.GetDim(0));
+        return;
+    }
+    /* Get Data from tensor. */
+    const int64_t *value = qStartIdxTensor->GetData<int64_t>();
+    if (value == nullptr) {
+        OPS_LOG_W(context_, "[%s]qStartIdxShape data is null pointer", templateNameBn2);
+        return;
+    }
+    tmpData_.qStartIdx = value[0];
+ 
+    auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX_INPUT_INDEX);
+    if (kvStartIdxTensor == nullptr) {
+        OPS_LOG_W(context_, "[%s]kvStartIdxTensor is null pointer", templateNameBn2);
+        return;
+    }
+    auto &kvStartIdxShape = kvStartIdxTensor->GetShape().GetStorageShape();
+    if (kvStartIdxShape.GetDimNum() != 1) {
+        OPS_LOG_W(context_, "[%s]kvStartIdxShape is invalid %ld %ld", templateNameBn2, kvStartIdxShape.GetDimNum(),
+                  kvStartIdxShape.GetDim(0));
+        return;
+    }
+    /* Get Data from tensor. */
+    const int64_t *kvValue = kvStartIdxTensor->GetData<int64_t>();
+    if (kvValue == nullptr) {
+        OPS_LOG_W(context_, "[%s]qStartIdxShape data is null pointer", templateNameBn2);
+        return;
+    }
+    tmpData_.kvStartIdx = kvValue[0];
+ 
+    td_.opInfo.set_qStartIdx(tmpData_.qStartIdx);
+    td_.opInfo.set_kvStartIdx(tmpData_.kvStartIdx);
+}
+
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
 {
     /*
@@ -271,7 +317,22 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
         tmpData_.pse_cfg = PseConfig::EXIST_PSE;
         auto storageShape = pseShape->GetStorageShape();
         auto pseShapeDims = storageShape.GetDimNum();
-        if (pseShapeDims == DIM_4) {
+        if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
+            tmpData_.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            if (pseShapeDims != 2 && pseShapeDims != 1) {
+                OPS_LOG_E(context_, "pse inner mode, unsupported pse shape");
+                return false;
+            }
+            td_.opInfo.set_pseShapeType(PSE_B_N2_G_SLOPE);
+            if (pseShapeDims == 1) {
+                td_.opInfo.set_pseShapeType(PSE_1_N2_G_SLOPE);
+            }
+        } else {
+            if (pseShapeDims != DIM_4) {
+                OPS_LOG_E(context_, "FlashAttentionScoreGradTilingS1s2Bn2 not support pseShape dim num: %zu",
+                          pseShapeDims);
+                return ge::GRAPH_FAILED;
+            }
             auto dim0 = storageShape.GetDim(DIM_0);
             auto dim1 = storageShape.GetDim(DIM_1);
             auto dim2 = storageShape.GetDim(DIM_2);
@@ -314,9 +375,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
                           dim1, dim2, dim3, td_.opInfo.get_preTokens(), td_.opInfo.get_nextTokens());
                 return ge::GRAPH_FAILED;
             }
-        } else {
-            OPS_LOG_E(context_, "FlashAttentionScoreGradTilingS1s2Bn2 not support pseShape dim num: %zu", pseShapeDims);
-            return ge::GRAPH_FAILED;
         }
     }
     return ge::GRAPH_SUCCESS;
@@ -539,6 +597,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
 
     td_.opInfo.set_preTokens(*context_->GetAttrs()->GetAttrPointer<int>(PRE_TOKENS));
     td_.opInfo.set_nextTokens(*context_->GetAttrs()->GetAttrPointer<int>(NEXT_TOKENS));
+    if (attrs->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
+        tmpData_.pseType = *(context_->GetAttrs()->GetAttrPointer<int64_t>(PSETYPE)); //8
+        if (tmpData_.pseType < 0 || tmpData_.pseType >= PSE_INVALID_TYPE) {
+            return false;
+        }
+    }
+    td_.opInfo.set_pseType(tmpData_.pseType);
+    
 
     SetBandIdx();
     status = CheckTokens();
@@ -876,6 +942,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoOpTiling()
     }
 
     DoPreTiling();
+    SetQKVStartIdx();
 
     if (CheckAttenMaskShape() != ge::GRAPH_SUCCESS) {
         OPS_LOG_I(context_, "FAG S1s2Bn2 with shape b[%u] n2[%u] g[%u] s1[%u] s2[%u] d[%u] preToken[%d] nextToken[%d]!",
@@ -1114,6 +1181,25 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
     workspaces[0] += (mm1WorkspaceLen + mm2WorkspaceLen) * td_.opInfo.get_usedCoreNum();
     workspaces[0] += (mm4InputWorkspaceLen + mm3InputWorkspaceLen) * td_.opInfo.get_usedCoreNum();
     workspaces[0] += dqWorkspaceLen + dkWorkspaceLen + dvWorkspaceLen;
+        if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
+        tmpData_.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+        tmpData_.pseAlibiBaseS2 = 1024;
+        int64_t s2Tail = td_.opInfo.get_S2() % 1024;
+        if (s2Tail != 0) {
+            tmpData_.pseAlibiBaseS1 = std::min(static_cast<int64_t>(baseMmm),
+                                               UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
+        } else {
+            tmpData_.pseAlibiBaseS1 = std::min(static_cast<int64_t>(baseMmm),
+                                               UB_BASIC_LIMIT_SIZE / tmpData_.pseAlibiBaseS2);
+        }
+        tmpData_.pseAlibiBaseS1 = std::max(tmpData_.pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / baseMmm);
+        int64_t pseAlibiBytes = AlignUp(tmpData_.pseAlibiBaseS2 * tmpData_.pseAlibiBaseS1 * 2, GM_ALIGN) *
+                                td_.opInfo.get_usedCoreNum();
+        workspaces[0] += pseAlibiBytes;
+        
+        td_.opInfo.set_pseAlibiBaseS1(tmpData_.pseAlibiBaseS1);
+        td_.opInfo.set_pseAlibiBaseS2(tmpData_.pseAlibiBaseS2);
+    }
 
     // setTilingData
     td_.opInfo.set_mm1WorkspaceLen(mm1WorkspaceLen);

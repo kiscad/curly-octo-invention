@@ -204,6 +204,10 @@ TILING_DATA_FIELD_DEF(uint8_t, pseEncodeType);
 TILING_DATA_FIELD_DEF(uint8_t, rsv);
 TILING_DATA_FIELD_DEF(uint16_t, remain);
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskS2Size);
+TILING_DATA_FIELD_DEF(uint32_t, pseType);
+TILING_DATA_FIELD_DEF(uint32_t, rsv1);
+TILING_DATA_FIELD_DEF(int64_t, qStartIdx);
+TILING_DATA_FIELD_DEF(int64_t, kvStartIdx);
 TILING_DATA_FIELD_DEF_ARR(int64_t, 24, prefixNList);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(InputParamsOp, InputParams)
@@ -246,6 +250,9 @@ TILING_DATA_FIELD_DEF(int32_t, nRatio);
 TILING_DATA_FIELD_DEF(int32_t, rsvd);
 TILING_DATA_FIELD_DEF(int64_t, s1SparseValidSize);
 TILING_DATA_FIELD_DEF(int64_t, s2SparseValidSize);
+TILING_DATA_FIELD_DEF(int64_t, pseAlibiBaseS1);
+TILING_DATA_FIELD_DEF(int64_t, pseAlibiBaseS2);
+
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(CoreParamsOp, CoreParams)
 

@@ -79,6 +79,7 @@ static constexpr int64_t ALIGN_D_DIM_SIZE = 128;
 static constexpr int64_t SPARE_ALIGN_D_DIM_SIZE = 16;
 static constexpr int64_t MAX_BSN_DIMS_SIZE = 65535;
 static constexpr int64_t MAX_LAYOUT_SIZE = 5;
+static constexpr int64_t PSE_TYPE_V1 = 1; // add and mul
 
 static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *key, int64_t headNum,
                                      const char *inputLayout, FagInShapeInfo &fagShape)
@@ -633,9 +634,6 @@ static aclnnStatus PostFlashAttentionScoreGrad(std::array<const aclTensor *, l0o
         return ACLNN_SUCCESS;
     }
 
-    auto dpseOutViewCopyRes = l0op::ViewCopy(fagOut[3], *dpseOut, executor);
-    CHECK_RET(dpseOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
-
     return ACLNN_SUCCESS;
 }
 
@@ -645,11 +643,10 @@ static aclnnStatus FlashAttentionScoreGradGetWorkspace(
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
     const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
     const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional, double scaleValueOptional,
-    double keepProbOptional, int64_t preTockensOptional, int64_t nextTockensOptional, int64_t headNum,
-    char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, const aclTensor *dqOut,
+    double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum,
+    char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, const aclTensor* dqOut,
     const aclTensor *dkOut, const aclTensor *dvOut, const aclTensor *dpseOut, uint64_t *workspaceSize,
-    aclOpExecutor *executor)
-{
+    aclOpExecutor *executor) {
     // 获取基本参数
     FagInShapeInfo fagShape;
     auto ret = GetInputShapeInfo(query, key, headNum, inputLayout, fagShape);
@@ -692,10 +689,10 @@ static aclnnStatus FlashAttentionScoreGradGetWorkspace(
     auto fagRes = l0op::FlashAttentionScoreGrad(
         queryCngs, keyCngs, valueCngs, dyCngs, pseShiftOptionalCngs, dropMaskOptionalCngs, paddingMaskOptionalCngs,
         attenMaskOptionalCngs, softmaxMaxOptionalCngs, softmaxSumOptionalCngs, softmaxInOptionalCngs,
-        attentionInOptionalCngs, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, scaleValueOptional,
-        keepProbOptional, preTockensOptional, nextTockensOptional, headNum, inputLayoutUnderTrans, innerPreciseOptional,
-        sparseModeOptional, executor);
-    CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr, // 0: dqOut 1: dkOut 2:dvOut
+        attentionInOptionalCngs, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, nullptr, nullptr,
+        scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayoutUnderTrans,
+        innerPreciseOptional, sparseModeOptional, PSE_TYPE_V1, executor);
+    CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
               ACLNN_ERR_INNER_NULLPTR);
 
     // transpose + slice + reshape + viewCopy
@@ -710,7 +707,7 @@ aclnnStatus aclnnFlashAttentionScoreGradGetWorkspaceSize(
     const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
     const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
-    double scaleValueOptional, double keepProbOptional, int64_t preTockensOptional, int64_t nextTockensOptional,
+    double scaleValueOptional, double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional,
     int64_t headNum, char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional,
     const aclTensor *dqOut, const aclTensor *dkOut, const aclTensor *dvOut, const aclTensor *dpseOut,
     uint64_t *workspaceSize, aclOpExecutor **executor)
@@ -718,8 +715,8 @@ aclnnStatus aclnnFlashAttentionScoreGradGetWorkspaceSize(
     L2_DFX_PHASE_1(aclnnFlashAttentionScoreGrad,
                    DFX_IN(query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional,
                           attenMaskOptional, softmaxMaxOptional, softmaxSumOptional, softmaxInOptional,
-                          attentionInOptional, prefixOptional, scaleValueOptional, keepProbOptional, preTockensOptional,
-                          nextTockensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional),
+                          attentionInOptional, prefixOptional, scaleValueOptional, keepProbOptional, preTokensOptional,
+                          nextTokensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional),
                    DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
     // 异常防护
     if (headNum <= 0) {
@@ -745,7 +742,7 @@ aclnnStatus aclnnFlashAttentionScoreGradGetWorkspaceSize(
     auto ret = FlashAttentionScoreGradGetWorkspace(
         query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
         softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, prefixOptional, nullptr,
-        nullptr, scaleValueOptional, keepProbOptional, preTockensOptional, nextTockensOptional, headNum, inputLayout,
+        nullptr, scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout,
         innerPreciseOptional, sparseModeOptional, dqOut, dkOut, dvOut, dpseOut, workspaceSize, uniqueExecutor.get());
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
@@ -759,7 +756,6 @@ aclnnStatus aclnnFlashAttentionScoreGrad(void *workspace, uint64_t workspaceSize
                                          const aclrtStream stream)
 {
     L2_DFX_PHASE_2(aclnnFlashAttentionScoreGrad);
-
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 
@@ -769,7 +765,7 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
     const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
     const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional, double scaleValueOptional,
-    double keepProbOptional, int64_t preTockensOptional, int64_t nextTockensOptional, int64_t headNum,
+    double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum,
     char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, const aclTensor *dqOut,
     const aclTensor *dkOut, const aclTensor *dvOut, const aclTensor *dpseOut, uint64_t *workspaceSize,
     aclOpExecutor **executor)
@@ -778,7 +774,7 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(
                    DFX_IN(query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional,
                           attenMaskOptional, softmaxMaxOptional, softmaxSumOptional, softmaxInOptional,
                           attentionInOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional,
-                          scaleValueOptional, keepProbOptional, preTockensOptional, nextTockensOptional, headNum,
+                          scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum,
                           inputLayout, innerPreciseOptional, sparseModeOptional),
                    DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
     // 异常防护
@@ -811,8 +807,8 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(
     auto ret = FlashAttentionScoreGradGetWorkspace(
         query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
         softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, prefixOptional,
-        actualSeqQLenOptional, actualSeqKvLenOptional, scaleValueOptional, keepProbOptional, preTockensOptional,
-        nextTockensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional, dqOut, dkOut, dvOut,
+        actualSeqQLenOptional, actualSeqKvLenOptional, scaleValueOptional, keepProbOptional, preTokensOptional,
+        nextTokensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional, dqOut, dkOut, dvOut,
         dpseOut, workspaceSize, uniqueExecutor.get());
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
@@ -830,6 +826,192 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGrad(void *workspace, uint64_t work
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 
+
+static aclnnStatus FlashAttentionScoreGradV2GetWorkspace(
+    const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *dy,
+    const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
+    const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
+    const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
+    const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional,
+    const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValueOptional,
+    double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum,
+    char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, int64_t pseTypeOptional,
+    const aclTensor *dqOut, const aclTensor *dkOut, const aclTensor *dvOut, const aclTensor *dpseOut,
+    uint64_t *workspaceSize, aclOpExecutor *executor) {
+    // 获取基本参数
+    FagInShapeInfo fagShape;
+    auto ret = GetInputShapeInfo(query, key, headNum, inputLayout, fagShape);
+    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+
+    // 输入连续性转换
+    const aclTensor *queryCngs = nullptr;
+    const aclTensor *keyCngs = nullptr;
+    const aclTensor *valueCngs = nullptr;
+    const aclTensor *dyCngs = nullptr;
+    const aclTensor *attentionInOptionalCngs = nullptr;
+    const aclTensor *pseShiftOptionalCngs = nullptr;
+    const aclTensor *dropMaskOptionalCngs = nullptr;
+    const aclTensor *paddingMaskOptionalCngs = nullptr;
+    const aclTensor *attenMaskOptionalCngs = nullptr;
+    const aclTensor *softmaxMaxOptionalCngs = nullptr;
+    const aclTensor *softmaxSumOptionalCngs = nullptr;
+    const aclTensor *softmaxInOptionalCngs = nullptr;
+    ret = ContiguousInputTensor(query, key, value, dy, attentionInOptional, &queryCngs, &keyCngs, &valueCngs, &dyCngs,
+                                &attentionInOptionalCngs, executor);
+    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+
+    ret = ContiguousOptionalInputTensor(
+        pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, softmaxMaxOptional,
+        softmaxSumOptional, softmaxInOptional, &pseShiftOptionalCngs, &dropMaskOptionalCngs, &paddingMaskOptionalCngs,
+        &attenMaskOptionalCngs, &softmaxMaxOptionalCngs, &softmaxSumOptionalCngs, &softmaxInOptionalCngs, executor);
+    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+
+    // reshape + PAD + Transpose
+    FagShapeArray fagShapeArray;
+    ret = PreFlashAttentionScoreGrad(&queryCngs, &keyCngs, &valueCngs, &dyCngs, &attentionInOptionalCngs, fagShape,
+                                     fagShapeArray, executor);
+    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+
+    // 调整input layout
+    char inputLayoutUnderTrans[MAX_LAYOUT_SIZE] = {0};
+    ConvertInputLayout(fagShape, inputLayout, inputLayoutUnderTrans, MAX_LAYOUT_SIZE);
+
+    // 调用FAG ascendc接口
+    auto fagRes = l0op::FlashAttentionScoreGrad(
+        queryCngs, keyCngs, valueCngs, dyCngs, pseShiftOptionalCngs, dropMaskOptionalCngs, paddingMaskOptionalCngs,
+        attenMaskOptionalCngs, softmaxMaxOptionalCngs, softmaxSumOptionalCngs, softmaxInOptionalCngs,
+        attentionInOptionalCngs, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional,
+        kvStartIdxOptional, scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum,
+        inputLayoutUnderTrans, innerPreciseOptional, sparseModeOptional, pseTypeOptional, executor);
+    CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
+              ACLNN_ERR_INNER_NULLPTR);
+
+    // transpose + slice + reshape + viewCopy
+    ret = PostFlashAttentionScoreGrad(fagRes, &dqOut, &dkOut, &dvOut, &dpseOut, fagShape, fagShapeArray, executor);
+    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus aclnnFlashAttentionScoreGradV2GetWorkspaceSize(
+    const aclTensor *query, const aclTensor *keyIn, const aclTensor *value, const aclTensor *dy,
+    const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
+    const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
+    const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
+    const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValueOptional,
+    double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional,
+    int64_t headNum, char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional,
+    int64_t pseTypeOptional, const aclTensor *dqOut, const aclTensor *dkOut, const aclTensor *dvOut,
+    const aclTensor *dpseOut, uint64_t *workspaceSize, aclOpExecutor **executor) {
+    L2_DFX_PHASE_1(aclnnFlashAttentionScoreGradV2,
+                   DFX_IN(query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional,
+                          attenMaskOptional, softmaxMaxOptional, softmaxSumOptional, softmaxInOptional,
+                          attentionInOptional, prefixOptional, qStartIdxOptional, kvStartIdxOptional,
+                          scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum,
+                          inputLayout, innerPreciseOptional, sparseModeOptional, pseTypeOptional),
+                   DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
+    // 异常防护
+    if (headNum <= 0) {
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+
+    // 固定写法，创建OpExecutor
+    auto uniqueExecutor = CREATE_EXECUTOR();
+    CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
+
+    // 空Tensor处理
+    if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
+        if (dpseOut == nullptr || dpseOut->IsEmpty()) {
+            *workspaceSize = 0;
+            uniqueExecutor.ReleaseTo(executor);
+            return ACLNN_SUCCESS;
+        }
+    }
+
+    // calculate fag
+    auto ret = FlashAttentionScoreGradV2GetWorkspace(
+        query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
+        softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, prefixOptional, nullptr,
+        nullptr, qStartIdxOptional, kvStartIdxOptional, scaleValueOptional, keepProbOptional, preTokensOptional,
+        nextTokensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional, pseTypeOptional, dqOut,
+        dkOut, dvOut, dpseOut, workspaceSize, uniqueExecutor.get());
+    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+
+    // 固定写法，获取计算过程中需要使用的workspace大小
+    *workspaceSize = uniqueExecutor->GetWorkspaceSize();
+    uniqueExecutor.ReleaseTo(executor);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus aclnnFlashAttentionScoreGradV2(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+                                           const aclrtStream stream) {
+    L2_DFX_PHASE_2(aclnnFlashAttentionScoreGradV2);
+
+    return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
+}
+
+aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize(
+    const aclTensor *query, const aclTensor *keyIn, const aclTensor *value, const aclTensor *dy,
+    const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
+    const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
+    const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
+    const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional,
+    const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValueOptional,
+    double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum,
+    char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, int64_t pseTypeOptional,
+    const aclTensor *dqOut, const aclTensor *dkOut, const aclTensor *dvOut, const aclTensor *dpseOut,
+    uint64_t *workspaceSize, aclOpExecutor **executor) {
+    L2_DFX_PHASE_1(aclnnFlashAttentionUnpaddingScoreGradV2,
+        DFX_IN(query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
+               softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, prefixOptional,
+               actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, scaleValueOptional,
+               keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout, innerPreciseOptional,
+               sparseModeOptional, pseTypeOptional),
+        DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
+    // 异常防护
+    if (headNum <= 0) {
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+
+    // layout检查
+    if (strcmp(inputLayout, "TND") != 0) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "layout %s is not TND, invalid shape, pls check", inputLayout);
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+
+    // 固定写法，创建OpExecutor
+    auto uniqueExecutor = CREATE_EXECUTOR();
+    CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
+
+    // 空Tensor处理
+    if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
+        if (dpseOut == nullptr || dpseOut->IsEmpty()) {
+            *workspaceSize = 0;
+            uniqueExecutor.ReleaseTo(executor);
+            return ACLNN_SUCCESS;
+        }
+    }
+
+    // calculate fag
+    auto ret = FlashAttentionScoreGradV2GetWorkspace(
+        query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
+        softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, prefixOptional,
+        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, scaleValueOptional,
+        keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout, innerPreciseOptional,
+        sparseModeOptional, pseTypeOptional, dqOut, dkOut, dvOut, dpseOut, workspaceSize, uniqueExecutor.get());
+    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+
+    // 固定写法，获取计算过程中需要使用的workspace大小
+    *workspaceSize = uniqueExecutor->GetWorkspaceSize();
+    uniqueExecutor.ReleaseTo(executor);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+                                                    const aclrtStream stream) {
+    L2_DFX_PHASE_2(aclnnFlashAttentionUnpaddingScoreGradV2);
+    return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
+}
 #ifdef __cplusplus
 }
 #endif
