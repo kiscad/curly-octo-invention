@@ -19,17 +19,71 @@ set(_OpsTestUt_TilingSources            "" CACHE INTERNAL "" FORCE)  # Sources
 set(_OpsTestUt_TilingPrivateIncludesExt "" CACHE INTERNAL "" FORCE)  # PrivateIncludesExt
 set(_OpsTestUt_TilingLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLibrariesExt
 
+# 缓存所有算子 Utest 场景 OpApi 动态库相关信息
+set(_OpsTestUt_OpApiSources            "" CACHE INTERNAL "" FORCE)  # Sources
+set(_OpsTestUt_OpApiPrivateIncludesExt "" CACHE INTERNAL "" FORCE)  # PrivateIncludesExt
+set(_OpsTestUt_OpApiLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLibrariesExt
+
 # 生成目标跟目录
 get_filename_component(_OpsTest_GenDir "${CMAKE_CURRENT_BINARY_DIR}" REALPATH)
 get_filename_component(_OpsTest_GenDirInc "${_OpsTest_GenDir}/inc" REALPATH)
 
 # 缓存所有算子 Utest 场景 Target 动态库相关信息
-set(_OpsTestUt_OpsLibraries "" CACHE INTERNAL "" FORCE)
+set(_OpsTestUt_OpsUtestLibraries "" CACHE INTERNAL "" FORCE)
 
 
 ########################################################################################################################
 # 编译方法
 ########################################################################################################################
+
+# Level1, 添加算子 OpApi 动态库
+#[[
+调用参数:
+  one_value_keywords:
+      SUB_SYSTEM : 必选参数, 用于指定算子所属子系统, 如 transformer
+      BRIEF : 必选参数, 用于指定算子缩略名(建议以大驼峰命名, 与算子实际名称无强制对应关系), 如 Fag/Fas/Fa
+      SNAKE : 必选参数, 用于指定算子全名, 如 flash_attention_score_grad
+  multi_value_keywords:
+      SOURCES_EXT                   : 可选参数, 额外源文件
+      PRIVATE_INCLUDES_EXT          : 可选参数, 额外头文件搜索路径
+      PRIVATE_LINK_LIBRARIES_EXT    : 可选参数, 额外链接库
+备注说明:
+  本函数提供编译算子对应 opapi.so 的功能. 下面介绍在调用本函数时所需了解的一些背景知识和注意事项.
+  1. 本函数假设算子对应 OpApi 的源文件位于 'src/${SUB_SYSTEM}/${SNAKE}/ophost' 路径, 并自动添加以下内容:
+     a) 源文件: ${SNAKE}.cpp, aclnn_${SNAKE}.cpp
+     b) 头文件搜索路径: 'src/${SUB_SYSTEM}/${SNAKE}/ophost'
+  2. 若算子 '需要额外的源文件’ 或 ‘源文件不满足上述约定的默认路径', 则可通过 SOURCES_EXT 参数指定 '额外的源文件';
+  3. 若算子 '需要额外头文件搜索路径’ 或 ‘本函数现有实现的头文件搜索路径设置不满足',
+     则可通过 PRIVATE_INCLUDES_EXT 参数指定 '额外的头文件搜索路径'; 参数 PRIVATE_LINK_LIBRARIES_EXT 设置逻辑同理;
+]]
+function(OpsTest_Level1_AddOpOpApiShared)
+    cmake_parse_arguments(
+            TMP
+            ""
+            "SUB_SYSTEM;BRIEF;SNAKE"
+            "SOURCES_EXT;PRIVATE_INCLUDES_EXT;PRIVATE_LINK_LIBRARIES_EXT"
+            ""
+            ${ARGN}
+    )
+    get_filename_component(_L0_Src "${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}.cpp" REALPATH)
+    if (NOT EXISTS "${_L0_Src}")
+        set(_L0_Src)
+    endif ()
+    get_filename_component(_L2_Src "${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/aclnn_${TMP_SNAKE}.cpp" REALPATH)
+    if (NOT EXISTS "${_L2_Src}")
+        set(_L2_Src)
+    endif ()
+
+    set(_Sources ${TMP_SOURCES_EXT} ${_L0_Src} ${_L2_Src})
+    list(REMOVE_DUPLICATES _Sources)
+    if (_Sources)
+        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost)
+        list(REMOVE_DUPLICATES _PrivateIncludeDirs)
+        set(_OpsTestUt_OpApiSources            ${_OpsTestUt_OpApiSources}            ${_Sources}                       CACHE INTERNAL "" FORCE)
+        set(_OpsTestUt_OpApiPrivateIncludesExt ${_OpsTestUt_OpApiPrivateIncludesExt} ${_PrivateIncludeDirs}            CACHE INTERNAL "" FORCE)
+        set(_OpsTestUt_OpApiLinkLibrariesExt   ${_OpsTestUt_OpApiLinkLibrariesExt}   ${TMP_PRIVATE_LINK_LIBRARIES_EXT} CACHE INTERNAL "" FORCE)
+    endif ()
+endfunction()
 
 # Level1, 添加算子 Tiling 动态库
 #[[
@@ -60,7 +114,7 @@ function(OpsTest_Level1_AddOpTilingShared)
     )
     file(GLOB _Src1 "${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}_tiling.cc")
     file(GLOB _Src2 "${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}_tiling.cpp")
-    list(APPEND _Sources ${TMP_SOURCES_EXT} ${_Src1} ${_Src2} ${OPS_TEST_DIR}/stubs/tiling/tiling_templates_registry.cpp)
+    list(APPEND _Sources ${TMP_SOURCES_EXT} ${_Src1} ${_Src2})
     list(REMOVE_DUPLICATES _Sources)
 
     set(_OpsTestUt_TilingSources            ${_OpsTestUt_TilingSources}            ${_Sources}                       CACHE INTERNAL "" FORCE)
@@ -192,9 +246,10 @@ endfunction()
 备注说明:
   本函数提供编译算子对应 Utest 动态库 的功能.
   1. 在 Utest 场景下, 本函数将会将 comm 及 utest 路径下所有源文件编译成一个动态库, 在所有算子的动态库编译完成后,
-     在 OpsTestUt_AddLaunch 函数内链接这些动态库(_OpsTestUt_OpsLibraries) 并添加 GTest 所需的 main 函数, 统一编译成一个可执行程序;
+     在 OpsTestUt_AddLaunch 函数内链接这些动态库(_OpsTestUt_OpsUtestLibraries)
+     并添加 GTest 所需的 main 函数, 统一编译成一个可执行程序;
 ]]
-function(OpsTest_Level1_AddOpTarget)
+function(OpsTest_Level1_AddOpUTestShared)
     cmake_parse_arguments(
             TMP
             ""
@@ -217,7 +272,7 @@ function(OpsTest_Level1_AddOpTarget)
             $<BUILD_INTERFACE:intf_strict_compile_options>
             tikicpulib::${ASCEND_PRODUCT_TYPE}
     )
-    set(_Target ${OpsTestUt_NamePrefix}_${TMP_BRIEF})
+    set(_Target ${OpsTestUt_NamePrefix}_${TMP_BRIEF}_Utest)
     add_library(${_Target} SHARED)
 
     if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/comm)
@@ -262,7 +317,7 @@ function(OpsTest_Level1_AddOpTarget)
             ${OpsTestUt_NamePrefix}_Utest
             ${OpsTestUt_NamePrefix}_Tiling
     )
-    set(_OpsTestUt_OpsLibraries ${_OpsTestUt_OpsLibraries} ${_Target} CACHE INTERNAL "" FORCE)
+    set(_OpsTestUt_OpsUtestLibraries ${_OpsTestUt_OpsUtestLibraries} ${_Target} CACHE INTERNAL "" FORCE)
     add_dependencies(${_Target} ${_OpsTestUt_KernelLibraries})
 
     list(REMOVE_DUPLICATES _Sources)
@@ -279,15 +334,18 @@ endfunction()
       BRIEF : 必选参数, 用于指定算子缩略名(建议以大驼峰命名, 与算子实际名称无强制对应关系), 如 Fag/Fas/Fa
       SNAKE : 必选参数, 用于指定算子全名, 如 flash_attention_score_grad
   multi_value_keywords:
+      OPAPI_SOURCES_EXT                         : 透传参数, 详情参见 OpsTest_Level1_AddOpOpApiShared 函数说明
+      OPAPI_PRIVATE_INCLUDES_EXT                : 透传参数, 详情参见 OpsTest_Level1_AddOpOpApiShared 函数说明
+      OPAPI_PRIVATE_LINK_LIBRARIES_EXT          : 透传参数, 详情参见 OpsTest_Level1_AddOpOpApiShared 函数说明
       TILING_SOURCES_EXT                        : 透传参数, 详情参见 OpsTest_Level1_AddOpTilingShared 函数说明
       TILING_PRIVATE_INCLUDES_EXT               : 透传参数, 详情参见 OpsTest_Level1_AddOpTilingShared 函数说明
       TILING_PRIVATE_LINK_LIBRARIES_EXT         : 透传参数, 详情参见 OpsTest_Level1_AddOpTilingShared 函数说明
       KERNEL_SOURCES_EXT                        : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelShared 函数说明
       KERNEL_TILING_DATA_DEF_H                  : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelShared 函数说明
       KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT    : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelShared 函数说明
-      TARGET_SOURCES_EXT                        : 透传参数, 详情参见 OpsTest_Level1_AddOpTarget       函数说明
-      TARGET_PRIVATE_INCLUDES_EXT               : 透传参数, 详情参见 OpsTest_Level1_AddOpTarget       函数说明
-      TARGET_PRIVATE_LINK_LIBRARIES_EXT         : 透传参数, 详情参见 OpsTest_Level1_AddOpTarget       函数说明
+      TARGET_SOURCES_EXT                        : 透传参数, 详情参见 OpsTest_Level1_AddOpUTestShared 函数说明
+      TARGET_PRIVATE_INCLUDES_EXT               : 透传参数, 详情参见 OpsTest_Level1_AddOpUTestShared 函数说明
+      TARGET_PRIVATE_LINK_LIBRARIES_EXT         : 透传参数, 详情参见 OpsTest_Level1_AddOpUTestShared 函数说明
 
 ]]
 function(OpsTest_Level2_AddOp)
@@ -295,11 +353,19 @@ function(OpsTest_Level2_AddOp)
             TMP
             ""
             "SUB_SYSTEM;BRIEF;SNAKE"
-            "TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;TARGET_SOURCES_EXT;TARGET_PRIVATE_INCLUDES_EXT;TARGET_PRIVATE_LINK_LIBRARIES_EXT"
+            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;TARGET_SOURCES_EXT;TARGET_PRIVATE_INCLUDES_EXT;TARGET_PRIVATE_LINK_LIBRARIES_EXT"
             ""
             ${ARGN}
     )
 
+    OpsTest_Level1_AddOpOpApiShared(
+            SUB_SYSTEM                  ${TMP_SUB_SYSTEM}
+            BRIEF                       ${TMP_BRIEF}
+            SNAKE                       ${TMP_SNAKE}
+            SOURCES_EXT                 ${TMP_OPAPI_SOURCES_EXT}
+            PRIVATE_INCLUDES_EXT        ${TMP_OPAPI_PRIVATE_INCLUDES_EXT}
+            PRIVATE_LINK_LIBRARIES_EXT  ${TMP_OPAPI_PRIVATE_LINK_LIBRARIES_EXT}
+    )
     OpsTest_Level1_AddOpTilingShared(
             SUB_SYSTEM                  ${TMP_SUB_SYSTEM}
             BRIEF                       ${TMP_BRIEF}
@@ -316,7 +382,7 @@ function(OpsTest_Level2_AddOp)
             TILING_DATA_DEF_H                ${TMP_KERNEL_TILING_DATA_DEF_H}
             PRIVATE_COMPILE_DEFINITIONS_EXT  ${TMP_KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT}
     )
-    OpsTest_Level1_AddOpTarget(
+    OpsTest_Level1_AddOpUTestShared(
             BRIEF                       ${TMP_BRIEF}
             SNAKE                       ${TMP_SNAKE}
             SOURCES_EXT                 ${TMP_TARGET_SOURCES_EXT}
@@ -329,10 +395,48 @@ endfunction()
 #[[
 ]]
 function(OpsTestUt_AddLaunch)
-    if (NOT _OpsTestUt_OpsLibraries)
-        # 当 _OpsTestUt_OpsLibraries 为空时不会生成 ops_test_utest
+    if (NOT _OpsTestUt_OpsUtestLibraries)
+        # 当 _OpsTestUt_OpsUtestLibraries 为空时不会生成 ops_test_utest
         # 此时说明 区分领域的 TESTS_UT_OPS_TEST 选项被错误设置, 需排查对应触发 ut 的 python 脚本逻辑及 build.sh.
-        message(FATAL_ERROR "_OpsTestUt_OpsLibraries empty.")
+        message(FATAL_ERROR "_OpsTestUt_OpsUtestLibraries empty.")
+    endif ()
+
+    # OpApi 动态库
+    list(REMOVE_DUPLICATES _OpsTestUt_OpApiSources)
+    list(REMOVE_DUPLICATES _OpsTestUt_OpApiPrivateIncludesExt)
+    list(REMOVE_DUPLICATES _OpsTestUt_OpApiLinkLibrariesExt)
+    if (NOT "${_OpsTestUt_OpApiSources}" STREQUAL "")
+        set(_Target ${OpsTestUt_NamePrefix}_OpApi)
+        add_library(${_Target} SHARED)
+        target_sources(${_Target} PRIVATE ${_OpsTestUt_OpApiSources})
+        target_include_directories(${_Target} PRIVATE
+                ${ASCEND_CANN_PACKAGE_PATH}/include
+                ${ASCEND_CANN_PACKAGE_PATH}/include/aclnn
+                ${ASCEND_CANN_PACKAGE_PATH}/include/aclnn_kernels
+                ${_OpsTestUt_OpApiPrivateIncludesExt}
+        )
+        target_compile_options(${_Target} PRIVATE
+                $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
+        )
+        target_compile_definitions(${_Target} PRIVATE
+                ACLNN_LOG_FMT_CHECK
+                LOG_CPP
+                PROCESS_LOG
+        )
+        target_link_libraries(${_Target} PRIVATE
+                -Wl,--whole-archive
+                ${_OpsTestUt_OpApiLinkLibrariesExt}
+                $<BUILD_INTERFACE:intf_strict_compile_options>
+                $<BUILD_INTERFACE:intf_utest_pub_asan>
+                -Wl,--no-whole-archive
+                -lopapi
+                nnopbase
+                profapi
+                ge_common_base
+                ascend_dump
+                ascendalog
+                dl
+        )
     endif ()
 
     # Tiling 动态库
@@ -381,8 +485,9 @@ function(OpsTestUt_AddLaunch)
             -Wl,--no-as-needed
             -Wl,--whole-archive
             GTest::gtest
-            ${_OpsTestUt_OpsLibraries}
+            ${_OpsTestUt_OpsUtestLibraries}
             ${OpsTestUt_NamePrefix}_Stubs
+            ${OpsTestUt_NamePrefix}_OpApi
             -Wl,--as-needed
             -Wl,--no-whole-archive
             c_sec
@@ -393,7 +498,7 @@ function(OpsTestUt_AddLaunch)
     )
 
     # 执行用例
-    if(NOT UT_NO_EXEC)
+    if (NOT UT_NO_EXEC)
         set(GCOV_CMD echo "Do not generate gcov.")
         if (ENABLE_GCOV)
             find_program(LCOV lcov REQUIRED)
@@ -412,11 +517,11 @@ function(OpsTestUt_AddLaunch)
         if (ENABLE_ASAN)
             execute_process(COMMAND ${CMAKE_C_COMPILER} -dumpversion OUTPUT_VARIABLE GCC_MAJOR)
             string(REGEX MATCHALL "[0-9]+" GCC_MAJOR ${GCC_MAJOR})
-            if("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64")
+            if ("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64")
                 set(LD_PRELOAD_ "LD_PRELOAD=/usr/lib/gcc/x86_64-linux-gnu/${GCC_MAJOR}/libasan.so:/usr/lib/gcc/x86_64-linux-gnu/${GCC_MAJOR}/libstdc++.so")
             else()
                 set(LD_PRELOAD_ "LD_PRELOAD=/usr/lib/gcc/aarch64-linux-gnu/${GCC_MAJOR}/libasan.so:/usr/lib/gcc/aarch64-linux-gnu/${GCC_MAJOR}/libstdc++.so")
-            endif()
+            endif ()
             # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
             set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=0")
             message(STATUS "LD_PRELOAD_ = ${LD_PRELOAD_}")
@@ -434,8 +539,8 @@ function(OpsTestUt_AddLaunch)
                     COMMAND ${GCOV_CMD}
                     COMMENT "Run ops_test_utest"
             )
-        endif()
-    endif()
+        endif ()
+    endif ()
 endfunction()
 
 # 添加算子UT路径

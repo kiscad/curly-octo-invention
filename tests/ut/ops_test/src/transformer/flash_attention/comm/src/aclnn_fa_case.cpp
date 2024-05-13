@@ -122,18 +122,20 @@ bool FagKernelRunCbf(void *curCase)
 }
 
 AclnnFaCase::AclnnFaCase(int32_t deviceId)
-    : AclnnFaCase(deviceId, "Undefined", true, "", kTilingTemplatePriority_Invalid)
+    : AclnnFaCase(deviceId, "Undefined", true, "", OpInfo(), OpInfo(), AclnnFaParam(), kTilingTemplatePriority_Invalid)
 {
 }
 
-AclnnFaCase::AclnnFaCase(const char *name, bool enable, const char *dbgInfo, int32_t tilingTemplatePriority)
-    : AclnnFaCase(kDefaultDeviceId, name, enable, dbgInfo, tilingTemplatePriority)
+AclnnFaCase::AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse,
+                         AclnnFaParam param, int32_t tilingTemplatePriority)
+    : AclnnFaCase(kDefaultDeviceId, name, enable, dbgInfo, forward, reverse, param, tilingTemplatePriority)
 {
 }
 
-AclnnFaCase::AclnnFaCase(int32_t deviceId, const char *name, bool enable, const char *dbgInfo,
-                         int32_t tilingTemplatePriority)
-    : AclnnCase(deviceId, name, enable, dbgInfo, tilingTemplatePriority)
+AclnnFaCase::AclnnFaCase(int32_t deviceId, const char *name, bool enable, const char *dbgInfo, OpInfo forward,
+                         OpInfo reverse, AclnnFaParam param, int32_t tilingTemplatePriority)
+    : AclnnCase(deviceId, name, enable, dbgInfo, tilingTemplatePriority), forward(std::move(forward)),
+      reverse(std::move(reverse)), param(std::move(param))
 {
     this->forward.name = "FlashAttentionScore";
     this->reverse.name = "FlashAttentionScoreGrad";

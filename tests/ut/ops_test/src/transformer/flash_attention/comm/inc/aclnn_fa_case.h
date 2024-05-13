@@ -15,9 +15,9 @@
 
 #pragma once
 
-#include "aclnn_case.h"
+#include "tests/utils/aclnn_case.h"
 #include "tests/utils/op_info.h"
-#include "aclnn_context.h"
+#include "tests/utils/aclnn_context.h"
 #include "aclnn_fa_param.h"
 
 namespace ascendc::op::test::fa {
@@ -39,10 +39,10 @@ public:
 
 public:
     explicit AclnnFaCase(int32_t deviceId = kDefaultDeviceId);
-    AclnnFaCase(const char *name, bool enable, const char *dbgInfo,
+    AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse, AclnnFaParam param,
                 int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
-    AclnnFaCase(int32_t deviceId, const char *name, bool enable, const char *dbgInfo,
-                int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
+    AclnnFaCase(int32_t deviceId, const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse,
+                AclnnFaParam param, int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
 
     bool Run() override;
 

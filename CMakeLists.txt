@@ -75,7 +75,6 @@ if (BUILD_OPEN_PROJECT)
             $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include>
             $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/aclnn>
             $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/aclnn_kernels>
-            $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/stub/inc>
     )
     target_compile_options(opapi PRIVATE
             -Werror=format
@@ -208,28 +207,28 @@ if (BUILD_OPEN_PROJECT)
             DESTINATION packages/vendors/${VENDOR_NAME}/op_impl/ai_core/tbe/op_tiling
     )
 
-    if(TILING_KEY)
+    if (TILING_KEY)
         add_ops_tiling_keys(
                 OP_NAME "ALL"
                 TILING_KEYS ${TILING_KEY}
         )
-    endif()
+    endif ()
 endif ()
 
 add_subdirectory(src/utils)
 add_subdirectory(tests)
-if(TESTS_EXAMPLE_OPS_TEST)
+if (TESTS_EXAMPLE_OPS_TEST)
     add_subdirectory(examples)
-endif()
+endif ()
 
 set(OP_LIST)
 set(OP_DIR_LIST)
 set(ALL_OP_DIR_LIST)
 op_add_subdirectory(OP_LIST OP_DIR_LIST ALL_OP_DIR_LIST)
 
-foreach(OP_DIR ${ALL_OP_DIR_LIST})
+foreach (OP_DIR ${ALL_OP_DIR_LIST})
     add_subdirectory(${OP_DIR}/ophost)
-endforeach()
+endforeach ()
 
 if (NOT BUILD_OPEN_PROJECT)
     add_target_source(
@@ -265,7 +264,7 @@ set(generate_proto_srcs)
 set(generate_proto_headers)
 
 if (base_aclnn_srcs)
-    foreach(_src ${base_aclnn_srcs})
+    foreach (_src ${base_aclnn_srcs})
         string(REGEX MATCH "^${CMAKE_CURRENT_SOURCE_DIR}" is_match "${_src}")
         if (is_match)
             get_filename_component(name_without_ext ${_src} NAME_WE)
@@ -276,7 +275,7 @@ if (base_aclnn_srcs)
             list(APPEND generate_proto_srcs    ${generate_proto_dir}/${_op_name}_proto.cpp)
             list(APPEND generate_proto_headers ${generate_proto_dir}/${_op_name}_proto.h)
         endif ()
-    endforeach()
+    endforeach ()
 else ()
     add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/op_host_aclnn_stub.cpp
             COMMAND touch ${CMAKE_CURRENT_BINARY_DIR}/op_host_aclnn_stub.cpp
@@ -287,7 +286,7 @@ else ()
     )
 endif ()
 
-foreach(_src ${base_aclnn_inner_srcs})
+foreach (_src ${base_aclnn_inner_srcs})
     string(REGEX MATCH "^${CMAKE_CURRENT_SOURCE_DIR}" is_match "${_src}")
     if (is_match)
         get_filename_component(name_without_ext ${_src} NAME_WE)
@@ -296,10 +295,10 @@ foreach(_src ${base_aclnn_inner_srcs})
         list(APPEND generate_proto_srcs    ${generate_proto_dir}/inner/${_op_name}_proto.cpp)
         list(APPEND generate_proto_headers ${generate_proto_dir}/inner/${_op_name}_proto.h)
     endif ()
-endforeach()
+endforeach ()
 
 if (base_aclnn_exclude_srcs)
-    foreach(_src ${base_aclnn_exclude_srcs})
+    foreach (_src ${base_aclnn_exclude_srcs})
         string(REGEX MATCH "^${CMAKE_CURRENT_SOURCE_DIR}" is_match "${_src}")
         if (is_match)
             get_filename_component(name_without_ext ${_src} NAME_WE)
@@ -308,7 +307,7 @@ if (base_aclnn_exclude_srcs)
             list(APPEND generate_proto_srcs            ${generate_proto_dir}/exc/${_op_name}_proto.cpp)
             list(APPEND generate_proto_headers         ${generate_proto_dir}/exc/${_op_name}_proto.h)
         endif ()
-    endforeach()
+    endforeach ()
 else()
     add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/empty.cpp
             COMMAND touch ${CMAKE_CURRENT_BINARY_DIR}/empty.cpp
@@ -509,14 +508,14 @@ add_custom_target(generate_adapt_py
 
 add_dependencies(generate_adapt_py opbuild_gen_default opbuild_gen_inner opbuild_gen_exc)
 
-foreach(_op_name ${OP_LIST})
+foreach (_op_name ${OP_LIST})
     install(FILES ${ASCEND_IMPL_OUT_DIR}/dynamic/${_op_name}.py
             DESTINATION ${IMPL_DYNAMIC_INSTALL_DIR}
             OPTIONAL
     )
-endforeach()
+endforeach ()
 
-foreach(op_dir ${OP_DIR_LIST})
+foreach (op_dir ${OP_DIR_LIST})
     get_filename_component(_op_name "${op_dir}" NAME)
 
     file(GLOB KERNEL_FILES
@@ -528,7 +527,7 @@ foreach(op_dir ${OP_DIR_LIST})
             DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}
             OPTIONAL
     )
-endforeach()
+endforeach ()
 
 # ------------------------------------------------ generate compile cmd ------------------------------------------------
 if (BUILD_OPEN_PROJECT)
@@ -537,7 +536,7 @@ if (BUILD_OPEN_PROJECT)
     add_custom_target(generate_ops_info ALL)
     add_dependencies(prepare_build generate_adapt_py generate_compile_cmd)
 
-    foreach(compute_unit ${ASCEND_COMPUTE_UNIT})
+    foreach (compute_unit ${ASCEND_COMPUTE_UNIT})
         add_compile_cmd_target(
                 COMPUTE_UNIT ${compute_unit}
         )
@@ -545,7 +544,7 @@ if (BUILD_OPEN_PROJECT)
         add_ops_info_target(
                 COMPUTE_UNIT ${compute_unit}
         )
-    endforeach()
+    endforeach ()
 else()
     add_dependencies(tbe_ops_json_info generate_adapt_py)
 endif ()
@@ -556,15 +555,15 @@ if (ENABLE_OPS_KERNEL)
     add_custom_target(ops_config ALL)
     add_dependencies(ops_kernel ops_config)
 
-    foreach(compute_unit ${ASCEND_COMPUTE_UNIT})
+    foreach (compute_unit ${ASCEND_COMPUTE_UNIT})
         add_bin_compile_target(
                 COMPUTE_UNIT
                 ${compute_unit}
                 OP_INFO
                 ${OP_DIR_LIST}
         )
-    endforeach()
-endif()
+    endforeach ()
+endif ()
 
 if (BUILD_OPEN_PROJECT)
     add_custom_target(modify_vendor ALL

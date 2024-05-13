@@ -7,12 +7,12 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-if(NOT PREPARE_BUILD AND ENABLE_OPS_KERNEL)
-    if(TILING_KEY)
+if (NOT PREPARE_BUILD AND ENABLE_OPS_KERNEL)
+    if (TILING_KEY)
         string(REPLACE ";" "::" EP_TILING_KEY "${TILING_KEY}")
     else()
         set(EP_TILING_KEY FALSE)
-    endif()
+    endif ()
 
     string(REPLACE ";" "::" EP_ASCEND_COMPUTE_UNIT "${ASCEND_COMPUTE_UNIT}")
 
@@ -34,5 +34,5 @@ if(NOT PREPARE_BUILD AND ENABLE_OPS_KERNEL)
         OUTPUT_VARIABLE PREPARE_BUILD_OUTPUT_VARIABLE)
     if (result)
         message(FATAL_ERROR "Error: ops prepare build failed.")
-    endif()
-endif()
+    endif ()
+endif ()

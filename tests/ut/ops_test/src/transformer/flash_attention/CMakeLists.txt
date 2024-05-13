@@ -12,6 +12,10 @@
 ########################################################################################################################
 
 # 正向
+set(_FAS_OpApiSourcesExt
+        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score.cpp
+        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/aclnn_flash_attention_score.cpp
+)
 file(GLOB _FAS_TilingSourcesExt_cc
         "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling*.cc"
 )
@@ -31,6 +35,10 @@ set(_FAS_KernelTilingDataDefH
 aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score _FAS_KernelSourcesExt)
 
 # 反向
+set(_FAG_OpApiSourcesExt
+        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad.cpp
+        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/aclnn_flash_attention_score_grad.cpp
+)
 file(GLOB _FASG_TilingSourcesExt_cc
         "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*.cc"
 )
@@ -54,6 +62,10 @@ set(_FASG_KernelTilingDataDefH
 aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad _FASG_KernelSourcesExt)
 
 # 自动反向
+set(_FA_OpApiSourcesExt
+        ${_FAS_OpApiSourcesExt}
+        ${_FAG_OpApiSourcesExt}
+)
 set(_FA_TilingSourcesExt
         ${_FAS_TilingSourcesExt}
         ${_FASG_TilingSourcesExt}
@@ -85,6 +97,7 @@ set(_FA_TargetPrivateLinkLibrariesExt
 OpsTest_Level2_AddOp(
         BRIEF                                   Fa
         SNAKE                                   flash_attention
+        OPAPI_SOURCES_EXT                       ${_FA_OpApiSourcesExt}
         TILING_SOURCES_EXT                      ${_FA_TilingSourcesExt}
         TILING_PRIVATE_INCLUDES_EXT             ${_FA_TilingPrivateIncludesExt}
         KERNEL_SOURCES_EXT                      ${_FA_KernelSourcesExt}
@@ -93,7 +106,3 @@ OpsTest_Level2_AddOp(
         TARGET_PRIVATE_INCLUDES_EXT             ${_FA_TargetPrivateIncludeExt}
         TARGET_PRIVATE_LINK_LIBRARIES_EXT       ${_FA_TargetPrivateLinkLibrariesExt}
 )
-
-if (ASCENDC_OP_UT_FA_TRAINING_SAMPLE)
-    add_subdirectory(sample)
-endif ()

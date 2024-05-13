@@ -36,10 +36,10 @@ extern "C" {
 
 namespace {
 static const uint64_t PAD_BASIC_BLOCK = 16;
-static const uint64_t PAD_LOWER_BOUND_196 = 196;
+static const int64_t PAD_LOWER_BOUND_196 = 196;
 static const uint64_t PAD_ALIGN_128 = 128;
 static const uint64_t PAD_ALIGN_SPL_SHAPE = 448;
-static const uint64_t MAX_STRIDE_S1 = 65535;
+static const int64_t MAX_STRIDE_S1 = 65535;
 static const uint64_t DIM_NUM_4 = 4;
 static const uint64_t DIM_NUM_3 = 3;
 static const uint64_t DIM_NUM_2 = 2;
@@ -398,11 +398,12 @@ aclnnStatus PreprocessQKV(const aclTensor *&query, const aclTensor *&key, const 
     }
 
     if (shapeInfo.inputLayout == InputLayout::SBH && shapeInfo.needPad && !shapeInfo.needTranspose) {
+        int64_t padNum = (int64_t )shapeInfo.padNum;
         // (S,B,N,D) -> (S,B,N*D)
         FVector<int64_t, DIM_NUM_3> queryShape{shapeInfo.axes.s1, shapeInfo.axes.b,
-                                               shapeInfo.axes.n1 * (shapeInfo.axes.d + shapeInfo.padNum)};
+                                               shapeInfo.axes.n1 * (shapeInfo.axes.d + padNum)};
         FVector<int64_t, DIM_NUM_3> keyValueShape{shapeInfo.axes.s2, shapeInfo.axes.b,
-                                                  shapeInfo.axes.n2 * (shapeInfo.axes.d + shapeInfo.padNum)};
+                                                  shapeInfo.axes.n2 * (shapeInfo.axes.d + padNum)};
 
         query = l0op::Reshape(query, executor->AllocIntArray(queryShape.data(), queryShape.size()), executor);
         CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -418,9 +419,10 @@ aclnnStatus Postprocess(const aclTensor *&l0AttentionOutOut, const aclTensor *at
                         struct FaShapeInfo &shapeInfo, aclOpExecutor *executor)
 {
     if (shapeInfo.inputLayout == InputLayout::SBH && shapeInfo.needPad && !shapeInfo.needTranspose) {
+        int64_t padNum = (int64_t )shapeInfo.padNum;
         // (S,B,Hp) -> (S,B,N,Dp)
         FVector<int64_t, DIM_NUM_4> paddedSBNDShape{shapeInfo.axes.s1, shapeInfo.axes.b, shapeInfo.axes.n1,
-                                                    shapeInfo.axes.d + shapeInfo.padNum};
+                                                    shapeInfo.axes.d + padNum};
         l0AttentionOutOut = l0op::Reshape(
             l0AttentionOutOut, executor->AllocIntArray(paddedSBNDShape.data(), paddedSBNDShape.size()), executor);
         CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);

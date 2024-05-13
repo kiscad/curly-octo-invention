@@ -43,6 +43,8 @@ public:
     bool Init() override;
 
 protected:
+    bool m_aclInit = false;
+    bool m_aclRtSetDevice = false;
     virtual bool InitEnv();
 };
 } // namespace ascendc::op::test::utils

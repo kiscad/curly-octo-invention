@@ -13,7 +13,7 @@
  * \brief 封装 ACLNN Tensor, 简化 Tiling 及 Kernel 阶段对 Tensor 操作.
  */
 
-#include "aclnn_tensor.h"
+#include "tests/utils/aclnn_tensor.h"
 #include <map>
 #include <graph/utils/type_utils.h>
 #include <acl/acl.h>

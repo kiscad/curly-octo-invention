@@ -156,8 +156,8 @@ function(add_ops_src_copy)
     cmake_parse_arguments(SRC_COPY "" "TARGET_NAME;SRC;DST;BE_RELIED;COMPUTE_UNIT" "" ${ARGN})
 
     set(OPS_UTILS_INC_KERNEL_TARGET ops_utils_inc_kernel_${SRC_COPY_COMPUTE_UNIT})
-    if(EXISTS ${OPS_UTILS_INC_KERNEL})
-        if(NOT TARGET ${OPS_UTILS_INC_KERNEL_TARGET})
+    if (EXISTS ${OPS_UTILS_INC_KERNEL})
+        if (NOT TARGET ${OPS_UTILS_INC_KERNEL_TARGET})
             get_filename_component(_ROOT_OPS_SRC_DIR    "${SRC_COPY_DST}" DIRECTORY)
             set(OPS_UTILS_INC_KERNEL_DIR ${_ROOT_OPS_SRC_DIR}/ascendc/common)
             add_custom_command(OUTPUT ${OPS_UTILS_INC_KERNEL_DIR}
@@ -168,8 +168,8 @@ function(add_ops_src_copy)
             add_custom_target(${OPS_UTILS_INC_KERNEL_TARGET}
                     DEPENDS ${OPS_UTILS_INC_KERNEL_DIR}
             )
-        endif()
-    endif()
+        endif ()
+    endif ()
 
     if (NOT TARGET ${SRC_COPY_TARGET_NAME})
         set(_BUILD_FLAG ${SRC_COPY_DST}/${SRC_COPY_TARGET_NAME}.done)
@@ -184,9 +184,9 @@ function(add_ops_src_copy)
         )
     endif ()
 
-    if(TARGET ${OPS_UTILS_INC_KERNEL_TARGET})
+    if (TARGET ${OPS_UTILS_INC_KERNEL_TARGET})
         add_dependencies(${SRC_COPY_TARGET_NAME} ${OPS_UTILS_INC_KERNEL_TARGET})
-    endif()
+    endif ()
 
     if (DEFINED SRC_COPY_BE_RELIED)
         add_dependencies(${SRC_COPY_BE_RELIED} ${SRC_COPY_TARGET_NAME})
@@ -223,7 +223,7 @@ function(add_bin_compile_target)
 
         if (NOT DEFINED ${op_file}_dir)
             continue()
-        endif()
+        endif ()
 
         if (NOT TARGET ${op_file})
             add_custom_target(${op_file})
@@ -332,9 +332,9 @@ function(add_bin_compile_target)
         if (_compile_flag)
             set(_BUILD_COMMAND)
             set(_BUILD_FLAG ${GEN_OUT_DIR}/${OP_TARGET_NAME}_${op_index}.done)
-            if(ENABLE_OPS_HOST)
+            if (ENABLE_OPS_HOST)
                 list(APPEND _BUILD_COMMAND export ASCEND_CUSTOM_OPP_PATH=${CUSTOM_DIR} &&)
-            endif()
+            endif ()
             list(APPEND _BUILD_COMMAND export HI_PYTHON="python3" &&)
             list(APPEND _BUILD_COMMAND export TILINGKEY_PAR_COMPILE=1 &&)
             list(APPEND _BUILD_COMMAND export BIN_FILENAME_HASHED=1 &&)
@@ -353,9 +353,9 @@ function(add_bin_compile_target)
                 DEPENDS ${_BUILD_FLAG}
             )
 
-            if(ENABLE_OPS_HOST)
+            if (ENABLE_OPS_HOST)
                 add_dependencies(${OP_TARGET_NAME}_${op_index} optiling)
-            endif()
+            endif ()
             add_dependencies(${OP_TARGET_NAME}_${op_index} ${OP_TARGET_NAME}_src_copy ${OP_TARGET_NAME}_py_copy)
             add_dependencies(${OP_TARGET_NAME} ${OP_TARGET_NAME}_${op_index})
         endif ()
@@ -401,19 +401,19 @@ function(add_execute_example)
         set(_execute_flag ON)
     endif ()
 
-    if(_execute_flag)
+    if (_execute_flag)
         add_custom_command(
                 TARGET ${EXAMPLE_TARGET_NAME} POST_BUILD
                 COMMAND bash ${EXAMPLE_SCRIPT} ${EXAMPLE_TARGET_NAME} $<TARGET_FILE:${EXAMPLE_TARGET_NAME}>
                 WORKING_DIRECTORY $<TARGET_FILE_DIR:${EXAMPLE_TARGET_NAME}>
                 COMMENT "Run ${EXAMPLE_TARGET_NAME}"
         )
-    endif()
+    endif ()
 endfunction()
 
 function(redefine_file_macro)
     cmake_parse_arguments(_FILE "" "" "TARGET_NAME" ${ARGN})
-    
+
     foreach(_target_name ${_FILE_TARGET_NAME})
         target_compile_options(${_target_name} PRIVATE
                 -Wno-builtin-macro-redefined

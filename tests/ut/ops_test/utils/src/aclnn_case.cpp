@@ -13,7 +13,7 @@
  * \brief  Aclnn 测试用例.
  */
 
-#include "aclnn_case.h"
+#include "tests/utils/aclnn_case.h"
 #include <acl/acl.h>
 #include "tests/utils/log.h"
 
@@ -41,10 +41,14 @@ AclnnCase::~AclnnCase()
         ret = aclrtDestroyContext(m_aclrtContext);
         LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclrtDestroyContext failed, ERROR: %d", ret), return);
     }
-    ret = aclrtResetDevice(m_deviceId);
-    LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclrtResetDevice failed, ERROR: %d", ret), return);
-    ret = aclFinalize();
-    LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclFinalize failed, ERROR: %d", ret), return);
+    if (m_aclRtSetDevice) {
+        ret = aclrtResetDevice(m_deviceId);
+        LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclrtResetDevice failed, ERROR: %d", ret), return);
+    }
+    if (m_aclInit) {
+        ret = aclFinalize();
+        LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclFinalize failed, ERROR: %d", ret), return);
+    }
 }
 
 bool AclnnCase::Init()
@@ -61,8 +65,10 @@ bool AclnnCase::InitEnv()
      */
     auto ret = aclInit(nullptr);
     LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclInit failed, ERROR: %d", ret), return false);
+    m_aclInit = true;
     ret = aclrtSetDevice(m_deviceId);
     LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclrtSetDevice[%d] failed, ERROR: %d", m_deviceId, ret), return false);
+    m_aclRtSetDevice = true;
     ret = aclrtCreateContext(&m_aclrtContext, m_deviceId);
     LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclrtCreateContext failed, ERROR: %d", ret), return false);
     ret = aclrtSetCurrentContext(m_aclrtContext);

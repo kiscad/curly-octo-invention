@@ -13,7 +13,7 @@
  * \brief  提供 Aclnn Tiling / Kernel 阶段上下文功能, 辅助 Tiling / Kernel 运行.
  */
 
-#include "aclnn_context.h"
+#include "tests/utils/aclnn_context.h"
 #include <acl/acl.h>
 #include "tests/utils/log.h"
 #include "tests/utils/case.h"

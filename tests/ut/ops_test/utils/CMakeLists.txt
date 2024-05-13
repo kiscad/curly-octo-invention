@@ -15,7 +15,7 @@ set(_PublicInclude
         ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef
 )
 set(_PrivateInclude src)
-set(_PublicLinkLibraries register graph_base ascendalog)
+set(_PublicLinkLibraries register graph_base ascendalog ascendcl nnopbase)
 set(_PrivateLinkLibraries $<BUILD_INTERFACE:intf_strict_compile_options> dl tikicpulib::${ASCEND_PRODUCT_TYPE})
 
 # OpsTestUt_Utils

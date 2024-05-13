@@ -16,7 +16,7 @@
 #pragma once
 
 #include "fa_case.h"
-#include "aclnn_tensor.h"
+#include "tests/utils/aclnn_tensor.h"
 
 namespace ascendc::op::test::fa {
 
