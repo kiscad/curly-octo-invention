@@ -630,7 +630,7 @@ static aclnnStatus PostFlashAttentionScoreGrad(std::array<const aclTensor *, l0o
     auto dvOutViewCopyRes = l0op::ViewCopy(fagOut[2], *dvOut, executor);
     CHECK_RET(dvOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
 
-    if (*dpseOut == nullptr) {
+    if (*dpseOut == nullptr || (*dpseOut)->GetDataType() == ge::DataType::DT_FLOAT) {
         return ACLNN_SUCCESS;
     }
 
