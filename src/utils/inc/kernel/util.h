@@ -117,11 +117,11 @@ __aicore__ inline void Bit2Int8CopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTen
             (s2TotalSize / byteBitRatio - dataCopyParams.blockLen * blockBytes) / blockBytes;
         DataCopy(dstTensor, srcTensor[srcOffset / byteBitRatio], dataCopyParams);
     } else {
-        dataCopyParams.blockLen = s2BaseSize / byteBitRatio;
-        dataCopyParams.srcStride = (s2TotalSize / byteBitRatio - dataCopyParams.blockLen);
+        dataCopyParams.blockLen = CeilDiv(s2BaseSize , byteBitRatio);
+        dataCopyParams.srcStride = (s2TotalSize  - s2BaseSize) / byteBitRatio;
         DataCopyPadParams dataCopyPadParams;
         dataCopyPadParams.isPad = true;
-        dataCopyPadParams.rightPadding = alignedS2Size - s2BaseSize / byteBitRatio;
+        dataCopyPadParams.rightPadding = 0;
         dataCopyPadParams.paddingValue = 0;
         DataCopyPad(dstTensor, srcTensor[srcOffset / byteBitRatio], dataCopyParams, dataCopyPadParams);
     }
