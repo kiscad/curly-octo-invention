@@ -244,14 +244,13 @@ REG_OP(FlashAttentionScoreGrad)
 
 - PyTorch框架调用
 
-  - 如果通过PyTorch单算子方式调用该融合算子，并且用户定制了该融合算子，则需要参考《Ascend C算子开发》手册[适配PyTorch框架](https://hiascend.com/document/redirect/CannCommunityAscendCInvorkOnNetwork)。
-  - 如果通过PyTorch图模式调用该融合算子，需要用户参见《TorchAir 图模式使用指南》的[新增自定义算子并入图](https://www.hiascend.com/document/detail/zh/Pytorch/60RC1/modthirdparty/torchairuseguide/torchair_0031.html)章节。
+  如果通过PyTorch单算子方式调用该融合算子，并且用户定制了该融合算子，则需要参考《Ascend C算子开发》手册[适配PyTorch框架](https://hiascend.com/document/redirect/CannCommunityAscendCInvorkOnNetwork)。
 
 - aclnn单算子调用方式
 
   通过aclnn单算子调用示例如下：
 
-  ```
+  ```c++
   #include <iostream>
   #include <vector>
   #include "acl/acl.h"

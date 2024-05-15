@@ -6,7 +6,7 @@
 
 - ASCEND_OP_NAME：编译指定算子，支持指定一个或者多个，多个算子以分号分隔，并用引号包含；不设置时默认编译所有算子，示例如下：
 
-  ```c++
+  ```cmake
   # 编译flash_attention_score算子
   -DASCEND_OP_NAME="flash_attention_score" 
   # 编译flash_attention_score和flash_attention_score_grad算子
@@ -15,13 +15,13 @@
 
 - 指定tilingkey编译，支持指定一个或者多个，多个tilingkey以分号分割，并用引号包含；不设置时默认编译所有tilingkey，建议配合ASCEND_OP_NAME参数一起使用，示例如下：
 
-  ```
+  ```cmake
   -DASCEND_OP_NAME="flash_attention_score" -DTILING_KEY="10000000000220132943;10000000100220130943"
   ```
 
 - ASCEND_COMPUTE_UNIT：编译指定产品类型，支持指定一个或者多个，多个产品类型以逗号分隔，并用引号包含；不设置时默认编译Atlas A2 训练系列产品，示例如下：
 
-  ```c++
+  ```cmake
   # 编译Atlas A2 训练系列产品类型
   -DASCEND_COMPUTE_UNIT="<soc_version>"    
   # 编译Atlas A2 训练系列产品和Atlas 推理系列产品（Ascend 310P处理器）类型
@@ -32,7 +32,7 @@
 
 - ENABLE_CCACHE：是否使能CCACHE，默认使能，示例如下：
 
-  ```c++
+  ```cmake
   # 使能CCACHE
   -DENABLE_CCACHE=ON
   # 关闭CCACHE  
@@ -41,20 +41,20 @@
 
 - CUSTOM_CCACHE：指定使用的ccache工具，如果环境上安装ccache，默认使用，未安装则不使用，示例如下：
 
-  ```c++
+  ```cmake
   # 使用/usr/local/bin/ccache作为ccache工具
   -DCUSTOM_CCACHE="/usr/local/bin/ccache"                              
   ```
 
 - CMAKE_INSTALL_PREFIX：编译完成后，自定义算子包生成目录，未设置时默认生成在根目录的output目录。示例如下：
 
-   ```c++
+   ```cmake
    -DCMAKE_INSTALL_PREFIX="/home/code/custom_out"
    ```
 
 - TESTS_UT_OPS_TEST：执行单元llt测试，支持指定算子；未配置时不执行llt测试，示例如下：
 
-   ```c++
+   ```cmake
    # 执行所有llt测试
    -DTESTS_UT_OPS_TEST=ALL 
    # 执行flash_attention_score算子的llt测试
@@ -65,7 +65,7 @@
 
 - TESTS_EXAMPLE_OPS_TEST：执行example用例测试，支持指定算子；未配置时不执行example用例测试，示例如下：
 
-   ```c++
+   ```cmake
    # 执行所有example用例
    -DTESTS_EXAMPLE_OPS_TEST=ALL 
    # 执行单个example用例test_flash_attention_score
