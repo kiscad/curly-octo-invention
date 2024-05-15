@@ -60,6 +60,8 @@
 | FlashAttentionScore |使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/lashAttentionVarLenScore.md) |
 | FlashAttentionScoreGrad | 完成FlashAttentionScore算子的反向计算。 | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md)|
 
+更多融合算子请参见[昇腾社区](https://www.hiascend.com/document/redirect/CannCommunityFusionOp)。
+
 ## 环境准备<a name="1"></a>
 
 ops支持由源码编译，进行源码编译前，首先确保系统满足以下要求：
@@ -79,7 +81,7 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
     如下以[gtest源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
 
     ```bash
-    mkdir temp & cd temp                 # 在gtest源码根目录下创建临时目录并进入
+    mkdir temp && cd temp                 # 在gtest源码根目录下创建临时目录并进入
     cmake .. -DCMAKE_CXX_FLAGS="-fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
     make
     make install                         # root用户安装gtest
@@ -137,7 +139,7 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 
 ## 源码下载
 
-执行如下命令，下载ops仓源码：
+执行如下命令，下载cann-ops-adv仓源码：
 
 ```bash
 git clone git@gitee.com:ascend/cann-ops-adv.git
@@ -225,9 +227,9 @@ bash build.sh -e      #编译并执行所有算子examples用例
 
 ## 贡献指南
 
-ops仓欢迎广大开发者体验并参与贡献，在参与社区贡献之前。请参见[cann-community](https://gitee.com/ascend/cann-community)了解行为准则，进行CLA协议签署，以及参与开源仓贡献的详细流程。
+cann-ops-adv仓欢迎广大开发者体验并参与贡献，在参与社区贡献之前。请参见[cann-community](https://gitee.com/ascend/cann-community)了解行为准则，进行CLA协议签署，以及参与开源仓贡献的详细流程。
 
- 针对ops仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
+ 针对cann-ops-adv仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
 
 1. 提交PR时，请按照PR模板仔细填写本次PR的业务背景、目的、方案等信息。
 2. 若您的修改不是简单的bug修复，而是涉及到新增特性、新增接口、新增配置参数或者修改代码流程等，请务必先通过Issue进行方案讨论，以避免您的代码被拒绝合入。若您不确定本次修改是否可被归为“简单的bug修复”，亦可通过提交Issue进行方案讨论。
