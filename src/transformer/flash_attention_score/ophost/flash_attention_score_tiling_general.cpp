@@ -1283,6 +1283,11 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
             } else if (pseDim1Size == n1Size && pseDim2Size == 1 && pseDim3Size == s2Size) {
                 pseShapeType = PSE_B_N2_G_1_S2;
             } else if (pseDim1Size == n1Size && pseDim2Size == PSE_ALIBI_S_SIZE && pseDim3Size == s2Size) {
+                if (s1Size < pseDim2Size) {
+                    OPS_LOG_E(opName, "get unsupported pse shape, the shape is [%ld, %ld, %ld, %ld]", pseBSize, pseDim1Size,
+                              pseDim2Size, pseDim3Size);
+                    return false;
+                }
                 pseShapeType = PSE_B_N2_G_S1_S2;
             } else {
                 OPS_LOG_E(opName, "get unsupported pse shape, the shape is [%ld, %ld, %ld, %ld]", pseBSize, pseDim1Size,

@@ -255,6 +255,10 @@ aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const 
     }
     if (pseTypeOptional == PSE_INNER_MUL_ADD || pseTypeOptional == PSE_INNER_MUL_ADD_SQRT)
     { // Inner pse alibi, dtype must be fp32
+        if (realShiftOptional == nullptr) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "When the pse type is 2 or 3, the pse input must be passed");
+            return ACLNN_ERR_PARAM_INVALID;
+        }
         auto pseDtype = realShiftOptional->GetDataType();
         if (pseDtype != op::DataType::DT_FLOAT) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID,
@@ -299,12 +303,12 @@ aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, char *in
         return ACLNN_SUCCESS;
     }
 
-    int64_t alignDIm = (shapeInfo.axes.d < PAD_LOWER_BOUND_196 || shapeInfo.axes.d == PAD_ALIGN_SPL_SHAPE) ?
+    int64_t alignDim = (shapeInfo.axes.d < PAD_LOWER_BOUND_196 || shapeInfo.axes.d == PAD_ALIGN_SPL_SHAPE) ?
                            PAD_BASIC_BLOCK :
                            PAD_ALIGN_128;
-    if (shapeInfo.axes.d % alignDIm != 0) {
+    if (shapeInfo.axes.d % alignDim != 0) {
         shapeInfo.needPad = true;
-        shapeInfo.padNum = (shapeInfo.axes.d + alignDIm - 1) / alignDIm * alignDIm - shapeInfo.axes.d;
+        shapeInfo.padNum = (shapeInfo.axes.d + alignDim - 1) / alignDim * alignDim - shapeInfo.axes.d;
     }
 
     int64_t alignedH1Size = shapeInfo.axes.n1 * (shapeInfo.axes.d + shapeInfo.padNum);
@@ -746,6 +750,8 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
         return ACLNN_ERR_PARAM_INVALID;
     }
     FaShapeInfo shapeInfo;
+    CHECK_RET(InputDtypeCheck(query, key, value, realShiftOptional, pseTypeOptional) == ACLNN_SUCCESS,
+              ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(AnalysisInput(query, key, inputLayout, headNum, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();

@@ -475,6 +475,33 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_005)
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_006)
+{
+    FasCase cs("Tc_Fas_Invalid_Pse_Case_006", true,                    /* CaseName, Enable */
+               "",                                                     /* DebugInfo */
+               OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                      ExpectInfo(false,                                /* ExpectSuccess */
+                                 ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                 ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+               FaParam(3, 40, 1, 512, 512, 128,                      /* B, N2, G, S1, S2, D */
+                       ge::DataType::DT_FLOAT16, LayoutType::BSND,      /* Dtype, Layout */
+                       0.08838f, 0.9f, 65535, 0,                   /* Scale, KeepProb, PreTokens, NxtTokens */
+                       0, 0,                                           /* InnerPrecise, SparseMode */
+                       PseShapeType::B_N1_ALIBI_S1_S2,                 /* PseShapeType */
+                       DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                       PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                       AttenMaskShapeType::S1_S2,                     /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                       PrefixShapeType::NONE,                          /* PrefixShapeType */
+                       {},                                             /* PrefixTensorData */
+                       {},                                             /* ActualSeqQTensorData */
+                       {})                                             /* ActualSeqKVTensorData */
+    );
+
+    ASSERT_TRUE(cs.Init());
+    ASSERT_EQ(cs.Run(), cs.forward.exp.success);
+}
+
 TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_001)
 {
     FasCase cs("Tc_Fas_Invalid_Prefix_Case_001", true,                 /* CaseName, Enable */
