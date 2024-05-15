@@ -432,33 +432,35 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
                                                      isBasicBlock, bmm1Format, enableL1Reuse>::InitBuffer()
 {
     uint64_t stage1Size = 8 * 1024;
-    uint64_t stage1PongSize = 9 * 1024;
+    uint64_t stage1AttenSize = 9 * 1024;
+    uint64_t stage1PongSize = 35 * 1024;
     uint64_t stage2Size = 64 * 128;
+    uint64_t maskTBufPongSize = 16 * 1024;
 
     // 可选输入的buffer空间，保持和stage1处理的size一致
     if constexpr (layOutType != LayOutTypeEnum::LAYOUT_TND) {
-        this->pipe->InitBuffer(this->maskTBufPing, stage1Size); // 可以给attenmask 8k
-        this->pipe->InitBuffer(this->maskTBufPong, stage1Size); // 可以给dropoutmask 8k
+        this->pipe->InitBuffer(this->maskTBufPing, stage1AttenSize); // 可以给attenmask 9k
+        this->pipe->InitBuffer(this->maskTBufPong, maskTBufPongSize); // 可以给dropoutmask 16k
     } else {
         this->pipe->InitBuffer(this->maskTBufPing, 10752); // 可以给attenmask 10.5k
-        this->pipe->InitBuffer(this->maskTBufPong, 10752); // 可以给dropoutmask 10.5k
+        this->pipe->InitBuffer(this->maskTBufPong, maskTBufPongSize); // 可以给dropoutmask 16k
     }
-    this->pipe->InitBuffer(this->pseTBuf, stage1Size * sizeof(INPUT_T)); // pse 14k
+    this->pipe->InitBuffer(this->pseTBuf, stage1Size * sizeof(INPUT_T)); // pse 16k
 
 
     this->pipe->InitBuffer(this->stage1PingBuf, stage2Size * sizeof(T)); // t.a 32k
     this->pipe->InitBuffer(this->stage2TBuf, stage2Size * sizeof(T));    // t.c 32k
     this->pipe->InitBuffer(this->commonTBuf, stage2Size * sizeof(T));    // t.b 32k
 
-    this->pipe->InitBuffer(this->softmaxSumBuf[0], s1BaseSize * blockBytes); // 2k
-    this->pipe->InitBuffer(this->softmaxSumBuf[1], s1BaseSize * blockBytes); // 2k
-    this->pipe->InitBuffer(this->softmaxMaxBuf, s1BaseSize * blockBytes);    // 2k
-    this->pipe->InitBuffer(this->softmaxExpBuf[0], s1BaseSize * blockBytes); // 2k
-    this->pipe->InitBuffer(this->softmaxExpBuf[1], s1BaseSize * blockBytes); // 2k
+    this->pipe->InitBuffer(this->softmaxSumBuf[0], s1BaseSize * blockBytes); // 4k
+    this->pipe->InitBuffer(this->softmaxSumBuf[1], s1BaseSize * blockBytes); // 4k
+    this->pipe->InitBuffer(this->softmaxMaxBuf, s1BaseSize * blockBytes);    // 4k
+    this->pipe->InitBuffer(this->softmaxExpBuf[0], s1BaseSize * blockBytes); // 4k
+    this->pipe->InitBuffer(this->softmaxExpBuf[1], s1BaseSize * blockBytes); // 4k
     if constexpr (bmm1Format == CubeFormat::NZ) {
-        this->pipe->InitBuffer(this->stage1PongBuf, stage1PongSize * sizeof(T)); // i.a 28k
+        this->pipe->InitBuffer(this->stage1PongBuf, stage1PongSize); // i.a 35k
     } else {
-        this->pipe->InitBuffer(this->stage1PongBuf, stage1Size * sizeof(T)); // i.a 28k
+        this->pipe->InitBuffer(this->stage1PongBuf, stage1Size * sizeof(T)); // i.a 32k
     }
 }
 
@@ -1107,6 +1109,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     event_t eventIdVToMte2B = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
     event_t eventIdMte3ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
     event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+    event_t eventIdDropMte3ToMte2;
+    if constexpr (hasPse == true) {
+        if constexpr (hasDrop == true) {
+            eventIdDropMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+        }
+    }
     extraInfo.vec1S1RealSize = extraInfo.vec1S1BaseSize;
     for (int32_t loopIdx = 0; loopIdx < extraInfo.realSplitN; loopIdx++) {
         if (loopIdx == extraInfo.realSplitN - 1) {
@@ -1144,11 +1152,6 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             this->pseInfo.vec1S1RealSize = extraInfo.vec1S1RealSize;
             this->pseInfo.s2RealSize = extraInfo.s2RealSize;
             this->pseInfo.needCast = true;
-
-
-            event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
-            SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
 
             if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
                 this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
@@ -1231,6 +1234,11 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             this->dropMaskInfo.s2CopySize = static_cast<uint32_t>(extraInfo.s2RealSize);
             this->dropMaskInfo.s2TotalSize = extraInfo.s2Size;
             this->dropMaskInfo.boolMode = this->dropMaskUnAligned;
+            if constexpr (hasPse == true) {
+                if (loopIdx > 0) {
+                    WaitFlag<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+                }
+            }
             CopyInDropMask<hasDrop>(dropMaskUb, this->dropMaskGm, this->dropMaskGm, this->dropMaskInfo);
         }
 
@@ -1260,7 +1268,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         }
         pipe_barrier(PIPE_V);
         if constexpr (!IsSameType<T, INPUT_T>::value) {
-            LocalTensor<INPUT_T> stage1CastTensor = this->pseTBuf.template Get<INPUT_T>();
+            LocalTensor<INPUT_T> stage1CastTensor;
+            if constexpr (hasPse == true) {
+                stage1CastTensor = this->maskTBufPong.template Get<INPUT_T>();
+            } else {
+                stage1CastTensor = this->pseTBuf.template Get<INPUT_T>();
+            }
             Cast(stage1CastTensor, stage1PingTensor, RoundMode::CAST_ROUND,
                  extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
             SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
@@ -1269,6 +1282,13 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             DataCopy(
                 this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.vec1S1BaseSize * extraInfo.s2AlignedSize],
                 stage1CastTensor, extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
+            if constexpr (hasPse == true) {
+                if constexpr (hasDrop == true) {
+                    if (loopIdx < extraInfo.realSplitN - 1) {
+                        SetFlag<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+                    }
+                }
+            }
         }
         if (loopIdx < extraInfo.realSplitN - 1) {
             SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
@@ -1277,6 +1297,11 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(eventIdMte2ToV);
     GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(eventIdVToMte2A);
     GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(eventIdVToMte2B);
+    if constexpr (hasPse == true) {
+        if constexpr (hasDrop == true) {
+            GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+        }
+    }
     return;
 }
 
