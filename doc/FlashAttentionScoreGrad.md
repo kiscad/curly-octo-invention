@@ -3,7 +3,7 @@
 # FlashAttentionScoreGrad
 
 
-## 支持的芯片型号
+## 支持的产品型号
 Atlas A2 训练系列产品
 
 ## 功能描述

@@ -3,7 +3,7 @@
 # FlashAttentionUnpaddingScoreGrad
 
 
-## 支持的芯片型号
+## 支持的产品型号
 Atlas A2 训练系列产品
 
 ## 功能描述
@@ -17,7 +17,7 @@ Atlas A2 训练系列产品
     Y=Dropout(Softmax(Mask(\frac{QK^T+pse}{\sqrt{d}}),atten\_mask),keep\_prob)V
     $$
 
-    为方便表达，以变量$S$和$P​$表示计算公式：
+    为方便表达，以变量$S$和$P$表示计算公式：
 
     $$
     S=Mask(\frac{QK^T+pse}{\sqrt{d}}),atten\_mask

@@ -57,16 +57,20 @@
 
 | 算子名  | 概述 | 实现接口 |
 | ------------ | ------------ | ------------ |
-| FlashAttentionScore |使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/lashAttentionVarLenScore.md) |
+| FlashAttentionScore |使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/FlashAttentionVarLenScore.md) |
+| FlashAttentionScoreV2 |训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype参数**。 | <li>[FlashAttentionScoreV2](./doc/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./doc/FlashAttentionVarLenScoreV2.md) |
 | FlashAttentionScoreGrad | 完成FlashAttentionScore算子的反向计算。 | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md)|
+| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype参数**。 | <li>[FlashAttentionScoreGradV2](./doc/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./doc/FlashAttentionUnpaddingScoreGradV2.md) |
 
 更多融合算子请参见[昇腾社区](https://www.hiascend.com/document/redirect/CannCommunityFusionOp)。
 
 ## 环境准备<a name="1"></a>
 
-ops支持由源码编译，进行源码编译前，首先确保系统满足以下要求：
+cann-ops-adv支持由源码编译，进行源码编译前，首先确保系统满足以下要求：
 
-- 已安装CANN开发套件包Ascend-cann-toolkit\_\<cann_version>\_linux\-\<arch>.run和算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run（二进制包，算子运行时依赖），并设置相关环境变量。
+- 已安装配套版本的CANN开发套件包Ascend-cann-toolkit\_\<cann_version>\_linux\-\<arch>.run和算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run（二进制包，算子运行时依赖），并设置相关环境变量。
+
+  开源项目与CANN社区版本的配套关系可参见[开源项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)。
 
 - 已安装如下依赖：
 
@@ -110,7 +114,7 @@ ops支持由源码编译，进行源码编译前，首先确保系统满足以�
 
 **算子二进制包安装**：
 
-算子执行时，需要安装该软件包，算子二进制包依赖CANN开发套件包，安装时确保已安装配套版本的toolkit，并使用同一用户安装，请参见CANN开发套件包的步骤安装算子二进制包。
+算子运行时，需要安装算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run，该软件包依赖CANN开发套件包，安装时确保已安装配套版本的toolkit，并使用同一用户安装，请参见CANN开发套件包的步骤安装算子二进制包。
 
 安装完成后所在路径如下（以默认路径安装为例）：
 
