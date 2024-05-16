@@ -241,8 +241,6 @@ protected:
     int64_t bN2G;
     int64_t n2GS2;
     int64_t s2SizeSum;
-    // prefixNList
-    uint32_t prefixNList[PREFIX_N_MAX_B] = {0};
 
     int64_t mm1Ka;
     int64_t mm1Kb;
@@ -269,6 +267,7 @@ protected:
     GlobalTensor<INPUT_T> keyGm;
     GlobalTensor<INPUT_T> pseGm;
     __gm__ uint8_t *pseSlope;
+    GM_ADDR prefixNAddr;
     GlobalTensor<INPUT_T> valueGm;
     GlobalTensor<INPUT_T> attentionOutGm;
     GlobalTensor<float> softmaxMaxGm;
@@ -332,6 +331,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
     this->pseGm.SetGlobalBuffer((__gm__ INPUT_T *)pse);
     this->pseSlope = pse;
+    this->prefixNAddr = prefix;
 
     this->dropMaskUnAligned = this->tilingData->inputParams.needDropMaskOp == 1;
     if (this->dropMaskUnAligned) {
@@ -403,13 +403,6 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         this->negativeIntScalar = NEGATIVE_MIN_VAULE_FP16;
     }
     GetExtremeValue(this->negativeFloatScalar, this->positiveFloatScalar);
-    if (this->tilingData->inputParams.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
-        uint16_t minN = (this->tilingData->inputParams.bSize > PREFIX_N_MAX_B) ? PREFIX_N_MAX_B :
-                                                                                 this->tilingData->inputParams.bSize;
-        for (uint16_t i = 0; i < minN; ++i) {
-            prefixNList[i] = ((__gm__ uint64_t *)prefix)[i];
-        }
-    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -633,11 +626,13 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         }
     } else if (this->tilingData->inputParams.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
         this->s2StartIdx = 0;
-        this->s2EndIdx = Max(s1BaseSize * (this->s1oIdx + 1) - this->s1Size + this->s2Size, prefixNList[this->boIdx]);
+        this->s2EndIdx = Max(s1BaseSize * (this->s1oIdx + 1) - this->s1Size + this->s2Size,
+                             ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
         if constexpr (enableL1Reuse) {
             if (useNext) {
                 this->nextS2EndIdx =
-                    Max(s1BaseSize * (this->s1oIdx + 2) - this->s1Size + this->s2Size, prefixNList[this->boIdx]);
+                    Max(s1BaseSize * (this->s1oIdx + 2) - this->s1Size + this->s2Size,
+                        ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
             }
         }
     } else { // 其它场景, 如无attention mask
@@ -1403,9 +1398,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             } else if (this->tilingData->inputParams.attenMaskCompressMode ==
                        static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
                 delta = s1Offset - s2Offset - deltaN;
-                if ((extraInfo.s1Size + prefixNList[extraInfo.boIdx]) > extraInfo.s2Size) {
+                if ((extraInfo.s1Size + ((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx]) > extraInfo.s2Size) {
                     // prefix reuse attenMaskOffsetPre
-                    deltaPre = prefixNList[extraInfo.boIdx] - extraInfo.s2StartIdx -
+                    deltaPre = ((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx] - extraInfo.s2StartIdx -
                                extraInfo.s2LoopCount * this->s2BaseNratioSize;
                     this->attenMaskOffsetPre = ComputeOffsetForPrefixRectangle(
                         deltaPre, this->s2BaseNratioSize, this->tilingData->inputParams.attenMaskS2Size);
@@ -1439,9 +1434,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         } else if (this->tilingData->inputParams.attenMaskCompressMode ==
                    static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
             deltaCausalOrNext = s1Offset - s2Offset - deltaN;
-            if ((extraInfo.s1Size + prefixNList[extraInfo.boIdx]) > extraInfo.s2Size) {
+            if ((extraInfo.s1Size + ((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx]) > extraInfo.s2Size) {
                 // prefix reuse attenMaskOffsetPre
-                deltaPre = prefixNList[extraInfo.boIdx] - extraInfo.s2StartIdx -
+                deltaPre = ((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx] - extraInfo.s2StartIdx -
                            extraInfo.s2LoopCount * this->s2BaseNratioSize;
                 this->attenMaskOffsetPre = ComputeOffsetForPrefixRectangle(
                     deltaPre, this->s2BaseNratioSize, this->tilingData->inputParams.attenMaskS2Size);
@@ -1497,7 +1492,8 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                 // attenmask value is all 0, no need to compute
                 this->attenMaskComputeMode = AttenMaskComputeMode::NO_NEED_COMPUTE_MODE;
             } else {
-                int64_t intersectionX = extraInfo.s1Size - extraInfo.s2Size + prefixNList[extraInfo.boIdx];
+                int64_t intersectionX = extraInfo.s1Size - extraInfo.s2Size +
+                    ((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx];
                 if (s1Offset >= intersectionX) {
                     this->attenMaskComputeMode = AttenMaskComputeMode::CAUSAL_OR_NEXT_ONLY_MODE;
                 } else if (s1Offset + extraInfo.vec1S1BaseSize <= intersectionX) {

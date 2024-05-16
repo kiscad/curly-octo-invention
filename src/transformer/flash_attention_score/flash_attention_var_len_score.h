@@ -54,6 +54,7 @@ protected:
     // Unpack 用参数
     GM_ADDR actualSeqQlenAddr;
     GM_ADDR actualSeqKvlenAddr;
+    GM_ADDR prefixNAddr;
     constexpr static uint16_t FA_VARLEN_MAX_B = 2048;
     uint64_t s1OuterSizeAcc;
     uint64_t s1SizeAcc;
@@ -85,6 +86,7 @@ FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT
     // 初始化unpack
     actualSeqQlenAddr = actualSeqLengths;
     actualSeqKvlenAddr = actualSeqLengthsKv;
+    prefixNAddr = prefix;
     this->s2SizeSum = ((__gm__ uint64_t *)actualSeqLengthsKv)[this->tilingData->inputParams.bSize - 1];
     return;
 }
@@ -281,7 +283,8 @@ FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT
     } else if (this->tilingData->inputParams.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
         this->s2StartIdx = 0;
         this->s2EndIdx =
-            Max((this->s1oIdx + 1) * this->s1BaseSize - actualS1Len + actualS2Len, this->prefixNList[this->boIdx]);
+            Max((this->s1oIdx + 1) * this->s1BaseSize - actualS1Len + actualS2Len,
+                ((__gm__ int64_t *)prefixNAddr)[this->boIdx]);
         this->s2EndIdx = Min(this->s2EndIdx, this->s2Size);
         if (this->s2EndIdx - this->s2StartIdx <= 0) {
             this->s2StartIdx = 0;

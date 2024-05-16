@@ -54,7 +54,6 @@ const int64_t HIGH_PERF_BLOCK_SIZE = 128L;
 const uint32_t PSE_ALIBI_S_SIZE = 1024;
 
 constexpr size_t WORK_SPACE_RESERVE_SIZE = 16 * 1024 * 1024;
-const int64_t MAX_PREFIX_N_SIZE = 32L;
 const int64_t ATTEN_MASK_S1_REV_INDEX = 2L;
 const int64_t ATTEN_MASK_COMPRESS_LIMIT = 2048L;
 const int64_t ATTEN_MASK_COMPRESS_PREFIX_LIMIT = 3072L;
@@ -1179,12 +1178,6 @@ SparseEnum FlashAttentionScoreTilingBase::GetPrefixNList(std::ostringstream &fai
             implMode = AA_INVALID_LINE_HIGH_PRECISION;
             OPS_LOG_D(context_, "Enable invalid line impl mode.");
         }
-    }
-    if (prefixShape.GetDim(0) > MAX_PREFIX_N_SIZE) {
-        OPS_LOG_W(context_, "[%s] prefixN is invalid, it shouldn't be larger than 32, but it is %ld.",
-                  templateName, prefixShape.GetDim(0));
-        failReason << "prefixN is invalid, it shouldn't be larger than 32, but it is " << prefixShape.GetDim(0);
-        return SparseEnum::ALL;
     }
 
     return SparseEnum::PREFIX;
@@ -3264,9 +3257,9 @@ protected:
                       prefixShape.GetDimNum());
             return false;
         }
-        if (prefixShape.GetDim(0) != bSize || prefixShape.GetDim(0) > MAX_PREFIX_N_SIZE) {
+        if (prefixShape.GetDim(0) != bSize) {
             OPS_LOG_E(context_,
-                      "[%s] prefixN is invalid, it should be the same size as bSize[%ld] and no larger than 32, but it "
+                      "[%s] prefixN is invalid, it should be the same size as bSize[%ld], but it "
                       "is %ld.",
                       templateName, bSize, prefixShape.GetDim(0));
             return false;

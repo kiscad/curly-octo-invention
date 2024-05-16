@@ -368,7 +368,7 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     PseShapeType::NONE,                          /* PseShapeType */
                     DropMaskShapeType::NONE,                     /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
-                    AttenMaskShapeType::S1_S2,                   /* AttentionMaskShapeType*/
+                    AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType*/
                     ge::DataType::DT_BOOL,                       /* AttentionMaskDtype*/
                     PrefixShapeType::B,                          /* PrefixShapeType */
                     {512, 512, 512, 512, 512, 512, 512, 512,

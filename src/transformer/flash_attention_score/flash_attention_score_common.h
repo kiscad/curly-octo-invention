@@ -62,7 +62,7 @@ constexpr static int64_t attenMaskBN2GS1S2 = 0;
 constexpr static int64_t attenMaskBS1S2 = 1;
 constexpr static int64_t attenMaskS1S2 = 2;
 constexpr static int64_t attenMaskTT = 99;
-constexpr static uint16_t PREFIX_N_MAX_B = 32;
+
 // 0级接口的block间隔范围需要满足32B对齐
 constexpr static int32_t fp32BaseSize = 8;
 

@@ -184,9 +184,6 @@ protected:
     T negativeFloatScalar;
     T positiveFloatScalar;
 
-    // prefixNList
-    uint32_t prefixNList[PREFIX_N_MAX_B];
-
     uint8_t attenMaskCompressMode;
 
     int32_t blockIdx;
@@ -199,7 +196,7 @@ protected:
     GlobalTensor<INPUT_T> keyGm;
     GlobalTensor<INPUT_T> pseGm;
     __gm__ uint8_t *pseSlope;
-
+    GM_ADDR prefixNAddr;
     GlobalTensor<INPUT_T> valueGm;
     GlobalTensor<INPUT_T> attentionOutGm;
     GlobalTensor<float> softmaxMaxGm;
@@ -268,7 +265,7 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
     this->pseGm.SetGlobalBuffer((__gm__ INPUT_T *)pse);
     this->pseSlope = pse;
-
+    this->prefixNAddr = prefix;
     this->dropMaskGm.SetGlobalBuffer((__gm__ uint8_t *)dropMask);
     this->attenMaskGmInt.SetGlobalBuffer((__gm__ uint8_t *)attenMask);
     this->softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmaxMax);
@@ -323,13 +320,6 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     GetExtremeValue(this->negativeFloatScalar, this->positiveFloatScalar);
 
     this->attenMaskCompressMode = this->tilingData->inputParams.attenMaskCompressMode;
-    if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
-        uint16_t minN = (this->tilingData->inputParams.bSize > PREFIX_N_MAX_B) ? PREFIX_N_MAX_B :
-                                                                                 this->tilingData->inputParams.bSize;
-        for (uint16_t i = 0; i < minN; ++i) {
-            this->prefixNList[i] = ((__gm__ uint64_t *)prefix)[i];
-        }
-    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -1132,8 +1122,8 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
             deltaCausalOrNext = s1Offset - s2Offset + this->tilingData->inputParams.nextTokens;
         } else if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
             deltaCausalOrNext = s1Offset - s2Offset - deltaN;
-            deltaPre = (this->s1Size + this->prefixNList[extraInfo.boIdx] > this->s2Size) ?
-                           (this->prefixNList[extraInfo.boIdx] - s2Offset) :
+            deltaPre = (this->s1Size + ((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx] > this->s2Size) ?
+                           (((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx] - s2Offset) :
                            0;
             this->attenMaskOffsetPre =
                 ComputeOffsetForPrefixRectangle(deltaPre, this->s2Size, this->tilingData->inputParams.attenMaskS2Size);

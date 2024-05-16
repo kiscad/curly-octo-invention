@@ -230,6 +230,7 @@ protected:
     GlobalTensor<INPUT_T> keyGm;
     GlobalTensor<INPUT_T> pseGm;
     __gm__ uint8_t *pseSlope;
+    GM_ADDR prefixNAddr;
     GlobalTensor<INPUT_T> valueGm;
     GlobalTensor<INPUT_T> attentionOutGm;
     GlobalTensor<float> softmaxMaxGm;
@@ -256,9 +257,6 @@ protected:
     int64_t attenMaskS1S2 = 2;
     int64_t attenMaskTT = 99;
     int64_t attenMaskOffsetPre = 0;
-    // prefixNList
-    constexpr static uint16_t PREFIX_N_MAX_B = 32;
-    uint32_t prefixNList[PREFIX_N_MAX_B] = {0};
 
     PseInfo pseInfo = {0};
 
@@ -311,6 +309,7 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
     this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
     this->pseGm.SetGlobalBuffer((__gm__ INPUT_T *)pse);
     this->pseSlope = pse;
+    this->prefixNAddr = prefix;
 
     this->dropMaskUnAligned = this->tilingData->inputParams.needDropMaskOp == 1;
     if (this->dropMaskUnAligned) {
@@ -364,13 +363,6 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
         this->negativeIntScalar = NEGATIVE_MIN_VAULE_FP16;
     }
     GetExtremeValue(this->negativeFloatScalar, this->positiveFloatScalar);
-    if (this->tilingData->inputParams.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
-        uint16_t minN = (this->tilingData->inputParams.bSize > PREFIX_N_MAX_B) ? PREFIX_N_MAX_B :
-                                                                                 this->tilingData->inputParams.bSize;
-        for (uint16_t i = 0; i < minN; ++i) {
-            prefixNList[i] = ((__gm__ uint64_t *)prefix)[i];
-        }
-    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -623,7 +615,7 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
         this->s2StartIdx = 0;
         this->s2EndIdx = Max(s1BaseSize * (this->s1oIdx + 1) - this->tilingData->inputParams.s1Size +
                                  this->tilingData->inputParams.s2Size,
-                             prefixNList[this->boIdx]);
+                             ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
         this->s2EndIdx = CeilDiv(this->s2EndIdx, s2BaseSize) * s2BaseSize;
         this->s2EndIdx = Min(this->s2EndIdx, this->tilingData->inputParams.s2Size);
         // s1baseSize行都无效时, 将startIdx设置为0, endIdx设置为S2Size
@@ -1403,7 +1395,7 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
                    static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
             int64_t s1VOffset = extraInfo.s1oIdx * s1BaseSize + loopIdx * extraInfo.vecS1BaseSize;
             int64_t s1s2Sub = this->tilingData->inputParams.s1Size - this->tilingData->inputParams.s2Size;
-            int64_t prefixNTmp = prefixNList[extraInfo.boIdx];
+            int64_t prefixNTmp = ((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx];
             delta = s1VOffset - s1s2Sub;
 
             this->attenMaskOffsetPre = this->ComputeOffsetForPrefixRectangle(
