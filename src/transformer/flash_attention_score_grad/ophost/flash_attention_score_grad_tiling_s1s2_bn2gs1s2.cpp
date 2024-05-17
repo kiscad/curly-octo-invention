@@ -23,14 +23,11 @@ constexpr uint32_t INITIAL_S1_SPLIT_NUM = 128; // to avoid repeat max value 255
 constexpr uint32_t INITIAL_S2_SPLIT_NUM = 64;
 constexpr uint32_t MUL_CORE_SYNC_BUFFER = 16 * 1024;
 
-constexpr uint32_t INPUT_IDX_PSE_SHIFT = 4; // 5 是 PseShift 输入索引
 constexpr uint32_t EMPTY_TENSOR = 0;
 constexpr uint32_t NORMAL_TENSOR = 1;
 
 constexpr uint32_t MAX_BASIC_BLOCK_SIZE = 1024;
 constexpr uint32_t PSE_NORMAL_SHAPE_DIM = 4;
-constexpr uint32_t PSE_COMMON_MODE = 0x10;
-constexpr uint32_t PSE_PERFORMANCE_MODE = 0x12;
 constexpr uint32_t TEMP_BUFFER_REMAIN_SIZE = 1024 * 2;
 
 constexpr uint32_t PSE_SHIFT_SHAPE_TYPE_BN1S = 0;
@@ -39,7 +36,6 @@ constexpr uint32_t PSE_SHIFT_SHAPE_TYPE_1NSS = 2;
 constexpr uint32_t PSE_SHIFT_SHAPE_TYPE_BNHS = 3;
 constexpr uint32_t PSE_SHIFT_SHAPE_TYPE_1NHS = 4;
 
-constexpr uint32_t INPUT_IDX_ATTEN_MASK = 7; // 7 是 AttenMask 输入索引
 constexpr uint32_t ATTEN_MASK_SHAPE_DIMS_0 = 0;
 constexpr uint32_t ATTEN_MASK_SHAPE_DIMS_1 = 1;
 
@@ -58,15 +54,6 @@ constexpr uint32_t INPUT_DIM_4 = 4;
 
 constexpr uint32_t CORE_INIT_NUM = 40;
 constexpr uint32_t MATMUL_SIZE = 8 * 1024;
-
-constexpr uint32_t QUARY_IDX = 0;
-constexpr uint32_t KEY_IDX = 1;
-constexpr uint32_t PRE_TOKEN_ATTR_IDX = 2;
-constexpr uint32_t NEXT_TOKEN_ATTR_IDX = 3;
-constexpr uint32_t HEAD_ATTR_IDX = 4;
-constexpr uint32_t LAYOUT_ATTR_IDX = 5;
-constexpr uint32_t PRECISION_ATTR_IDX = 6;
-constexpr uint32_t PSETYPE_ATTR_IDX = 8;
 
 constexpr uint32_t INPUT_ALIGN = 16;
 constexpr uint32_t WORKSPACE_NUM_ALIGN = 256;
@@ -189,7 +176,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetPlatformInfo()
 void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetQKVStartIdx() {
     tilingData.s1s2BNGS1S2BaseParams.set_qStartIdx(0);
     tilingData.s1s2BNGS1S2BaseParams.set_kvStartIdx(0);
-    auto qStartIdxTensor = context_->GetOptionalInputTensor(Q_START_IDX_INPUT_INDEX);
+    auto qStartIdxTensor = context_->GetOptionalInputTensor(Q_START_IDX);
     if (qStartIdxTensor == nullptr) {
         OPS_LOG_W(context_, "[%s]qStartIdxTensor is null pointer", templateNameS1S2);
         return;
@@ -208,7 +195,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetQKVStartIdx() {
     }
     fBaseParams.qStartIdx = value[0];
  
-    auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX_INPUT_INDEX);
+    auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX);
     if (kvStartIdxTensor == nullptr) {
         OPS_LOG_W(context_, "[%s]kvStartIdxTensor is null pointer", templateNameS1S2);
         return;
@@ -309,14 +296,14 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetSparseParams()
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const char *inputLayout)
 {
-    auto pseShape = context_->GetOptionalInputShape(INPUT_IDX_PSE_SHIFT);
+    auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
     if (pseShape == nullptr || pseShape->GetStorageShape().GetDimNum() == 0) {
         fBaseParams.pseOptional = EMPTY_TENSOR;
         return ge::GRAPH_SUCCESS;
     }
 
     fBaseParams.pseOptional = NORMAL_TENSOR;
-    auto pse = context_->GetOptionalInputDesc(INPUT_IDX_PSE_SHIFT);
+    auto pse = context_->GetOptionalInputDesc(PSE_SHIFT);
     if (pse->GetDataType() == ge::DT_FLOAT) {
         fBaseParams.pseDtype = 1; // 默认fp16/bf16
     }
@@ -388,7 +375,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessSparseModeInfo
         fBaseParams.sparseMode = *(attrs->GetAttrPointer<int>(SPARSE_MODE)); // 7
     }
     fBaseParams.attenMaskCompressMode = 0;
-    auto attenMaskShape = context_->GetOptionalInputShape(INPUT_IDX_ATTEN_MASK);
+    auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);
     if (attenMaskShape == nullptr || attenMaskShape->GetStorageShape().GetDimNum() == 0) {
         fBaseParams.attenMaskOptional = EMPTY_TENSOR;
         return ge::GRAPH_SUCCESS;
@@ -428,7 +415,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessSparseModeInfo
         fBaseParams.attenMaskCompressMode = PREFIX_COMPRESS_MODE;
     }
 
-    auto attenMask = context_->GetOptionalInputDesc(INPUT_IDX_ATTEN_MASK);
+    auto attenMask = context_->GetOptionalInputDesc(ATTEN_MASK);
     if (attenMask != nullptr) {
         if (attenMask->GetDataType() == fBaseParams.queryType) {
             fBaseParams.attenMaskDtype = ATTEN_MASK_TYPE_SAME;
@@ -452,11 +439,11 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::PrintShapeInfo()
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
 {
     // 待公共模板实现后，会删除该函数  直接继承基类
-    const gert::StorageShape *queryShape = context_->GetInputShape(QUARY_IDX); // [B, N2, G, S1, D]
-    const gert::StorageShape *keyShape = context_->GetInputShape(KEY_IDX);     // [B, N2, 1, S2, D]
+    const gert::StorageShape *queryShape = context_->GetInputShape(QUERY); // [B, N2, G, S1, D]
+    const gert::StorageShape *keyShape = context_->GetInputShape(KEY);     // [B, N2, 1, S2, D]
 
-    int64_t headNum = *context_->GetAttrs()->GetAttrPointer<int>(HEAD_ATTR_IDX);
-    const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(LAYOUT_ATTR_IDX);
+    int64_t headNum = *context_->GetAttrs()->GetAttrPointer<int>(HEAD_NUM);
+    const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
 
     OPS_ERR_IF(headNum == 0, OPS_REPORT_VECTOR_INNER_ERR("FlashAttentionScoreGradTilingS1s2Bn2gs1s2", "headNum is 0."),
                return ge::GRAPH_FAILED);
@@ -611,8 +598,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
     fBaseParams.qSizeAlign = qSizeAlign;
     fBaseParams.kvSizeAlign = kvSizeAlign;
 
-    fBaseParams.scaleValue = *(context_->GetAttrs()->GetAttrPointer<float>(0));
-    fBaseParams.keepProb = *(context_->GetAttrs()->GetAttrPointer<float>(1));
+    fBaseParams.scaleValue = *(context_->GetAttrs()->GetAttrPointer<float>(SCALE_VALUE));
+    fBaseParams.keepProb = *(context_->GetAttrs()->GetAttrPointer<float>(KEEP_PROB));
 
     fBaseParams.dropoutIsDivisibleBy8 = 1;
     if (fBaseParams.keepProb < 1) {
@@ -631,11 +618,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
     }
 
     // token_info
-    fBaseParams.s1Token = *(context_->GetAttrs()->GetAttrPointer<int64_t>(PRE_TOKEN_ATTR_IDX));
-    fBaseParams.s2Token = *(context_->GetAttrs()->GetAttrPointer<int64_t>(NEXT_TOKEN_ATTR_IDX));
+    fBaseParams.s1Token = *(context_->GetAttrs()->GetAttrPointer<int64_t>(PRE_TOKENS));
+    fBaseParams.s2Token = *(context_->GetAttrs()->GetAttrPointer<int64_t>(NEXT_TOKENS));
 
     if (context_->GetAttrs()->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
-        fBaseParams.pseType = *(context_->GetAttrs()->GetAttrPointer<int64_t>(PSETYPE_ATTR_IDX)); //8
+        fBaseParams.pseType = *(context_->GetAttrs()->GetAttrPointer<int64_t>(PSETYPE)); //8
         if (fBaseParams.pseType < 0 || fBaseParams.pseType >= PSE_INVALID_TYPE) {
             return false;
         }

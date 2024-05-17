@@ -263,7 +263,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetAttenMaskInfo()
 void FlashAttentionScoreGradTilingS1s2Bn2::SetQKVStartIdx() {
     td_.opInfo.set_qStartIdx(0);
     td_.opInfo.set_kvStartIdx(0);
-    auto qStartIdxTensor = context_->GetOptionalInputTensor(Q_START_IDX_INPUT_INDEX);
+    auto qStartIdxTensor = context_->GetOptionalInputTensor(Q_START_IDX);
     if (qStartIdxTensor == nullptr) {
         OPS_LOG_W(context_, "[%s]qStartIdxTensor is null pointer", templateNameBn2);
         return;
@@ -282,7 +282,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::SetQKVStartIdx() {
     }
     tmpData_.qStartIdx = value[0];
  
-    auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX_INPUT_INDEX);
+    auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX);
     if (kvStartIdxTensor == nullptr) {
         OPS_LOG_W(context_, "[%s]kvStartIdxTensor is null pointer", templateNameBn2);
         return;

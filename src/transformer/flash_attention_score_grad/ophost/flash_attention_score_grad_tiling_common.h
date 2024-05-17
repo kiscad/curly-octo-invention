@@ -58,8 +58,6 @@ constexpr uint32_t ATTEN_MASK_COMPRESS_LIMIT = 2048;
 constexpr uint32_t UNPAD_S1S2_BATCH_MAX_SIZE = 2048;
 constexpr uint32_t BOOL_BLOCK_NUMS = 32;
 constexpr uint32_t DROPOUT4BIT_LEN = 16;
-const size_t Q_START_IDX_INPUT_INDEX = 15UL;
-const size_t KV_START_IDX_INPUT_INDEX = 16UL;
 const int64_t UB_BASIC_LIMIT_SIZE = 8 * 1024;
 
 enum TilingDataType {
@@ -115,7 +113,9 @@ enum InputIndex {
     ATTENTION_IN,
     PREFIX_N,
     ACTUAL_SEQ_Q_LEN,
-    ACTUAL_SEQ_KV_LEN
+    ACTUAL_SEQ_KV_LEN,
+    Q_START_IDX,
+    KV_START_IDX
 };
 
 enum AttenMaskCompressMode {
