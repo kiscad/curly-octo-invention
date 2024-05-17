@@ -49,7 +49,6 @@ public:
     using GmT2FalseLayout = MatmulType<TPosition::GM, CubeFormat::ND, T2, false, layout>;
 
     Matmul<GmT1FalseLayout, GmT1TrueLayout, GmT2FalseBNSS, biasType, MM_CFG> mm1;
-    Matmul<GmT1FalseLayout, GmT1TrueLayout, GmT2FalseBNSS, biasType, MM_CFG> mm2;
     Matmul<GmT1FalseBNSS, GmT1FalseLayout, GmT2FalseLayout, biasType, MM_CFG> mm31;
     Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT2FalseLayout, biasType, MM_CFG> mm32;
     Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT1FalseLayout, biasType, MM_CFG> mm4;
@@ -844,19 +843,19 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
 
     if (bCvIndex == 0) {
         if (inputLayout == 1 || inputLayout == 2) {
-            mm2.WaitIterateBatch();
+            mm1.WaitIterateBatch();
         } else {
             // BSH 只支持同步
-            mm2.SetTail(sQ, sKV, d);
-            mm2.SetTensorA(this->queryGm[batchSqCLoopOffset]);
-            mm2.SetTensorB(this->keyGm[batchSkvCLoopOffset], true);
+            mm1.SetTail(sQ, sKV, d);
+            mm1.SetTensorA(this->queryGm[batchSqCLoopOffset]);
+            mm1.SetTensorB(this->keyGm[batchSkvCLoopOffset], true);
             for (uint32_t i = 0; i < bCvInner; i++) {
-                mm2.SetTensorA(this->queryGm[batchSqCLoopOffset + i * n * g * sQ * d]);
-                mm2.SetTensorB(this->keyGm[batchSkvCLoopOffset + i * n * sKV * d], true);
-                mm2.template IterateBatch<true>(matmulResultBuffer2[i * n * g * sQ * sKV], n * g, n, false);
+                mm1.SetTensorA(this->queryGm[batchSqCLoopOffset + i * n * g * sQ * d]);
+                mm1.SetTensorB(this->keyGm[batchSkvCLoopOffset + i * n * sKV * d], true);
+                mm1.template IterateBatch<true>(matmulResultBuffer2[i * n * g * sQ * sKV], n * g, n, false);
             }
         }
-        mm2.End();
+        mm1.End();
     }
 
     DataCopyExtParams intriParams;
@@ -1131,13 +1130,14 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
             }
 
             if (bCvIndex == 0 && (inputLayout == 1 || inputLayout == 2)) {
+                // SBH, BNSD
                 mm1.SetTensorA(this->dxGm[batchSqLoopOffset]);
                 mm1.SetTensorB(this->valueGm[batchSkvLoopOffset], true);
-                mm2.SetTensorA(this->queryGm[batchSqLoopOffset]);
-                mm2.SetTensorB(this->keyGm[batchSkvLoopOffset], true);
-                // SBH, BNSD
                 mm1.template IterateBatch<false, true>(matmulResultBuffer1, bCvInner * n * g, bCvInner * n, false);
-                mm2.template IterateBatch<false, true>(matmulResultBuffer2, bCvInner * n * g, bCvInner * n, false);
+
+                mm1.SetTensorA(this->queryGm[batchSqLoopOffset]);
+                mm1.SetTensorB(this->keyGm[batchSkvLoopOffset], true);
+                mm1.template IterateBatch<false, true>(matmulResultBuffer2, bCvInner * n * g, bCvInner * n, false);
             }
 
             FrontCompute(batchSqLoopOffset + bCvSqOffset, batchSkvLoopOffset + bCvSkvOffset,

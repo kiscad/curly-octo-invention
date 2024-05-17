@@ -141,11 +141,10 @@ constexpr static const uint32_t TND = 3;
         pipeIn.Destroy();                                                                                              \
         TPipe pipeOp;                                                                                                  \
         const TCubeTiling *__restrict bmm1tiling = &(tilingData->mm1AndMm2TilingData);                                 \
-        const TCubeTiling *__restrict bmm2tiling = &(tilingData->mm1AndMm2TilingData);                                 \
         const TCubeTiling *__restrict bmm3tiling = &(tilingData->mm31TilingData);                                      \
         const TCubeTiling *__restrict bmm4tiling = &(tilingData->mm32AndMm4TilingData);                                \
         FlashAttentionScoreGradUngs1s2Bb<INPUT_TYPE, float, MM_CONFIG, layout> op;                                     \
-        REGIST_MATMUL_OBJ(&pipeOp, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm2, bmm2tiling, op.mm31, bmm3tiling,  \
+        REGIST_MATMUL_OBJ(&pipeOp, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm31, bmm3tiling,                      \
                           op.mm32, bmm4tiling, op.mm4, bmm4tiling);                                                    \
         op.Init(key, value, dy, query, pse_shift, drop_mask, atten_mask, attention_in, softmax_max, softmax_sum, dq,   \
                 dk, dv, user, tilingData, &pipeOp);                                                                    \
