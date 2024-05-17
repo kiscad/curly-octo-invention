@@ -204,6 +204,28 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             Case::kTilingTemplatePriority_Invalid                   /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_Us1s2Bbn2_Case_010", true,                         /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(12, 10, 1, 1024, 1024, 128,                     /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::SBH,      /* Dtype, Layout */
+                    0.08838f, 0.8f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 5,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::B_1_S1_S2,                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::B,                             /* PrefixShapeType */
+                    {128, 128, 128, 128, 128, 128,
+                     128, 128, 128, 128, 128, 128},                 /* PrefixTensorData */
+                    {},                                             /* ActualSeqQTensorData */
+                    {}),                                            /* ActualSeqKVTensorData */
+            FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             )
 
 );

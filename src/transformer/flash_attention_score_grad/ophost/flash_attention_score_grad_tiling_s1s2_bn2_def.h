@@ -65,7 +65,6 @@ TILING_DATA_FIELD_DEF(int64_t, dqWorkspaceLen);
 TILING_DATA_FIELD_DEF(int64_t, dkWorkspaceLen);
 TILING_DATA_FIELD_DEF(int64_t, dvWorkspaceLen);
 TILING_DATA_FIELD_DEF(int64_t, dropoutWorkspaceLen);
-TILING_DATA_FIELD_DEF_ARR(int64_t, 64, prefixN);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGradBaseParamsS1s2Bn2Op, FlashAttentionScoreGradBaseParamsS1s2Bn2)
 

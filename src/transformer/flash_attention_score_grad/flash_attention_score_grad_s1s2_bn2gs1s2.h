@@ -54,8 +54,9 @@ public:
     __aicore__ inline void Init(__gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dx, __gm__ uint8_t *query,
                                 __gm__ uint8_t *pse_shift, __gm__ uint8_t *drop_mask, __gm__ uint8_t *atten_mask,
                                 __gm__ uint8_t *forward_res, __gm__ uint8_t *softmax_max, __gm__ uint8_t *softmax_sum,
-                                __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, __gm__ uint8_t *dq,
-                                __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse, __gm__ uint8_t *workspace,
+                                __gm__ uint8_t *prefixN, __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
+                                __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse,
+                                __gm__ uint8_t *workspace,
                                 const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2 *__restrict ordTilingData,
                                 TPipe *pipe_in);
     __aicore__ inline void CopyInSoftMaxGrad(LocalTensor<T1> &dstTensor, LocalTensor<T1> &dstTensor2,
@@ -143,6 +144,8 @@ protected:
     GlobalTensor<T2> mm1WorkspaceGm;
     GlobalTensor<T2> mm2WorkspaceGm;
 
+    __gm__ uint8_t *prefixN_addr;
+
     // AscendC
     GlobalTensor<int32_t> syncGlobal;
 
@@ -205,7 +208,6 @@ protected:
     // sparse block info
     const int64_t *blockStarts;
     const int64_t *blockEnds;
-    const int64_t *prefixN;
     uint32_t seqS1[2048];
     uint32_t seqS2[2048];
 
@@ -297,9 +299,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     MM2_OUT_FORMAT>::Init(__gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dx, __gm__ uint8_t *query,
                           __gm__ uint8_t *pse_shift, __gm__ uint8_t *drop_mask, __gm__ uint8_t *atten_mask,
                           __gm__ uint8_t *forward_res, __gm__ uint8_t *softmax_max, __gm__ uint8_t *softmax_sum,
-                          __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, __gm__ uint8_t *dq,
-                          __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse, __gm__ uint8_t *workspace,
-                          const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2 *__restrict ordTilingData, TPipe *pipe_in)
+                          __gm__ uint8_t *prefixN, __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
+                          __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse,
+                          __gm__ uint8_t *workspace,
+                          const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2 *__restrict ordTilingData,
+                          TPipe *pipe_in)
 {
     keyGm.SetGlobalBuffer((__gm__ T1 *)key);
     valueGm.SetGlobalBuffer((__gm__ T1 *)value);
@@ -361,7 +365,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
 
     blockStarts = TilingData->s1s2BNGS1S2BlockNumList.blockStarts;
     blockEnds = TilingData->s1s2BNGS1S2BlockNumList.blockEnds;
-    prefixN = TilingData->s1s2BNGS1S2BaseParams.prefixN;
+
+    prefixN_addr = prefixN;
 
     if constexpr (IS_PSE == ENABLE) {
         uint32_t pseShapeType = TilingData->s1s2BNGS1S2BaseParams.pseShapeType;
@@ -775,8 +780,9 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
     }
 
     if (sparseMode == 5 || sparseMode == 6) {
-        s2EndLen =
-            s2EndLen > static_cast<int64_t>(prefixN[curBIdx]) ? s2EndLen : static_cast<int64_t>(prefixN[curBIdx]);
+        s2EndLen = s2EndLen > ((__gm__ int64_t *)prefixN_addr)[curBIdx]
+                            ? s2EndLen
+                            : ((__gm__ int64_t *)prefixN_addr)[curBIdx];
         s2EndLen = s2EndLen < S2 ? s2EndLen : S2;
     }
 
@@ -960,7 +966,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         S2 = static_cast<int64_t>(seqS2[curBatchDimIdx]);
     }
 
-    int64_t N = prefixN[curBatchDimIdx];
+    int64_t N = ((__gm__ int64_t *)prefixN_addr)[curBatchDimIdx];
 
     // s1 + N <= s2, equivalent to RightDownCausal
     if (S1 + N <= S2) {

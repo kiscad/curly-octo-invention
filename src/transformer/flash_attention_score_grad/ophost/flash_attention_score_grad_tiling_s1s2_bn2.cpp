@@ -439,7 +439,6 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::ProcessPrefix()
         return false;
     }
 
-    std::vector<int64_t> prefixN;
     const int64_t *value = prefixNTensor->GetData<int64_t>();
     if (value == nullptr) {
         OPS_LOG_W(context_, "FAG S1s2Bn2 sparseMode is prefix, but prefixN data is null pointer!");
@@ -447,14 +446,10 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::ProcessPrefix()
     }
     auto shapeSize = prefixNTensor->GetShapeSize();
     for (auto i = 0; i < shapeSize; i++) {
-        prefixN.push_back(value[i]);
+        tmpData_.prefixN.push_back(value[i]);
     }
 
-    if (prefixN.size() == static_cast<uint64_t>(td_.opInfo.get_B()) && prefixN.size() < BATCH_MAX_SIZE) {
-        for (int64_t i = 0; i < BATCH_MAX_SIZE; i++) {
-            td_.opInfo.get_prefixN()[i] = prefixN[i];
-        }
-    } else {
+    if (tmpData_.prefixN.size() != static_cast<uint64_t>(td_.opInfo.get_B())) {
         OPS_LOG_W(context_, "FAG S1s2Bn2 sparseMode is prefix, but prefixN value is invalid!");
         return false;
     }

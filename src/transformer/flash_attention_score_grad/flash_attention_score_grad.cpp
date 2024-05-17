@@ -61,7 +61,7 @@ constexpr static const uint32_t TND = 3;
         REGIST_MATMUL_OBJ(&pipeBase, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm3, bmm2tiling, op.mm4,             \
                           bmm3tiling);                                                                                 \
         op.Init(key, value, dy, query, pse_shift, drop_mask, atten_mask, attention_in, softmax_max, softmax_sum,       \
-                actual_seq_qlen, actual_seq_kvlen, dq, dk, dv, dpse, user, tilingData, &pipeBase);                     \
+                prefix, actual_seq_qlen, actual_seq_kvlen, dq, dk, dv, dpse, user, tilingData, &pipeBase);             \
         op.Process();                                                                                                  \
         op.SyncALLCores();                                                                                             \
         pipeBase.Destroy();                                                                                            \
@@ -94,8 +94,8 @@ constexpr static const uint32_t TND = 3;
         REGIST_MATMUL_OBJ(&pipeOp, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm4, bmm4tiling, op.mm3_1,             \
                           bmm31tiling);                                                                                \
         op.Init(query, key, value, dy, pse_shift, drop_mask, padding_mask, atten_mask, softmax_max, softmax_sum,       \
-                softmax_in, actual_seq_qlen, actual_seq_kvlen, attention_in, dq, dk, dv, dpse, user, tilingData,       \
-                &pipeOp);                                                                                              \
+                prefix, softmax_in, actual_seq_qlen, actual_seq_kvlen, attention_in, dq, dk, dv, dpse, user,           \
+                tilingData, &pipeOp);                                                                                  \
         op.Process();                                                                                                  \
         pipeOp.Destroy();                                                                                              \
         TPipe pipeCast;                                                                                                \
@@ -119,8 +119,8 @@ constexpr static const uint32_t TND = 3;
         REGIST_MATMUL_OBJ(&pipeIn, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm4, bmm4tiling, op.mm3_1,             \
                           bmm31tiling);                                                                                \
         op.Init(query, key, value, dy, pse_shift, drop_mask, padding_mask, atten_mask, softmax_max, softmax_sum,       \
-                softmax_in, actual_seq_qlen, actual_seq_kvlen, attention_in, dq, dk, dv, dpse, user, tilingData,       \
-                &pipeIn);                                                                                              \
+                prefix, softmax_in, actual_seq_qlen, actual_seq_kvlen, attention_in, dq, dk, dv, dpse, user,           \
+                tilingData, &pipeIn);                                                                                  \
         op.Process();                                                                                                  \
         pipeIn.Destroy();                                                                                              \
         TPipe pipeCast;                                                                                                \

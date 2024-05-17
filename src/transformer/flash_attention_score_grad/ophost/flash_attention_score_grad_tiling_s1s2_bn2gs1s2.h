@@ -102,7 +102,7 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
     int64_t blockStarts[CORE_LIST_NUM];
     int64_t blockEnds[CORE_LIST_NUM];
     uint32_t sparseMode;
-    int64_t prefixN[BATCH_MAX_SIZE] = {0};
+    std::vector<int64_t> prefixN;
 
     int64_t actualSeqQlen[UNPAD_S1S2_BATCH_MAX_SIZE];
     int64_t actualSeqKvlen[UNPAD_S1S2_BATCH_MAX_SIZE];

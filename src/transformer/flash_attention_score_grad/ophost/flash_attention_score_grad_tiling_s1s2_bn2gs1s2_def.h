@@ -37,7 +37,6 @@ TILING_DATA_FIELD_DEF(int64_t, s1Token); // pre_tokens
 TILING_DATA_FIELD_DEF(int64_t, s2Token); // next_tokens
 TILING_DATA_FIELD_DEF(uint32_t, sparseMode);
 TILING_DATA_FIELD_DEF(uint32_t, isSparse);
-TILING_DATA_FIELD_DEF_ARR(int64_t, 64, prefixN);
 TILING_DATA_FIELD_DEF(int64_t, attenMaskS2Size);
 TILING_DATA_FIELD_DEF(uint32_t, coreNum);
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskCompressMode);

@@ -105,7 +105,7 @@ public:
     __aicore__ inline FlashAttentionScoreGradS1s2Bn2(){};
     __aicore__ inline void Init(GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR dy, GM_ADDR pse_shift,
                                 GM_ADDR drop_mask, GM_ADDR padding_mask, GM_ADDR atten_mask, GM_ADDR softmax_max,
-                                GM_ADDR softmax_sum, GM_ADDR softmax_in, GM_ADDR actual_seq_qlen,
+                                GM_ADDR softmax_sum, GM_ADDR prefixN, GM_ADDR softmax_in, GM_ADDR actual_seq_qlen,
                                 GM_ADDR actual_seq_kvlen, GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv,
                                 GM_ADDR dpse, GM_ADDR workspace,
                                 const FlashAttentionScoreGradTilingDataS1s2Bn2 *__restrict ordTilingData,
@@ -138,7 +138,7 @@ protected:
                                                  GM_ADDR atten_mask, GM_ADDR softmax_max, GM_ADDR softmax_sum,
                                                  GM_ADDR attention_in);
     __aicore__ inline void InitParams(const FlashAttentionScoreGradTilingDataS1s2Bn2 *__restrict ordTilingData,
-                                      GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen);
+                                      GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen, GM_ADDR prefixN);
     __aicore__ inline void InitUB(TPipe *pipe_in);
     __aicore__ inline void InitBmmWorkspace(GM_ADDR workspace);
     __aicore__ inline void InitCastWorkspace(GM_ADDR workspace);
@@ -228,6 +228,7 @@ protected:
     GlobalTensor<T1> softmaxInGm;
     GlobalTensor<T1> attentionInGm;
 
+    GM_ADDR prefixN_addr;
     GM_ADDR actual_seq_qlen_addr;
     GM_ADDR actual_seq_kvlen_addr;
 
@@ -365,7 +366,6 @@ protected:
     int64_t preTokens{0};
     int64_t nextTokens{0};
     uint32_t isSparse{0};
-    const int64_t *prefixN;
 
     uint32_t usedSingleNBegin{0};
     uint32_t usedSingleNEnd{0};
@@ -497,9 +497,10 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG, LAYOUT>::Init(
     GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR dy, GM_ADDR pse_shift, GM_ADDR drop_mask, GM_ADDR padding_mask,
-    GM_ADDR atten_mask, GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR softmax_in, GM_ADDR actual_seq_qlen,
-    GM_ADDR actual_seq_kvlen, GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv, GM_ADDR dpse, GM_ADDR workspace,
-    const FlashAttentionScoreGradTilingDataS1s2Bn2 *__restrict ordTilingData, TPipe *pipe_in)
+    GM_ADDR atten_mask, GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR prefixN, GM_ADDR softmax_in,
+    GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen, GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv,
+    GM_ADDR dpse, GM_ADDR workspace, const FlashAttentionScoreGradTilingDataS1s2Bn2 *__restrict ordTilingData,
+    TPipe *pipe_in)
 {
     InitOutputBuffer(dq, dk, dv, dpse);
 
@@ -507,7 +508,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 
     InitOptionInputBuffer(pse_shift, drop_mask, padding_mask, atten_mask, softmax_max, softmax_sum, attention_in);
 
-    InitParams(ordTilingData, actual_seq_qlen, actual_seq_kvlen);
+    InitParams(ordTilingData, actual_seq_qlen, actual_seq_kvlen, prefixN);
 
     if constexpr (DROPOUT_CFG != 0) {
         InitDropWorkspace(workspace);
@@ -598,7 +599,7 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG, LAYOUT>::InitParams(
     const FlashAttentionScoreGradTilingDataS1s2Bn2 *__restrict ordTilingData, GM_ADDR actual_seq_qlen,
-    GM_ADDR actual_seq_kvlen)
+    GM_ADDR actual_seq_kvlen, GM_ADDR prefixN)
 {
     // op_info
     blockIdx = GetBlockIdx();
@@ -635,7 +636,6 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     dkWorkspaceLen = tilingData->opInfo.dkWorkspaceLen;
     dvWorkspaceLen = tilingData->opInfo.dvWorkspaceLen;
     dropoutWorkspaceLen = tilingData->opInfo.dropoutWorkspaceLen;
-    prefixN = tilingData->opInfo.prefixN;
 
     if constexpr (PSE_CFG != 0) {
         pseInfo.s2Size = dimS2;
@@ -693,6 +693,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         isLeftRightBandCausal = true;
     }
 
+    prefixN_addr = prefixN;
     actual_seq_qlen_addr = actual_seq_qlen;
     actual_seq_kvlen_addr = actual_seq_kvlen;
     if constexpr (LAYOUT == TND) {
@@ -1421,7 +1422,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             s2EndLen = 0;
         }
         if (tilingData->opInfo.sparseMode == 5 || tilingData->opInfo.sparseMode == 6) {
-            int64_t prefix_n = prefixN[bIndex];
+            int64_t prefix_n = ((__gm__ int64_t *)prefixN_addr)[bIndex];
             int64_t alignPrefixN = (prefix_n + cube.baseN - 1) / cube.baseN * cube.baseN;
             s2EndLen = s2EndLen >= alignPrefixN ? s2EndLen : alignPrefixN;
         }
@@ -1555,7 +1556,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     prefixCompressCanSimplify = false;
     uint32_t s1VSize = isPingMode ? rp.vPingS1Inner : rp.vPongS1Inner;
     uint32_t s2VSize = isPingMode ? rp.vPingS2Inner : rp.vPongS2Inner;
-    int64_t N = prefixN[bIndex];
+    int64_t N = ((__gm__ int64_t *)prefixN_addr)[bIndex];
     int64_t S1 = (LAYOUT == TND) ? seqS1Current : (int64_t)dimS1;
     int64_t S2 = (LAYOUT == TND) ? seqS2Current : (int64_t)dimS2;
 

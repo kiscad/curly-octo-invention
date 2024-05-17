@@ -235,7 +235,6 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetSparseParams()
             return false;
         }
 
-        std::vector<int64_t> prefixN;
         const int64_t *value = prefixNTensor->GetData<int64_t>();
         if (value == nullptr) {
             OPS_LOG_W(context_, "FAG S1s2Bn2gs1s2 sparseMode is prefix, but prefixN data is null pointer!");
@@ -243,15 +242,14 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetSparseParams()
         }
         const size_t shapeSize = prefixNTensor->GetShapeSize();
         for (size_t i = 0; i < shapeSize; i++) {
-            prefixN.push_back(value[i]);
+            fBaseParams.prefixN.push_back(value[i]);
         }
 
-        if (prefixN.size() == static_cast<uint64_t>(fBaseParams.b) && prefixN.size() < BATCH_MAX_SIZE) {
-            std::copy(prefixN.begin(), prefixN.end(), fBaseParams.prefixN);
+        if (fBaseParams.prefixN.size() == static_cast<uint64_t>(fBaseParams.b)) {
             return true;
         } else {
             OPS_LOG_W(context_, "FAG S1s2Bn2gs1s2 sparseMode is prefix, but prefixN size[%zu] or value is invalid!",
-                      prefixN.size());
+                      fBaseParams.prefixN.size());
             return false;
         }
     }
@@ -1088,7 +1086,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SaveToTilingData()
 
     tilingData.s1s2BNGS1S2BaseParams.set_sparseMode(fBaseParams.sparseMode);
     tilingData.s1s2BNGS1S2BaseParams.set_isSparse(fBaseParams.isSparse);
-    tilingData.s1s2BNGS1S2BaseParams.set_prefixN(fBaseParams.prefixN);
     tilingData.s1s2BNGS1S2BaseParams.set_attenMaskS2Size(fBaseParams.attenMaskS2Size);
     tilingData.s1s2BNGS1S2BaseParams.set_attenMaskCompressMode(fBaseParams.attenMaskCompressMode);
 
