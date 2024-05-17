@@ -14,11 +14,11 @@ CURRENT_DIR=$(dirname $(readlink -f ${BASH_SOURCE[0]}))
 BUILD_DIR=${CURRENT_DIR}/build
 OUTPUT_DIR=${CURRENT_DIR}/output
 USER_ID=$(id -u)
-BUILD="all"
 PARENT_JOB="false"
 CHECK_COMPATIABLE="true"
 ASAN="false"
 COV="false"
+VERBOSE="false"
 
 if [ "${USER_ID}" != "0" ]; then
     DEFAULT_TOOLKIT_INSTALL_DIR="${HOME}/Ascend/ascend-toolkit/latest"
@@ -70,7 +70,10 @@ function cmake_config()
 function build()
 {
     local target="$1"
-    cmake --build . --target ${target} ${JOB_NUM} --verbose
+    if [ "${VERBOSE}" == "true" ];then
+        local option="--verbose"
+    fi
+    cmake --build . --target ${target} ${JOB_NUM} ${option}
 }
 
 function gen_bisheng(){
@@ -182,6 +185,10 @@ while [[ $# -gt 0 ]]; do
     --ascend_cmake_dir)
         ascend_cmake_dir="$2"
         shift 2
+        ;;
+    --verbose)
+        VERBOSE="true"
+        shift
         ;;
     --asan)
         ASAN="true"
@@ -298,6 +305,9 @@ elif [ "${BUILD}" == "host" ];then
 elif [ "${BUILD}" == "kernel" ];then
     cmake_config -DENABLE_OPS_HOST=OFF
     build_kernel
+elif [ -n "${BUILD}" ];then
+    cmake_config
+    build ${BUILD}
 else
     cmake_config
     build_package

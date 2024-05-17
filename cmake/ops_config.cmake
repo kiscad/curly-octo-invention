@@ -19,6 +19,7 @@ endif ()
 message(STATUS "ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH}")
 
 set(ASCEND_COMPUTE_UNIT           "ascend910b"                    CACHE   STRING   "soc that need to be compiled")
+list(TRANSFORM ASCEND_COMPUTE_UNIT TOLOWER)
 set(ASCEND_OP_NAME                "ALL"                           CACHE   STRING   "Operators that need to be compiled")
 set(VENDOR_NAME                   "customize"                     CACHE   STRING   "vendor name")
 set(HI_PYTHON                     "python3"                       CACHE   STRING   "python executor")
