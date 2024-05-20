@@ -7,7 +7,7 @@
 
 融合算子是指将多个独立的“小算子”融合成一个“大算子”，多个小算子的功能和大算子的功能等价，融合算子在性能或者内存等方面优于独立的小算子。可以根据具体算法的实现自由融合向量（Vector）、矩阵（Cube）算子以达到性能或者内存收益。
 
-例如对于大语言模型（Large Language Model, LLM）核心计算为Saled dot product attention。其核心实现如下图。图中Matmul算子（Cube）、Scale算子（Vector）、Mask算子（Vector）、SoftMax算子（Vector）融合为一个融合算子。
+例如对于大语言模型（Large Language Model, LLM）中最核心的一个融合算子Flash Attention，其核心实现如下图，图中Matmul算子（Cube）、Scale算子（Vector）、Mask算子（Vector）、SoftMax算子（Vector）、flash update算子（Vector）融合为Flash Attention融合算子。
 
 ![原理图](./doc/fig/readme图.svg)
 
@@ -51,12 +51,12 @@
 ## 融合算子列表
 
 
-| 算子名                       | 概述                                                                                        | 实现接口                                                                                                                                                            |
-|---------------------------|-------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。                                              | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/FlashAttentionVarLenScore.md)                                 |
-| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype参数**。 | <li>[FlashAttentionScoreV2](./doc/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./doc/FlashAttentionVarLenScoreV2.md)                        |
-| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                                                             | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md)          |
-| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype参数**。                    | <li>[FlashAttentionScoreGradV2](./doc/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./doc/FlashAttentionUnpaddingScoreGradV2.md) |
+| 算子名                    | 概述                                                         | 实现接口                                                     |
+| ------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/FlashAttentionVarLenScore.md) |
+| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreV2](./doc/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./doc/FlashAttentionVarLenScoreV2.md) |
+| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                      | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md) |
+| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreGradV2](./doc/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./doc/FlashAttentionUnpaddingScoreGradV2.md) |
 
 更多融合算子请参见[昇腾社区](https://www.hiascend.com/document/redirect/CannCommunityFusionOp)。
 
@@ -76,10 +76,20 @@ cann-ops-adv支持由源码编译，进行源码编译前，首先确保系统�
 
   - cmake >= 3.16.0
 
+  - protobuf <=3.20.x
+
+    算子编译时，protobuf版本需低于3.20.x，您可以执行**pip3 list**命令查询当前环境中的protobuf版本，如果版本高于3.20.x，则执行如下命令重新安装，以重新安装3.20.0版本为例：
+
+    ```bash
+    pip3 install protobuf==3.20.0
+    ```
+  
+    如果使用非root用户安装，需要在安装命令后加上**--user**，例如**pip3 install protobuf==3.20.0 --user**。
+  
   - gtest（可选，仅在执行UT时需要安装该依赖）
-
+  
     如下以[gtest源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
-
+  
     ```bash
     mkdir temp && cd temp                 # 在gtest源码根目录下创建临时目录并进入
     cmake .. -DCMAKE_CXX_FLAGS="-fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
@@ -88,9 +98,11 @@ cann-ops-adv支持由源码编译，进行源码编译前，首先确保系统�
     # sudo make install                  # 非root用户安装gtest
     ```
 
-其中，CANN开发套件包和算子二进制包请从[Link](https://www.hiascend.com/developer/download/community/result?module=cann)获取；支持的操作系统、安装依赖及安装步骤请参见对应的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)的“CANN软件包支持的操作系统”与“安装开发环境”章节。
+其中，CANN开发套件包和算子二进制包请从[Link](https://www.hiascend.com/developer/download/community/result?module=cann)获取；支持的操作系统、安装依赖及安装步骤请参见对应的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)的“CANN软件包支持的操作系统”与“安装开发环境”章节。**注意：请选择配套版本的软件包与文档**。
 
 **CANN开发套件包安装命令示例：**
+
+执行安装命令时，请确保安装用户对软件包具有可执行权限。
 
 - 使用默认路径安装
 
@@ -163,7 +175,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，首先确保系统�
   Self-extractable archive "CANN-custom_ops-<cann_version>-linux.<arch>.run" successfully created.
   ```
 
-编译成功后在 `ops/output` 目录生成自定义算子包：CANN-custom_ops-\<cann_version>-linux.\<arch>.run。
+编译成功后在 `cann-ops-adv/output` 目录生成自定义算子包：CANN-custom_ops-\<cann_version>-linux.\<arch>.run。
 
 **说明：**
 

@@ -22,9 +22,11 @@ Atlas A2 训练系列产品
     $$
     S=Mask(\frac{QK^T+pse}{\sqrt{d}}),atten\_mask
     $$
+    
     $$
     P=Dropout(Softmax(S),keep\_prob)
     $$
+    
     $$
     Y=PV
     $$
@@ -34,12 +36,15 @@ Atlas A2 训练系列产品
     $$
     dV=P^TdY
     $$
+    
     $$
     dQ=\frac{((dS)*K)}{\sqrt{d}}
     $$
+    
     $$
     dK=\frac{((dS)^T*Q)}{\sqrt{d}}
     $$
+    
     $$
     d(pse)=dS*\sqrt{d}
     $$
