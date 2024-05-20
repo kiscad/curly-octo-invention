@@ -164,7 +164,7 @@ int main(int argc, char **argv)
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
 
     // 2. 构造输入与输出，需要根据API的接口自定义构造
-    // 如果需要修改shape值，需要同步修改../scripts/fa_generate_data.py中test_flash_attention_varLen_score分支下生成
+    // 如果需要修改shape值，需要同步修改../scripts/fa_generate_data.py中 test_flash_attention_score 分支下生成
     // query、key、value对应的shape值，并重新gen data，再执行
     int64_t batch = 1;
     int64_t sq = 2048;
