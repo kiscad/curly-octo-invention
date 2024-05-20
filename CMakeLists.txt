@@ -12,8 +12,10 @@ cmake_minimum_required(VERSION 3.16)
 project(ops)
 
 option(BUILD_OPEN_PROJECT         "Build open ascend ops project."  ON)
-option(ENABLE_OPS_HOST            "Build ops host."                 ON)
-option(ENABLE_OPS_KERNEL          "Build ops kernel."               ON)
+option(ENABLE_CCACHE              "Enable ccache capability"        ON)
+set(ASCEND_COMPUTE_UNIT           "ascend910b"                    CACHE   STRING   "soc that need to be compiled")
+set(ASCEND_OP_NAME                "ALL"                           CACHE   STRING   "operators that need to be compiled")
+set(VENDOR_NAME                   "customize"                     CACHE   STRING   "vendor name")
 
 include(cmake/ops_config.cmake)
 include(cmake/ops_func.cmake)
@@ -21,12 +23,6 @@ if (BUILD_OPEN_PROJECT)
     include(cmake/ops_intf.cmake)
     include(cmake/prepare.cmake)
 endif ()
-
-file(MAKE_DIRECTORY ${ASCEND_AUTOGEN_DIR})
-file(REMOVE ${ASCEND_CUSTOM_OPTIONS})
-file(TOUCH ${ASCEND_CUSTOM_OPTIONS})
-file(REMOVE ${ASCEND_CUSTOM_TILING_KEYS})
-file(TOUCH ${ASCEND_CUSTOM_TILING_KEYS})
 
 if (BUILD_OPEN_PROJECT)
     set(_op_host_aclnn_link
@@ -37,31 +33,25 @@ if (BUILD_OPEN_PROJECT)
     )
 
     add_library(op_host_aclnn SHARED EXCLUDE_FROM_ALL)
-
     target_link_libraries(op_host_aclnn PRIVATE
             ${_op_host_aclnn_link}
     )
-
     target_compile_options(op_host_aclnn PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
     )
 
     add_library(op_host_aclnnInner SHARED EXCLUDE_FROM_ALL)
-
     target_link_libraries(op_host_aclnnInner PRIVATE
             ${_op_host_aclnn_link}
     )
-
     target_compile_options(op_host_aclnnInner PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
     )
 
     add_library(op_host_aclnnExc SHARED EXCLUDE_FROM_ALL)
-
     target_link_libraries(op_host_aclnnExc PRIVATE
             ${_op_host_aclnn_link}
     )
-
     target_compile_options(op_host_aclnnExc PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
     )
@@ -104,17 +94,14 @@ if (BUILD_OPEN_PROJECT)
 
     # op proto
     add_library(opsproto SHARED)
-
     target_compile_options(opsproto PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=c++11>
             -fvisibility=hidden
     )
-
     target_compile_definitions(opsproto PRIVATE
             LOG_CPP
             PROCESS_LOG
     )
-
     target_link_libraries(opsproto PRIVATE
             $<BUILD_INTERFACE:intf_pub>
             $<BUILD_INTERFACE:ops_utils_proto_headers>
@@ -132,28 +119,23 @@ if (BUILD_OPEN_PROJECT)
             -Wl,--as-needed
             c_sec
     )
-
     set_target_properties(opsproto PROPERTIES OUTPUT_NAME
             cust_opsproto_rt2.0
     )
-
     install(TARGETS opsproto
             LIBRARY DESTINATION packages/vendors/${VENDOR_NAME}/op_proto/lib/linux/${CMAKE_SYSTEM_PROCESSOR}
     )
 
     # op tiling
     add_library(optiling SHARED)
-
     target_compile_options(optiling PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=c++11>
             -fvisibility=hidden
     )
-
     target_compile_definitions(optiling PRIVATE
             LOG_CPP
             PROCESS_LOG
     )
-
     target_link_libraries(optiling PRIVATE
             $<BUILD_INTERFACE:intf_pub>
             $<BUILD_INTERFACE:ops_utils_tiling_headers>
@@ -175,17 +157,14 @@ if (BUILD_OPEN_PROJECT)
             mmpa
             c_sec
     )
-
     set_target_properties(optiling PROPERTIES OUTPUT_NAME
             cust_opmaster_rt2.0
     )
-
     add_custom_command(TARGET optiling
             POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory ${TILING_CUSTOM_DIR}
             COMMAND ln -sf $<TARGET_FILE:optiling> ${TILING_CUSTOM_FILE}
     )
-
     install(TARGETS optiling
             LIBRARY DESTINATION packages/vendors/${VENDOR_NAME}/op_impl/ai_core/tbe/op_tiling/lib/linux/${CMAKE_SYSTEM_PROCESSOR}
     )
@@ -322,30 +301,24 @@ if (BUILD_OPEN_PROJECT)
     set_source_files_properties(${generate_aclnn_srcs} ${generate_aclnn_inner_srcs}
             PROPERTIES GENERATED TRUE
     )
-
     add_library(ops_aclnn STATIC
             ${generate_aclnn_srcs}
             ${generate_aclnn_inner_srcs}
     )
-
     target_compile_options(ops_aclnn PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
     )
-
     target_link_libraries(ops_aclnn PRIVATE
             $<BUILD_INTERFACE:intf_pub>
     )
-
     add_dependencies(ops_aclnn opbuild_gen_default opbuild_gen_inner)
 
     set_source_files_properties(${generate_proto_srcs}
             PROPERTIES GENERATED TRUE
     )
-
     target_sources(opsproto PRIVATE
             ${generate_proto_srcs}
     )
-
     add_dependencies(opsproto ops_proto_headers)
 
     install(FILES ${generate_proto_headers}
@@ -380,17 +353,14 @@ else()
                 TARGET_DIRECTORY opsproto opsproto_rt2.0
                 PROPERTIES GENERATED TRUE
         )
-
         target_sources(opsproto PRIVATE
                 ${generate_proto_srcs}
         )
-
         add_dependencies(opsproto ops_proto_headers)
 
         target_sources(opsproto_rt2.0 PRIVATE
                 ${generate_proto_srcs}
         )
-
         add_dependencies(opsproto_rt2.0 ops_proto_headers)
 
         install(FILES ${generate_proto_headers}

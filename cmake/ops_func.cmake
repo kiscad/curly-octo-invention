@@ -268,7 +268,7 @@ function(add_bin_compile_target)
                             TARGET_NAME
                             ${_depend_op_target}
                             SRC
-                            ${OPS_DIR}/src/${depend_info}
+                            ${CMAKE_SOURCE_DIR}/src/${depend_info}
                             DST
                             ${SRC_OUT_DIR}/${_depend_op_name}
                             COMPUTE_UNIT
