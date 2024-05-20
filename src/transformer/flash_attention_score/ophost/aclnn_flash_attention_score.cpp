@@ -525,6 +525,9 @@ aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
         nullptr, nullptr, nullptr, nullptr, scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum,
         shapeInfo.l0InputLayoutStr.c_str(), innerPreciseOptional, sparseModeOptional, PSE_TYPE_V1, l0Executor);
 
+    CHECK_RET(l0FlashAttentionScoreOuts[0] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(l0FlashAttentionScoreOuts[1] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(l0FlashAttentionScoreOuts[3] != nullptr, ACLNN_ERR_INNER_NULLPTR);
     auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
     auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];
     // l0SoftmaxOutOut not used now
