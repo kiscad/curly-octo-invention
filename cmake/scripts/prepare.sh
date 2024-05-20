@@ -61,6 +61,10 @@ while [[ $# -gt 0 ]]; do
         ASCEND_COMPUTE_UNIT="$2"
         shift 2
         ;;
+    --op_debug_config)
+        OP_DEBUG_CONFIG="$2"
+        shift 2
+        ;;
     *)
         break
         ;;
@@ -102,7 +106,8 @@ function build() {
         -DASCEND_CMAKE_DIR=${ASCEND_CMAKE_DIR} \
         -DCHECK_COMPATIABLE=${CHECK_COMPATIABLE} \
         -DTILING_KEY="${CONVERT_TILING_KEY}" \
-        -DASCEND_COMPUTE_UNIT=${CONVERT_ASCEND_COMPUTE_UNIT}
+        -DASCEND_COMPUTE_UNIT=${CONVERT_ASCEND_COMPUTE_UNIT} \
+        -DOP_DEBUG_CONFIG=${OP_DEBUG_CONFIG}
 
     make ${JOB_NUM} prepare_build
 }

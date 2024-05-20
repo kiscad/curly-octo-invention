@@ -80,6 +80,10 @@ endfunction()
 function(add_compile_cmd_target)
     cmake_parse_arguments(CMD "" "COMPUTE_UNIT" "" ${ARGN})
 
+    if(OP_DEBUG_CONFIG)
+        set(OP_DEBUG_CONFIG_OPTION --op-debug-config ${OP_DEBUG_CONFIG})
+    endif()
+
     set(_OUT_DIR           ${ASCEND_BINARY_OUT_DIR}/${CMD_COMPUTE_UNIT})
     set(GEN_OUT_DIR        ${_OUT_DIR}/gen)
     set(COMPILE_CMD_TARGET generate_compile_cmd_${CMD_COMPUTE_UNIT})
@@ -90,16 +94,19 @@ function(add_compile_cmd_target)
             ${GEN_OUT_DIR}
             ${CMD_COMPUTE_UNIT}
             --tiling-keys ${ASCEND_CUSTOM_TILING_KEYS}
+            ${OP_DEBUG_CONFIG_OPTION}
             COMMAND ${HI_PYTHON} ${ASCENDC_CMAKE_UTIL_DIR}/ascendc_bin_param_build.py
             ${base_aclnn_binary_dir}/inner/aic-${CMD_COMPUTE_UNIT}-ops-info.ini
             ${GEN_OUT_DIR}
             ${CMD_COMPUTE_UNIT}
             --tiling-keys ${ASCEND_CUSTOM_TILING_KEYS}
+            ${OP_DEBUG_CONFIG_OPTION}
             COMMAND ${HI_PYTHON} ${ASCENDC_CMAKE_UTIL_DIR}/ascendc_bin_param_build.py
             ${base_aclnn_binary_dir}/exc/aic-${CMD_COMPUTE_UNIT}-ops-info.ini
             ${GEN_OUT_DIR}
             ${CMD_COMPUTE_UNIT}
             --tiling-keys ${ASCEND_CUSTOM_TILING_KEYS}
+            ${OP_DEBUG_CONFIG_OPTION}
     )
 
     add_dependencies(${COMPILE_CMD_TARGET} opbuild_gen_default opbuild_gen_inner opbuild_gen_exc)

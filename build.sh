@@ -202,6 +202,10 @@ while [[ $# -gt 0 ]]; do
         TILING_KEY="$2"
         shift 2
         ;;
+    --op_debug_config)
+        OP_DEBUG_CONFIG="$2"
+        shift 2
+        ;;
     *)
         break
         ;;
@@ -246,6 +250,10 @@ fi
 
 if [ -n "${TILING_KEY}" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DTILING_KEY=${TILING_KEY}"
+fi
+
+if [ -n "${OP_DEBUG_CONFIG}" ];then
+    CUSTOM_OPTION="${CUSTOM_OPTION} -DOP_DEBUG_CONFIG=${OP_DEBUG_CONFIG}"
 fi
 
 if [ -n "${ascend_package_path}" ];then

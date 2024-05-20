@@ -23,6 +23,7 @@ list(TRANSFORM ASCEND_COMPUTE_UNIT TOLOWER)
 set(ASCEND_OP_NAME                "ALL"                           CACHE   STRING   "Operators that need to be compiled")
 set(VENDOR_NAME                   "customize"                     CACHE   STRING   "vendor name")
 set(HI_PYTHON                     "python3"                       CACHE   STRING   "python executor")
+set(OP_DEBUG_CONFIG               "false"                         CACHE   STRING   "op debug config")
 
 if (NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE          "Debug"                         CACHE STRING "Build type Release/Debug (default Debug)" FORCE)
