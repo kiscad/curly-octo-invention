@@ -51,12 +51,12 @@
 ## 融合算子列表
 
 
-| 算子名                    | 概述                                                         | 实现接口                                                     |
-| ------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/FlashAttentionVarLenScore.md) |
-| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreV2](./doc/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./doc/FlashAttentionVarLenScoreV2.md) |
-| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                      | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md) |
-| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreGradV2](./doc/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./doc/FlashAttentionUnpaddingScoreGradV2.md) |
+| 算子名                       | 概述                                                                                                                 | 实现接口                                                                                                                                                            |
+|---------------------------|--------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。                                                                       | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/FlashAttentionVarLenScore.md)                                 |
+| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreV2](./doc/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./doc/FlashAttentionVarLenScoreV2.md)                        |
+| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                                                                                      | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md)          |
+| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数**。                    | <li>[FlashAttentionScoreGradV2](./doc/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./doc/FlashAttentionUnpaddingScoreGradV2.md) |
 
 更多融合算子请参见[昇腾社区](https://www.hiascend.com/document/redirect/CannCommunityFusionOp)。
 
@@ -169,6 +169,10 @@ cann-ops-adv支持由源码编译，进行源码编译前，首先确保系统�
   make package -j 16          # 编译并生成自定义算子run包（生成在ops/output目录）
   ```
 
+**说明：**
+
+编译时间较长，请耐心等待：在无缓存场景，使用72核编译器，**-j 144**并发执行，编译大约耗时13分钟。您可以通过**grep 'processor' /proc/cpuinfo | wc -l**命令查询当前服务器cpu核数，并发数=cpu核数*2。
+
 若提示如下信息，则说明编译成功。
 
   ```
@@ -176,10 +180,6 @@ cann-ops-adv支持由源码编译，进行源码编译前，首先确保系统�
   ```
 
 编译成功后在 `cann-ops-adv/output` 目录生成自定义算子包：CANN-custom_ops-\<cann_version>-linux.\<arch>.run。
-
-**说明：**
-
-编译时间较长，请耐心等待：在无缓存场景，使用72核编译器，**-j 144**并发执行，编译大约耗时13分钟。您可以通过**grep 'processor' /proc/cpuinfo | wc -l**命令查询当前服务器cpu核数，并发数=cpu核数*2。
 
 ### 自定义算子包安装
 

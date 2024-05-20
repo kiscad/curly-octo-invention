@@ -39,9 +39,6 @@ const size_t FAS_ACTUAL_SEQ_LENGTH_INPUT_INDEX = 8UL;
 const size_t FAS_ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX = 9UL;
 const size_t FAS_Q_START_IDX_INPUT_INDEX = 10UL;
 const size_t FAS_KV_START_IDX_INPUT_INDEX = 11UL;
-
-
-
 const size_t FAG_PREFIX_INPUT_INDEX = 12UL;
 const size_t FAG_ACTUAL_SEQ_LENGTH_INPUT_INDEX = 13UL;
 const size_t FAG_ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX = 14UL;
@@ -58,10 +55,8 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreTilingFuncStub(gert::TilingC
             const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_ACTUAL_SEQ_LENGTH_INPUT_INDEX));
         p.actSeqKVLenTensor =
             const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX));
-        p.qStartIdxTensor =
-            const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_Q_START_IDX_INPUT_INDEX));
-        p.kvStartIdxTensor =
-            const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_KV_START_IDX_INPUT_INDEX));
+        p.qStartIdxTensor = const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_Q_START_IDX_INPUT_INDEX));
+        p.kvStartIdxTensor = const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAS_KV_START_IDX_INPUT_INDEX));
 
         if (faCase->DoOpTiling(p)) {
             return p.ret;
@@ -96,15 +91,16 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreGradTilingFuncStub(gert::Til
 typedef void (*FasKernelFunc)(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
                               __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask,
                               __gm__ uint8_t *prefix, __gm__ uint8_t *actualSeqLengths,
-                              __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *softmaxMax,
-                              __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut,
-                              __gm__ uint8_t *workspace, __gm__ uint8_t *tiling);
+                              __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *qStartIdx, __gm__ uint8_t *kvStartIdx,
+                              __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut,
+                              __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace, __gm__ uint8_t *tiling);
 
 typedef void (*FagKernelFunc)(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dy,
                               __gm__ uint8_t *pse_shift, __gm__ uint8_t *drop_mask, __gm__ uint8_t *padding_mask,
                               __gm__ uint8_t *atten_mask, __gm__ uint8_t *softmax_max, __gm__ uint8_t *softmax_sum,
                               __gm__ uint8_t *softmax_in, __gm__ uint8_t *attention_in, __gm__ uint8_t *prefix,
-                              __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, __gm__ uint8_t *dq,
+                              __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
+                              __gm__ uint8_t *q_start_idx, __gm__ uint8_t *kv_start_idx, __gm__ uint8_t *dq,
                               __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse, __gm__ uint8_t *workspace,
                               __gm__ uint8_t *tiling_data);
 
@@ -128,6 +124,8 @@ bool RunFlashAttention(void *func, uint64_t tilingKey, int64_t blockDim, std::ve
                 inputs[7]->GetDevData(),  // prefix
                 inputs[8]->GetDevData(),  // actSeqQLens
                 inputs[9]->GetDevData(),  // actSeqKVLens
+                inputs[10]->GetDevData(), // qStartIdx
+                inputs[11]->GetDevData(), // kvStartIdx
                 outputs[0]->GetDevData(), // softmaxMax
                 outputs[1]->GetDevData(), // softmaxSum
                 outputs[2]->GetDevData(), // softmaxRes
@@ -158,6 +156,8 @@ bool RunFlashAttentionGrad(void *func, uint64_t tilingKey, int64_t blockDim, std
                 inputs[12]->GetDevData(), // prefix
                 inputs[13]->GetDevData(), // actualSeqQLen
                 inputs[14]->GetDevData(), // actualSeqKvLen
+                inputs[15]->GetDevData(), // qStartIdx
+                inputs[16]->GetDevData(), // kvStartIdx
                 outputs[0]->GetDevData(), // dq
                 outputs[1]->GetDevData(), // dk
                 outputs[2]->GetDevData(), // dv
@@ -214,10 +214,9 @@ bool FaCase::InitOpInfo()
 
     bool rst = forwardCtx.SetOpName(forward.name.c_str());
     rst = rst && forwardCtx.SetDeterministic(forward.ctr.deterministic);
-    rst = rst &&
-          forwardCtx.SetInputs({&param.query, &param.key, &param.value, &param.pse, &param.dropMask, &param.paddingMask,
-                                &param.attenMask, &param.prefix, &param.actualSeqQLen, &param.actualSeqKvLen,
-                                &param.qStartIdx, &param.kvStartIdx});
+    rst = rst && forwardCtx.SetInputs({&param.query, &param.key, &param.value, &param.pse, &param.dropMask,
+                                       &param.paddingMask, &param.attenMask, &param.prefix, &param.actualSeqQLen,
+                                       &param.actualSeqKvLen, &param.qStartIdx, &param.kvStartIdx});
     rst = rst && forwardCtx.SetOutputs({&param.softmaxMax, &param.softmaxSum, &param.softmaxRes, &param.attenRes});
     rst = rst && forwardCtx.SetAttrs({{"scale_value", param.scale},
                                       {"keep_prob", param.keepProb},
@@ -237,7 +236,7 @@ bool FaCase::InitOpInfo()
     rst = rst && reverseCtx.SetInputs({&param.query, &param.key, &param.value, &param.dy, &param.pse, &param.dropMask,
                                        &param.paddingMask, &param.attenMask, &param.softmaxMax, &param.softmaxSum,
                                        &param.softmaxRes, &param.attenRes, &param.prefix, &param.actualSeqQLen,
-                                       &param.actualSeqKvLen});
+                                       &param.actualSeqKvLen, &param.qStartIdx, &param.kvStartIdx});
     rst = rst && reverseCtx.SetOutputs({&param.dq, &param.dk, &param.dv, &param.dPse});
     rst = rst && reverseCtx.SetAttrs({{"scale_value", param.scale},
                                       {"keep_prob", param.keepProb},
