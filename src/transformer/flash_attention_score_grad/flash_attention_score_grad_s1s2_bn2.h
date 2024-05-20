@@ -855,7 +855,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     int64_t pseInnerAlibiSize = tilingData->opInfo.pseAlibiBaseS1 *
                                 this->tilingData->opInfo.pseAlibiBaseS2 * sizeof(T1);
     int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;
- 
+
     uint64_t pseAlibiAddr = dvAddr + dvWorkspaceLen / sizeof(float);
     this->pseAlibiGm.SetGlobalBuffer((__gm__ half*)workspace + pseAlibiAddr * 2 +
                                     blockIdx * pseAlibiOffset / sizeof(half));
@@ -1990,7 +1990,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             if (!isFirst) {
                 wait_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
             }
- 
+
             pseInfo.vec1S1RealSize = emitInsn.s1Inner;
             pseInfo.s1oIdx = emitInsn.s1Index;
             pseInfo.s2StartIdx = emitInsn.s2Index;
@@ -1998,12 +1998,12 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             pseInfo.s2RealSize = emitInsn.s2Inner;
             pseInfo.s2AlignedSize = emitInsn.s2InnerAlign;
             pseInfo.vec1S1BaseSize = emitInsn.s1Inner;
- 
+
             auto noCastedPseTensor = vecQue.GetWithOffset<T2>(0 / sizeof(T1), 0);
             if (pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
                 pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
                 PseSlopeCopyIn<T2, true>(noCastedPseTensor, pseTensorHalf, pseSlope, this->pseAlibiGm, this->pseInfo);
- 
+
             } else {
                 pseTensor.SetSize(pseShapeType == 1 ? emitInsn.s2InnerAlign : emitInsn.s1Inner * emitInsn.s2InnerAlign);
                 if constexpr (LAYOUT == TND) {
@@ -2635,6 +2635,7 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG, LAYOUT>::Process()
 {
+    SyncAll();
     // clean
     if (blockIdx < usedCoreNum) {
         // beginBNByCore: 当前核处理BN份数据的起始索引
