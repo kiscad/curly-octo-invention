@@ -1,5 +1,6 @@
 # cann-ops-adv（融合算子）
 
+
 ## 概述
 
 该源码仓详细介绍了什么是融合算子，使用融合算子的优势，并提供了融合算子的详细使用说明等。
@@ -22,45 +23,40 @@
 
 融合算子代码目录结构如下：
 
-```
-├── doc                                            # 算子使用说明和资料
-├── examples                                       # 所有算子的使用示例代码
-|   ├── transformer                                # 大模型算子
-|       ├── flash_attention_score                  # 训练FA算子示例代码
-|       ├── flash_attention_score_grad             # 训练FAG算子示例代码
-|
-├── src                                            # 所有算子的源代码
-|   ├── transformer                                # 大模型算子
-|   |   ├── flash_attention_score                  # 训练FA算子源代码
-|   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
-|   |   |   ├── flash_attention_score*.*           # FA算子kernel源文件
-|   |   ├── flash_attention_score_grad             # 训练FAG算子源代码
-|   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
-|   |       ├── flash_attention_score_grad*.*      # FAG算子kernel源文件
-|   |
-|   ├── utils                                      # 所有算子用到的公共接口
-|       ├── inc                                    # 公共头文件
-|       |   ├── error                              # 错误码上报头文件
-|       |   ├── log                                # 日志头文件
-|       |   ├── tiling                             # 公共tiling头文件
-|       |
-|       ├── src                                    # 公共函数实现
-|           ├── error                              # 错误码上报源代码
-|           ├── log                                # 日志源代码
-|           ├── tiling                             # 公共tiling源代码
-├── tests
-|   ├── ut                                         # 算子UT用例       
-```
+  ```
+  ├── doc                                            # 算子使用说明和资料
+  ├── examples                                       # 所有算子的使用示例代码
+  |   ├── transformer                                # 大模型算子
+  |       ├── flash_attention_score                  # 训练FA算子示例代码
+  |       ├── flash_attention_score_grad             # 训练FAG算子示例代码
+  |
+  ├── src                                            # 所有算子的源代码
+  |   ├── transformer                                # 大模型算子
+  |   |   ├── flash_attention_score                  # 训练FA算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── flash_attention_score*.*           # FA算子kernel源文件
+  |   |   ├── flash_attention_score_grad             # 训练FAG算子源代码
+  |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |       ├── flash_attention_score_grad*.*      # FAG算子kernel源文件
+  |   |
+  |   ├── utils                                      # 所有算子用到的公共接口
+  |       ├── inc                                    # 公共头文件
+  |           ├── error                              # 错误码上报头文件
+  |           ├── log                                # 日志头文件
+  |           ├── tiling                             # 公共tiling头文件
+  ├── tests
+  |   ├── ut                                         # 算子UT用例       
+  ```
 
 ## 融合算子列表
 
 
-| 算子名  | 概述 | 实现接口 |
-| ------------ | ------------ | ------------ |
-| FlashAttentionScore |使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/FlashAttentionVarLenScore.md) |
-| FlashAttentionScoreV2 |训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype参数**。 | <li>[FlashAttentionScoreV2](./doc/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./doc/FlashAttentionVarLenScoreV2.md) |
-| FlashAttentionScoreGrad | 完成FlashAttentionScore算子的反向计算。 | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md)|
-| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype参数**。 | <li>[FlashAttentionScoreGradV2](./doc/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./doc/FlashAttentionUnpaddingScoreGradV2.md) |
+| 算子名                       | 概述                                                                                        | 实现接口                                                                                                                                                            |
+|---------------------------|-------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。                                              | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/FlashAttentionVarLenScore.md)                                 |
+| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype参数**。 | <li>[FlashAttentionScoreV2](./doc/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./doc/FlashAttentionVarLenScoreV2.md)                        |
+| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                                                             | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md)          |
+| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype参数**。                    | <li>[FlashAttentionScoreGradV2](./doc/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./doc/FlashAttentionUnpaddingScoreGradV2.md) |
 
 更多融合算子请参见[昇腾社区](https://www.hiascend.com/document/redirect/CannCommunityFusionOp)。
 
@@ -145,27 +141,27 @@ cann-ops-adv支持由源码编译，进行源码编译前，首先确保系统�
 
 执行如下命令，下载cann-ops-adv仓源码：
 
-```bash
-git clone git@gitee.com:ascend/cann-ops-adv.git
-```
+  ```bash
+  git clone https://gitee.com/ascend/cann-ops-adv.git
+  ```
 
 
 ## 编译执行
 
 ### 自定义算子包编译
 
-```bash
-cd cann-ops-adv
-mkdir build && cd build     # 在融合算子源码根目录下创建临时目录并进入
-cmake ..                  
-make package -j 16          # 编译并生成自定义算子run包（生成在ops/output目录）
-```
+  ```bash
+  cd cann-ops-adv
+  mkdir build && cd build     # 在融合算子源码根目录下创建临时目录并进入
+  cmake ..                  
+  make package -j 16          # 编译并生成自定义算子run包（生成在ops/output目录）
+  ```
 
 若提示如下信息，则说明编译成功。
 
-```
-Self-extractable archive "CANN-custom_ops-<cann_version>-linux.<arch>.run" successfully created.
-```
+  ```
+  Self-extractable archive "CANN-custom_ops-<cann_version>-linux.<arch>.run" successfully created.
+  ```
 
 编译成功后在 `ops/output` 目录生成自定义算子包：CANN-custom_ops-\<cann_version>-linux.\<arch>.run。
 
@@ -177,10 +173,10 @@ Self-extractable archive "CANN-custom_ops-<cann_version>-linux.<arch>.run" succe
 
 安装前，需确保所安装的自定义算子包与所安装CANN开发套件包CPU架构一致，并且要先设置CANN开发套件包环境变量，然后再进行安装，仅支持在配套版本安装自定义算子包，安装命令如下：
 
-```bash
-source /usr/local/Ascend/ascend-toolkit/set_env.sh # 设置CANN开发套件包环境变量，以root用户默认路径为例，如已设置，则请忽略该操作 
-./CANN-custom_ops-<cann_version>-linux.<arch>.run --quiet         # 安装自定义算子run包     
-```
+  ```bash
+  source /usr/local/Ascend/ascend-toolkit/set_env.sh # 设置CANN开发套件包环境变量，以root用户默认路径为例，如已设置，则请忽略该操作 
+  ./CANN-custom_ops-<cann_version>-linux.<arch>.run --quiet         # 安装自定义算子run包     
+  ```
 
 执行上述命令后，自定义算子run包会默认安装到CANN软件包目录，例如，`/usr/local/Ascend/ascend-toolkit/latest/opp/vendors/` 目录。
 
@@ -188,12 +184,12 @@ source /usr/local/Ascend/ascend-toolkit/set_env.sh # 设置CANN开发套件包�
 
 UT（单元测试用例），用来看护编译是否正常，依次执行如下命令：
 
-```bash
-cd cann-ops-adv
-mkdir build && cd build             # 在融合算子源码根目录下创建临时目录并进入
-cmake .. -DTESTS_UT_OPS_TEST=ALL    # 指定编译所有融合算子的单元测试用例
-make -j 16                          # 编译并执所有融合算子的单元测试用例
-```
+  ```bash
+  cd cann-ops-adv
+  mkdir build && cd build             # 在融合算子源码根目录下创建临时目录并进入
+  cmake .. -DTESTS_UT_OPS_TEST=ALL    # 指定编译所有融合算子的单元测试用例
+  make -j 16                          # 编译并执行所有融合算子的单元测试用例
+  ```
 
 执行UT用例依赖gtest单元测试框架，关于gtest更多功能请参见[gtest官网](https://google.github.io/googletest/advanced.html#running-a-subset-of-the-tests)。
 
@@ -201,23 +197,23 @@ make -j 16                          # 编译并执所有融合算子的单元测
 
 此操作需要在真实NPU环境上进行，并且依赖CANN开发套件包和算子二进制包，因此在编译前，需要参见[环境准备](#1)章节安装配套版本的CANN开发套件包和算子二进制包，并设置环境变量。
 
-```bash
-cd cann-ops-adv
-mkdir build && cd build                 # 在融合算子源码根目录下创建临时目录并进入
-cmake .. -DTESTS_EXAMPLE_OPS_TEST=ALL   # 指定编译所有examples用例示例
-make -j 16                              # 编译并执行所有examples用例
-```
+  ```bash
+  cd cann-ops-adv
+  mkdir build && cd build                 # 在融合算子源码根目录下创建临时目录并进入
+  cmake .. -DTESTS_EXAMPLE_OPS_TEST=ALL   # 指定编译所有examples用例示例
+  make -j 16                              # 编译并执行所有examples用例
+  ```
 
 上述cmake编译参数详细解释请参见[cmake编译参数说明](./doc/common/cmake编译参数说明.md)。
 
 **说明**：当前还提供了一键式编译脚本，命令如下：
 
-```bash
-cd cann-ops-adv
-bash build.sh         #编译所有算子
-bash build.sh -t      #编译并执行所有算子UT
-bash build.sh -e      #编译并执行所有算子examples用例
-```
+  ```bash
+  cd cann-ops-adv
+  bash build.sh         #编译所有算子
+  bash build.sh -t      #编译并执行所有算子UT
+  bash build.sh -e      #编译并执行所有算子examples用例
+  ```
 
 ## 开发指导
 
