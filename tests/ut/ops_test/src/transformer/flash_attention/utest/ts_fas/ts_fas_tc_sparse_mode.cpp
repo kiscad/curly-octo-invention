@@ -1029,3 +1029,145 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_028)
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_029)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 4;
+    cs.param.n2 = 16;
+    cs.param.g = 1;
+    cs.param.s1 = 512;
+    cs.param.s2 = 512;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 1024;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 0;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 3);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_030)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 4;
+    cs.param.n2 = 16;
+    cs.param.g = 1;
+    cs.param.s1 = 512;
+    cs.param.s2 = 512;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 1024;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 1;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 1);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_031)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 16;
+    cs.param.g = 1;
+    cs.param.s1 = 512;
+    cs.param.s2 = 512;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::B;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 10;
+    cs.param.nxtTokens = 1000;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 5;
+    cs.param.prefixTensorData = {100};
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 5);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_032)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 16;
+    cs.param.g = 1;
+    cs.param.s1 = 512;
+    cs.param.s2 = 512;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::PREFIXCOMPRESS;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::B;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 6;
+    cs.param.prefixTensorData = {0};
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 5);
+}

@@ -91,9 +91,11 @@ const int64_t AICAIV_RATIO_2 = 2L;
 const int64_t L1REUSE_S2_LIMIT_512 = 512;
 const int64_t L1REUSE_BNG_LIMIT_64 = 64;
 const int64_t L1REUSE_BNG_LIMIT_4800 = 4800L;
-const int64_t L1REUSE_D_Limit_144 = 144L;
+const int64_t L1REUSE_D_LIMIT_144 = 144L;
 const int64_t INVALID_ROW_SPARSE_RATIO = 6L;
 const int64_t HEAD_DIM_MAX_VALUE = 512L;
+const int64_t DATA_TYPE_FP16 = 2L;
+const int64_t DATA_TYPE_FP32 = 4L;
 enum LayoutType : uint8_t {
     None = 0,
     LAYOUT_BSH = 1,
@@ -1582,7 +1584,7 @@ void FlashAttentionScoreTilingBase::SetCoreParams()
     coreParams.set_dBaseTailSize(CalcTailSize(dSize, dBasicBlock));
     coreParams.set_dOuterSize(CeilDivision(dSize, dBasicBlock));
     // 向下取整保证数据量不超32K
-    int64_t s1Vec2BaseSize = 8 * 1024 / alignedD;
+    int64_t s1Vec2BaseSize = 8 * 1024 *2 / (alignedD * inputDtypeBytes);
     coreParams.set_s1Vec2BaseSize(std::min(s1Vec2BaseSize, S1_VEC2_BASE_SIZE_MAX));
     coreParams.set_s1Vec2BaseTailSize(s1Size % coreParams.get_s1Vec2BaseSize());
     SetMultiBatchCoreParams();
@@ -2129,9 +2131,9 @@ protected:
         // 使能增量L1reuse条件：s2>=512且BNG>64且D<=128
         // 增量L1reuse与原始L1reuse互斥
         if ((s2Size >= L1REUSE_S2_LIMIT_512 && bSize * n2Size * gSize > L1REUSE_BNG_LIMIT_64 &&
-             dSize <= L1REUSE_D_Limit) ||
+             dSize <= L1REUSE_D_Limit && inputDtypeBytes == DATA_TYPE_FP16) ||
             (bSize * n2Size * gSize >= L1REUSE_BNG_LIMIT_4800 && s2Size == BMM2_BASICBLOCK_K_256 &&
-             dSize == L1REUSE_D_Limit_144)) {
+             dSize == L1REUSE_D_LIMIT_144 && inputDtypeBytes == DATA_TYPE_FP16)) {
             enableL1Reuse = true;
             aicRatio = aicRatioL1reuse;
         }
@@ -2140,9 +2142,10 @@ protected:
         // Nz的shape需要将s2Size对齐到16来计算剩余空间
         // 如果s2SizeALign16 * dSizeAlign16大于64K，则不使能该优化
         // L1reuse入口条件逻辑为：
-        // 512<=S2<=1024且S1<=3830且D=64，并在非稀疏时开启
+        // 512<=S2<=1024且S1<=3840且D=64，并在非稀疏时开启
         if ((alignedS2 >= S2_REUSE_SIZE_512 && alignedS2 <= S2_REUSE_SIZE_1024) && s1Size <= S1_REUSE_SIZE_3840 &&
-            alignedD == D_SPECIFIC_SIZE && (tilingData.inputParams.get_sparseType() == 0)) {
+            alignedD == D_SPECIFIC_SIZE && (tilingData.inputParams.get_sparseType() == 0) &&
+            inputDtypeBytes == DATA_TYPE_FP16) {
             tilingKeyBmm2Source = CubeInputSourceEnum::L1;
             enableL1Reuse = false;
             aicRatio = 1;
@@ -2326,11 +2329,13 @@ protected:
         if (s2Size > s2SizeLimitMin) {
             return true;
         }
-        if (static_cast<uint64_t>(n2Size * gSize * (alignedS1 + alignedS2) * dSize * 2) >= aicoreParams_.l1Size ||
-            static_cast<uint64_t>(n2Size * gSize * (alignedS1 + dSize) * alignedS2 * 2) >= aicoreParams_.l1Size) {
+        if (static_cast<uint64_t>(n2Size * gSize * (alignedS1 + alignedS2) * dSize
+            * inputDtypeBytes) >= aicoreParams_.l1Size ||
+            static_cast<uint64_t>(n2Size * gSize * (alignedS1 + dSize) * alignedS2
+            * inputDtypeBytes) >= aicoreParams_.l1Size) {
             return true;
         }
-        if (n2Size * gSize * alignedS1 * alignedS2 <= minSizeLimit) {
+        if (n2Size * gSize * alignedS1 * alignedS2 * inputDtypeBytes <= minSizeLimit * DATA_TYPE_FP16) {
             return false;
         }
         return true;
@@ -2365,9 +2370,9 @@ protected:
         int64_t s2SizeAlign16 = CeilDivision(s2Size, 16L) * 16L;
         bmm1Size = CeilDivision(coreParams.get_s1BaseSize() * s2SizeAlign16, 256L) * 256L;
         bmm1AlignBytes = bmm1Size * calcTypeSize * 2;
-        if (tilingKeyBmm1Format == CubeFormatEnum::NZ) {
+        if (tilingKeyBmm1Format == CubeFormatEnum::NZ || inputDtypeBytes == DATA_TYPE_FP32) {
             // 当bmm1输出为NZ格式时，bmm1和stage1的workspace不能复用
-            stage1AlignBytes = bmm1AlignBytes / 2;
+            stage1AlignBytes = bmm1AlignBytes * inputDtypeBytes / DATA_TYPE_FP32;
         } else {
             // 当bmm1输出为ND格式时，bmm1和vector stage1用到的workspace是可以复用的。 所以只需要两份fp32的workspace
             stage1AlignBytes = 0;
@@ -2577,7 +2582,7 @@ protected:
         if (alignedS2 > HIGH_PERF_SUPPORT_S2_BASIC) {
             notMatched = true;
         }
-        if (n2 * g * alignedS1 * alignedS2 > blockBSizeLimit_) {
+        if (n2 * g * alignedS1 * alignedS2 * inputDtypeBytes > blockBSizeLimit_ * DATA_TYPE_FP16) {
             notMatched = true;
         }
         if (notMatched) {

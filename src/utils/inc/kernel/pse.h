@@ -84,7 +84,7 @@ __aicore__ inline void DataCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<
         dataCopyParams.blockCount = s1Size;
         dataCopyParams.blockLen = CeilDiv(s2Size * dtypeSize, blockBytes); // 单位32B
         dataCopyParams.dstStride = 0;                                      // gap
-        if (actualS2Len * dtypeSize % blockBytes == 0) {
+        if (actualS2Len == alignedS2Size) {
             dataCopyParams.srcStride =
                 (actualS2Len * dtypeSize - dataCopyParams.blockLen * blockBytes) / blockBytes; // srcGap
             DataCopy(dstTensor, srcTensor[offset], dataCopyParams);
@@ -94,6 +94,13 @@ __aicore__ inline void DataCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<
             dataCopyParams.dstStride = 0;
             DataCopyPadParams dataCopyPadParams;
             dataCopyPadParams.rightPadding = alignedS2Size - s2Size;
+            if constexpr (IsSameType<INPUT_T, float>::value) {
+                if (dataCopyPadParams.rightPadding > blockSize) {
+                    // 8对齐场景，vector需要16对齐，在data copy的时候需要手动补0
+                    dataCopyPadParams.rightPadding -= blockSize;
+                    dataCopyParams.dstStride = 1;
+                }
+            }
             DataCopyPad(dstTensor, srcTensor[offset], dataCopyParams, dataCopyPadParams);
         }
     }
