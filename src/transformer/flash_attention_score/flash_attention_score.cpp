@@ -23,29 +23,45 @@
 
 using namespace AscendC;
 
-#ifdef __DAV_C220_CUBE__
+#ifdef __DAV_C220_CUBE__ // CUBE 实现
+
 #define COPY_TILING_DATA(tiling)                                                                                       \
     GET_TILING_DATA_MEMBER(FlashAttentionScoreGeneralTilingData, bmm1TilingData, bmm1TilingDataVar, tiling);           \
     GET_TILING_DATA_MEMBER(FlashAttentionScoreGeneralTilingData, bmm2TilingData, bmm2TilingDataVar, tiling);           \
     const FlashAttentionScoreGeneralTilingData *__restrict tilingData = nullptr;                                       \
     const TCubeTiling *__restrict bmm1tiling = &bmm1TilingDataVar;                                                     \
     const TCubeTiling *__restrict bmm2tiling = &bmm2TilingDataVar;
-#else
-#define COPY_TILING_DATA(tiling)                                                                                       \
-    GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGeneralTilingData, tilingDataIn, tiling);                           \
-    const FlashAttentionScoreGeneralTilingData *__restrict tilingData = &tilingDataIn;                                 \
-    const TCubeTiling *__restrict bmm1tiling = &(tilingData->bmm1TilingData);                                          \
-    const TCubeTiling *__restrict bmm2tiling = &(tilingData->bmm2TilingData);
-#endif
 
-#ifdef __DAV_C220_CUBE__
 #define INVOKE_FA_GENERAL_OP_IMPL(templateClass, ...)                                                                  \
     do {                                                                                                               \
         templateClass<__VA_ARGS__> op;                                                                                 \
         COPY_TILING_DATA(tiling);                                                                                      \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                     \
     } while (0)
-#else
+
+#define INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(templateClass, ...)                                                           \
+    do {                                                                                                               \
+        templateClass<__VA_ARGS__> op;                                                                                 \
+        COPY_TILING_DATA(tiling);                                                                                      \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2,           \
+                          bmm2tiling);                                                                                 \
+    } while (0)
+
+#define INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(templateClass, ...)                                                          \
+    do {                                                                                                               \
+        templateClass<__VA_ARGS__> op;                                                                                 \
+        COPY_TILING_DATA(tiling);                                                                                      \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                     \
+    } while (0)
+
+#else // VECTOR 实现
+
+#define COPY_TILING_DATA(tiling)                                                                                       \
+    GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGeneralTilingData, tilingDataIn, tiling);                           \
+    const FlashAttentionScoreGeneralTilingData *__restrict tilingData = &tilingDataIn;                                 \
+    const TCubeTiling *__restrict bmm1tiling = &(tilingData->bmm1TilingData);                                          \
+    const TCubeTiling *__restrict bmm2tiling = &(tilingData->bmm2TilingData);
+
 #define INVOKE_FA_GENERAL_OP_IMPL(templateClass, ...)                                                                  \
     do {                                                                                                               \
         __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
@@ -68,17 +84,7 @@ using namespace AscendC;
             op.Process();                                                                                              \
         }                                                                                                              \
     } while (0)
-#endif
 
-#ifdef __DAV_C220_CUBE__
-#define INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(templateClass, ...)                                                           \
-    do {                                                                                                               \
-        templateClass<__VA_ARGS__> op;                                                                                 \
-        COPY_TILING_DATA(tiling);                                                                                      \
-        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2,           \
-                          bmm2tiling);                                                                                 \
-    } while (0)
-#else
 #define INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(templateClass, ...)                                                           \
     do {                                                                                                               \
         __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
@@ -104,16 +110,7 @@ using namespace AscendC;
             op.Process();                                                                                              \
         }                                                                                                              \
     } while (0)
-#endif
 
-#ifdef __DAV_C220_CUBE__
-#define INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(templateClass, ...)                                                          \
-    do {                                                                                                               \
-        templateClass<__VA_ARGS__> op;                                                                                 \
-        COPY_TILING_DATA(tiling);                                                                                      \
-        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                     \
-    } while (0)
-#else
 #define INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(templateClass, ...)                                                          \
     do {                                                                                                               \
         COPY_TILING_DATA(tiling);                                                                                      \
@@ -130,8 +127,8 @@ using namespace AscendC;
                       actualSeqLengthsKv, softmaxMax, softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe); \
         op.Process();                                                                                                  \
     } while (0)
-#endif
 
+#endif
 
 extern "C" __global__ __aicore__ void
 flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,

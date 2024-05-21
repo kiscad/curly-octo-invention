@@ -33,6 +33,10 @@ set(_FAS_KernelTilingDataDefH
         ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling.h
 )
 aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score _FAS_KernelSourcesExt)
+set(_FAS_TargetPrivateIncludeExt
+)
+set(_FAS_TargetPrivateLinkLibrariesExt
+)
 
 # 反向
 set(_FAG_OpApiSourcesExt
@@ -60,6 +64,11 @@ set(_FASG_KernelTilingDataDefH
         ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling.h
 )
 aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad _FASG_KernelSourcesExt)
+set(_FAG_TargetPrivateIncludeExt
+)
+set(_FAG_TargetPrivateLinkLibrariesExt
+        ops_utils_tiling_headers            # 用于 FAG 制定模板优先级相关实现
+)
 
 # 自动反向
 set(_FA_OpApiSourcesExt
@@ -88,10 +97,12 @@ set(_FA_KernelPrivateCompileDefinitionsExt
         KernelSoSuffix bf16 ORIG_DTYPE_QUERY=DT_BF16    DTYPE_DQ=bfloat16_t
 )
 set(_FA_TargetPrivateIncludeExt
-        ${ASCEND_CANN_PACKAGE_PATH}/runtime/include
+        ${_FAS_TargetPrivateIncludeExt}
+        ${_FAG_TargetPrivateIncludeExt}
 )
 set(_FA_TargetPrivateLinkLibrariesExt
-        ops_utils_tiling_headers            # 用于 FAG 制定模板优先级相关实现
+        ${_FAS_TargetPrivateLinkLibrariesExt}
+        ${_FAG_TargetPrivateLinkLibrariesExt}
 )
 
 OpsTest_Level2_AddOp(
