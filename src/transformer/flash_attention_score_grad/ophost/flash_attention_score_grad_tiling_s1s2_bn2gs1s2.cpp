@@ -1181,7 +1181,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessTokensInfo()
     // 校验pad场景token是否合法
     if (fBaseParams.layoutType != INPUT_FROAMT_TND &&
         (-fBaseParams.s1Token > int64_t(fBaseParams.s2) || -fBaseParams.s2Token > int64_t(fBaseParams.s1) ||
-         (fBaseParams.s1Token + fBaseParams.s2Token) <= 0)) {
+         (fBaseParams.s1Token + fBaseParams.s2Token) < 0)) {
         OPS_LOG_E(
             "ProcessTokensInfo",
             "pre_token and next_token is invalid in the pad scene, got s1 %ld, s2 %ld,  pre_token %ld, next_token %ld",
