@@ -39,16 +39,15 @@ if (BUILD_OPEN_PROJECT)
             set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM} CACHE PATH "CXX cache Compiler")
         endif ()
     endif ()
+
+    message(STATUS "ENABLE_CCACHE=${ENABLE_CCACHE}, CUSTOM_CCACHE=${CUSTOM_CCACHE}")
+    message(STATUS "CCACHE_PROGRAM=${CCACHE_PROGRAM}")
+    message(STATUS "ASCEND_COMPUTE_UNIT=${ASCEND_COMPUTE_UNIT}")
+    message(STATUS "ASCEND_OP_NAME=${ASCEND_OP_NAME}")
+    message(STATUS "TILING_KEY=${TILING_KEY}")
+    message(STATUS "TESTS_UT_OPS_TEST=${TESTS_UT_OPS_TEST}")
+    message(STATUS "TESTS_EXAMPLE_OPS_TEST=${TESTS_EXAMPLE_OPS_TEST}")
 endif ()
-
-message(STATUS "ENABLE_CCACHE=${ENABLE_CCACHE}, CUSTOM_CCACHE=${CUSTOM_CCACHE}")
-message(STATUS "CCACHE_PROGRAM=${CCACHE_PROGRAM}")
-message(STATUS "ASCEND_COMPUTE_UNIT=${ASCEND_COMPUTE_UNIT}")
-message(STATUS "ASCEND_OP_NAME=${ASCEND_OP_NAME}")
-message(STATUS "TILING_KEY=${TILING_KEY}")
-message(STATUS "TESTS_UT_OPS_TEST=${TESTS_UT_OPS_TEST}")
-message(STATUS "TESTS_EXAMPLE_OPS_TEST=${TESTS_EXAMPLE_OPS_TEST}")
-
 
 ########################################################################################################################
 # 其他编译参数
@@ -91,15 +90,15 @@ file(TOUCH ${ASCEND_CUSTOM_OPTIONS})
 file(REMOVE ${ASCEND_CUSTOM_TILING_KEYS})
 file(TOUCH ${ASCEND_CUSTOM_TILING_KEYS})
 
-set(OPS_UTILS_INC_KERNEL          ${CMAKE_SOURCE_DIR}/src/utils/inc/kernel)
+set(OPS_UTILS_INC_KERNEL          ${CMAKE_CURRENT_SOURCE_DIR}/src/utils/inc/kernel)
 
 if (BUILD_OPEN_PROJECT)
     option(CHECK_COMPATIABLE      "check compatibility"         ON)
     if (CHECK_COMPATIABLE)
-        execute_process(COMMAND bash ${CMAKE_SOURCE_DIR}/cmake/scripts/check_version_compatiable.sh
+        execute_process(COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cmake/scripts/check_version_compatiable.sh
                                 ${ASCEND_CANN_PACKAGE_PATH}
                                 toolkit
-                                ${CMAKE_SOURCE_DIR}/version.info
+                                ${CMAKE_CURRENT_SOURCE_DIR}/version.info
                 RESULT_VARIABLE result
                 OUTPUT_STRIP_TRAILING_WHITESPACE
                 OUTPUT_VARIABLE CANN_VERSION
