@@ -10,7 +10,6 @@
 
 #include "flash_attention_score_grad.h"
 #include "aclnn/aclnn_base.h"
-#ifdef BUILD_OPEN_PROJECT
 #include "aclnn_kernels/cast.h"
 #include "aclnn_kernels/contiguous.h"
 #include "aclnn_kernels/pad.h"
@@ -18,15 +17,6 @@
 #include "aclnn_kernels/slice.h"
 #include "aclnn_kernels/transpose.h"
 #include "aclnn_kernels/common/op_error_check.h"
-#else
-#include "level0/cast.h"
-#include "level0/contiguous.h"
-#include "level0/pad.h"
-#include "level0/reshape.h"
-#include "level0/slice.h"
-#include "level0/transpose.h"
-#include "common/op_error_check.h"
-#endif
 #include "opdev/common_types.h"
 #include "opdev/data_type_utils.h"
 #include "opdev/format_utils.h"

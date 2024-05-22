@@ -10,19 +10,11 @@
 
 #include "aclnn_flash_attention_score.h"
 #include "flash_attention_score.h"
-#ifdef BUILD_OPEN_PROJECT
 #include "aclnn_kernels/contiguous.h"
 #include "aclnn_kernels/pad.h"
 #include "aclnn_kernels/reshape.h"
 #include "aclnn_kernels/slice.h"
 #include "aclnn_kernels/transpose.h"
-#else
-#include "level0/contiguous.h"
-#include "level0/pad.h"
-#include "level0/reshape.h"
-#include "level0/slice.h"
-#include "level0/transpose.h"
-#endif
 #include "opdev/common_types.h"
 #include "opdev/fast_vector.h"
 #include "opdev/op_errno.h"
