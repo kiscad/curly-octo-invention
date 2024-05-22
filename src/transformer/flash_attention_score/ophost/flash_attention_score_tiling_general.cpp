@@ -721,6 +721,18 @@ bool FlashAttentionScoreTilingBase::SetPseAlibiParams()
 {
     auto &inputParams = tilingData.inputParams;
     inputParams.set_pseEncodeType(PES_ENCODE_NONE);
+    auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
+    if (pseShape == nullptr) {
+        return true;
+    }
+    auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
+    auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
+    if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE && pseS2Size == s2Size) {
+        if (s1Size != s2Size) {
+            OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support same S1 S2 when S1 lager then 1024");
+            return false;
+        }
+    }
     return true;
 }
 
@@ -2893,10 +2905,15 @@ protected:
         auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
 
         PseEncodeType pseEncodeType = PES_ENCODE_NONE;
-        if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE && s1Size == s2Size) {
-            OPS_ERR_IF(tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL),
-                       OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support causal sparse type."), return false);
-            pseEncodeType = PSE_ENCODE_ALIBI_S2_FULL;
+        if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE) {
+            if (s1Size == s2Size) {
+                OPS_ERR_IF(tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL),
+                           OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support causal sparse type."), return false);
+                pseEncodeType = PSE_ENCODE_ALIBI_S2_FULL;
+            } else {
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support same S1 S2 when S1 lager then 1024");
+                return false;
+            }
         }
         tilingData.inputParams.set_pseEncodeType(pseEncodeType);
         tilingData.inputParams.set_pseS1Size(pseS1Size);

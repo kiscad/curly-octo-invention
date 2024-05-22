@@ -200,10 +200,10 @@ dq, dk, dv = FlashAttentionScoreGrad(query, key, value, dy, pse, drop_mask, atte
     - S：取值范围为1\~512K，支持S不等长。
     - D：取值范围为1\~512。
     - KeepProb: 取值范围为0\~1.
--   prefix场景，即sparse_mode=5 或者 sparse_mode=6，batch数不超过32。
 -   关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\],TND的输入格式除外，此时为\[T, N, 8\]，注：T=B*S。
 -   headNum的取值必须和传入的Query中的N值保持一致。
 -   band场景，preTockensOptional和nextTockensOptional之间必须要有交集。
+-   pseShiftOptional Sq大于1024时如果配置BNHS、1NHS，需要Sq和Skv等长。
 
 ## 算子原型
 

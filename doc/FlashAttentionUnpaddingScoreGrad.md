@@ -180,7 +180,7 @@ Atlas A2 训练系列产品
     -   D：取值范围为1\~512。
     -   KeepProb: 取值范围为0\~1。
 
-- prefix稀疏计算仅支持压缩场景，即sparse_mode=6，同时batch数不超过32。
+- prefixOptional稀疏计算仅支持压缩场景，sparseModeOptional=6。
 - sparseModeOptional=7或者8时，不支持可选输入pseShiftOptional。
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入pseShiftOptional。
 - 关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\]，TND的输入格式除外，此时为\[T, N, 8\]，注：T=B*S。

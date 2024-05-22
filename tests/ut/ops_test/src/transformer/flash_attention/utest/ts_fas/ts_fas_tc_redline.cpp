@@ -177,14 +177,14 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_005)
     FasCase cs("Fas_Redline_Pse_005", true,                         /* CaseName, Enable */
                "",                                                  /* DebugInfo */
                OpInfo(ControlInfo(true, false),                     /* RunTiling, RunKernel */
-                      ExpectInfo(true,                              /* ExpectSuccess */
+                      ExpectInfo(false,                              /* ExpectSuccess */
                                  10000001111221320943UL,            /* ExpectTilingKey */
                                  ExpectInfo::kFullTilingBlockDim)), /* ExpectTilingBlockDim */
                FaParam(234, 1, 227, 25283, 2133, 32,                /* B, N2, G, S1, S2, D */
                        ge::DataType::DT_BF16, LayoutType::BNSD,     /* Dtype, Layout */
                        0.08838f, 0.9f, 861021531, 278722863,        /* Scale, KeepProb, PreTokens, NxtTokens */
                        1, 0,                                        /* InnerPrecise, SparseMode */
-                       PseShapeType::B_N1_S1_S2,                    /* PseShapeType */
+                       PseShapeType::B_N1_ALIBI_S1_S2,                    /* PseShapeType */
                        DropMaskShapeType::B_N1_S1_S2,               /* DropMaskShapeType */
                        PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
                        AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType */
@@ -195,6 +195,29 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_005)
     ASSERT_TRUE(cs.Init());
     cs.param.pse =
         Tensor("pse", {1, cs.param.n2 * cs.param.g, 1024, cs.param.s2}, "PseShape", cs.param.dtype, ge::FORMAT_ND);
+    ASSERT_EQ(cs.Run(), cs.forward.exp.success);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_006)
+{
+    FasCase cs("Fas_Redline_Pse_006", true,                         /* CaseName, Enable */
+               "",                                                  /* DebugInfo */
+               OpInfo(ControlInfo(true, false),                     /* RunTiling, RunKernel */
+                      ExpectInfo(false,                              /* ExpectSuccess */
+                                 10000001111221320943UL,            /* ExpectTilingKey */
+                                 ExpectInfo::kFullTilingBlockDim)), /* ExpectTilingBlockDim */
+               FaParam(2, 5, 1, 2048, 768, 64,                      /* B, N2, G, S1, S2, D */
+                       ge::DataType::DT_BF16, LayoutType::BNSD,     /* Dtype, Layout */
+                       0.08838f, 0.9f, 861021531, 278722863,        /* Scale, KeepProb, PreTokens, NxtTokens */
+                       1, 0,                                        /* InnerPrecise, SparseMode */
+                       PseShapeType::B_N1_ALIBI_S1_S2,              /* PseShapeType */
+                       DropMaskShapeType::B_N1_S1_S2,               /* DropMaskShapeType */
+                       PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
+                       AttenMaskShapeType::B_1_S1_S2,               /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
+                       PrefixShapeType::NONE)                       /* PrefixShapeType */
+    );
+    ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }
 

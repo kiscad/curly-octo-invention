@@ -212,11 +212,11 @@ int main(const aclTensor *q, const aclTensor *k, const aclTensor *v, const aclTe
     - S：取值范围为1\~1M。
     - D：取值范围为1\~512。
 - keepProbOptional的取值范围为(0, 1]。
-- prefix稀疏计算场景即sparseModeOptional=5 或者sparseModeOptional=6，要求B不大于32。当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
+- prefixOptional稀疏计算场景即sparseModeOptional=5或者sparseModeOptional=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
 - band场景，preTockensOptional和nextTockensOptional之间必须要有交集。
 - sparseModeOptional配置为1、2、3、5、6时，用户配置的preTockensOptional、nextTockensOptional不会生效；sparseModeOptional配置为0、4时，须保证attenMaskOptional与preTockensOptional、nextTockensOptional的范围一致。
 - sparseModeOptional为1、2、3、4、5、6时，应传入对应正确的attenMaskOptional，否则将导致计算结果错误。当attenMaskOptional输入为None时，sparseModeOptional、preTockensOptional、nextTockensOptional参数不生效，固定为全计算。
-
+- realShiftOptional Sq大于1024时如果配置BNHS、1NHS，需要Sq和Skv等长。
 ## 算子原型
 
 ```c++

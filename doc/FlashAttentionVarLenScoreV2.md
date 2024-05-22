@@ -120,9 +120,8 @@ Atlas A2 训练系列产品
     -   S：取值范围为1\~1M。
     -   D：取值范围为1\~512。
     -   T(B*S)：取值范围为1\~1M。
-
-- prefix稀疏计算场景B不大于32。
 - band场景，preTockensOptional和nextTockensOptional之间必须要有交集。
+- prefixOptional稀疏计算场景即sparseModeOptional=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
 - sparse_mode=7或者8时，不支持可选输入realShiftOptional。
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入realShiftOptional。
 - attenMaskOptional输入不支持补pad，即attenMaskOptional中不能存在某一行全1的场景。

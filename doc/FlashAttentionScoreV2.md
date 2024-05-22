@@ -200,10 +200,9 @@ int main(const aclTensor *q, const aclTensor *k, const aclTensor *v, const aclTe
     -   N：取值范围为1\~256。
     -   S：取值范围为1\~1M。
     -   D：取值范围为1\~512。
-
-- prefix稀疏计算场景B不大于32。
 - band场景，preTockensOptional和nextTockensOptional之间必须要有交集。
-
+- prefixOptional稀疏计算场景即sparseModeOptional=5或者sparseModeOptional=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。 
+- realShiftOptional Sq大于1024时如果配置BNHS、1NHS，需要Sq和Skv等长。
 ## 算子原型
 
 ```c++
