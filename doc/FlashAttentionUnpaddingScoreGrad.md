@@ -78,7 +78,7 @@ Atlas A2 训练系列产品
 
   - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持、FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。
 
-  - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，表示位置编码。数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024。alibi位置编码场景，preTockensOptional和nextTockensOptional必须配置下三角。
+  - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，表示位置编码。数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024。alibi位置编码场景，preTockensOptional和nextTockensOptional必须配置下三角，且Sq和Skv是等长的。
 
   - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持UINT8\(标识8个1bit BOOL\)，[数据格式](common/数据格式.md)支持ND。
 
@@ -106,7 +106,7 @@ Atlas A2 训练系列产品
 
   - dvOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的dV，表示value的梯度，计算输出，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND。
 
-  - dpseOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的d\(pse\)，表示pse的梯度，计算输出，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND。
+  - dpseOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的d\(pse\)，表示pse的梯度，计算输出，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND, **预留参数暂未使用，调用时该参数需传空**。
 
   - scaleValueOptional（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。
 
