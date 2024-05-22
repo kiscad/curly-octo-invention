@@ -84,7 +84,7 @@ $QK^T$矩阵在attenMask为Ture的位置会被遮蔽，效果如下：
        - preTockensOptional >= last_Skv。
        - nextTockensOptional <= 0。
        - 当前模式下不支持可选输入pse。
-- sparseModeOptional为8时，表示varlen且为长序列外切场景；用户需要确保外切前为使用sparseModeOptional 2的场景；当前mode下用户需要设置preTockensOptional和nextTockensOptional（起点为左上顶点），且需要保证参数正确，否则会存在精度问题。
+- sparseModeOptional为8时，表示varlen且为长序列外切场景；用户需要确保外切前为使用sparseModeOptional 2的场景；当前mode下用户需要设置preTockensOptional和nextTockensOptional（起点为右下顶点），且需要保证参数正确，否则会存在精度问题。
   Masked $QK^T$矩阵示意如下，在第二个batch对query进行切分，key和value不切分，5x4的mask矩阵被切分成2x4和3x4的mask，分别在卡1和卡2上计算：
 
   - 卡1的mask类型切分后不变，sparseModeOptional为2，actual_seq_qlen应传入{3,5}，actual_seq_kvlen应传入{3,7}。

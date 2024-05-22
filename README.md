@@ -62,92 +62,94 @@
 
 ## 环境准备<a name="1"></a>
 
-cann-ops-adv支持由源码编译，进行源码编译前，首先确保系统满足以下要求：
+cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步骤完成相关环境准备。
 
-- 已安装配套版本的CANN开发套件包Ascend-cann-toolkit\_\<cann_version>\_linux\-\<arch>.run和算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run（二进制包，算子运行时依赖），并设置相关环境变量。
+1. **获取CANN软件包**
 
-  开源项目与CANN社区版本的配套关系可参见[开源项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)。
+   请从[Link](https://www.hiascend.com/developer/download/community/result?module=cann)获取配套版本的CANN开发套件包Ascend-cann-toolkit\_\<cann_version>\_linux\-\<arch>.run和算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run（二进制包，算子运行时依赖），开源项目与CANN社区版本的配套关系可参见[开源项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)。
 
-- 已安装如下依赖：
+   支持的操作系统请参见对应[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)的“支持的操作系统”章节。**注意：请选择配套版本的软件包与文档**。
 
-  - python >= 3.7.0
+2. **安装依赖**
 
-  - gcc >= 7.3.0
+   **以下所列仅为cann-ops-adv源码编译用到的依赖，python、gcc、cmake以及CANN开发套件包其他依赖的安装方法请参见配套版本[用户手册](https://https://hiascend.com/document/redirect/CannCommunityInstDepend)的“安装依赖”章节。**
 
-  - cmake >= 3.16.0
+   - python >= 3.7.0
 
-  - protobuf <=3.20.x
+   - gcc >= 7.3.0
 
-    算子编译时，protobuf版本需低于3.20.x，您可以执行**pip3 list**命令查询当前环境中的protobuf版本，如果版本高于3.20.x，则执行如下命令重新安装，以重新安装3.20.0版本为例：
+   - cmake >= 3.16.0
 
-    ```bash
-    pip3 install protobuf==3.20.0
-    ```
-  
-    如果使用非root用户安装，需要在安装命令后加上**--user**，例如**pip3 install protobuf==3.20.0 --user**。
-  
-  - gtest（可选，仅在执行UT时需要安装该依赖）
-  
-    如下以[gtest源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
-  
-    ```bash
-    mkdir temp && cd temp                 # 在gtest源码根目录下创建临时目录并进入
-    cmake .. -DCMAKE_CXX_FLAGS="-fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
-    make
-    make install                         # root用户安装gtest
-    # sudo make install                  # 非root用户安装gtest
-    ```
+   - protobuf <=3.20.x
 
-其中，CANN开发套件包和算子二进制包请从[Link](https://www.hiascend.com/developer/download/community/result?module=cann)获取；支持的操作系统、安装依赖及安装步骤请参见对应的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)的“CANN软件包支持的操作系统”与“安装开发环境”章节。**注意：请选择配套版本的软件包与文档**。
+     算子编译时，protobuf版本需低于3.20.x，您可以执行**pip3 list**命令查询当前环境中的protobuf版本，如果版本高于3.20.x，则执行如下命令重新安装，以重新安装3.20.0版本为例：
 
-**CANN开发套件包安装命令示例：**
+     ```bash
+     pip3 install protobuf==3.20.0
+     ```
 
-执行安装命令时，请确保安装用户对软件包具有可执行权限。
+     如果使用非root用户安装，需要在安装命令后加上--user，例如**pip3 install protobuf==3.20.0 --user**。
 
-- 使用默认路径安装
+   - gtest（可选，仅在执行UT时需要安装该依赖）
 
-  ```bash
-  ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
-  ```
+     如下以[gtest源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
 
-  若使用root用户安装，安装完成后相关软件存储在“/usr/local/Ascend/ascend-toolkit/latest”路径下；若使用非root用户安装，安装完成后相关软件存储在“$HOME/Ascend/ascend-toolkit/latest”路径下。
+     ```bash
+     mkdir temp && cd temp                 # 在gtest源码根目录下创建临时目录并进入
+     cmake .. -DCMAKE_CXX_FLAGS="-fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
+     make
+     make install                         # root用户安装gtest
+     # sudo make install                  # 非root用户安装gtest
+     ```
 
-- 指定路径安装
+3. **安装CANN软件包**
 
-  ```bash
-  ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
-  ```
+   执行安装命令时，请确保安装用户对软件包具有可执行权限。
 
-  安装完成后，相关软件存储在${install_path}指定路径下。
+   - 使用默认路径安装
 
-**算子二进制包安装**：
+     ```bash
+     # CANN开发套件包安装命令示例：
+     ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
+     # 算子二进制包安装命令示例：
+     ./Ascend-cann-kernels-<soc_version>_<cann_version>_linux.run  --install
+     ```
 
-算子运行时，需要安装算子二进制包Ascend-cann-kernels-\<soc_version>_\<cann_version>\_linux.run，该软件包依赖CANN开发套件包，安装时确保已安装配套版本的toolkit，并使用同一用户安装，请参见CANN开发套件包的步骤安装算子二进制包。
+     - 若使用root用户安装，安装完成后CANN开发套件包存储在`/usr/local/Ascend/ascend-toolkit/latest`路径；算子二进制包存储在`/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel`路径。
+     - 若使用非root用户安装，安装完成后CANN开发套件包存储在`$HOME/Ascend/ascend-toolkit/latest`路径；算子二进制包存储在`${HOME}/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel`路径。
 
-安装完成后所在路径如下（以默认路径安装为例）：
+   - 指定路径安装
 
-- root用户：“/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel”
-- 非root用户：“${HOME}/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel”
+     ```bash
+     # CANN开发套件包安装命令示例：
+     ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
+     # 算子二进制包安装命令示例：
+     ./Ascend-cann-kernels-<soc_version>_<cann_version>_linux.run  --install -path=${install_path}
+     ```
 
-**环境变量设置示例：**
+     安装完成后，CANN开发套件包存储在\${install_path}指定路径；算子二进制包存储在`${install_path}/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel`路径。
 
-- 默认路径，root用户安装
+4. **设置环境变量**
 
-  ```bash
-  source /usr/local/Ascend/ascend-toolkit/set_env.sh
-  ```
+   - 默认路径，root用户安装
 
-- 默认路径，非root用户安装
+     ```bash
+      source /usr/local/Ascend/ascend-toolkit/set_env.sh
+     ```
 
-  ```bash
-  source $HOME/Ascend/ascend-toolkit/set_env.sh
-  ```
+   - 默认路径，非root用户安装
 
-- 指定路径安装
+     ```bash
+     source $HOME/Ascend/ascend-toolkit/set_env.sh
+     ```
 
-  ```bash
-  source ${install_path}/ascend-toolkit/set_env.sh
-  ```
+   - 指定路径安装
+
+     ```bash
+     source ${install_path}/ascend-toolkit/set_env.sh
+     ```
+
+   **注意：若环境中已安装多个版本的CANN软件包，设置上述环境变量时，请确保${install_path}/ascend-toolkit/latest目录指向的是配套版本的软件包。**
 
 ## 源码下载
 

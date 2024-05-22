@@ -5,6 +5,8 @@
 ## 支持的产品型号
 Atlas A2 训练系列产品
 
+产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
+
 ## 功能描述
 
 - 算子功能：训练场景下计算注意力的反向输出，即[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)的反向计算。**该接口相较于[FlashAttentionUnpaddingScoreGrad](./FlashAttentionUnpaddingScoreGrad.md)接口，新增psetype参数**：
@@ -70,13 +72,13 @@ Atlas A2 训练系列产品
 ### aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize
 
 - **参数说明：**
-  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
+  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - keyIn（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
+  - keyIn（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
+  - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持、FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
+  - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持、FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
   - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，表示位置编码，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024；alibi位置编码场景，preTockens和nextTockens必须配置下三角；如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N],\[N]。
 
@@ -84,23 +86,23 @@ Atlas A2 训练系列产品
 
   - paddingMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，**暂不支持该传参**。
 
-  - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
+  - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
+  - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max,S2Max\]；综合约束请见**约束与限制**。
+  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max,S2Max\]；综合约束请见[约束与限制](#1)。
 
-  - softmaxMaxOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
+  - softmaxMaxOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - softmaxSumOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见**约束与限制**。
+  - softmaxSumOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。
 
   - softmaxInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT16，[数据格式](common/数据格式.md)支持ND。
 
   - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND。
 
-  - prefixOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，代表prefix稀疏计算场景每个Batch的N值，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND；综合约束请见**约束与限制**。
+  - prefixOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，代表prefix稀疏计算场景每个Batch的N值，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - actualSeqQLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的query S大小；综合约束请见**约束与限制**。
+  - actualSeqQLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的query S大小；综合约束请见[约束与限制](#1)。
 
   - actualSeqKvLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的key/value S大小。
 
@@ -114,13 +116,13 @@ Atlas A2 训练系列产品
 
   - scaleValueOptional（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。
 
-  - keepProbOptional（double，计算输入）：Host侧的double，可选参数，代表dropMaskOptional中1的比例，数据类型支持DOUBLE；综合约束请见**约束与限制**。
+  - keepProbOptional（double，计算输入）：Host侧的double，可选参数，代表dropMaskOptional中1的比例，数据类型支持DOUBLE；综合约束请见[约束与限制](#1)。
 
   - preTockensOptional（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，可选参数，数据类型支持INT64。
 
   - nextTockensOptional（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，可选参数，数据类型支持INT64。
 
-  - headNum（int64\_t，计算输入）：Host侧的int64\_t，代表head个数，数据类型支持INT64；综合约束请见**约束与限制**。
+  - headNum（int64\_t，计算输入）：Host侧的int64\_t，代表head个数，数据类型支持INT64；综合约束请见[约束与限制](#1)。
 
   - inputLayout（string\*，计算输入）：Host侧的string，代表输入query、keyIn、value的数据排布格式，支持TND。
 
@@ -180,7 +182,7 @@ Atlas A2 训练系列产品
 
     返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
 
-## 约束与限制
+## 约束与限制<a name="1"></a>
 
 - 该接口与pytorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配
 
