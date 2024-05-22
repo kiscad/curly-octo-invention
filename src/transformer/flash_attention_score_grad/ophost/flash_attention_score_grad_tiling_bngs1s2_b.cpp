@@ -129,13 +129,13 @@ public:
                 return false;
             }
         }
-        
+
         if ((td_.opInfo.get_n() * td_.opInfo.get_g() * Align(td_.opInfo.get_sQ(), FP16_BLOCK_ELES) *
              Align(td_.opInfo.get_sKV(), FP16_BLOCK_ELES)) <= BEST_BASIC_BLOCK_NUM) {
             OPS_LOG_D("FlashAttentionScoreGradUbngs1s2BbTiling", "Ubngs1s2Bb isCapable check true.");
             return true;
         }
-        
+
         OPS_LOG_D("FlashAttentionScoreGradUbngs1s2BbTiling", "Ubngs1s2Bb isCapable check false.");
         return false;
     }
@@ -405,7 +405,7 @@ public:
                 } else if (isBNSS) {
                     td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BNSS);
                 } else {
-                    OPS_LOG_E("FlashAttentionScoreGradUbngs1s2BbTiling",
+                    OPS_LOG_D("FlashAttentionScoreGradUbngs1s2BbTiling",
                               "Ungs1s2Bb not support pseShape [%ld, %ld, %ld, %ld]", dim0, dim1, dim2, dim3);
                     return ge::GRAPH_FAILED;
                 }
