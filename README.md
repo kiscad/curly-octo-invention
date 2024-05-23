@@ -9,7 +9,7 @@
 
 例如对于大语言模型（Large Language Model, LLM）中最核心的一个融合算子Flash Attention，其核心实现如下图，图中Matmul算子（Cube）、Scale算子（Vector）、Mask算子（Vector）、SoftMax算子（Vector）、flash update算子（Vector）融合为Flash Attention融合算子。
 
-![原理图](./doc/fig/readme图.svg)
+![原理图](./docs/fig/readme图.png)
 
 融合算子通常有如下优势：
 
@@ -24,7 +24,7 @@
 融合算子代码目录结构如下：
 
   ```
-  ├── doc                                            # 算子使用说明和资料
+  ├── docs                                           # 算子使用说明和资料
   ├── examples                                       # 所有算子的使用示例代码
   |   ├── transformer                                # 大模型算子
   |       ├── flash_attention_score                  # 训练FA算子示例代码
@@ -53,10 +53,10 @@
 
 | 算子名                       | 概述                                                                                                                 | 实现接口                                                                                                                                                            |
 |---------------------------|--------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。                                                                       | <li>[FlashAttentionScore](./doc/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./doc/FlashAttentionVarLenScore.md)                                 |
-| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreV2](./doc/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./doc/FlashAttentionVarLenScoreV2.md)                        |
-| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                                                                                      | <li>[FlashAttentionScoreGrad](./doc/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./doc/FlashAttentionUnpaddingScoreGrad.md)          |
-| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数**。                    | <li>[FlashAttentionScoreGradV2](./doc/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./doc/FlashAttentionUnpaddingScoreGradV2.md) |
+| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。                                                                       | <li>[FlashAttentionScore](./docs/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./docs/FlashAttentionVarLenScore.md)                                 |
+| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreV2](./docs/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./docs/FlashAttentionVarLenScoreV2.md)                        |
+| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                                                                                      | <li>[FlashAttentionScoreGrad](./docs/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./docs/FlashAttentionUnpaddingScoreGrad.md)          |
+| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数**。                    | <li>[FlashAttentionScoreGradV2](./docs/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./docs/FlashAttentionUnpaddingScoreGradV2.md) |
 
 更多融合算子请参见[昇腾社区](https://www.hiascend.com/document/redirect/CannCommunityFusionOp)。
 
@@ -72,7 +72,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
 
 2. **安装依赖**
 
-   **以下所列仅为cann-ops-adv源码编译用到的依赖，python、gcc、cmake以及CANN开发套件包其他依赖的安装方法请参见配套版本[用户手册](https://https://hiascend.com/document/redirect/CannCommunityInstDepend)的“安装依赖”章节。**
+   **以下所列仅为cann-ops-adv源码编译用到的依赖，python、gcc、cmake以及CANN开发套件包其他依赖的安装方法请参见配套版本[用户手册](https://hiascend.com/document/redirect/CannCommunityInstDepend)的“安装依赖”章节。**
 
    - python >= 3.7.0
 
@@ -218,7 +218,7 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
   make -j 16                              # 编译并执行所有examples用例
   ```
 
-上述cmake编译参数详细解释请参见[cmake编译参数说明](./doc/common/cmake编译参数说明.md)。
+上述cmake编译参数详细解释请参见[cmake编译参数说明](./docs/common/cmake编译参数说明.md)。
 
 **说明**：当前还提供了一键式编译脚本，命令如下：
 
@@ -233,11 +233,11 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
 
 ### 融合算子源码导读
 
-学习一个全新的代码库并不是一件容易的事情，特别是CANN软件栈中的融合算子库，组件间以较为隐蔽的方式进行交互。在本导读中，我们尝试通过一个简单的、具体的示例来说明整个融合算子的编译、执行过程。对于每一个重要的步骤，我们都会给出其在代码中的具体位置，希望通过本导读，能够让新加入的开发人员和感兴趣的用户更快地、更深入地的理解融合算子代码库，单击[Link](./doc/common/融合算子源码导读.md)查看详情。
+学习一个全新的代码库并不是一件容易的事情，特别是CANN软件栈中的融合算子库，组件间以较为隐蔽的方式进行交互。在本导读中，我们尝试通过一个简单的、具体的示例来说明整个融合算子的编译、执行过程。对于每一个重要的步骤，我们都会给出其在代码中的具体位置，希望通过本导读，能够让新加入的开发人员和感兴趣的用户更快地、更深入地的理解融合算子代码库，单击[Link](./docs/common/融合算子源码导读.md)查看详情。
 
 ### 融合算子设计介绍
 
-详情请参见[FA/FAG算子设计介绍](./doc/common/FA-FAG算子设计介绍.md)。
+详情请参见[FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)。
 
 ## 贡献指南
 
