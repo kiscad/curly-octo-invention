@@ -12,12 +12,12 @@
 ########################################################################################################################
 
 # 严格检查源码实现的编译选项
-set(_Target intf_strict_compile_options)
+set(_Target intf_utest_strict_compile_options)
 add_library(${_Target} INTERFACE)
 target_compile_options(${_Target} INTERFACE -Wall -Werror -fno-common -fno-strict-aliasing)
 
 # Utest 场景公共配置
-set(_Target intf_utest_pub_asan)
+set(_Target intf_utest_pub)
 add_library(${_Target} INTERFACE)
 target_compile_definitions(${_Target} INTERFACE
         _GLIBCXX_USE_CXX11_ABI=0    # 必须设置, 以保证与其他依赖库兼容
@@ -37,6 +37,8 @@ target_compile_options(${_Target} INTERFACE
 )
 target_link_directories(${_Target} INTERFACE
         ${ASCEND_CANN_PACKAGE_PATH}/lib64
+        ${ASCEND_CANN_PACKAGE_PATH}/runtime/lib64
+        ${ASCEND_CANN_PACKAGE_PATH}/runtime/lib64/stub
 )
 target_link_libraries(${_Target} INTERFACE
         $<$<BOOL:${ENABLE_GCOV}>:gcov>

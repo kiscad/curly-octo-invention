@@ -15,8 +15,8 @@ set(_PublicInclude
         ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef
 )
 set(_PrivateInclude src)
-set(_PublicLinkLibraries register graph_base ascendalog ascendcl nnopbase)
-set(_PrivateLinkLibraries $<BUILD_INTERFACE:intf_strict_compile_options> dl tikicpulib::${ASCEND_PRODUCT_TYPE})
+set(_PublicLinkLibraries register graph_base ascendalog ascendcl nnopbase ascend_hal)
+set(_PrivateLinkLibraries $<BUILD_INTERFACE:intf_utest_strict_compile_options> dl tikicpulib::${ASCEND_PRODUCT_TYPE})
 
 # OpsTestUt_Utils
 set(_Target ${OpsTestUt_NamePrefix}_Utils)
@@ -25,6 +25,6 @@ target_sources(${_Target} PRIVATE ${_Sources})
 target_include_directories(${_Target} PUBLIC ${_PublicInclude})
 target_include_directories(${_Target} PRIVATE ${_PrivateInclude})
 target_compile_definitions(${_Target} PUBLIC LOG_CPP PROCESS_LOG)
-target_link_libraries(${_Target} PUBLIC ${_PublicLinkLibraries} $<BUILD_INTERFACE:intf_utest_pub_asan>)
+target_link_libraries(${_Target} PUBLIC ${_PublicLinkLibraries} $<BUILD_INTERFACE:intf_utest_pub>)
 target_link_libraries(${_Target} PRIVATE ${_PrivateLinkLibraries})
 target_compile_options(${_Target} PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>)

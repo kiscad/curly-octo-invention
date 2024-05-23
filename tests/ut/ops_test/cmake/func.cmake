@@ -191,7 +191,7 @@ function(OpsTest_Level1_AddOpKernelShared)
             -Wl,--as-needed
             -Wl,--no-whole-archive
             c_sec
-            $<BUILD_INTERFACE:intf_utest_pub_asan>
+            $<BUILD_INTERFACE:intf_utest_pub>
     )
     # 多 Kernel 处理
     set(_OpsTestUt_KernelLibraries CACHE INTERNAL "" FORCE)
@@ -269,7 +269,7 @@ function(OpsTest_Level1_AddOpUTestShared)
             -Wl,--no-whole-archive
             c_sec exe_graph
             ${TMP_PRIVATE_LINK_LIBRARIES_EXT}
-            $<BUILD_INTERFACE:intf_strict_compile_options>
+            $<BUILD_INTERFACE:intf_utest_strict_compile_options>
             tikicpulib::${ASCEND_PRODUCT_TYPE}
     )
     set(_Target ${OpsTestUt_NamePrefix}_${TMP_BRIEF}_Utest)
@@ -292,9 +292,9 @@ function(OpsTest_Level1_AddOpUTestShared)
                     -Wl,--no-whole-archive
                     c_sec exe_graph
                     ${TMP_PRIVATE_LINK_LIBRARIES_EXT}
-                    $<BUILD_INTERFACE:intf_strict_compile_options>
+                    $<BUILD_INTERFACE:intf_utest_strict_compile_options>
                     tikicpulib::${ASCEND_PRODUCT_TYPE}
-                    $<BUILD_INTERFACE:intf_utest_pub_asan>
+                    $<BUILD_INTERFACE:intf_utest_pub>
                     ${OpsTestUt_NamePrefix}_Utils
                     ${OpsTestUt_NamePrefix}_Tiling
             )
@@ -312,7 +312,7 @@ function(OpsTest_Level1_AddOpUTestShared)
     list(APPEND _Sources ${TMP_SOURCES_EXT} ${_Src1} ${_Src2})
     list(APPEND _PrivateInclude ${CMAKE_CURRENT_SOURCE_DIR}/utest)
     list(APPEND _PrivateLinkLibraries
-            $<BUILD_INTERFACE:intf_utest_pub_asan>
+            $<BUILD_INTERFACE:intf_utest_pub>
             ${OpsTestUt_NamePrefix}_Utils
             ${OpsTestUt_NamePrefix}_Utest
             ${OpsTestUt_NamePrefix}_Tiling
@@ -426,8 +426,8 @@ function(OpsTestUt_AddLaunch)
         target_link_libraries(${_Target} PRIVATE
                 -Wl,--whole-archive
                 ${_OpsTestUt_OpApiLinkLibrariesExt}
-                $<BUILD_INTERFACE:intf_strict_compile_options>
-                $<BUILD_INTERFACE:intf_utest_pub_asan>
+                $<BUILD_INTERFACE:intf_utest_strict_compile_options>
+                $<BUILD_INTERFACE:intf_utest_pub>
                 -Wl,--no-whole-archive
                 -lopapi
                 nnopbase
@@ -463,8 +463,8 @@ function(OpsTestUt_AddLaunch)
             -Wl,--as-needed
             -Wl,--no-whole-archive
             ${_OpsTestUt_TilingLinkLibrariesExt}
-            $<BUILD_INTERFACE:intf_strict_compile_options>
-            $<BUILD_INTERFACE:intf_utest_pub_asan>
+            $<BUILD_INTERFACE:intf_utest_strict_compile_options>
+            $<BUILD_INTERFACE:intf_utest_pub>
             $<BUILD_INTERFACE:ops_utils_tiling_headers>
             graph
             graph_base
@@ -491,8 +491,8 @@ function(OpsTestUt_AddLaunch)
             -Wl,--as-needed
             -Wl,--no-whole-archive
             c_sec
-            $<BUILD_INTERFACE:intf_strict_compile_options>
-            $<BUILD_INTERFACE:intf_utest_pub_asan>
+            $<BUILD_INTERFACE:intf_utest_strict_compile_options>
+            $<BUILD_INTERFACE:intf_utest_pub>
             ${OpsTestUt_NamePrefix}_Utils
             ${OpsTestUt_NamePrefix}_Tiling
     )

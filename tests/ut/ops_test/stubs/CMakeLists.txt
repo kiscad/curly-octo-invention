@@ -14,4 +14,4 @@ set(_Sources
 )
 add_library(${_Target} SHARED)
 target_sources(${_Target} PRIVATE ${_Sources})
-target_link_libraries(${_Target} PRIVATE $<BUILD_INTERFACE:intf_utest_pub_asan> ${OpsTestUt_NamePrefix}_Utils)
+target_link_libraries(${_Target} PRIVATE $<BUILD_INTERFACE:intf_utest_pub> ${OpsTestUt_NamePrefix}_Utils)
