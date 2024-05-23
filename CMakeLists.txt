@@ -485,6 +485,10 @@ foreach (_op_name ${OP_LIST})
     )
 endforeach ()
 
+install(DIRECTORY ${OPS_UTILS_INC_KERNEL}/
+        DESTINATION ${IMPL_INSTALL_DIR}/ascendc/common
+)
+
 foreach (op_dir ${OP_DIR_LIST})
     get_filename_component(_op_name "${op_dir}" NAME)
 

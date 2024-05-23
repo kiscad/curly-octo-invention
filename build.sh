@@ -30,6 +30,34 @@ fi
 
 CUSTOM_OPTION="-DBUILD_OPEN_PROJECT=ON"
 
+function help_info() {
+    echo "Usage: $0 [options]"
+    echo "Options:"
+    echo
+    echo "-h|--help            Displays help message."
+    echo
+    echo "-n|--op-name         Specifies the compiled operator. If there are multiple values, separate them with semicolons and use quotation marks. The default is all."
+    echo "                     For example: -n \"flash_attention_score\" or -n \"flash_attention_score;flash_attention_score_grad\""
+    echo
+    echo "-c|--compute-unit    Specifies the chip type. If there are multiple values, separate them with semicolons and use quotation marks. The default is ascend910b."
+    echo "                     For example: -c \"ascend910b\" or -c \"ascend910b;ascend310p\""
+    echo
+    echo "-t|--test            Executes a unit test (UT). If there are multiple values, separate them with semicolons and use quotation marks."
+    echo "                     For example: -t \"flash_attention_score\" or -t \"flash_attention_score;flash_attention_score_grad\" or -t \"all\""
+    echo
+    echo "-e|--example         Executes example."
+    echo
+    echo "--tiling_key         Sets the tiling key list for operators. If there are multiple values, separate them with semicolons and use quotation marks. The default is all."
+    echo "                     For example: --tiling_key \"1\" or --tiling_key \"1;2;3;4\""
+    echo
+    echo "--asan               Compiles with asan."
+    echo
+    echo "--cov                Compiles with cov."
+    echo
+    echo "--verbose            Displays more compilation information."
+    echo
+}
+
 function log() {
     local current_time=`date +"%Y-%m-%d %H:%M:%S"`
     echo "[$current_time] "$1
@@ -115,6 +143,10 @@ function build_test() {
 
 while [[ $# -gt 0 ]]; do
     case $1 in
+    -h|--help)
+        help_info
+        exit
+        ;;
     -n|--op-name)
         ascend_op_name="$2"
         shift 2
@@ -198,7 +230,7 @@ while [[ $# -gt 0 ]]; do
         COV="true"
         shift
         ;;
-    --tiling-key)
+    --tiling-key|--tiling_key)
         TILING_KEY="$2"
         shift 2
         ;;
@@ -207,7 +239,8 @@ while [[ $# -gt 0 ]]; do
         shift 2
         ;;
     *)
-        break
+        help_info
+        exit 1
         ;;
     esac
 done
