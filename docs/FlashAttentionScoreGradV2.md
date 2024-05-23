@@ -68,23 +68,6 @@ Atlas A2 训练系列产品
 5. 计算dk，$dq = Matmul(ds^T, query) * scale$，本计算将转置后的ds结果与query做matmul做计算，并将结果与scale相乘得到结果dk。
 6. 计算dv，$dv = Matmul(DropOut(p)^T, dy)$；本计算p的结果做drop计算，转置后与dy做matmul做计算。
 
-如下示例给出了小算子和融合算子的对应关系：
-
-```python
-### 小算子 
-### 输入：query、key、value、dy、p(softmax_res)
-### 输出dq、dk、dv
-dv = Matmul(p^T, dy)
-dp = Matmul(dy, value^T)
-ds = p * (dp - rowsum(p*dp))
-dq = Matmul(ds, key)
-dk = Matmul(ds^T, query)
-
-### 融合算子，具体接口入参及顺序参考算子原型
-dq, dk, dv = FlashAttentionScoreGrad(query, key, value, dy, pse, drop_mask, atten_mask, softmax_max, softmax_sum, attention_in, scale) 
-
-```
-
 ## 算子执行接口
 
 每个算子分为两段式接口，必须先调用“aclnnFlashAttentionScoreGradV2GetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionScoreGradV2”接口执行计算。

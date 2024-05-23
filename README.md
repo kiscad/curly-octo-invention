@@ -3,7 +3,7 @@
 
 ## 概述
 
-该源码仓详细介绍了什么是融合算子，使用融合算子的优势，并提供了融合算子的详细使用说明等。
+cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 
 融合算子是指将多个独立的“小算子”融合成一个“大算子”，多个小算子的功能和大算子的功能等价，融合算子在性能或者内存等方面优于独立的小算子。可以根据具体算法的实现自由融合向量（Vector）、矩阵（Cube）算子以达到性能或者内存收益。
 
@@ -51,8 +51,8 @@
 ## 融合算子列表
 
 
-| 算子名                       | 概述                                                                                                                 | 实现接口                                                                                                                                                            |
-|---------------------------|--------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 算子名                       | 概述                                                                                                                 | 实现接口                                                                                                                                                              |
+|---------------------------|--------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。                                                                       | <li>[FlashAttentionScore](./docs/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./docs/FlashAttentionVarLenScore.md)                                 |
 | FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreV2](./docs/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./docs/FlashAttentionVarLenScoreV2.md)                        |
 | FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                                                                                      | <li>[FlashAttentionScoreGrad](./docs/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./docs/FlashAttentionUnpaddingScoreGrad.md)          |
