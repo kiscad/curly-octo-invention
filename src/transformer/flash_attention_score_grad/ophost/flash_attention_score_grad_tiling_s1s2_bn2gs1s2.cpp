@@ -1034,6 +1034,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
                                                   UB_BASIC_LIMIT_SIZE / fBaseParams.pseAlibiBaseS2);
         }
         fBaseParams.pseAlibiBaseS1 = std::max(fBaseParams.pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1Inner);
+        if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
+            if (tilingData.s1s2BNGS1S2BaseParams.get_s2() > 1024) {
+                fBaseParams.pseAlibiBaseS2 = 1024;
+            } else {
+                fBaseParams.pseAlibiBaseS2 = fBaseParams.s2Align;
+            }
+            fBaseParams.pseAlibiBaseS1 = s1Inner;
+        }
         int64_t pseAlibiBytes = AlignUp(fBaseParams.pseAlibiBaseS2 * fBaseParams.pseAlibiBaseS1 * 2, GM_ALIGN) * fBaseParams.coreNum;
         workspaces[0] += pseAlibiBytes;
     }

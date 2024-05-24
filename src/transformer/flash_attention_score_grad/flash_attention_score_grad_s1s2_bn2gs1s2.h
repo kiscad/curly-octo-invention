@@ -1341,7 +1341,6 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 
     LocalTensor<T1> pseUbT1 = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
     LocalTensor<half> pseUb = pseUbT1.template ReinterpretCast<half>();
-    LocalTensor<T2> castTensor = tmpBuffer.Get<T2>();
     if constexpr (IS_PSE == ENABLE) {
         pseInfo.bSSOffset = bDimIdx * s1 * s2;
         pseInfo.s2SizeAcc = bDimIdx * s2;
@@ -1360,7 +1359,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         LocalTensor<T2> noCastedPseUb = ubBuffer.GetWithOffset<T2>(0 / sizeof(T2), 0);
         if (pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
             pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
-            PseSlopeCopyIn<T2, true>(castTensor, pseUb, pseSlope, this->pseAlibiGm, pseInfo);
+            PseSlopeCopyIn<T2, true>(noCastedPseUb, pseUb, pseSlope, this->pseAlibiGm, pseInfo);
         } else {
             if constexpr (INPUT_LAYOUT == TND) {
                 PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(noCastedPseUb, pseUbT1, this->pseGm, pseInfo);
@@ -1437,6 +1436,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         if (TilingData->s1s2BNGS1S2BaseParams.pseShapeType == 0) {
             repeatTimes = 1;
         }
+        LocalTensor<T2> castTensor = tmpBuffer.Get<T2>();
         if (!(pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
             pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE)) {
             uint32_t calculateRowsAlign = (s2Extend + input_block_num - 1) / input_block_num * input_block_num;

@@ -116,6 +116,29 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Ubngs1s2_Bb                  /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_PseInnerGenerate_Case_005", true,                  /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(2, 16, 1, 256, 256, 32,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 0.9f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 0, 3,                                        /* InnerPrecise, Sparsemode, pseType */
+                    PseShapeType::SLOPE_N1,                         /* PseShapeType */
+                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {256,256},                                      /* ActualSeqQTensorData */
+                    {256,256},                                      /* ActualSeqKVTensorData */
+                    {1},                                            /* qStartIdxTensorData */
+                    {2}),                                           /* kvStartIdxTensorData */
+            FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2              /* TilingTemplatePriority */
             )
 
 );
