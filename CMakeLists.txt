@@ -381,7 +381,7 @@ target_include_directories(ops_proto_headers INTERFACE
         $<BUILD_INTERFACE:${generate_proto_dir}>
         $<BUILD_INTERFACE:${generate_proto_dir}/inner>
         $<BUILD_INTERFACE:${generate_proto_dir}/exc>
-        $<INSTALL_INTERFACE:include/ops/proto>
+        $<INSTALL_INTERFACE:include/ops_adv/proto>
 )
 
 if ((NOT BUILD_OPEN_PROJECT) AND ("${PRODUCT_SIDE}" STREQUAL "device"))
@@ -407,10 +407,10 @@ endif ()
 if (NOT BUILD_OPEN_PROJECT)
     if (generate_proto_srcs)
         install_package(
-                PACKAGE ops
+                PACKAGE ops_adv
                 TARGETS ops_proto_headers
                 FILES ${generate_proto_headers}
-                DESTINATION include/ops/proto
+                DESTINATION include/ops_adv/proto
         )
     endif ()
 endif ()

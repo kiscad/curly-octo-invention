@@ -11,10 +11,9 @@ add_library(ops_utils_tiling_headers INTERFACE)
 
 target_include_directories(ops_utils_tiling_headers INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
-        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include>
-        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog>
-        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef>
-        $<INSTALL_INTERFACE:include/ops/utils>
+        $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog>>
+        $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef>>
+        $<INSTALL_INTERFACE:include/ops_adv/utils>
 )
 
 target_compile_definitions(ops_utils_tiling_headers INTERFACE
@@ -26,9 +25,9 @@ add_library(ops_utils_proto_headers INTERFACE)
 
 target_include_directories(ops_utils_proto_headers INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
-        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog>
-        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef>
-        $<INSTALL_INTERFACE:include/ops/utils>
+        $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog>>
+        $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef>>
+        $<INSTALL_INTERFACE:include/ops_adv/utils>
 )
 
 target_compile_definitions(ops_utils_proto_headers INTERFACE
@@ -38,9 +37,9 @@ target_compile_definitions(ops_utils_proto_headers INTERFACE
 
 if(NOT BUILD_OPEN_PROJECT)
     install_package(
-            PACKAGE ops
+            PACKAGE ops_adv
             TARGETS ops_utils_tiling_headers ops_utils_proto_headers
             DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/inc/
-            DESTINATION include/ops/utils
+            DESTINATION include/ops_adv/utils
     )
 endif()
