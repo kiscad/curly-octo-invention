@@ -30,7 +30,7 @@ Atlas A2 训练系列产品
 ## 实现原理
 图1 训练计算流程图
 
-![FA图](./fig/FlashAttentionScoreV2.svg)
+![FA图](./fig/FlashAttentionScoreV2.png)
 
 按照flashAttention正向计算流程实现，整体计算流程如下：
 

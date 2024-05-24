@@ -54,7 +54,7 @@ Atlas A2 训练系列产品
 ## 实现原理
 
 图1 计算流程图
- ![FAG图](./fig/FlashAttentionScoreGrad.svg)
+ ![FAG图](./fig/FlashAttentionScoreGrad.png)
 
 按照flashAttention反向计算流程实现，整体计算流程如下：
 1. 重计算p，$p = SimpledSoftmax(Mask(Matmul(query, key^T) + pse) * scale)$，本步骤重计算了fa流程中的softmax结果p，计算结果保存的ub中。

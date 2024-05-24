@@ -194,7 +194,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
 
 执行上述命令后，自定义算子run包会默认安装到CANN软件包目录，例如，`/usr/local/Ascend/ascend-toolkit/latest/opp/vendors/` 目录。
 
-### 单元测试编译执行（UT）
+### 单元测试编译执行
 
 UT（单元测试用例），用来看护编译是否正常，依次执行如下命令：
 
@@ -207,7 +207,7 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
 
 执行UT用例依赖gtest单元测试框架，关于gtest更多功能请参见[gtest官网](https://google.github.io/googletest/advanced.html#running-a-subset-of-the-tests)。
 
-### 示例工程编译执行（Examples）
+### 示例工程编译执行
 
 此操作需要在真实NPU环境上进行，并且依赖CANN开发套件包和算子二进制包，因此在编译前，需要参见[环境准备](#1)章节安装配套版本的CANN开发套件包和算子二进制包，并设置环境变量。
 
