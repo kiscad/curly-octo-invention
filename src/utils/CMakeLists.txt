@@ -10,35 +10,37 @@
 add_library(ops_utils_tiling_headers INTERFACE)
 
 target_include_directories(ops_utils_tiling_headers INTERFACE
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
-    $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include>
-    $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog>
-    $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef>
-    $<INSTALL_INTERFACE:include/ops/utils>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
+        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include>
+        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog>
+        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef>
+        $<INSTALL_INTERFACE:include/ops/utils>
 )
 
 target_compile_definitions(ops_utils_tiling_headers INTERFACE
-    OPS_UTILS_LOG_SUB_MOD_NAME="OP_TILING"
+        OPS_UTILS_LOG_SUB_MOD_NAME="OP_TILING"
+        OPS_UTILS_LOG_PACKAGE_TYPE=$<IF:$<BOOL:${BUILD_OPEN_PROJECT}>,"[Custom]","">
 )
 
 add_library(ops_utils_proto_headers INTERFACE)
 
 target_include_directories(ops_utils_proto_headers INTERFACE
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
-    $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog>
-    $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef>
-    $<INSTALL_INTERFACE:include/ops/utils>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
+        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog>
+        $<BUILD_INTERFACE:${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef>
+        $<INSTALL_INTERFACE:include/ops/utils>
 )
 
 target_compile_definitions(ops_utils_proto_headers INTERFACE
-    OPS_UTILS_LOG_SUB_MOD_NAME="OP_PROTO"
+        OPS_UTILS_LOG_SUB_MOD_NAME="OP_PROTO"
+        OPS_UTILS_LOG_PACKAGE_TYPE=$<IF:$<BOOL:${BUILD_OPEN_PROJECT}>,"[Custom]","">
 )
 
 if(NOT BUILD_OPEN_PROJECT)
     install_package(
-        PACKAGE ops
-        TARGETS ops_utils_tiling_headers ops_utils_proto_headers
-        DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/inc/
-        DESTINATION include/ops/utils
+            PACKAGE ops
+            TARGETS ops_utils_tiling_headers ops_utils_proto_headers
+            DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/inc/
+            DESTINATION include/ops/utils
     )
 endif()

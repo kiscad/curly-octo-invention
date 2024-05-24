@@ -40,4 +40,4 @@ TILING_DATA_FIELD_DEF(uint32_t, paramsAlign);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(CopyTransposeTilingOp, CopyTransposeTiling)
 
-}  // namespace optiling
+} // namespace optiling

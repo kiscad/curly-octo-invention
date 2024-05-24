@@ -28,7 +28,6 @@ target_compile_options(intf_pub INTERFACE
 target_compile_definitions(intf_pub INTERFACE
         $<$<COMPILE_LANGUAGE:CXX>:_GLIBCXX_USE_CXX11_ABI=0>
         $<$<CONFIG:Release>:_FORTIFY_SOURCE=2>
-        $<$<BOOL:${BUILD_OPEN_PROJECT}>:BUILD_OPEN_PROJECT>
 )
 
 target_link_options(intf_pub INTERFACE
