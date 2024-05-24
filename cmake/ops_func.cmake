@@ -118,6 +118,7 @@ function(add_ops_info_target)
 
     set(OPS_INFO_TARGET generate_ops_info_${OPINFO_COMPUTE_UNIT})
     set(OPS_INFO_JSON ${ASCEND_AUTOGEN_DIR}/aic-${OPINFO_COMPUTE_UNIT}-ops-info.json)
+    set(CUSTOM_OPS_INFO_DIR ${CUSTOM_DIR}/op_impl/ai_core/tbe/config/${OPINFO_COMPUTE_UNIT})
 
     set(OPS_INFO_INI          ${base_aclnn_binary_dir}/aic-${OPINFO_COMPUTE_UNIT}-ops-info.ini)
     set(OPS_INFO_INNER_INI    ${base_aclnn_binary_dir}/inner/aic-${OPINFO_COMPUTE_UNIT}-ops-info.ini)
@@ -129,6 +130,8 @@ function(add_ops_info_target)
             ${OPS_INFO_INNER_INI}
             ${OPS_INFO_EXCLUDE_INI}
             ${OPS_INFO_JSON}
+            COMMAND mkdir -p ${CUSTOM_OPS_INFO_DIR}
+            COMMAND cp -f ${OPS_INFO_JSON} ${CUSTOM_OPS_INFO_DIR}
     )
 
     add_custom_target(${OPS_INFO_TARGET} ALL
@@ -361,7 +364,7 @@ function(add_bin_compile_target)
             )
 
             if (ENABLE_OPS_HOST)
-                add_dependencies(${OP_TARGET_NAME}_${op_index} optiling)
+                add_dependencies(${OP_TARGET_NAME}_${op_index} optiling generate_ops_info)
             endif ()
             add_dependencies(${OP_TARGET_NAME}_${op_index} ${OP_TARGET_NAME}_src_copy ${OP_TARGET_NAME}_py_copy)
             add_dependencies(${OP_TARGET_NAME} ${OP_TARGET_NAME}_${op_index})
