@@ -116,6 +116,18 @@ bool FaParam::Init()
             layout = "TND";
             t1 = actualSeqQLenTensorData.empty() ? t1 : actualSeqQLenTensorData.back();
             t2 = actualSeqKVLenTensorData.empty() ? t2 : actualSeqKVLenTensorData.back();
+            if (actualSeqQLenTensorData.size() > 1) {
+                auto &arr1 = actualSeqQLenTensorData;
+                auto &arr2 = actualSeqKVLenTensorData;
+                for (auto it1 = arr1.begin(), it2 = arr2.begin();
+                    it1 != arr1.end() - 1 && it2 != arr2.end() - 1;
+                    ++it1, ++it2)
+                {
+                    productS1S2 += (*(it1 + 1) - *it1) * (*(it2 + 1) - *it2);
+                }
+            } else {
+                productS1S2 = t1 * t2;
+            }
             layout1 = {t1, n1, d};
             layout2 = {t2, n2, d};
             break;
@@ -166,6 +178,14 @@ bool FaParam::Init()
         case PseShapeType::SLOPE_N1:
             layoutPseStr = "n1";
             layoutPse = {n1};
+            break;
+        case PseShapeType::TND_1S:
+            layoutPseStr = "TND_1S";
+            layoutPse = {t2 * n1};
+            break;
+        case PseShapeType::TND_SS:
+            layoutPseStr = "TND_SS";
+            layoutPse = {productS1S2 * n1};
             break;
         default:
             layoutPseStr = "None";

@@ -42,6 +42,8 @@ public:
         S1_S2,
         SLOPE_B_N1,
         SLOPE_N1,
+        TND_1S,
+        TND_SS
     };
 
     enum class DropMaskShapeType {
@@ -113,6 +115,7 @@ public:
     int64_t h2 = 0;
     int64_t t1 = 0;
     int64_t t2 = 0;
+    int64_t productS1S2 = 0;
     std::string layout;
 
     /* 输入输出 */

@@ -1788,15 +1788,23 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     if constexpr (INPUT_LAYOUT == TND) {
         dropMaskInfo.s2TotalSize = static_cast<int64_t>(seqS2[bDimIdx]);
         int64_t bSSOffset = 0;
+        int64_t s2Accu = 0;
         for (int64_t bidx = 0; bidx < bDimIdxTmp; bidx++) {
             bSSOffset += static_cast<int64_t>(seqS1[bidx]) * static_cast<int64_t>(seqS2[bidx]);
+            s2Accu += static_cast<int64_t>(seqS2[bidx]);
         }
         dropMaskInfo.bSSOffset = bSSOffset;
         dropMaskInfo.s1Size = static_cast<int64_t>(seqS1[bDimIdxTmp]);
         dropMaskInfo.s2Size = static_cast<int64_t>(seqS2[bDimIdxTmp]);
+        pseInfo.bSSOffset = bSSOffset;
+        pseInfo.s2SizeAcc = s2Accu;
+        pseInfo.s1Size = dropMaskInfo.s1Size;
+        pseInfo.s2Size = dropMaskInfo.s2Size;
     } else {
         dropMaskInfo.s2TotalSize = s2;
         dropMaskInfo.bSSOffset = bDimIdx * s1 * s2;
+        pseInfo.s2SizeAcc = bDimIdx * s2;
+        pseInfo.bSSOffset = dropMaskInfo.bSSOffset;
     }
     // for compute dropout mask offset
     dropMaskInfo.gOutIdx = gDimIdx;

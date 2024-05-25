@@ -68,7 +68,7 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
     uint32_t pseOptional;
     uint32_t pseShapeType = 0;
     uint32_t pseDtype = 0;
- 
+
     uint32_t queryType;
     uint32_t attenMaskOptional;
     uint32_t attenMaskShapeType = 0;
@@ -146,6 +146,7 @@ protected:
     virtual void SetQKVStartIdx();
     ge::graphStatus CheckAttenMaskShape();
     ge::graphStatus ProcessPseInfo(const char *inputLayout);
+    ge::graphStatus ProcessPseNormal(const char *inputLayout);
     ge::graphStatus ProcessSparseModeInfo();
     ge::graphStatus ProcessTokensInfo();
     ge::graphStatus SaveToTilingData();

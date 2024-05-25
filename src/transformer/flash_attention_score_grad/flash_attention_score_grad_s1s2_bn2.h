@@ -1990,7 +1990,12 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             if (!isFirst) {
                 wait_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
             }
-
+            if constexpr (LAYOUT == TND) {
+                pseInfo.bSSOffset = seqS1S2ProductSum;
+                pseInfo.s2SizeAcc = seqS2CurrentOffset;
+                pseInfo.s1Size = seqS1Current;
+                pseInfo.s2Size = seqS2Current;
+            }
             pseInfo.vec1S1RealSize = emitInsn.s1Inner;
             pseInfo.s1oIdx = emitInsn.s1Index;
             pseInfo.s2StartIdx = emitInsn.s2Index;

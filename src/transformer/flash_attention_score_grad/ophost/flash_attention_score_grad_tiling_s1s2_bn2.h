@@ -79,6 +79,7 @@ private:
     ge::graphStatus CheckTokens();
     ge::graphStatus GetAttenMaskInfo();
     ge::graphStatus GetPseInfo();
+    ge::graphStatus ProcessNormalPse();
     ge::graphStatus CheckAttenMaskShape();
     ge::graphStatus DoBlockTiling();
     ge::graphStatus DoCastTiling();

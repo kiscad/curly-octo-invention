@@ -450,6 +450,90 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_020", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel, Deterministic */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000011100032134UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(1, 5, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
+                    0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 8,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::TND_1S,                /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {2048},                                         /* ActualSeqQTensorData */
+                    {2048}),                                        /* ActualSeqKVTensorData */
+            FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_UnpaddedAttention_Case_021", true,                 /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel, Deterministic */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000011100032134UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(1, 5, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
+                    0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 8,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::TND_SS,                /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {2048},                                         /* ActualSeqQTensorData */
+                    {2048}),                                        /* ActualSeqKVTensorData */
+            FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_UnpaddedAttention_Case_022", true,                 /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000000111033434UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 2,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::TND_1S,                 /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
+                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+            FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_UnpaddedAttention_Case_023", true,                 /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000000111033434UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 2,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::TND_SS,                 /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
+                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+            FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_UnpaddedAttention_Case_024", true,                 /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(false,                                /* ExpectSuccess */
                               10000000000101032434UL,               /* ExpectTilingKey */
@@ -469,7 +553,7 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
-    FagCase("Fag_UnpaddedAttention_Case_021", true,                 /* CaseName, Enable */
+    FagCase("Fag_UnpaddedAttention_Case_025", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(false,                                /* ExpectSuccess */

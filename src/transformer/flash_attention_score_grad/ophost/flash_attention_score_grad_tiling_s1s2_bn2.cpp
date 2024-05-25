@@ -281,7 +281,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::SetQKVStartIdx() {
         return;
     }
     tmpData_.qStartIdx = value[0];
- 
+
     auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX);
     if (kvStartIdxTensor == nullptr) {
         OPS_LOG_W(context_, "[%s]kvStartIdxTensor is null pointer", templateNameBn2);
@@ -300,9 +300,64 @@ void FlashAttentionScoreGradTilingS1s2Bn2::SetQKVStartIdx() {
         return;
     }
     tmpData_.kvStartIdx = kvValue[0];
- 
+
     td_.opInfo.set_qStartIdx(tmpData_.qStartIdx);
     td_.opInfo.set_kvStartIdx(tmpData_.kvStartIdx);
+}
+
+ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::ProcessNormalPse()
+{
+    auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
+    auto storageShape = pseShape->GetStorageShape();
+    auto pseShapeDims = storageShape.GetDimNum();
+    if (pseShapeDims != DIM_4) {
+        OPS_LOG_E(context_, "FlashAttentionScoreGradTilingS1s2Bn2 not support pseShape dim num: %zu",
+                    pseShapeDims);
+        return ge::GRAPH_FAILED;
+    }
+    auto dim0 = storageShape.GetDim(DIM_0);
+    auto dim1 = storageShape.GetDim(DIM_1);
+    auto dim2 = storageShape.GetDim(DIM_2);
+    auto dim3 = storageShape.GetDim(DIM_3);
+    // [B N S1 S2](0)  [B N 1 S2](1)  [1 N S1 S2](2)shape判断
+    int64_t shapeN1 = td_.opInfo.get_N2() * td_.opInfo.get_G();
+    bool isBNS = (dim0 == td_.opInfo.get_B()) && (dim1 == shapeN1) && (dim3 == td_.opInfo.get_S2());
+    bool isBNSS = isBNS && (dim2 == td_.opInfo.get_S1());
+    bool isBN1S = isBNS && (dim2 == 1);
+    bool is1NSS =
+        (dim0 == 1) && (dim1 == shapeN1) && (dim2 == td_.opInfo.get_S1()) && (dim3 == td_.opInfo.get_S2());
+    // [B N H S2](4)  [1 N H S2](5) shape判断
+    bool isNHS = (dim1 == shapeN1) && (dim2 == PSE_ALIBI_S1_SIZE) && (dim3 == td_.opInfo.get_S2());
+    // alibi条件1: S1 = S2 且 S1 >= 1024
+    // alibi条件2: 下三角
+    bool alibiCondi1 =
+        (td_.opInfo.get_S1() == td_.opInfo.get_S2()) && (td_.opInfo.get_S1() >= PSE_ALIBI_S1_SIZE);
+    bool alibiCondi2 =
+        (td_.opInfo.get_preTokens() >= int32_t(td_.opInfo.get_S1())) && (td_.opInfo.get_nextTokens() == 0);
+    bool isAlibiBNHS = isNHS && (dim0 == td_.opInfo.get_B()) && alibiCondi1 && alibiCondi2;
+    bool isAlibi1NHS = isNHS && (dim0 == 1) && alibiCondi1 && alibiCondi2;
+    bool isUnpad = td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND);
+    // 设置shape类型
+    if (isUnpad && isNHS && (dim0 == 1) && alibiCondi2) {
+        td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_1NHS);
+    } else if (isUnpad && isNHS && (dim0 == td_.opInfo.get_B()) && alibiCondi2) {
+        td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BNHS);
+    } else if (is1NSS && !isUnpad) {
+        td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_1NSS);
+    } else if (isBN1S && !isUnpad) {
+        td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BN1S);
+    } else if (isBNSS && !isUnpad) {
+        td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BNSS);
+    } else if (isAlibi1NHS) {
+        td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_1NHS);
+    } else if (isAlibiBNHS) {
+        td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BNHS);
+    } else {
+        OPS_LOG_E(context_, "The shape of pse[%ld,%ld,%ld,%ld] is invalid or tocken[%ld,%ld] not casual", dim0,
+                    dim1, dim2, dim3, td_.opInfo.get_preTokens(), td_.opInfo.get_nextTokens());
+        return ge::GRAPH_FAILED;
+    }
+    return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
@@ -317,6 +372,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
         tmpData_.pse_cfg = PseConfig::EXIST_PSE;
         auto storageShape = pseShape->GetStorageShape();
         auto pseShapeDims = storageShape.GetDimNum();
+        bool isUnpad = td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND);
         if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
             tmpData_.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             if (pseShapeDims != 2 && pseShapeDims != 1) {
@@ -327,54 +383,18 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
             if (pseShapeDims == 1) {
                 td_.opInfo.set_pseShapeType(PSE_1_N2_G_SLOPE);
             }
-        } else {
-            if (pseShapeDims != DIM_4) {
-                OPS_LOG_E(context_, "FlashAttentionScoreGradTilingS1s2Bn2 not support pseShape dim num: %zu",
-                          pseShapeDims);
-                return ge::GRAPH_FAILED;
-            }
+        } else if (pseShapeDims == 1 && isUnpad) {
             auto dim0 = storageShape.GetDim(DIM_0);
-            auto dim1 = storageShape.GetDim(DIM_1);
-            auto dim2 = storageShape.GetDim(DIM_2);
-            auto dim3 = storageShape.GetDim(DIM_3);
-            // [B N S1 S2](0)  [B N 1 S2](1)  [1 N S1 S2](2)shape判断
             int64_t shapeN1 = td_.opInfo.get_N2() * td_.opInfo.get_G();
-            bool isBNS = (dim0 == td_.opInfo.get_B()) && (dim1 == shapeN1) && (dim3 == td_.opInfo.get_S2());
-            bool isBNSS = isBNS && (dim2 == td_.opInfo.get_S1());
-            bool isBN1S = isBNS && (dim2 == 1);
-            bool is1NSS =
-                (dim0 == 1) && (dim1 == shapeN1) && (dim2 == td_.opInfo.get_S1()) && (dim3 == td_.opInfo.get_S2());
-            // [B N H S2](4)  [1 N H S2](5) shape判断
-            bool isNHS = (dim1 == shapeN1) && (dim2 == PSE_ALIBI_S1_SIZE) && (dim3 == td_.opInfo.get_S2());
-            // alibi条件1: S1 = S2 且 S1 >= 1024
-            // alibi条件2: 下三角
-            bool alibiCondi1 =
-                (td_.opInfo.get_S1() == td_.opInfo.get_S2()) && (td_.opInfo.get_S1() >= PSE_ALIBI_S1_SIZE);
-            bool alibiCondi2 =
-                (td_.opInfo.get_preTokens() >= int32_t(td_.opInfo.get_S1())) && (td_.opInfo.get_nextTokens() == 0);
-            bool isAlibiBNHS = isNHS && (dim0 == td_.opInfo.get_B()) && alibiCondi1 && alibiCondi2;
-            bool isAlibi1NHS = isNHS && (dim0 == 1) && alibiCondi1 && alibiCondi2;
-            bool isUnpad = td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND);
-            // 设置shape类型
-            if (isUnpad && isNHS && (dim0 == 1) && alibiCondi2) {
-                td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_1NHS);
-            } else if (isUnpad && isNHS && (dim0 == td_.opInfo.get_B()) && alibiCondi2) {
-                td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BNHS);
-            } else if (is1NSS) {
-                td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_1NSS);
-            } else if (isBN1S) {
+            bool isUnpadBN1S = isUnpad && (dim0 == tmpData_.t2 * shapeN1);
+            bool isUnpadBNSS = isUnpad && (dim0 == tmpData_.sumS1S2Product * shapeN1);
+            if (isUnpadBN1S) {
                 td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BN1S);
-            } else if (isBNSS) {
+            } else if (isUnpadBNSS) {
                 td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BNSS);
-            } else if (isAlibi1NHS) {
-                td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_1NHS);
-            } else if (isAlibiBNHS) {
-                td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BNHS);
-            } else {
-                OPS_LOG_E(context_, "The shape of pse[%ld,%ld,%ld,%ld] is invalid or tocken[%ld,%ld] not casual", dim0,
-                          dim1, dim2, dim3, td_.opInfo.get_preTokens(), td_.opInfo.get_nextTokens());
-                return ge::GRAPH_FAILED;
             }
+        } else {
+            return ProcessNormalPse();
         }
     }
     return ge::GRAPH_SUCCESS;
@@ -599,7 +619,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
         }
     }
     td_.opInfo.set_pseType(tmpData_.pseType);
-    
+
 
     SetBandIdx();
     status = CheckTokens();
@@ -1191,7 +1211,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
         int64_t pseAlibiBytes = AlignUp(tmpData_.pseAlibiBaseS2 * tmpData_.pseAlibiBaseS1 * 2, GM_ALIGN) *
                                 td_.opInfo.get_usedCoreNum();
         workspaces[0] += pseAlibiBytes;
-        
+
         td_.opInfo.set_pseAlibiBaseS1(tmpData_.pseAlibiBaseS1);
         td_.opInfo.set_pseAlibiBaseS2(tmpData_.pseAlibiBaseS2);
     }
