@@ -25,10 +25,9 @@ target_compile_definitions(${_Target} INTERFACE
         ASCENDC_OP_TEST_UT
         $<$<CONFIG:Release>:CFG_BUILD_NDEBUG>
         $<$<CONFIG:Debug>:CFG_BUILD_DEBUG>
-        $<$<BOOL:${BUILD_OPEN_PROJECT}>:BUILD_OPEN_PROJECT>
 )
 target_compile_options(${_Target} INTERFACE
-        -Wall
+        -Werror
         -fPIC
         $<IF:$<VERSION_GREATER:${CMAKE_C_COMPILER_VERSION},4.8.5>,-fstack-protector-strong,-fstack-protector-all>
         -g

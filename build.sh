@@ -117,7 +117,11 @@ function gen_bisheng(){
     echo "#!/bin/bash" >> bisheng
     echo "ccache_args=""\"""${ccache_program} ${BISHENG_REAL_PATH}""\"" >> bisheng
     echo "args=""$""@" >> bisheng
-    echo "echo ""\"""$""{ccache_args} ""$""args""\"" >> bisheng
+
+    if [ "${VERBOSE}" == "true" ];then
+        echo "echo ""\"""$""{ccache_args} ""$""args""\"" >> bisheng
+    fi
+
     echo "eval ""\"""$""{ccache_args} ""$""args""\"" >> bisheng
     chmod +x bisheng
 

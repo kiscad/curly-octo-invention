@@ -10,6 +10,8 @@
 add_ops_compile_options(
         OP_NAME FlashAttentionScoreGrad
         OPTIONS --cce-auto-sync=off
+                -Wno-deprecated-declarations
+                -Werror
 )
 
 target_sources(op_host_aclnnInner PRIVATE
