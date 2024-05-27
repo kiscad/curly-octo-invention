@@ -520,12 +520,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
             return ge::GRAPH_PARAM_INVALID;
         }
 
-        for (size_t i = 0; i < UNPAD_S1S2_BATCH_MAX_SIZE; i++) {
-            fBaseParams.actualSeqQlen[i] = 0;
-            fBaseParams.actualSeqKvlen[i] = 0;
-        }
-
-        std::vector<int64_t> actualSeqQlen, actualSeqKvlen;
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
         const int64_t *kvValue = actualSeqKvlenTensor->GetData<int64_t>();
         OPS_ERR_IF(
@@ -534,23 +528,20 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
             return ge::GRAPH_FAILED);
         for (size_t i = 0; i < seqQShapeSize; i++) {
             if (i == 0) {
-                actualSeqQlen.push_back(qValue[i]);
-                actualSeqKvlen.push_back(kvValue[i]);
+                fBaseParams.actualSeqQlen.push_back(qValue[i]);
+                fBaseParams.actualSeqKvlen.push_back(kvValue[i]);
             } else {
-                actualSeqQlen.push_back(qValue[i] - qValue[i - 1]);
-                actualSeqKvlen.push_back(kvValue[i] - kvValue[i - 1]);
+                fBaseParams.actualSeqQlen.push_back(qValue[i] - qValue[i - 1]);
+                fBaseParams.actualSeqKvlen.push_back(kvValue[i] - kvValue[i - 1]);
             }
-            fBaseParams.sumS1S2Product += actualSeqQlen[i] * actualSeqKvlen[i];
+            fBaseParams.sumS1S2Product += fBaseParams.actualSeqQlen[i] * fBaseParams.actualSeqKvlen[i];
         }
-
-        std::copy(actualSeqQlen.begin(), actualSeqQlen.end(), fBaseParams.actualSeqQlen);
-        std::copy(actualSeqKvlen.begin(), actualSeqKvlen.end(), fBaseParams.actualSeqKvlen);
 
         fBaseParams.b = seqQShapeSize;
         fBaseParams.t1 = qValue[seqQShapeSize - 1];
         fBaseParams.t2 = kvValue[seqQShapeSize - 1];
-        fBaseParams.s1 = *std::max_element(actualSeqQlen.begin(), actualSeqQlen.end());
-        fBaseParams.s2 = *std::max_element(actualSeqKvlen.begin(), actualSeqKvlen.end());
+        fBaseParams.s1 = *std::max_element(fBaseParams.actualSeqQlen.begin(), fBaseParams.actualSeqQlen.end());
+        fBaseParams.s2 = *std::max_element(fBaseParams.actualSeqKvlen.begin(), fBaseParams.actualSeqKvlen.end());
         fBaseParams.n2 = keyShape->GetStorageShape().GetDim(INPUT_DIM_1);
         fBaseParams.g =
             queryShape->GetStorageShape().GetDim(INPUT_DIM_1) / keyShape->GetStorageShape().GetDim(INPUT_DIM_1);

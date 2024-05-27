@@ -104,8 +104,8 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
     uint32_t sparseMode;
     std::vector<int64_t> prefixN;
 
-    int64_t actualSeqQlen[UNPAD_S1S2_BATCH_MAX_SIZE];
-    int64_t actualSeqKvlen[UNPAD_S1S2_BATCH_MAX_SIZE];
+    std::vector<int64_t> actualSeqQlen;
+    std::vector<int64_t> actualSeqKvlen;
 
     bool isSparse;
     bool isBf16;

@@ -96,6 +96,7 @@ public:
     __aicore__ inline void Compute(int64_t preIndex, int64_t nextIndex);
     __aicore__ inline void SyncALLCores();
     __aicore__ inline bool CheckIsValidBlock(int64_t baseIdx, int64_t s1oDimIdx, int64_t s2oCvDimIdx, int64_t curBIdx);
+    __aicore__ inline void GetSeqQlenKvlenByBidx(int64_t bIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen);
 
     using aType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1>;
     using bType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true>;
@@ -145,6 +146,8 @@ protected:
     GlobalTensor<T2> mm2WorkspaceGm;
 
     __gm__ uint8_t *prefixN_addr;
+    __gm__ uint8_t *actual_seq_qlen_addr;
+    __gm__ uint8_t *actual_seq_kvlen_addr;
 
     // AscendC
     GlobalTensor<int32_t> syncGlobal;
@@ -208,8 +211,6 @@ protected:
     // sparse block info
     const int64_t *blockStarts;
     const int64_t *blockEnds;
-    uint32_t seqS1[2048];
-    uint32_t seqS2[2048];
 
     // buferinfo
     uint32_t matmalWorkspaceSize;
@@ -367,6 +368,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     blockEnds = TilingData->s1s2BNGS1S2BlockNumList.blockEnds;
 
     prefixN_addr = prefixN;
+    actual_seq_qlen_addr = actual_seq_qlen;
+    actual_seq_kvlen_addr = actual_seq_kvlen;
 
     if constexpr (IS_PSE == ENABLE) {
         uint32_t pseShapeType = TilingData->s1s2BNGS1S2BaseParams.pseShapeType;
@@ -404,13 +407,12 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     dropBitMode = s2 % 8 == 0;
     keepProb = TilingData->s1s2BNGS1S2BaseParams.keepProb;
     if constexpr (INPUT_LAYOUT == TND) {
-        seqS1[0] = ((__gm__ int64_t *)actual_seq_qlen)[0];
-        seqS2[0] = ((__gm__ int64_t *)actual_seq_kvlen)[0];
-        dropBitMode = (seqS2[0] % 8 == 0);
+        int64_t seqS2Len = 0;
+        seqS2Len = ((__gm__ int64_t *)actual_seq_kvlen)[0];
+        dropBitMode = (seqS2Len % 8 == 0);
         for (int64_t i = 0; i + 1 < b; i++) {
-            seqS1[i + 1] = ((__gm__ int64_t *)actual_seq_qlen)[i + 1] - ((__gm__ int64_t *)actual_seq_qlen)[i];
-            seqS2[i + 1] = ((__gm__ int64_t *)actual_seq_kvlen)[i + 1] - ((__gm__ int64_t *)actual_seq_kvlen)[i];
-            dropBitMode = (dropBitMode && (seqS2[i + 1] % 8 == 0));
+            seqS2Len = ((__gm__ int64_t *)actual_seq_kvlen)[i + 1] - ((__gm__ int64_t *)actual_seq_kvlen)[i];
+            dropBitMode = (dropBitMode && (seqS2Len % 8 == 0));
         }
     }
 
@@ -500,6 +502,26 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
             PseInnerAlibiCreate<true>(this->pseAlibiGm, pseHelpBuffer, pseInfo);
         }
     }
+}
+
+template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+__aicore__ inline void 
+FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
+                                    MM2_OUT_FORMAT>::GetSeqQlenKvlenByBidx(int64_t bIdx,
+                                                                            int64_t &actualSeqQlen,
+                                                                            int64_t &actualSeqKvlen)
+{
+    if (unlikely(bIdx == 0)) {
+        actualSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[0];
+        actualSeqKvlen = ((__gm__ int64_t *)actual_seq_kvlen_addr)[0];
+    } else {
+        actualSeqQlen =
+            ((__gm__ int64_t *)actual_seq_qlen_addr)[bIdx] - ((__gm__ int64_t *)actual_seq_qlen_addr)[bIdx - 1];
+        actualSeqKvlen =
+            ((__gm__ int64_t *)actual_seq_kvlen_addr)[bIdx] - ((__gm__ int64_t *)actual_seq_kvlen_addr)[bIdx - 1];
+    }
+    return;
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
@@ -767,8 +789,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
     int64_t S2 = static_cast<int64_t>(s2);
 
     if constexpr (INPUT_LAYOUT == TND) {
-        S1 = static_cast<int64_t>(seqS1[curBIdx]);
-        S2 = static_cast<int64_t>(seqS2[curBIdx]);
+        GetSeqQlenKvlenByBidx(curBIdx, S1, S2);
     }
     int64_t cvS2Inner = static_cast<int64_t>(s2CvRatio) * s2Inner;
     int64_t s2IgnoredEndLen = S1 - static_cast<int64_t>(s1CvInner * (s1oDimIdx + 1));
@@ -805,16 +826,21 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     if constexpr (IS_ATTEN_MASK != ENABLE) {
         return;
     }
+
+    int64_t actualS1Len;
+    int64_t actualS2Len;
     if (sparseMode == 7 && bIdx != bandIdx) {
-        actualCalcS1Token = static_cast<int64_t>(INT32_MAX) + seqS1[bIdx] - seqS2[bIdx];
-        actualCalcS2Token = static_cast<int64_t>(0) - seqS1[bIdx] + seqS2[bIdx];
+        GetSeqQlenKvlenByBidx(bIdx, actualS1Len, actualS2Len);
+        actualCalcS1Token = static_cast<int64_t>(INT32_MAX) + actualS1Len - actualS2Len;
+        actualCalcS2Token = static_cast<int64_t>(0) - actualS1Len + actualS2Len;
     } else if (sparseMode == 8 && bIdx != bandIdx) {
         actualCalcS1Token = INT32_MAX;
         actualCalcS2Token = 0;
     } else if (sparseMode == 3 || sparseMode == 4 || (sparseMode == 7 && bIdx == bandIdx) ||
                (sparseMode == 8 && bIdx == bandIdx)) {
-        actualCalcS1Token = s1Token + seqS1[bIdx] - seqS2[bIdx];
-        actualCalcS2Token = s2Token - seqS1[bIdx] + seqS2[bIdx];
+        GetSeqQlenKvlenByBidx(bIdx, actualS1Len, actualS2Len);
+        actualCalcS1Token = s1Token + actualS1Len - actualS2Len;
+        actualCalcS2Token = s2Token - actualS1Len + actualS2Len;
     }
 }
 
@@ -827,18 +853,22 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 {
     if constexpr (INPUT_LAYOUT == TND) {
         int64_t resbaseIdx = baseIdx;
+        int64_t actualS1Len;
+        int64_t actualS2Len;
         for (int64_t bIdx = 0; bIdx < b; bIdx++) {
-            int32_t s1OuterTmp = (static_cast<int64_t>(seqS1[bIdx]) + s1CvInner - 1) / s1CvInner;
-            int32_t s2OuterTmp = (static_cast<int64_t>(seqS2[bIdx]) + s2Inner * s2CvRatio - 1) / (s2Inner * s2CvRatio);
+            GetSeqQlenKvlenByBidx(bIdx, actualS1Len, actualS2Len);
+            int32_t s1OuterTmp = (actualS1Len + s1CvInner - 1) / s1CvInner;
+            int32_t s2OuterTmp = (actualS2Len + s2Inner * s2CvRatio - 1) / (s2Inner * s2CvRatio);
             int64_t totalBaseIdx = static_cast<int64_t>(n2) * g * s1OuterTmp * s2OuterTmp;
             if (resbaseIdx < totalBaseIdx) {
                 int32_t gDimTail = resbaseIdx % (s1OuterTmp * s2OuterTmp);
                 int32_t s2oCvDimIdx = gDimTail / s1OuterTmp;
                 int32_t s1oDimIdx = gDimTail % s1OuterTmp;
                 int32_t s2IdxLeft = s2oCvDimIdx * s2Inner * s2CvRatio;
-                int32_t s2IdxRight = (s2oCvDimIdx + 1) * s2Inner * s2CvRatio < seqS2[bIdx] ?
-                                         (s2oCvDimIdx + 1) * s2Inner * s2CvRatio :
-                                         seqS2[bIdx];
+                int32_t s2IdxRight = (s2oCvDimIdx + 1) * s2Inner * s2CvRatio
+                                        < actualS2Len
+                                        ? (s2oCvDimIdx + 1) * s2Inner * s2CvRatio
+                                        : actualS2Len;
 
                 // 6: prefix压缩，unpad只支持prefix压缩，不支持prefix
                 if (sparseMode == 6) {
@@ -854,7 +884,8 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                 int32_t s2SparseRight = (s1CvInner * (s1oDimIdx + 1) + actualCalcS2Token + 63) / 64 * 64 < 0 ?
                                             0 :
                                             (s1CvInner * (s1oDimIdx + 1) + actualCalcS2Token + 63) / 64 * 64;
-                s2SparseRight = static_cast<uint32_t>(s2SparseRight) < seqS2[bIdx] ? s2SparseRight : seqS2[bIdx];
+                s2SparseRight = static_cast<uint32_t>(s2SparseRight) 
+                                    < actualS2Len ? s2SparseRight : actualS2Len;
                 if (s2IdxLeft < s2SparseRight && s2IdxRight > s2SparseLeft) {
                     nextS2CvBegin = s2IdxLeft < s2SparseLeft ? s2SparseLeft : s2IdxLeft;
                     nextS2CvEnd = s2IdxRight > s2SparseRight ? s2SparseRight : s2IdxRight;
@@ -962,8 +993,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
     uint32_t curBatchDimIdx = bDimIdx;
     if constexpr (INPUT_LAYOUT == TND) {
         curBatchDimIdx = bDimIdxTmp;
-        S1 = static_cast<int64_t>(seqS1[curBatchDimIdx]);
-        S2 = static_cast<int64_t>(seqS2[curBatchDimIdx]);
+        GetSeqQlenKvlenByBidx(curBatchDimIdx, S1, S2);
     }
 
     int64_t N = ((__gm__ int64_t *)prefixN_addr)[curBatchDimIdx];
@@ -1009,6 +1039,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
                                                                uint32_t s1VSize, uint32_t s2VSize, int64_t curS1Idx,
                                                                uint32_t s2VBegin, bool unpadUseBand, bool &canSimplify)
 {
+    int64_t actualS1Len;
+    int64_t actualS2Len;
     uint64_t compressMode = TilingData->s1s2BNGS1S2BaseParams.attenMaskCompressMode;
     int64_t causal_delta =
         static_cast<int64_t>(s1oDimIdxTmp * s1CvInner + curS1Idx * s1VecSize) - static_cast<int64_t>(s2VBegin);
@@ -1019,7 +1051,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     }
 
     if (compressMode == 2 || (sparseMode == 7 && bDimIdxTmp != bandIdx)) { // causal s1!=s2
-        causal_delta = causal_delta - seqS1[bDimIdxTmp] + seqS2[bDimIdxTmp];
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+        causal_delta = causal_delta - actualS1Len + actualS2Len;
         CalcAttenMaskOffset(attenMaskOffset, causal_delta, s1VSize, s2VSize);
         return;
     }
@@ -1042,24 +1075,25 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
         attenMaskDimS2 = (uint32_t)s2;
         attenMaskOffset += (static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1Idx * s1VecSize) * s2 + s2VBegin;
     } else if (TilingData->s1s2BNGS1S2BaseParams.attenMaskShapeType == 1) {
-        attenMaskDimS2 = (uint32_t)seqS2[bDimIdxTmp];
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+        attenMaskDimS2 = (uint32_t)actualS2Len;
         for (uint32_t bidx = 0; bidx < bDimIdxTmp; bidx++) {
-            attenMaskOffset += static_cast<int64_t>(seqS1[bidx]) * static_cast<int64_t>(seqS2[bidx]);
+            GetSeqQlenKvlenByBidx(bidx, actualS1Len, actualS2Len);
+            attenMaskOffset += actualS1Len * actualS2Len;
         }
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
         attenMaskOffset += (static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1Idx * s1VecSize) *
-                               static_cast<int64_t>(seqS2[bDimIdxTmp]) +
-                           s2VBegin;
+                           actualS2Len + s2VBegin;
     } else {
-        attenMaskDimS2 = (uint32_t)seqS2[bDimIdxTmp];
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+        attenMaskDimS2 = (uint32_t)actualS2Len;
         for (uint32_t bidx = 0; bidx < bDimIdxTmp; bidx++) {
-            attenMaskOffset +=
-                static_cast<int64_t>(n2) * g * static_cast<int64_t>(seqS1[bidx]) * static_cast<int64_t>(seqS2[bidx]);
+            GetSeqQlenKvlenByBidx(bidx, actualS1Len, actualS2Len);
+            attenMaskOffset += static_cast<int64_t>(n2) * g * actualS1Len * actualS2Len;
         }
-        attenMaskOffset +=
-            ((static_cast<int64_t>(n2DimIdxTmp) * g + gDimIdxTmp) * static_cast<int64_t>(seqS1[bDimIdxTmp]) +
-             s1oDimIdxTmp * s1CvInner + curS1Idx * s1VecSize) *
-                static_cast<int64_t>(seqS2[bDimIdxTmp]) +
-            s2VBegin;
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+        attenMaskOffset += ((static_cast<int64_t>(n2DimIdxTmp) * g + gDimIdxTmp) * actualS1Len +
+                           s1oDimIdxTmp * s1CvInner + curS1Idx * s1VecSize) * actualS2Len + s2VBegin;
     }
 }
 
@@ -1218,12 +1252,16 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
 {
     if constexpr (INPUT_LAYOUT == TND) {
         int64_t resbaseIdx = index;
+        int64_t actualS1Len;
+        int64_t actualS2Len;
         for (uint32_t bIdx = 0; bIdx < b; bIdx++) {
-            uint32_t s1OuterTmp = (static_cast<int64_t>(seqS1[bIdx]) + s1CvInner - 1) / s1CvInner;
-            uint32_t s2OuterTmp = (static_cast<int64_t>(seqS2[bIdx]) + s2Inner * s2CvRatio - 1) / (s2Inner * s2CvRatio);
+            GetSeqQlenKvlenByBidx(bIdx, actualS1Len, actualS2Len);
+            uint32_t s1OuterTmp = (actualS1Len + s1CvInner - 1) / s1CvInner;
+            uint32_t s2OuterTmp = (actualS2Len + s2Inner * s2CvRatio - 1)
+                / (s2Inner * s2CvRatio);
             int64_t totalBaseIdx = static_cast<int64_t>(n2) * g * s1OuterTmp * s2OuterTmp;
             if (resbaseIdx < totalBaseIdx) {
-                uint32_t s1CvTailTmp = static_cast<int64_t>(seqS1[bIdx]) - (s1OuterTmp - 1) * s1CvInner;
+                uint32_t s1CvTailTmp = actualS1Len - (s1OuterTmp - 1) * s1CvInner;
                 bDimIdx = bIdx;
                 uint32_t bDimTail = resbaseIdx;
                 n2DimIdx = bDimTail / (g * s1OuterTmp * s2OuterTmp);
@@ -1258,18 +1296,22 @@ __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
                                     MM2_OUT_FORMAT>::CalcAttenBandMode(int64_t compressMode, int64_t causal_delta)
 {
+    int64_t actualS1Len;
+    int64_t actualS2Len;
     if (compressMode == 1 || compressMode == 2 || compressMode == 3 || sparseMode == 7 || sparseMode == 8) { // compress
         int64_t next_delta = causal_delta;
         int64_t pre_delta = causal_delta - INT32_MAX - 1;
         if (compressMode == 1 || (sparseMode == 8 && bDimIdxTmp != bandIdx)) {
         } else if (compressMode == 2) {
             if constexpr (INPUT_LAYOUT == TND) {
-                next_delta = causal_delta - seqS1[bDimIdxTmp] + seqS2[bDimIdxTmp];
+                GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+                next_delta = causal_delta - actualS1Len + actualS2Len;
             } else {
                 next_delta = causal_delta - s1 + s2;
             }
         } else if (sparseMode == 7 && bDimIdxTmp != bandIdx) {
-            next_delta = causal_delta - seqS1[bDimIdxTmp] + seqS2[bDimIdxTmp];
+            GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+            next_delta = causal_delta - actualS1Len + actualS2Len;
         } else {
             next_delta = causal_delta + actualCalcS2Token;
             pre_delta = causal_delta - actualCalcS1Token - 1;
@@ -1311,6 +1353,8 @@ __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
                                     MM2_OUT_FORMAT>::SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx)
 {
+    int64_t actualS1Len;
+    int64_t actualS2Len;
     s2Extend = (curS2Idx == s2VecLoop - 1) ? (s2CvExtend - (s2VecLoop - 1) * s2VecSize) : s2VecSize;
     s2ExtendAlign = (s2Extend + 15) / 16 * 16;
     uint32_t s2VBegin = preS2CvBegin + curS2Idx * s2VecSize;
@@ -1326,16 +1370,15 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         ubBuffer.GetWithOffset<float>(8 * 1024 / sizeof(float), ubBufferOffset + T2BlockBegin);
     int64_t softMaxOffset = 0;
     if constexpr (INPUT_LAYOUT == TND) {
-        for (int64_t bidx = 0; bidx < bDimIdxTmp; bidx++) {
-            softMaxOffset += static_cast<int64_t>(seqS1[bidx]) * n2 * g * 32 / sizeof(float);
+        if (bDimIdxTmp > 0) {
+            softMaxOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * 32 / sizeof(float);
         }
-        softMaxOffset += ((n2DimIdxTmp * g + gDimIdxTmp) * static_cast<int64_t>(seqS1[bDimIdxTmp]) +
-                          s1oDimIdxTmp * s1CvInner + curS1Idx * s1VecSize) *
-                         32 / sizeof(float);
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+        softMaxOffset += ((n2DimIdxTmp * g + gDimIdxTmp) * actualS1Len +
+                         s1oDimIdxTmp * s1CvInner + curS1Idx * s1VecSize) * 32 / sizeof(float);
     } else {
         softMaxOffset = (((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * g + gDimIdx) * s1 + s1oDimIdx * s1CvInner +
-                         curS1Idx * s1VecSize) *
-                        32 / sizeof(float);
+                         curS1Idx * s1VecSize) * 32 / sizeof(float);
     }
     CopyInSoftMax(vecInBuffer3, s1ExtendSubGraph, softMaxOffset);
 
@@ -1697,18 +1740,20 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     int64_t s1StrideSize = 0;
     int64_t s2StrideSize = 0;
     int64_t dAlign = (d + 15) / 16 * 16;
+    int64_t actualS1Len;
+    int64_t actualS2Len;
     if constexpr (INPUT_LAYOUT == TND) {
         UpdateToken(bDimIdxTmp);
-        for (int64_t bidx = 0; bidx < bDimIdxTmp; bidx++) {
-            mm1aTensorOffsetCv += static_cast<int64_t>(seqS1[bidx]) * n2 * g * d;
-            bTensorOffsetCv += static_cast<int64_t>(seqS2[bidx]) * n2 * d;
+        if (bDimIdxTmp > 0) {
+            mm1aTensorOffsetCv = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;
+            bTensorOffsetCv = ((__gm__ int64_t *)actual_seq_kvlen_addr)[bDimIdxTmp - 1] * n2 * d;
         }
         if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
+            GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
             dqOffset = mm1aTensorOffsetCv / d * dAlign;
             dkvOffset = bTensorOffsetCv / d * dAlign;
-            dqOffset += ((n2DimIdxTmp * g + gDimIdxTmp) * static_cast<int64_t>(seqS1[bDimIdxTmp])) * dAlign +
-                        s1oDimIdxTmp * s1CvInner * C0_SIZE;
-            dkvOffset += (n2DimIdxTmp * static_cast<int64_t>(seqS2[bDimIdxTmp])) * dAlign + preS2CvBegin * C0_SIZE;
+            dqOffset += ((n2DimIdxTmp * g + gDimIdxTmp) * actualS1Len) * dAlign + s1oDimIdxTmp * s1CvInner * C0_SIZE;
+            dkvOffset += (n2DimIdxTmp * actualS2Len) * dAlign + preS2CvBegin * C0_SIZE;
         }
         mm1aTensorOffsetCv +=
             ((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner * n2 + n2DimIdxTmp) * g + gDimIdxTmp) * d;
@@ -1747,7 +1792,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
 
     if (isStart == 1) {
         if constexpr (INPUT_LAYOUT == TND) {
-            mm1.SetOrgShape(seqS1[bDimIdxTmp], s2, s1StrideSize, s2StrideSize, s2CvExtendAlign);
+            GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+            mm1.SetOrgShape(actualS1Len, s2, s1StrideSize, s2StrideSize, s2CvExtendAlign);
         } else if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
             mm1.SetOrgShape(s1CvExtend, s2, s1StrideSize, s2StrideSize, s2CvExtendAlign);
         } else {
@@ -1786,16 +1832,19 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
 
     dropMaskInfo.splitS1BaseSize = s1VecSize;
     if constexpr (INPUT_LAYOUT == TND) {
-        dropMaskInfo.s2TotalSize = static_cast<int64_t>(seqS2[bDimIdx]);
+        GetSeqQlenKvlenByBidx(bDimIdx, actualS1Len, actualS2Len);
+        dropMaskInfo.s2TotalSize = actualS2Len;
         int64_t bSSOffset = 0;
         int64_t s2Accu = 0;
         for (int64_t bidx = 0; bidx < bDimIdxTmp; bidx++) {
-            bSSOffset += static_cast<int64_t>(seqS1[bidx]) * static_cast<int64_t>(seqS2[bidx]);
-            s2Accu += static_cast<int64_t>(seqS2[bidx]);
+            GetSeqQlenKvlenByBidx(bidx, actualS1Len, actualS2Len);
+            bSSOffset += actualS1Len * actualS2Len;
+            s2Accu += actualS2Len;
         }
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
         dropMaskInfo.bSSOffset = bSSOffset;
-        dropMaskInfo.s1Size = static_cast<int64_t>(seqS1[bDimIdxTmp]);
-        dropMaskInfo.s2Size = static_cast<int64_t>(seqS2[bDimIdxTmp]);
+        dropMaskInfo.s1Size = actualS1Len;
+        dropMaskInfo.s2Size = actualS2Len;
         pseInfo.bSSOffset = bSSOffset;
         pseInfo.s2SizeAcc = s2Accu;
         pseInfo.s1Size = dropMaskInfo.s1Size;
@@ -1833,8 +1882,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
             pipe_barrier(PIPE_ALL);
             int64_t sfmgOffset = 0;
             if constexpr (INPUT_LAYOUT == TND) {
-                for (int64_t bidx = 0; bidx < bDimIdxTmp; bidx++) {
-                    sfmgOffset += static_cast<int64_t>(seqS1[bidx]) * n2 * g * d;
+                if (bDimIdxTmp > 0) {
+                    sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;;
                 }
                 sfmgOffset +=
                     (((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1Idx * s1VecSize) * n2 + n2DimIdxTmp) * g +
@@ -1900,9 +1949,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
             int64_t n2DimIdxTmp = n2DimIdx;
             int64_t gDimIdxTmp = gDimIdx;
             int64_t s1oDimIdxTmp = s1oDimIdx;
-            for (int64_t bidx = 0; bidx < bDimIdxTmp; bidx++) {
-                mm1aTensorOffsetCv1 += static_cast<int64_t>(seqS1[bidx]) * n2 * g * d;
-                bTensorOffsetCv1 += static_cast<int64_t>(seqS2[bidx]) * n2 * d;
+            if (bDimIdxTmp > 0) {
+                mm1aTensorOffsetCv1 = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;
+                bTensorOffsetCv1 = ((__gm__ int64_t *)actual_seq_kvlen_addr)[bDimIdxTmp - 1] * n2 * d;
             }
             mm1aTensorOffsetCv1 +=
                 ((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner * n2 + n2DimIdxTmp) * g + gDimIdxTmp) * d;
@@ -1927,7 +1976,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
             }
         }
         if constexpr (INPUT_LAYOUT == TND) {
-            mm1.SetOrgShape(seqS1[bDimIdxTmp], s2, s1StrideSize, s2StrideSize, nextS2CvExtendAlign);
+            GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+            mm1.SetOrgShape(actualS1Len, s2, s1StrideSize, s2StrideSize, nextS2CvExtendAlign);
         } else if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
             mm1.SetOrgShape(s1CvExtend, s2, s1StrideSize, s2StrideSize, nextS2CvExtendAlign);
         } else {
@@ -1961,10 +2011,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     } else if constexpr (INPUT_LAYOUT == BSNGD) {
         mm4.SetOrgShape(s1_size, n2 * d, s2CvExtendAlign, s2, n2 * g * d);
     } else if constexpr (INPUT_LAYOUT == TND) {
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
         if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-            mm4.SetOrgShape(seqS1[bDimIdxTmp], n2 * d, s2CvExtendAlign, seqS2[bDimIdxTmp], d);
+            mm4.SetOrgShape(actualS1Len, n2 * d, s2CvExtendAlign, actualS2Len, d);
         } else {
-            mm4.SetOrgShape(seqS1[bDimIdxTmp], n2 * d, s2CvExtendAlign, seqS2[bDimIdxTmp], n2 * g * d);
+            mm4.SetOrgShape(actualS1Len, n2 * d, s2CvExtendAlign, actualS2Len, n2 * g * d);
         }
     }
     mm4.SetTail(preS1Extend, -1, s2CvExtend); // M N K
@@ -1985,11 +2036,12 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     } else if constexpr (INPUT_LAYOUT == BSNGD) {
         mm3.SetOrgShape(s2CvExtendAlign, n2 * g * d, s1_size, s1, n2 * d);
     } else if constexpr (INPUT_LAYOUT == TND) {
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
         if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-            mm3.SetOrgShape(s2CvExtendAlign, n2 * g * d, seqS1[bDimIdxTmp], seqS1[bDimIdxTmp], d);
-            mm3.SetSelfDefineData(seqS2[bDimIdxTmp]);
+            mm3.SetOrgShape(s2CvExtendAlign, n2 * g * d, actualS1Len, actualS1Len, d);
+            mm3.SetSelfDefineData(actualS2Len);
         } else {
-            mm3.SetOrgShape(s2CvExtendAlign, n2 * g * d, seqS1[bDimIdxTmp], seqS1[bDimIdxTmp], n2 * d);
+            mm3.SetOrgShape(s2CvExtendAlign, n2 * g * d, actualS1Len, actualS1Len, n2 * d);
         }
     }
     mm3.SetTail(s2CvExtend, -1, preS1Extend);
