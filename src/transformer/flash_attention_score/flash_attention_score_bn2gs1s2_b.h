@@ -178,7 +178,7 @@ protected:
     int64_t s1Vec2BaseSize;
     int64_t s1Vec2BaseTailSize;
     int64_t s1Vec2OuterSize;
-
+    int64_t dSizeAlign16;
     int64_t softmaxBufSize = 256;
     uint32_t negativeIntScalar = NEGATIVE_MIN_VAULE_FP32;
     T negativeFloatScalar;
@@ -335,6 +335,7 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
     this->s1Size = this->tilingData->inputParams.s1Size;
     this->s2Size = this->tilingData->inputParams.s2Size;
     this->dSize = this->tilingData->inputParams.dSize;
+    this->dSizeAlign16 = CeilDiv(this->tilingData->inputParams.dSize, 16) * 16;
     this->bBaseSize = this->tilingData->coreParams.bBaseSize;
     this->gS1S2 = this->tilingData->inputParams.gSize * this->s1S2;
     this->gD = this->tilingData->inputParams.gSize * this->tilingData->inputParams.dSize;
@@ -874,7 +875,9 @@ __aicore__ inline void
 FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
     layout>::ProcessVec2(SplitBExtraInfo &extraInfo)
 {
+    int64_t dAlign8 = (this->dSize + 7) / 8 * 8;
     event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
+
     for (uint32_t biN2GoIdx = 0; biN2GoIdx < this->biN2G; ++biN2GoIdx) {
         extraInfo.biN2GoIdx = biN2GoIdx;
         // 获取缓存bmm2的计算结果
@@ -898,21 +901,61 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
                 extraInfo.s1Vec2BaseSize = extraInfo.s1Vec2BaseTailSize;
             }
             int64_t sumInnerSize = extraInfo.s1Vec2BaseSize * fp32BaseSize;
-            int64_t mm2ResCalcSize = extraInfo.s1Vec2BaseSize * this->dSize;
+            int64_t mm2ResCalcSize = extraInfo.s1Vec2BaseSize * this->dSizeAlign16;
             int64_t mm2ResOffset = biN2GOffset + s1oIdx * this->s1Vec2BaseSize * this->dSize;
             SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
             WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
             sumGmRealOffset = sumGmOffset + s1oIdx * this->s1Vec2BaseSize * fp32BaseSize;
             if (extraInfo.taskId % 2 == 0) {
-                DataCopy(bmm2ResPingUb, this->mm2ResPing[mm2ResOffset], mm2ResCalcSize);
+                if (likely(this->dSizeAlign16 == this->dSize)) {
+                    DataCopy(bmm2ResPingUb, this->mm2ResPing[mm2ResOffset], mm2ResCalcSize);
+                } else {
+                    DataCopyParams dataCopyParams;
+                    DataCopyPadParams dataCopyPadParams;
+                    dataCopyParams.blockCount = extraInfo.s1Vec2BaseSize;
+                    dataCopyParams.dstStride = 0;
+                    dataCopyParams.srcStride = 0;
+                    dataCopyParams.blockLen = this->dSize * 4;
+                    dataCopyPadParams.rightPadding = this->dSizeAlign16 - this->dSize;
+                    dataCopyPadParams.paddingValue = 0;
+                    if (dataCopyPadParams.rightPadding > blockSize) {
+                        // 8对齐场景，内部vector需要16对齐，我们在data copy的时候需要手动补0
+                        dataCopyPadParams.rightPadding -= blockSize;
+                        dataCopyParams.dstStride = 1;
+                        Duplicate<T>(bmm2ResPingUb[dAlign8], 0, blockSize, extraInfo.s1Vec2BaseSize, 0,
+                                    this->dSizeAlign16 * sizeof(T) / blockBytes);
+                    }
+                    DataCopyPad(bmm2ResPingUb,
+                                this->mm2ResPing[mm2ResOffset],
+                                dataCopyParams, dataCopyPadParams);
+                }
                 DataCopy(softmaxSumPingUb, this->softmaxSumGm[sumGmRealOffset], sumInnerSize);
-
                 Bmm2ResultDiv(extraInfo, s1oIdx, bmm2ResPingUb, softmaxSumPingUb, extraInfo.s1Vec2BaseSize);
                 Bmm2DataCopyOut(extraInfo, s1oIdx, bmm2ResPingUb, attentionOutPingUb);
             } else {
-                DataCopy(bmm2ResPongUb, this->mm2ResPong[mm2ResOffset], mm2ResCalcSize);
+                if (likely(this->dSizeAlign16 == this->dSize)) {
+                    DataCopy(bmm2ResPongUb, this->mm2ResPong[mm2ResOffset], mm2ResCalcSize);
+                } else {
+                    DataCopyParams dataCopyParams;
+                    DataCopyPadParams dataCopyPadParams;
+                    dataCopyParams.blockCount = extraInfo.s1Vec2BaseSize;
+                    dataCopyParams.dstStride = 0;
+                    dataCopyParams.srcStride = 0;
+                    dataCopyParams.blockLen = this->dSize * 4;
+                    dataCopyPadParams.rightPadding = this->dSizeAlign16 - this->dSize;
+                    dataCopyPadParams.paddingValue = 0;
+                    if (dataCopyPadParams.rightPadding > blockSize) {
+                        // 8对齐场景，内部vector需要16对齐，我们在data copy的时候需要手动补0
+                        dataCopyPadParams.rightPadding -= blockSize;
+                        dataCopyParams.dstStride = 1;
+                        Duplicate<T>(bmm2ResPongUb[dAlign8], 0, blockSize, extraInfo.s1Vec2BaseSize, 0,
+                                    this->dSizeAlign16 * sizeof(T) / blockBytes);
+                    }
+                    DataCopyPad(bmm2ResPongUb,
+                                this->mm2ResPong[mm2ResOffset],
+                                dataCopyParams, dataCopyPadParams);
+                }
                 DataCopy(softmaxSumPongUb, this->softmaxSumGm[sumGmRealOffset], sumInnerSize);
-
                 Bmm2ResultDiv(extraInfo, s1oIdx, bmm2ResPongUb, softmaxSumPongUb, extraInfo.s1Vec2BaseSize);
                 Bmm2DataCopyOut(extraInfo, s1oIdx, bmm2ResPongUb, attentionOutPongUb);
             }
@@ -932,10 +975,10 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
 {
     BinaryRepeatParams repeatParams;
     repeatParams.src0BlkStride = 1;
-    repeatParams.src0RepStride = this->dSize / blockSize;
+    repeatParams.src0RepStride = this->dSizeAlign16 / blockSize;
     repeatParams.src1BlkStride = 0;
     repeatParams.src1RepStride = 1;
-    repeatParams.dstRepStride = this->dSize / blockSize;
+    repeatParams.dstRepStride = this->dSizeAlign16 / blockSize;
     int32_t s1OuterLoop = vec2S1BaseSize / repeatMaxTimes;
     int32_t s1OuterRemain = vec2S1BaseSize % repeatMaxTimes;
     pipe_barrier(PIPE_V);
@@ -949,9 +992,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
         Cast(sumCastTensor, sumTensor, RoundMode::CAST_ROUND, sumTensor.GetSize());
         pipe_barrier(PIPE_V);
         for (int32_t i = 0; i < s1OuterLoop; i++) {
-            int32_t innerLoop = this->dSize / repeatMaxSize;
-            int32_t innerRemain = this->dSize % repeatMaxSize;
-            int64_t s1OuterOffset = i * repeatMaxTimes * this->dSize;
+            int32_t innerLoop = this->dSizeAlign16 / repeatMaxSize;
+            int32_t innerRemain = this->dSizeAlign16 % repeatMaxSize;
+            int64_t s1OuterOffset = i * repeatMaxTimes * this->dSizeAlign16;
             int64_t sumOffset = i * repeatMaxTimes * 8;
             for (int32_t j = 0; j < innerLoop; j++) {
                 Div(bmm2Res[s1OuterOffset + j * repeatMaxSize], bmm2Res[s1OuterOffset + j * repeatMaxSize],
@@ -964,9 +1007,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
             }
         }
         if (likely(s1OuterRemain)) {
-            int32_t innerLoop = this->dSize / repeatMaxSize;
-            int32_t innerRemain = this->dSize % repeatMaxSize;
-            int64_t s1OuterOffset = s1OuterLoop * repeatMaxTimes * this->dSize;
+            int32_t innerLoop = this->dSizeAlign16 / repeatMaxSize;
+            int32_t innerRemain = this->dSizeAlign16 % repeatMaxSize;
+            int64_t s1OuterOffset = s1OuterLoop * repeatMaxTimes * this->dSizeAlign16;
             int64_t sumOffset = s1OuterLoop * repeatMaxTimes * 8;
             for (int32_t j = 0; j < innerLoop; j++) {
                 Div(bmm2Res[s1OuterOffset + j * repeatMaxSize], bmm2Res[s1OuterOffset + j * repeatMaxSize],
@@ -983,9 +1026,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
         SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         for (int32_t i = 0; i < s1OuterLoop; i++) {
-            int32_t innerLoop = this->dSize / repeatMaxSize;
-            int32_t innerRemain = this->dSize % repeatMaxSize;
-            int64_t s1OuterOffset = i * repeatMaxTimes * this->dSize;
+            int32_t innerLoop = this->dSizeAlign16 / repeatMaxSize;
+            int32_t innerRemain = this->dSizeAlign16 % repeatMaxSize;
+            int64_t s1OuterOffset = i * repeatMaxTimes * this->dSizeAlign16;
             int64_t sumOffset = i * repeatMaxTimes * 8;
             for (int32_t j = 0; j < innerLoop; j++) {
                 Div(bmm2Res[s1OuterOffset + j * repeatMaxSize], bmm2Res[s1OuterOffset + j * repeatMaxSize],
@@ -998,9 +1041,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
             }
         }
         if (likely(s1OuterRemain)) {
-            int32_t innerLoop = this->dSize / repeatMaxSize;
-            int32_t innerRemain = this->dSize % repeatMaxSize;
-            int64_t s1OuterOffset = s1OuterLoop * repeatMaxTimes * this->dSize;
+            int32_t innerLoop = this->dSizeAlign16 / repeatMaxSize;
+            int32_t innerRemain = this->dSizeAlign16 % repeatMaxSize;
+            int64_t s1OuterOffset = s1OuterLoop * repeatMaxTimes * this->dSizeAlign16;
             int64_t sumOffset = s1OuterLoop * repeatMaxTimes * 8;
             for (int32_t j = 0; j < innerLoop; j++) {
                 Div(bmm2Res[s1OuterOffset + j * repeatMaxSize], bmm2Res[s1OuterOffset + j * repeatMaxSize],
@@ -1071,7 +1114,7 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
         }
 
         for (uint32_t i = 0; i < extraInfo.s1Vec2BaseSize; i++) {
-            DataCopyPad(this->attentionOutGm[attOutBaseOffset + i * datacopyOffset], attentionOut[i * this->dSize],
+            DataCopyPad(this->attentionOutGm[attOutBaseOffset + i * datacopyOffset], attentionOut[i * this->dSizeAlign16],
                         dataCopyParams);
         }
     }

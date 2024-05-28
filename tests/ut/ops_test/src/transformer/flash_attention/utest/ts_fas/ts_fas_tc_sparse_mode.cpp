@@ -1021,7 +1021,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_028)
     /**
      * 期望信息
      */
-    cs.forward.exp.success = false;
+    cs.forward.exp.success = true;
 
     /**
      * 运行用例

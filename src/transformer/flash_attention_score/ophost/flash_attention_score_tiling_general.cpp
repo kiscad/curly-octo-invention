@@ -729,7 +729,7 @@ bool FlashAttentionScoreTilingBase::SetPseAlibiParams()
     auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
     if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE && pseS2Size == s2Size) {
         if (s1Size != s2Size) {
-            OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support same S1 S2 when S1 lager then 1024");
+            OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support same S1 S2 when S1 lager than 1024");
             return false;
         }
     }
@@ -2798,7 +2798,7 @@ protected:
 
     bool IsCapable() override
     {
-        if (s2Size > s2sizeLimitMin && dSize % dAlignSize == 0) {
+        if (s2Size > s2sizeLimitMin) {
             return true;
         }
         return false;
@@ -2911,7 +2911,7 @@ protected:
                            OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support causal sparse type."), return false);
                 pseEncodeType = PSE_ENCODE_ALIBI_S2_FULL;
             } else {
-                OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support same S1 S2 when S1 lager then 1024");
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support same S1 S2 when S1 lager than 1024");
                 return false;
             }
         }
