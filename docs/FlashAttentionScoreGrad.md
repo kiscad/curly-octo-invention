@@ -178,7 +178,7 @@ Atlas A2 训练系列产品
 
 -   该接口与pytorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
 -   关于数据shape的约束，以inputLayout的BSND、BNSD为例（BSH、SBH下H=N\*D），其中：
-    - B：取值范围为1\~2K。
+    - B：取值范围为1\~2K。带prefixOptional的时候B最大支持2K。
     - N：取值范围为1\~256，支持N不等长。
     - S：取值范围为1\~512K，支持S不等长。
     - D：取值范围为1\~512。
