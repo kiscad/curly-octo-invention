@@ -373,12 +373,6 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
 
     if constexpr (IS_PSE == ENABLE) {
         uint32_t pseShapeType = TilingData->s1s2BNGS1S2BaseParams.pseShapeType;
-        if (TilingData->s1s2BNGS1S2BaseParams.pseShapeType == 1) {
-            pseShapeType = 0;
-        } else if (TilingData->s1s2BNGS1S2BaseParams.pseShapeType == 0) {
-            pseShapeType = 1;
-        }
-
         pseInfo.s2Size = s2;
         pseInfo.s1Size = s1;
         pseInfo.gSize = g;
@@ -1476,7 +1470,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
             s1ExtendSubGraph * s2ExtendAlign);
         }
         uint16_t repeatTimes = static_cast<uint16_t>(s1ExtendSubGraph);
-        if (TilingData->s1s2BNGS1S2BaseParams.pseShapeType == 0) {
+        if (TilingData->s1s2BNGS1S2BaseParams.pseShapeType == 1) {
             repeatTimes = 1;
         }
         LocalTensor<T2> castTensor = tmpBuffer.Get<T2>();

@@ -14,7 +14,7 @@
  */
 
 #include "kernel_operator.h"
-#include "flash_attention_score_grad_empty.h"
+#include "flash_attention_score_grad_empty_tensor.h"
 #include "flash_attention_score_grad_post.h"
 #include "flash_attention_score_grad_s1s2_bn2gs1s2.h"
 #include "flash_attention_score_grad_pre.h"
@@ -2180,7 +2180,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
     const FlashAttentionScoreGradTilingData *__restrict tilingData = &tiling_data_in;
 
     if (TILING_KEY_IS(90)) {
-        FlashAttentionScoreGradEmpty<DTYPE_DQ> op;
+        FlashAttentionScoreGradEmptyTensor<DTYPE_DQ> op;
         op.Init(dq, dk, dv, dpse, tilingData);
         op.Process();
     }

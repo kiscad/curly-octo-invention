@@ -38,11 +38,11 @@ public:
                                 __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
                                 __gm__ uint8_t *workspace, const TILING_TYPE *__restrict ordTilingData, TPipe *pipe_in);
     __aicore__ inline void Process();
-    __aicore__ inline void InitIndex(uint64_t startIdx, uint32_t curG, uint32_t &curS, GM_ADDR seqS);
-    __aicore__ inline void NZ2ND(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, uint32_t sLen,
+    __aicore__ inline void InitIndex(uint64_t startIdx, int64_t curG, int64_t &curS, GM_ADDR seqS);
+    __aicore__ inline void NZ2ND(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, uint64_t sLen,
                                  uint64_t ubOffset, uint64_t srcUbOffset);
-    __aicore__ inline void NZVecClc(GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint32_t dataSize,
-                                    GM_ADDR seqS, uint32_t curG, uint32_t &curS, bool needMuls);
+    __aicore__ inline void NZVecClc(GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint64_t dataSize,
+                                    GM_ADDR seqS, int64_t curG, int64_t &curS, bool needMuls);
     __aicore__ inline void NZProcess();
 
     constexpr static uint32_t BUFFER_NUM = 1;
@@ -62,30 +62,30 @@ public:
     constexpr static uint64_t VEC_REPEAT = 8;
     constexpr static uint32_t cal_block_num = 32 / sizeof(float);
 
-    uint32_t usedCoreNum;
-    uint32_t cBlockIdx;
+    int64_t usedCoreNum;
+    int64_t cBlockIdx;
     // query
-    uint32_t ubBaseSize;
+    int64_t ubBaseSize;
     uint32_t nzReservedSize;
-    uint32_t qPostBlockFactor;
-    uint32_t qPostBlockTotal;
-    uint32_t qPostBaseNum;
-    uint32_t qPostTailNum;
-    uint32_t qSizeAlign;
-    uint32_t kvPostBlockFactor;
-    uint32_t kvPostBlockTotal;
-    uint32_t kvPostBaseNum;
-    uint32_t kvPostTailNum;
-    uint32_t kvSizeAlign;
+    int64_t qPostBlockFactor;
+    uint64_t qPostBlockTotal;
+    int64_t qPostBaseNum;
+    int64_t qPostTailNum;
+    uint64_t qSizeAlign;
+    int64_t kvPostBlockFactor;
+    uint64_t kvPostBlockTotal;
+    int64_t kvPostBaseNum;
+    int64_t kvPostTailNum;
+    uint64_t kvSizeAlign;
 
     // org shape info
-    uint32_t b;
-    uint32_t n2;
-    uint32_t g;
-    uint32_t s1;
-    uint32_t s2;
-    uint32_t d;
-    uint32_t dAlign;
+    int64_t b;
+    int64_t n2;
+    int64_t g;
+    int64_t s1;
+    int64_t s2;
+    int64_t d;
+    int64_t dAlign;
 
     constexpr static uint32_t BNGSD = 0;
     constexpr static uint32_t SBNGD = 1;
@@ -170,11 +170,11 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 template <typename OUT_TYPE, typename TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
           const uint32_t INPUT_FORMAT>
 __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::InitIndex(
-    uint64_t startIdx, uint32_t curG, uint32_t &curS, GM_ADDR seqS)
+    uint64_t startIdx, int64_t curG, int64_t &curS, GM_ADDR seqS)
 {
     if constexpr (LAYOUT == TND) {
         uint64_t totalLen = 0;
-        for (uint64_t bDimIdx = 0; bDimIdx < b; bDimIdx++) {
+        for (int64_t bDimIdx = 0; bDimIdx < b; bDimIdx++) {
             totalLen = n2 * curG * ((__gm__ int64_t *)seqS)[bDimIdx] * d;
             if (totalLen > startIdx) {
                 bIdx = bDimIdx;
@@ -205,7 +205,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 template <typename OUT_TYPE, typename TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
           const uint32_t INPUT_FORMAT>
 __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::NZ2ND(
-    LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, uint32_t sLen, uint64_t ubOffset,
+    LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, uint64_t sLen, uint64_t ubOffset,
     uint64_t srcUbOffset)
 {
     /*
@@ -239,16 +239,16 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 template <typename OUT_TYPE, typename TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
           const uint32_t INPUT_FORMAT>
 __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::NZVecClc(
-    GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint32_t dataSize, GM_ADDR seqS, uint32_t curG,
-    uint32_t &curS, bool needMuls)
+    GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint64_t dataSize, GM_ADDR seqS, int64_t curG,
+    int64_t &curS, bool needMuls)
 {
     LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
     LocalTensor<float> tmpTensor = tmpBuf.template Get<float>();
     LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();
     uint32_t sClcSize = dataSize / d;
 
-    uint32_t sLen = (sIdx + sClcSize) > curS ? (curS - sIdx) : sClcSize;
-    uint32_t dataLen = sLen * dAlign;
+    uint64_t sLen = (sIdx + sClcSize) > curS ? (curS - sIdx) : sClcSize;
+    uint64_t dataLen = sLen * dAlign;
 
     uint64_t ubOffset = 0;
     uint64_t inUbOffset = 0;
@@ -328,7 +328,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 
     InitIndex(qBegin, g, s1, actual_seq_qlen_addr);
     for (uint64_t i = qBegin; i < qEnd; i = i + qPostBaseNum) {
-        uint32_t dataSize = i + qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
+        uint64_t dataSize = i + qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
         NZVecClc(dqWorkSpaceGm, dqGm, dataSize, actual_seq_qlen_addr, g, s1, true);
     }
     pipe_barrier(PIPE_ALL);
@@ -341,7 +341,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     }
     InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr);
     for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
-        uint32_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
+        uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
         NZVecClc(dkWorkSpaceGm, dkGm, dataSize, actual_seq_kvlen_addr, 1, s2, true);
     }
     pipe_barrier(PIPE_ALL);
@@ -349,7 +349,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     // init v
     InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr);
     for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
-        uint32_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
+        uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
         NZVecClc(dvWorkSpaceGm, dvGm, dataSize, actual_seq_kvlen_addr, 1, s2, false);
     }
 }
@@ -372,7 +372,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     for (uint64_t i = qBegin; i < qEnd; i = i + qPostBaseNum) {
         AscendC::LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
         AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();
-        uint32_t dataSize = i + qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
+        uint64_t dataSize = i + qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
         DataCopy(vecIn, dqWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
         inQueue.EnQue(vecIn);
         inQueue.DeQue<float>();
@@ -397,7 +397,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
         AscendC::LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
         AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();
-        uint32_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
+        uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
         DataCopy(vecIn, dkWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
         inQueue.EnQue(vecIn);
         inQueue.DeQue<float>();
@@ -417,7 +417,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
             AscendC::LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
             AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();
-            uint32_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
+            uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
             DataCopy(vecIn, dvWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
             inQueue.EnQue(vecIn);
             inQueue.DeQue<float>();

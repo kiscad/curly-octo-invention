@@ -9,21 +9,21 @@
  */
 
 /*!
- * \file flash_attention_score_grad_empty.h
+ * \file flash_attention_score_grad_empty_tensor.h
  * \brief
  */
 
-#ifndef FLASH_ATTENTION_SCORE_GRAD_EMPTY_H_
-#define FLASH_ATTENTION_SCORE_GRAD_EMPTY_H_
+#ifndef FLASH_ATTENTION_SCORE_GRAD_EMPTY_TENSOR_H_
+#define FLASH_ATTENTION_SCORE_GRAD_EMPTY_TENSOR_H_
 
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 
 using AscendC::InitOutput;
 
-template <typename T> class FlashAttentionScoreGradEmpty {
+template <typename T> class FlashAttentionScoreGradEmptyTensor {
 public:
-    __aicore__ inline FlashAttentionScoreGradEmpty(){};
+    __aicore__ inline FlashAttentionScoreGradEmptyTensor(){};
     __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse,
                                 const FlashAttentionScoreGradTilingData *__restrict tilingData);
     __aicore__ inline void Process();
@@ -36,7 +36,7 @@ protected:
 
 template <typename T>
 __aicore__ inline void
-FlashAttentionScoreGradEmpty<T>::Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse,
+FlashAttentionScoreGradEmptyTensor<T>::Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse,
                                       const FlashAttentionScoreGradTilingData *__restrict tilingData)
 {
     m_blockIdx = AscendC::GetBlockIdx();
@@ -47,7 +47,7 @@ FlashAttentionScoreGradEmpty<T>::Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __
     m_dpseGm.SetGlobalBuffer((__gm__ T *)dpse);
 }
 
-template <typename T> __aicore__ inline void FlashAttentionScoreGradEmpty<T>::Process()
+template <typename T> __aicore__ inline void FlashAttentionScoreGradEmptyTensor<T>::Process()
 {
     if (m_tilingData->singleCoreDqNum > 0) {
         if (m_blockIdx < m_tilingData->formerDqNum) {

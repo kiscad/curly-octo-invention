@@ -163,7 +163,8 @@ ge::graphStatus CheckParams(gert::TilingContext *context)
     if (context->GetInputShape(QUERY_INPUT_INDEX) != nullptr && context->GetInputShape(KEY_INPUT_INDEX) != nullptr &&
         context->GetInputShape(VALUE_INPUT_INDEX) != nullptr && context->GetInputShape(DY_INPUT_INDEX) != nullptr &&
         context->GetOptionalInputShape(SOFTMAX_MAX) != nullptr &&
-        context->GetOptionalInputShape(SOFTMAX_SUM) != nullptr && context->GetOptionalInputShape(ATTENTION_IN)) {
+        context->GetOptionalInputShape(SOFTMAX_SUM) != nullptr &&
+        context->GetOptionalInputShape(ATTENTION_IN) != nullptr) {
         auto &queryShape = context->GetInputShape(QUERY_INPUT_INDEX)->GetStorageShape();
         auto &keyShape = context->GetInputShape(KEY_INPUT_INDEX)->GetStorageShape();
         auto &valueShape = context->GetInputShape(VALUE_INPUT_INDEX)->GetStorageShape();
