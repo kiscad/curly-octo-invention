@@ -84,7 +84,7 @@ __aicore__ inline void DataCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<
         dataCopyParams.blockCount = s1Size;
         dataCopyParams.blockLen = CeilDiv(s2Size * dtypeSize, blockBytes); // 单位32B
         dataCopyParams.dstStride = 0;                                      // gap
-        if (actualS2Len == alignedS2Size) {
+        if (actualS2Len * 2 % blockSize == 0) {
             dataCopyParams.srcStride =
                 (actualS2Len * dtypeSize - dataCopyParams.blockLen * blockBytes) / blockBytes; // srcGap
             DataCopy(dstTensor, srcTensor[offset], dataCopyParams);

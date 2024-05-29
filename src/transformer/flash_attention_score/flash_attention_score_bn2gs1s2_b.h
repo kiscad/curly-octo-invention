@@ -18,7 +18,6 @@
 
 #include "util.h"
 #include "dropmask.h"
-#include "flash_attention_score_common.h"
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 #include "lib/matmul_intf.h"
@@ -105,6 +104,10 @@ protected:
                                          LocalTensor<T> &sumTensor, int64_t s1Vec2BaseSize);
     __aicore__ inline void Bmm2DataCopyOut(SplitBExtraInfo &extraInfo, int64_t vec2S1Idx, LocalTensor<T> &bmm2Res,
                                            LocalTensor<INPUT_T> &attentionOut);
+    __aicore__ inline int64_t ComputeOffsetForCausal(const int64_t &delta, const uint32_t &s1BaseSize,
+                                                     const uint32_t &s2BaseSize, const uint32_t &attenMaskS2Size);
+    __aicore__ inline int64_t ComputeOffsetForPrefixRectangle(const int64_t &delta, const uint32_t &s2BaseSize,
+                                                              const uint32_t &attenMaskS2Size);
 
     // 构建dataCopyTranspose参数
     CopyTransposeTiling dataCopyTiling;
@@ -758,37 +761,40 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
             }
             SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
             WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
-            if (this->attenMaskCompressMode != static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
-                this->ComputeAttenMask(extraInfo, stage1PingTensor, 0);
-            }
-            if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::BAND_MODE)) {
-                event_t eventIdVToMte2Tmp = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
-                SetFlag<HardEvent::V_MTE2>(eventIdVToMte2Tmp);
-                WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2Tmp);
-                this->CopyInAttenMask(extraInfo, this->attenMaskOffsetPre);
-                event_t eventIdMte2ToVTmp = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
-                SetFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
-                WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
-                this->ComputeAttenMask(extraInfo, stage1PingTensor, 1);
-            }
-            if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
-                event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
-                SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-                WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-                this->CopyInAttenMask(extraInfo, this->attenMaskOffsetPre);
-                int32_t maskNum =
-                    extraInfo.vecS1BaseSize * extraInfo.s2AlignBlockSize / 2; // 除2数据量按照uint16类型折半
-                event_t eventIdMte2ToVTmp = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
-                SetFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
-                WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
-                LocalTensor<uint8_t> attenMaskCasualUb = this->maskTBufPing.template Get<uint8_t>();
-                LocalTensor<uint8_t> attenMaskPrefixUb = this->pseTBuf.template Get<uint8_t>();
-                auto attenMaskCasualTmp = attenMaskCasualUb.ReinterpretCast<uint16_t>();
-                auto attenMaskPrefixUbTmp = attenMaskPrefixUb.ReinterpretCast<uint16_t>();
-                And(attenMaskCasualTmp, attenMaskCasualTmp, attenMaskPrefixUbTmp, maskNum);
-                pipe_barrier(PIPE_V);
-                attenMaskCasualUb = attenMaskCasualTmp.ReinterpretCast<uint8_t>();
-                this->ComputeAttenMask(extraInfo, stage1PingTensor, 0);
+            if constexpr (hasAtten == true) {
+                if (this->attenMaskCompressMode != static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
+                    this->ComputeAttenMask(extraInfo, stage1PingTensor, 0);
+                }
+                if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::BAND_MODE)) {
+                    event_t eventIdVToMte2Tmp = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                    SetFlag<HardEvent::V_MTE2>(eventIdVToMte2Tmp);
+                    WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2Tmp);
+                    this->CopyInAttenMask(extraInfo, this->attenMaskOffsetPre);
+                    event_t eventIdMte2ToVTmp = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                    SetFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
+                    WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
+                    this->ComputeAttenMask(extraInfo, stage1PingTensor, 1);
+                }
+                if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
+                    event_t eventIdMte3ToMte2 =
+                        static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
+                    SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+                    WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+                    this->CopyInAttenMask(extraInfo, this->attenMaskOffsetPre);
+                    int32_t maskNum =
+                        extraInfo.vecS1BaseSize * extraInfo.s2AlignBlockSize / 2; // 除2数据量按照uint16类型折半
+                    event_t eventIdMte2ToVTmp = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                    SetFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
+                    WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
+                    LocalTensor<uint8_t> attenMaskCasualUb = this->maskTBufPing.template Get<uint8_t>();
+                    LocalTensor<uint8_t> attenMaskPrefixUb = this->pseTBuf.template Get<uint8_t>();
+                    auto attenMaskCasualTmp = attenMaskCasualUb.ReinterpretCast<uint16_t>();
+                    auto attenMaskPrefixUbTmp = attenMaskPrefixUb.ReinterpretCast<uint16_t>();
+                    And(attenMaskCasualTmp, attenMaskCasualTmp, attenMaskPrefixUbTmp, maskNum);
+                    pipe_barrier(PIPE_V);
+                    attenMaskCasualUb = attenMaskCasualTmp.ReinterpretCast<uint8_t>();
+                    this->ComputeAttenMask(extraInfo, stage1PingTensor, 0);
+                }
             }
             if (loopIdxNew < this->biN2G * this->s1OuterSize - 1) {
                 SetFlag<HardEvent::V_MTE2>(eventIdVToMte2A);
@@ -1144,6 +1150,39 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, bool isBasicBlock, LayoutMode layout>
 __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+    isBasicBlock, layout>::ComputeOffsetForCausal(const int64_t &delta, const uint32_t &s1BaseSize,
+                                                  const uint32_t &s2BaseSize, const uint32_t &attenMaskS2Size)
+{
+    if constexpr (hasAtten == true) {
+        if (delta <= 0) {
+            return Min(-1 * delta, s1BaseSize);
+        } else {
+            return Min(delta, s2BaseSize) * attenMaskS2Size;
+        }
+    }
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, bool isBasicBlock, LayoutMode layout>
+__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+    isBasicBlock, layout>::ComputeOffsetForPrefixRectangle(const int64_t &delta, const uint32_t &s2BaseSize,
+                                                           const uint32_t &attenMaskS2Size)
+{
+    if constexpr (hasAtten == true) {
+        // attenMask S1 is same to S2
+        if (delta <= 0) {
+            return attenMaskS2Size * attenMaskS2Size + attenMaskS2Size / 2; // 2048 * 2048 + 1024
+        } else if (delta > s2BaseSize) {
+            return attenMaskS2Size * attenMaskS2Size; // 2048 * 2048 + 0
+        } else {
+            return attenMaskS2Size * attenMaskS2Size + attenMaskS2Size / 2 - delta; // 2048 * 2048 + (1024 - delta)
+        }
+    }
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, bool isBasicBlock, LayoutMode layout>
+__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
     isBasicBlock, layout>::ComputeAttenMaskOffset(SplitBExtraInfo &extraInfo)
 {
     if constexpr (hasAtten == true) {
@@ -1160,8 +1199,8 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
             deltaCausalOrNext = s1Offset - s2Offset - deltaN;
         } else if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::BAND_MODE)) {
             deltaPre = s1Offset - s2Offset - this->tilingData->inputParams.preTokens - 1;
-            this->attenMaskOffsetPre = ComputeOffsetForCausal(deltaPre, this->s1BaseSize, this->s2Size,
-                                                              this->tilingData->inputParams.attenMaskS2Size);
+            this->attenMaskOffsetPre = this->ComputeOffsetForCausal(deltaPre, this->s1BaseSize, this->s2Size,
+                                                                    this->tilingData->inputParams.attenMaskS2Size);
             deltaCausalOrNext = s1Offset - s2Offset + this->tilingData->inputParams.nextTokens;
         } else if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
             deltaCausalOrNext = s1Offset - s2Offset - deltaN;
@@ -1169,12 +1208,13 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
                            (((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx] - s2Offset) :
                            0;
             this->attenMaskOffsetPre =
-                ComputeOffsetForPrefixRectangle(deltaPre, this->s2Size, this->tilingData->inputParams.attenMaskS2Size);
+                this->ComputeOffsetForPrefixRectangle(deltaPre, this->s2Size,
+                                                      this->tilingData->inputParams.attenMaskS2Size);
         } else {
             return 0;
         }
-        return ComputeOffsetForCausal(deltaCausalOrNext, this->s1BaseSize, this->s2Size,
-                                      this->tilingData->inputParams.attenMaskS2Size);
+        return this->ComputeOffsetForCausal(deltaCausalOrNext, this->s1BaseSize, this->s2Size,
+                                            this->tilingData->inputParams.attenMaskS2Size);
     }
 }
 
