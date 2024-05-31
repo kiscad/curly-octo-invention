@@ -66,7 +66,6 @@ public:
     using GmT1FalseBNS2 = MatmulType<TPosition::GM, CubeFormat::ND, T1, false, layout>;
 
     Matmul<GmT1FalseLayout, GmT1TrueLayout, GmT2FalseBNSS, biasType, MM_CFG> mm1;
-    Matmul<GmT1FalseLayout, GmT1TrueLayout, GmT2FalseBNSS, biasType, MM_CFG> mm2;
     Matmul<GmT1FalseBNSS, GmT1FalseLayout, GmT2FalseBNSS0, biasType, MM_CFG> mm31;
     Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT2FalseBNSS1, biasType, MM_CFG> mm32;
     Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT1FalseBNS2, biasType, MM_CFG> mm4;
@@ -966,8 +965,8 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16
     intriParams.dstStride = sKVStride;
 
     if (nCvIndex == 0) {
-        mm2.WaitIterateBatch();
-        mm2.End();
+        mm1.WaitIterateBatch();
+        mm1.End();
     }
 
     DataCopyPad(reMatmulResInner, matmalResultBuffer2[nCvIndex * oriNIn * g * sQ * sKV], intriParams,
@@ -1062,9 +1061,9 @@ __aicore__ inline void
 FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout>::ClcMm2(const int64_t &batchSqLoopOffset,
                                                                            const int64_t &batchSkvLoopOffset)
 {
-    mm2.SetTensorA(queryGm[batchSqLoopOffset]);
-    mm2.SetTensorB(keyGm[batchSkvLoopOffset], true);
-    mm2.template IterateBatch<false, true>(matmalResultBuffer2, nCvInner * g, nCvInner, false);
+    mm1.SetTensorA(queryGm[batchSqLoopOffset]);
+    mm1.SetTensorB(keyGm[batchSkvLoopOffset], true);
+    mm1.template IterateBatch<false, true>(matmalResultBuffer2, nCvInner * g, nCvInner, false);
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout>
