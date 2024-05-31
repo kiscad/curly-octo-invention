@@ -621,7 +621,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
     fBaseParams.dropoutIsDivisibleBy8 = 1;
     if (fBaseParams.keepProb < 1) {
         if (strcmp(inputLayout, "TND") == 0) {
-            for (size_t i = 0; i < UNPAD_S1S2_BATCH_MAX_SIZE; i++) {
+            for (int64_t i = 0; i < fBaseParams.b; i++) {
                 if (fBaseParams.actualSeqKvlen[i] % BIT_NUMS != 0) {
                     fBaseParams.dropoutIsDivisibleBy8 = 0;
                     break;
