@@ -43,8 +43,8 @@ struct TempParamsS1s2Bn2 {
     int64_t bN2idxStarts[CORE_LIST_NUM];
     int64_t bN2idxEnds[CORE_LIST_NUM];
     std::vector<int64_t> prefixN;
-    int64_t actualSeqQlen[UNPAD_S1S2_BATCH_MAX_SIZE];
-    int64_t actualSeqKvlen[UNPAD_S1S2_BATCH_MAX_SIZE];
+    std::vector<int64_t> actualSeqQlen;
+    std::vector<int64_t> actualSeqKvlen;
     int64_t t1 = 0;
     int64_t t2 = 0;
     int64_t sumS1S2Product = 0;

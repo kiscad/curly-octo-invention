@@ -595,14 +595,6 @@ TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam, Tc_seqlen_dimerr)
     ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
 }
 
-TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam, Tc_seqlen_dim_too_long)
-{
-    ASSERT_TRUE(case_->Init());
-    case_->param.actualSeqQLen = Tensor("actualSeqQLen", {2049}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
-    case_->param.actualSeqKvLen = Tensor("actualSeqKvLen", {2049}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
-    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
-}
-
 const auto Tc_Fag_UnpaddedAttention_InvalidParam_BatchCase = ::testing::Values(
 
     FagCase("Fag_UnpaddedAttention_Case_000", true,                 /* CaseName, Enable */
@@ -630,3 +622,41 @@ const auto Tc_Fag_UnpaddedAttention_InvalidParam_BatchCase = ::testing::Values(
 );
 INSTANTIATE_TEST_SUITE_P(Fag, Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam,
                          Tc_Fag_UnpaddedAttention_InvalidParam_BatchCase);
+
+TEST_F(Ts_Fag_Ascend910B2, Tc_seqlen_dim_long)
+{
+    auto cur = FagCase("Fag_UnpaddedAttention_Case_000", true,      /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(2049, 2, 1, 32, 32, 32,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 0,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {},                                             /* ActualSeqQTensorData */
+                    {}),                                            /* ActualSeqKVTensorData */
+            FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
+            );
+    ASSERT_TRUE(cur.Init());
+    cur.param.actualSeqQLen = Tensor("actualSeqQLen", {2049}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
+    cur.param.actualSeqKvLen = Tensor("actualSeqKvLen", {2049}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
+    std::vector<int64_t> actualSeqQLenData;
+    std::vector<int64_t> actualSeqKvLenData;
+    int64_t tmpData = 32;
+    for(int64_t i = 0; i< 2049; i++) {
+        actualSeqQLenData.push_back(tmpData);
+        actualSeqKvLenData.push_back(tmpData);
+    }
+    FaParam::InitTensor(cur.param.actualSeqQLen, actualSeqQLenData);
+    FaParam::InitTensor(cur.param.actualSeqKvLen, actualSeqKvLenData);
+    ASSERT_EQ(cur.Run(), (cur.reverse.exp.success));
+}

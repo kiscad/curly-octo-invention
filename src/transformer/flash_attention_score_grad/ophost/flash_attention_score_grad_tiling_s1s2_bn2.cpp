@@ -1120,7 +1120,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DoPreTiling()
     // TND layout对应的每个B下面的S2分别对baseN进行求余，判断是否可以整除
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
         if (td_.opInfo.get_keepProb() < 1) {
-            for (size_t i = 0; i < UNPAD_S1S2_BATCH_MAX_SIZE; i++) {
+            for (int64_t i = 0; i < tmpData_.b; i++) {
                 if (tmpData_.actualSeqKvlen[i] % baseN != 0) {
                     dropoutIsDivisibleBy8 = 0;
                     break;
@@ -1327,18 +1327,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
             return ge::GRAPH_PARAM_INVALID;
         }
 
-        // unpad b 大小限制256
-        if (seqQShapeSize > UNPAD_S1S2_BATCH_MAX_SIZE) {
-            OPS_LOG_D("inputLayout = TND", "actualSeqQlenTensor shape size %zu is large than %d", seqQShapeSize,
-                      UNPAD_S1S2_BATCH_MAX_SIZE);
-            return ge::GRAPH_PARAM_INVALID;
-        }
-
-        for (size_t i = 0; i < UNPAD_S1S2_BATCH_MAX_SIZE; i++) {
-            tmpData_.actualSeqQlen[i] = 0;
-            tmpData_.actualSeqKvlen[i] = 0;
-        }
-
         std::vector<int64_t> actualSeqQlen;
         std::vector<int64_t> actualSeqKvlen;
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
@@ -1347,9 +1335,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
         for (size_t i = 0; i < seqQShapeSize; i++) {
             int64_t qSeqLen = (i == 0 ? qValue[i] : (qValue[i] - qValue[i - 1]));
             int64_t kvSeqLen = (i == 0 ? kvValue[i] : (kvValue[i] - kvValue[i - 1]));
-            actualSeqQlen.push_back(qSeqLen);
-            actualSeqKvlen.push_back(kvSeqLen);
-            int64_t s1s2Product = actualSeqQlen[i] * actualSeqKvlen[i];
+            tmpData_.actualSeqQlen.push_back(qSeqLen);
+            tmpData_.actualSeqKvlen.push_back(kvSeqLen);
+            int64_t s1s2Product = tmpData_.actualSeqQlen[i] * tmpData_.actualSeqKvlen[i];
             tmpData_.sumS1S2Product += s1s2Product;
 
             // 将s1*s2的权重，按照B*N2的大小进行摊开存储，摊开顺序是先N2再B
@@ -1358,9 +1346,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
             }
         }
 
-        std::copy(actualSeqQlen.begin(), actualSeqQlen.end(), tmpData_.actualSeqQlen);
-        std::copy(actualSeqKvlen.begin(), actualSeqKvlen.end(), tmpData_.actualSeqKvlen);
-
         tmpData_.t1 = qValue[seqQShapeSize - 1];
         tmpData_.t2 = kvValue[seqQShapeSize - 1];
         td_.opInfo.set_B(seqQShapeSize);
@@ -1368,8 +1353,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
         // query [t1, n1, d]   kv [t2, n2, d]   dy [t1, n1, d]
         td_.opInfo.set_G(queryShape.GetDim(DIM_1) / keyShape.GetDim(DIM_1));
         td_.opInfo.set_N2(keyShape.GetDim(DIM_1));
-        td_.opInfo.set_S1(*std::max_element(actualSeqQlen.begin(), actualSeqQlen.end()));
-        td_.opInfo.set_S2(*std::max_element(actualSeqKvlen.begin(), actualSeqKvlen.end()));
+        td_.opInfo.set_S1(*std::max_element(tmpData_.actualSeqQlen.begin(), tmpData_.actualSeqQlen.end()));
+        td_.opInfo.set_S2(*std::max_element(tmpData_.actualSeqKvlen.begin(), tmpData_.actualSeqKvlen.end()));
         td_.opInfo.set_D(queryShape.GetDim(DIM_2));
     } else {
         return ge::GRAPH_PARAM_INVALID;

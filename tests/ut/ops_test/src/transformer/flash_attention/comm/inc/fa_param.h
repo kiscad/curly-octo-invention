@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <vector>
 #include "graph/types.h"
+#include "tests/utils/log.h"
 #include "tests/utils/tensor.h"
 
 namespace ascendc::op::test::fa {
@@ -147,6 +148,19 @@ public:
     virtual bool Init();
 
     virtual bool IsUnPaddingAttention();
+
+    template <class T> static bool InitTensor(Tensor &tensor, std::vector<T> &hostData)
+    {
+        if (hostData.empty()) {
+            return true;
+        }
+        int64_t expMinSize = hostData.size() * sizeof(T);
+        if (tensor.AllocDevData(0, expMinSize) == nullptr) {
+            LOG_ERR("Tensor(%s, %ld) AllocDevData Failed.", tensor.Name().c_str(), expMinSize);
+            return false;
+        }
+        return tensor.CopyHostToDevData(hostData);
+    }
 };
 
 } // namespace ascendc::op::test::fa

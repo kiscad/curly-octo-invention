@@ -55,7 +55,6 @@ constexpr uint32_t BYTE_BLOCK = 32;     // 32 B in block
 constexpr uint32_t BATCH_MAX_SIZE = 64;
 constexpr uint32_t PREFIX_COMPRESS_S1_SIZE = 3072;
 constexpr uint32_t ATTEN_MASK_COMPRESS_LIMIT = 2048;
-constexpr uint32_t UNPAD_S1S2_BATCH_MAX_SIZE = 2048;
 constexpr uint32_t BOOL_BLOCK_NUMS = 32;
 constexpr uint32_t DROPOUT4BIT_LEN = 16;
 const int64_t UB_BASIC_LIMIT_SIZE = 8 * 1024;

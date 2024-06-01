@@ -521,12 +521,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
             return ge::GRAPH_PARAM_INVALID;
         }
 
-        if (seqQShapeSize > UNPAD_S1S2_BATCH_MAX_SIZE) { // unpad b 大小限制
-            OPS_LOG_E("inputLayout = TND", "actualSeqQlenTensor shape size %zu is large than %d", seqQShapeSize,
-                      UNPAD_S1S2_BATCH_MAX_SIZE);
-            return ge::GRAPH_PARAM_INVALID;
-        }
-
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
         const int64_t *kvValue = actualSeqKvlenTensor->GetData<int64_t>();
         OPS_ERR_IF(

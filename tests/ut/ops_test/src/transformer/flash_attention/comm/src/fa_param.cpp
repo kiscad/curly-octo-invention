@@ -18,21 +18,6 @@
 
 using Tensor = ascendc::op::test::utils::Tensor;
 
-namespace {
-template <class T> bool InitTensor(Tensor &tensor, std::vector<T> &hostData)
-{
-    if (hostData.empty()) {
-        return true;
-    }
-    int64_t expMinSize = hostData.size() * sizeof(T);
-    if (tensor.AllocDevData(0, expMinSize) == nullptr) {
-        LOG_ERR("Tensor(%s, %ld) AllocDevData Failed.", tensor.Name().c_str(), expMinSize);
-        return false;
-    }
-    return tensor.CopyHostToDevData(hostData);
-}
-} // namespace
-
 using namespace ascendc::op::test::fa;
 
 FaParam::FaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64_t d, ge::DataType dtype,
@@ -335,19 +320,19 @@ bool FaParam::Init()
      * TensorData 初始化
      * 出于性能角度考虑, 此处仅申请 Tiling 阶段必需的 TensorData
      */
-    if (!InitTensor(prefix, prefixTensorData)) {
+    if (!this->InitTensor(prefix, prefixTensorData)) {
         return false;
     }
-    if (!InitTensor(actualSeqQLen, actualSeqQLenTensorData)) {
+    if (!this->InitTensor(actualSeqQLen, actualSeqQLenTensorData)) {
         return false;
     }
-    if (!InitTensor(actualSeqKvLen, actualSeqKVLenTensorData)) {
+    if (!this->InitTensor(actualSeqKvLen, actualSeqKVLenTensorData)) {
         return false;
     }
-    if (!InitTensor(qStartIdx, qStartIdxTensorData)) {
+    if (!this->InitTensor(qStartIdx, qStartIdxTensorData)) {
         return false;
     }
-    if (!InitTensor(kvStartIdx, kvStartIdxTensorData)) {
+    if (!this->InitTensor(kvStartIdx, kvStartIdxTensorData)) {
         return false;
     }
     return true;
