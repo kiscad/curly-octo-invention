@@ -166,13 +166,13 @@ function(add_ops_src_copy)
     cmake_parse_arguments(SRC_COPY "" "TARGET_NAME;SRC;DST;BE_RELIED;COMPUTE_UNIT" "" ${ARGN})
 
     set(OPS_UTILS_INC_KERNEL_TARGET ops_utils_inc_kernel_${SRC_COPY_COMPUTE_UNIT})
-    if (EXISTS ${OPS_UTILS_INC_KERNEL})
+    if (EXISTS ${OPS_ADV_UTILS_KERNEL_INC})
         if (NOT TARGET ${OPS_UTILS_INC_KERNEL_TARGET})
             get_filename_component(_ROOT_OPS_SRC_DIR    "${SRC_COPY_DST}" DIRECTORY)
             set(OPS_UTILS_INC_KERNEL_DIR ${_ROOT_OPS_SRC_DIR}/ascendc/common)
             add_custom_command(OUTPUT ${OPS_UTILS_INC_KERNEL_DIR}
                     COMMAND mkdir -p ${OPS_UTILS_INC_KERNEL_DIR}
-                    COMMAND cp -rf ${OPS_UTILS_INC_KERNEL}/*.* ${OPS_UTILS_INC_KERNEL_DIR}
+                    COMMAND cp -rf ${OPS_ADV_UTILS_KERNEL_INC}/*.* ${OPS_UTILS_INC_KERNEL_DIR}
             )
 
             add_custom_target(${OPS_UTILS_INC_KERNEL_TARGET}
@@ -396,10 +396,36 @@ function(add_bin_compile_target)
 endfunction()
 
 function(add_execute_example)
-    cmake_parse_arguments(EXAMPLE "" "TARGET_NAME;SCRIPT;TEST_CASE" "" ${ARGN})
+    cmake_parse_arguments(EXAMPLE "" "TARGET_NAME;SCRIPT;TEST_CASE;ACLNN_FUNC" "" ${ARGN})
 
-    set_target_properties(${EXAMPLE_TARGET_NAME} PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${EXAMPLE_TEST_CASE}
+    # 获取需使用的 opapi 动态库绝对路径
+    if (NOT EXAMPLE_ACLNN_FUNC)
+        message(FATAL_ERROR "Example(${EXAMPLE_TEST_CASE}) not give aclnn func name")
+    endif ()
+    set(_get_py ${OPS_ADV_DIR}/cmake/scripts/get_opapi_abs_path.py)
+    execute_process(
+            COMMAND ${HI_PYTHON} ${_get_py} "-f=${EXAMPLE_ACLNN_FUNC}"
+            OUTPUT_VARIABLE OPAPI_SHARED_REL_PATH
+    )
+    message(STATUS "Example(${EXAMPLE_TEST_CASE}) Func(${EXAMPLE_ACLNN_FUNC}) use ${OPAPI_SHARED_REL_PATH}")
+    if (NOT OPAPI_SHARED_REL_PATH)
+        message(FATAL_ERROR "Example(${EXAMPLE_TEST_CASE}) can't get opapi path")
+    endif ()
+    get_filename_component(OPAPI_SHARED_REL_DIR ${OPAPI_SHARED_REL_PATH} DIRECTORY)
+
+    target_link_libraries(${EXAMPLE_TARGET_NAME} PRIVATE
+            $<BUILD_INTERFACE:intf_pub>
+            ${OPAPI_SHARED_REL_PATH}
+            -lascendcl
+            -lnnopbase
+    )
+    target_compile_options(${EXAMPLE_TARGET_NAME} PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
+    )
+    set_target_properties(${EXAMPLE_TARGET_NAME}
+            PROPERTIES
+                RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${EXAMPLE_TEST_CASE}
+                BUILD_RPATH "${OPAPI_SHARED_REL_DIR}"
     )
 
     set(_execute_flag OFF)

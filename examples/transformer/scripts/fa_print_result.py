@@ -13,19 +13,21 @@ import numpy as np
 import sys
 import multiprocessing
 
+
 def show():
     case_name = sys.argv[1]
-    print_head = "=========================================== Show sample " + case_name + " result start ================="
+    print_head = "=========================================== Show sample " + case_name + \
+                 " result start ================="
     print(print_head)
     if case_name == 'test_flash_attention_score' or case_name == 'test_flash_attention_varLen_score':
-        softmaxMax = np.fromfile('softmaxMax.bin', dtype=np.float32)
-        print('softmaxMax: ', softmaxMax)
+        softmax_max = np.fromfile('softmaxMax.bin', dtype=np.float32)
+        print('softmaxMax: ', softmax_max)
 
-        softmaxSum = np.fromfile('softmaxSum.bin', dtype=np.float32)
-        print('softmaxSum: ', softmaxSum)
+        softmax_sum = np.fromfile('softmaxSum.bin', dtype=np.float32)
+        print('softmaxSum: ', softmax_sum)
 
-        attentionOut = np.fromfile('attentionOut.bin', dtype=np.float16)
-        print('attentionOut: ', attentionOut)
+        attention_out = np.fromfile('attentionOut.bin', dtype=np.float16)
+        print('attentionOut: ', attention_out)
 
     else:
         dq = np.fromfile('dq.bin', dtype=np.float16)
@@ -36,13 +38,15 @@ def show():
 
         dv = np.fromfile('dv.bin', dtype=np.float16)
         print('dv: ', dv)
-    print_end = "=========================================== Show sample " + case_name +" result end ==================="
+    print_end = "=========================================== Show sample " + case_name + \
+                " result end ==================="
     print(print_end)
 
+
 if __name__ == '__main__':
-    # 创建进程对象
+    # 鍒涘缓杩涚▼瀵硅薄
     p = multiprocessing.Process(target=show)
-    # 启动进程
+    # 鍚姩杩涚▼
     p.start()
-    # 等待进程结束
+    # 绛夊緟杩涚▼缁撴潫
     p.join()

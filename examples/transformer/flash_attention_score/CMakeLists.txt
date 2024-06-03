@@ -10,43 +10,21 @@
 add_executable(test_flash_attention_score
         test_flash_attention_score.cpp
 )
-
-target_compile_options(test_flash_attention_score PRIVATE
-        -std=c++11
-)
-
-target_link_libraries(test_flash_attention_score PRIVATE
-        $<BUILD_INTERFACE:intf_pub>
-        -lopapi
-        -lascendcl
-        -lnnopbase
-)
-
 add_execute_example(
         TARGET_NAME test_flash_attention_score
         SCRIPT ${EXAMPLES_TRANSFORMER_SCRIPTS}/run_fa_case.sh
         TEST_CASE fa_case
+        ACLNN_FUNC "aclnnFlashAttentionScore"
 )
 
 add_executable(test_flash_attention_varLen_score
         test_flash_attention_varLen_score.cpp
 )
-
-target_compile_options(test_flash_attention_varLen_score PRIVATE
-        -std=c++11
-)
-
-target_link_libraries(test_flash_attention_varLen_score PRIVATE
-        $<BUILD_INTERFACE:intf_pub>
-        -lopapi
-        -lascendcl
-        -lnnopbase
-)
-
 add_execute_example(
         TARGET_NAME test_flash_attention_varLen_score
         SCRIPT ${EXAMPLES_TRANSFORMER_SCRIPTS}/run_fa_case.sh
         TEST_CASE fa_varlen_case
+        ACLNN_FUNC "aclnnFlashAttentionVarLenScore"
 )
 
 install(TARGETS test_flash_attention_score test_flash_attention_varLen_score

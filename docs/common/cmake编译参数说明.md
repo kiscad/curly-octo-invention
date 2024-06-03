@@ -79,7 +79,7 @@
 
 ## 示例工程编译执行（Examples）
 
-- **TESTS_EXAMPLE_OPS_TEST**：执行example用例测试，支持指定算子；未配置时不执行example用例测试，示例如下：
+- **TESTS_EXAMPLE_OPS_TEST**：执行example用例测试，支持指定具体example用例；未配置时不执行example用例测试，示例如下：
 
    ```shell
    # 执行所有example用例

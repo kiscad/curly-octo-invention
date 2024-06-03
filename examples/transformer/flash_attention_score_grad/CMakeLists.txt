@@ -10,43 +10,21 @@
 add_executable(test_flash_attention_score_grad
         test_flash_attention_score_grad.cpp
 )
-
-target_compile_options(test_flash_attention_score_grad PRIVATE
-        -std=c++11
-)
-
-target_link_libraries(test_flash_attention_score_grad PRIVATE
-        $<BUILD_INTERFACE:intf_pub>
-        -lopapi
-        -lascendcl
-        -lnnopbase
-)
-
 add_execute_example(
         TARGET_NAME test_flash_attention_score_grad
         SCRIPT ${EXAMPLES_TRANSFORMER_SCRIPTS}/run_fa_case.sh
         TEST_CASE fag_case
+        ACLNN_FUNC "aclnnFlashAttentionScoreGrad"
 )
 
 add_executable(test_flash_attention_unpadding_score_grad
         test_flash_attention_unpadding_score_grad.cpp
 )
-
-target_compile_options(test_flash_attention_unpadding_score_grad PRIVATE
-        -std=c++11
-)
-
-target_link_libraries(test_flash_attention_unpadding_score_grad PRIVATE
-        $<BUILD_INTERFACE:intf_pub>
-        -lopapi
-        -lascendcl
-        -lnnopbase
-)
-
 add_execute_example(
         TARGET_NAME test_flash_attention_unpadding_score_grad
         SCRIPT ${EXAMPLES_TRANSFORMER_SCRIPTS}/run_fa_case.sh
         TEST_CASE fag_varlen_case
+        ACLNN_FUNC "aclnnFlashAttentionUnpaddingScoreGrad"
 )
 
 install(TARGETS test_flash_attention_score_grad test_flash_attention_unpadding_score_grad

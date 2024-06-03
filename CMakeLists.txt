@@ -195,9 +195,11 @@ if (BUILD_OPEN_PROJECT)
 endif ()
 
 add_subdirectory(src/utils)
-add_subdirectory(tests)
-if (TESTS_EXAMPLE_OPS_TEST)
-    add_subdirectory(examples)
+if (BUILD_OPEN_PROJECT)
+    add_subdirectory(tests)
+    if (TESTS_EXAMPLE_OPS_TEST)
+        add_subdirectory(examples)
+    endif ()
 endif ()
 
 set(OP_LIST)
@@ -485,7 +487,7 @@ foreach (_op_name ${OP_LIST})
     )
 endforeach ()
 
-install(DIRECTORY ${OPS_UTILS_INC_KERNEL}/
+install(DIRECTORY ${OPS_ADV_UTILS_KERNEL_INC}/
         DESTINATION ${IMPL_INSTALL_DIR}/ascendc/common
 )
 

@@ -8,64 +8,17 @@
 # ======================================================================================================================
 
 ########################################################################################################################
-# CMake 内置编译参数
+# 环境检查
 ########################################################################################################################
-if (NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE          "Debug"                         CACHE STRING "Build type Release/Debug (default Debug)" FORCE)
+
+# Python3
+find_package(Python3)
+if ((NOT Python3_FOUND) OR (${Python3_EXECUTABLE} STREQUAL ""))
+    message(FATAL_ERROR "Can't find python3.")
 endif ()
+set(HI_PYTHON   "${Python3_EXECUTABLE}" CACHE   STRING   "python executor")
 
-if (CMAKE_INSTALL_PREFIX STREQUAL "/usr/local")
-    set(CMAKE_INSTALL_PREFIX     "${CMAKE_CURRENT_SOURCE_DIR}/output"  CACHE STRING "path for install()" FORCE)
-endif ()
-message(STATUS "CMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}")
-
-
-########################################################################################################################
-# 公开编译参数
-########################################################################################################################
-
-list(TRANSFORM ASCEND_COMPUTE_UNIT TOLOWER)
-
-if (BUILD_OPEN_PROJECT)
-    if (ENABLE_CCACHE)
-        if (CUSTOM_CCACHE)
-            set(CCACHE_PROGRAM ${CUSTOM_CCACHE})
-        else()
-            find_program(CCACHE_PROGRAM ccache)
-        endif ()
-
-        if (CCACHE_PROGRAM)
-            set(CMAKE_C_COMPILER_LAUNCHER   ${CCACHE_PROGRAM} CACHE PATH "C cache Compiler")
-            set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM} CACHE PATH "CXX cache Compiler")
-        endif ()
-    endif ()
-
-    message(STATUS "ENABLE_CCACHE=${ENABLE_CCACHE}, CUSTOM_CCACHE=${CUSTOM_CCACHE}")
-    message(STATUS "CCACHE_PROGRAM=${CCACHE_PROGRAM}")
-    message(STATUS "ASCEND_COMPUTE_UNIT=${ASCEND_COMPUTE_UNIT}")
-    message(STATUS "ASCEND_OP_NAME=${ASCEND_OP_NAME}")
-    message(STATUS "TILING_KEY=${TILING_KEY}")
-    message(STATUS "TESTS_UT_OPS_TEST=${TESTS_UT_OPS_TEST}")
-    message(STATUS "TESTS_EXAMPLE_OPS_TEST=${TESTS_EXAMPLE_OPS_TEST}")
-endif ()
-
-########################################################################################################################
-# 其他编译参数
-########################################################################################################################
-
-# 开关类
-option(PREPARE_BUILD              "Prepare build."                  OFF)
-option(ENABLE_OPS_HOST            "Build ops host."                 ON)
-option(ENABLE_OPS_KERNEL          "Build ops kernel."               ON)
-if (TESTS_EXAMPLE_OPS_TEST OR TESTS_UT_OPS_TEST)
-    set(ENABLE_OPS_KERNEL         OFF)
-endif ()
-set(OP_DEBUG_CONFIG               "false"                         CACHE   STRING   "op debug config")
-
-# 名称类
-set(HI_PYTHON                     "python3"                       CACHE   STRING   "python executor")
-
-# 路径类
+# 获取基础 CANN 路径
 if (CUSTOM_ASCEND_CANN_PACKAGE_PATH)
     set(ASCEND_CANN_PACKAGE_PATH  ${CUSTOM_ASCEND_CANN_PACKAGE_PATH})
 elseif (DEFINED ENV{ASCEND_HOME_PATH})
@@ -77,47 +30,58 @@ else()
 endif ()
 message(STATUS "ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH}")
 
-set(ASCEND_IMPL_OUT_DIR           ${CMAKE_CURRENT_BINARY_DIR}/impl                     CACHE   STRING "ascend impl output directories")
-set(ASCEND_BINARY_OUT_DIR         ${CMAKE_CURRENT_BINARY_DIR}/binary                   CACHE   STRING "ascend binary output directories")
-set(ASCEND_AUTOGEN_DIR            ${CMAKE_CURRENT_BINARY_DIR}/autogen                  CACHE   STRING "Auto generate file directories")
-set(ASCEND_CUSTOM_OPTIONS         ${ASCEND_AUTOGEN_DIR}/custom_compile_options.ini)
-set(ASCEND_CUSTOM_TILING_KEYS     ${ASCEND_AUTOGEN_DIR}/custom_tiling_keys.ini)
-set(OP_BUILD_TOOL                 ${ASCEND_CANN_PACKAGE_PATH}/tools/opbuild/op_build   CACHE   STRING   "op_build tool")
-
-file(MAKE_DIRECTORY ${ASCEND_AUTOGEN_DIR})
-file(REMOVE ${ASCEND_CUSTOM_OPTIONS})
-file(TOUCH ${ASCEND_CUSTOM_OPTIONS})
-file(REMOVE ${ASCEND_CUSTOM_TILING_KEYS})
-file(TOUCH ${ASCEND_CUSTOM_TILING_KEYS})
-
-set(OPS_UTILS_INC_KERNEL          ${CMAKE_CURRENT_SOURCE_DIR}/src/utils/inc/kernel)
-
+# 与基础 CANN 配套关系检查
 if (BUILD_OPEN_PROJECT)
     option(CHECK_COMPATIABLE      "check compatibility"         ON)
     if (CHECK_COMPATIABLE)
         execute_process(COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cmake/scripts/check_version_compatiable.sh
-                                ${ASCEND_CANN_PACKAGE_PATH}
-                                toolkit
-                                ${CMAKE_CURRENT_SOURCE_DIR}/version.info
+                ${ASCEND_CANN_PACKAGE_PATH}
+                toolkit
+                ${CMAKE_CURRENT_SOURCE_DIR}/version.info
                 RESULT_VARIABLE result
                 OUTPUT_STRIP_TRAILING_WHITESPACE
                 OUTPUT_VARIABLE CANN_VERSION
         )
-
         if (result)
             message(FATAL_ERROR "${CANN_VERSION}")
         else()
             string(TOLOWER ${CANN_VERSION} CANN_VERSION)
         endif ()
     endif ()
+endif ()
 
-    if (TESTS_UT_OPS_TEST)
-        set(CMAKE_SKIP_RPATH FALSE)
-    else ()
-        set(CMAKE_SKIP_RPATH TRUE)
-    endif ()
+########################################################################################################################
+# 公共配置
+########################################################################################################################
+
+# 开关类
+option(PREPARE_BUILD              "Prepare build."                  OFF)
+option(ENABLE_OPS_HOST            "Build ops host."                 ON)
+option(ENABLE_OPS_KERNEL          "Build ops kernel."               ON)
+if (TESTS_EXAMPLE_OPS_TEST OR TESTS_UT_OPS_TEST)
+    set(ENABLE_OPS_KERNEL         OFF)
+endif ()
+set(OP_DEBUG_CONFIG               "false"                         CACHE   STRING   "op debug config")
+
+# 路径配置
+#   源码树相关路径
+get_filename_component(OPS_ADV_DIR              "${CMAKE_CURRENT_SOURCE_DIR}"           REALPATH)
+get_filename_component(OPS_ADV_UTILS_KERNEL_INC "${OPS_ADV_DIR}/src/utils/inc/kernel"   REALPATH)
+
+#   构建树相关路径
+set(ASCEND_IMPL_OUT_DIR           ${CMAKE_CURRENT_BINARY_DIR}/impl                     CACHE   STRING "ascend impl output directories")
+set(ASCEND_BINARY_OUT_DIR         ${CMAKE_CURRENT_BINARY_DIR}/binary                   CACHE   STRING "ascend binary output directories")
+set(ASCEND_AUTOGEN_DIR            ${CMAKE_CURRENT_BINARY_DIR}/autogen                  CACHE   STRING "Auto generate file directories")
+set(ASCEND_CUSTOM_OPTIONS         ${ASCEND_AUTOGEN_DIR}/custom_compile_options.ini)
+set(ASCEND_CUSTOM_TILING_KEYS     ${ASCEND_AUTOGEN_DIR}/custom_tiling_keys.ini)
+set(OP_BUILD_TOOL                 ${ASCEND_CANN_PACKAGE_PATH}/tools/opbuild/op_build   CACHE   STRING   "op_build tool")
+file(MAKE_DIRECTORY ${ASCEND_AUTOGEN_DIR})
+file(REMOVE ${ASCEND_CUSTOM_OPTIONS})
+file(TOUCH ${ASCEND_CUSTOM_OPTIONS})
+file(REMOVE ${ASCEND_CUSTOM_TILING_KEYS})
+file(TOUCH ${ASCEND_CUSTOM_TILING_KEYS})
+if (BUILD_OPEN_PROJECT)
     set(ASCEND_PROJECT_DIR       ${ASCEND_CANN_PACKAGE_PATH}/tools/ascend_project)
-
     set(ASCEND_CMAKE_DIR         ${ASCEND_PROJECT_DIR}/cmake   CACHE   STRING   "ascend project cmake")
     set(IMPL_INSTALL_DIR         packages/vendors/${VENDOR_NAME}/op_impl/ai_core/tbe/${VENDOR_NAME}_impl)
     set(IMPL_DYNAMIC_INSTALL_DIR packages/vendors/${VENDOR_NAME}/op_impl/ai_core/tbe/${VENDOR_NAME}_impl/dynamic)
@@ -128,9 +92,86 @@ else()
     set(IMPL_DYNAMIC_INSTALL_DIR lib/ascendc/impl/dynamic)
     set(ACLNN_INC_INSTALL_DIR    lib/include)
 endif ()
-
 set(ASCENDC_CMAKE_UTIL_DIR       ${ASCEND_CMAKE_DIR}/util)
-
 set(CUSTOM_DIR         ${CMAKE_BINARY_DIR}/custom)
 set(TILING_CUSTOM_DIR  ${CUSTOM_DIR}/op_impl/ai_core/tbe/op_tiling)
 set(TILING_CUSTOM_FILE ${TILING_CUSTOM_DIR}/liboptiling.so)
+
+########################################################################################################################
+# CMake 选项, 缺省参数设置
+#   按 CMake 构建过程对 CMake 选项, CMake 缺省参数进行配置
+#   CMake 构建过程: 1) 配置阶段(Configure); 2) 构建阶段(Build); 3) 安装阶段(Install);
+########################################################################################################################
+if (BUILD_OPEN_PROJECT)
+    # 构建阶段(Build)
+    #   构建类型
+    #       CMake中的Generator(生成器)是用于生成本地/本机构建系统的工具。一般分为两种:
+    #       1. 单配置生成器(Single-configuration generator):
+    #          在配置(Configuration)阶段，仅允许指定一种构建类型，通过变量 CMAKE_BUILD_TYPE 指定;
+    #          在构建阶段(Build)无法更改构建类型，仅允许使用配置(Configuration)阶段通过变量 CMAKE_BUILD_TYPE 指定的构建类型;
+    #          常见的此类型生成器有: Ninja, Unix Makefiles
+    #       2. 多配置生成器(Multi-configuration generator) :
+    #          在配置(Configuration)阶段，仅指定构建阶段(Build)可用的构建类型列表，通过变量 CMAKE_CONFIGURATION_TYPES 指定;
+    #          在构建阶段(Build)通过 ”--config“ 参数，指定构建阶段具体的构建类型;
+    #          常见的此类型生成器有: Xcode, Visual Studio
+    #       所以:
+    #           1. 单配置生成器(Single-configuration generator)场景下，如果构建类型(CMAKE_BUILD_TYPE)未指定，则默认为 Debug ;
+    #           2. 多配置生成器(Multi-configuration generator)场景下，如果构建阶段可选的构建类型(CMAKE_CONFIGURATION_TYPES)未指定，
+    #              则默认将其指定为CMake允许的构建类型全集 [Debug;Release;MinSizeRel;RelWithDebInfo]
+    get_property(GENERATOR_IS_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if (GENERATOR_IS_MULTI_CONFIG)
+        if (NOT CMAKE_CONFIGURATION_TYPES)
+            set(CMAKE_CONFIGURATION_TYPES "Debug;Release;MinSizeRel;RelWithDebInfo" CACHE STRING "Configuration Build type" FORCE)
+        endif ()
+    else ()
+        if (NOT CMAKE_BUILD_TYPE)
+            set(CMAKE_BUILD_TYPE          "Debug"                                   CACHE STRING "Build type(default Debug)" FORCE)
+        endif ()
+    endif ()
+
+    # 构建阶段(Build)
+    #   可执行文件运行时库文件搜索路径 RPATH
+    #       在 UTest 及 Example 场景不略去 RPATH
+    if (TESTS_UT_OPS_TEST OR TESTS_EXAMPLE_OPS_TEST)
+        set(CMAKE_SKIP_RPATH FALSE)
+    else ()
+        set(CMAKE_SKIP_RPATH TRUE)
+    endif ()
+
+    # 构建阶段(Build)
+    #   CCACHE 配置
+    if (ENABLE_CCACHE)
+        if (CUSTOM_CCACHE)
+            set(CCACHE_PROGRAM ${CUSTOM_CCACHE})
+        else()
+            find_program(CCACHE_PROGRAM ccache)
+        endif ()
+        if (CCACHE_PROGRAM)
+            set(CMAKE_C_COMPILER_LAUNCHER   ${CCACHE_PROGRAM} CACHE PATH "C cache Compiler")
+            set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM} CACHE PATH "CXX cache Compiler")
+        endif ()
+    endif ()
+
+    # 安装阶段(Install)
+    #   安装路径
+    #       未显示设置 CMAKE_INSTALL_PREFIX (即 CMAKE_INSTALL_PREFIX 取缺省值)时,
+    #       修正其取值与构建树根目录 CMAKE_CURRENT_BINARY_DIR 平级
+    if (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+        get_filename_component(_Install_Path_Prefix "${CMAKE_CURRENT_BINARY_DIR}/../output" REALPATH)
+        set(CMAKE_INSTALL_PREFIX    "${_Install_Path_Prefix}"  CACHE STRING "Install path" FORCE)
+    endif ()
+endif ()
+
+########################################################################################################################
+# 公开编译参数
+########################################################################################################################
+list(TRANSFORM ASCEND_COMPUTE_UNIT TOLOWER)
+if (BUILD_OPEN_PROJECT)
+    message(STATUS "ENABLE_CCACHE=${ENABLE_CCACHE}, CUSTOM_CCACHE=${CUSTOM_CCACHE}")
+    message(STATUS "CCACHE_PROGRAM=${CCACHE_PROGRAM}")
+    message(STATUS "ASCEND_COMPUTE_UNIT=${ASCEND_COMPUTE_UNIT}")
+    message(STATUS "ASCEND_OP_NAME=${ASCEND_OP_NAME}")
+    message(STATUS "TILING_KEY=${TILING_KEY}")
+    message(STATUS "TESTS_UT_OPS_TEST=${TESTS_UT_OPS_TEST}")
+    message(STATUS "TESTS_EXAMPLE_OPS_TEST=${TESTS_EXAMPLE_OPS_TEST}")
+endif ()
