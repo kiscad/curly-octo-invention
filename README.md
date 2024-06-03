@@ -215,7 +215,7 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
   cd cann-ops-adv
   mkdir build && cd build                 # 在融合算子源码根目录下创建临时目录并进入
   cmake .. -DTESTS_EXAMPLE_OPS_TEST=ALL   # 指定编译所有examples用例示例
-  make -j 16                              # 编译并执行所有examples用例
+  make                                    # 编译并执行所有examples用例
   ```
 
 上述cmake编译参数详细解释请参见[cmake编译参数说明](./docs/common/cmake编译参数说明.md)。
