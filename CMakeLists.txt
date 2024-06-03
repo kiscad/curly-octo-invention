@@ -364,10 +364,6 @@ else()
                 ${generate_proto_srcs}
         )
         add_dependencies(opsproto_rt2.0 ops_proto_headers)
-
-        install(FILES ${generate_proto_headers}
-                DESTINATION lib/op_proto_inc/inc OPTIONAL
-        )
     endif ()
 endif ()
 
@@ -551,7 +547,7 @@ if (BUILD_OPEN_PROJECT)
             COMMAND mkdir -p ${CMAKE_CURRENT_BINARY_DIR}/scripts
             COMMAND cp -r ${ASCEND_PROJECT_DIR}/scripts/* ${CMAKE_CURRENT_BINARY_DIR}/scripts/
             COMMAND chmod +w ${CMAKE_CURRENT_BINARY_DIR}/scripts/*
-            COMMAND sed -i "s/VENDOR_NAME=customize/VENDOR_NAME=${VENDOR_NAME}/g" ${CMAKE_CURRENT_BINARY_DIR}/scripts/*
+            COMMAND sed -i "s/vendor_name=customize/vendor_name=${VENDOR_NAME}/g" ${CMAKE_CURRENT_BINARY_DIR}/scripts/*
     )
 
     install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scripts/
