@@ -1044,7 +1044,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
     if (fBaseParams.pseType == PSE_INNER_MUL_ADD_TYPE ||
         fBaseParams.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
         fBaseParams.pseAlibiBaseS2 = 1024;
-        int64_t s2Tail = tilingData.s1s2BNGS1S2BaseParams.get_s2() % 1024;
+        int64_t s2Tail = fBaseParams.s2 % 1024;
         if (s2Tail != 0) {
             fBaseParams.pseAlibiBaseS1 = std::min(static_cast<int64_t>(s1Inner),
                                                   UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
@@ -1054,7 +1054,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
         }
         fBaseParams.pseAlibiBaseS1 = std::max(fBaseParams.pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1Inner);
         if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
-            if (tilingData.s1s2BNGS1S2BaseParams.get_s2() > 1024) {
+            if (fBaseParams.s2 > 1024) {
                 fBaseParams.pseAlibiBaseS2 = 1024;
             } else {
                 fBaseParams.pseAlibiBaseS2 = fBaseParams.s2Align;
