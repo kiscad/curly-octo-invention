@@ -2893,11 +2893,6 @@ protected:
             return true;
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
-            if (s1Size != s2Size ||
-                tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL)) {
-                OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse inner alibi only support same S1 S2 and causal sparse type.");
-                return false;
-            }
             return true;
         }
         // 2: pre last axiss
@@ -3012,18 +3007,6 @@ protected:
             return true;
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
-            for (int64_t i = 0L; i < bSize; ++i) {
-                if (actualSeqLenData[i] != actualSeqLenKvData[i]) {
-                    OPS_LOG_E(context_, "Pse inner alibi only support when actualSeqQLen and"
-                              "actualSeqKvLen are equal.");
-                    return false;
-                }
-            }
-            if (tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL) &&
-                tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::RIGHT_DOWN_CAUSAL)) {
-                OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse inner alibi only support causal sparse type.");
-                return false;
-            }
             return true;
         }
         // 2: pre last axiss

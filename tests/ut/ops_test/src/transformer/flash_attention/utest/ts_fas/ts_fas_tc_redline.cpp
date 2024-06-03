@@ -959,7 +959,7 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
     FasCase("Fas_Redline_Redline_FullCore_Case_038", true,       /* CaseName, Enable */
             "",                                                  /* DebugInfo */
             OpInfo(ControlInfo(true, false),                     /* RunTiling, RunKernel */
-                   ExpectInfo(false,                             /* ExpectSuccess */
+                   ExpectInfo(true,                              /* ExpectSuccess */
                               10000000011022430943UL,            /* ExpectTilingKey */
                               ExpectInfo::kFullTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 40, 1, 2048, 2048, 128,                   /* B, N2, G, S1, S2, D */
