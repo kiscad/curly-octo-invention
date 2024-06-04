@@ -364,10 +364,6 @@ else()
                 ${generate_proto_srcs}
         )
         add_dependencies(opsproto_rt2.0 ops_proto_headers)
-        install(FILES ${generate_proto_headers}
-                DESTINATION lib/op_proto_inc/inc OPTIONAL
-        )
-
     endif ()
 endif ()
 
