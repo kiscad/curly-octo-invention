@@ -16,17 +16,17 @@ Atlas A2 训练系列产品
     已知注意力的正向计算公式为：
 
     $$
-    Y=Dropout(Softmax(Mask(\frac{QK^T+pse}{\sqrt{d}}),atten\_mask),keep\_prob)V
+    Y=Dropout(Softmax(Mask(\frac{QK^T+pse}{\sqrt{d}}),atten\\_mask),keep\\_prob)V
     $$
 
     为方便表达，以变量$S$和$P$表示计算公式：
 
     $$
-    S=Mask(\frac{QK^T+pse}{\sqrt{d}},atten\_mask)
+    S=Mask(\frac{QK^T+pse}{\sqrt{d}},atten\\_mask)
     $$
     
     $$
-    P=Dropout(Softmax(S),keep\_prob)
+    P=Dropout(Softmax(S),keep\\_prob)
     $$
     
     $$
@@ -60,9 +60,9 @@ Atlas A2 训练系列产品
 1. 重计算p，$p = SimpledSoftmax(Mask(Matmul(query, key^T) + pse) * scale)$，本步骤重计算了fa流程中的softmax结果p，计算结果保存的ub中。
 2. 计算dp，$dp = Dropout(Matmul(dy, value^T))$，该计算包含matmul计算和dropout计算，matmul计算中，左矩阵为dy，右矩阵为转置后的value。
 3. 计算ds，$ds = p * Sub(dp, FlashSoftmaxGrad(dy, attention\_in))$，本计算中，FlashSoftmaxGrad计算的入参为dy、正向输出attention\_in，该结果与dp做减操作，最终的结果与p相乘得到结果ds。
-4. 计算dq，$dq = Matmul(ds, key) * scale$，本计算将ds结果与key做matmul做计算，并将结果与scale相乘得到结果dq。
-5. 计算dk，$dq = Matmul(ds^T, query) * scale$，本计算将转置后的ds结果与query做matmul做计算，并将结果与scale相乘得到结果dk。
-6. 计算dv，$dv = Matmul(DropOut(p)^T, dy)$；本计算p的结果做drop计算，转置后与dy做matmul做计算。
+4. 计算dq，$dq = Matmul(ds, key) * scale$，本计算将ds结果与key做matmul计算，并将结果与scale相乘得到结果dq。
+5. 计算dk，$dk = Matmul(ds^T, query) * scale$，本计算将转置后的ds结果与query做matmul计算，并将结果与scale相乘得到结果dk。
+6. 计算dv，$dv = Matmul(DropOut(p)^T, dy)$；本计算p的结果做drop计算，转置后与dy做matmul计算。
 
 ## 算子执行接口
 每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnFlashAttentionScoreGradGetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionScoreGrad”接口执行计算。

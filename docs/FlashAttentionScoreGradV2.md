@@ -65,8 +65,8 @@ Atlas A2 训练系列产品
 2. 计算dp，$dp = Dropout(Matmul(dy, value^T))$，该计算包含matmul计算和dropout计算，matmul计算中，左矩阵为dy，右矩阵为转置后的value。
 3. 计算ds，$ds = p * Sub(dp, FlashSoftmaxGrad(dy, attention\_in))$，本计算中，FlashSoftmaxGrad计算的入参为dy、正向输出attention\_in，该结果与dp做减操作，最终的结果与p相乘得到结果ds。
 4. 计算dq，$dq = Matmul(ds, key) * scale$，本计算将ds结果与key做matmul做计算，并将结果与scale相乘得到结果dq。
-5. 计算dk，$dq = Matmul(ds^T, query) * scale$，本计算将转置后的ds结果与query做matmul做计算，并将结果与scale相乘得到结果dk。
-6. 计算dv，$dv = Matmul(DropOut(p)^T, dy)$；本计算p的结果做drop计算，转置后与dy做matmul做计算。
+5. 计算dk，$dk = Matmul(ds^T, query) * scale$，本计算将转置后的ds结果与query做matmul计算，并将结果与scale相乘得到结果dk。
+6. 计算dv，$dv = Matmul(DropOut(p)^T, dy)$；本计算p的结果做drop计算，转置后与dy做matmul计算。
 
 ## 算子执行接口
 
