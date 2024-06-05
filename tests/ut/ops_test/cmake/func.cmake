@@ -499,7 +499,27 @@ function(OpsTestUt_AddLaunch)
 
     # 执行用例
     if (NOT UT_NO_EXEC)
-        set(GCOV_CMD echo "Do not generate gcov.")
+        if (ENABLE_ASAN)
+            # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
+            set(LD_PRELOAD_ "LD_PRELOAD=${ASAN_SHARED_PATH}:${STDC_SHARED_PATH}")
+            set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=0")
+            message(STATUS "${LD_PRELOAD_}")
+            message(STATUS "${ASAN_OPTIONS_}")
+            # 用例执行
+            add_custom_command(
+                    TARGET ops_test_utest POST_BUILD
+                    COMMAND export LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}:${ASCEND_CANN_PACKAGE_PATH}/compiler/lib64:${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/simulator/Ascend910B1/lib && export ${LD_PRELOAD_} && ulimit -s 32768 && ${ASAN_OPTIONS_} ./ops_test_utest
+                    COMMENT "Run ops_test_utest with asan"
+            )
+        else()
+            # 用例执行
+            add_custom_command(
+                    TARGET ops_test_utest POST_BUILD
+                    COMMAND export LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH} && ./ops_test_utest
+                    COMMENT "Run ops_test_utest"
+            )
+        endif ()
+
         if (ENABLE_GCOV)
             find_program(LCOV lcov REQUIRED)
             set(GENERATE_CPP_COV ${OPS_TEST_DIR}/cmake/script/modules/generate_cpp_cov.sh)
@@ -512,32 +532,10 @@ function(OpsTestUt_AddLaunch)
             message(STATUS "_ops_cov_data is ${_ops_cov_data}")
             message(STATUS "_ops_cov_html is ${_ops_cov_html}")
             set(GCOV_CMD bash ${GENERATE_CPP_COV} ${_ops_builtin_bin_path} ${_ops_cov_data} ${_ops_cov_html})
-        endif ()
-
-        if (ENABLE_ASAN)
-            execute_process(COMMAND ${CMAKE_C_COMPILER} -dumpversion OUTPUT_VARIABLE GCC_MAJOR)
-            string(REGEX MATCHALL "[0-9]+" GCC_MAJOR ${GCC_MAJOR})
-            if ("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64")
-                set(LD_PRELOAD_ "LD_PRELOAD=${CMAKE_C_COMPILER}/x86_64-linux-gnu/${GCC_MAJOR}/libasan.so:${CMAKE_C_COMPILER}/x86_64-linux-gnu/${GCC_MAJOR}/libstdc++.so")
-            else()
-                set(LD_PRELOAD_ "LD_PRELOAD=${CMAKE_C_COMPILER}/aarch64-linux-gnu/${GCC_MAJOR}/libasan.so:${CMAKE_C_COMPILER}/aarch64-linux-gnu/${GCC_MAJOR}/libstdc++.so")
-            endif ()
-            # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
-            set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=0")
-            message(STATUS "LD_PRELOAD_ = ${LD_PRELOAD_}")
-            message(STATUS "ASAN_OPTIONS_ = ${ASAN_OPTIONS_}")
             add_custom_command(
                     TARGET ops_test_utest POST_BUILD
-                    COMMAND export LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}:${ASCEND_CANN_PACKAGE_PATH}/compiler/lib64:${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/simulator/Ascend910B1/lib && export ${LD_PRELOAD_} && ulimit -s 32768 && ${ASAN_OPTIONS_} ./ops_test_utest
                     COMMAND ${GCOV_CMD}
-                    COMMENT "Run ops_test_utest with asan"
-            )
-        else()
-            add_custom_command(
-                    TARGET ops_test_utest POST_BUILD
-                    COMMAND export LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH} && ./ops_test_utest
-                    COMMAND ${GCOV_CMD}
-                    COMMENT "Run ops_test_utest"
+                    COMMENT "Generate gcov"
             )
         endif ()
     endif ()

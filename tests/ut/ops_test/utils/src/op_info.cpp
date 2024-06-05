@@ -82,8 +82,8 @@ bool OpInfo::ChkTiling(std::string &caseName)
     if (exp.tilingKey != ExpectInfo::kInvalidTilingKey) {
         auto actTilingKey = ctx->GetTilingKey();
         if (exp.tilingKey != actTilingKey) {
-            LOG_ERR("Case[%s:%s] Check Tiling result failed(TilingKey), Exp=%lu, Act=%lu", caseName.c_str(),
-                    name.c_str(), exp.tilingKey, actTilingKey);
+            LOG_IF(exp.success, LOG_ERR("Case[%s:%s] Check Tiling result failed(TilingKey), Exp=%lu, Act=%lu",
+                                        caseName.c_str(), name.c_str(), exp.tilingKey, actTilingKey));
             return false;
         }
     }
@@ -95,8 +95,8 @@ bool OpInfo::ChkTiling(std::string &caseName)
         }
         auto actTilingBlockDim = ctx->GetTilingBlockDim();
         if (expTilingBlockDim != actTilingBlockDim) {
-            LOG_ERR("Case[%s:%s] Check Tiling result failed(TilingBlockDim), Exp=%ld, Act=%ld", caseName.c_str(),
-                    name.c_str(), expTilingBlockDim, actTilingBlockDim);
+            LOG_IF(exp.success, LOG_ERR("Case[%s:%s] Check Tiling result failed(TilingBlockDim), Exp=%ld, Act=%ld",
+                                        caseName.c_str(), name.c_str(), expTilingBlockDim, actTilingBlockDim));
             return false;
         }
     }
