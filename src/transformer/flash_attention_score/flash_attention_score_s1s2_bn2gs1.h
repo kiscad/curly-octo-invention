@@ -656,7 +656,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             this->s2EndIdx = Min(this->s2Size, 128L);
         }
     } else if (this->tilingData->inputParams.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
-        this->s2EndIdx = CeilDiv(this->s2EndIdx, s2BaseSize) * s2BaseSize;
+        if (this->s2EndIdx <= this->s2StartIdx) {
+            // 无效行场景至少要算一个基本块
+            this->s2EndIdx = 128L;
+        } else {
+            this->s2EndIdx = CeilDiv(this->s2EndIdx, s2BaseSize) * s2BaseSize;
+        }
         this->s2EndIdx = Min(this->s2EndIdx, this->s2Size);
     }
     return;
