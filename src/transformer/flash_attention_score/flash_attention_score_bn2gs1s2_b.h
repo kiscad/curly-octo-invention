@@ -296,19 +296,35 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     dropmaskWorkSpaceLen = CeilDiv(dropmaskWorkSpaceLen, 512) * 512;
     uint64_t mm1ResPingAddr = (dropmaskWorkSpaceLen +
                                this->blockIdx * (mm1TotalOffset + mm2TotalOffset + pseAlibiOffset)) / sizeof(T);
-    uint64_t mm1ResPongAddr = mm1ResPingAddr + mm1Offset / sizeof(T);
-    uint64_t mm2ResPingAddr = mm1ResPongAddr + mm1Offset / sizeof(T);
-    uint64_t mm2ResPongAddr = mm2ResPingAddr + mm2Offset / sizeof(T);
-    uint64_t pseAlibiAddr = mm2ResPongAddr + mm2Offset / sizeof(T);
+    uint64_t mm1ResPongAddr = mm1ResPingAddr + mm1Offset / sizeof(T);  // 间隔1份bmm1Result空间
+    uint64_t mm2ResPingAddr = mm1ResPongAddr + mm1Offset / sizeof(T);  // 间隔1份bmm1Result空间
+    uint64_t mm2ResPongAddr = mm2ResPingAddr + mm2Offset / sizeof(T);  // 间隔1份bmm2Result空间
+    uint64_t pseAlibiAddr = mm2ResPongAddr + mm2Offset / sizeof(T);    // 间隔1份bmm2Result空间
 
-    // bmm1Result， 占用mm1Offset空间
+    // FP32场景，stage1Result不与bmm1Result共用空间，需要占用2倍mm1Offset空间
+    if constexpr (IsSameType<INPUT_T, float>::value) {
+        mm1ResPingAddr = (dropmaskWorkSpaceLen +
+                          this->blockIdx * (mm1TotalOffset * 2 + mm2TotalOffset + pseAlibiOffset)) / sizeof(T);
+        mm1ResPongAddr = mm1ResPingAddr + mm1Offset / sizeof(T);      // 间隔1份bmm1Result空间
+        mm2ResPingAddr = mm1ResPongAddr + mm1Offset / sizeof(T) * 3;  // 间隔1份bmm1Result空间和2份stage1Result空间
+        mm2ResPongAddr = mm2ResPingAddr + mm2Offset / sizeof(T);      // 间隔1份bmm2Result空间
+        pseAlibiAddr = mm2ResPongAddr + mm2Offset / sizeof(T);        // 间隔1份bmm2Result空间
+    }
+
+    // bmm1Result，占用2倍mm1Offset空间
     this->mm1ResPing.SetGlobalBuffer((__gm__ T *)workspace + mm1ResPingAddr);
     this->mm1ResPong.SetGlobalBuffer((__gm__ T *)workspace + mm1ResPongAddr);
 
-    // stage1Result， 占用mm1Offset空间
-    this->stage1ResPing.SetGlobalBuffer((__gm__ INPUT_T *)workspace + (mm1ResPingAddr * 2));
-    this->stage1ResPong.SetGlobalBuffer((__gm__ INPUT_T *)workspace + (mm1ResPongAddr * 2));
+    // stage1Result，不占用/占用2倍mm1Offset空间
+    if constexpr (!IsSameType<T, INPUT_T>::value) {
+        this->stage1ResPing.SetGlobalBuffer((__gm__ INPUT_T *)workspace + (mm1ResPingAddr * 2));
+        this->stage1ResPong.SetGlobalBuffer((__gm__ INPUT_T *)workspace + (mm1ResPongAddr * 2));
+    } else {
+        this->stage1ResPing.SetGlobalBuffer((__gm__ INPUT_T *)workspace + mm1ResPingAddr + mm1Offset / sizeof(T) * 2);
+        this->stage1ResPong.SetGlobalBuffer((__gm__ INPUT_T *)workspace + mm1ResPongAddr + mm1Offset / sizeof(T) * 2);
+    }
 
+    // bmm2Result，占用2倍mm2Offset空间
     this->mm2ResPing.SetGlobalBuffer((__gm__ T *)workspace + mm2ResPingAddr);
     this->mm2ResPong.SetGlobalBuffer((__gm__ T *)workspace + mm2ResPongAddr);
 
@@ -434,7 +450,7 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
 {
     this->pipe->InitBuffer(this->maskTBufPing, 11 * 1024);             // 可以给attenmask 11k
     this->pipe->InitBuffer(this->maskTBufPong, 11 * 1024);             // 可以给dropoutmask 11k
-    this->pipe->InitBuffer(this->pseTBuf, 8 * 1024 * sizeof(INPUT_T)); // pse 16k
+    this->pipe->InitBuffer(this->pseTBuf, 16384); // pse 16k
 
     this->pipe->InitBuffer(this->stage1PingBuf, 8 * 1024 * sizeof(T)); // t.a 32k
     this->pipe->InitBuffer(this->stage1PongBuf, 8 * 1024 * sizeof(T)); // i.a 32k
@@ -447,7 +463,7 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     this->pipe->InitBuffer(this->softmaxExpBuf, this->softmaxBufSize * blockBytes);     // 8k max
 
     // 存放vector的输出，为Cast成fp16之后的结果
-    this->pipe->InitBuffer(this->vecOut, 8 * 1024 * sizeof(INPUT_T));
+    this->pipe->InitBuffer(this->vecOut, 16384); // 16k
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -714,6 +730,13 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
             if (loopIdxNew > 0) {
                 WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2A);
             }
+
+            // FP32场景，需要等待vec1上一轮输出搬完
+            if constexpr (IsSameType<INPUT_T, float>::value) {
+                event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
+                SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+                WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+            }
             if constexpr (hasPse == true) {
                 this->pseInfo.s2AlignedSize = extraInfo.s2AlignSize;
                 this->pseInfo.vec1S1RealSize = extraInfo.vecS1BaseSize;
@@ -736,6 +759,11 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
                 } else {
                     LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
                     PseCopyIn<INPUT_T, T, layOutType, hasPse>(stage1PingTensor, pseUb, this->pseGm, this->pseInfo);
+                    // FP32场景，需要等PSE输入搬完再启动计算
+                    if constexpr (IsSameType<INPUT_T, float>::value) {
+                        SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+                        WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+                    }
                 }
             }
             this->GetBmm1Result(extraInfo, stage1PongTensor, loopIdx);
@@ -863,6 +891,24 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
                                                     loopIdx * this->s1BaseSize * this->s2Size],
                                 stage1CastTensor, dataCopyParams);
                 }
+            } else {
+                SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+                WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+                DataCopyParams dataCopyParams;
+                DataCopyPadParams dataCopyPadParams;
+                dataCopyParams.blockCount = extraInfo.vecS1BaseSize;
+                dataCopyParams.dstStride = 0;
+                dataCopyParams.srcStride = (extraInfo.s2AlignSize - this->s2Size) / 8;
+                dataCopyParams.blockLen = this->s2Size * sizeof(INPUT_T);
+                if (extraInfo.taskId % 2 == 0) {
+                    DataCopyPad(this->stage1ResPing[biN2GoIdx * this->s1Size * this->s2Size +
+                                                    loopIdx * this->s1BaseSize * this->s2Size],
+                                stage1PingTensor, dataCopyParams);
+                } else {
+                    DataCopyPad(this->stage1ResPong[biN2GoIdx * this->s1Size * this->s2Size +
+                                                    loopIdx * this->s1BaseSize * this->s2Size],
+                                stage1PingTensor, dataCopyParams);
+                }
             }
             if (loopIdxNew < this->biN2G * this->s1OuterSize - 1) {
                 SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
@@ -912,6 +958,10 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
             SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
             WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
             sumGmRealOffset = sumGmOffset + s1oIdx * this->s1Vec2BaseSize * fp32BaseSize;
+            if constexpr (IsSameType<INPUT_T, float>::value) {
+                bmm2ResPingUb.SetSize(mm2ResCalcSize);
+                bmm2ResPongUb.SetSize(mm2ResCalcSize);
+            }
             if (extraInfo.taskId % 2 == 0) {
                 if (likely(this->dSizeAlign16 == this->dSize)) {
                     DataCopy(bmm2ResPingUb, this->mm2ResPing[mm2ResOffset], mm2ResCalcSize);
@@ -1075,6 +1125,8 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
 
     if constexpr (!IsSameType<INPUT_T, T>::value) {
         Cast(attentionOut, bmm2Res, RoundMode::CAST_ROUND, calcSize);
+    } else {
+        DataCopy(attentionOut, bmm2Res, calcSize);
     }
 
     event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));

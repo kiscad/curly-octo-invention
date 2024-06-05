@@ -1171,3 +1171,675 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_032)
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 5);
 }
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_033)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 4;
+    cs.param.n2 = 16;
+    cs.param.g = 1;
+    cs.param.s1 = 4096;
+    cs.param.s2 = 4096;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 0;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 3);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_034)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 4;
+    cs.param.n2 = 16;
+    cs.param.g = 1;
+    cs.param.s1 = 4096;
+    cs.param.s2 = 4096;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 1;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 1);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_035)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 2;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 2048;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 1024;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 2;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 3);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_036)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 2;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 2048;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 3096;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 3;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 3);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_037)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 2;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 2048;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 2048;
+    cs.param.nxtTokens = 100;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 2;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 3);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_038)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 2;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 2048;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 1024;
+    cs.param.nxtTokens = 1024;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 4;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 4);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_039)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 2;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 2048;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 1024;
+    cs.param.nxtTokens = -900;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 4;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 4);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_040)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 2;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 2048;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = -900;
+    cs.param.nxtTokens = 1024;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 4;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 4);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_041)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 10;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 4096;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::SPARSE;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 1024;
+    cs.param.nxtTokens = 2048;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 3;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 4);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_042)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 10;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 4096;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::SPARSE;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 1024;
+    cs.param.nxtTokens = 2048;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 2;
+    cs.param.sparseMode = 3;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 4);
+    ASSERT_EQ(GetImplMode(cs.forwardCtx.GetTilingData()), 2);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_043)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 2;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 2048;
+    cs.param.d = 64;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 3;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 3);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_044)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 16;
+    cs.param.g = 1;
+    cs.param.s1 = 4096;
+    cs.param.s2 = 4096;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::B;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 5;
+    cs.param.prefixTensorData = {100};
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 5);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_045)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 16;
+    cs.param.g = 1;
+    cs.param.s1 = 4096;
+    cs.param.s2 = 4096;
+    cs.param.d = 128;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::PREFIXCOMPRESS;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::B;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 6;
+    cs.param.prefixTensorData = {0};
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 5);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_046)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 9;
+    cs.param.n2 = 13;
+    cs.param.g = 1;
+    cs.param.s1 = 16;
+    cs.param.s2 = 16;
+    cs.param.d = 64;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 0;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 0);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_047)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 9;
+    cs.param.n2 = 13;
+    cs.param.g = 1;
+    cs.param.s1 = 16;
+    cs.param.s2 = 16;
+    cs.param.d = 256;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 1;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 0);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_048)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 9;
+    cs.param.n2 = 13;
+    cs.param.g = 1;
+    cs.param.s1 = 16;
+    cs.param.s2 = 16;
+    cs.param.d = 256;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::B_1_S1_S2;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::B;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 5;
+    cs.param.prefixTensorData = {2, 3, 4, 5, 6, 7, 8, 9, 10};
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 0);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_049)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 9;
+    cs.param.n2 = 13;
+    cs.param.g = 1;
+    cs.param.s1 = 16;
+    cs.param.s2 = 16;
+    cs.param.d = 256;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::PREFIXCOMPRESS;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::B;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::SBH;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 6;
+    cs.param.prefixTensorData = {2, 3, 4, 5, 6, 7, 8, 9, 10};
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 0);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_050)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 1;
+    cs.param.n2 = 2;
+    cs.param.g = 1;
+    cs.param.s1 = 2048;
+    cs.param.s2 = 2048;
+    cs.param.d = 64;
+    cs.param.dtype = ge::DT_FLOAT;
+    cs.param.pseShapeType = PseShapeType::NONE;
+    cs.param.dropMaskShapeType = DropMaskShapeType::NONE;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::PREFIXCOMPRESS;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::B;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 65536;
+    cs.param.nxtTokens = 0;
+    cs.param.layoutType = LayoutType::TND;
+    cs.param.innerPrecise = 0;
+    cs.param.sparseMode = 6;
+    cs.param.prefixTensorData = {2500};
+    cs.param.actualSeqQLenTensorData = {2048};
+    cs.param.actualSeqKVLenTensorData = {3028};
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 5);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_051)
+{
+    /**
+     * 用例 Shape 和 Attrs 信息
+     */
+    FasCase cs;
+    cs.param.b = 40;
+    cs.param.n2 = 12;
+    cs.param.g = 1;
+    cs.param.s1 = 256;
+    cs.param.s2 = 256;
+    cs.param.d = 144;
+    cs.param.dtype = ge::DT_FLOAT16;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::SPARSE;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 100;
+    cs.param.nxtTokens = 200;
+    cs.param.layoutType = LayoutType::BSND;
+    cs.param.innerPrecise = 1;
+    cs.param.sparseMode = 4;
+
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 4);
+    ASSERT_EQ(GetImplMode(cs.forwardCtx.GetTilingData()), 0);
+}

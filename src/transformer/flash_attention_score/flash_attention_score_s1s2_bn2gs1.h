@@ -64,6 +64,7 @@ struct SplitExtraInfo {
 constexpr int64_t GM_DOUBLE_BUFFER = 2;
 constexpr int64_t INVALID_OFFSET = INT64_MIN;
 constexpr int64_t SPLIT_S2_SIZE_LIMIT = 1024;
+constexpr AscendC::SoftmaxConfig SOFTMAX_DEFAULT_CFG = {false};
 
 __aicore__ const constexpr MatmulConfig &GetMmCfg(bool enableL1Reuse)
 {
@@ -355,12 +356,21 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     int64_t bmm1AndVec1Ratio = GM_DOUBLE_BUFFER;
     int64_t vector1OffsetPing = 0;
     int64_t vector1OffsetPong = mmNRatioOffset;
+
+    // NZND场景，stage1Result不与bmm1Result共用空间，需要占用1倍mmNRatioOffset空间
     if constexpr (bmm1Format == CubeFormat::NZ) {
         if (this->tilingData->inputParams.s2Size % 64 != 0) {
             vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
             vector1OffsetPong = vector1OffsetPing + mmNRatioOffset / 2;
             bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 1;
         }
+    }
+
+    // FP32场景，stage1Result不与bmm1Result共用空间，需要占用2倍mmNRatioOffset空间
+    if constexpr (IsSameType<INPUT_T, float>::value) {
+        vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
+        vector1OffsetPong = vector1OffsetPing + mmNRatioOffset;
+        bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 2;
     }
 
     int64_t totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * GM_DOUBLE_BUFFER;
@@ -373,17 +383,17 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;
     totalOffset += pseAlibiOffset;
 
-    // bmm1Result， 占用mmNRatioOffset空间
+    // bmm1Result，占用2倍mmNRatioOffset空间
     this->mm1Res[0].SetGlobalBuffer((__gm__ T *)(workspace + this->blockIdx * totalOffset));
     this->mm1Res[1].SetGlobalBuffer((__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset));
 
-    // stage1Result， 占用mmNRatioOffset空间
+    // stage1Result，不占用/占用1倍/占用2倍mmNRatioOffset空间
     this->stage1Res[0].SetGlobalBuffer(
         (__gm__ INPUT_T *)(workspace + this->blockIdx * totalOffset + vector1OffsetPing));
     this->stage1Res[1].SetGlobalBuffer(
         (__gm__ INPUT_T *)(workspace + this->blockIdx * totalOffset + vector1OffsetPong));
 
-    // bmm2Result， 占用mmOffset空间
+    // bmm2Result，占用2倍mmOffset空间
     this->mm2Res[0].SetGlobalBuffer(
         (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio));
     this->mm2Res[1].SetGlobalBuffer(
@@ -391,7 +401,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 
     uint64_t pseAlibiAddr = this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + 2 * mm2Offset;
 
-    // vec2阶段。占用mmOffset空间， 仅在D轴大于64的情况下出现
+    // vec2阶段，占用2倍mmOffset空间，仅在D轴大于64的情况下出现
     if (dSizeAlign16 > 64) {
         this->vec2Res[0].SetGlobalBuffer(
             (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2));
@@ -440,8 +450,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
         this->pipe->InitBuffer(this->maskTBufPing, 10752); // 可以给attenmask 10.5k
         this->pipe->InitBuffer(this->maskTBufPong, maskTBufPongSize); // 可以给dropoutmask 16k
     }
-    this->pipe->InitBuffer(this->pseTBuf, stage1Size * sizeof(INPUT_T)); // pse 16k
-
+    this->pipe->InitBuffer(this->pseTBuf, 16384); // pse 16k
 
     this->pipe->InitBuffer(this->stage1PingBuf, stage2Size * sizeof(T)); // t.a 32k
     this->pipe->InitBuffer(this->stage2TBuf, stage2Size * sizeof(T));    // t.c 32k
@@ -1114,7 +1123,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     event_t eventIdDropMte3ToMte2;
     if constexpr (hasPse == true) {
         if constexpr (hasDrop == true) {
-            eventIdDropMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+            if constexpr (!IsSameType<T, INPUT_T>::value) {
+                eventIdDropMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+            }
         }
     }
     extraInfo.vec1S1RealSize = extraInfo.vec1S1BaseSize;
@@ -1124,6 +1135,13 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         }
         if (loopIdx > 0) {
             WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2B);
+        }
+
+        // FP32场景，需要等待vec1上一轮输出搬完
+        if constexpr (IsSameType<INPUT_T, float>::value) {
+            event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
+            SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
         }
         this->GetBmm1Result(extraInfo, actualUseTensor, loopIdx);
 
@@ -1162,6 +1180,11 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             } else {
                 LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
                 PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
+                // FP32场景，需要等PSE输入搬完再启动计算
+                if constexpr (IsSameType<INPUT_T, float>::value) {
+                    SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+                    WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+                }
             }
             pipe_barrier(PIPE_V);
             PseCompute<T, hasPse>(this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE ? stage1PingTensor : actualUseTensor, commonTBuf, this->pseInfo);
@@ -1237,8 +1260,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             this->dropMaskInfo.s2TotalSize = extraInfo.s2Size;
             this->dropMaskInfo.boolMode = this->dropMaskUnAligned;
             if constexpr (hasPse == true) {
-                if (loopIdx > 0) {
-                    WaitFlag<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+                if constexpr (!IsSameType<T, INPUT_T>::value) {
+                    if (loopIdx > 0) {
+                        WaitFlag<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+                    }
                 }
             }
             CopyInDropMask<hasDrop>(dropMaskUb, this->dropMaskGm, this->dropMaskGm, this->dropMaskInfo);
@@ -1286,12 +1311,21 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                 stage1CastTensor, extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
             if constexpr (hasPse == true) {
                 if constexpr (hasDrop == true) {
-                    if (loopIdx < extraInfo.realSplitN - 1) {
-                        SetFlag<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+                    if constexpr (!IsSameType<T, INPUT_T>::value) {
+                        if (loopIdx < extraInfo.realSplitN - 1) {
+                            SetFlag<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+                        }
                     }
                 }
             }
+        } else {
+            SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            DataCopy(
+                this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.vec1S1BaseSize * extraInfo.s2AlignedSize],
+                stage1PingTensor, extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
         }
+
         if (loopIdx < extraInfo.realSplitN - 1) {
             SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
         }
@@ -1301,7 +1335,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(eventIdVToMte2B);
     if constexpr (hasPse == true) {
         if constexpr (hasDrop == true) {
-            GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+            if constexpr (!IsSameType<T, INPUT_T>::value) {
+                GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdDropMte3ToMte2);
+            }
         }
     }
     return;
@@ -1776,19 +1812,39 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     pipe_barrier(PIPE_V);
     if (unlikely(extraInfo.s2LoopCount == 0)) {
         if (IsBasicBlockInSoftMax(extraInfo.vec1S1RealSize, extraInfo.s2RealSize)) {
-            SoftmaxFlashV2<T, false, true, true>(srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer,
-                                                 this->tilingData->softmaxFlashTilingData);
+            SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
+                                                                            extraInfo.s2AlignedSize, sizeof(T),
+                                                                            sizeof(T),
+                                                                            apiTmpBuffer.GetSize() / sizeof(T),
+                                                                            false, true);
+            SoftmaxFlashV2<T, false, true, true, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                             sumUb, maxUb, apiTmpBuffer, newTiling);
         } else {
-            SoftmaxFlashV2<T, false, true, false>(srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer,
-                                                  this->tilingData->softmaxFlashTilingData);
+            SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
+                                                                            extraInfo.s2AlignedSize, sizeof(T),
+                                                                            sizeof(T),
+                                                                            apiTmpBuffer.GetSize() / sizeof(T),
+                                                                            false, false);
+            SoftmaxFlashV2<T, false, true, false, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                             sumUb, maxUb, apiTmpBuffer, newTiling);
         }
     } else {
         if (IsBasicBlockInSoftMax(extraInfo.vec1S1RealSize, extraInfo.s2RealSize)) {
-            SoftmaxFlashV2<T, true, true, true>(srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer,
-                                                this->tilingData->softmaxFlashTilingData);
+            SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
+                                                                            extraInfo.s2AlignedSize, sizeof(T),
+                                                                            sizeof(T),
+                                                                            apiTmpBuffer.GetSize() / sizeof(T),
+                                                                            true, true);
+            SoftmaxFlashV2<T, true, true, true, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                             sumUb, maxUb, apiTmpBuffer, newTiling);
         } else {
-            SoftmaxFlashV2<T, true, true, false>(srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer,
-                                                 this->tilingData->softmaxFlashTilingData);
+            SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
+                                                                            extraInfo.s2AlignedSize, sizeof(T),
+                                                                            sizeof(T),
+                                                                            apiTmpBuffer.GetSize() / sizeof(T),
+                                                                            true, false);
+            SoftmaxFlashV2<T, true, true, false, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                             sumUb, maxUb, apiTmpBuffer, newTiling);
         }
     }
 
@@ -2083,6 +2139,8 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 
     if constexpr (!IsSameType<INPUT_T, T>::value) {
         Cast(attenOut, bmm2ResUb, RoundMode::CAST_ROUND, mm2ResCalcSize);
+    } else {
+        DataCopy(attenOut, bmm2ResUb, mm2ResCalcSize);
     }
 
     event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
@@ -2109,6 +2167,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                      1) *
                     this->dSize * sizeof(INPUT_T);
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        datacopyOffset = this->n2GD;
         attenOutOffset = this->n2GD;
         dstStride = (this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize - 1) * this->dSize *
                     sizeof(INPUT_T);

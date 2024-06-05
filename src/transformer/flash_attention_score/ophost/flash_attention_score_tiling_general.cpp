@@ -1596,7 +1596,7 @@ void FlashAttentionScoreTilingBase::SetCoreParams()
     coreParams.set_dBaseTailSize(CalcTailSize(dSize, dBasicBlock));
     coreParams.set_dOuterSize(CeilDivision(dSize, dBasicBlock));
     // 向下取整保证数据量不超32K
-    int64_t s1Vec2BaseSize = 8 * 1024 *2 / (alignedD * inputDtypeBytes);
+    int64_t s1Vec2BaseSize = 8 * 1024 * 2 / (alignedD * inputDtypeBytes);
     coreParams.set_s1Vec2BaseSize(std::min(s1Vec2BaseSize, S1_VEC2_BASE_SIZE_MAX));
     coreParams.set_s1Vec2BaseTailSize(s1Size % coreParams.get_s1Vec2BaseSize());
     SetMultiBatchCoreParams();
@@ -2140,12 +2140,17 @@ protected:
 
     void SetEnableL1Reuse()
     {
+        // FP32场景，不开启L1reuse
+        if (inputDtypeBytes == DATA_TYPE_FP32) {
+            enableL1Reuse = false;
+            return;
+        }
         // 使能增量L1reuse条件：s2>=512且BNG>64且D<=128
         // 增量L1reuse与原始L1reuse互斥
         if ((s2Size >= L1REUSE_S2_LIMIT_512 && bSize * n2Size * gSize > L1REUSE_BNG_LIMIT_64 &&
-             dSize <= L1REUSE_D_Limit && inputDtypeBytes == DATA_TYPE_FP16) ||
+             dSize <= L1REUSE_D_Limit) ||
             (bSize * n2Size * gSize >= L1REUSE_BNG_LIMIT_4800 && s2Size == BMM2_BASICBLOCK_K_256 &&
-             dSize == L1REUSE_D_LIMIT_144 && inputDtypeBytes == DATA_TYPE_FP16)) {
+             dSize == L1REUSE_D_LIMIT_144)) {
             enableL1Reuse = true;
             aicRatio = aicRatioL1reuse;
         }
@@ -2156,8 +2161,7 @@ protected:
         // L1reuse入口条件逻辑为：
         // 512<=S2<=1024且S1<=3840且D=64，并在非稀疏时开启
         if ((alignedS2 >= S2_REUSE_SIZE_512 && alignedS2 <= S2_REUSE_SIZE_1024) && s1Size <= S1_REUSE_SIZE_3840 &&
-            alignedD == D_SPECIFIC_SIZE && (tilingData.inputParams.get_sparseType() == 0) &&
-            inputDtypeBytes == DATA_TYPE_FP16) {
+            alignedD == D_SPECIFIC_SIZE && (tilingData.inputParams.get_sparseType() == 0)) {
             tilingKeyBmm2Source = CubeInputSourceEnum::L1;
             enableL1Reuse = false;
             aicRatio = 1;
@@ -2434,7 +2438,8 @@ protected:
         s1BasicBlock = std::min(s1BasicBlock, alignedS1);
         s1BasicBlock = std::min(maxS1BaseSize_, s1BasicBlock);
         dVec2BasicBlock_ = alignedD;
-        s1Vec2BasicBlock_ = blockBUBSizeLimit_ / dVec2BasicBlock_ / FRACTAL_NUM * FRACTAL_NUM;
+        s1Vec2BasicBlock_ = blockBUBSizeLimit_ / dVec2BasicBlock_ / FRACTAL_NUM * FRACTAL_NUM *
+                            DATA_TYPE_FP16 / inputDtypeBytes;
         s1Vec2BasicBlock_ = std::min(s1Vec2BasicBlock_, alignedS1);
     }
 
@@ -2628,7 +2633,7 @@ protected:
         auto &multiCoreParams = tilingData.multiCoreParams;
         size_t *workspaces = context_->GetWorkspaceSizes(1);
         int64_t bmm1Byetes = coreParams.get_bBaseSize() * inputParams.get_n2Size() * inputParams.get_gSize() *
-                             inputParams.get_s1Size() * alignedS2 * calcTypeSize;
+                             inputParams.get_s1Size() * alignedS2 * calcTypeSize * inputDtypeBytes / DATA_TYPE_FP16;
         int64_t bmm2Byetes = coreParams.get_bBaseSize() * inputParams.get_n2Size() * inputParams.get_gSize() *
                              inputParams.get_s1Size() * alignedD * calcTypeSize;
         bmm1Byetes = AlignUp(bmm1Byetes, GM_ALIGN);
@@ -2706,6 +2711,11 @@ protected:
 
     void SetEnableL1Reuse()
     {
+        // FP32场景，不开启L1reuse
+        if (inputDtypeBytes == DATA_TYPE_FP32) {
+            enableL1Reuse = false;
+            return;
+        }
         if (dSize > L1REUSE_D_Limit) {
             OPS_LOG_D(context_, "Current condition [dSize(%ld) > L1REUSE_D_Limit(%ld)] does not enable L1Reuse", dSize,
                       L1REUSE_D_Limit);
@@ -2845,20 +2855,36 @@ protected:
                                                  SPACE_NUM_2 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) *
                                                 aivNum) +
                             WORK_SPACE_RESERVE_SIZE;
+            // NZND场景，stage1占用3倍的空间，stage2占用2倍空间
             if (s2Size % S2_NZTOND_SIZE_64 != 0) {
                 workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
                                                      SPACE_NUM_2 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) *
                                                     aivNum) +
                                 WORK_SPACE_RESERVE_SIZE;
             }
+            // FP32场景，stage1占用4倍的空间，stage2占用2倍空间
+            if (inputDtypeBytes == DATA_TYPE_FP32) {
+                workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_4 +
+                                                     SPACE_NUM_2 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) *
+                                                    aivNum) +
+                                WORK_SPACE_RESERVE_SIZE;
+            }
         } else {
-            // 切D场景，stage1占用2倍的空间，stage2需要占用4倍空间
+            // 切D场景，stage1占用2倍的空间，stage2占用4倍空间
             workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_2 +
                                                  SPACE_NUM_4 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) *
                                                 aivNum) +
                             WORK_SPACE_RESERVE_SIZE;
+            // NZND场景，stage1占用3倍的空间，stage2占用4倍空间
             if (s2Size % S2_NZTOND_SIZE_64 != 0) {
                 workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
+                                                     SPACE_NUM_4 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) *
+                                                    aivNum) +
+                                WORK_SPACE_RESERVE_SIZE;
+            }
+            // FP32场景，stage1占用4倍的空间，stage2占用4倍空间
+            if (inputDtypeBytes == DATA_TYPE_FP32) {
+                workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_4 +
                                                      SPACE_NUM_4 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) *
                                                     aivNum) +
                                 WORK_SPACE_RESERVE_SIZE;
@@ -3078,18 +3104,25 @@ protected:
 
         size_t *workspaces = context_->GetWorkspaceSizes(1);
         int64_t bmm1Byetes = coreParams.get_nRatio() * tensorSizeParams.get_bmm1ResUbSize() * calcTypeSize;
+        int64_t stage1Bytes = 0;
+        // FP32场景，stage1需要再额外申请2倍的空间
+        if (inputDtypeBytes == DATA_TYPE_FP32) {
+            stage1Bytes = bmm1Byetes;
+        }
 
         // dSize小于64的场景，无需切D， workspace占用较小
         if (dSize <= 64) {
-            // stage1占用2倍的空间，stage2占用2倍空间
+            // stage1占用2倍或4倍的空间，stage2占用2倍空间
             workspaces[0] = static_cast<size_t>(
-                                (bmm1Byetes * 2 + 2 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) * aivNum) +
-                            WORK_SPACE_RESERVE_SIZE;
+                                (bmm1Byetes * SPACE_NUM_2 + stage1Bytes * SPACE_NUM_2 +
+                                 SPACE_NUM_2 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) * aivNum) +
+                                 WORK_SPACE_RESERVE_SIZE;
         } else {
-            // 切D场景，stage1占用2倍的空间，stage2需要占用4倍空间
+            // 切D场景，stage1占用2倍或4倍的空间，stage2占用4倍空间
             workspaces[0] = static_cast<size_t>(
-                                (bmm1Byetes * 2 + 4 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) * aivNum) +
-                            WORK_SPACE_RESERVE_SIZE;
+                                (bmm1Byetes * SPACE_NUM_2 + stage1Bytes * SPACE_NUM_2 +
+                                 SPACE_NUM_4 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) * aivNum) +
+                                 WORK_SPACE_RESERVE_SIZE;
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             if (s2Size > s2sizeLimitMax) {

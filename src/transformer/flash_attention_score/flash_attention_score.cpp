@@ -5407,7 +5407,439 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_FLOAT) // 1
-    if (TILING_KEY_IS(10000000002200110953UL)) { // SplitBn2gs1s2S1dDBHighPerf: FLOAT32_PRECISION Bmm1-ND
+    if (TILING_KEY_IS(10000000000220110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000220112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000221110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, false, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000000221112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, false, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000000220210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000220212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000221210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, false, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000000221212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, false, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000000220310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000220312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000221310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, false, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000000221312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, false, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000001220110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001220112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001221110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, false, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000001221112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, false, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000001220210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001220212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001221210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, false, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000001221212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, false, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000001220310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001220312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001221310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, false, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000001221312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, false, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000010220110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010220112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010221110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, false, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000010221112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, false, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000010220210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010220212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010221210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, false, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000010221212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, false, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000010220310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010220312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010221310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, false, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000010221312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, false, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000011220110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011220112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011221110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, false, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000011221112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, false, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000011220210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011220212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011221210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, false, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000011221212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, false, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000011220310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011220312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011221310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, false, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000011221312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, false, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000100220110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000100220112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000100221110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, true, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000100221112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, true, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000100220210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000100220212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000100221210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, true, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000100221212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, true, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000100220310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000100220312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000100221310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, true, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000100221312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, true, false, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000101220110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000101220112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000101221110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, true, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000101221112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, true, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000101220210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000101220212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000101221210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, true, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000101221212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, true, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000101220310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000101220312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000101221310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, true, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000101221312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, true, false, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000110220110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000110220112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000110221110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, true, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000110221112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, true, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000110220210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000110220212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000110221210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, true, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000110221212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, true, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000110220310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000110220312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000110221310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, true, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000110221312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, true, true, false, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000111220110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000111220112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000111221110943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, true, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000111221112943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BSH, true, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000111220210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000111220212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000111221210943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, true, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000111221212943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_SBH, true, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000111220310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000111220312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000111221310943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, true, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000111221312943UL)) { // SplitS1S2HighPerf: FLOAT32_PRECISION Bmm1-NZ
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                         LayOutTypeEnum::LAYOUT_BNSD, true, true, true, float, float, true,
+                                         CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000002200110953UL)) { // SplitBn2gs1s2S1dDBHighPerf: FLOAT32_PRECISION Bmm1-ND
         INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1Bn2gs1,
                                   ImplModeEnum::AA_HIGH_PRECISION, LayOutTypeEnum::LAYOUT_BSH,
                                   false, false, false, float, float, true);
@@ -5886,6 +6318,294 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
         INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1Bn2gs1,
                                   ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION, LayOutTypeEnum::LAYOUT_BNSD,
 								  true, true, true, float, float, true, CubeFormat::NZ);
+        return;
+    } else if (TILING_KEY_IS(10000000000021110099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, false, false, float, float, true,
+                                  LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000021112099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, false, false, float, float, true,
+                                  LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000021210099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, false, false, float, float, true,
+                                  LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000021212099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, false, false, float, float, true,
+                                  LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000021310099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, false, false, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000000021312099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, false, false, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000000121110099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, false, true, float, float, true,
+                                  LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000121112099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, false, true, float, float, true,
+                                  LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000121210099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, false, true, float, float, true,
+                                  LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000121212099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, false, true, float, float, true,
+                                  LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000121310099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, false, true, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000000121312099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, false, true, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000001021110099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, true, false, float, float, true,
+                                  LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001021112099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, true, false, float, float, true,
+                                  LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001021210099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, true, false, float, float, true,
+                                  LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001021212099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, true, false, float, float, true,
+                                  LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001021310099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, true, false, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000001021312099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, true, false, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000001121110099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, true, true, float, float, true, LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001121112099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, false, true, true, float, float, true, LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001121210099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, true, true, float, float, true, LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001121212099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, false, true, true, float, float, true, LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001121310099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, true, true, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000001121312099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, false, true, true, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000010021110099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, false, false, float, float, true,
+                                  LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010021112099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, false, false, float, float, true,
+                                  LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010021210099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, false, false, float, float, true,
+                                  LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010021212099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, false, false, float, float, true,
+                                  LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010021310099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, false, false, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000010021312099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, false, false, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000010121110099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, false, true, float, float, true, LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010121112099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, false, true, float, float, true, LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010121210099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, false, true, float, float, true, LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010121212099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, false, true, float, float, true, LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010121310099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, false, true, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000010121312099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, false, true, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000011021110099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, true, false, float, float, true, LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011021112099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, true, false, float, float, true, LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011021210099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, true, false, float, float, true, LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011021212099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, true, false, float, float, true, LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011021310099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, true, false, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000011021312099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, true, false, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000011121110099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, true, true, float, float, true, LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011121112099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BSH, true, true, true, float, float, true, LayoutMode::BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011121210099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, true, true, float, float, true, LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011121212099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_SBH, true, true, true, float, float, true, LayoutMode::SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011121310099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, true, true, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000011121312099UL)) { // SplitBbDBHighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreBn2gs1s2B, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                  LayOutTypeEnum::LAYOUT_BNSD, true, true, true, float, float, true,
+                                  LayoutMode::BNGS1S2);
+        return;
+    } else if (TILING_KEY_IS(10000000000022410943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000022412943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000122410943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000000122412943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001022410943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001022412943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001122410943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000001122412943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010022410943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, true, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010022412943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, true, false, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010122410943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, true, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000010122412943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, true, false, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011022410943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, true, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011022412943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, true, true, false, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011122410943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, true, true, true, float, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000011122412943UL)) { // VarLen SplitS1S2HighPerf: FLOAT32_PRECISION
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, true, true, true, float, float, true);
         return;
     }
 #endif
