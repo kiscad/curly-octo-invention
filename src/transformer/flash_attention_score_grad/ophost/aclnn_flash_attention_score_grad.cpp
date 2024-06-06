@@ -720,7 +720,9 @@ aclnnStatus aclnnFlashAttentionScoreGradGetWorkspaceSize(
     // 固定写法，创建OpExecutor
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
-
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     // 空Tensor处理
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
@@ -787,6 +789,9 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     // 空Tensor处理
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID, "All out tensor is empty");
@@ -913,6 +918,9 @@ aclnnStatus aclnnFlashAttentionScoreGradV2GetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     // 空Tensor处理
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
             *workspaceSize = 0;
@@ -977,6 +985,9 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     // 空Tensor处理
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
             *workspaceSize = 0;

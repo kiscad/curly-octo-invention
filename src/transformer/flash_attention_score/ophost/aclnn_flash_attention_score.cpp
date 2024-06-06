@@ -493,6 +493,10 @@ aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
     CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
     // b, n1, s1 为0时，不进行任何处理
     // n2, s2, d 为0时，直接调用l0接口处理
+    CHECK_RET(softmaxMaxOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(softmaxSumOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(softmaxOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(attentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && softmaxOutOut->IsEmpty() &&
         attentionOutOut->IsEmpty()) {
         *workspaceSize = 0;
@@ -571,6 +575,10 @@ aclnnStatus aclnnFlashAttentionVarLenScoreGetWorkspaceSize(
     CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
     // b, n1, s1 为0时，不进行任何处理
     // n2, s2, d 为0时，直接调用l0接口处理
+    CHECK_RET(softmaxMaxOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(softmaxSumOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(softmaxOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(attentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && softmaxOutOut->IsEmpty() &&
         attentionOutOut->IsEmpty()) {
         *workspaceSize = 0;
@@ -654,6 +662,10 @@ aclnnStatus aclnnFlashAttentionScoreV2GetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
     // b, n1, s1 为0时，不进行任何处理
     // n2, s2, d 为0时，直接调用l0接口处理
+    CHECK_RET(softmaxMaxOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(softmaxSumOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(softmaxOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(attentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && softmaxOutOut->IsEmpty() &&
         attentionOutOut->IsEmpty()) {
         *workspaceSize = 0;
@@ -732,6 +744,10 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
     // b, n1, s1 为0时，不进行任何处理
     // n2, s2, d 为0时，直接调用l0接口处理
+    CHECK_RET(softmaxMaxOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(softmaxSumOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(softmaxOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(attentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && softmaxOutOut->IsEmpty() &&
         attentionOutOut->IsEmpty()) {
         *workspaceSize = 0;
