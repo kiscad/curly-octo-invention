@@ -41,10 +41,10 @@ Atlas A2 训练系列产品
 ### aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize
 
 - **参数说明：**
-  - query（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16，数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
-  - key（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
-  - value（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
-  - realShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，数据类型支持FLOAT16、BFLOAT16，数据类型与query的数据类型一致，[数据格式](common/数据格式.md)支持ND；varlen场景为多个batch的pse连续内存排布，其中sq表示每个batch上query的sequence length，skv表示每个batch上key、value的sequence length。如果maxSq大于1024、每个batch的Sq与Skv等长且是sparseModeOptional为0、2、3的下三角掩码场景，可使能alibi位置编码压缩，此时只需要输入原始PSE最后1024行进行内存优化，即alibi_compress = ori_pse\[:, :, -1024:, :\]，参数每个batch不相同时，输入BNHSkv(H=1024)，每个batch相同时，输入1NHSkv(H=1024)。后续章节如无特殊说明，S表示query或key、value的sequence length，Sq表示query的sequence length，Skv表示key、value的sequence length，SS表示Sq*Skv。如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N],\[N]。
+  - query（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
+  - key（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
+  - value（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
+  - realShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型与query的数据类型一致，[数据格式](common/数据格式.md)支持ND；varlen场景为多个batch的pse连续内存排布，其中sq表示每个batch上query的sequence length，skv表示每个batch上key、value的sequence length。如果maxSq大于1024、每个batch的Sq与Skv等长且是sparseModeOptional为0、2、3的下三角掩码场景，可使能alibi位置编码压缩，此时只需要输入原始PSE最后1024行进行内存优化，即alibi_compress = ori_pse\[:, :, -1024:, :\]，参数每个batch不相同时，输入BNHSkv(H=1024)，每个batch相同时，输入1NHSkv(H=1024)。后续章节如无特殊说明，S表示query或key、value的sequence length，Sq表示query的sequence length，Skv表示key、value的sequence length，SS表示Sq*Skv。如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N],\[N]。
 
   - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的dropout，可选参数，数据类型支持UINT8（标识8个1bit BOOL），[数据格式](common/数据格式.md)支持ND。
   - paddingMaskOptional（aclTensor\*，计算输入）：**预留参数，暂未使用**。
@@ -61,12 +61,12 @@ Atlas A2 训练系列产品
   - headNum（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，代表单卡的head个数。
   - inputLayout（string\*，计算输入）：Host侧的string，数据类型支持String，代表输入query、key、value的数据排布格式，支持TND。
 
-    **说明：** 
+    **说明：**
     query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
 
   - innerPreciseOptional（int64_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于提升精度，默认配置为0即可。
 
-    **说明：** 
+    **说明：**
     当前0、1为保留配置值，当计算过程中存在整行mask进而导致精度有损失时，可以尝试将该参数配置为2以提升精度，但是该配置会导致性能下降。
   - sparseModeOptional（int64\_t，计算输入）：Host侧的int64_t。数据类型支持：INT64。用户不特意指定时可传入默认值：0，支持配置值为0、1、2、3、4、6、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量；sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
@@ -81,7 +81,7 @@ Atlas A2 训练系列产品
   - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。
   - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。
   - softmaxOutOut（aclTensor\*，计算输出）：预留参数，暂未使用。
-  - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16，数据类型query的数据类型一致，[数据格式](common/数据格式.md)支持ND。
+  - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型query的数据类型一致，[数据格式](common/数据格式.md)支持ND。
   - workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
 
@@ -94,7 +94,7 @@ Atlas A2 训练系列产品
   - 返回161001（ACLNN_ERR_PARAM_NULLPTR）：如果传入参数是必选输入，输出或者必选属性，且是空指针，则返回161001。
   - 返回161002（ACLNN_ERR_PARAM_INVALID）：query、key、value、realShiftOptional、dropMaskOptional、paddingMaskOptional、attenMaskOptional、softmaxMaxOut、softmaxSumOut、softmaxOutOut、attentionOutOut的数据类型和数据格式不在支持的范围内。
   ```
-  
+
 ### aclnnFlashAttentionVarLenScoreV2
 
 -   **参数说明：**
@@ -112,7 +112,7 @@ Atlas A2 训练系列产品
 - 该接口与pytorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配
 - 输入query、key、value的B：batchsize必须相等。
 - 输入query、key、value的input_layout必须一致。
-- 输入key/value的shape必须一致。 
+- 输入key/value的shape必须一致。
 - 关于数据shape的约束，以inputLayout的TND为例，其中：
 
     -   B：取值范围为1\~2K。带prefixOptional的时候B最大支持1K。
@@ -132,12 +132,12 @@ Atlas A2 训练系列产品
 
 ```c++
 REG_OP(FlashAttentionScore)
-    .INPUT(query, TensorType({DT_FLOAT16, DT_BF16}))
-    .INPUT(key, TensorType({DT_FLOAT16, DT_BF16}))
-    .INPUT(value, TensorType({DT_FLOAT16, DT_BF16}))
-    .OPTIONAL_INPUT(real_shift, TensorType({DT_FLOAT16, DT_BF16}))
+    .INPUT(query, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .INPUT(key, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .INPUT(value, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(real_shift, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OPTIONAL_INPUT(drop_mask, TensorType({DT_UINT8}))
-    .OPTIONAL_INPUT(padding_mask, TensorType({DT_FLOAT16, DT_BF16}))
+    .OPTIONAL_INPUT(padding_mask, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OPTIONAL_INPUT(atten_mask, TensorType({DT_BOOL, DT_UINT8}))
     .OPTIONAL_INPUT(prefix, TensorType({DT_INT64}))
     .OPTIONAL_INPUT(actual_seq_qlen, TensorType({DT_INT64}))
@@ -146,8 +146,8 @@ REG_OP(FlashAttentionScore)
     .OPTIONAL_INPUT(kv_start_idx, TensorType({DT_INT64}))
     .OUTPUT(softmax_max, TensorType({DT_FLOAT32}))
     .OUTPUT(softmax_sum, TensorType({DT_FLOAT32}))
-    .OUTPUT(softmax_out, TensorType({DT_FLOAT16, DT_BF16}))
-    .OUTPUT(attention_out, TensorType({DT_FLOAT16, DT_BF16}))
+    .OUTPUT(softmax_out, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OUTPUT(attention_out, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .ATTR(scale_value, Float, 1.0)
     .ATTR(keep_prob, Float, 1.0)
     .ATTR(pre_tockens, Int, 2147483647)
@@ -179,19 +179,19 @@ REG_OP(FlashAttentionScore)
   #include <vector>
   #include "acl/acl.h"
   #include "aclnnop/aclnn_flash_attention_score.h"
-  
+
   #define CHECK_RET(cond, return_expr) \
     do {                               \
       if (!(cond)) {                   \
         return_expr;                   \
       }                                \
     } while (0)
-  
+
   #define LOG_PRINT(message, ...)     \
     do {                              \
       printf(message, ##__VA_ARGS__); \
     } while (0)
-  
+
   int64_t GetShapeSize(const std::vector<int64_t>& shape) {
     int64_t shapeSize = 1;
     for (auto i : shape) {
@@ -199,7 +199,7 @@ REG_OP(FlashAttentionScore)
     }
     return shapeSize;
   }
-  
+
   void PrintOutResult(std::vector<int64_t> &shape, void** deviceAddr) {
     auto size = GetShapeSize(shape);
     std::vector<float> resultData(size, 0);
@@ -210,7 +210,7 @@ REG_OP(FlashAttentionScore)
       LOG_PRINT("mean result[%ld] is: %f\n", i, resultData[i]);
     }
   }
-  
+
   int Init(int32_t deviceId, aclrtStream* stream) {
     // 固定写法，AscendCL初始化
     auto ret = aclInit(nullptr);
@@ -221,7 +221,7 @@ REG_OP(FlashAttentionScore)
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtCreateStream failed. ERROR: %d\n", ret); return ret);
     return 0;
   }
-  
+
   template <typename T>
   int CreateAclTensor(const std::vector<T>& hostData, const std::vector<int64_t>& shape, void** deviceAddr,
                       aclDataType dataType, aclTensor** tensor) {
@@ -232,19 +232,19 @@ REG_OP(FlashAttentionScore)
     // 调用aclrtMemcpy将host侧数据拷贝到device侧内存上
     ret = aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
-  
+
     // 计算连续tensor的strides
     std::vector<int64_t> strides(shape.size(), 1);
     for (int64_t i = shape.size() - 2; i >= 0; i--) {
       strides[i] = shape[i + 1] * strides[i + 1];
     }
-  
+
     // 调用aclCreateTensor接口创建aclTensor
     *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
                               shape.data(), shape.size(), *deviceAddr);
     return 0;
   }
-  
+
   int main() {
     // 1. （固定写法）device/stream初始化，参考AscendCL对外接口列表
     // 根据自己的实际device填写deviceId
@@ -252,17 +252,17 @@ REG_OP(FlashAttentionScore)
     aclrtStream stream;
     auto ret = Init(deviceId, &stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
-  
+
     // 2. 构造输入与输出，需要根据API的接口自定义构造
     std::vector<int64_t> qShape = {256, 1, 128};
     std::vector<int64_t> kShape = {256, 1, 128};
     std::vector<int64_t> vShape = {256, 1, 128};
     std::vector<int64_t> attenmaskShape = {256, 256};
-  
+
     std::vector<int64_t> attentionOutShape = {256, 1, 128};
     std::vector<int64_t> softmaxMaxShape = {256, 1, 8};
     std::vector<int64_t> softmaxSumShape = {256, 1, 8};
-  
+
     void* qDeviceAddr = nullptr;
     void* kDeviceAddr = nullptr;
     void* vDeviceAddr = nullptr;
@@ -270,7 +270,7 @@ REG_OP(FlashAttentionScore)
     void* attentionOutDeviceAddr = nullptr;
     void* softmaxMaxDeviceAddr = nullptr;
     void* softmaxSumDeviceAddr = nullptr;
-  
+
     aclTensor* q = nullptr;
     aclTensor* k = nullptr;
     aclTensor* v = nullptr;
@@ -282,7 +282,7 @@ REG_OP(FlashAttentionScore)
     aclTensor* softmaxMax = nullptr;
     aclTensor* softmaxSum = nullptr;
     aclTensor* softmaxOut = nullptr;
-  
+
     std::vector<short> qHostData(32768, 1);
     std::vector<short> kHostData(32768, 1);
     std::vector<short> vHostData(32768, 1);
@@ -290,8 +290,8 @@ REG_OP(FlashAttentionScore)
     std::vector<short> attentionOutHostData(32768, 0);
     std::vector<float> softmaxMaxHostData(2048, 3.0);
     std::vector<float> softmaxSumHostData(2048, 3.0);
-  
-  
+
+
     ret = CreateAclTensor(qHostData, qShape, &qDeviceAddr, aclDataType::ACL_FLOAT16, &q);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(kHostData, kShape, &kDeviceAddr, aclDataType::ACL_FLOAT16, &k);
@@ -306,7 +306,7 @@ REG_OP(FlashAttentionScore)
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(softmaxSumHostData, softmaxSumShape, &softmaxSumDeviceAddr, aclDataType::ACL_FLOAT, &softmaxSum);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
-  
+
     std::vector<int64_t> prefixOp = {0};
     aclIntArray *prefix = aclCreateIntArray(prefixOp.data(), 1);
     std::vector<int64_t> qStartIdxOp = {0};
@@ -325,13 +325,13 @@ REG_OP(FlashAttentionScore)
     int64_t innerPrecise = 0;
     int64_t sparseMod = 0;
     int64_t pseType = 1;
-    
+
     char layOut[5] = {'T', 'N', 'D', 0};
-  
+
     // 3. 调用CANN算子库API，需要修改为具体的Api名称
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
-  
+
     // 调用aclnnFlashAttentionVarLenScore第一段接口
     ret = aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
               q, k, v, pse, dropMask, padding, attenmask, prefix, acSeqQLen, acSeqKvLen, qStartIdx, kvStartIdx,
@@ -339,27 +339,27 @@ REG_OP(FlashAttentionScore)
               sparseMod, pseType, softmaxMax, softmaxSum, softmaxOut, attentionOut, &workspaceSize, &executor);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize failed. ERROR: %d\n", ret);
               return ret);
-  
+
     // 根据第一段接口计算出的workspaceSize申请device内存
     void* workspaceAddr = nullptr;
     if (workspaceSize > 0) {
       ret = aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret); return ret);
     }
-  
+
     // 调用aclnnFlashAttentionVarLenScoreV2第二段接口
     ret = aclnnFlashAttentionVarLenScoreV2(workspaceAddr, workspaceSize, executor, stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionVarLenScoreV2 failed. ERROR: %d\n", ret); return ret);
-  
+
     // 4. （固定写法）同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
-  
+
     // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
     PrintOutResult(attentionOutShape, &attentionOutDeviceAddr);
     PrintOutResult(softmaxMaxShape, &softmaxMaxDeviceAddr);
     PrintOutResult(softmaxSumShape, &softmaxSumDeviceAddr);
-  
+
     // 6. 释放aclTensor和aclScalar，需要根据具体API的接口定义修改
     aclDestroyTensor(q);
     aclDestroyTensor(k);
@@ -368,7 +368,7 @@ REG_OP(FlashAttentionScore)
     aclDestroyTensor(attentionOut);
     aclDestroyTensor(softmaxMax);
     aclDestroyTensor(softmaxSum);
-  
+
     // 7. 释放device资源
     aclrtFree(qDeviceAddr);
     aclrtFree(kDeviceAddr);
@@ -383,7 +383,7 @@ REG_OP(FlashAttentionScore)
     aclrtDestroyStream(stream);
     aclrtResetDevice(deviceId);
     aclFinalize();
-  
+
     return 0;
   }
   ```
