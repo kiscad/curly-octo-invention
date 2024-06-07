@@ -130,11 +130,21 @@ REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000002199, FlashAt
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000012199, FlashAttentionScoreGradTilingDataUngs1s2Bbn)
 // BNSD & BFLOAT16
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000022199, FlashAttentionScoreGradTilingDataUngs1s2Bbn)
+// BSH BSND & FLOAT_PRECISION
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000001199, FlashAttentionScoreGradTilingDataUngs1s2Bbn)
+// SBH & FLOAT_PRECISION
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000011199, FlashAttentionScoreGradTilingDataUngs1s2Bbn)
+// BNSD & FLOAT_PRECISION
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000021199, FlashAttentionScoreGradTilingDataUngs1s2Bbn)
 
 // speical MM tilingkey
 // SBH & FLOAT16_PRECISION
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000001013199, FlashAttentionScoreGradTilingDataUngs1s2Bbn)
 // SBH & BFLOAT16
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000001012199, FlashAttentionScoreGradTilingDataUngs1s2Bbn)
+// SBH & FLOAT
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000001011199, FlashAttentionScoreGradTilingDataUngs1s2Bbn)
+
 
 } // namespace optiling
+

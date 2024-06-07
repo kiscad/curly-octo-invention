@@ -654,6 +654,42 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     {},                                             /* ActualSeqQTensorData */
                     {}),                                            /* ActualSeqKVTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_Us1s2Bbn2_Case_029", true,                         /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000011100021134UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(2, 30, 2, 1024, 1024, 64,                       /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT, LayoutType::BNSD,     /* Dtype, Layout */
+                    0.08838f, 0.8f, 512, -256,                      /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 0,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::B_N1_1_S2,                        /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE),                         /* PrefixShapeType */
+            FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_Us1s2Bbn2_Case_030", true,                         /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000011110021134UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(2, 30, 2, 9216, 77, 64,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT, LayoutType::BNSD,     /* Dtype, Layout */
+                    0.08838f, 0.8f, 65504, 65504,                   /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 0,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::B_N1_1_S2,                        /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE),                         /* PrefixShapeType */
+            FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             )
 
 );

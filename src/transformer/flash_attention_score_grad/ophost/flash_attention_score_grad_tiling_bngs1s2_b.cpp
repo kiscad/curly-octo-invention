@@ -123,6 +123,11 @@ public:
 
     bool IsCapable() override
     {
+        if (basicParams.dataType == ge::DT_FLOAT){
+            OPS_LOG_D(context_, "Ubngs1s2Bb is not support fp32");
+            return false;
+        }
+
         if (context_->GetAttrs()->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
             auto psetype = *context_->GetAttrs()->GetAttrPointer<int>(PSETYPE); // 8
             if (psetype != 1) {

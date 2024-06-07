@@ -157,6 +157,7 @@ protected:
     GlobalTensor<float> matmalResultBuffer2;
 
     GlobalTensor<half> pseAlibiGm;
+    GlobalTensor<float> dvGm;
     __gm__ uint8_t *pseSlope;
 
     PseInfo pseInfo = {0};
@@ -318,6 +319,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     attenMaskU8Gm.SetGlobalBuffer((__gm__ uint8_t *)atten_mask);
     softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmax_max);
     softmaxSumGm.SetGlobalBuffer((__gm__ float *)softmax_sum);
+    dvGm.SetGlobalBuffer((__gm__ float *)dv);
 
     // init current core tilingInfo
     cBlockIdx = GetBlockIdx();
@@ -456,11 +458,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     dropWorkSpaceGm.SetGlobalBuffer((__gm__ T1 *)workspace + workspaceOffsets / sizeof(T1));
 
     // mul workspace offset
-    workspaceOffsets = (workspaceOffsets + coreNum * cubeBaseMN * sizeof(half) * 2 + ADDR_ALIGN_SIZE) /
+    workspaceOffsets = (workspaceOffsets + coreNum * cubeBaseMN * sizeof(T1) * 2 + ADDR_ALIGN_SIZE) /
                        ADDR_ALIGN_SIZE * ADDR_ALIGN_SIZE;
     mulWorkSpaceGm.SetGlobalBuffer((__gm__ T1 *)workspace + workspaceOffsets / sizeof(T1));
 
-    uint64_t pseAlibiAddr = (workspaceOffsets + coreNum * cubeBaseMN * sizeof(half) * 2 + ADDR_ALIGN_SIZE) /
+    uint64_t pseAlibiAddr = (workspaceOffsets + coreNum * cubeBaseMN * sizeof(T1) * 2 + ADDR_ALIGN_SIZE) /
                        ADDR_ALIGN_SIZE * ADDR_ALIGN_SIZE;
     this->pseAlibiGm.SetGlobalBuffer((__gm__ half*)(workspace + pseAlibiAddr + cBlockIdx * pseAlibiOffset));
 
@@ -500,7 +502,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
           const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
-__aicore__ inline void 
+__aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
                                     MM2_OUT_FORMAT>::GetSeqQlenKvlenByBidx(int64_t bIdx,
                                                                             int64_t &actualSeqQlen,
@@ -567,8 +569,12 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 
     event_t curEventId = EVENT_ID7;
     for (uint32_t sfmgdIdx = 0; sfmgdIdx < sfmgdOuter; sfmgdIdx++) {
-        LocalTensor<T1> vecInBuffer = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), 64 * 1024);
-        LocalTensor<T1> vecInBuffer2 = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), 80 * 1024);
+        LocalTensor<T1> vecInBuffer;
+        LocalTensor<T1> vecInBuffer2;
+        if constexpr (!IsSameType<T1, float>::value) {
+            vecInBuffer = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), 64 * 1024);
+            vecInBuffer2 = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), 80 * 1024);
+        }
         LocalTensor<uint8_t> vecOutBuffer = ubBuffer.GetWithOffset<uint8_t>(32 * 1024 / sizeof(uint8_t), 96 * 1024);
         LocalTensor<T2> softmaxGradTmp = ubBuffer.GetWithOffset<T2>(8 * 1024 / sizeof(T2), 128 * 1024);
         int64_t softmaxGradFrontOffset = aTensorOffset + sfmgdIdx * sfmgdInner;
@@ -579,12 +585,18 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         if (sfmgdIdx > 0) {
             wait_flag(PIPE_V, PIPE_MTE2, curEventId);
         }
-        CopyInSoftMaxGrad(vecInBuffer, vecInBuffer2, softmaxGradFrontOffset, s1Extend, dExtend, dExtendAlign);
+        if constexpr (!IsSameType<T1, float>::value) {
+            CopyInSoftMaxGrad(vecInBuffer, vecInBuffer2, softmaxGradFrontOffset, s1Extend, dExtend, dExtendAlign);
+        } else {
+            CopyInSoftMaxGrad(sfmgClc1, sfmgClc2, softmaxGradFrontOffset, s1Extend, dExtend, dExtendAlign);
+        }
         set_flag(PIPE_MTE2, PIPE_V, curEventId);
         wait_flag(PIPE_MTE2, PIPE_V, curEventId);
-        Cast(sfmgClc1, vecInBuffer, RoundMode::CAST_NONE, s1Extend * dExtendAlign);
-        Cast(sfmgClc2, vecInBuffer2, RoundMode::CAST_NONE, s1Extend * dExtendAlign);
-        pipe_barrier(PIPE_V);
+        if constexpr (!IsSameType<T1, float>::value) {
+            Cast(sfmgClc1, vecInBuffer, RoundMode::CAST_NONE, s1Extend * dExtendAlign);
+            Cast(sfmgClc2, vecInBuffer2, RoundMode::CAST_NONE, s1Extend * dExtendAlign);
+            pipe_barrier(PIPE_V);
+        }
         uint32_t shapeArray[2];
         shapeArray[0] = s1Extend;
         shapeArray[1] = dExtendAlign;
@@ -878,7 +890,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                 int32_t s2SparseRight = (s1CvInner * (s1oDimIdx + 1) + actualCalcS2Token + 63) / 64 * 64 < 0 ?
                                             0 :
                                             (s1CvInner * (s1oDimIdx + 1) + actualCalcS2Token + 63) / 64 * 64;
-                s2SparseRight = static_cast<uint32_t>(s2SparseRight) 
+                s2SparseRight = static_cast<uint32_t>(s2SparseRight)
                                     < actualS2Len ? s2SparseRight : actualS2Len;
                 if (s2IdxLeft < s2SparseRight && s2IdxRight > s2SparseLeft) {
                     nextS2CvBegin = s2IdxLeft < s2SparseLeft ? s2SparseLeft : s2IdxLeft;
@@ -1392,16 +1404,17 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         pseInfo.s2RealSize = s2Extend;
         pseInfo.s2AlignedSize = s2ExtendAlign;
         pseInfo.s2StartIdx = s2VBegin;
-
         LocalTensor<T2> noCastedPseUb = ubBuffer.GetWithOffset<T2>(0 / sizeof(T2), 0);
         if (pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
             pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
             PseSlopeCopyIn<T2, true>(noCastedPseUb, pseUb, pseSlope, this->pseAlibiGm, pseInfo);
         } else {
-            if constexpr (INPUT_LAYOUT == TND) {
-                PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(noCastedPseUb, pseUbT1, this->pseGm, pseInfo);
-            } else {
-                PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(noCastedPseUb, pseUbT1, this->pseGm, pseInfo);
+            if constexpr (!IsSameType<T1, float>::value) {
+                if constexpr (INPUT_LAYOUT == TND) {
+                    PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(noCastedPseUb, pseUbT1, this->pseGm, pseInfo);
+                } else {
+                    PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(noCastedPseUb, pseUbT1, this->pseGm, pseInfo);
+                }
             }
         }
     }
@@ -1476,9 +1489,22 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         LocalTensor<T2> castTensor = tmpBuffer.Get<T2>();
         if (!(pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
             pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE)) {
-            uint32_t calculateRowsAlign = (s2Extend + input_block_num - 1) / input_block_num * input_block_num;
-            Cast(castTensor, pseUbT1, RoundMode::CAST_NONE, repeatTimes * calculateRowsAlign);
-            pipe_barrier(PIPE_V);
+
+            if constexpr (!IsSameType<T1, float>::value) {
+                uint32_t calculateRowsAlign = (s2Extend + input_block_num - 1) / input_block_num * input_block_num;
+                Cast(castTensor, pseUbT1, RoundMode::CAST_NONE, repeatTimes * calculateRowsAlign);
+                pipe_barrier(PIPE_V);
+            } else {
+                set_flag(PIPE_V, PIPE_MTE2, curEventId);
+                wait_flag(PIPE_V, PIPE_MTE2, curEventId);
+                if constexpr (INPUT_LAYOUT == TND) {
+                    PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(castTensor, castTensor, this->pseGm, pseInfo);
+                } else {
+                    PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(castTensor, castTensor, this->pseGm, pseInfo);
+                }
+                set_flag(PIPE_MTE2, PIPE_V, curEventId);
+                wait_flag(PIPE_MTE2, PIPE_V, curEventId);
+            }
         } else {
             PseSlopeCast<T2, true>(castTensor, pseUb, pseSlope, pseInfo);
         }
@@ -1558,37 +1584,66 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         dropMaskInfo.lstAxis = s2ExtendAlign;
         dropMaskInfo.maskLstAxis = s2ExtendAlign;
         ComputeDropMask<T2, true>(vecDropBuffer, vecClc2Buffer, vecInDropBuffer, tmpDropBuffer, this->dropMaskInfo);
+        if constexpr (IsSameType<T1, float>::value) {
+            pipe_barrier(PIPE_ALL);
+        }
     }
 
     ///////////////////////////////////////////////////////////////
     // cast fp322bf16
     ///////////////////////////////////////////////////////////////
-    LocalTensor<T1> vecOut1Buffer1 = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
-    pipe_barrier(PIPE_V);
-    Cast(vecOut1Buffer1, vecDropBuffer, RoundMode::CAST_ROUND, s1ExtendSubGraph * s2ExtendAlign);
+    LocalTensor<T1> vecOut1Buffer1;
+    if constexpr (!IsSameType<T1, float>::value) {
+        vecOut1Buffer1 = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
+        pipe_barrier(PIPE_V);
+        Cast(vecOut1Buffer1, vecDropBuffer, RoundMode::CAST_ROUND, s1ExtendSubGraph * s2ExtendAlign);
+    }
     if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
         pipe_barrier(PIPE_V);
         LocalTensor<T1> tmpTensor = tmpBuffer.Get<T1>();
-        DataCopy(tmpTensor, vecOut1Buffer1, s1ExtendSubGraph * s2ExtendAlign);
-        pipe_barrier(PIPE_V);
-        ND2NZ(vecOut1Buffer1, tmpTensor, s1ExtendSubGraph, s2ExtendAlign);
+        if constexpr (!IsSameType<T1, float>::value) {
+            DataCopy(tmpTensor, vecOut1Buffer1, s1ExtendSubGraph * s2ExtendAlign);
+            pipe_barrier(PIPE_V);
+            ND2NZ(vecOut1Buffer1, tmpTensor, s1ExtendSubGraph, s2ExtendAlign);
 
-        set_flag(PIPE_V, PIPE_MTE3, curEventId);
-        wait_flag(PIPE_V, PIPE_MTE3, curEventId);
-        DataCopyPad(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
-                                    curS1Idx * s1VecSize * C0_SIZE + curS2Idx * s1CvExtendAlign * s2VecSize],
-                    vecOut1Buffer1,
-                    {static_cast<uint16_t>(s2ExtendAlign / C0_SIZE),
-                     static_cast<uint16_t>(s1ExtendSubGraph * C0_SIZE * sizeof(T1)), 1,
-                     static_cast<uint16_t>((s1CvExtendAlign - s1ExtendSubGraph) * C0_SIZE * sizeof(T1))});
+            set_flag(PIPE_V, PIPE_MTE3, curEventId);
+            wait_flag(PIPE_V, PIPE_MTE3, curEventId);
+            DataCopyPad(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
+                                        curS1Idx * s1VecSize * C0_SIZE + curS2Idx * s1CvExtendAlign * s2VecSize],
+                        vecOut1Buffer1,
+                        {static_cast<uint16_t>(s2ExtendAlign / C0_SIZE),
+                        static_cast<uint16_t>(s1ExtendSubGraph * C0_SIZE * sizeof(T1)), 1,
+                        static_cast<uint16_t>((s1CvExtendAlign - s1ExtendSubGraph) * C0_SIZE * sizeof(T1))});
+        } else {
+            DataCopy(tmpTensor, vecDropBuffer, s1ExtendSubGraph * s2ExtendAlign);
+            pipe_barrier(PIPE_V);
+            ND2NZ(vecDropBuffer, tmpTensor, s1ExtendSubGraph, s2ExtendAlign);
+
+            set_flag(PIPE_V, PIPE_MTE3, curEventId);
+            wait_flag(PIPE_V, PIPE_MTE3, curEventId);
+            DataCopyPad(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
+                                        curS1Idx * s1VecSize * C0_SIZE + curS2Idx * s1CvExtendAlign * s2VecSize],
+                        vecDropBuffer,
+                        {static_cast<uint16_t>(s2ExtendAlign / C0_SIZE),
+                        static_cast<uint16_t>(s1ExtendSubGraph * C0_SIZE * sizeof(T1)), 1,
+                        static_cast<uint16_t>((s1CvExtendAlign - s1ExtendSubGraph) * C0_SIZE * sizeof(T1))});
+        }
     } else {
         set_flag(PIPE_V, PIPE_MTE3, curEventId);
         wait_flag(PIPE_V, PIPE_MTE3, curEventId);
-        DataCopyPad(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
+        if constexpr (!IsSameType<T1, float>::value) {
+                DataCopyPad(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
                                     curS1Idx * s1VecSize * s2CvExtendAlign + curS2Idx * s2VecSize],
                     vecOut1Buffer1,
                     {static_cast<uint16_t>(s1ExtendSubGraph), static_cast<uint16_t>(s2ExtendAlign * sizeof(T1)), 0,
                      static_cast<uint16_t>((s2CvExtendAlign - s2ExtendAlign) * sizeof(T1))});
+        } else {
+                DataCopyPad(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
+                                    curS1Idx * s1VecSize * s2CvExtendAlign + curS2Idx * s2VecSize],
+                    vecDropBuffer,
+                    {static_cast<uint16_t>(s1ExtendSubGraph), static_cast<uint16_t>(s2ExtendAlign * sizeof(T1)), 0,
+                     static_cast<uint16_t>((s2CvExtendAlign - s2ExtendAlign) * sizeof(T1))});
+        }
     }
     set_flag(PIPE_MTE3, PIPE_MTE2, curEventId);
 }
@@ -1632,7 +1687,6 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         set_flag(PIPE_MTE2, PIPE_V, curEventId);
         wait_flag(PIPE_MTE2, PIPE_V, curEventId);
         auto tmpTensor = tmpBuffer.Get<T2>();
-        ;
         DataCopy(tmpTensor, vecClc1Buffer, s1VecSize * s2ExtendAlign + s2ExtendAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
         NZ2ND(vecClc1Buffer, tmpTensor, s1VecSize, s2ExtendAlign);
@@ -1673,35 +1727,60 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
     LocalTensor<float> vecClc2Buffer =
         ubBuffer.GetWithOffset<float>(32 * 1024 / sizeof(float), ubBufferOffset + T2Begin);
     Mul(vecClc1Buffer, vecClc1Buffer, vecClc2Buffer, s1ExtendSubGraph * s2ExtendAlign);
-    LocalTensor<T1> vecOutBuffer = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
-    pipe_barrier(PIPE_V);
-    Cast(vecOutBuffer, vecClc1Buffer, RoundMode::CAST_ROUND, s1ExtendSubGraph * s2ExtendAlign);
-
+    LocalTensor<T1> vecOutBuffer;
+    if constexpr (!IsSameType<T1, float>::value) {
+        vecOutBuffer = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
+        pipe_barrier(PIPE_V);
+        Cast(vecOutBuffer, vecClc1Buffer, RoundMode::CAST_ROUND, s1ExtendSubGraph * s2ExtendAlign);
+    }
     if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
         pipe_barrier(PIPE_V);
         auto tmpTensor1 = tmpBuffer.Get<T1>();
-        DataCopy(tmpTensor1, vecOutBuffer, s1ExtendSubGraph * s2ExtendAlign);
-        pipe_barrier(PIPE_V);
-        ND2NZ(vecOutBuffer, tmpTensor1, s1ExtendSubGraph, s2ExtendAlign);
+        if constexpr (IsSameType<T1, float>::value) {
+            DataCopy(tmpTensor1, vecClc1Buffer, s1ExtendSubGraph * s2ExtendAlign);
+            pipe_barrier(PIPE_V);
+            ND2NZ(vecClc1Buffer, tmpTensor1, s1ExtendSubGraph, s2ExtendAlign);
+        } else {
+            DataCopy(tmpTensor1, vecOutBuffer, s1ExtendSubGraph * s2ExtendAlign);
+            pipe_barrier(PIPE_V);
+            ND2NZ(vecOutBuffer, tmpTensor1, s1ExtendSubGraph, s2ExtendAlign);
+        }
 
         set_flag(PIPE_V, PIPE_MTE3, curEventId);
         wait_flag(PIPE_V, PIPE_MTE3, curEventId);
 
-        DataCopyPad(mulWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
+        if constexpr(IsSameType<T1, float>::value){
+            DataCopyPad(mulWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
                                    curS1Idx * s1VecSize * C0_SIZE + curS2Idx * s1CvExtendAlign * s2VecSize],
-                    vecOutBuffer,
-                    {static_cast<uint16_t>(s2ExtendAlign / C0_SIZE),
-                     static_cast<uint16_t>(s1ExtendSubGraph * C0_SIZE * sizeof(T1)), 1,
-                     static_cast<uint16_t>((s1CvExtendAlign - s1ExtendSubGraph) * C0_SIZE * sizeof(T1))});
+            vecClc1Buffer,
+            {static_cast<uint16_t>(s2ExtendAlign / C0_SIZE),
+                static_cast<uint16_t>(s1ExtendSubGraph * C0_SIZE * sizeof(T1)), 1,
+            static_cast<uint16_t>((s1CvExtendAlign - s1ExtendSubGraph) * C0_SIZE * sizeof(T1))});
+        } else {
+            DataCopyPad(mulWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
+                                   curS1Idx * s1VecSize * C0_SIZE + curS2Idx * s1CvExtendAlign * s2VecSize],
+            vecOutBuffer,
+            {static_cast<uint16_t>(s2ExtendAlign / C0_SIZE),
+                static_cast<uint16_t>(s1ExtendSubGraph * C0_SIZE * sizeof(T1)), 1,
+            static_cast<uint16_t>((s1CvExtendAlign - s1ExtendSubGraph) * C0_SIZE * sizeof(T1))});
+        }
     } else {
         set_flag(PIPE_V, PIPE_MTE3, curEventId);
         wait_flag(PIPE_V, PIPE_MTE3, curEventId);
 
-        DataCopyPad(mulWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
+        if constexpr(IsSameType<T1, float>::value) {
+               DataCopyPad(mulWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
+                                   curS1Idx * s1VecSize * s2CvExtendAlign + curS2Idx * s2VecSize],
+                    vecClc1Buffer,
+                    {static_cast<uint16_t>(s1ExtendSubGraph), static_cast<uint16_t>(s2ExtendAlign * sizeof(T1)), 0,
+                     static_cast<uint16_t>((s2CvExtendAlign - s2ExtendAlign) * sizeof(T1))});
+        } else {
+                  DataCopyPad(mulWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
                                    curS1Idx * s1VecSize * s2CvExtendAlign + curS2Idx * s2VecSize],
                     vecOutBuffer,
                     {static_cast<uint16_t>(s1ExtendSubGraph), static_cast<uint16_t>(s2ExtendAlign * sizeof(T1)), 0,
                      static_cast<uint16_t>((s2CvExtendAlign - s2ExtendAlign) * sizeof(T1))});
+        }
     }
 
     if ((s1VecLoop * s2VecLoop > 2) && (curIdx < (s1VecLoop * s2VecLoop - 2))) {
@@ -2051,11 +2130,20 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     mm3.SetTail(s2CvExtend, -1, preS1Extend);
     mm3.SetTensorA(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN], true);
     mm3.SetTensorB(dxGm[mm1aTensorOffsetCv]);
-    if (nextIndex == 0) {
-        mm3.template IterateAll<true>(dvWorkSpaceGm[dkvOffset], true);
+    if constexpr (IsSameType<T1, float>::value) {
+        if (nextIndex == 0) {
+            mm3.template IterateAll<true>(dvGm[dkvOffset], true);
+        } else {
+            mm3.template IterateAll<false>(dvGm[dkvOffset], true);
+        }
     } else {
-        mm3.template IterateAll<false>(dvWorkSpaceGm[dkvOffset], true);
+        if (nextIndex == 0) {
+            mm3.template IterateAll<true>(dvWorkSpaceGm[dkvOffset], true);
+        } else {
+            mm3.template IterateAll<false>(dvWorkSpaceGm[dkvOffset], true);
+        }
     }
+
     mm3.End();
 }
 

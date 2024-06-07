@@ -704,7 +704,9 @@ void FlashAttentionScoreGradTilingS1s2Bn2::VectorBaseMNSplit()
 void FlashAttentionScoreGradTilingS1s2Bn2::SFTBaseMDSplit()
 {
     // Return SFT-BaseM SFT-BaseD
-    uint32_t blockNum = BLOCK / B16;
+    uint32_t typeSize = tmpData_.queryType == ge::DT_FLOAT ? B32 : B16;
+
+    uint32_t blockNum = BLOCK / typeSize;
     uint32_t dimDAlign = CeilCommon(dimD, blockNum) * blockNum;
 
     // step0: 确定存储大小
@@ -1016,27 +1018,27 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
         allNumKv = tmpData_.t2 * td_.opInfo.get_N2() * 1 * td_.opInfo.get_D();
     }
-
+    uint32_t typeSize = tmpData_.queryType == ge::DT_FLOAT ? B32 : B16;
     uint32_t usedCoreNum = td_.opInfo.get_castUsedCoreNum();
 
     uint32_t postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
-    uint32_t qPostBaseNum = postUbBaseSize / B16;
+    uint32_t qPostBaseNum = postUbBaseSize / typeSize;
     OPS_ERR_IF(qPostBaseNum == 0,
                OPS_REPORT_VECTOR_INNER_ERR("FlashAttentionScoreGradTilingS1s2Bn2", "qPostBaseNum is 0."),
                return ge::GRAPH_FAILED);
     int64_t qPostBlockTotal = allNumQuery;
-    int64_t qSizeAlign = (qPostBlockTotal + BASE_LEN_256 - 1) / GM_ALIGN * GM_ALIGN * B16;
+    int64_t qSizeAlign = (qPostBlockTotal + BASE_LEN_256 - 1) / GM_ALIGN * GM_ALIGN * typeSize;
     int64_t qPostTailNumTmp = qPostBlockTotal % qPostBaseNum;
     int64_t qPostTailNum = qPostTailNumTmp == 0 ? qPostBaseNum : qPostTailNumTmp;
     int64_t qPostBlockOuterTotal = (qPostBlockTotal + qPostBaseNum - 1) / qPostBaseNum;
     int64_t qPostBlockFactor = (qPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
 
-    int64_t kvPostBaseNum = postUbBaseSize / B16;
+    int64_t kvPostBaseNum = postUbBaseSize / typeSize;
     OPS_ERR_IF(kvPostBaseNum == 0,
                OPS_REPORT_VECTOR_INNER_ERR("FlashAttentionScoreGradTilingS1s2Bn2", "kvPostBaseNum is 0."),
                return ge::GRAPH_FAILED);
     int64_t kvPostBlockTotal = allNumKv;
-    int64_t kvSizeAlign = (kvPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * B16;
+    int64_t kvSizeAlign = (kvPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * typeSize;
     int64_t kvPostTailNumTmp = kvPostBlockTotal % kvPostBaseNum;
     int64_t kvPostTailNum = kvPostTailNumTmp == 0 ? kvPostBaseNum : kvPostTailNumTmp;
     int64_t kvPostBlockOuterTotal = (kvPostBlockTotal + kvPostBaseNum - 1) / kvPostBaseNum;

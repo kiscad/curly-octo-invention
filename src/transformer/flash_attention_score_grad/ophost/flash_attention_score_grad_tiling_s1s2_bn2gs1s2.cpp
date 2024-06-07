@@ -100,7 +100,14 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::IsCapable()
 
 uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetTilingKey() const
 {
-    auto dtypeValue = fBaseParams.mode == BF16 ? DtypeEnum::BFLOAT16 : DtypeEnum::FLOAT16_PRECISION;
+    auto dtypeValue = DtypeEnum::FLOAT32;
+    if (fBaseParams.mode == BF16) {
+        dtypeValue = DtypeEnum::BFLOAT16;
+    } else if (fBaseParams.mode == FP32) {
+        dtypeValue = DtypeEnum::FLOAT32;
+    } else {
+        dtypeValue = DtypeEnum::FLOAT16_PRECISION;
+    }
     auto unpackValue = fBaseParams.layoutType == INPUT_FROAMT_TND ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto attenMaskCfg = fBaseParams.attenMaskOptional == EMPTY_TENSOR ? OptionEnum::DISABLE : OptionEnum::ENABLE;
     LayoutEnum inputLayout = LayoutEnum::BSND;
@@ -593,9 +600,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
         fBaseParams.calBlockNum = FP32_BLOCK_NUMS;
     }
 
-    fBaseParams.mm1IsNZOut = (fBaseParams.s2 % S2_NZ_SIZE != 0 && fBaseParams.s2 < MM12_ND2NZ_SIZE);
+    fBaseParams.mm1IsNZOut = (fBaseParams.s2 % S2_NZ_SIZE != 0 && fBaseParams.s2 < MM12_ND2NZ_SIZE && queryType != ge::DT_FLOAT);
     fBaseParams.mm2IsNZOut =
-        (strcmp(inputLayout, "TND") == 0) && ((fBaseParams.d == 80) || (fBaseParams.d == 96)); // d为80或96时支持NZ输出
+        (strcmp(inputLayout, "TND") == 0) && queryType != ge::DT_FLOAT && ((fBaseParams.d == 80) || (fBaseParams.d == 96)); // d为80或96时支持NZ输出
     fBaseParams.dataBlockNum = BYTE_BLOCK / fBaseParams.dataTypeSize;
     fBaseParams.calBlockNum = BYTE_BLOCK / fBaseParams.calTypeSize;
 
@@ -885,9 +892,15 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     matmul_tiling::MatmulApiTiling mm1;
     matmul_tiling::MatmulApiTiling mm2;
     matmul_tiling::MatmulApiTiling mm3;
-    mm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_BFLOAT16,
+    matmul_tiling::DataType inputAType = matmul_tiling::DataType::DT_FLOAT;
+    if(fBaseParams.mode == FP32) {
+        inputAType = matmul_tiling::DataType::DT_FLOAT;
+    } else {
+        inputAType = matmul_tiling::DataType::DT_BFLOAT16;
+    }
+    mm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputAType,
                  false);
-    mm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_BFLOAT16,
+    mm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputAType,
                  true);
     mm1.SetCType(matmul_tiling::TPosition::VECCALC, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT);
     int64_t mmS1 = fBaseParams.s1;
@@ -925,9 +938,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
 
     // format left[B, N2, G, S1, S2] right[B, N2, G, S1, D] result[B, N2, G, S2, D]
     // matmal3/5
-    mm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_BFLOAT16,
+    mm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputAType,
                  true);
-    mm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_BFLOAT16,
+    mm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputAType,
                  false);
     auto outFormat = fBaseParams.mm2IsNZOut ? matmul_tiling::CubeFormat::NZ : matmul_tiling::CubeFormat::ND;
     mm2.SetCType(matmul_tiling::TPosition::GM, outFormat, matmul_tiling::DataType::DT_FLOAT);
@@ -945,7 +958,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     mm2.SetShape(fBaseParams.s2Inner * fBaseParams.s2CvRatio, fBaseParams.d,
                  fBaseParams.s1Inner * fBaseParams.s1CvRatio);
     mm2.SetBias(false);
-    mm2.SetFixSplit(-1, -1, -1); 
+    mm2.SetFixSplit(-1, -1, -1);
     if (mm2.GetTiling(tilingData.mm2TilingData) != 0) {
         return ge::GRAPH_PARAM_INVALID;
     }
@@ -953,9 +966,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
 
     // format left[B, N2, G, S1, S2] right[B, N2, 1, S2, D] result[B, N2, G, S1, D]
     // matmal4
-    mm3.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_BFLOAT16,
+    mm3.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputAType,
                  false);
-    mm3.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_BFLOAT16,
+    mm3.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputAType,
                  false);
     mm3.SetCType(matmul_tiling::TPosition::GM, outFormat, matmul_tiling::DataType::DT_FLOAT);
     if (fBaseParams.layoutType == INPUT_FROAMT_BN2GS2D) {
@@ -1028,13 +1041,15 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
     // CV ratio workspace size fp16
     // drop workspace size
     workspaceSize = (workspaceSize +
-                     vectorCoreNum * fBaseParams.s1CvRatio * fBaseParams.s2CvRatio * fBaseParams.baseMN * FP16_BYTES *
+                     vectorCoreNum * fBaseParams.s1CvRatio * fBaseParams.s2CvRatio * fBaseParams.baseMN *
+                     fBaseParams.dataTypeSize *
                          2 // 2 means pingpong
                      + GM_ALIGN) /
                     GM_ALIGN * GM_ALIGN;
     // mul workspace size
     workspaceSize = (workspaceSize +
-                     vectorCoreNum * fBaseParams.s1CvRatio * fBaseParams.s2CvRatio * fBaseParams.baseMN * FP16_BYTES *
+                     vectorCoreNum * fBaseParams.s1CvRatio * fBaseParams.s2CvRatio * fBaseParams.baseMN *
+                     fBaseParams.dataTypeSize *
                          2 // 2 means pingpong
                      + GM_ALIGN) /
                     GM_ALIGN * GM_ALIGN;
@@ -1770,7 +1785,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoPostTiling()
                              WORKSPACE_NUM_ALIGN * WORKSPACE_NUM_ALIGN;
 
     int64_t qPostBaseNum =
-        fBaseParams.mm2IsNZOut ? (postUbBaseSize / FP16_BYTES / dAlign * fBaseParams.d) : (postUbBaseSize / FP16_BYTES);
+        fBaseParams.mm2IsNZOut ? (postUbBaseSize / fBaseParams.dataTypeSize / dAlign * fBaseParams.d) : (postUbBaseSize / fBaseParams.dataTypeSize);
     OPS_ERR_IF(qPostBaseNum == 0,
                OPS_REPORT_VECTOR_INNER_ERR("FlashAttentionScoreGradTilingS1s2Bn2gs1s2", "divisor qPostBaseNum is 0."),
                return ge::GRAPH_FAILED);

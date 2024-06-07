@@ -156,6 +156,11 @@ public:
 
     bool IsCapable() override
     {
+        if (basicParams.dataType == ge::DT_FLOAT){
+            OPS_LOG_D(context_, "Ungs1s2Bbn is not support fp32");
+            return false;
+        }
+
         OPS_LOG_D(context_, "Ungs1s2Bbn check is capable.");
         int64_t gSqSkvSize = td_.opInfo.get_g() * td_.opInfo.get_sQ() * td_.opInfo.get_sKVAlignSizeVec();
         /* 计算g * sQ * sKVAlign的大小是否小于当前 */

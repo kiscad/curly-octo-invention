@@ -33,7 +33,7 @@ public:
     TQue<QuePosition::VECIN, 1> castQue;
     TQue<QuePosition::VECOUT, 1> outQue;
 
-    GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm;
+    GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm, dvGm;
     GlobalTensor<uint8_t> maskWorkSpaceGm;
     GlobalTensor<uint8_t> drop_maskGm;
 
@@ -87,6 +87,7 @@ __aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTP
     maskUsedCoreNum = TilingData->preTilingData.maskCoreNum;
 
     drop_maskGm.SetGlobalBuffer((__gm__ uint8_t *)drop_mask);
+    dvGm.SetGlobalBuffer((__gm__ float *)dv);
 
     if constexpr (INIT_OUTPUT) {
         // tiling_data
@@ -147,9 +148,13 @@ __aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTP
     if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.maskCoreNum) {
         // // clear dq dk dv workspace
         if constexpr (INIT_OUTPUT) {
-            InitOutput<float>(dkWorkSpaceGm[dkvOffset], initdkSize, 0);
-            InitOutput<float>(dvWorkSpaceGm[dkvOffset], initdkSize, 0);
             InitOutput<float>(dqWorkSpaceGm[dqOffset], initdqSize, 0);
+            InitOutput<float>(dkWorkSpaceGm[dkvOffset], initdkSize, 0);
+            if constexpr (IsSameType<T1, float>::value) {
+                InitOutput<float>(dvGm[dkvOffset], initdkSize, 0);
+            } else {
+                InitOutput<float>(dvWorkSpaceGm[dkvOffset], initdkSize, 0);
+            }
         }
 
         if (!isDropBoolMode) {

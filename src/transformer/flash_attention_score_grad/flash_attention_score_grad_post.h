@@ -266,7 +266,11 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         inQueue.EnQue(vecIn);
         inQueue.DeQue<float>();
 
-        NZ2ND(tmpTensor, vecIn, sLen, ubOffset, inUbOffset);
+        if constexpr (!AscendC::IsSameType<OUT_TYPE, float>::value) {
+            NZ2ND(tmpTensor, vecIn, sLen, ubOffset, inUbOffset);
+        } else {
+            NZ2ND(vecOut, vecIn, sLen, ubOffset, inUbOffset);
+        }
 
         if (sClcSize <= 0) {
             inQueue.FreeTensor(vecIn);
@@ -274,12 +278,23 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 
         pipe_barrier(PIPE_V);
         if (needMuls) {
-            Muls(tmpTensor[ubOffset], tmpTensor[ubOffset], (float)tilingData->s1s2BNGS1S2BaseParams.scaleValue,
+
+            if constexpr (!AscendC::IsSameType<OUT_TYPE, float>::value) {
+                Muls(tmpTensor[ubOffset], tmpTensor[ubOffset], (float)tilingData->s1s2BNGS1S2BaseParams.scaleValue,
                  sLen * dAlign);
+            } else {
+                Muls(vecOut[ubOffset], vecOut[ubOffset], (float)tilingData->s1s2BNGS1S2BaseParams.scaleValue,
+                 sLen * dAlign);
+            }
+
             pipe_barrier(PIPE_V);
         }
-        Cast(vecOut[ubOffset], tmpTensor[ubOffset], RoundMode::CAST_ROUND, sLen * dAlign);
-        pipe_barrier(PIPE_V);
+
+        if constexpr (!AscendC::IsSameType<OUT_TYPE, float>::value) {
+            Cast(vecOut[ubOffset], tmpTensor[ubOffset], RoundMode::CAST_ROUND, sLen * dAlign);
+            pipe_barrier(PIPE_V);
+        }
+
         outQueue.EnQue(vecOut);
         outQueue.DeQue<OUT_TYPE>();
 
@@ -376,13 +391,19 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         DataCopy(vecIn, dqWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
         inQueue.EnQue(vecIn);
         inQueue.DeQue<float>();
-
-        Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
-        pipe_barrier(PIPE_V);
-        Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
-        outQueue.EnQue(vecOut);
-        outQueue.DeQue<OUT_TYPE>();
-        DataCopy(dqGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+        if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
+            Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+            outQueue.EnQue(vecOut);
+            outQueue.DeQue<OUT_TYPE>();
+            DataCopy(dqGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
+        } else {
+            Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+            pipe_barrier(PIPE_V);
+            Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
+            outQueue.EnQue(vecOut);
+            outQueue.DeQue<OUT_TYPE>();
+            DataCopy(dqGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+        }
         inQueue.FreeTensor(vecIn);
         outQueue.FreeTensor(vecOut);
     }
@@ -401,19 +422,27 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         DataCopy(vecIn, dkWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
         inQueue.EnQue(vecIn);
         inQueue.DeQue<float>();
-        Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
-        pipe_barrier(PIPE_V);
-        Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
-        outQueue.EnQue(vecOut);
-        outQueue.DeQue<OUT_TYPE>();
-        DataCopy(dkGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+        if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
+            Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+            outQueue.EnQue(vecOut);
+            outQueue.DeQue<OUT_TYPE>();
+            DataCopy(dkGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
+        } else {
+            Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+            pipe_barrier(PIPE_V);
+            Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
+            outQueue.EnQue(vecOut);
+            outQueue.DeQue<OUT_TYPE>();
+            DataCopy(dkGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+        }
         inQueue.FreeTensor(vecIn);
         outQueue.FreeTensor(vecOut);
     }
     pipe_barrier(PIPE_ALL);
 
     // init v
-    if constexpr (CAST_DV) {
+
+    if constexpr (CAST_DV && !AscendC::IsSameType<OUT_TYPE, float>::value) {
         for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
             AscendC::LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
             AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();

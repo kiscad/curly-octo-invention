@@ -185,7 +185,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111003434UL,               /* ExpectTilingKey */
+                                            10000000000111001434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 2, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BSND,       /* Dtype, Layout */
@@ -202,7 +202,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111003434UL,               /* ExpectTilingKey */
+                                            10000000000111001434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 2, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BSND,       /* Dtype, Layout */
@@ -219,7 +219,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111003434UL,               /* ExpectTilingKey */
+                                            10000000000111001434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 2, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BSND,       /* Dtype, Layout */
@@ -236,7 +236,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -256,7 +256,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "compress atten_mask mode not support s1 s2 2048 2048", /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(false,                                /* ExpectSuccess */
-                                            10000000000011003434UL,               /* ExpectTilingKey */
+                                            10000000000011001434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 2, 1024, 1024, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BSND,       /* Dtype, Layout */
@@ -358,7 +358,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -376,7 +376,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -393,7 +393,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -410,7 +410,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -428,7 +428,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -445,7 +445,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -462,7 +462,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -480,7 +480,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -497,7 +497,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000111023434UL,               /* ExpectTilingKey */
+                                            10000000000111021434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(2, 2, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
@@ -514,7 +514,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                           "",                                                     /* DebugInfo */
                           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                                  ExpectInfo(true,                                 /* ExpectSuccess */
-                                            10000000000101003434UL,               /* ExpectTilingKey */
+                                            10000000000101001434UL,               /* ExpectTilingKey */
                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                           FaParam(4, 10, 1, 2048, 1024, 128,                      /* B, N2, G, S1, S2, D */
                                   ge::DataType::DT_FLOAT, LayoutType::BSH,        /* Dtype, Layout */
@@ -529,6 +529,23 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                                   {117, 319, 312, 334},               /* PrefixTensorData */
                                   {},                                 /* ActualSeqQTensorData */
                                   {})                                 /* ActualSeqKVTensorData */
+                          ),
+    FagCaseUs1s2Bbn2gs1s2("Fag_Us1s2Bbn2gs1s2_Case_024", true,                    /* CaseName, Enable */
+                          "",                                                     /* DebugInfo */
+                          OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                                 ExpectInfo(true,                                 /* ExpectSuccess */
+                                            10000000000101001434UL,               /* ExpectTilingKey */
+                                            ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                          FaParam(2, 40, 1, 2048, 2048, 128,                      /* B, N2, G, S1, S2, D */
+                                  ge::DataType::DT_FLOAT, LayoutType::BSH,      /* Dtype, Layout */
+                                  0.08838f, 0.8f, 100, 100,          /* Scale, KeepProb, PreTokens, NxtTokens */
+                                  1, 4,                              /* InnerPrecise, SparseMode */
+                                  PseShapeType::NONE,                /* PseShapeType */
+                                  DropMaskShapeType::B_N1_S1_S2DIV8, /* DropMaskShapeType */
+                                  PaddingMaskShapeType::S1_S2,       /* PaddingMaskShapeType */
+                                  AttenMaskShapeType::SPARSE,        /* AttentionMaskShapeType */
+                                  ge::DataType::DT_BOOL,             /* AttentionMaskDtype */
+                                  PrefixShapeType::NONE)             /* PrefixShapeType */
                           )
 
 );

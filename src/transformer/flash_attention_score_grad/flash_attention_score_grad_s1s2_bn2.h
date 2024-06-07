@@ -783,8 +783,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     dqSize = (dqSize + B32_BLOCK_NUM - 1) / B32_BLOCK_NUM * B32_BLOCK_NUM;
     if constexpr (sizeof(T1) == sizeof(float)) {
         DumpGmZero(dvGm, dkvSize);
-        DumpGmZero(dqGm, dqSize);
-        DumpGmZero(dkGm, dkvSize);
+        DumpGmZero(dqWorkspaceGm, dqSize);
+        DumpGmZero(dkWorkspaceGm, dkvSize);
     } else {
         DumpGmZero(dvWorkspaceGm, dkvSize); // FP32 FUNC:T1 FP16
         DumpGmZero(dqWorkspaceGm, dqSize);
@@ -838,11 +838,6 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG,
                                                       DROPOUT_CFG, LAYOUT>::InitCastWorkspace(GM_ADDR workspace)
 {
-    // fp32 don't need workspace
-    if (sizeof(T1) == sizeof(float)) {
-        return;
-    }
-
     auto dqAddr = usedWorkspaceLen / sizeof(float);
     auto dkAddr = dqAddr + dqWorkspaceLen / sizeof(float);
     auto dvAddr = dkAddr + dkWorkspaceLen / sizeof(float);
@@ -970,9 +965,17 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     mm4.SetTensorA(mm4InputWorkspaceGm[a_in_addr], true);
     mm4.SetTensorB(dyGm[b_in_addr]);
     if (is_sync) {
-        mm4.template IterateAll<true>(dvWorkspaceGm[out_addr], true);
+        if constexpr (!IsSameType<T1, float>::value) {
+            mm4.template IterateAll<true>(dvWorkspaceGm[out_addr], true);
+        } else {
+            mm4.template IterateAll<true>(dvGm[out_addr], true);
+        }
     } else {
-        mm4.template IterateAll<false>(dvWorkspaceGm[out_addr], true);
+        if constexpr (!IsSameType<T1, float>::value) {
+            mm4.template IterateAll<false>(dvWorkspaceGm[out_addr], true);
+        } else {
+            mm4.template IterateAll<false>(dvGm[out_addr], true);
+        }
     }
     mm4.End();
 }
@@ -1259,36 +1262,53 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         }
         // params
         MMOffsetTensorA(s1Index + loop * sft.baseM, dyGmAddr);
-        dyT1Tensor.SetSize(s1Inner_ * dAlign_);
-        dyT2Tensor.SetSize(s1Inner_ * dAlign_);
 
         // operation
         if (loop > 0) {
             wait_flag(PIPE_V, PIPE_MTE2, EVENT_ID7);
         }
-        MTE2_STFGrad(dyGm, dyGmAddr, dyT1Tensor, dimD, s1Inner_);
+        if constexpr (!IsSameType<T1, float>::value) {
+            dyT1Tensor.SetSize(s1Inner_ * dAlign_);
+            dyT2Tensor.SetSize(s1Inner_ * dAlign_);
+            MTE2_STFGrad(dyGm, dyGmAddr, dyT1Tensor, dimD, s1Inner_);
+        } else {
+            dyT2Tensor.SetSize(s1Inner_ * dAlign_);
+            MTE2_STFGrad(dyGm, dyGmAddr, dyT2Tensor, dimD, s1Inner_);
+        }
         set_flag(PIPE_MTE2, PIPE_V, EVENT_ID7);
         wait_flag(PIPE_MTE2, PIPE_V, EVENT_ID7);
-        CastTo32(dyT2Tensor, dyT1Tensor, s1Inner_ * dAlign_);
-        if (loop < times_ - 1) {
-            set_flag(PIPE_V, PIPE_MTE2, EVENT_ID7);
+
+        if constexpr (!IsSameType<T1, float>::value) {
+            CastTo32(dyT2Tensor, dyT1Tensor, s1Inner_ * dAlign_);
+            if (loop < times_ - 1) {
+                set_flag(PIPE_V, PIPE_MTE2, EVENT_ID7);
+            }
         }
 
         // params
         attentionInGmAddr = dyGmAddr;
-        attentionT1Tensor.SetSize(s1Inner_ * dAlign_);
-        attentionT2Tensor.SetSize(s1Inner_ * dAlign_);
 
         // operation
         if (loop > 0) {
             wait_flag(PIPE_V, PIPE_MTE2, EVENT_ID6);
         }
-        MTE2_STFGrad(attentionInGm, attentionInGmAddr, attentionT1Tensor, dimD, s1Inner_);
+        if constexpr (!IsSameType<T1, float>::value) {
+            attentionT1Tensor.SetSize(s1Inner_ * dAlign_);
+            attentionT2Tensor.SetSize(s1Inner_ * dAlign_);
+            MTE2_STFGrad(attentionInGm, attentionInGmAddr, attentionT1Tensor, dimD, s1Inner_);
+        } else {
+            attentionT2Tensor.SetSize(s1Inner_ * dAlign_);
+            MTE2_STFGrad(attentionInGm, attentionInGmAddr, attentionT2Tensor, dimD, s1Inner_);
+        }
         set_flag(PIPE_MTE2, PIPE_V, EVENT_ID6);
         wait_flag(PIPE_MTE2, PIPE_V, EVENT_ID6);
-        CastTo32(attentionT2Tensor, attentionT1Tensor, s1Inner_ * dAlign_);
-        if (loop < times_ - 1) {
-            set_flag(PIPE_V, PIPE_MTE2, EVENT_ID6);
+        if constexpr (!IsSameType<T1, float>::value) {
+            CastTo32(attentionT2Tensor, attentionT1Tensor, s1Inner_ * dAlign_);
+            if (loop < times_ - 1) {
+                set_flag(PIPE_V, PIPE_MTE2, EVENT_ID6);
+            }
+        } else {
+            pipe_barrier(PIPE_V);
         }
 
         // params
@@ -1306,6 +1326,16 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         } else {
             SoftmaxGradFront<T2, false>(parTensor, dyT2Tensor, attentionT2Tensor, helpTensor,
                                         tilingData->softmaxGradTilingData);
+        }
+
+        if constexpr (IsSameType<T1, float>::value) {
+            if (loop < times_ - 1) {
+                set_flag(PIPE_V, PIPE_MTE2, EVENT_ID6);
+            }
+
+            if (loop < times_ - 1) {
+                set_flag(PIPE_V, PIPE_MTE2, EVENT_ID7);
+            }
         }
     }
 }
@@ -1986,6 +2016,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         }
 
         LocalTensor<half> pseTensorHalf = pseTensor.template ReinterpretCast<half>();
+
+        if (IsSameType<T1, float>::value && !isFirst && PSE_CFG == 0) {
+            wait_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x3
+        }
+
         if constexpr (PSE_CFG != 0) {
             if (!isFirst) {
                 wait_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
@@ -2008,15 +2043,16 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             if (pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
                 pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
                 PseSlopeCopyIn<T2, true>(noCastedPseTensor, pseTensorHalf, pseSlope, this->pseAlibiGm, this->pseInfo);
-
             } else {
-                pseTensor.SetSize(pseShapeType == 1 ? emitInsn.s2InnerAlign : emitInsn.s1Inner * emitInsn.s2InnerAlign);
-                if constexpr (LAYOUT == TND) {
-                    PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(noCastedPseTensor, pseTensor, this->pseShiftGm,
-                                                                        this->pseInfo);
-                } else {
-                    PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(noCastedPseTensor, pseTensor, this->pseShiftGm,
-                                                                         this->pseInfo);
+                if (!IsSameType<T1, float>::value) {
+                    pseTensor.SetSize(pseShapeType == 1 ? emitInsn.s2InnerAlign : emitInsn.s1Inner * emitInsn.s2InnerAlign);
+                    if constexpr (LAYOUT == TND) {
+                        PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(noCastedPseTensor, pseTensor, this->pseShiftGm,
+                                                                            this->pseInfo);
+                    } else {
+                        PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(noCastedPseTensor, pseTensor, this->pseShiftGm,
+                                                                            this->pseInfo);
+                    }
                 }
             }
         }
@@ -2054,7 +2090,21 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             if (!(pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
                 pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE)) {
                 uint32_t count = pseShapeType == 1 ? emitInsn.s2InnerAlign : emitInsn.s1Inner * emitInsn.s2InnerAlign;
-                CastTo32(b32Node0, pseTensor, count);
+                if constexpr (!IsSameType<T1, float>::value) {
+                    CastTo32(b32Node0, pseTensor, count);
+                } else {
+                    set_flag(PIPE_V, PIPE_MTE2, pipeID);
+                    wait_flag(PIPE_V, PIPE_MTE2, pipeID);
+                    if constexpr (LAYOUT == TND) {
+                        PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(b32Node0, b32Node0, this->pseShiftGm,
+                                                                            this->pseInfo);
+                    } else {
+                        PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(b32Node0, b32Node0, this->pseShiftGm,
+                                                                            this->pseInfo);
+                    }
+                    set_flag(PIPE_MTE2, PIPE_V, pipeID);
+                    wait_flag(PIPE_MTE2, PIPE_V, pipeID);
+                }
             } else {
                 PseSlopeCast<T2, true>(b32Node0, pseTensorHalf, pseSlope, pseInfo);
             }
@@ -2112,30 +2162,64 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
 
         DoSimpleSoftMax(mm2Tensor, sumTensor, maxTensor, b8Node0, emitInsn);
 
-        if constexpr (DROPOUT_CFG != 0) {
-            // for compute dropout mask
-            dropMaskInfo.firstAxis = emitInsn.s1Inner;
-            dropMaskInfo.lstAxis = emitInsn.s2InnerAlign;
-            dropMaskInfo.maskLstAxis = emitInsn.s2Inner;
-            ComputeDropMask<T2, true>(b32Node0, mm2Tensor, dropmaskTensor, b8FusedTensor, this->dropMaskInfo);
-            pipe_barrier(PIPE_V);
 
-            CastTo16(pseTensor, b32Node0, emitInsn.s1Inner * emitInsn.s2InnerAlign);
+        if constexpr (!IsSameType<T1, float>::value) {
+            if constexpr (DROPOUT_CFG != 0) {
+                // for compute dropout mask
+                dropMaskInfo.firstAxis = emitInsn.s1Inner;
+                dropMaskInfo.lstAxis = emitInsn.s2InnerAlign;
+                dropMaskInfo.maskLstAxis = emitInsn.s2Inner;
+                ComputeDropMask<T2, true>(b32Node0, mm2Tensor, dropmaskTensor, b8FusedTensor, this->dropMaskInfo);
+                pipe_barrier(PIPE_V);
+
+                CastTo16(pseTensor, b32Node0, emitInsn.s1Inner * emitInsn.s2InnerAlign);
+            } else {
+                CastTo16(pseTensor, mm2Tensor, emitInsn.s1Inner * emitInsn.s2InnerAlign);
+            }
+
+            if (lowerMask != 0) {
+                uint64_t mask[2] = {static_cast<uint64_t>(lowerMask), static_cast<uint64_t>(highMask)};
+                Duplicate<T1>(pseTensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                            emitInsn.s2InnerAlign / dataCopyBlockNum);
+            }
+
+            // [MTE3]
+            set_flag(PIPE_V, PIPE_MTE3, pipeID);
+            wait_flag(PIPE_V, PIPE_MTE3, pipeID);
+            CopyoutWorkspace(mm4InputWorkspaceGm[mm4Addr], pseTensor, emitInsn);
+            set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x1
         } else {
-            CastTo16(pseTensor, mm2Tensor, emitInsn.s1Inner * emitInsn.s2InnerAlign);
-        }
+             if constexpr (DROPOUT_CFG != 0) {
+                // for compute dropout mask
+                dropMaskInfo.firstAxis = emitInsn.s1Inner;
+                dropMaskInfo.lstAxis = emitInsn.s2InnerAlign;
+                dropMaskInfo.maskLstAxis = emitInsn.s2Inner;
+                ComputeDropMask<T2, true>(b32Node0, mm2Tensor, dropmaskTensor, b8FusedTensor, this->dropMaskInfo);
+            }
 
-        if (lowerMask != 0) {
-            uint64_t mask[2] = {static_cast<uint64_t>(lowerMask), static_cast<uint64_t>(highMask)};
-            Duplicate<T1>(pseTensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
-                          emitInsn.s2InnerAlign / dataCopyBlockNum);
-        }
+            if (lowerMask != 0) {
+                pipe_barrier(PIPE_V);
+                uint64_t mask[2] = {static_cast<uint64_t>(lowerMask), static_cast<uint64_t>(highMask)};
+                if constexpr (DROPOUT_CFG != 0) {
+                    Duplicate<T1>(b32Node0[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                            emitInsn.s2InnerAlign / dataCopyBlockNum);
+                } else {
+                    Duplicate<T1>(mm2Tensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                            emitInsn.s2InnerAlign / dataCopyBlockNum);
+                }
+            }
 
-        // [MTE3]
-        set_flag(PIPE_V, PIPE_MTE3, pipeID);
-        wait_flag(PIPE_V, PIPE_MTE3, pipeID);
-        CopyoutWorkspace(mm4InputWorkspaceGm[mm4Addr], pseTensor, emitInsn);
-        set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x1
+            // [MTE3]
+            set_flag(PIPE_V, PIPE_MTE3, pipeID);
+            wait_flag(PIPE_V, PIPE_MTE3, pipeID);
+            if constexpr (DROPOUT_CFG != 0) {
+                CopyoutWorkspace(mm4InputWorkspaceGm[mm4Addr], b32Node0, emitInsn);
+            } else {
+                CopyoutWorkspace(mm4InputWorkspaceGm[mm4Addr], mm2Tensor, emitInsn);
+            }
+
+            set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x1
+        }
     }
 
     // SubGraph-Right
@@ -2205,24 +2289,44 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
 
         DoMul(mm2Tensor, mm1Tensor, emitInsn);
 
-        CastTo16(pseTensor, mm2Tensor, emitInsn.s1Inner * emitInsn.s2InnerAlign);
+        if constexpr (!IsSameType<T1, float>::value) {
+            CastTo16(pseTensor, mm2Tensor, emitInsn.s1Inner * emitInsn.s2InnerAlign);
+        }
+
         if (!isLast) {
             set_flag(PIPE_V, PIPE_MTE2, pipeID); // x3
         }
 
         if (lowerMask != 0) {
             uint64_t mask[2] = {static_cast<uint64_t>(lowerMask), static_cast<uint64_t>(highMask)};
-            Duplicate<T1>(pseTensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+            if constexpr (!IsSameType<T1, float>::value) {
+                Duplicate<T1>(pseTensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
                           emitInsn.s2InnerAlign / dataCopyBlockNum);
+            } else {
+                Duplicate<T1>(mm2Tensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                          emitInsn.s2InnerAlign / dataCopyBlockNum);
+            }
         }
 
         // [MTE3]
         set_flag(PIPE_V, PIPE_MTE3, pipeID);
         wait_flag(PIPE_V, PIPE_MTE3, pipeID);
-        CopyoutWorkspace(mm3InputWorkspaceGm[mm3Addr], pseTensor, emitInsn);
-        if (PSE_CFG != 0 && !isLast) {
-            set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
+        if constexpr (!IsSameType<T1, float>::value) {
+            CopyoutWorkspace(mm3InputWorkspaceGm[mm3Addr], pseTensor, emitInsn);
+        } else {
+            CopyoutWorkspace(mm3InputWorkspaceGm[mm3Addr], mm2Tensor, emitInsn);
         }
+
+        if constexpr (!IsSameType<T1, float>::value) {
+            if (PSE_CFG != 0 && !isLast) {
+                set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
+            }
+        } else {
+            if (!isLast) {
+                set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
+            }
+        }
+
         if (PSE_CFG == 0 && !isLast) {
             set_flag(PIPE_MTE3, PIPE_V, pipeID); // x4
         }
@@ -2233,8 +2337,7 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat
           const uint64_t ATTEN_MASK_CFG, const uint64_t DROPOUT_CFG, const uint32_t LAYOUT>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG,
-                               LAYOUT>::PingClcParams(int64_t mm1Addr, int64_t mm2Addr, int64_t mm3Addr,
-                                                      int64_t mm4Addr)
+                               LAYOUT>::PingClcParams(int64_t mm1Addr, int64_t mm2Addr, int64_t mm3Addr, int64_t mm4Addr)
 {
     if (!pingOK) {
         return;
@@ -2256,7 +2359,12 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     pingLowerMask = 0;
     if (rp.vPingS2Inner != rp.vPingS2InnerAlign) {
         for (size_t i = 0; i < rp.vPingS2InnerAlign - rp.vPingS2Inner; i++) {
-            pingLowerMask = pingLowerMask + (pingVar << (15 - i));
+            if constexpr (!IsSameType<T1, float>::value) {
+                pingLowerMask = pingLowerMask + (pingVar << (15 - i));
+            } else {
+                pingLowerMask = pingLowerMask + (pingVar << (7 - i));
+            }
+
         }
     }
 
@@ -2316,7 +2424,11 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     pongLowerMask = 0;
     if (rp.vPongS2Inner != rp.vPongS2InnerAlign) {
         for (size_t i = 0; i < rp.vPongS2InnerAlign - rp.vPongS2Inner; i++) {
-            pongLowerMask = pongLowerMask + (pongVar << (15 - i));
+            if constexpr (!IsSameType<T1, float>::value) {
+                pongLowerMask = pongLowerMask + (pongVar << (15 - i));
+            } else {
+                pongLowerMask = pongLowerMask + (pongVar << (7 - i));
+            }
         }
     }
 

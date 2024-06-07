@@ -2175,6 +2175,994 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
 #endif
     // --------------------------------------------------------------------------------------------------------------------
 
+// --------------------------------------------float32 tilingkey------------------------------------------------------
+#if (ORIG_DTYPE_QUERY == DT_FLOAT)
+    // -----------------------1.1 start---------------------------------
+    if (TILING_KEY_IS(10000000000111001434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000011001434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000101001434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000001001434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+
+    } else if (TILING_KEY_IS(10000000000110001434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000010001434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000100001434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000000001434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE,
+                                              MM_ND_OUT_NOALIGN, BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001111001434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001011001434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001101001434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001001001434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001110001434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001010001434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001100001434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001000001434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              BSNGD, MM_ND_OUT_NOALIGN);
+        return;
+        // 1
+    } else if (TILING_KEY_IS(10000000000111011434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000011011434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000101011434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000001011434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000110011434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000010011434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000100011434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000000011434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE,
+                                              MM_ND_OUT_NOALIGN, SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001111011434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001011011434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001101011434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001001011434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001110011434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001010011434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001100011434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001000011434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              SBNGD, MM_ND_OUT_NOALIGN);
+        return;
+        // 2
+    } else if (TILING_KEY_IS(10000000000111021434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000011021434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000101021434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000001021434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000110021434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000010021434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000100021434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000000021434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE,
+                                              MM_ND_OUT_NOALIGN, BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001111021434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001011021434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001101021434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001001021434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001110021434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001010021434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001100021434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001000021434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              BNGSD, MM_ND_OUT_NOALIGN);
+        return;
+        // 3
+    } else if (TILING_KEY_IS(10000000000111031434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000011031434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000101031434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000001031434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000110031434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000010031434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000100031434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000000000031434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE,
+                                              MM_ND_OUT_NOALIGN, TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001111031434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001011031434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001101031434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001001031434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001110031434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001010031434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001100031434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+    } else if (TILING_KEY_IS(10000000001000031434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_ND_OUT_NOALIGN);
+        return;
+
+        // mm2 out nz
+    } else if (TILING_KEY_IS(10000000010111031434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000010011031434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000010101031434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000010001031434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000010110031434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000010010031434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000010100031434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_ND_OUT_NOALIGN,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000010000031434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nd
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE,
+                                              MM_ND_OUT_NOALIGN, TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000011111031434UL)) {
+        // attention_mask:1, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000011011031434UL)) {
+        // attention_mask:0, pse:1, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000011101031434UL)) {
+        // attention_mask:1, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000011001031434UL)) {
+        // // attention_mask:0, pse:0, drop:1, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000011110031434UL)) {
+        // attention_mask:1, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000011010031434UL)) {
+        //  attention_mask:0, pse:1, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000011100031434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+    } else if (TILING_KEY_IS(10000000011000031434UL)) {
+        //  attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_IMPL(float, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT,
+                                              TND, MM_NZ_OUT_FORMAT);
+        return;
+        // -----------------------1.1 end---------------------------------
+
+        // -----------------------1.2 start-------------------------------
+        // For BSNGD
+    } else if (TILING_KEY_IS(10000000000000001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000010001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000001001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000011001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD);
+        return;
+        // pse单独存在
+    } else if (TILING_KEY_IS(10000000000100001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000110001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000101001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000111001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, BSNGD);
+        return;
+        // atten_mask单独存在
+    } else if (TILING_KEY_IS(10000000001000001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001010001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001001001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001011001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, BSNGD);
+        return;
+        // dropout单独存在
+    } else if (TILING_KEY_IS(10000000010000001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010010001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010001001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010011001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, BSNGD);
+        return;
+        // pse atten_mask存在
+    } else if (TILING_KEY_IS(10000000001100001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001110001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001101001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001111001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, BSNGD);
+        return;
+        // pse dropout存在
+    } else if (TILING_KEY_IS(10000000010100001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010110001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010101001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010111001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, BSNGD);
+        return;
+        // atten_mask dropout存在
+    } else if (TILING_KEY_IS(10000000011000001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011010001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011001001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011011001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, BSNGD);
+        return;
+        // 均存在
+    } else if (TILING_KEY_IS(10000000011100001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011110001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011101001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, BSNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011111001134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, BSNGD);
+        return;
+        // For SBNGD
+    } else if (TILING_KEY_IS(10000000000000011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000010011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000001011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000011011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD);
+        return;
+        // pse单独存在
+    } else if (TILING_KEY_IS(10000000000100011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000110011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000101011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000000111011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, SBNGD);
+        return;
+        // atten_mask单独存在
+    } else if (TILING_KEY_IS(10000000001000011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001010011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001001011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001011011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, SBNGD);
+        return;
+        // dropout单独存在
+    } else if (TILING_KEY_IS(10000000010000011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010010011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010001011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010011011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, SBNGD);
+        return;
+        // pse atten_mask存在
+    } else if (TILING_KEY_IS(10000000001100011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001110011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001101011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000001111011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, SBNGD);
+        return;
+        // pse dropout存在
+    } else if (TILING_KEY_IS(10000000010100011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010110011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010101011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000010111011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, SBNGD);
+        return;
+        // atten_mask dropout存在
+    } else if (TILING_KEY_IS(10000000011000011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011010011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011001011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011011011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, SBNGD);
+        return;
+        // 均存在
+    } else if (TILING_KEY_IS(10000000011100011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011110011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011101011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, SBNGD);
+        return;
+    } else if (TILING_KEY_IS(10000000011111011134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, SBNGD);
+        return;
+        // For BNGSD
+        // pse atten_mask dropout 均不存在
+    } else if (TILING_KEY_IS(10000000000000021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000000010021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000000001021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000000011021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD);
+        return;
+        // pse单独存在
+    } else if (TILING_KEY_IS(10000000000100021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000000110021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000000101021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000000111021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, BNGSD);
+        return;
+        // atten_mask单独存在
+    } else if (TILING_KEY_IS(10000000001000021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000001010021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000001001021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000001011021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, BNGSD);
+        return;
+        // dropout单独存在
+    } else if (TILING_KEY_IS(10000000010000021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000010010021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000010001021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000010011021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, BNGSD);
+        return;
+        // pse atten_mask存在
+    } else if (TILING_KEY_IS(10000000001100021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000001110021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000001101021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000001111021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, BNGSD);
+        return;
+        // pse dropout存在
+    } else if (TILING_KEY_IS(10000000010100021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000010110021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000010101021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000010111021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, BNGSD);
+        return;
+        // atten_mask dropout存在
+    } else if (TILING_KEY_IS(10000000011000021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000011010021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000011001021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000011011021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, BNGSD);
+        return;
+        // 均存在
+    } else if (TILING_KEY_IS(10000000011100021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000011110021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000011101021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, BNGSD);
+        return;
+    } else if (TILING_KEY_IS(10000000011111021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, BNGSD);
+        return;
+        // for TND
+    } else if (TILING_KEY_IS(10000000000000031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000000010031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000000001031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000000011031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, TND);
+        return;
+        // pse单独存在
+    } else if (TILING_KEY_IS(10000000000100031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000000110031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000000101031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000000111031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_NONE, INPUT_NONE, TND);
+        return;
+        // atten_mask单独存在
+    } else if (TILING_KEY_IS(10000000001000031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000001010031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000001001031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000001011031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE,
+                                                    INPUT_EXIST, INPUT_NONE, TND);
+        return;
+        // dropout单独存在
+    } else if (TILING_KEY_IS(10000000010000031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000010010031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000010001031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000010011031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                         INPUT_EXIST, TND);
+        return;
+        // pse atten_mask存在
+    } else if (TILING_KEY_IS(10000000001100031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000001110031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000001101031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000001111031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST,
+                                                    INPUT_EXIST, INPUT_NONE, TND);
+        return;
+        // pse dropout存在
+    } else if (TILING_KEY_IS(10000000010100031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000010110031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000010101031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000010111031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+                                         INPUT_EXIST, TND);
+        return;
+        // atten_mask dropout存在
+    } else if (TILING_KEY_IS(10000000011000031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000011010031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000011001031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000011011031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+                                         INPUT_EXIST, TND);
+        return;
+        // 均存在
+    } else if (TILING_KEY_IS(10000000011100031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000011110031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000011101031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, TND);
+        return;
+    } else if (TILING_KEY_IS(10000000011111031134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+                                         INPUT_EXIST, TND);
+        return;
+        // -----------------------1.2 end---------------------------------
+    } else if (TILING_KEY_IS(10000000000000001199UL)) { // BSH BSNGD & FLOAT16_PRECISION
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_IMPL(float, LayoutMode::BSNGD, MM_CFG_NORMAL);
+        return;
+    } else if (TILING_KEY_IS(10000000000000011199UL)) { // SBNGD & FLOAT16_PRECISION
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_IMPL(float, LayoutMode::SBNGD, MM_CFG_NORMAL);
+        return;
+    } else if (TILING_KEY_IS(10000000000000021199UL)) { // BNGSD & FLOAT16_PRECISION
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_IMPL(float, LayoutMode::BNGS1S2, MM_CFG_NORMAL);
+        return;
+    } else if (TILING_KEY_IS(10000000000001011199UL)) { // SBNGD & FLOAT16_PRECISION & speical MM tilingkey
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_IMPL(float, LayoutMode::SBNGD, MM_CFG_EXCEED);
+        return;
+    } else if (TILING_KEY_IS(10000000000000101099UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(float, LayoutMode::BSNGD, MM_CFG_NORMAL);
+        return;
+    } else if (TILING_KEY_IS(10000000000000111099UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(float, LayoutMode::SBNGD, MM_CFG_NORMAL);
+        return;
+    } else if (TILING_KEY_IS(10000000000001111099UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(float, LayoutMode::SBNGD, MM_CFG_EXCEED);
+        return;
+    } else if (TILING_KEY_IS(10000000000000121099UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(float, LayoutMode::BNGS1S2, MM_CFG_NORMAL);
+        return;
+    } else if (TILING_KEY_IS(10000000000000131099UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(float, LayoutMode::BSNGD, MM_CFG_NORMAL);
+        return;
+    }
+#endif
+
     GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradTilingData, tiling_data_in, tiling_data);
     const FlashAttentionScoreGradTilingData *__restrict tilingData = &tiling_data_in;
 
