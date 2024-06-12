@@ -101,13 +101,13 @@ Atlas A2 训练系列产品
 
   - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，代表下三角全为0上三角全为负无穷的倒三角mask矩阵，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,S,S\]、\[B,1,S,S\]、\[1,1,S,S\]、\[S,S\]；综合约束请见[约束与限制](#1)。
+  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，0代表保留，1代表掩掉的mask矩阵，，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,S,S\]、\[B,1,S,S\]、\[1,1,S,S\]、\[S,S\]；综合约束请见[约束与限制](#1)。
 
   - softmaxMaxOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。
 
   - softmaxSumOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
-  - softmaxInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT16，[数据格式](common/数据格式.md)支持ND。
+  - softmaxInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，**预留参数暂未使用，调用时该参数需传空**。
 
   - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。
 
@@ -195,11 +195,11 @@ Atlas A2 训练系列产品
 
 - 关于数据shape的约束，以inputLayout的BSND、BNSD为例（BSH、SBH下H=N\*D），其中：
 
-    -   B：取值范围为1\~2K。带prefixOptional的时候B最大支持2K。
+    -   B：取值范围为1\~2M。带prefixOptional的时候B最大支持2K。
     -   N：取值范围为1\~256，支持N不等长。
     -   S：取值范围为1\~512K，支持S不等长。
     -   D：取值范围为1\~512。
-    -   KeepProb: 取值范围为0\~1.
+    -   KeepProb: 取值范围为(0, 1].
 - 关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\],TND的输入格式除外，此时为\[T, N, 8\],注：T=B*S。
 - headNum的取值必须和传入的Query中的N值保持一致。
 - band场景，preTockensOptional和nextTockensOptional之间必须要有交集。
