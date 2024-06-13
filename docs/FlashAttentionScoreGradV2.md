@@ -131,7 +131,7 @@ Atlas A2 训练系列产品
 
   - headNum（int64\_t，计算输入）：Host侧的int64\_t，代表head个数，数据类型支持INT64；综合约束请见[约束与限制](#1)。
 
-  - inputLayout（string\*，计算输入）：Host侧的string，代表输入query、keyIn、value的数据排布格式，支持BSH、SBH、BSND、BNSD、TND。
+  - inputLayout（string\*，计算输入）：Host侧的string，代表输入query、keyIn、value的数据排布格式，支持BSH、SBH、BSND、BNSD。
 
       **说明：**
       query、keyIn、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
@@ -146,9 +146,7 @@ Atlas A2 训练系列产品
     -   sparseModeOptional为3时，代表rightDownCausal模式的mask，对应以右下顶点为划分的下三角场景，需要传入优化后的attenMaskOptional矩阵（2048\*2048）。
     -   sparseModeOptional为4时，代表band场景，即计算preTockensOptional和nextTockensOptional之间的部分。
     -   sparseModeOptional为5时，代表prefix场景，即在rightDownCasual的基础上，左侧加上一个长为S1，宽为N的矩阵，N的值由输入prefixOptional获取，每个Batch对应一个PrefixN值。该场景下，attenMask的shape类型不支持\[1,1,S,S\]、\[S,S\]。
-    -   sparseModeOptional为6时，代表prefix压缩场景，需要传入shape为\[3072, 2048\]的attenMaskOptional矩阵；分为两部分：\[2048, 2048\]的下三角矩阵；\[1024, 2048\]的矩阵，左半部分全0，右半部分全1。
-    -   sparseModeOptional为7时，代表rightDownCausal_Band场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
-    -   sparseModeOptional为8时，代表band_LeftUpCausal场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
+    -   sparseModeOptional为6时，代表prefix压缩场景，需要传入shape为\[3072, 2048\]的attenMaskOptional矩阵；分为两部分：其中上半部分为\[2048, 2048\]的下三角矩阵；下半部分为\[1024, 2048\]的矩阵，矩形矩阵左半部分全0，右半部分全1。0代表保留，1代表掩掉。
 
     用户不特意指定时可传入默认值0。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
@@ -196,8 +194,8 @@ Atlas A2 训练系列产品
 - 关于数据shape的约束，以inputLayout的BSND、BNSD为例（BSH、SBH下H=N\*D），其中：
 
     -   B：取值范围为1\~2M。带prefixOptional的时候B最大支持2K。
-    -   N：取值范围为1\~256，支持N不等长。
-    -   S：取值范围为1\~512K，支持S不等长。
+    -   N：取值范围为1\~256。
+    -   S：取值范围为1\~1M。
     -   D：取值范围为1\~512。
     -   KeepProb: 取值范围为(0, 1].
 - 关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\],TND的输入格式除外，此时为\[T, N, 8\],注：T=B*S。

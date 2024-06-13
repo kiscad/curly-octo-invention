@@ -90,7 +90,7 @@ Atlas A2 训练系列产品
 
   - softmaxSumOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。
 
-  - softmaxInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT16，[数据格式](common/数据格式.md)支持ND。
+  - softmaxInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，**预留参数暂未使用，调用时该参数需传空**。
 
   - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。
 
@@ -133,7 +133,7 @@ Atlas A2 训练系列产品
     -   sparseModeOptional为3时，代表rightDownCausal模式的mask，对应以右下顶点为划分的下三角场景，需要传入优化后的attenMaskOptional矩阵（2048\*2048）。
     -   sparseModeOptional为4时，代表band场景，即计算preTockensOptional和nextTockensOptional之间的部分。
     -   sparseModeOptional为5时，**不支持**。
-    -   sparseModeOptional为6时，代表prefix压缩场景，需要传入shape为\[3072, 2048\]的attenMaskOptional矩阵；分为两部分：\[2048, 2048\]的下三角矩阵；\[1024, 2048\]的矩阵，左半部分全0，右半部分全1。
+    -   sparseModeOptional为6时，代表prefix压缩场景，需要传入shape为\[3072, 2048\]的attenMaskOptional矩阵；分为两部分：其中上半部分为\[2048, 2048\]的下三角矩阵；下半部分为\[1024, 2048\]的矩阵，矩形矩阵左半部分全0，右半部分全1。0代表保留，1代表掩掉。
     -   sparseModeOptional为7时，代表rightDownCausal_Band场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
     -   sparseModeOptional为8时，代表band_LeftUpCausal场景，该场景由长序列外切产生，需要正确配置preTockensOptional和nextTockensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
 
@@ -175,10 +175,10 @@ Atlas A2 训练系列产品
 - 关于数据shape的约束，以inputLayout的TND为例，其中：
 
     -   B：取值范围为1\~2K。带prefixOptional的时候B最大支持1K。
-    -   N：取值范围为1\~256，支持N不等长。
-    -   S：取值范围为1\~512K，支持S不等长。
+    -   N：取值范围为1\~256。
+    -   S：取值范围为1\~1M。
     -   D：取值范围为1\~512。
-    -   KeepProb: 取值范围为0\~1。
+    -   KeepProb: 取值范围为(0, 1]。
 
 - prefixOptional稀疏计算仅支持压缩场景，sparseModeOptional=6。
 - sparseModeOptional=7或者8时，不支持可选输入pseShiftOptional。
