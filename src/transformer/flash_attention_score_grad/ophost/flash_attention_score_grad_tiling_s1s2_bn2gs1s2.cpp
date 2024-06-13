@@ -646,18 +646,19 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
         }
     }
 
-    auto ret = ProcessPseInfo(inputLayout);
-    if (ret != ge::GRAPH_SUCCESS) {
-        PrintShapeInfo();
-        return ret;
-    }
-    ret = ProcessSparseModeInfo();
+    auto ret = ProcessSparseModeInfo();
     if (ret != ge::GRAPH_SUCCESS) {
         PrintShapeInfo();
         return ret;
     }
 
     ret = ProcessTokensInfo();
+    if (ret != ge::GRAPH_SUCCESS) {
+        PrintShapeInfo();
+        return ret;
+    }
+
+    ret = ProcessPseInfo(inputLayout);
     if (ret != ge::GRAPH_SUCCESS) {
         PrintShapeInfo();
         return ret;
