@@ -104,7 +104,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2::GetTilingKey() const
     if ((tmpData_.queryType == ge::DT_FLOAT)) {
         inDtype = DtypeEnum::FLOAT32;
     }
-    if ((tmpData_.s2 % (GM_ALIGN / B32)) != 0) {
+    if ((tmpData_.s2 % (GM_ALIGN / B32)) != 0 && tmpData_.queryType != ge::DT_FLOAT) {
         // 非cacheline对齐场景使能NZ优化
         mmOutFormat = CubeFormatEnum::NZ;
     }
