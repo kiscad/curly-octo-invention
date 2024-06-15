@@ -495,10 +495,8 @@ aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
     // n2, s2, d 为0时，直接调用l0接口处理
     CHECK_RET(softmaxMaxOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(softmaxSumOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(softmaxOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(attentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && softmaxOutOut->IsEmpty() &&
-        attentionOutOut->IsEmpty()) {
+    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && attentionOutOut->IsEmpty()) {
         *workspaceSize = 0;
         uniqueExecutor.ReleaseTo(executor);
         return ACLNN_SUCCESS;
@@ -577,10 +575,8 @@ aclnnStatus aclnnFlashAttentionVarLenScoreGetWorkspaceSize(
     // n2, s2, d 为0时，直接调用l0接口处理
     CHECK_RET(softmaxMaxOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(softmaxSumOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(softmaxOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(attentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && softmaxOutOut->IsEmpty() &&
-        attentionOutOut->IsEmpty()) {
+    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && attentionOutOut->IsEmpty()) {
         *workspaceSize = 0;
         uniqueExecutor.ReleaseTo(executor);
         return ACLNN_SUCCESS;
@@ -664,10 +660,8 @@ aclnnStatus aclnnFlashAttentionScoreV2GetWorkspaceSize(
     // n2, s2, d 为0时，直接调用l0接口处理
     CHECK_RET(softmaxMaxOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(softmaxSumOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(softmaxOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(attentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && softmaxOutOut->IsEmpty() &&
-        attentionOutOut->IsEmpty()) {
+    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && attentionOutOut->IsEmpty()) {
         *workspaceSize = 0;
         uniqueExecutor.ReleaseTo(executor);
         return ACLNN_SUCCESS;
@@ -746,10 +740,8 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
     // n2, s2, d 为0时，直接调用l0接口处理
     CHECK_RET(softmaxMaxOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(softmaxSumOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(softmaxOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(attentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && softmaxOutOut->IsEmpty() &&
-        attentionOutOut->IsEmpty()) {
+    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && attentionOutOut->IsEmpty()) {
         *workspaceSize = 0;
         uniqueExecutor.ReleaseTo(executor);
         return ACLNN_SUCCESS;
