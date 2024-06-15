@@ -43,7 +43,12 @@ const std::array<const aclTensor *, MAX_FAG_OUTPUT_CNT> FlashAttentionScoreGrad(
     auto dqOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
     auto dkOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
     auto dvOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
-    auto dpseOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    const aclTensor *dpseOut = nullptr;
+    if (pseShiftOptional) {
+        dpseOut = executor->AllocTensor(pseShiftOptional->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    } else {
+        dpseOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    }
 
     const aclTensor *prefix = nullptr;
     if (prefixOptional) {
