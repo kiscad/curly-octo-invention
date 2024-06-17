@@ -690,6 +690,24 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
+            ),
+     FagCase("Fag_Us1s2Bbn2_Case_031", true,                         /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000001100011134UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(128, 18, 1, 34, 34, 16,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT, LayoutType::SBH,     /* Dtype, Layout */
+                    0.08838f, 1, 65536, 65536,                   /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 0,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::B_N1_S1_S2,                        /* PseShapeType */
+                    DropMaskShapeType::NONE,                       /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE),                         /* PrefixShapeType */
+            FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             )
 
 );

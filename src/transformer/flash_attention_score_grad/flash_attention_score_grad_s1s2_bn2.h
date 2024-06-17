@@ -2038,6 +2038,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             pseInfo.s2RealSize = emitInsn.s2Inner;
             pseInfo.s2AlignedSize = emitInsn.s2InnerAlign;
             pseInfo.vec1S1BaseSize = emitInsn.s1Inner;
+            pseInfo.align8 = IsSameType<T1, float>::value;
 
             auto noCastedPseTensor = vecQue.GetWithOffset<T2>(0 / sizeof(T1), 0);
             if (pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||

@@ -68,15 +68,15 @@ struct PseInfo {
     int64_t qStartIdx;
     int64_t kvStartIdx;
     bool needCast;
+    bool align8 = false;
 };
 
 template <typename INPUT_T, bool hasPse>
-__aicore__ inline void DataCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<INPUT_T> &srcTensor, int64_t offset,
-                                  int64_t s1Size, int64_t s2Size, int64_t actualS2Len)
+__aicore__ inline void DataCopyInCommon(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<INPUT_T> &srcTensor, int64_t offset,
+                                  int64_t s1Size, int64_t s2Size, int64_t actualS2Len, int32_t dtypeSize,
+                                  int32_t alignedS2Size)
 {
     if constexpr (hasPse == true) {
-        int32_t dtypeSize = sizeof(INPUT_T);
-        int32_t alignedS2Size = Align(s2Size);
         uint32_t shapeArray[] = {static_cast<uint32_t>(s1Size), static_cast<uint32_t>(alignedS2Size)};
         dstTensor.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
         dstTensor.SetSize(s1Size * alignedS2Size);
@@ -103,6 +103,33 @@ __aicore__ inline void DataCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<
             }
             DataCopyPad(dstTensor, srcTensor[offset], dataCopyParams, dataCopyPadParams);
         }
+    }
+}
+
+template <typename INPUT_T, bool hasPse>
+__aicore__ inline void DataCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<INPUT_T> &srcTensor, int64_t offset,
+                                  int64_t s1Size, int64_t s2Size, int64_t actualS2Len)
+{
+    if constexpr (hasPse == true) {
+        int32_t dtypeSize = sizeof(INPUT_T);
+        int32_t alignedS2Size = Align(s2Size);
+        DataCopyInCommon<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, s2Size,
+            actualS2Len, dtypeSize, alignedS2Size);
+    }
+}
+
+template <typename INPUT_T, bool hasPse>
+__aicore__ inline void DataCopyInAlign8(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<INPUT_T> &srcTensor, int64_t offset,
+                                  int64_t s1Size, int64_t s2Size, int64_t actualS2Len)
+{
+    if constexpr (hasPse == true) {
+        int32_t dtypeSize = sizeof(INPUT_T);
+        if (dtypeSize == 0){
+            return;
+        }
+        int32_t alignedS2Size = CeilDiv(s2Size, 32 / dtypeSize) * (32 / dtypeSize);
+        DataCopyInCommon<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, s2Size,
+            actualS2Len, dtypeSize, alignedS2Size);
     }
 }
 
@@ -307,12 +334,12 @@ __aicore__ inline void PseSlopeCopyIn(LocalTensor<T> &dstTensor, LocalTensor<hal
             int64_t computeSize = pseInfo.vec1S1RealSize * pseInfo.s2AlignedSize;
             Cast(dstTensor, helpTensor, RoundMode::CAST_NONE, computeSize);
             pipe_barrier(PIPE_V);
-  
+
             int64_t s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
             int64_t s2Offset = pseInfo.s2StartIdx + pseInfo.s2LoopCount * pseInfo.s2BaseNratioSize;
-  
+
             float posShift = float(s2Offset + pseInfo.kvStartIdx - s1Offset - pseInfo.qStartIdx);
-  
+
             Adds(dstTensor, dstTensor, posShift, computeSize);
             pipe_barrier(PIPE_V);
             Abs(dstTensor, dstTensor, computeSize);
@@ -335,7 +362,7 @@ __aicore__ inline void PseSlopeCast(LocalTensor<T> &dstTensor, LocalTensor<half>
         int64_t bOffset = 0;
         int64_t n2Offset = pseInfo.n2oIdx * pseInfo.gSize;
         int64_t gOffset = pseInfo.goIdx;
- 
+
         if (pseInfo.pseShapeType == pseSlopeBn) {
             bOffset = pseInfo.boIdx * pseInfo.n2G;
         }
@@ -343,12 +370,12 @@ __aicore__ inline void PseSlopeCast(LocalTensor<T> &dstTensor, LocalTensor<half>
         int64_t computeSize = pseInfo.vec1S1RealSize * pseInfo.s2AlignedSize;
         Cast(dstTensor, helpTensor, RoundMode::CAST_NONE, computeSize);
         pipe_barrier(PIPE_V);
- 
+
         int64_t s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
         int64_t s2Offset = pseInfo.s2StartIdx + pseInfo.s2LoopCount * pseInfo.s2BaseNratioSize;
- 
+
         float posShift = float(s2Offset + pseInfo.kvStartIdx - s1Offset - pseInfo.qStartIdx);
- 
+
         Adds(dstTensor, dstTensor, posShift, computeSize);
         pipe_barrier(PIPE_V);
         Abs(dstTensor, dstTensor, computeSize);
@@ -360,7 +387,7 @@ __aicore__ inline void PseSlopeCast(LocalTensor<T> &dstTensor, LocalTensor<half>
         }
         Muls(dstTensor, dstTensor, slopes, computeSize);
         pipe_barrier(PIPE_V);
-    }     
+    }
 }
 
 template <typename INPUT_T, typename T, LayOutTypeEnum layOutType, bool hasPse>
@@ -376,7 +403,11 @@ __aicore__ inline void PseCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INPUT_T>
                                                           pseInfo.vec1S1RealSize;
 
         if constexpr (IsSameType<INPUT_T, T>::value) {
-            DataCopyIn<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize, pseInfo.s2Size);
+            if (!pseInfo.align8){
+                DataCopyIn<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize, pseInfo.s2Size);
+            } else {
+                DataCopyInAlign8<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize, pseInfo.s2Size);
+            }
             return;
         }
         DataCopyIn<INPUT_T, hasPse>(tmpTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize, pseInfo.s2Size);
