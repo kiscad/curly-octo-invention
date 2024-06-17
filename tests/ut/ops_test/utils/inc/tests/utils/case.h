@@ -19,7 +19,7 @@
 #include <string>
 #include <cstdint>
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
 class Case {
 public:
@@ -101,4 +101,4 @@ protected:
     static void *currentCasePtr;
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

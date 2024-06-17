@@ -20,12 +20,12 @@
 #include "tests/utils/aclnn_context.h"
 #include "aclnn_fa_param.h"
 
-namespace ascendc::op::test::fa {
+namespace ops::adv::tests::fa {
 
-class AclnnFaCase : public ascendc::op::test::utils::AclnnCase {
+class AclnnFaCase : public ops::adv::tests::utils::AclnnCase {
 public:
-    using OpInfo = ascendc::op::test::utils::OpInfo;
-    using AclnnContext = ascendc::op::test::utils::AclnnContext;
+    using OpInfo = ops::adv::tests::utils::OpInfo;
+    using AclnnContext = ops::adv::tests::utils::AclnnContext;
 
 public:
     /* 算子控制信息 */
@@ -52,4 +52,4 @@ protected:
     bool InitOpInfo() override;
 };
 
-} // namespace ascendc::op::test::fa
+} // namespace ops::adv::tests::fa

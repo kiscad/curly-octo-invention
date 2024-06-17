@@ -15,9 +15,9 @@
 
 #include "fa_case.h"
 
-namespace ascendc::op::test::fag {
+namespace ops::adv::tests::fag {
 
-class FagCase : public ascendc::op::test::fa::FaCase {
+class FagCase : public ops::adv::tests::fa::FaCase {
 public:
     /* 注册到 Tiling 公共框架的各模板优先级 */
     static constexpr int32_t kTemplatePriority_Ubngs1s2_Bb = 10000;     // Ubngs1s2Bb 模板
@@ -33,4 +33,4 @@ public:
     bool Run() override;
 };
 
-} // namespace ascendc::op::test::fag
+} // namespace ops::adv::tests::fag

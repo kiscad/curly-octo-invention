@@ -42,7 +42,7 @@ template <class T> bool InitAclIntArray(aclIntArray **intArray, std::vector<T> &
 }
 } // namespace
 
-using namespace ascendc::op::test::fa;
+using namespace ops::adv::tests::fa;
 
 AclnnFaParam::AclnnFaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64_t d, ge::DataType dtype,
                            LayoutType layoutType, float scale, float keepProb, int64_t preTokens, int64_t nxtTokens,
@@ -95,25 +95,25 @@ bool AclnnFaParam::Init()
     if (!FaParam::Init()) {
         return false;
     }
-    aclnnQuery = ascendc::op::test::utils::AclnnTensor(query);
-    aclnnKey = ascendc::op::test::utils::AclnnTensor(key);
-    aclnnValue = ascendc::op::test::utils::AclnnTensor(value);
-    aclnnDy = ascendc::op::test::utils::AclnnTensor(dy);
-    aclnnPse = ascendc::op::test::utils::AclnnTensor(pse);
-    aclnnDropMask = ascendc::op::test::utils::AclnnTensor(dropMask);
-    aclnnPaddingMask = ascendc::op::test::utils::AclnnTensor(paddingMask);
-    aclnnAttenMask = ascendc::op::test::utils::AclnnTensor(attenMask);
-    aclnnPrefix = ascendc::op::test::utils::AclnnTensor(prefix);
-    aclnnSoftmaxMax = ascendc::op::test::utils::AclnnTensor(softmaxMax);
-    aclnnSoftmaxSum = ascendc::op::test::utils::AclnnTensor(softmaxSum);
-    aclnnSoftmaxRes = ascendc::op::test::utils::AclnnTensor(softmaxRes);
-    aclnnAttenRes = ascendc::op::test::utils::AclnnTensor(attenRes);
-    aclnnDq = ascendc::op::test::utils::AclnnTensor(dq);
-    aclnnDk = ascendc::op::test::utils::AclnnTensor(dk);
-    aclnnDv = ascendc::op::test::utils::AclnnTensor(dv);
-    aclnnDpse = ascendc::op::test::utils::AclnnTensor(dPse);
-    aclnnActualSeqQLen = ascendc::op::test::utils::AclnnTensor(actualSeqQLen);
-    aclnnActualSeqKvLen = ascendc::op::test::utils::AclnnTensor(actualSeqKvLen);
+    aclnnQuery = ops::adv::tests::utils::AclnnTensor(query);
+    aclnnKey = ops::adv::tests::utils::AclnnTensor(key);
+    aclnnValue = ops::adv::tests::utils::AclnnTensor(value);
+    aclnnDy = ops::adv::tests::utils::AclnnTensor(dy);
+    aclnnPse = ops::adv::tests::utils::AclnnTensor(pse);
+    aclnnDropMask = ops::adv::tests::utils::AclnnTensor(dropMask);
+    aclnnPaddingMask = ops::adv::tests::utils::AclnnTensor(paddingMask);
+    aclnnAttenMask = ops::adv::tests::utils::AclnnTensor(attenMask);
+    aclnnPrefix = ops::adv::tests::utils::AclnnTensor(prefix);
+    aclnnSoftmaxMax = ops::adv::tests::utils::AclnnTensor(softmaxMax);
+    aclnnSoftmaxSum = ops::adv::tests::utils::AclnnTensor(softmaxSum);
+    aclnnSoftmaxRes = ops::adv::tests::utils::AclnnTensor(softmaxRes);
+    aclnnAttenRes = ops::adv::tests::utils::AclnnTensor(attenRes);
+    aclnnDq = ops::adv::tests::utils::AclnnTensor(dq);
+    aclnnDk = ops::adv::tests::utils::AclnnTensor(dk);
+    aclnnDv = ops::adv::tests::utils::AclnnTensor(dv);
+    aclnnDpse = ops::adv::tests::utils::AclnnTensor(dPse);
+    aclnnActualSeqQLen = ops::adv::tests::utils::AclnnTensor(actualSeqQLen);
+    aclnnActualSeqKvLen = ops::adv::tests::utils::AclnnTensor(actualSeqKvLen);
 
     if (!InitAclIntArray(&aclnnPrefixIntAry, prefixTensorData)) {
         return false;
@@ -125,7 +125,7 @@ bool AclnnFaParam::Init()
         return false;
     }
 
-    auto *cs = static_cast<ascendc::op::test::utils::Case *>(ascendc::op::test::utils::Case::GetCurrentCase());
+    auto *cs = static_cast<ops::adv::tests::utils::Case *>(ops::adv::tests::utils::Case::GetCurrentCase());
     LOG_IF_EXPR(cs == nullptr, LOG_ERR("Can't get current case"), return false);
 
     for (auto *t : {&aclnnQuery, &aclnnKey, &aclnnValue, &aclnnDy, &aclnnPse, &aclnnDropMask, &aclnnPaddingMask,
@@ -143,7 +143,7 @@ bool AclnnFaParam::Init()
             continue;
         }
         std::string filePath = cs->rootPath + t->Name() + ".bin";
-        if (ascendc::op::test::utils::FileExist(filePath)) {
+        if (ops::adv::tests::utils::FileExist(filePath)) {
             if (!t->LoadFileToDevData(filePath)) {
                 return false;
             }

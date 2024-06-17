@@ -19,16 +19,16 @@
 #include "fa_case.h"
 #include "aclnn_fa_case.h"
 
-using FaParam = ascendc::op::test::fa::FaParam;
-using PseShapeType = ascendc::op::test::fa::FaParam::PseShapeType;
-using DropMaskShapeType = ascendc::op::test::fa::FaParam::DropMaskShapeType;
-using PaddingMaskShapeType = ascendc::op::test::fa::FaParam::PaddingMaskShapeType;
-using AttenMaskShapeType = ascendc::op::test::fa::FaParam::AttenMaskShapeType;
-using PrefixShapeType = ascendc::op::test::fa::FaParam::PrefixShapeType;
-using LayoutType = ascendc::op::test::fa::FaParam::LayoutType;
-using FaCase = ascendc::op::test::fa::FaCase;
-using AclnnFaCase = ascendc::op::test::fa::AclnnFaCase;
-using AclnnFaParam = ascendc::op::test::fa::AclnnFaParam;
+using FaParam = ops::adv::tests::fa::FaParam;
+using PseShapeType = ops::adv::tests::fa::FaParam::PseShapeType;
+using DropMaskShapeType = ops::adv::tests::fa::FaParam::DropMaskShapeType;
+using PaddingMaskShapeType = ops::adv::tests::fa::FaParam::PaddingMaskShapeType;
+using AttenMaskShapeType = ops::adv::tests::fa::FaParam::AttenMaskShapeType;
+using PrefixShapeType = ops::adv::tests::fa::FaParam::PrefixShapeType;
+using LayoutType = ops::adv::tests::fa::FaParam::LayoutType;
+using FaCase = ops::adv::tests::fa::FaCase;
+using AclnnFaCase = ops::adv::tests::fa::AclnnFaCase;
+using AclnnFaParam = ops::adv::tests::fa::AclnnFaParam;
 
 class Ts_Fa : public Ts<FaCase> {};
 class Ts_Fa_Ascend910B1 : public Ts_Ascend910B1<FaCase> {};

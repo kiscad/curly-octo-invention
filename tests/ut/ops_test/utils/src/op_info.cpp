@@ -17,7 +17,7 @@
 #include "tests/utils/platform.h"
 #include "tests/utils/log.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 OpInfo::OpInfo() : OpInfo(ControlInfo(true, false))
 {

@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
 class ExpectInfo {
 public:
@@ -47,4 +47,4 @@ public:
     ExpectInfo(bool success, uint64_t tilingKey, int64_t tilingBlockDim);
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

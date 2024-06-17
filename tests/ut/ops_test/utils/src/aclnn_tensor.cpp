@@ -28,7 +28,7 @@ std::map<ge::DataType, aclDataType> geDtype2AclDtypeMap = {{ge::DataType::DT_FLO
                                                            {ge::DataType::DT_INT64, ACL_INT64}};
 }
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 AclnnTensor::AclnnTensor(const char *name, const std::initializer_list<int64_t> &shape, const char *shapeType,
                          ge::DataType dType, ge::Format format, TensorType type)

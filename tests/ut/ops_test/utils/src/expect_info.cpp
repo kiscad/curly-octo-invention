@@ -15,7 +15,7 @@
 
 #include "tests/utils/expect_info.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 ExpectInfo::ExpectInfo(bool success, uint64_t tilingKey, int64_t tilingBlockDim)
     : success(success), tilingKey(tilingKey), tilingBlockDim(tilingBlockDim)

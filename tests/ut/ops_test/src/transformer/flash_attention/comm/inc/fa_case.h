@@ -23,16 +23,16 @@
 #include <exe_graph/runtime/tiling_context.h>
 #include <register/op_impl_registry.h>
 
-namespace ascendc::op::test::fa {
+namespace ops::adv::tests::fa {
 
 /**
  * 算子 FlashAttentionScore / FlashAttentionScoreGrad 参数
  */
-class FaCase : public ascendc::op::test::utils::Case {
+class FaCase : public ops::adv::tests::utils::Case {
 public:
-    using OpInfo = ascendc::op::test::utils::OpInfo;
-    using Context = ascendc::op::test::utils::Context;
-    using FaParam = ascendc::op::test::fa::FaParam;
+    using OpInfo = ops::adv::tests::utils::OpInfo;
+    using Context = ops::adv::tests::utils::Context;
+    using FaParam = ops::adv::tests::fa::FaParam;
 
     class DoTilingParam {
     public:
@@ -69,4 +69,4 @@ protected:
     bool InitCurrentCasePtr() override;
 };
 
-} // namespace ascendc::op::test::fa
+} // namespace ops::adv::tests::fa

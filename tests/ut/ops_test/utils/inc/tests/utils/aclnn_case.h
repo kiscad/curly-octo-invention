@@ -18,9 +18,9 @@
 #include "tests/utils/case.h"
 #include <aclnn/aclnn_base.h>
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
-class AclnnCase : public ascendc::op::test::utils::Case {
+class AclnnCase : public ops::adv::tests::utils::Case {
 public:
     /**
      * 缺省 Device ID
@@ -47,4 +47,4 @@ protected:
     bool m_aclRtSetDevice = false;
     virtual bool InitEnv();
 };
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

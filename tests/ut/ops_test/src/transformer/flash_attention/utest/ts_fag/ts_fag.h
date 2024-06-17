@@ -16,7 +16,7 @@
 #include "ts_fa.h"
 #include "fag_case.h"
 
-using FagCase = ascendc::op::test::fag::FagCase;
+using FagCase = ops::adv::tests::fag::FagCase;
 
 class Ts_Fag : public Ts<FagCase> {};
 class Ts_Fag_Ascend910B1 : public Ts_Ascend910B1<FagCase> {};

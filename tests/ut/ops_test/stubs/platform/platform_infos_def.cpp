@@ -15,7 +15,7 @@
 
 #include "tests/utils/platform.h"
 
-using Platform = ascendc::op::test::utils::Platform;
+using Platform = ops::adv::tests::utils::Platform;
 
 namespace fe {
 enum class LocalMemType {

@@ -18,9 +18,9 @@
 #include "tests/utils/context_intf.h"
 #include <aclnn/aclnn_base.h>
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
-class AclnnContext : public ascendc::op::test::utils::ContextIntf {
+class AclnnContext : public ops::adv::tests::utils::ContextIntf {
 public:
     /**
      * Tiling 运行回调函数
@@ -57,4 +57,4 @@ private:
     void Destroy();
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

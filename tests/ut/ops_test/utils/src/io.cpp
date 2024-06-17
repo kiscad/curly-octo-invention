@@ -21,7 +21,7 @@
 #include <unistd.h>
 #include "tests/utils/log.h"
 
-[[maybe_unused]] bool ascendc::op::test::utils::FileExist(const std::string &filePath)
+[[maybe_unused]] bool ops::adv::tests::utils::FileExist(const std::string &filePath)
 {
     struct stat s {
         0
@@ -29,7 +29,7 @@
     return stat(filePath.c_str(), &s) == 0;
 }
 
-[[maybe_unused]] bool ascendc::op::test::utils::ReadFile(const std::string &filePath, size_t &fileSize, void *buffer,
+[[maybe_unused]] bool ops::adv::tests::utils::ReadFile(const std::string &filePath, size_t &fileSize, void *buffer,
                                                          size_t bufferSize)
 {
     struct stat sBuf {};
@@ -70,7 +70,7 @@
     return true;
 }
 
-[[maybe_unused]] bool ascendc::op::test::utils::WriteFile(const std::string &filePath, const void *buffer, size_t size)
+[[maybe_unused]] bool ops::adv::tests::utils::WriteFile(const std::string &filePath, const void *buffer, size_t size)
 {
     if (buffer == nullptr) {
         LOG_ERR("Write file failed. buffer is nullptr");

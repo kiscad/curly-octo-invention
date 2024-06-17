@@ -16,7 +16,7 @@
 #include "ts_fa.h"
 #include "fas_case.h"
 
-using FasCase = ascendc::op::test::fas::FasCase;
+using FasCase = ops::adv::tests::fas::FasCase;
 
 class Ts_Fas : public Ts<FasCase> {};
 class Ts_Fas_Ascend910B1 : public Ts_Ascend910B1<FasCase> {};

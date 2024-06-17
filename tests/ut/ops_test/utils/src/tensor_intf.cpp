@@ -18,7 +18,7 @@
 #include "tests/utils/io.h"
 #include "tests/utils/log.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 TensorIntf::TensorIntf(const char *name, const std::initializer_list<int64_t> &shape, const char *shapeType,
                        ge::DataType dType, ge::Format format, TensorType type)

@@ -21,12 +21,12 @@
 #include "tests/utils/op_info.h"
 #include "tests/utils/platform.h"
 
-using Case = ascendc::op::test::utils::Case;
-using Tensor = ascendc::op::test::utils::Tensor;
-using OpInfo = ascendc::op::test::utils::OpInfo;
-using ControlInfo = ascendc::op::test::utils::ControlInfo;
-using ExpectInfo = ascendc::op::test::utils::ExpectInfo;
-using Platform = ascendc::op::test::utils::Platform;
+using Case = ops::adv::tests::utils::Case;
+using Tensor = ops::adv::tests::utils::Tensor;
+using OpInfo = ops::adv::tests::utils::OpInfo;
+using ControlInfo = ops::adv::tests::utils::ControlInfo;
+using ExpectInfo = ops::adv::tests::utils::ExpectInfo;
+using Platform = ops::adv::tests::utils::Platform;
 using SocVersion = Platform::SocVersion;
 
 /**

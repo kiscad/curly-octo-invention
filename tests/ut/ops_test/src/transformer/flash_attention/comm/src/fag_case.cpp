@@ -16,7 +16,7 @@
 #include "fag_case.h"
 #include <utility>
 
-using namespace ascendc::op::test::fag;
+using namespace ops::adv::tests::fag;
 
 FagCase::FagCase() : FagCase("Undefined", true, "", OpInfo(), FaParam(), kTilingTemplatePriority_Invalid)
 {

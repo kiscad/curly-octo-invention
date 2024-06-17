@@ -16,7 +16,7 @@
 #include "fas_case.h"
 #include <utility>
 
-using namespace ascendc::op::test::fas;
+using namespace ops::adv::tests::fas;
 
 FasCase::FasCase() : FasCase("Undefined", true, "", OpInfo(), FaParam())
 {

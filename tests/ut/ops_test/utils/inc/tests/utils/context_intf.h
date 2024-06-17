@@ -20,7 +20,7 @@
 #include <cstdint>
 #include "tests/utils/tensor_intf.h"
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
 class ContextIntf {
 public:
@@ -77,4 +77,4 @@ protected:
     virtual void FreeWorkspaceImpl(uint8_t *ptr) = 0;
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

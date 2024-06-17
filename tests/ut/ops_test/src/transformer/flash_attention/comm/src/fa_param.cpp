@@ -16,9 +16,9 @@
 #include "fa_param.h"
 #include "tests/utils/log.h"
 
-using Tensor = ascendc::op::test::utils::Tensor;
+using Tensor = ops::adv::tests::utils::Tensor;
 
-using namespace ascendc::op::test::fa;
+using namespace ops::adv::tests::fa;
 
 FaParam::FaParam(int64_t b, int64_t n2, int64_t g, int64_t s1, int64_t s2, int64_t d, ge::DataType dtype,
                  LayoutType layoutType, float scale, float keepProb, int64_t preTokens, int64_t nxtTokens,

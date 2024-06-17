@@ -15,7 +15,7 @@
 
 #include "tests/utils/control_info.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 ControlInfo::ControlInfo(bool runTiling, bool runKernel, bool deterministic)
     : runTiling(runTiling), runKernel(runKernel), deterministic(deterministic)

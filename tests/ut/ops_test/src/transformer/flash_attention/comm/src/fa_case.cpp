@@ -23,9 +23,9 @@
 #include "tiling/fa/tiling_data.h"
 #include "tiling/tiling_templates_registry.h"
 
-using Case = ascendc::op::test::utils::Case;
-using Platform = ascendc::op::test::utils::Platform;
-using FaCase = ascendc::op::test::fa::FaCase;
+using Case = ops::adv::tests::utils::Case;
+using Platform = ops::adv::tests::utils::Platform;
+using FaCase = ops::adv::tests::fa::FaCase;
 
 namespace optiling {
 ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionScore(gert::TilingContext *context);
@@ -104,8 +104,8 @@ typedef void (*FagKernelFunc)(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__
                               __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse, __gm__ uint8_t *workspace,
                               __gm__ uint8_t *tiling_data);
 
-using namespace ascendc::op::test::fa;
-using TensorIntf = ascendc::op::test::utils::TensorIntf;
+using namespace ops::adv::tests::fa;
+using TensorIntf = ops::adv::tests::utils::TensorIntf;
 
 bool RunFlashAttention(void *func, uint64_t tilingKey, int64_t blockDim, std::vector<TensorIntf *> &inputs,
                        std::vector<TensorIntf *> &outputs, uint8_t *workspace, uint8_t *tilingData)

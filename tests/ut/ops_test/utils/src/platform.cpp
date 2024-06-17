@@ -19,10 +19,10 @@
 #include "tests/utils/log.h"
 
 namespace {
-ascendc::op::test::utils::Platform *g_PlatformPtr = nullptr;
+ops::adv::tests::utils::Platform *g_PlatformPtr = nullptr;
 } // namespace
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
 bool Platform::SocSpec::Get(const char *label, const char *key, std::any &value) const
 {
@@ -304,4 +304,4 @@ void *Platform::LoadTilingSoSym(const char *name)
     return this->LoadSoSym(tilingSoHdl_, name);
 }
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

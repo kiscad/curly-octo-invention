@@ -17,7 +17,7 @@
 #include <acl/acl.h>
 #include "tests/utils/log.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 AclnnCase::AclnnCase(int32_t deviceId) : Case(), m_deviceId(deviceId), m_aclrtContext(nullptr)
 {

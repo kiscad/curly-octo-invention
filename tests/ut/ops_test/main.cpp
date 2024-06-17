@@ -16,7 +16,7 @@
 #include <gtest/gtest.h>
 #include "tests/utils/platform.h"
 
-using Platform = ascendc::op::test::utils::Platform;
+using Platform = ops::adv::tests::utils::Platform;
 
 int main(int argc, char **argv)
 {

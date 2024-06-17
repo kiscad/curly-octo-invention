@@ -20,7 +20,7 @@
 #include <any>
 #include <string>
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
 class Platform {
 public:
@@ -63,4 +63,4 @@ private:
     std::string exeAbsPath_;
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

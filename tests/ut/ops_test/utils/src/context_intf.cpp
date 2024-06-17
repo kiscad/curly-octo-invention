@@ -18,7 +18,7 @@
 #include "tests/utils/case.h"
 #include "tests/utils/log.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 [[maybe_unused]] [[nodiscard]] bool ContextIntf::SetOpName(const char *name)
 {
@@ -122,7 +122,7 @@ bool ContextIntf::RunKernelPrepare()
         }
     }
     if (kernelRunPrepareTensorDataCbf_ != nullptr) {
-        auto *cs = static_cast<ascendc::op::test::utils::Case *>(ascendc::op::test::utils::Case::GetCurrentCase());
+        auto *cs = static_cast<ops::adv::tests::utils::Case *>(ops::adv::tests::utils::Case::GetCurrentCase());
         LOG_IF_EXPR(cs == nullptr, LOG_ERR("Op[%s], Can't get current case", opName_.c_str()), return false);
         LOG_IF_EXPR(!KernelRunPrepareTensorDataCbf(cs),
                     LOG_ERR("Op[%s] KernelRunPrepareTensorDataCbf failed", opName_.c_str()), return false);

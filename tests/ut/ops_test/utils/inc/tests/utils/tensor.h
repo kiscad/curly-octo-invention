@@ -17,9 +17,9 @@
 
 #include "tests/utils/tensor_intf.h"
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
-class Tensor : public ascendc::op::test::utils::TensorIntf {
+class Tensor : public ops::adv::tests::utils::TensorIntf {
 public:
     Tensor() = default;
 
@@ -43,4 +43,4 @@ protected:
     bool MemCpyDevDataToHostImpl(void *hostPtr, int64_t hostMax, const uint8_t *devPtr, int64_t cnt) override;
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

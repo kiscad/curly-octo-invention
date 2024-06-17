@@ -23,7 +23,7 @@ extern "C" int OpTilingForCompile(const char *opType, const char *compileInfo, c
                                   const char *inputs, const char *outputs, const char *attrs, char *runInfoJson,
                                   size_t runInfoLen, uint64_t *elapse, const char *extraInfo);
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 Context::~Context()
 {

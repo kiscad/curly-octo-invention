@@ -15,9 +15,9 @@
 
 #include "fa_case.h"
 
-namespace ascendc::op::test::fas {
+namespace ops::adv::tests::fas {
 
-class FasCase : public ascendc::op::test::fa::FaCase {
+class FasCase : public ops::adv::tests::fa::FaCase {
 public:
     FasCase();
     FasCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, FaParam param);
@@ -25,4 +25,4 @@ public:
     bool Run() override;
 };
 
-} // namespace ascendc::op::test::fas
+} // namespace ops::adv::tests::fas

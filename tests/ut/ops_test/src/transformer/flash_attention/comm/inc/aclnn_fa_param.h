@@ -18,11 +18,11 @@
 #include "fa_case.h"
 #include "tests/utils/aclnn_tensor.h"
 
-namespace ascendc::op::test::fa {
+namespace ops::adv::tests::fa {
 
-class AclnnFaParam : public ascendc::op::test::fa::FaParam {
+class AclnnFaParam : public ops::adv::tests::fa::FaParam {
 public:
-    using AclnnTensor = ascendc::op::test::utils::AclnnTensor;
+    using AclnnTensor = ops::adv::tests::utils::AclnnTensor;
 
 public:
     /* 输入输出 */
@@ -55,4 +55,4 @@ public:
     bool IsUnPaddingAttention() override;
 };
 
-} // namespace ascendc::op::test::fa
+} // namespace ops::adv::tests::fa

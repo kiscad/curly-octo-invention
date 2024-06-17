@@ -20,7 +20,7 @@
 #include "tests/utils/expect_info.h"
 #include "tests/utils/context_intf.h"
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
 class OpInfo {
 public:
@@ -62,4 +62,4 @@ public:
     virtual bool ChkKernel(std::string &caseName);
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

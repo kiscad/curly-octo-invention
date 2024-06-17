@@ -21,11 +21,11 @@
 #include "tests/utils/log.h"
 #include "tests/utils/tensor.h"
 
-namespace ascendc::op::test::fa {
+namespace ops::adv::tests::fa {
 
 class FaParam {
 public:
-    using Tensor = ascendc::op::test::utils::Tensor;
+    using Tensor = ops::adv::tests::utils::Tensor;
 
     /**
      * Pse Alibi 场景下 S1 取值;
@@ -163,4 +163,4 @@ public:
     }
 };
 
-} // namespace ascendc::op::test::fa
+} // namespace ops::adv::tests::fa

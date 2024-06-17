@@ -17,7 +17,7 @@
 #include <tikicpulib.h>
 #include "tests/utils/log.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 Tensor::Tensor(const char *name, const std::initializer_list<int64_t> &shape, const char *shapeType, ge::DataType dType,
                ge::Format format, TensorType type)

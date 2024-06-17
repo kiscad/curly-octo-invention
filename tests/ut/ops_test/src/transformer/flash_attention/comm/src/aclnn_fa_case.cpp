@@ -18,7 +18,7 @@
 #include "aclnnop/aclnn_flash_attention_score.h"
 #include "aclnnop/aclnn_flash_attention_score_grad.h"
 
-using namespace ascendc::op::test::fa;
+using namespace ops::adv::tests::fa;
 
 bool FasTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExecutor **opExecutor)
 {

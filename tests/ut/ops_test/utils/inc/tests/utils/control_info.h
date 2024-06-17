@@ -15,7 +15,7 @@
 
 #pragma once
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
 class ControlInfo {
 public:
@@ -45,4 +45,4 @@ public:
     ControlInfo(bool runTiling, bool runKernel, bool deterministic = false);
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

@@ -18,7 +18,7 @@
 #include "tests/utils/log.h"
 #include "tests/utils/case.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 AclnnContext::~AclnnContext()
 {
@@ -59,7 +59,7 @@ bool AclnnContext::RunTiling()
         LOG_ERR("Op[%s] TilingCbf nil", opName_.c_str());
         return false;
     }
-    auto *curCase = ascendc::op::test::utils::Case::GetCurrentCase();
+    auto *curCase = ops::adv::tests::utils::Case::GetCurrentCase();
     if (curCase == nullptr) {
         LOG_ERR("Current case nil");
         return false;
@@ -78,7 +78,7 @@ bool AclnnContext::RunKernelProcess()
         auto ret = aclrtCreateStream(&aclrtStream_);
         LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclrtCreateStream failed, ERROR: %d", ret), return false);
     }
-    auto *curCase = ascendc::op::test::utils::Case::GetCurrentCase();
+    auto *curCase = ops::adv::tests::utils::Case::GetCurrentCase();
     if (curCase == nullptr) {
         LOG_ERR("Current case nil");
         return false;

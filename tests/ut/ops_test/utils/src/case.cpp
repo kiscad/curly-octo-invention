@@ -17,7 +17,7 @@
 #include "tests/utils/case.h"
 #include "tests/utils/log.h"
 
-using namespace ascendc::op::test::utils;
+using namespace ops::adv::tests::utils;
 
 void *Case::currentCasePtr = nullptr;
 

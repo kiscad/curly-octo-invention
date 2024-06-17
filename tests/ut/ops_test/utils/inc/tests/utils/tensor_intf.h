@@ -22,7 +22,7 @@
 #include <graph/types.h>
 #include <exe_graph/runtime/shape.h>
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
 class TensorIntf {
 public:
@@ -112,4 +112,4 @@ private:
     static std::string ToString(const gert::Shape &shape);
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

@@ -18,9 +18,9 @@
 #include "tests/utils/context_intf.h"
 #include <any>
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
-class Context : public ascendc::op::test::utils::ContextIntf {
+class Context : public ops::adv::tests::utils::ContextIntf {
 public:
     /**
      * Ascend C 框架推荐的 TilingData 最大长度, 超过此值可能会导致算子性能下降.
@@ -118,4 +118,4 @@ private:
     void Destroy();
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils

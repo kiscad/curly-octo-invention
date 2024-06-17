@@ -18,9 +18,9 @@
 #include "tests/utils/tensor.h"
 #include <aclnn/aclnn_base.h>
 
-namespace ascendc::op::test::utils {
+namespace ops::adv::tests::utils {
 
-class AclnnTensor : public ascendc::op::test::utils::TensorIntf {
+class AclnnTensor : public ops::adv::tests::utils::TensorIntf {
 public:
     AclnnTensor() = default;
     AclnnTensor(const char *name, const std::initializer_list<int64_t> &shape, const char *shapeType,
@@ -53,4 +53,4 @@ private:
     void Destroy();
 };
 
-} // namespace ascendc::op::test::utils
+} // namespace ops::adv::tests::utils
