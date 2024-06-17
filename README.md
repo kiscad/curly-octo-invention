@@ -90,16 +90,16 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
 
      如果使用非root用户安装，需要在安装命令后加上--user，例如**pip3 install protobuf==3.20.0 --user**。
 
-   - gtest（可选，仅在执行UT时需要安装该依赖）
+   - googletest（可选，仅在执行UT时需要安装该依赖）
 
-     如下以[gtest源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
+     如下以[googletest源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
 
      ```bash
-     mkdir temp && cd temp                 # 在gtest源码根目录下创建临时目录并进入
+     mkdir temp && cd temp                 # 在googletest源码根目录下创建临时目录并进入
      cmake .. -DCMAKE_CXX_FLAGS="-fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
      make
-     make install                         # root用户安装gtest
-     # sudo make install                  # 非root用户安装gtest
+     make install                         # root用户安装googletest
+     # sudo make install                  # 非root用户安装googletest
      ```
 
 3. **安装CANN软件包**
@@ -205,7 +205,7 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
   make -j 并发数                      # 编译并执行所有融合算子的单元测试用例，并发数请替换为实际取值
   ```
 
-执行UT用例依赖gtest单元测试框架，关于gtest更多功能请参见[gtest官网](https://google.github.io/googletest/advanced.html#running-a-subset-of-the-tests)。
+执行UT用例依赖googletest单元测试框架，关于googletest更多功能请参见[googletest官网](https://google.github.io/googletest/advanced.html#running-a-subset-of-the-tests)。
 
 ### 示例工程编译执行
 
