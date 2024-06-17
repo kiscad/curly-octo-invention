@@ -104,7 +104,6 @@ ge::graphStatus InferDataType4FlashAttentionScoreGrad(gert::InferDataTypeContext
 {
     OPS_LOG_I(context, "Enter FlashAttentionScoreGrad infer data type impl.");
     auto dtype = context->GetInputDataType(0);
-    auto pseType = context->GetOptionalInputDataType(4);
     // dq, outidx:0
     context->SetOutputDataType(0, dtype);
     // dk, outidx:1
@@ -112,11 +111,7 @@ ge::graphStatus InferDataType4FlashAttentionScoreGrad(gert::InferDataTypeContext
     // dv, outidx:2
     context->SetOutputDataType(2, dtype);
     // dpse, outidx:3
-    if (pseType == ge::DT_UNDEFINED) {
-        context->SetOutputDataType(3, dtype);
-    } else {
-        context->SetOutputDataType(3, pseType);
-    }
+    context->SetOutputDataType(3, dtype);
     return GRAPH_SUCCESS;
 }
 
