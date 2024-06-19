@@ -785,18 +785,18 @@ class Ts_Fag_Ascend910B2_Us1s2Bbn2_InvalidPrefixCompressShape : public Ts_Fag_As
 
 TEST_P(Ts_Fag_Ascend910B2_Us1s2Bbn2_InvalidPrefixCompressShape, Tc_AttenmaskErrShapeForPrefixCompress)
 {
-    //    ASSERT_TRUE(case_->Init());
-    //    case_->param.attenMask =
-    //        Tensor("attenMask", {2048, 2048}, "not_3072_2048(Invalid)", case_->param.dtype, ge::FORMAT_ND);
-    //    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
+       ASSERT_TRUE(case_->Init());
+       case_->param.attenMask =
+           Tensor("attenMask", {2048, 2048}, "not_3072_2048(Invalid)", case_->param.dtype, ge::FORMAT_ND);
+       ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
 }
 
 TEST_P(Ts_Fag_Ascend910B2_Us1s2Bbn2_InvalidPrefixCompressShape, Tc_PrefixErrShapeForPrefixCompress)
 {
-    //    ASSERT_TRUE(case_->Init());
-    //    case_->param.prefix = Tensor("prefix", {110, 110, 110, 110, 110, 110, 110}, "prefixN_gt_B(Invalid)",
-    //                                 case_->param.dtype, ge::FORMAT_ND);
-    //    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
+       ASSERT_TRUE(case_->Init());
+       case_->param.prefix = Tensor("prefix", {110, 110, 110, 110, 110, 110, 110}, "prefixN_gt_B(Invalid)",
+                                    case_->param.dtype, ge::FORMAT_ND);
+       ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
 }
 
 const auto Tc_Fag_Us1s2Bbn2_InvalidPrefixCompressShape_BatchCase = ::testing::Values(
