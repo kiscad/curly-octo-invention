@@ -164,7 +164,7 @@ function(OpsTest_Level1_AddOpKernelShared)
     set(_tmp_files ${TMP_TILING_DATA_DEF_H})
     list(REMOVE_DUPLICATES _tmp_files)
     set(_ori_files)
-    set(_define_py ${OPS_TEST_DIR}/cmake/script/tiling_data_stub_build.py)
+    set(_define_py ${OPS_ADV_DIR}/cmake/scripts/utest/gen_tiling_data_stub.py)
     foreach (_tmp ${_tmp_files})
         if (EXISTS ${_tmp})
             list(APPEND _ori_files "-s=${_tmp}")
@@ -176,7 +176,7 @@ function(OpsTest_Level1_AddOpKernelShared)
             COMMAND ${HI_PYTHON} ${_define_py} "-o=${tmp_brief}" ${_ori_files} "-d=${_OpsTest_GenDirInc}"
     )
     # 编译变量处理
-    set(_TargetPrefix  ${OpsTestUt_NamePrefix}_${TMP_BRIEF}_Kernel)
+    set(_TargetPrefix  ${UTest_NamePrefix}_${TMP_BRIEF}_Kernel)
     aux_source_directory(${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE} _Sources)
     list(APPEND _Sources ${TMP_SOURCES_EXT})
     set(_PrivateIncludeDirectories
@@ -191,7 +191,7 @@ function(OpsTest_Level1_AddOpKernelShared)
             -Wl,--as-needed
             -Wl,--no-whole-archive
             c_sec
-            $<BUILD_INTERFACE:intf_utest_pub>
+            $<BUILD_INTERFACE:intf_pub_utest>
     )
     # 多 Kernel 处理
     set(_OpsTestUt_KernelLibraries CACHE INTERNAL "" FORCE)
@@ -205,7 +205,7 @@ function(OpsTest_Level1_AddOpKernelShared)
         target_compile_definitions(${_Target} PRIVATE ${TMP_PRIVATE_COMPILE_DEFINITIONS_EXT})
         target_compile_options(${_Target} PRIVATE ${_PrivateCompileOptions})
         target_link_libraries(${_Target} PRIVATE ${_PrivateLinkLibraries})
-        target_link_libraries(${_Target} PUBLIC tikicpulib::${ASCEND_PRODUCT_TYPE})
+        target_link_libraries(${_Target} PUBLIC tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE})
         set(_OpsTestUt_KernelLibraries ${_OpsTestUt_KernelLibraries} ${_Target} CACHE INTERNAL "" FORCE)
     else ()
         # 存在 1/n 多 Kernel 配置时, 添加后缀, 编译多 Kernel.so
@@ -227,7 +227,7 @@ function(OpsTest_Level1_AddOpKernelShared)
             target_compile_definitions(${_Target} PRIVATE ${_SubCompileDefinitions})
             target_compile_options(${_Target} PRIVATE ${_PrivateCompileOptions})
             target_link_libraries(${_Target} PRIVATE ${_PrivateLinkLibraries})
-            target_link_libraries(${_Target} PUBLIC tikicpulib::${ASCEND_PRODUCT_TYPE})
+            target_link_libraries(${_Target} PUBLIC tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE})
             set(_OpsTestUt_KernelLibraries ${_OpsTestUt_KernelLibraries} ${_Target} CACHE INTERNAL "" FORCE)
         endwhile ()
     endif ()
@@ -270,14 +270,14 @@ function(OpsTest_Level1_AddOpUTestShared)
             c_sec exe_graph
             ${TMP_PRIVATE_LINK_LIBRARIES_EXT}
             $<BUILD_INTERFACE:intf_utest_strict_compile_options>
-            tikicpulib::${ASCEND_PRODUCT_TYPE}
+            tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
     )
-    set(_Target ${OpsTestUt_NamePrefix}_${TMP_BRIEF}_Utest)
+    set(_Target ${UTest_NamePrefix}_${TMP_BRIEF}_Utest)
     add_library(${_Target} SHARED)
 
     if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/comm)
         if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/comm/inc)
-            set(_Common_Target ${OpsTestUt_NamePrefix}_${TMP_BRIEF}_Common)
+            set(_Common_Target ${UTest_NamePrefix}_${TMP_BRIEF}_Common)
             add_library(${_Common_Target} SHARED)
             aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/comm/src _Common_Sources)
             target_sources(${_Common_Target} PRIVATE ${_Common_Sources})
@@ -293,10 +293,10 @@ function(OpsTest_Level1_AddOpUTestShared)
                     c_sec exe_graph
                     ${TMP_PRIVATE_LINK_LIBRARIES_EXT}
                     $<BUILD_INTERFACE:intf_utest_strict_compile_options>
-                    tikicpulib::${ASCEND_PRODUCT_TYPE}
-                    $<BUILD_INTERFACE:intf_utest_pub>
-                    ${OpsTestUt_NamePrefix}_Utils
-                    ${OpsTestUt_NamePrefix}_Tiling
+                    tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
+                    $<BUILD_INTERFACE:intf_pub_utest>
+                    ${UTest_NamePrefix}_Utils
+                    ${UTest_NamePrefix}_Tiling
             )
             list(APPEND _PrivateLinkLibraries ${_Common_Target})
         else ()
@@ -312,10 +312,10 @@ function(OpsTest_Level1_AddOpUTestShared)
     list(APPEND _Sources ${TMP_SOURCES_EXT} ${_Src1} ${_Src2})
     list(APPEND _PrivateInclude ${CMAKE_CURRENT_SOURCE_DIR}/utest)
     list(APPEND _PrivateLinkLibraries
-            $<BUILD_INTERFACE:intf_utest_pub>
-            ${OpsTestUt_NamePrefix}_Utils
-            ${OpsTestUt_NamePrefix}_Utest
-            ${OpsTestUt_NamePrefix}_Tiling
+            $<BUILD_INTERFACE:intf_pub_utest>
+            ${UTest_NamePrefix}_Utils
+            ${UTest_NamePrefix}_Utest
+            ${UTest_NamePrefix}_Tiling
     )
     set(_OpsTestUt_OpsUtestLibraries ${_OpsTestUt_OpsUtestLibraries} ${_Target} CACHE INTERNAL "" FORCE)
     add_dependencies(${_Target} ${_OpsTestUt_KernelLibraries})
@@ -406,7 +406,7 @@ function(OpsTestUt_AddLaunch)
     list(REMOVE_DUPLICATES _OpsTestUt_OpApiPrivateIncludesExt)
     list(REMOVE_DUPLICATES _OpsTestUt_OpApiLinkLibrariesExt)
     if (NOT "${_OpsTestUt_OpApiSources}" STREQUAL "")
-        set(_Target ${OpsTestUt_NamePrefix}_OpApi)
+        set(_Target ${UTest_NamePrefix}_OpApi)
         add_library(${_Target} SHARED)
         target_sources(${_Target} PRIVATE ${_OpsTestUt_OpApiSources})
         target_include_directories(${_Target} PRIVATE
@@ -427,7 +427,7 @@ function(OpsTestUt_AddLaunch)
                 -Wl,--whole-archive
                 ${_OpsTestUt_OpApiLinkLibrariesExt}
                 $<BUILD_INTERFACE:intf_utest_strict_compile_options>
-                $<BUILD_INTERFACE:intf_utest_pub>
+                $<BUILD_INTERFACE:intf_pub_utest>
                 -Wl,--no-whole-archive
                 -lopapi
                 nnopbase
@@ -443,8 +443,8 @@ function(OpsTestUt_AddLaunch)
     list(REMOVE_DUPLICATES _OpsTestUt_TilingSources)
     list(REMOVE_DUPLICATES _OpsTestUt_TilingPrivateIncludesExt)
     list(REMOVE_DUPLICATES _OpsTestUt_TilingLinkLibrariesExt)
-    list(APPEND _OpsTestUt_TilingSources ${OPS_TEST_DIR}/stubs/tiling/tiling_templates_registry.cpp)
-    set(_Target ${OpsTestUt_NamePrefix}_Tiling)
+    list(APPEND _OpsTestUt_TilingSources ${OPS_ADV_UTEST_OPS_TEST_DIR}/stubs/tiling/tiling_templates_registry.cpp)
+    set(_Target ${UTest_NamePrefix}_Tiling)
     add_library(${_Target} SHARED)
     target_sources(${_Target} PRIVATE ${_OpsTestUt_TilingSources})
     target_include_directories(${_Target} PRIVATE
@@ -464,7 +464,7 @@ function(OpsTestUt_AddLaunch)
             -Wl,--no-whole-archive
             ${_OpsTestUt_TilingLinkLibrariesExt}
             $<BUILD_INTERFACE:intf_utest_strict_compile_options>
-            $<BUILD_INTERFACE:intf_utest_pub>
+            $<BUILD_INTERFACE:intf_pub_utest>
             $<BUILD_INTERFACE:ops_utils_tiling_headers>
             graph
             graph_base
@@ -486,15 +486,15 @@ function(OpsTestUt_AddLaunch)
             -Wl,--whole-archive
             GTest::gtest
             ${_OpsTestUt_OpsUtestLibraries}
-            ${OpsTestUt_NamePrefix}_Stubs
-            ${OpsTestUt_NamePrefix}_OpApi
+            ${UTest_NamePrefix}_Stubs
+            ${UTest_NamePrefix}_OpApi
             -Wl,--as-needed
             -Wl,--no-whole-archive
             c_sec
             $<BUILD_INTERFACE:intf_utest_strict_compile_options>
-            $<BUILD_INTERFACE:intf_utest_pub>
-            ${OpsTestUt_NamePrefix}_Utils
-            ${OpsTestUt_NamePrefix}_Tiling
+            $<BUILD_INTERFACE:intf_pub_utest>
+            ${UTest_NamePrefix}_Utils
+            ${UTest_NamePrefix}_Tiling
     )
 
     # 执行用例
@@ -522,7 +522,7 @@ function(OpsTestUt_AddLaunch)
 
         if (ENABLE_GCOV)
             find_program(LCOV lcov REQUIRED)
-            set(GENERATE_CPP_COV ${OPS_TEST_DIR}/cmake/script/modules/generate_cpp_cov.sh)
+            set(GENERATE_CPP_COV ${OPS_ADV_UTEST_OPS_TEST_DIR}/cmake/script/modules/generate_cpp_cov.sh)
             get_filename_component(_ops_builtin_bin_path ${CMAKE_CURRENT_BINARY_DIR} DIRECTORY)
             set(_ops_cov_report ${CMAKE_CURRENT_BINARY_DIR}/test/ut/cov_report/ops)
             set(_ops_cov_html ${_ops_cov_report}/cpp_utest)

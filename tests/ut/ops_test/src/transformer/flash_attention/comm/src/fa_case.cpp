@@ -209,7 +209,7 @@ bool FaCase::InitParam()
 
 bool FaCase::InitOpInfo()
 {
-    std::string kernelSoRelPath = "src/transformer/flash_attention/libAsdcOpTestUt_Fa_Kernel_";
+    std::string kernelSoRelPath = "src/transformer/flash_attention/libUTest_Fa_Kernel_";
     kernelSoRelPath += param.dtype == ge::DataType::DT_FLOAT16 ? "fp16.so" : "bf16.so";
 
     bool rst = forwardCtx.SetOpName(forward.name.c_str());

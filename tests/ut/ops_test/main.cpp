@@ -29,7 +29,7 @@ int main(int argc, char **argv)
     if (!platform.InitArgsInfo(argc, argv)) {
         return 1;
     }
-    if (!platform.LoadTilingSo("libAsdcOpTestUt_Tiling.so")) {
+    if (!platform.LoadTilingSo("libUTest_Tiling.so")) {
         return 2;
     }
 

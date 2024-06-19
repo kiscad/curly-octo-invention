@@ -17,12 +17,9 @@ set(ASCEND_COMPUTE_UNIT           "ascend910b"                    CACHE   STRING
 set(ASCEND_OP_NAME                "ALL"                           CACHE   STRING   "operators that need to be compiled")
 set(VENDOR_NAME                   "customize"                     CACHE   STRING   "vendor name")
 
-include(cmake/ops_config.cmake)
-include(cmake/ops_func.cmake)
-if (BUILD_OPEN_PROJECT)
-    include(cmake/ops_intf.cmake)
-    include(cmake/prepare.cmake)
-endif ()
+include(cmake/config.cmake)
+include(cmake/func.cmake)
+include(cmake/intf.cmake)
 
 if (BUILD_OPEN_PROJECT)
     set(_op_host_aclnn_link

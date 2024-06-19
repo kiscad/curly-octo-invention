@@ -65,8 +65,11 @@ set(OP_DEBUG_CONFIG               "false"                         CACHE   STRING
 
 # 路径配置
 #   源码树相关路径
-get_filename_component(OPS_ADV_DIR              "${CMAKE_CURRENT_SOURCE_DIR}"           REALPATH)
-get_filename_component(OPS_ADV_UTILS_KERNEL_INC "${OPS_ADV_DIR}/src/utils/inc/kernel"   REALPATH)
+get_filename_component(OPS_ADV_DIR                  "${CMAKE_CURRENT_SOURCE_DIR}"           REALPATH)
+get_filename_component(OPS_ADV_CMAKE_DIR            "${OPS_ADV_DIR}/cmake"                  REALPATH)
+get_filename_component(OPS_ADV_UTILS_KERNEL_INC     "${OPS_ADV_DIR}/src/utils/inc/kernel"   REALPATH)
+get_filename_component(OPS_ADV_UTEST_OPS_TEST_DIR   "${OPS_ADV_DIR}/tests/ut/ops_test"      REALPATH)
+
 
 #   构建树相关路径
 set(ASCEND_IMPL_OUT_DIR           ${CMAKE_CURRENT_BINARY_DIR}/impl                     CACHE   STRING "ascend impl output directories")
@@ -174,4 +177,50 @@ if (BUILD_OPEN_PROJECT)
     message(STATUS "TILING_KEY=${TILING_KEY}")
     message(STATUS "TESTS_UT_OPS_TEST=${TESTS_UT_OPS_TEST}")
     message(STATUS "TESTS_EXAMPLE_OPS_TEST=${TESTS_EXAMPLE_OPS_TEST}")
+endif ()
+
+########################################################################################################################
+# 预处理
+########################################################################################################################
+if (BUILD_OPEN_PROJECT)
+    if (NOT PREPARE_BUILD AND ENABLE_OPS_KERNEL)
+        if (TILING_KEY)
+            string(REPLACE ";" "::" EP_TILING_KEY "${TILING_KEY}")
+        else()
+            set(EP_TILING_KEY FALSE)
+        endif ()
+
+        string(REPLACE ";" "::" EP_ASCEND_COMPUTE_UNIT "${ASCEND_COMPUTE_UNIT}")
+
+        execute_process(COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cmake/scripts/prepare.sh
+                -s ${CMAKE_CURRENT_SOURCE_DIR}
+                -b ${CMAKE_CURRENT_BINARY_DIR}/prepare_build
+                -p ${ASCEND_CANN_PACKAGE_PATH}
+                --autogen-dir ${ASCEND_AUTOGEN_DIR}
+                --build-open-project ${BUILD_OPEN_PROJECT}
+                --binary-out-dir ${ASCEND_BINARY_OUT_DIR}
+                --impl-out-dir ${ASCEND_IMPL_OUT_DIR}
+                --op-build-tool ${OP_BUILD_TOOL}
+                --ascend-cmake-dir ${ASCEND_CMAKE_DIR}
+                --tiling-key ${EP_TILING_KEY}
+                --check-compatiable ${CHECK_COMPATIABLE}
+                --ascend-compute_unit ${EP_ASCEND_COMPUTE_UNIT}
+                --op_debug_config ${OP_DEBUG_CONFIG}
+                RESULT_VARIABLE result
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                OUTPUT_VARIABLE PREPARE_BUILD_OUTPUT_VARIABLE)
+        if (result)
+            message(FATAL_ERROR "Error: ops prepare build failed.")
+        endif ()
+    endif ()
+endif ()
+
+
+########################################################################################################################
+# 其他配置
+########################################################################################################################
+if (BUILD_OPEN_PROJECT)
+    if (TESTS_UT_OPS_TEST)
+        include(${OPS_ADV_CMAKE_DIR}/config_utest.cmake)
+    endif ()
 endif ()

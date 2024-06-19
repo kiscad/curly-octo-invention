@@ -8,6 +8,11 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
+"""
+生成 TilingData 桩
+
+用于 UTest 场景下, 生成 Struct 表示的 TilingData 相关头文件.
+"""
 
 import argparse
 import datetime

@@ -7,11 +7,26 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+########################################################################################################################
+# 预定义变量
+########################################################################################################################
+
+# 所使用的产品类型
+set(OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE ascend910B1)
+
+########################################################################################################################
+# 环境检查
+########################################################################################################################
+
 find_package(GTest CONFIG)
 if (NOT ${GTest_FOUND})
-    if (EXISTS "${ASCEND_CANN_PACKAGE_PATH}/opensdk/opensdk/gtest")
-        list(APPEND CMAKE_PREFIX_PATH ${ASCEND_CANN_PACKAGE_PATH}/opensdk/opensdk/gtest)
-        find_package(GTest CONFIG)
+    get_filename_component(ASCEND_3RD_LIB_PATH "$ENV{ASCEND_3RD_LIB_PATH}" REALPATH)
+    if (EXISTS "${ASCEND_3RD_LIB_PATH}/cmake/modules")
+        list(APPEND CMAKE_MODULE_PATH ${ASCEND_3RD_LIB_PATH}/cmake/modules)
+    endif ()
+    if (EXISTS "${ASCEND_3RD_LIB_PATH}/gtest/lib/cmake/GTest")
+        list(APPEND CMAKE_PREFIX_PATH ${ASCEND_3RD_LIB_PATH}/gtest/lib/cmake/GTest)
+        find_package(GTest CONFIG REQUIRED)
     endif ()
 endif ()
 if (NOT ${GTest_FOUND})
@@ -21,10 +36,6 @@ message(STATUS "Use googletest from ${GTest_DIR}")
 
 list(APPEND CMAKE_PREFIX_PATH ${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/tikicpulib/lib/cmake)
 find_package(tikicpulib REQUIRED)
-
-########################################################################################################################
-# 环境检查
-########################################################################################################################
 
 # ASAN 场景随编译执行用例场景下, 将相关检查在编译前执行, 避免出现编译完成后又无法执行的情况, 影响使用体验.
 if (ENABLE_ASAN)

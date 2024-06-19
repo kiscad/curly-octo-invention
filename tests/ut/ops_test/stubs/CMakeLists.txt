@@ -7,11 +7,11 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-set(_Target ${OpsTestUt_NamePrefix}_Stubs)
+set(_Target ${UTest_NamePrefix}_Stubs)
 set(_Sources
         platform/platform_infos_def.cpp
         runtime/runtime_stubs.cpp
 )
 add_library(${_Target} SHARED)
 target_sources(${_Target} PRIVATE ${_Sources})
-target_link_libraries(${_Target} PRIVATE $<BUILD_INTERFACE:intf_utest_pub> ${OpsTestUt_NamePrefix}_Utils)
+target_link_libraries(${_Target} PRIVATE $<BUILD_INTERFACE:intf_pub_utest> ${UTest_NamePrefix}_Utils)
