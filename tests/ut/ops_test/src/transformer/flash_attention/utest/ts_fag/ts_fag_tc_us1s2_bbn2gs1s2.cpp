@@ -546,6 +546,23 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                                   AttenMaskShapeType::SPARSE,        /* AttentionMaskShapeType */
                                   ge::DataType::DT_BOOL,             /* AttentionMaskDtype */
                                   PrefixShapeType::NONE)             /* PrefixShapeType */
+                          ),
+    FagCaseUs1s2Bbn2gs1s2("Fag_Us1s2Bbn2gs1s2_Case_025", true,                    /* CaseName, Enable */
+                          "",                                                     /* DebugInfo */
+                          OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                                 ExpectInfo(false,                                 /* ExpectSuccess */
+                                            ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                            ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                          FaParam(1, 1, 1, 256, 128, 128,                      /* B, N2, G, S1, S2, D */
+                                  ge::DataType::DT_FLOAT16, LayoutType::BSH,      /* Dtype, Layout */
+                                  0.08838f, 0.8f, 65504, 0,          /* Scale, KeepProb, PreTokens, NxtTokens */
+                                  1, 8,                              /* InnerPrecise, SparseMode */
+                                  PseShapeType::NONE,                /* PseShapeType */
+                                  DropMaskShapeType::B_N1_S1_S2DIV8, /* DropMaskShapeType */
+                                  PaddingMaskShapeType::S1_S2,       /* PaddingMaskShapeType */
+                                  AttenMaskShapeType::S1_S2,     /* AttentionMaskShapeType */
+                                  ge::DataType::DT_BOOL,             /* AttentionMaskDtype */
+                                  PrefixShapeType::NONE)             /* PrefixShapeType */
                           )
 
 );

@@ -610,6 +610,12 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
         sparseMode = SparseMode(*(attrs->GetAttrPointer<int>(SPARSE_MODE))); // 7
     }
 
+    if ((td_.opInfo.get_layout() != static_cast<uint32_t>(InputLayout::TND)) &&
+        (sparseMode == RIGHT_DOWN_CASUAL_BAND || sparseMode == BAND_LEFT_UP_CASUAL)) {
+        OPS_LOG_E("FAG sparse mode invalid", " layout %d not support sparsemode %d", td_.opInfo.get_layout(), sparseMode);
+        return ge::GRAPH_FAILED;
+    }
+
     td_.opInfo.set_preTokens(*context_->GetAttrs()->GetAttrPointer<int>(PRE_TOKENS));
     td_.opInfo.set_nextTokens(*context_->GetAttrs()->GetAttrPointer<int>(NEXT_TOKENS));
     if (attrs->GetAttrNum() > static_cast<size_t>(PSETYPE)) {

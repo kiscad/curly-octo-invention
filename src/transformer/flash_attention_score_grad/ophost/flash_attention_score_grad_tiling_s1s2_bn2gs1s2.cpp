@@ -391,6 +391,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessSparseModeInfo
     if (attrs->GetAttrNum() > static_cast<size_t>(SPARSE_MODE)) {
         fBaseParams.sparseMode = *(attrs->GetAttrPointer<int>(SPARSE_MODE)); // 7
     }
+
+    if ((fBaseParams.layoutType != INPUT_FROAMT_TND) && 
+        (fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND || fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL)) {
+        OPS_LOG_E("FAG sparse mode invalid", " layout %d not support sparsemode %d", fBaseParams.layoutType, fBaseParams.sparseMode);
+        return ge::GRAPH_FAILED;
+    }
+
     fBaseParams.attenMaskCompressMode = 0;
     auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);
     if (attenMaskShape == nullptr || attenMaskShape->GetStorageShape().GetDimNum() == 0) {
