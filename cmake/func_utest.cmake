@@ -522,7 +522,7 @@ function(OpsTestUt_AddLaunch)
 
         if (ENABLE_GCOV)
             find_program(LCOV lcov REQUIRED)
-            set(GENERATE_CPP_COV ${OPS_ADV_UTEST_OPS_TEST_DIR}/cmake/script/modules/generate_cpp_cov.sh)
+            set(GENERATE_CPP_COV ${OPS_ADV_CMAKE_DIR}/scripts/utest/gen_cpp_cov.sh)
             get_filename_component(_ops_builtin_bin_path ${CMAKE_CURRENT_BINARY_DIR} DIRECTORY)
             set(_ops_cov_report ${CMAKE_CURRENT_BINARY_DIR}/test/ut/cov_report/ops)
             set(_ops_cov_html ${_ops_cov_report}/cpp_utest)
