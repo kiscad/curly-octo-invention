@@ -1379,6 +1379,27 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
 
     auto dropMaskShape = context_->GetOptionalInputShape(DROP_MASK_INPUT_INDEX);
     if (dropMaskShape != nullptr && dropMaskShape->GetStorageShape().GetDimNum() != 0) {
+        int64_t dimNum = dropMaskShape->GetStorageShape().GetDimNum();
+        int64_t dropMaskShapeSize = 1;
+        int64_t shapeSize = 0;
+        for (int64_t i = 0; i < dimNum; ++i) {
+            int64_t dimValue = dropMaskShape->GetStorageShape().GetDim(i);
+            dropMaskShapeSize *= dimValue;
+        }
+        if (tilingData.inputParams.get_layoutType() == LAYOUT_TND) {
+            int64_t accumS1S2 = 0;
+            for (auto i = 0; i < bSize; i++) {
+                accumS1S2 += (actualSeqLenData[i] * actualSeqLenKvData[i]);
+            }
+            shapeSize = (accumS1S2 * n1Size) / BYTE_BIT_NUM;
+        } else {
+            shapeSize = (bSize * n1Size * s1Size * s2Size) / BYTE_BIT_NUM;
+        }
+        if (dropMaskShapeSize < shapeSize) {
+            OPS_LOG_E(context_, "Input dropMask shapeSize is invalid, it should not be less than %ld, but got %ld",
+                      shapeSize, dropMaskShapeSize);
+            return false;
+        }
         dropMaskExistFlag = 1;
     }
 

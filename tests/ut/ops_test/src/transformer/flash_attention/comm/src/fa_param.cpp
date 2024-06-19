@@ -191,6 +191,7 @@ bool FaParam::Init()
     switch (dropMaskShapeType) {
         case DropMaskShapeType::B_N1_S1_S2DIV8:
             layoutDropMaskStr = "B_N1_S1_S2DIV8/8";
+            s2 = (s2 + 8 - 1) / 8 * 8;
             layoutDropMask = {b, n1, s1, s2 / 8};
             break;
         case DropMaskShapeType::B_N1_S1_S2:
