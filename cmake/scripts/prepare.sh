@@ -53,8 +53,8 @@ while [[ $# -gt 0 ]]; do
         TILING_KEY="$2"
         shift 2
         ;;
-    --check-compatiable)
-        CHECK_COMPATIABLE="$2"
+    --check-compatible)
+        CHECK_COMPATIBLE="$2"
         shift 2
         ;;
     --ascend-compute_unit)
@@ -104,7 +104,7 @@ function build() {
         -DASCEND_IMPL_OUT_DIR=${ASCEND_IMPL_OUT_DIR} \
         -DOP_BUILD_TOOL=${OP_BUILD_TOOL} \
         -DASCEND_CMAKE_DIR=${ASCEND_CMAKE_DIR} \
-        -DCHECK_COMPATIABLE=${CHECK_COMPATIABLE} \
+        -DCHECK_COMPATIBLE=${CHECK_COMPATIBLE} \
         -DTILING_KEY="${CONVERT_TILING_KEY}" \
         -DASCEND_COMPUTE_UNIT=${CONVERT_ASCEND_COMPUTE_UNIT} \
         -DOP_DEBUG_CONFIG=${OP_DEBUG_CONFIG}

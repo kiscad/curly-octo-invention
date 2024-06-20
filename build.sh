@@ -15,7 +15,7 @@ BUILD_DIR=${CURRENT_DIR}/build
 OUTPUT_DIR=${CURRENT_DIR}/output
 USER_ID=$(id -u)
 PARENT_JOB="false"
-CHECK_COMPATIABLE="true"
+CHECK_COMPATIBLE="true"
 ASAN="false"
 COV="false"
 VERBOSE="false"
@@ -210,8 +210,8 @@ while [[ $# -gt 0 ]]; do
         PARENT_JOB="true"
         shift
         ;;
-    --disable-check-compatiable)
-        CHECK_COMPATIABLE="false"
+    --disable-check-compatible|--disable-check-compatiable)
+        CHECK_COMPATIBLE="false"
         shift
         ;;
     --op_build_tool)
@@ -313,7 +313,7 @@ if [ "${PARENT_JOB}" == "false" ];then
     JOB_NUM="-j${CPU_NUM}"
 fi
 
-CUSTOM_OPTION="${CUSTOM_OPTION} -DCUSTOM_ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH} -DCHECK_COMPATIABLE=${CHECK_COMPATIABLE}"
+CUSTOM_OPTION="${CUSTOM_OPTION} -DCUSTOM_ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH} -DCHECK_COMPATIBLE=${CHECK_COMPATIBLE}"
 
 set_env
 

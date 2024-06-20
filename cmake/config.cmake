@@ -32,23 +32,27 @@ message(STATUS "ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH}")
 
 # 与基础 CANN 配套关系检查
 if (BUILD_OPEN_PROJECT)
-    option(CHECK_COMPATIABLE      "check compatibility"         ON)
-    if (CHECK_COMPATIABLE)
-        execute_process(COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cmake/scripts/check_version_compatiable.sh
-                ${ASCEND_CANN_PACKAGE_PATH}
-                toolkit
-                ${CMAKE_CURRENT_SOURCE_DIR}/version.info
+    option(CHECK_COMPATIBLE      "check compatibility"         ON)
+    if (CHECK_COMPATIBLE)
+        set(_param
+                "--cann_path=${ASCEND_CANN_PACKAGE_PATH}"
+                "--cann_package_name=toolkit"
+                "--code_version_info_file=${CMAKE_CURRENT_SOURCE_DIR}/version.info"
+        )
+        execute_process(
+                COMMAND ${HI_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/scripts/check_version_compatible.py ${_param}
                 RESULT_VARIABLE result
                 OUTPUT_STRIP_TRAILING_WHITESPACE
                 OUTPUT_VARIABLE CANN_VERSION
         )
         if (result)
-            message(FATAL_ERROR "${CANN_VERSION}")
+            message(FATAL_ERROR "Check version compatibility failed.")
         else()
             string(TOLOWER ${CANN_VERSION} CANN_VERSION)
         endif ()
     endif ()
 endif ()
+
 
 ########################################################################################################################
 # 公共配置
@@ -203,7 +207,7 @@ if (BUILD_OPEN_PROJECT)
                 --op-build-tool ${OP_BUILD_TOOL}
                 --ascend-cmake-dir ${ASCEND_CMAKE_DIR}
                 --tiling-key ${EP_TILING_KEY}
-                --check-compatiable ${CHECK_COMPATIABLE}
+                --check-compatible ${CHECK_COMPATIBLE}
                 --ascend-compute_unit ${EP_ASCEND_COMPUTE_UNIT}
                 --op_debug_config ${OP_DEBUG_CONFIG}
                 RESULT_VARIABLE result
