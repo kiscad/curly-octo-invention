@@ -13,6 +13,7 @@ add_library(intf_pub INTERFACE)
 target_include_directories(intf_pub
         INTERFACE
             ${ASCEND_CANN_PACKAGE_PATH}/include
+            ${ASCEND_CANN_PACKAGE_PATH}/include/external
 )
 target_link_directories(intf_pub
         INTERFACE

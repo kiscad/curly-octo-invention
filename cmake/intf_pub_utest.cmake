@@ -33,6 +33,11 @@ target_compile_options(intf_pub_utest
             $<$<BOOL:${ENABLE_GCOV}>:--coverage -fprofile-arcs -ftest-coverage>
             $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize-recover=address,all -fno-omit-frame-pointer>
 )
+target_include_directories(intf_pub_utest
+        INTERFACE
+            ${ASCEND_CANN_PACKAGE_PATH}/include
+            ${ASCEND_CANN_PACKAGE_PATH}/include/external
+)
 target_link_directories(intf_pub_utest
         INTERFACE
             ${ASCEND_CANN_PACKAGE_PATH}/lib64
