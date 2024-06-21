@@ -1843,3 +1843,50 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_051)
     ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 4);
     ASSERT_EQ(GetImplMode(cs.forwardCtx.GetTilingData()), 0);
 }
+void PreTilingRunCbf(FaCase::DoTilingParam &tilingParam) {
+    if (tilingParam.ctx == nullptr) {
+        return;
+    }
+    const auto compute_node_info = tilingParam.ctx->GetComputeNodeInfo();
+    if (compute_node_info == nullptr) {
+        return;
+    }
+    /* PlatformInfo 位于 Inputs 和 Outputs 之后 */
+    const size_t index = compute_node_info->GetInputsNum() + compute_node_info->GetOutputsNum() + 1U;
+    auto kernelContext = (gert::KernelContext* )tilingParam.ctx;
+    kernelContext->GetContext()->values[index] = nullptr;
+}
+TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_052)
+{
+    /**
+    * 用例 Shape 和 Attrs 信息
+    */
+    FasCase cs;
+    cs.param.b = 40;
+    cs.param.n2 = 12;
+    cs.param.g = 1;
+    cs.param.s1 = 256;
+    cs.param.s2 = 256;
+    cs.param.d = 144;
+    cs.param.dtype = ge::DT_FLOAT16;
+    cs.param.pseShapeType = PseShapeType::B_N1_S1_S2;
+    cs.param.dropMaskShapeType = DropMaskShapeType::B_N1_S1_S2;
+    cs.param.paddingMaskShapeType = PaddingMaskShapeType::NONE;
+    cs.param.attenMaskShapeType = AttenMaskShapeType::SPARSE;
+    cs.param.attenMaskDtype = ge::DT_BOOL;
+    cs.param.prefixShapeType = PrefixShapeType::NONE;
+    cs.param.scale = 0.5;
+    cs.param.keepProb = 0.9;
+    cs.param.preTokens = 100;
+    cs.param.nxtTokens = 200;
+    cs.param.layoutType = LayoutType::BSND;
+    cs.param.innerPrecise = 1;
+    cs.param.sparseMode = 4;
+
+    cs.preTilingRunCbf = PreTilingRunCbf;
+    /**
+     * 运行用例
+     */
+    ASSERT_TRUE(cs.Init());
+    ASSERT_EQ(cs.Run(), false);
+}

@@ -451,16 +451,24 @@ int64_t FlashAttentionScoreTilingBase::GetNRatio()
 
 ge::graphStatus FlashAttentionScoreTilingBase::GetPlatformInfo()
 {
-    aicoreParams_.blockDim = 0;
-    auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreCompileInfo *>(context_->GetCompileInfo());
-    OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "compileInfoPtr is null."),
-               return ge::GRAPH_FAILED);
-
-    aivNum = compileInfoPtr->aivNum;
-    aicNum = compileInfoPtr->aicNum;
-    aicoreParams_.ubSize = compileInfoPtr->ubSize;
-    aicoreParams_.l1Size = compileInfoPtr->l1Size;
-    aicoreParams_.l0cSize = compileInfoPtr->l0cSize;
+    auto platformInfoPtr = context_->GetPlatformInfo();
+    if (platformInfoPtr == nullptr) {
+        auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreCompileInfo *>(context_->GetCompileInfo());
+        OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "compileInfoPtr is null."),
+                   return ge::GRAPH_FAILED);
+        aivNum = compileInfoPtr->aivNum;
+        aicNum = compileInfoPtr->aicNum;
+        aicoreParams_.ubSize = compileInfoPtr->ubSize;
+        aicoreParams_.l1Size = compileInfoPtr->l1Size;
+        aicoreParams_.l0cSize = compileInfoPtr->l0cSize;
+    } else {
+        auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+        aivNum = ascendcPlatform.GetCoreNumAiv();
+        aicNum = ascendcPlatform.GetCoreNumAic();
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, aicoreParams_.ubSize);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, aicoreParams_.l1Size);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, aicoreParams_.l0cSize);
+    }
     OPS_LOG_I(context_, "get platform from compileInfo. aivNum(%u) aicNum(%u) ubSize(%lu) l1Size(%lu) l0cSize(%lu).",
               aivNum, aicNum, aicoreParams_.ubSize, aicoreParams_.l1Size, aicoreParams_.l0cSize);
 

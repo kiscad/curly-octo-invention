@@ -289,7 +289,9 @@ bool FaCase::DoOpTiling(DoTilingParam &tilingParam)
     if (tilingParam.ctx == nullptr) {
         return false;
     }
-
+    if (preTilingRunCbf != nullptr) {
+        preTilingRunCbf(tilingParam);
+    }
     /* 外部无法构造 Tensor 的数据, 此处进行处理 */
     if (tilingParam.prefixTensor != nullptr) {
         tilingParam.prefixTensor->SetData(gert::TensorData{param.prefixTensorData.data()});
