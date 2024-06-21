@@ -8,8 +8,6 @@
 # ======================================================================================================================
 
 # 此处不能直接 link GTest::gtest, 在多算子场景下 GTest 存在 double free
-get_target_property(_GTEST_INC GTest::gtest INTERFACE_INCLUDE_DIRECTORIES)
-
 set(_Target ${UTest_NamePrefix}_Utest)
 add_library(${_Target} INTERFACE)
-target_include_directories(${_Target} INTERFACE inc ${_GTEST_INC})
+target_include_directories(${_Target} INTERFACE inc ${GTEST_GTEST_INC})

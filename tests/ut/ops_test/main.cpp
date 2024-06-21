@@ -22,7 +22,7 @@ int main(int argc, char **argv)
 {
     /**
      * 加载 Tiling.so
-     * 注意必须加载 liboptiling.so, 因为 liboptiling.so 加载时框架才会执行算子处理函数注册.
+     * 注意必须加载 Tiling.so, 因为 Tiling.so 加载时才会触发框架(register) 执行算子 Tiling 处理函数注册.
      */
     Platform platform;
     Platform::SetGlobalPlatform(&platform);

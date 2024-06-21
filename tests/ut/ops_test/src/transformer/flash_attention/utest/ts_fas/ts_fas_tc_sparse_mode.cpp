@@ -1843,24 +1843,12 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_051)
     ASSERT_EQ(GetSparseType(cs.forwardCtx.GetTilingData()), 4);
     ASSERT_EQ(GetImplMode(cs.forwardCtx.GetTilingData()), 0);
 }
-void PreTilingRunCbf(FaCase::DoTilingParam &tilingParam) {
-    if (tilingParam.ctx == nullptr) {
-        return;
-    }
-    const auto compute_node_info = tilingParam.ctx->GetComputeNodeInfo();
-    if (compute_node_info == nullptr) {
-        return;
-    }
-    /* PlatformInfo 位于 Inputs 和 Outputs 之后 */
-    const size_t index = compute_node_info->GetInputsNum() + compute_node_info->GetOutputsNum() + 1U;
-    auto kernelContext = (gert::KernelContext* )tilingParam.ctx;
-    kernelContext->GetContext()->values[index] = nullptr;
-}
+
 TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_052)
 {
     /**
-    * 用例 Shape 和 Attrs 信息
-    */
+     * 用例 Shape 和 Attrs 信息
+     */
     FasCase cs;
     cs.param.b = 40;
     cs.param.n2 = 12;
@@ -1883,10 +1871,15 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_052)
     cs.param.innerPrecise = 1;
     cs.param.sparseMode = 4;
 
-    cs.preTilingRunCbf = PreTilingRunCbf;
+    /**
+     * 用例 预制条件修改, 期望结果设置
+     */
+    cs.preTilingRunCbf = FaCase::PreTilingRunCbf_SetPlatformInfoNull;
+    cs.forward.exp.success = false;
+
     /**
      * 运行用例
      */
     ASSERT_TRUE(cs.Init());
-    ASSERT_EQ(cs.Run(), false);
+    ASSERT_EQ(cs.Run(), cs.forward.exp.success);
 }

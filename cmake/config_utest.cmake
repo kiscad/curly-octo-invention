@@ -33,6 +33,7 @@ if (NOT ${GTest_FOUND})
     message(FATAL_ERROR "Can't find any googletest.")
 endif ()
 message(STATUS "Use googletest from ${GTest_DIR}")
+get_target_property(GTEST_GTEST_INC GTest::gtest INTERFACE_INCLUDE_DIRECTORIES)
 
 list(APPEND CMAKE_PREFIX_PATH ${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/tikicpulib/lib/cmake)
 find_package(tikicpulib REQUIRED)

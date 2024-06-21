@@ -44,12 +44,14 @@ public:
         gert::Tensor *qStartIdxTensor = nullptr;
         gert::Tensor *kvStartIdxTensor = nullptr;
     };
-/**
-* 执行 Tiling 前, 修改 TilingContext 回调函数.
-*
-* \attention: 一般用于异常用例.
-*/
+
+    /**
+     * 执行 Tiling 前, 修改 TilingContext 回调函数.
+     *
+     * \attention: 一般用于异常用例.
+     */
     typedef void (*PreTilingRunCbf)(DoTilingParam &tilingParam);
+
 public:
     OpInfo forward;
     OpInfo reverse;
@@ -60,6 +62,7 @@ public:
     gert::OpImplKernelRegistry::TilingKernelFunc fasTilingFunc = nullptr;
     gert::OpImplKernelRegistry::TilingKernelFunc fagTilingFunc = nullptr;
     PreTilingRunCbf preTilingRunCbf = nullptr;
+
 public:
     FaCase();
     FaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse, FaParam param,
@@ -67,6 +70,8 @@ public:
 
     bool Run() override;
     bool DoOpTiling(DoTilingParam &tilingParam);
+
+    static void PreTilingRunCbf_SetPlatformInfoNull(FaCase::DoTilingParam &tilingParam);
 
 protected:
     bool InitParam() override;

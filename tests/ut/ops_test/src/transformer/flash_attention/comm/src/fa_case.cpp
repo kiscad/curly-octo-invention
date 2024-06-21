@@ -316,3 +316,17 @@ bool FaCase::DoOpTiling(DoTilingParam &tilingParam)
     tilingParam.ret = optiling::TilingRegistry::GetInstance().DoTilingImpl(tilingParam.ctx, {priority});
     return true;
 }
+
+void FaCase::PreTilingRunCbf_SetPlatformInfoNull(FaCase::DoTilingParam &tilingParam) {
+    if (tilingParam.ctx == nullptr) {
+        return;
+    }
+    const auto compute_node_info = tilingParam.ctx->GetComputeNodeInfo();
+    if (compute_node_info == nullptr) {
+        return;
+    }
+    /* PlatformInfo 位于 Inputs 和 Outputs 之后 */
+    const size_t index = compute_node_info->GetInputsNum() + compute_node_info->GetOutputsNum() + 1U;
+    auto kernelContext = (gert::KernelContext* )tilingParam.ctx;
+    kernelContext->GetContext()->values[index] = nullptr;
+}

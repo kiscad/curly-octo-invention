@@ -123,7 +123,7 @@ public:
 
     bool IsCapable() override
     {
-        if (basicParams.dataType == ge::DT_FLOAT){
+        if (basicParams.dataType == ge::DT_FLOAT) {
             OPS_LOG_D(context_, "Ubngs1s2Bb is not support fp32");
             return false;
         }

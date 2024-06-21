@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 /**
- * @brief aclnnFlashAttentionUnpaddingScoreGrad的第一段接口，根据具体的计算流程，计算workspace大小。
+ * @brief aclnnFlashAttentionScore的第一段接口，根据具体的计算流程，计算workspace大小。
  * @domain aclnn_ops_infer
  */
 aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(

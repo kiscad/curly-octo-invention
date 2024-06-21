@@ -522,19 +522,17 @@ function(OpsTestUt_AddLaunch)
 
         if (ENABLE_GCOV)
             find_program(LCOV lcov REQUIRED)
-            set(GENERATE_CPP_COV ${OPS_ADV_CMAKE_DIR}/scripts/utest/gen_cpp_cov.sh)
-            get_filename_component(_ops_builtin_bin_path ${CMAKE_CURRENT_BINARY_DIR} DIRECTORY)
-            set(_ops_cov_report ${CMAKE_CURRENT_BINARY_DIR}/test/ut/cov_report/ops)
-            set(_ops_cov_html ${_ops_cov_report}/cpp_utest)
-            set(_ops_cov_data ${_ops_cov_report}/cpp_utest/ops.info)
-            message(STATUS "GENERATE_CPP_COV is ${GENERATE_CPP_COV}")
-            message(STATUS "_ops_builtin_bin_path is ${_ops_builtin_bin_path}")
-            message(STATUS "_ops_cov_data is ${_ops_cov_data}")
-            message(STATUS "_ops_cov_html is ${_ops_cov_html}")
-            set(GCOV_CMD bash ${GENERATE_CPP_COV} ${_ops_builtin_bin_path} ${_ops_cov_data} ${_ops_cov_html})
+            get_filename_component(GEN_COV_PY ${OPS_ADV_CMAKE_DIR}/scripts/utest/gen_coverage.py REALPATH)
+            get_filename_component(ASCEND_CANN_PACKAGE_PATH_PARENT "${ASCEND_CANN_PACKAGE_PATH}/../" REALPATH)
+            set(FILTER_DIRS
+                    "-f=${GTEST_GTEST_INC}"
+                    "-f=${OPS_ADV_UTEST_OPS_TEST_DIR}"
+                    "-f=${ASCEND_CANN_PACKAGE_PATH_PARENT}"
+            )
+            message(STATUS "FILTER_DIRS=${FILTER_DIRS}")
             add_custom_command(
                     TARGET ops_test_utest POST_BUILD
-                    COMMAND ${GCOV_CMD}
+                    COMMAND ${HI_PYTHON} ${GEN_COV_PY} "-s=${OPS_ADV_DIR}" "-c=${CMAKE_CURRENT_BINARY_DIR}" ${FILTER_DIRS}
                     COMMENT "Generate gcov"
             )
         endif ()
