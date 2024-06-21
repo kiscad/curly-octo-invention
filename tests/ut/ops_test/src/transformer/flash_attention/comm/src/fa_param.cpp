@@ -203,7 +203,7 @@ bool FaParam::Init()
             layoutDropMask = {};
             break;
     }
-    dropMask = Tensor("drop_mask", layoutDropMask, layoutDropMaskStr.c_str(), dtype, ge::FORMAT_ND,
+    dropMask = Tensor("drop_mask", layoutDropMask, layoutDropMaskStr.c_str(), ge::DT_UINT8, ge::FORMAT_ND,
                       Tensor::TensorType::OPTIONAL_INPUT);
 
     std::string layoutPaddingMaskStr;

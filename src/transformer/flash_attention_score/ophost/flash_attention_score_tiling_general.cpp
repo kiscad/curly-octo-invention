@@ -1386,7 +1386,13 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
     }
 
     auto dropMaskShape = context_->GetOptionalInputShape(DROP_MASK_INPUT_INDEX);
-    if (dropMaskShape != nullptr && dropMaskShape->GetStorageShape().GetDimNum() != 0) {
+    auto dropMaskInput = context_->GetOptionalInputDesc(DROP_MASK_INPUT_INDEX);
+    if (dropMaskInput != nullptr && dropMaskShape != nullptr && dropMaskShape->GetStorageShape().GetDimNum() != 0) {
+        auto dropMaskDtype = dropMaskInput->GetDataType();
+        OPS_ERR_IF(dropMaskDtype != ge::DT_UINT8,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dropMask dtype[%s], only support uint8.",
+                                               ge::TypeUtils::DataTypeToSerialString(dropMaskDtype).c_str()),
+                   return false);
         int64_t dimNum = dropMaskShape->GetStorageShape().GetDimNum();
         int64_t dropMaskShapeSize = 1;
         int64_t shapeSize = 0;
@@ -1399,10 +1405,11 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
             for (auto i = 0; i < bSize; i++) {
                 accumS1S2 += (actualSeqLenData[i] * actualSeqLenKvData[i]);
             }
-            shapeSize = (accumS1S2 * n1Size) / BYTE_BIT_NUM;
+            shapeSize = accumS1S2 * n1Size;
         } else {
-            shapeSize = (bSize * n1Size * s1Size * s2Size) / BYTE_BIT_NUM;
+            shapeSize = bSize * n1Size * s1Size * s2Size;
         }
+        shapeSize = AlignUp(shapeSize, BYTE_BIT_NUM) / BYTE_BIT_NUM;
         if (dropMaskShapeSize < shapeSize) {
             OPS_LOG_E(context_, "Input dropMask shapeSize is invalid, it should not be less than %ld, but got %ld",
                       shapeSize, dropMaskShapeSize);
@@ -2606,7 +2613,7 @@ protected:
         if (bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
             return false;
         }
-        if (bmm2.SetFixSplit(tmpS1BasicBlock, tmpDBasicBlock) != 0) {
+        if (bmm2.SetFixSplit(tmpS1BasicBlock, std::min(128L, tmpDBasicBlock)) != 0) {
             return false;
         }
         return true;
