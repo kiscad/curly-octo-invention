@@ -31,6 +31,7 @@ struct TempParamsS1s2Bn2 {
     uint32_t calcMode;
     int64_t b;
     int64_t n2;
+    int64_t g;
     int64_t s1;
     int64_t s2;
     int64_t d;

@@ -111,7 +111,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2::GetTilingKey() const
     if (isBsh) {
         layout = LayoutEnum::BSND;
     } else if (isSbh) {
-        if (tmpData_.b * tmpData_.n2 * tmpData_.d > MAX_STRIDE_LIMIT) {
+        if (tmpData_.b * tmpData_.n2 * tmpData_.g * tmpData_.d > MAX_STRIDE_LIMIT) {
             // SBH: B*H > 65535
             mmConfig = MatmulConfig::NORMAL_CONFIG;
         }
@@ -1369,6 +1369,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
     }
     tmpData_.b = td_.opInfo.get_B();
     tmpData_.n2 = td_.opInfo.get_N2();
+    tmpData_.g = td_.opInfo.get_G();
     tmpData_.d = td_.opInfo.get_D();
     tmpData_.s1 = td_.opInfo.get_S1();
     tmpData_.s2 = td_.opInfo.get_S2();
