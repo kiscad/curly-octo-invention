@@ -711,12 +711,6 @@ aclnnStatus aclnnFlashAttentionScoreGradGetWorkspaceSize(
                           attentionInOptional, prefixOptional, scaleValueOptional, keepProbOptional, preTokensOptional,
                           nextTokensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional),
                    DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
-    // 异常防护
-    if (headNum <= 0) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid HeadNum, pls check input attr");
-        return ACLNN_ERR_PARAM_INVALID;
-    }
-
     // 固定写法，创建OpExecutor
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
@@ -726,11 +720,17 @@ aclnnStatus aclnnFlashAttentionScoreGradGetWorkspaceSize(
     // 空Tensor处理
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
-            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "All out tensor is empty");
+            OP_LOGD("All out tensor is empty");
             *workspaceSize = 0;
             uniqueExecutor.ReleaseTo(executor);
             return ACLNN_SUCCESS;
         }
+    }
+
+    // 异常防护
+    if (headNum <= 0) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid HeadNum, pls check input attr");
+        return ACLNN_ERR_PARAM_INVALID;
     }
 
     // calculate fag
@@ -772,12 +772,6 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(
                           scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum,
                           inputLayout, innerPreciseOptional, sparseModeOptional),
                    DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
-    // 异常防护
-    if (headNum <= 0) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid HeadNum, pls check input attr");
-        return ACLNN_ERR_PARAM_INVALID;
-    }
-
     // layout检查
     if (strcmp(inputLayout, "TND") != 0) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "layout %s is not TND, invalid shape, pls check", inputLayout);
@@ -794,11 +788,17 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(
     CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
-            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "All out tensor is empty");
+            OP_LOGD("All out tensor is empty");
             *workspaceSize = 0;
             uniqueExecutor.ReleaseTo(executor);
             return ACLNN_SUCCESS;
         }
+    }
+
+    // 异常防护
+    if (headNum <= 0) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid HeadNum, pls check input attr");
+        return ACLNN_ERR_PARAM_INVALID;
     }
 
     // calculate fag
@@ -908,11 +908,6 @@ aclnnStatus aclnnFlashAttentionScoreGradV2GetWorkspaceSize(
                           scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum,
                           inputLayout, innerPreciseOptional, sparseModeOptional, pseTypeOptional),
                    DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
-    // 异常防护
-    if (headNum <= 0) {
-        return ACLNN_ERR_PARAM_INVALID;
-    }
-
     // 固定写法，创建OpExecutor
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
@@ -923,10 +918,17 @@ aclnnStatus aclnnFlashAttentionScoreGradV2GetWorkspaceSize(
     CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
+            OP_LOGD("All out tensor is empty");
             *workspaceSize = 0;
             uniqueExecutor.ReleaseTo(executor);
             return ACLNN_SUCCESS;
         }
+    }
+
+    // 异常防护
+    if (headNum <= 0) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid HeadNum, pls check input attr");
+        return ACLNN_ERR_PARAM_INVALID;
     }
 
     // calculate fag
@@ -969,11 +971,6 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize(
                keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout, innerPreciseOptional,
                sparseModeOptional, pseTypeOptional),
         DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
-    // 异常防护
-    if (headNum <= 0) {
-        return ACLNN_ERR_PARAM_INVALID;
-    }
-
     // layout检查
     if (strcmp(inputLayout, "TND") != 0) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "layout %s is not TND, invalid shape, pls check", inputLayout);
@@ -990,10 +987,17 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize(
     CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
+            OP_LOGD("All out tensor is empty");
             *workspaceSize = 0;
             uniqueExecutor.ReleaseTo(executor);
             return ACLNN_SUCCESS;
         }
+    }
+
+    // 异常防护
+    if (headNum <= 0) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid HeadNum, pls check input attr");
+        return ACLNN_ERR_PARAM_INVALID;
     }
 
     // calculate fag
