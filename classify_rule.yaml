@@ -11,6 +11,7 @@ cmake:
   module: True
   src:
     - cmake
+    - build.sh
     - CMakeLists.txt
   tests:
     ut:
@@ -63,7 +64,6 @@ tests:
         ut:
           ops_test:
             src:
-              - tests/ut/ops_test/cmake
               - tests/ut/ops_test/stubs
               - tests/ut/ops_test/utest
               - tests/ut/ops_test/utils

@@ -8,6 +8,5 @@
 # ======================================================================================================================
 
 if (TESTS_UT_OPS_TEST)
-    message(STATUS "TESTS_UT_OPS_TEST=${TESTS_UT_OPS_TEST}")
     add_subdirectory(ops_test)
 endif ()

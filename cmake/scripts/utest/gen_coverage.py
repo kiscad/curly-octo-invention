@@ -28,7 +28,7 @@ class GenCoverage:
         info_file: Optional[Path] = None
         info_file_filtered: Optional[Path] = None
         html_report_dir: Optional[Path] = None
-        filter_str: str = '/usr/include/*'
+        filter_str: str = ''
 
         def init_filter_str(self, fs: Optional[List[List[Path]]]):
             if not fs:

@@ -524,15 +524,28 @@ function(OpsTestUt_AddLaunch)
             find_program(LCOV lcov REQUIRED)
             get_filename_component(GEN_COV_PY ${OPS_ADV_CMAKE_DIR}/scripts/utest/gen_coverage.py REALPATH)
             get_filename_component(ASCEND_CANN_PACKAGE_PATH_PARENT "${ASCEND_CANN_PACKAGE_PATH}/../" REALPATH)
+            get_filename_component(GEM_COV_DATA_DIR "${CMAKE_CURRENT_BINARY_DIR}" REALPATH)
+            # 获取 gcc 默认头文件搜索路径
+            execute_process(
+                    COMMAND ${CMAKE_C_COMPILER} --print-sysroot-headers-suffix
+                    RESULT_VARIABLE _RST
+                    OUTPUT_VARIABLE _SUFFIX
+                    ERROR_QUIET
+            )
+            if (_RST)
+                get_filename_component(SYS_ROOT "/usr/include" REALPATH)
+            else ()
+                get_filename_component(SYS_ROOT "${_SUFFIX}/usr/include" REALPATH)
+            endif ()
             set(FILTER_DIRS
+                    "-f=${SYS_ROOT}"
                     "-f=${GTEST_GTEST_INC}"
                     "-f=${OPS_ADV_UTEST_OPS_TEST_DIR}"
                     "-f=${ASCEND_CANN_PACKAGE_PATH_PARENT}"
             )
-            message(STATUS "FILTER_DIRS=${FILTER_DIRS}")
             add_custom_command(
                     TARGET ops_test_utest POST_BUILD
-                    COMMAND ${HI_PYTHON} ${GEN_COV_PY} "-s=${OPS_ADV_DIR}" "-c=${CMAKE_CURRENT_BINARY_DIR}" ${FILTER_DIRS}
+                    COMMAND ${HI_PYTHON} ${GEN_COV_PY} "-s=${OPS_ADV_DIR}" "-c=${GEM_COV_DATA_DIR}" ${FILTER_DIRS}
                     COMMENT "Generate gcov"
             )
         endif ()
