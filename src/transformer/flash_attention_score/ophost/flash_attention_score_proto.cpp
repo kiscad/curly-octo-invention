@@ -30,12 +30,18 @@ ge::graphStatus InferShapeFlashAttentionScore(gert::InferShapeContext *context)
 {
     OPS_LOG_I(context, "Enter FlashAttentionScore runtime infershape impl.");
 
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     const gert::Shape *queryShape = context->GetInputShape(0);
     OPS_LOG_E_IF_NULL(context, queryShape, return ge::GRAPH_FAILED)
     auto attrs = context->GetAttrs();
-    const auto *queryTensor = context->GetInputTensor(0);
+    const auto *queryDesc = context->GetInputDesc(0);
+    OPS_LOG_E_IF_NULL(context, queryDesc, return ge::GRAPH_FAILED)
+    OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED)
 
     const char *inputLayout = attrs->GetAttrPointer<char>(5);
+    OPS_LOG_E_IF_NULL(context, inputLayout, return ge::GRAPH_FAILED)
     std::string inputLayoutStr = std::string(inputLayout);
     for (auto &c : inputLayoutStr) {
         c = toupper(c);
@@ -67,8 +73,9 @@ ge::graphStatus InferShapeFlashAttentionScore(gert::InferShapeContext *context)
     }
 
     auto headNum = attrs->GetInt(4);
+    OPS_LOG_E_IF_NULL(context, headNum, return ge::GRAPH_FAILED)
     OPS_LOG_I(context, "B=%ld, N=%ld, T=%ld, S=%ld, inputLayout=%s, dtype=%s", shapeB, *headNum, shapeT, shapeS,
-              inputLayoutStr.c_str(), ge::TypeUtils::DataTypeToSerialString(queryTensor->GetDataType()).c_str());
+              inputLayoutStr.c_str(), ge::TypeUtils::DataTypeToSerialString(queryDesc->GetDataType()).c_str());
 
     // softmaxMax, fp32: (B, N, S, 8)
     gert::Shape *softmaxMaxShape = context->GetOutputShape(0);
@@ -111,6 +118,9 @@ ge::graphStatus InferShapeFlashAttentionScore(gert::InferShapeContext *context)
 
 ge::graphStatus InferDataTypeFlashAttentionScore(gert::InferDataTypeContext *context)
 {
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     auto dtype = context->GetInputDataType(0);
     // softmax_max, outidx:0
     context->SetOutputDataType(0, DT_FLOAT);

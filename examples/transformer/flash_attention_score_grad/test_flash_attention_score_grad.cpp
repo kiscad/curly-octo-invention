@@ -14,12 +14,10 @@
  */
 
 #include <iostream>
-#include <stdio.h>
-#include <cstdlib>
+#include <cstdio>
 #include <string>
 #include <vector>
 #include <fstream>
-#include <unistd.h>
 #include <sys/stat.h>
 #include "acl/acl.h"
 #include "aclnnop/aclnn_flash_attention_score_grad.h"
@@ -148,7 +146,7 @@ int CreateAclTensor(std::string &filePath, const std::vector<int64_t> &shape, in
 
     // 计算连续tensor的strides
     std::vector<int64_t> strides(shape.size(), 1);
-    for (int64_t i = shape.size() - 2; i >= 0; i--) {
+    for (int64_t i = static_cast<int64_t>(shape.size()) - 2; i >= 0; i--) {
         strides[i] = shape[i + 1] * strides[i + 1];
     }
 
@@ -158,7 +156,7 @@ int CreateAclTensor(std::string &filePath, const std::vector<int64_t> &shape, in
     return 0;
 }
 
-void freeResource(aclTensor *q, aclTensor *k, aclTensor *v, aclTensor *attentionIn, aclTensor *softmaxMax,
+void FreeResource(aclTensor *q, aclTensor *k, aclTensor *v, aclTensor *attentionIn, aclTensor *softmaxMax,
     aclTensor *softmaxSum, aclTensor *dx, aclTensor *dq, aclTensor *dk, aclTensor *dv, void *qDeviceAddr,
     void *kDeviceAddr, void *vDeviceAddr, void *dxDeviceAddr, void *softmaxMaxDeviceAddr, void *softmaxSumDeviceAddr,
     uint64_t workspaceSize, void *workspaceAddr, void *attentionInDeviceAddr, void *dqDeviceAddr, void *dkDeviceAddr,
@@ -271,8 +269,8 @@ int main(int argc, char **argv)
     std::vector<int64_t> dvShape = {skv, batch, h};
     double scaleValue = 0.088388;
     double keepProb = 1;
-    int64_t preTockens = 65536;
-    int64_t nextTockens = 65536;
+    int64_t preTokens = 2147483647;
+    int64_t nextTokens = 2147483647;
     int64_t innerPrecise = 0;
     int64_t sparseMod = 0;
     char layOut[] = "SBH";
@@ -295,7 +293,7 @@ int main(int argc, char **argv)
     aclTensor *pse = nullptr;
     aclTensor *dropMask = nullptr;
     aclTensor *padding = nullptr;
-    aclTensor *attenmask = nullptr;
+    aclTensor *attenMask = nullptr;
     aclIntArray *prefix = nullptr;
     aclTensor *softmaxMax = nullptr;
     aclTensor *softmaxSum = nullptr;
@@ -314,14 +312,14 @@ int main(int argc, char **argv)
 
     if (argv == nullptr || argv[0] == nullptr) {
         LOG_PRINT("Environment error, Argv=%p, Argv[0]=%p", argv, argv == nullptr ? nullptr : argv[0]);
-        return false;
+        return 0;
     }
     std::string exeFile(argv[0]);
     std::string currentPath = std::string(exeFile.substr(0, exeFile.rfind('/')) + "/");
     std::string qFilePath = currentPath + "query.bin";
     ret = CreateAclTensor(qFilePath, qShape, 2, &qDeviceAddr, aclDataType::ACL_FLOAT16, &q);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -329,7 +327,7 @@ int main(int argc, char **argv)
     std::string kFilePath = currentPath + "key.bin";
     ret = CreateAclTensor(kFilePath, kShape, 2, &kDeviceAddr, aclDataType::ACL_FLOAT16, &k);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -337,7 +335,7 @@ int main(int argc, char **argv)
     std::string vFilePath = currentPath + "value.bin";
     ret = CreateAclTensor(vFilePath, vShape, 2, &vDeviceAddr, aclDataType::ACL_FLOAT16, &v);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -345,7 +343,7 @@ int main(int argc, char **argv)
     std::string dxFilePath = currentPath + "dx.bin";
     ret = CreateAclTensor(dxFilePath, dxShape, 2, &dxDeviceAddr, aclDataType::ACL_FLOAT16, &dx);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -354,7 +352,7 @@ int main(int argc, char **argv)
     ret = CreateAclTensor(attentionInPath, attentionInShape, 2, &attentionInDeviceAddr, aclDataType::ACL_FLOAT16,
                           &attentionIn);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -363,7 +361,7 @@ int main(int argc, char **argv)
     ret =
         CreateAclTensor(softmaxMaxPath, softmaxMaxShape, 4, &softmaxMaxDeviceAddr, aclDataType::ACL_FLOAT, &softmaxMax);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -372,28 +370,28 @@ int main(int argc, char **argv)
     ret =
         CreateAclTensor(softmaxSumPath, softmaxSumShape, 4, &softmaxSumDeviceAddr, aclDataType::ACL_FLOAT, &softmaxSum);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
 
     ret = CreateAclTensor(dqHostData, dqShape, &dqDeviceAddr, aclDataType::ACL_FLOAT16, &dq);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
 
     ret = CreateAclTensor(dkHostData, dkShape, &dkDeviceAddr, aclDataType::ACL_FLOAT16, &dk);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
 
     ret = CreateAclTensor(dvHostData, dvShape, &dvDeviceAddr, aclDataType::ACL_FLOAT16, &dv);
     CHECK_RET(ret == ACL_SUCCESS,
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -402,12 +400,12 @@ int main(int argc, char **argv)
     aclOpExecutor *executor;
 
     // 调用aclnnFlashAttentionScoreGrad第一段接口
-    ret = aclnnFlashAttentionScoreGradGetWorkspaceSize(q, k, v, dx, pse, dropMask, padding, attenmask, softmaxMax,
+    ret = aclnnFlashAttentionScoreGradGetWorkspaceSize(q, k, v, dx, pse, dropMask, padding, attenMask, softmaxMax,
                                                        softmaxSum, softmaxIn, attentionIn, prefix, scaleValue, keepProb,
-                                                       preTockens, nextTockens, headNum, layOut, innerPrecise,
+                                                       preTokens, nextTokens, headNum, layOut, innerPrecise,
                                                        sparseMod, dq, dk, dv, dpse, &workspaceSize, &executor);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreGradGetWorkspaceSize failed. ERROR: %d\n", ret);
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -415,7 +413,7 @@ int main(int argc, char **argv)
     if (workspaceSize > 0) {
         ret = aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret);
-                  freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+                  FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                       vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize,
                       workspaceAddr, attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId,
                       &context, &stream);
@@ -425,7 +423,7 @@ int main(int argc, char **argv)
     // 调用aclnnFlashAttentionScoreGrad第二段接口
     ret = aclnnFlashAttentionScoreGrad(workspaceAddr, workspaceSize, executor, stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreGrad failed. ERROR: %d\n", ret);
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -433,7 +431,7 @@ int main(int argc, char **argv)
     // 4. （固定写法）同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret);
-              freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
+              FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr,
                   vDeviceAddr, dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   attentionInDeviceAddr, dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
               return ret);
@@ -449,7 +447,7 @@ int main(int argc, char **argv)
     SaveOutResult<short>(dvFileName, dvShape, &dvDeviceAddr);
 
     // 6. 释放aclTensor和aclScalar，需要根据具体API的接口定义修改; 释放device资源
-    freeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr, vDeviceAddr,
+    FreeResource(q, k, v, attentionIn, softmaxMax, softmaxSum, dx, dq, dk, dv, qDeviceAddr, kDeviceAddr, vDeviceAddr,
         dxDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr, attentionInDeviceAddr,
         dqDeviceAddr, dkDeviceAddr, dvDeviceAddr, deviceId, &context, &stream);
 
