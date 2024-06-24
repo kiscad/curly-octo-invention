@@ -283,7 +283,6 @@ function(OpsTest_Level1_AddOpUTestShared)
             target_sources(${_Common_Target} PRIVATE ${_Common_Sources})
             target_include_directories(${_Common_Target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/comm/inc)
             target_include_directories(${_Common_Target} PRIVATE
-                    ${ASCEND_CANN_PACKAGE_PATH}/include
                     ${_OpsTest_GenDirInc}
                     ${TMP_PRIVATE_INCLUDES_EXT}
             )
@@ -410,7 +409,6 @@ function(OpsTestUt_AddLaunch)
         add_library(${_Target} SHARED)
         target_sources(${_Target} PRIVATE ${_OpsTestUt_OpApiSources})
         target_include_directories(${_Target} PRIVATE
-                ${ASCEND_CANN_PACKAGE_PATH}/include
                 ${ASCEND_CANN_PACKAGE_PATH}/include/aclnn
                 ${ASCEND_CANN_PACKAGE_PATH}/include/aclnn_kernels
                 ${_OpsTestUt_OpApiPrivateIncludesExt}
@@ -448,7 +446,6 @@ function(OpsTestUt_AddLaunch)
     add_library(${_Target} SHARED)
     target_sources(${_Target} PRIVATE ${_OpsTestUt_TilingSources})
     target_include_directories(${_Target} PRIVATE
-            ${ASCEND_CANN_PACKAGE_PATH}/include
             ${_OpsTestUt_TilingPrivateIncludesExt}
     )
     target_compile_definitions(${_Target} PRIVATE

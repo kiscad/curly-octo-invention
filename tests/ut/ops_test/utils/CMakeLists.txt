@@ -10,9 +10,6 @@
 file(GLOB_RECURSE _Sources src "*.cc" "*.cpp")
 set(_PublicInclude
         inc
-        ${ASCEND_CANN_PACKAGE_PATH}/include
-        ${ASCEND_CANN_PACKAGE_PATH}/include/experiment
-        ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef
 )
 set(_PrivateInclude src)
 set(_PublicLinkLibraries register graph_base ascendalog ascendcl nnopbase ascend_hal)
