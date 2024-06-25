@@ -95,6 +95,7 @@ set(_FA_KernelTilingDataDefH
 set(_FA_KernelPrivateCompileDefinitionsExt
         KernelSoSuffix fp16 ORIG_DTYPE_QUERY=DT_FLOAT16 DTYPE_DQ=half
         KernelSoSuffix bf16 ORIG_DTYPE_QUERY=DT_BF16    DTYPE_DQ=bfloat16_t
+        KernelSoSuffix fp32 ORIG_DTYPE_QUERY=DT_FLOAT   DTYPE_DQ=float
 )
 set(_FA_TargetPrivateIncludeExt
         ${_FAS_TargetPrivateIncludeExt}

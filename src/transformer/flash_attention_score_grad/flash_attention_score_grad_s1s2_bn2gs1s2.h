@@ -359,7 +359,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     sfmgdOuter = TilingData->s1s2BNGS1S2SplitCoreParams.sfmgdOuter;
     sfmgdInner = TilingData->s1s2BNGS1S2SplitCoreParams.sfmgdFactor;
     sfmgdTail = TilingData->s1s2BNGS1S2SplitCoreParams.sfmgdTail;
-    sfmgdTailAlign = (sfmgdTail + 15) / 16 * 16;
+    sfmgdTailAlign = (sfmgdTail + input_block_num - 1) / input_block_num * input_block_num;
 
     // no sparse blockouter ceil to even
     blockOuter = (TilingData->s1s2BNGS1S2SplitCoreParams.blockOuter + 1) / 2 * 2;

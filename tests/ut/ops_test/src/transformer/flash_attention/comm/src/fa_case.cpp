@@ -210,7 +210,13 @@ bool FaCase::InitParam()
 bool FaCase::InitOpInfo()
 {
     std::string kernelSoRelPath = "src/transformer/flash_attention/libUTest_Fa_Kernel_";
-    kernelSoRelPath += param.dtype == ge::DataType::DT_FLOAT16 ? "fp16.so" : "bf16.so";
+    if (param.dtype == ge::DataType::DT_FLOAT16) {
+        kernelSoRelPath += "fp16.so";
+    } else if(param.dtype == ge::DataType::DT_FLOAT) {
+        kernelSoRelPath += "fp32.so";
+    } else {
+        kernelSoRelPath += "bf16.so";
+    }
 
     bool rst = forwardCtx.SetOpName(forward.name.c_str());
     rst = rst && forwardCtx.SetDeterministic(forward.ctr.deterministic);
