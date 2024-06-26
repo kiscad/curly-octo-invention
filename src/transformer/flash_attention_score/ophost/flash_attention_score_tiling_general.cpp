@@ -2381,7 +2381,7 @@ protected:
         if (s2Size > s2SizeLimitMin) {
             return true;
         }
-        if (static_cast<uint64_t>(n2Size * gSize * (alignedS1 + alignedS2) * dSize
+        if (static_cast<uint64_t>(n2Size * gSize * ((alignedS1 + alignedS2) * dSize + alignedS2)
             * inputDtypeBytes) >= aicoreParams_.l1Size ||
             static_cast<uint64_t>(n2Size * gSize * (alignedS1 + dSize) * alignedS2
             * inputDtypeBytes) >= aicoreParams_.l1Size) {
