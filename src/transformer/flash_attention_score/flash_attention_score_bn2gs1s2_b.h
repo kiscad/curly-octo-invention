@@ -277,16 +277,16 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
 
     int64_t mm1ResultSize = this->tilingData->coreParams.bBaseSize * this->tilingData->inputParams.n2Size *
                             this->tilingData->inputParams.gSize * this->tilingData->inputParams.s1Size *
-                            this->tilingData->coreParams.s2BaseSize;
+                            this->tilingData->coreParams.s2BaseSize * sizeof(T) * (sizeof(INPUT_T) / 2);
     int64_t mm2ResultSize = this->tilingData->coreParams.bBaseSize * this->tilingData->inputParams.n2Size *
                             this->tilingData->inputParams.gSize * this->tilingData->inputParams.s1Size *
-                            this->tilingData->coreParams.dBaseSize;
+                            this->tilingData->coreParams.dBaseSize * sizeof(T);
 
     int64_t pseInnerAlibiSize = this->tilingData->coreParams.pseAlibiBaseS1 *
                                 this->tilingData->coreParams.pseAlibiBaseS2 * sizeof(half);
     // 512对齐
-    int64_t mm1Offset = CeilDiv(mm1ResultSize, 128) * 128 * sizeof(T);
-    int64_t mm2Offset = CeilDiv(mm2ResultSize, 128) * 128 * sizeof(T);
+    int64_t mm1Offset = CeilDiv(mm1ResultSize, 512) * 512 / (sizeof(INPUT_T) / 2); // 与tiling算法保持一致
+    int64_t mm2Offset = CeilDiv(mm2ResultSize, 512) * 512;
 
     int64_t mm1TotalOffset = mm1Offset * 2;
     int64_t mm2TotalOffset = mm2Offset * 2;
