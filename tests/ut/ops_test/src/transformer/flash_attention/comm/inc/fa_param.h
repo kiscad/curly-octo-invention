@@ -97,7 +97,7 @@ public:
     int64_t nxtTokens = 0;
     int64_t innerPrecise = 0;
     int64_t sparseMode = 0;
-    int64_t pseType = 0;
+    int64_t pseType = 1;
     PseShapeType pseShapeType = PseShapeType::NONE;
     DropMaskShapeType dropMaskShapeType = DropMaskShapeType::NONE;
     PaddingMaskShapeType paddingMaskShapeType = PaddingMaskShapeType::NONE;

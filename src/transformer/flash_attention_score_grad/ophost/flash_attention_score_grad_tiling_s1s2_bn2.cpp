@@ -366,6 +366,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
     Get pse input info
     */
     auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
+    auto pse = context_->GetOptionalInputDesc(PSE_SHIFT);
     if (pseShape != nullptr && pseShape->GetStorageShape().GetDimNum() != 0) {
         // pse support [B N S1 S2](0) + [B N 1 S2](1) + [1 N S1 S2](2)
         // pse support alibi: [B N H S2](3) + [1 N H S2](4)
@@ -373,15 +374,38 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
         auto storageShape = pseShape->GetStorageShape();
         auto pseShapeDims = storageShape.GetDimNum();
         bool isUnpad = td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND);
+        if (tmpData_.pseType == PSE_OUTER_MUL_ADD_TYPE || tmpData_.pseType == PSE_OUTER_ADD_MUL_TYPE) {
+            OPS_ERR_IF(pse->GetDataType() != context_->GetInputDesc(QUERY)->GetDataType(),
+                       OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid pse dtype[%s], should be same with query's dtype",
+                                                   ge::TypeUtils::DataTypeToSerialString(pse->GetDataType()).c_str()),
+                   return ge::GRAPH_FAILED);
+        } else {
+            OPS_ERR_IF(pse->GetDataType() != ge::DT_FLOAT,
+                       OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid pse dtype[%s], should be ge::DT_FLOAT",
+                                                   ge::TypeUtils::DataTypeToSerialString(pse->GetDataType()).c_str()),
+                       return ge::GRAPH_FAILED);
+        }
         if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
             tmpData_.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
-            if (pseShapeDims != 2 && pseShapeDims != 1) {
-                OPS_LOG_E(context_, "pse inner mode, unsupported pse shape");
-                return false;
-            }
-            td_.opInfo.set_pseShapeType(PSE_B_N2_G_SLOPE);
             if (pseShapeDims == 1) {
+                auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
+                OPS_ERR_IF(dim0 != tmpData_.n2 * tmpData_.g,
+                           OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid pse shape %ld, should be same with n1 %ld",
+                           dim0, tmpData_.n2 * tmpData_.g),
+                           return ge::GRAPH_FAILED);
                 td_.opInfo.set_pseShapeType(PSE_1_N2_G_SLOPE);
+            } else if (pseShapeDims == 2) {
+                auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
+                auto dim1 = pseShape->GetStorageShape().GetDim(DIM_1);
+                OPS_ERR_IF(dim0 != tmpData_.b || dim1 != tmpData_.n2 * tmpData_.g,
+                           OPS_REPORT_VECTOR_INNER_ERR(context_,
+                           "FAG invalid pse shape {%ld, %ld} should be same with b n1 {%ld, %ld}",
+                           dim0, dim1, tmpData_.b, tmpData_.n2 * tmpData_.g),
+                           return ge::GRAPH_FAILED);
+                td_.opInfo.set_pseShapeType(PSE_B_N2_G_SLOPE);
+            } else {
+                OPS_LOG_E(context_, "pse inner mode, unsupported pse shape");
+                return ge::GRAPH_FAILED;
             }
         } else if (pseShapeDims == 1 && isUnpad) {
             auto dim0 = storageShape.GetDim(DIM_0);
@@ -392,6 +416,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
                 td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BN1S);
             } else if (isUnpadBNSS) {
                 td_.opInfo.set_pseShapeType(PSE_SHAPE_TYPE_BNSS);
+            } else {
+                OPS_LOG_E(context_, "pse outer mode, tnd, unsupported pse shape");
+                return ge::GRAPH_FAILED;
             }
         } else {
             return ProcessNormalPse();
@@ -585,6 +612,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
     /*
     Get all shape info and attr
     */
+    OPS_ERR_IF(context_->GetAttrs() == nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_, "GetAttrs is nullptr."),
+            return ge::GRAPH_FAILED);
+
     auto status = GetLayoutInfo();
     if (status != ge::GRAPH_SUCCESS) {
         return status;
@@ -600,19 +631,33 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
     // setTilingData
     td_.opInfo.set_scaleValue(*context_->GetAttrs()->GetAttrPointer<float>(SCALE_VALUE));
     td_.opInfo.set_keepProb(*context_->GetAttrs()->GetAttrPointer<float>(KEEP_PROB));
+    OPS_ERR_IF((td_.opInfo.get_keepProb() <= 0 || td_.opInfo.get_keepProb() > 1),
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "keepProb is illegal."),
+                return ge::GRAPH_FAILED);
+
     if (td_.opInfo.get_keepProb() < 1) {
-        tmpData_.drop_out_cfg = DropOutConfig::EXIST_DROP_OUT;
+        tmpData_.drop_out_cfg = DropOutConfig::EXIST_DROP_OUT; 
+        status = ProcessDropInfo();
+        if (status != ge::GRAPH_SUCCESS) {
+            PrintShapeInfo();
+            return status;
+        }
     }
 
     // 新增SPARSE_MODE属性，上库兼容处理
     auto attrs = context_->GetAttrs();
     if (attrs->GetAttrNum() > static_cast<size_t>(SPARSE_MODE)) {
         sparseMode = SparseMode(*(attrs->GetAttrPointer<int>(SPARSE_MODE))); // 7
+        uint32_t sparse = *(attrs->GetAttrPointer<int>(SPARSE_MODE));
+        if (sparse < 0 || sparse > BAND_LEFT_UP_CASUAL) {
+            OPS_LOG_E(context_, "FAG sparseMode %u is invalid", sparse);
+            return ge::GRAPH_FAILED;
+        }
     }
 
     if ((td_.opInfo.get_layout() != static_cast<uint32_t>(InputLayout::TND)) &&
         (sparseMode == RIGHT_DOWN_CASUAL_BAND || sparseMode == BAND_LEFT_UP_CASUAL)) {
-        OPS_LOG_E("FAG sparse mode invalid", " layout %d not support sparsemode %d", td_.opInfo.get_layout(), sparseMode);
+        OPS_LOG_E(context_, " layout %d not support sparsemode %d", td_.opInfo.get_layout(), sparseMode);
         return ge::GRAPH_FAILED;
     }
 
@@ -621,7 +666,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
     if (attrs->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
         tmpData_.pseType = *(context_->GetAttrs()->GetAttrPointer<int64_t>(PSETYPE)); //8
         if (tmpData_.pseType < 0 || tmpData_.pseType >= PSE_INVALID_TYPE) {
-            return false;
+            return ge::GRAPH_FAILED;
         }
     }
     td_.opInfo.set_pseType(tmpData_.pseType);
@@ -791,9 +836,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::CheckAttenMaskShape()
     if (attenMaskCompressMode == NO_COMPRESS_MODE) {
         bool invalid = td_.opInfo.get_existAttenMask() != 0 &&
                        tmpData_.layout != static_cast<uint32_t>(InputLayout::TND) &&
-                       (attenMaskS1Size * attenMaskS2Size < tmpData_.s1 * tmpData_.s2);
+                       (attenMaskS1Size != tmpData_.s1 || attenMaskS2Size != tmpData_.s2);
         if (invalid) {
-            OPS_LOG_E("CheckAttenMaskShape", "atten mask shape [%ld,%ld] is invalid.",
+            OPS_LOG_E(context_, "atten mask shape [%ld,%ld] is invalid.",
                       attenMaskS1Size, attenMaskS2Size);
             return ge::GRAPH_FAILED;
         }
@@ -802,7 +847,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::CheckAttenMaskShape()
 
     if (attenMaskCompressMode == PREFIX_COMPRESS_MODE) {
         if (attenMaskS1Size != PREFIX_COMPRESS_S1_SIZE || attenMaskS2Size != ATTEN_MASK_COMPRESS_LIMIT) {
-            OPS_LOG_E("Atten Mask Compress",
+            OPS_LOG_E(context_,
                       "atten mask shape for prefix compress mode is invalid, try setting it to [3072, 2048].");
             return ge::GRAPH_FAILED;
         }
@@ -810,7 +855,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::CheckAttenMaskShape()
     }
 
     if (attenMaskS1Size != attenMaskS2Size) {
-        OPS_LOG_E("Atten Mask Compress", "atten mask shape is not square.");
+        OPS_LOG_E(context_, "atten mask shape is not square.");
         return ge::GRAPH_FAILED;
     }
     if (attenMaskS2Size != ATTEN_MASK_COMPRESS_LIMIT) {
@@ -968,12 +1013,17 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoOpTiling()
     SetQKVStartIdx();
 
     if (CheckAttenMaskShape() != ge::GRAPH_SUCCESS) {
-        OPS_LOG_I(context_, "FAG S1s2Bn2 with shape b[%u] n2[%u] g[%u] s1[%u] s2[%u] d[%u] preToken[%d] nextToken[%d]!",
-                  td_.opInfo.get_B(), td_.opInfo.get_N2(), td_.opInfo.get_G(), td_.opInfo.get_S1(), td_.opInfo.get_S2(),
-                  td_.opInfo.get_D(), td_.opInfo.get_preTokens(), td_.opInfo.get_nextTokens());
+        PrintShapeInfo();
         return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
+}
+
+void FlashAttentionScoreGradTilingS1s2Bn2::PrintShapeInfo()
+{
+    OPS_LOG_I(context_, "FAG S1s2Bn2 with shape b[%u] n2[%u] g[%u] s1[%u] s2[%u] d[%u] preToken[%d] nextToken[%d]!",
+              td_.opInfo.get_B(), td_.opInfo.get_N2(), td_.opInfo.get_G(), td_.opInfo.get_S1(), td_.opInfo.get_S2(),
+              td_.opInfo.get_D(), td_.opInfo.get_preTokens(), td_.opInfo.get_nextTokens());
 }
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoLibApiTiling()
@@ -1030,7 +1080,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     uint32_t postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
     uint32_t qPostBaseNum = postUbBaseSize / typeSize;
     OPS_ERR_IF(qPostBaseNum == 0,
-               OPS_REPORT_VECTOR_INNER_ERR("FlashAttentionScoreGradTilingS1s2Bn2", "qPostBaseNum is 0."),
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "qPostBaseNum is 0."),
                return ge::GRAPH_FAILED);
     int64_t qPostBlockTotal = allNumQuery;
     int64_t qSizeAlign = (qPostBlockTotal + BASE_LEN_256 - 1) / GM_ALIGN * GM_ALIGN * typeSize;
@@ -1041,7 +1091,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
 
     int64_t kvPostBaseNum = postUbBaseSize / typeSize;
     OPS_ERR_IF(kvPostBaseNum == 0,
-               OPS_REPORT_VECTOR_INNER_ERR("FlashAttentionScoreGradTilingS1s2Bn2", "kvPostBaseNum is 0."),
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "kvPostBaseNum is 0."),
                return ge::GRAPH_FAILED);
     int64_t kvPostBlockTotal = allNumKv;
     int64_t kvSizeAlign = (kvPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * typeSize;
@@ -1082,14 +1132,14 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DoPreTiling()
     uint32_t inputBufferLen = 4 * 1024;
     int64_t singleUBProcessNum = castBufferLen / NUMBER_2;
 
-    int64_t dropMaskSize = static_cast<int64_t>(td_.opInfo.get_B()) * td_.opInfo.get_N2() * td_.opInfo.get_G() *
+    tmpData_.dropMaskSize = static_cast<int64_t>(td_.opInfo.get_B()) * td_.opInfo.get_N2() * td_.opInfo.get_G() *
                            td_.opInfo.get_S1() * td_.opInfo.get_S2();
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
-        dropMaskSize = tmpData_.sumS1S2Product * td_.opInfo.get_N2() * td_.opInfo.get_G();
+        tmpData_.dropMaskSize = tmpData_.sumS1S2Product * td_.opInfo.get_N2() * td_.opInfo.get_G();
     }
     uint32_t usedCoreNum = td_.opInfo.get_castUsedCoreNum();
 
-    int64_t maskSize = AlignTo(dropMaskSize, static_cast<int64_t>(BOOL_BLOCK_NUMS));
+    int64_t maskSize = AlignTo(tmpData_.dropMaskSize, static_cast<int64_t>(BOOL_BLOCK_NUMS));
     int64_t singleCoreNum =
         AlignTo(CeilCommon(maskSize, static_cast<int64_t>(usedCoreNum)), static_cast<int64_t>(BOOL_BLOCK_NUMS));
     uint32_t maskUsedCoreNum = static_cast<uint32_t>(CeilCommon(maskSize, singleCoreNum));
@@ -1164,7 +1214,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
     // Tiling传递的内存大小、起始地址，统一为字节数，单位为B
     auto blockdim = CalcTschBlockDim(aicoreParams_.blockDim, aicoreParams_.aicNum, aicoreParams_.blockDim);
     OPS_ERR_IF(blockdim == 0,
-               OPS_REPORT_VECTOR_INNER_ERR("FlashAttentionScoreGradTilingS1s2Bn2",
+               OPS_REPORT_VECTOR_INNER_ERR(context_, 
                                            "blockdim is 0, aicNum is %ld, aivNum is %ld.", aicoreParams_.aicNum,
                                            aicoreParams_.blockDim),
                return ge::GRAPH_FAILED);
@@ -1204,7 +1254,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
     workspaces[0] += (mm1WorkspaceLen + mm2WorkspaceLen) * td_.opInfo.get_usedCoreNum();
     workspaces[0] += (mm4InputWorkspaceLen + mm3InputWorkspaceLen) * td_.opInfo.get_usedCoreNum();
     workspaces[0] += dqWorkspaceLen + dkWorkspaceLen + dvWorkspaceLen;
-        if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
+    if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
         tmpData_.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
         tmpData_.pseAlibiBaseS2 = 1024;
         int64_t s2Tail = td_.opInfo.get_S2() % 1024;
@@ -1279,12 +1329,20 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetLayoutInfo()
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Shape &queryShape,
                                                                   const gert::Shape &keyShape, int64_t dimN1)
 {
+    OPS_ERR_IF(dimN1 == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "headNum is 0."),
+               return ge::GRAPH_FAILED);
+
+    uint32_t dimSize = queryShape.GetDimNum();
+    const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
+    OPS_ERR_IF(static_cast<size_t>(dimSize) != strlen(inputLayout),
+                   OPS_REPORT_VECTOR_INNER_ERR(context_, "layout dims is not inputLayout's length."),
+                   return ge::GRAPH_FAILED);
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::BNSD)) {
-        if (queryShape.GetDimNum() != DIMS_FOUR || keyShape.GetDimNum() != DIMS_FOUR) {
-            return ge::GRAPH_PARAM_INVALID;
-        }
         td_.opInfo.set_B(queryShape.GetDim(DIM_0));
         td_.opInfo.set_G(queryShape.GetDim(DIM_1) / keyShape.GetDim(DIM_1));
+        OPS_ERR_IF(td_.opInfo.get_G() == 0,
+                   OPS_REPORT_VECTOR_INNER_ERR(context_, "g is 0"),
+                   return ge::GRAPH_FAILED);
         td_.opInfo.set_N2(keyShape.GetDim(DIM_1));
         td_.opInfo.set_S1(queryShape.GetDim(DIM_2));
         td_.opInfo.set_S2(keyShape.GetDim(DIM_2));
@@ -1295,6 +1353,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
         }
         td_.opInfo.set_B(queryShape.GetDim(DIM_0));
         td_.opInfo.set_G(queryShape.GetDim(DIM_2) / keyShape.GetDim(DIM_2));
+        OPS_ERR_IF(td_.opInfo.get_G() == 0,
+                   OPS_REPORT_VECTOR_INNER_ERR(context_, "g is 0"),
+                   return ge::GRAPH_FAILED);
         td_.opInfo.set_N2(keyShape.GetDim(DIM_2));
         td_.opInfo.set_S1(queryShape.GetDim(DIM_1));
         td_.opInfo.set_S2(keyShape.GetDim(DIM_1));
@@ -1307,6 +1368,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
         int64_t dimN2 = keyShape.GetDim(DIM_2) / dimD;
         td_.opInfo.set_B(queryShape.GetDim(DIM_0));
         td_.opInfo.set_G(dimN1 / dimN2);
+        OPS_ERR_IF(td_.opInfo.get_G() == 0,
+                   OPS_REPORT_VECTOR_INNER_ERR(context_, "g is 0"),
+                   return ge::GRAPH_FAILED);
         td_.opInfo.set_N2(dimN2);
         td_.opInfo.set_S1(queryShape.GetDim(DIM_1));
         td_.opInfo.set_S2(keyShape.GetDim(DIM_1));
@@ -1316,6 +1380,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
         int64_t dimN2 = keyShape.GetDim(DIM_2) / dimD;
         td_.opInfo.set_B(queryShape.GetDim(DIM_1));
         td_.opInfo.set_G(dimN1 / dimN2);
+        OPS_ERR_IF(td_.opInfo.get_G() == 0,
+                   OPS_REPORT_VECTOR_INNER_ERR(context_, "g is 0"),
+                   return ge::GRAPH_FAILED);
         td_.opInfo.set_N2(dimN2);
         td_.opInfo.set_S1(queryShape.GetDim(DIM_0));
         td_.opInfo.set_S2(keyShape.GetDim(DIM_0));
@@ -1324,14 +1391,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
         auto actualSeqQlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
         auto actualSeqKvlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_KV_LEN);
         if (actualSeqQlenTensor == nullptr || actualSeqKvlenTensor == nullptr) {
-            OPS_LOG_D("actualSeqQlenTensor or actualSeqKvlenTensor is nullptr");
+            OPS_LOG_D(context_, "actualSeqQlenTensor or actualSeqKvlenTensor is nullptr");
             return ge::GRAPH_PARAM_INVALID;
         }
 
         const size_t seqQShapeSize = actualSeqQlenTensor->GetShapeSize();
         const size_t kvSeqShapeSize = actualSeqKvlenTensor->GetShapeSize();
         if (seqQShapeSize != kvSeqShapeSize) {
-            OPS_LOG_D("actualSeqQlenTensor shapeSize is not equal actualSeqKvlenTensor");
+            OPS_LOG_D(context_, "actualSeqQlenTensor shapeSize is not equal actualSeqKvlenTensor");
             return ge::GRAPH_PARAM_INVALID;
         }
 
@@ -1360,11 +1427,15 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
 
         // query [t1, n1, d]   kv [t2, n2, d]   dy [t1, n1, d]
         td_.opInfo.set_G(queryShape.GetDim(DIM_1) / keyShape.GetDim(DIM_1));
+        OPS_ERR_IF(td_.opInfo.get_G() == 0,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "g is 0"),
+                return ge::GRAPH_FAILED);
         td_.opInfo.set_N2(keyShape.GetDim(DIM_1));
         td_.opInfo.set_S1(*std::max_element(tmpData_.actualSeqQlen.begin(), tmpData_.actualSeqQlen.end()));
         td_.opInfo.set_S2(*std::max_element(tmpData_.actualSeqKvlen.begin(), tmpData_.actualSeqKvlen.end()));
         td_.opInfo.set_D(queryShape.GetDim(DIM_2));
     } else {
+        OPS_LOG_E(context_, "inputLayout is invalid");
         return ge::GRAPH_PARAM_INVALID;
     }
     tmpData_.b = td_.opInfo.get_B();
@@ -1373,6 +1444,12 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
     tmpData_.d = td_.opInfo.get_D();
     tmpData_.s1 = td_.opInfo.get_S1();
     tmpData_.s2 = td_.opInfo.get_S2();
+
+    auto ret = CheckDtypeValid(context_);
+    OPS_ERR_IF(ret != ge::GRAPH_SUCCESS,
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "dtype is invalid."),
+               return ge::GRAPH_FAILED);
+
     return td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND) ?
                CheckTndShapeValid(context_, tmpData_.t1, dimN1, tmpData_.d) :
                CheckShapeValid(context_, tmpData_.b, dimN1, tmpData_.s1, tmpData_.d);
@@ -1387,8 +1464,53 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetBaseShapeInfo()
         return ge::GRAPH_PARAM_INVALID;
     }
 
+    const gert::StorageShape *qShape = context_->GetInputShape(QUERY);
+    const gert::StorageShape *kShape = context_->GetInputShape(KEY);
+    const gert::StorageShape *vShape = context_->GetInputShape(VALUE);
+    const gert::StorageShape *dyShape = context_->GetInputShape(DY);
+
+    auto ret = IsSameShape(qShape, dyShape);
+    OPS_ERR_IF(!ret,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG different shapequeryShape and dyShape"),
+                return ge::GRAPH_FAILED);
+    ret = IsSameShape(kShape, vShape);
+    OPS_ERR_IF(!ret,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG different shape keyShape and valueShape"),
+                return ge::GRAPH_FAILED);
+
     return ge::GRAPH_SUCCESS;
 }
+
+ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::ProcessDropInfo() {
+    auto dropMask = context_->GetOptionalInputDesc(DROP_MASK);
+    OPS_ERR_IF(dropMask == nullptr,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG keepProb [%f], dropMask can not be nullptr",
+                td_.opInfo.get_keepProb()),
+                return ge::GRAPH_FAILED);
+    auto dropMaskType = dropMask->GetDataType();
+    OPS_ERR_IF(dropMaskType != ge::DT_UINT8,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid dropMask dtype[%s], only support uint8.",
+                                            ge::TypeUtils::DataTypeToSerialString(dropMaskType).c_str()),
+                return ge::GRAPH_FAILED);
+
+    auto dropMaskShape = context_->GetOptionalInputShape(DROP_MASK);
+    int64_t dropMaskDim = dropMaskShape->GetStorageShape().GetDimNum();
+    int64_t dropMaskShapeSize = 1;
+    for (int64_t i = 0; i < dropMaskDim; ++i) {
+        int64_t dimValue = dropMaskShape->GetStorageShape().GetDim(i);
+        dropMaskShapeSize *= dimValue;
+    }
+
+    dropMaskShapeSize *= BITNUM;
+    if (dropMaskShapeSize < tmpData_.dropMaskSize) {
+        OPS_LOG_E(context_, "FAG Input dropMask shapeSize is invalid, it should not be less than %ld, but got %ld",
+                    tmpData_.dropMaskSize, dropMaskShapeSize);
+        return ge::GRAPH_FAILED;
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm1TilingData(uint32_t sOut, uint32_t sFla,
                                                                         uint32_t l1SizeRemain)
 {

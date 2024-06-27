@@ -32,16 +32,18 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
     uint64_t l0cSize;
 
     int64_t b;
+    int64_t n1;
+    int64_t n2;
     int64_t s1;
+    int64_t s2;
+    int64_t g;
+    int64_t d;
     uint32_t s1Align;
     int64_t s1Outer;
     uint32_t s1Inner;
     uint32_t s1CvInner;
     uint32_t s1Tail;
     uint32_t s1CvTail;
-    int64_t n1;
-    int64_t n2;
-    int64_t s2;
     uint32_t s2Align;
     int64_t s2Outer;
     uint32_t s1CvRatio = 1;
@@ -51,8 +53,6 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
     uint32_t s2Inner;
     uint32_t s2Tail;
     uint32_t s2CvTail;
-    int64_t g;
-    int64_t d;
     uint32_t sfmgdOuter;
     uint32_t sfmgdInner;
     uint32_t sfmgdTail;
@@ -146,6 +146,7 @@ protected:
     virtual void SetQKVStartIdx();
     ge::graphStatus CheckAttenMaskShape();
     ge::graphStatus ProcessPseInfo(const char *inputLayout);
+    ge::graphStatus ProcessDropInfo(const char *inputLayout);
     ge::graphStatus ProcessPseNormal(const char *inputLayout);
     ge::graphStatus ProcessSparseModeInfo();
     ge::graphStatus ProcessTokensInfo();
@@ -163,6 +164,7 @@ protected:
     bool SetSparseParams();
     void GetCommS1S2OuterInfo(const int64_t prefixN, std::vector<std::pair<int64_t, int64_t>> &s1ValidIdx);
     void PrintShapeInfo();
+    ge::graphStatus GetBaseShapeInfo();
 
 private:
     FuzzyBaseInfoParams fBaseParams;

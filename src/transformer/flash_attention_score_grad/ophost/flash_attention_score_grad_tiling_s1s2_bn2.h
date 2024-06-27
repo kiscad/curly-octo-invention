@@ -49,6 +49,7 @@ struct TempParamsS1s2Bn2 {
     int64_t t1 = 0;
     int64_t t2 = 0;
     int64_t sumS1S2Product = 0;
+    int64_t dropMaskSize = 0;
     std::vector<int64_t> s1s2Weight;
     PseConfig pse_cfg = PseConfig::NO_PSE;
     AttenMaskConfig atten_mask_cfg = AttenMaskConfig::NO_ATTEN_MASK;
@@ -89,8 +90,10 @@ private:
     ge::graphStatus SetBmm31TilingData(uint32_t sOut, uint32_t l1SizeRemain);
     ge::graphStatus SetBmm4TilingData(uint32_t sOut, uint32_t sFla, uint32_t l1SizeRemain);
     ge::graphStatus SetBaseInfo(const gert::Shape &queryShape, const gert::Shape &keyShape, int64_t dimN1);
+    ge::graphStatus ProcessDropInfo();
     ge::graphStatus SetMaskShapeType(const gert::Shape &storageShape, const uint32_t maskShapeDims);
     virtual void SetQKVStartIdx();
+    void PrintShapeInfo();
     void DecideBranch();
     void NMDStrategy();
     void DecideBaseMND();

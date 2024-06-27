@@ -36,7 +36,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     0.08838f, 0.9f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     0, 0, 3,                                        /* InnerPrecise, Sparsemode, pseType */
                     PseShapeType::SLOPE_N1,                         /* PseShapeType */
-                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                  /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
                     AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
@@ -48,7 +48,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2              /* TilingTemplatePriority */
             ),
-    FagCase("Fag_PseInnerGenerate_Case_002", true,                  /* CaseName, Enable */
+    FagCase("Fag_PseInnerGenerate_Case_001", true,                  /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
@@ -59,7 +59,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     0.08838f, 0.9f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     0, 0, 3,                                        /* InnerPrecise, Sparsemode, pseType */
                     PseShapeType::SLOPE_N1,                         /* PseShapeType */
-                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                  /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
                     AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
@@ -71,7 +71,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
-    FagCase("Fag_PseInnerGenerate_Case_003", true,                  /* CaseName, Enable */
+    FagCase("Fag_PseInnerGenerate_Case_002", true,                  /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
@@ -82,7 +82,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     0.08838f, 0.9f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     0, 0, 1,                                        /* InnerPrecise, Sparsemode, pseType */
                     PseShapeType::B_N1_S1_S2,                       /* PseShapeType */
-                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                  /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
                     AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
@@ -94,7 +94,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Ungs1s2_Bbn                  /* TilingTemplatePriority */
             ),
-    FagCase("Fag_PseInnerGenerate_Case_004", true,                  /* CaseName, Enable */
+    FagCase("Fag_PseInnerGenerate_Case_003", true,                  /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
@@ -105,7 +105,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     0.08838f, 0.9f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     0, 0, 1,                                        /* InnerPrecise, Sparsemode, pseType */
                     PseShapeType::B_N1_S1_S2,                       /* PseShapeType */
-                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                  /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
                     AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
@@ -117,7 +117,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Ubngs1s2_Bb                  /* TilingTemplatePriority */
             ),
-    FagCase("Fag_PseInnerGenerate_Case_005", true,                  /* CaseName, Enable */
+    FagCase("Fag_PseInnerGenerate_Case_004", true,                  /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
@@ -128,7 +128,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     0.08838f, 0.9f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     0, 0, 3,                                        /* InnerPrecise, Sparsemode, pseType */
                     PseShapeType::SLOPE_N1,                         /* PseShapeType */
-                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                  /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
                     AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
@@ -139,6 +139,52 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2              /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_PseInnerGenerate_Case_005", true,                  /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(4, 16, 1, 256, 256, 32,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::BNSD,     /* Dtype, Layout */
+                    0.08838f, 0.9f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 0, 3,                                        /* InnerPrecise, Sparsemode, pseType */
+                    PseShapeType::SLOPE_B_N1,                       /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                  /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {},                                             /* ActualSeqQTensorData */
+                    {},                                             /* ActualSeqKVTensorData */
+                    {1},                                            /* qStartIdxTensorData */
+                    {2}),                                           /* kvStartIdxTensorData */
+            FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_PseInnerGenerate_Case_006", true,                  /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(false,                                /* ExpectSuccess */
+                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(4, 16, 1, 256, 256, 32,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::BNSD,     /* Dtype, Layout */
+                    0.08838f, 0.9f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 0, 3,                                        /* InnerPrecise, Sparsemode, pseType */
+                    PseShapeType::B_N1_S1_S2,                       /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                  /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType*/
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {},                                             /* ActualSeqQTensorData */
+                    {},                                             /* ActualSeqKVTensorData */
+                    {1},                                            /* qStartIdxTensorData */
+                    {2}),                                           /* kvStartIdxTensorData */
+            FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             )
 
 );

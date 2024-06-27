@@ -239,6 +239,8 @@ template <typename T> static T AlignUp(T num1, T num2)
 
 ge::graphStatus CheckShapeValid(gert::TilingContext *context, uint32_t b, uint32_t n1, uint32_t s1, uint32_t d);
 ge::graphStatus CheckTndShapeValid(gert::TilingContext *context, uint32_t t1, uint32_t n1, uint32_t d);
+ge::graphStatus CheckDtypeValid(gert::TilingContext *context);
+bool IsSameShape(const gert::StorageShape *aShape, const gert::StorageShape *bShape);
 
 // dq/dv/dk vdup and dropMask bit2bool
 BEGIN_TILING_DATA_DEF(PreParams)

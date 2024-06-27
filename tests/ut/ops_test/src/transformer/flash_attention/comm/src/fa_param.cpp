@@ -105,10 +105,14 @@ bool FaParam::Init()
                 auto &arr1 = actualSeqQLenTensorData;
                 auto &arr2 = actualSeqKVLenTensorData;
                 for (auto it1 = arr1.begin(), it2 = arr2.begin();
-                    it1 != arr1.end() - 1 && it2 != arr2.end() - 1;
+                    it1 != arr1.end() && it2 != arr2.end();
                     ++it1, ++it2)
                 {
-                    productS1S2 += (*(it1 + 1) - *it1) * (*(it2 + 1) - *it2);
+                    if (it1 == arr1.begin()) {
+                        productS1S2 += *it1 * *it2;
+                    } else {
+                        productS1S2 += (*it1 - *(it1 - 1)) * (*it2 - *(it2 - 1));
+                    }
                 }
             } else {
                 productS1S2 = t1 * t2;
@@ -191,8 +195,7 @@ bool FaParam::Init()
     switch (dropMaskShapeType) {
         case DropMaskShapeType::B_N1_S1_S2DIV8:
             layoutDropMaskStr = "B_N1_S1_S2DIV8/8";
-            s2 = (s2 + 8 - 1) / 8 * 8;
-            layoutDropMask = {b, n1, s1, s2 / 8};
+            layoutDropMask = {b, n1, s1, ((s2 + 8 - 1) / 8 * 8) / 8};
             break;
         case DropMaskShapeType::B_N1_S1_S2:
             layoutDropMaskStr = "B_N1_S1_S2";

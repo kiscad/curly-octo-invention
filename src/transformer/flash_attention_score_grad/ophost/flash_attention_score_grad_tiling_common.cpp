@@ -15,6 +15,7 @@
 
 #include "flash_attention_score_grad_tiling_common.h"
 #include "log/ops_log.h"
+#include "error/ops_error.h"
 
 namespace optiling {
 
@@ -132,6 +133,30 @@ ge::graphStatus CheckAttentionInShape(gert::TilingContext *context)
     return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus CheckSoftmaxDtype(gert::TilingContext *context) {
+    auto softmaxMaxType = static_cast<uint32_t>(context->GetOptionalInputDesc(SOFTMAX_MAX)->GetDataType());
+    auto softmaxSumType = static_cast<uint32_t>(context->GetOptionalInputDesc(SOFTMAX_SUM)->GetDataType());
+    
+    bool softmaxTypeCheck = (softmaxMaxType == softmaxSumType) &&
+                            (softmaxMaxType == ge::DT_FLOAT);
+    OPS_ERR_IF(softmaxTypeCheck != true,
+               OPS_REPORT_VECTOR_INNER_ERR(context, "softmaxMaxType should be DT_FLOAT and same with softmaxSumType"),
+               return ge::GRAPH_FAILED);
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus CheckAttentionInDtype(gert::TilingContext *context) {
+    auto queryType = static_cast<uint32_t>(context->GetInputDesc(QUERY)->GetDataType());
+    auto attentionInType = static_cast<uint32_t>(context->GetOptionalInputDesc(ATTENTION_IN)->GetDataType());
+
+    OPS_ERR_IF(queryType != attentionInType,
+               OPS_REPORT_VECTOR_INNER_ERR(context, "invalid attentionIn dtype should be same with query's dtype"),
+               return ge::GRAPH_FAILED);
+
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus CheckShapeValid(gert::TilingContext *context, uint32_t b, uint32_t n1, uint32_t s1, uint32_t d)
 {
     auto isShapeInValid = (b == 0 || n1 == 0 || s1 == 0 || d == 0);
@@ -159,7 +184,7 @@ ge::graphStatus CheckShapeValid(gert::TilingContext *context, uint32_t b, uint32
 ge::graphStatus CheckTndShapeValid(gert::TilingContext *context, uint32_t t1, uint32_t n1, uint32_t d)
 {
     if (context == nullptr) {
-        OPS_LOG_E("CheckTndShapeValid", "context is nullptr");
+        OPS_LOG_E(context, "context is nullptr");
         return ge::GRAPH_FAILED;
     }
 
@@ -183,6 +208,42 @@ ge::graphStatus CheckTndShapeValid(gert::TilingContext *context, uint32_t t1, ui
     }
 
     return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus CheckDtypeValid(gert::TilingContext *context)
+{
+    if (context == nullptr) {
+        OPS_LOG_E(context, "context is nullptr");
+        return ge::GRAPH_FAILED;
+    }
+
+    auto ret = CheckSoftmaxDtype(context);
+    if (ret != ge::GRAPH_SUCCESS) {
+        return ret;
+    }
+    ret = CheckAttentionInDtype(context);
+    if (ret != ge::GRAPH_SUCCESS) {
+        return ret;
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+
+bool IsSameShape(const gert::StorageShape *aShape, const gert::StorageShape *bShape) {
+    uint32_t dimSizeA = aShape->GetStorageShape().GetDimNum();
+    uint32_t dimSizeB = bShape->GetStorageShape().GetDimNum();
+    if (dimSizeA != dimSizeB) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < dimSizeA; i++) {
+        auto dimA = aShape->GetStorageShape().GetDim(i);
+        auto dimB = bShape->GetStorageShape().GetDim(i);
+        if (dimA != dimB) {
+            return false;
+        }
+    }
+    return true;
 }
 
 } // namespace optiling
