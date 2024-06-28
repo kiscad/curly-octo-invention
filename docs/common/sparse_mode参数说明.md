@@ -4,17 +4,17 @@
 
 本节给出sparseModeOptional参数不同取值场景下的模式说明。
 
-| sparseModeOptional | 含义 | 备注 |
-| ------------ | ------------ | ------------ |
-| 0 | defaultMask模式。 | - |
-| 1 | allMask模式。     | - |
-| 2 | leftUpCausal模式。| - |
-| 3 | rightDownCausal模式。| - |
-| 4 | band模式。     | - |
-| 5 | prefix非压缩模式。     | varlen场景不支持。 |
-| 6 | prefix压缩模式。     | - |
-| 7 | varlen外切场景，rightDownCausal模式。     | 仅varlen场景支持。 |
-| 8 | varlen外切场景，leftUpCausal模式。     | 仅varlen场景支持。 |
+| sparseModeOptional | 含义                            | 备注           |
+|--------------------|-------------------------------|--------------|
+| 0                  | defaultMask模式。                | -            |
+| 1                  | allMask模式。                    | -            |
+| 2                  | leftUpCausal模式。               | -            |
+| 3                  | rightDownCausal模式。            | -            |
+| 4                  | band模式。                       | -            |
+| 5                  | prefix非压缩模式。                  | varlen场景不支持。 |
+| 6                  | prefix压缩模式。                   | -            |
+| 7                  | varlen外切场景，rightDownCausal模式。 | 仅varlen场景支持。 |
+| 8                  | varlen外切场景，leftUpCausal模式。    | 仅varlen场景支持。 |
 
 attenMask的工作原理为，在Mask为True的位置遮蔽query(Q)与key(K)的转置矩阵乘积的值，示意如下：
 ![原理图](../fig/QK转置图.png)

@@ -4,7 +4,7 @@
 
 ## 1 多模板设计
 
-为了使不同的输入可以复用相同的tiing和流水，采用了模板的方式来实现融合算子，但是不同的输入全部使用同一套模板时又无法达到性能最优和功能泛化，因此需要根据输入shape的特征区分不同的模板来实现。
+为了使不同的输入可以复用相同的tiling和流水，采用了模板的方式来实现融合算子，但是不同的输入全部使用同一套模板时又无法达到性能最优和功能泛化，因此需要根据输入shape的特征区分不同的模板来实现。
 FA（FlashAttentionScore，简称FA）/FAG（FlashAttentionScoreGrad，简称FAG）融合算子的多模板设计思路主要为：
 
 - **根据核内及核间切分进行模板拆分**
@@ -15,7 +15,7 @@ FA（FlashAttentionScore，简称FA）/FAG（FlashAttentionScoreGrad，简称FAG
 
   b. 每一个核心被分配的计算量相对均匀，避免出现某些核计算的数据量过大，其余核在围观的情况。
 
-  c. AIC和AIV之间处理的数据量要符合其对应的算力，避免出现AIC或AIV出现长时间的空闲。 
+  c. AIC和AIV之间处理的数据量要符合其对应的算力，避免AIC或AIV出现长时间的空闲。 
 
   FA/FAG算子包含B、N2(key和value的N)、G(query_N/kv_N)、S1(query的S)、S2(key和value的S)共5个轴，切分顺序是先核内再核间，核内切分依据基本块大小选择切分轴，核间切分是把核内切分后剩余的轴合并后依据AI Core核数再进行切分。由于shape的大小不同，切分轴会发生变化，从Vector视角，FA/FAG算子划分为如下几类模板，模板按序号排优先级，序号越小，优先级越高，越先匹配。
   - FA算子根据切分轴不同，划分成以下几类模板：
@@ -65,7 +65,7 @@ FA（FlashAttentionScore，简称FA）/FAG（FlashAttentionScoreGrad，简称FAG
 
 Tiling操作的目的是为了找到一种更高效的NPU执行方式，原始的数据量一般是非常大的，没有办法通过一次指令调用就完成所有计算，因此需要将数据量分到多个核上并行计算，且每个核上也需要考虑如何循环计算性能最优，不同的输入可能有不同的最优执行方式，所以需要通过tiling策略决定怎么将数据分配到各个核上进行计算。
 
-### 2.1 CVtiling分离设计
+### 2.1 CV Tiling分离设计
 
  根据硬件架构特征，AI Core分成AIC和AIV两个独立的核，AIC和AIV核拥有自己独立的Scalar计算单元，能够独立加载自己的代码段，单独执行。AIC和AIV分离的架构可以使得AIC和AIV并行执行。AIC和AIV之间数据交互的通路是L2和HBM（High Bandwidth Memory，高带宽存储器），两者之间的交互次数对性能影响是比较大的，同时由于AIC和AIV算力差异，两者需要使用不同的基本块大小，本着尽量减少AIC和AIV通信次数和发挥最大算力的原则，CVtiling分离策略应运而生，可以有效地减少CV通信次数，同时根据不同单元的buffer特征，选择不同的基本块进行计算，从而提升算子性能。
 
@@ -75,7 +75,7 @@ Tiling操作的目的是为了找到一种更高效的NPU执行方式，原始�
 // C-Tiling: (S1_c_i,D)x(D,S2_c_i) => (S1_c_i, S2_c_i):(128,1024)
 // V-Tiling: (S1_v_i, S2_v_i) => (8,1024)
 
-// C侧 mamtul计算
+// C侧 matmul计算
 Bmm((S1_c_i,D)x(D,S2_c_i)) => 128*1024  // 输出结果128*1024，放到workspace上
 // V侧 vector计算
 for S1_c_i/S1_v_i=128/8:

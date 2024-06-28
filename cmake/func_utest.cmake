@@ -24,9 +24,10 @@ set(_OpsTestUt_OpApiSources            "" CACHE INTERNAL "" FORCE)  # Sources
 set(_OpsTestUt_OpApiPrivateIncludesExt "" CACHE INTERNAL "" FORCE)  # PrivateIncludesExt
 set(_OpsTestUt_OpApiLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLibrariesExt
 
-# 生成目标跟目录
-get_filename_component(_OpsTest_GenDir "${CMAKE_CURRENT_BINARY_DIR}" REALPATH)
-get_filename_component(_OpsTest_GenDirInc "${_OpsTest_GenDir}/inc" REALPATH)
+# 缓存所有算子 Utest 场景 OpProto 动态库相关信息
+set(_OpsTestUt_OpProtoSources            "" CACHE INTERNAL "" FORCE)  # Sources
+set(_OpsTestUt_OpProtoPrivateIncludesExt "" CACHE INTERNAL "" FORCE)  # PrivateIncludesExt
+set(_OpsTestUt_OpProtoLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLibrariesExt
 
 # 缓存所有算子 Utest 场景 Target 动态库相关信息
 set(_OpsTestUt_OpsUtestLibraries "" CACHE INTERNAL "" FORCE)
@@ -65,11 +66,11 @@ function(OpsTest_Level1_AddOpOpApiShared)
             ""
             ${ARGN}
     )
-    get_filename_component(_L0_Src "${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}.cpp" REALPATH)
+    get_filename_component(_L0_Src "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}.cpp" REALPATH)
     if (NOT EXISTS "${_L0_Src}")
         set(_L0_Src)
     endif ()
-    get_filename_component(_L2_Src "${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/aclnn_${TMP_SNAKE}.cpp" REALPATH)
+    get_filename_component(_L2_Src "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/aclnn_${TMP_SNAKE}.cpp" REALPATH)
     if (NOT EXISTS "${_L2_Src}")
         set(_L2_Src)
     endif ()
@@ -77,11 +78,56 @@ function(OpsTest_Level1_AddOpOpApiShared)
     set(_Sources ${TMP_SOURCES_EXT} ${_L0_Src} ${_L2_Src})
     list(REMOVE_DUPLICATES _Sources)
     if (_Sources)
-        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost)
+        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost)
         list(REMOVE_DUPLICATES _PrivateIncludeDirs)
         set(_OpsTestUt_OpApiSources            ${_OpsTestUt_OpApiSources}            ${_Sources}                       CACHE INTERNAL "" FORCE)
         set(_OpsTestUt_OpApiPrivateIncludesExt ${_OpsTestUt_OpApiPrivateIncludesExt} ${_PrivateIncludeDirs}            CACHE INTERNAL "" FORCE)
         set(_OpsTestUt_OpApiLinkLibrariesExt   ${_OpsTestUt_OpApiLinkLibrariesExt}   ${TMP_PRIVATE_LINK_LIBRARIES_EXT} CACHE INTERNAL "" FORCE)
+    endif ()
+endfunction()
+
+# Level1, 添加算子 OpProto 动态库
+#[[
+调用参数:
+  one_value_keywords:
+      SUB_SYSTEM : 必选参数, 用于指定算子所属子系统, 如 transformer
+      BRIEF : 必选参数, 用于指定算子缩略名(建议以大驼峰命名, 与算子实际名称无强制对应关系), 如 Fag/Fas/Fa
+      SNAKE : 必选参数, 用于指定算子全名, 如 flash_attention_score_grad
+  multi_value_keywords:
+      SOURCES_EXT                   : 可选参数, 额外源文件
+      PRIVATE_INCLUDES_EXT          : 可选参数, 额外头文件搜索路径
+      PRIVATE_LINK_LIBRARIES_EXT    : 可选参数, 额外链接库
+备注说明:
+  本函数提供编译算子对应 OpProto.so 的功能. 下面介绍在调用本函数时所需了解的一些背景知识和注意事项.
+  1. 本函数假设算子对应 OpProto 的源文件位于 'src/${SUB_SYSTEM}/${SNAKE}/ophost' 路径, 并自动添加以下内容:
+     a) 源文件: ${SNAKE}_proto.cpp
+     b) 头文件搜索路径: 'src/${SUB_SYSTEM}/${SNAKE}/ophost'
+  2. 若算子 '需要额外的源文件’ 或 ‘源文件不满足上述约定的默认路径', 则可通过 SOURCES_EXT 参数指定 '额外的源文件';
+  3. 若算子 '需要额外头文件搜索路径’ 或 ‘本函数现有实现的头文件搜索路径设置不满足',
+     则可通过 PRIVATE_INCLUDES_EXT 参数指定 '额外的头文件搜索路径'; 参数 PRIVATE_LINK_LIBRARIES_EXT 设置逻辑同理;
+]]
+function(OpsTest_Level1_AddOpOpProtoShared)
+    cmake_parse_arguments(
+            TMP
+            ""
+            "SUB_SYSTEM;BRIEF;SNAKE"
+            "SOURCES_EXT;PRIVATE_INCLUDES_EXT;PRIVATE_LINK_LIBRARIES_EXT"
+            ""
+            ${ARGN}
+    )
+    get_filename_component(_Src "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}_proto.cpp" REALPATH)
+    if (NOT EXISTS "${_Src}")
+        set(_Src)
+    endif ()
+
+    set(_Sources ${TMP_SOURCES_EXT} ${_Src})
+    list(REMOVE_DUPLICATES _Sources)
+    if (_Sources)
+        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost)
+        list(REMOVE_DUPLICATES _PrivateIncludeDirs)
+        set(_OpsTestUt_OpProtoSources            ${_OpsTestUt_OpProtoSources}            ${_Sources}                       CACHE INTERNAL "" FORCE)
+        set(_OpsTestUt_OpProtoPrivateIncludesExt ${_OpsTestUt_OpProtoPrivateIncludesExt} ${_PrivateIncludeDirs}            CACHE INTERNAL "" FORCE)
+        set(_OpsTestUt_OpProtoLinkLibrariesExt   ${_OpsTestUt_OpProtoLinkLibrariesExt}   ${TMP_PRIVATE_LINK_LIBRARIES_EXT} CACHE INTERNAL "" FORCE)
     endif ()
 endfunction()
 
@@ -112,8 +158,8 @@ function(OpsTest_Level1_AddOpTilingShared)
             ""
             ${ARGN}
     )
-    file(GLOB _Src1 "${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}_tiling.cc")
-    file(GLOB _Src2 "${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}_tiling.cpp")
+    file(GLOB _Src1 "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}_tiling.cc")
+    file(GLOB _Src2 "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}_tiling.cpp")
     list(APPEND _Sources ${TMP_SOURCES_EXT} ${_Src1} ${_Src2})
     list(REMOVE_DUPLICATES _Sources)
 
@@ -172,17 +218,24 @@ function(OpsTest_Level1_AddOpKernelShared)
             message(FATAL_ERROR "${_tmp} not exist.")
         endif ()
     endforeach ()
+    # 生成目标根目录
+    get_filename_component(_OpsTest_GenDir "${CMAKE_CURRENT_BINARY_DIR}/gen" REALPATH)
+    get_filename_component(_OpsTest_GenDirInc "${_OpsTest_GenDir}/inc" REALPATH)
     execute_process(
             COMMAND ${HI_PYTHON} ${_define_py} "-o=${tmp_brief}" ${_ori_files} "-d=${_OpsTest_GenDirInc}"
     )
+    set(_Target ${UTest_NamePrefix}_${TMP_BRIEF}_OpTilingDataDef)
+    add_library(${_Target} INTERFACE)
+    target_include_directories(${_Target} INTERFACE ${_OpsTest_GenDirInc})
+
     # 编译变量处理
     set(_TargetPrefix  ${UTest_NamePrefix}_${TMP_BRIEF}_Kernel)
-    aux_source_directory(${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE} _Sources)
+    aux_source_directory(${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE} _Sources)
     list(APPEND _Sources ${TMP_SOURCES_EXT})
     set(_PrivateIncludeDirectories
             ${_OpsTest_GenDirInc}
-            ${CMAKE_SOURCE_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}
-            ${CMAKE_SOURCE_DIR}/src/utils/inc/kernel
+            ${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}
+            ${OPS_ADV_DIR}/src/utils/inc/kernel
     )
     set(_PrivateCompileOptions
             -include ${_OpsTest_GenDirInc}/tiling/${tmp_brief}/tiling_stub.h
@@ -261,7 +314,6 @@ function(OpsTest_Level1_AddOpUTestShared)
     set(_Sources ${TMP_SOURCES_EXT})
     set(_PrivateInclude
             ${ASCEND_CANN_PACKAGE_PATH}/include
-            ${_OpsTest_GenDirInc}
             ${TMP_PRIVATE_INCLUDES_EXT}
     )
     set(_PrivateLinkLibraries
@@ -270,6 +322,7 @@ function(OpsTest_Level1_AddOpUTestShared)
             c_sec exe_graph
             ${TMP_PRIVATE_LINK_LIBRARIES_EXT}
             $<BUILD_INTERFACE:intf_utest_strict_compile_options>
+            ${UTest_NamePrefix}_${TMP_BRIEF}_OpTilingDataDef
             tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
     )
     set(_Target ${UTest_NamePrefix}_${TMP_BRIEF}_Utest)
@@ -283,7 +336,6 @@ function(OpsTest_Level1_AddOpUTestShared)
             target_sources(${_Common_Target} PRIVATE ${_Common_Sources})
             target_include_directories(${_Common_Target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/comm/inc)
             target_include_directories(${_Common_Target} PRIVATE
-                    ${_OpsTest_GenDirInc}
                     ${TMP_PRIVATE_INCLUDES_EXT}
             )
             target_link_libraries(${_Common_Target} PRIVATE
@@ -295,7 +347,9 @@ function(OpsTest_Level1_AddOpUTestShared)
                     tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
                     $<BUILD_INTERFACE:intf_pub_utest>
                     ${UTest_NamePrefix}_Utils
-                    ${UTest_NamePrefix}_Tiling
+                    ${UTest_NamePrefix}_OpTiling
+                    ${UTest_NamePrefix}_OpProto
+                    ${UTest_NamePrefix}_${TMP_BRIEF}_OpTilingDataDef
             )
             list(APPEND _PrivateLinkLibraries ${_Common_Target})
         else ()
@@ -314,7 +368,7 @@ function(OpsTest_Level1_AddOpUTestShared)
             $<BUILD_INTERFACE:intf_pub_utest>
             ${UTest_NamePrefix}_Utils
             ${UTest_NamePrefix}_Utest
-            ${UTest_NamePrefix}_Tiling
+            ${UTest_NamePrefix}_OpTiling
     )
     set(_OpsTestUt_OpsUtestLibraries ${_OpsTestUt_OpsUtestLibraries} ${_Target} CACHE INTERNAL "" FORCE)
     add_dependencies(${_Target} ${_OpsTestUt_KernelLibraries})
@@ -336,6 +390,9 @@ endfunction()
       OPAPI_SOURCES_EXT                         : 透传参数, 详情参见 OpsTest_Level1_AddOpOpApiShared 函数说明
       OPAPI_PRIVATE_INCLUDES_EXT                : 透传参数, 详情参见 OpsTest_Level1_AddOpOpApiShared 函数说明
       OPAPI_PRIVATE_LINK_LIBRARIES_EXT          : 透传参数, 详情参见 OpsTest_Level1_AddOpOpApiShared 函数说明
+      PROTO_SOURCES_EXT                         : 透传参数, 详情参见 OpsTest_Level1_AddOpOpProtoShared 函数说明
+      PROTO_PRIVATE_INCLUDES_EXT                : 透传参数, 详情参见 OpsTest_Level1_AddOpOpProtoShared 函数说明
+      PROTO_PRIVATE_LINK_LIBRARIES_EXT          : 透传参数, 详情参见 OpsTest_Level1_AddOpOpProtoShared 函数说明
       TILING_SOURCES_EXT                        : 透传参数, 详情参见 OpsTest_Level1_AddOpTilingShared 函数说明
       TILING_PRIVATE_INCLUDES_EXT               : 透传参数, 详情参见 OpsTest_Level1_AddOpTilingShared 函数说明
       TILING_PRIVATE_LINK_LIBRARIES_EXT         : 透传参数, 详情参见 OpsTest_Level1_AddOpTilingShared 函数说明
@@ -352,7 +409,7 @@ function(OpsTest_Level2_AddOp)
             TMP
             ""
             "SUB_SYSTEM;BRIEF;SNAKE"
-            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;TARGET_SOURCES_EXT;TARGET_PRIVATE_INCLUDES_EXT;TARGET_PRIVATE_LINK_LIBRARIES_EXT"
+            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;PROTO_SOURCES_EXT;PROTO_PRIVATE_INCLUDES_EXT;PROTO_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;TARGET_SOURCES_EXT;TARGET_PRIVATE_INCLUDES_EXT;TARGET_PRIVATE_LINK_LIBRARIES_EXT"
             ""
             ${ARGN}
     )
@@ -364,6 +421,14 @@ function(OpsTest_Level2_AddOp)
             SOURCES_EXT                 ${TMP_OPAPI_SOURCES_EXT}
             PRIVATE_INCLUDES_EXT        ${TMP_OPAPI_PRIVATE_INCLUDES_EXT}
             PRIVATE_LINK_LIBRARIES_EXT  ${TMP_OPAPI_PRIVATE_LINK_LIBRARIES_EXT}
+    )
+    OpsTest_Level1_AddOpOpProtoShared(
+            SUB_SYSTEM                  ${TMP_SUB_SYSTEM}
+            BRIEF                       ${TMP_BRIEF}
+            SNAKE                       ${TMP_SNAKE}
+            SOURCES_EXT                 ${TMP_PROTO_SOURCES_EXT}
+            PRIVATE_INCLUDES_EXT        ${TMP_PROTO_PRIVATE_INCLUDES_EXT}
+            PRIVATE_LINK_LIBRARIES_EXT  ${TMP_PROTO_PRIVATE_LINK_LIBRARIES_EXT}
     )
     OpsTest_Level1_AddOpTilingShared(
             SUB_SYSTEM                  ${TMP_SUB_SYSTEM}
@@ -437,12 +502,45 @@ function(OpsTestUt_AddLaunch)
         )
     endif ()
 
+    # OpProto 动态库
+    list(REMOVE_DUPLICATES _OpsTestUt_OpProtoSources)
+    list(REMOVE_DUPLICATES _OpsTestUt_OpProtoPrivateIncludesExt)
+    list(REMOVE_DUPLICATES _OpsTestUt_OpProtoLinkLibrariesExt)
+    if (NOT "${_OpsTestUt_OpProtoSources}" STREQUAL "")
+        set(_Target ${UTest_NamePrefix}_OpProto)
+        add_library(${_Target} SHARED)
+        target_sources(${_Target} PRIVATE ${_OpsTestUt_OpProtoSources})
+        target_include_directories(${_Target}
+                PRIVATE
+                    ${_OpsTestUt_OpProtoPrivateIncludesExt}
+        )
+        target_compile_options(${_Target}
+                PRIVATE
+                    $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
+        )
+        target_compile_definitions(${_Target}
+                PRIVATE
+                    LOG_CPP
+                    PROCESS_LOG
+        )
+        target_link_libraries(${_Target}
+                PRIVATE
+                    -Wl,--whole-archive
+                    ${_OpsTestUt_OpProtoLinkLibrariesExt}
+                    $<BUILD_INTERFACE:intf_utest_strict_compile_options>
+                    $<BUILD_INTERFACE:intf_pub_utest>
+                    $<BUILD_INTERFACE:ops_utils_proto_headers>
+                    -Wl,--no-whole-archive
+                    ascendalog
+    )
+    endif ()
+
     # Tiling 动态库
     list(REMOVE_DUPLICATES _OpsTestUt_TilingSources)
     list(REMOVE_DUPLICATES _OpsTestUt_TilingPrivateIncludesExt)
     list(REMOVE_DUPLICATES _OpsTestUt_TilingLinkLibrariesExt)
     list(APPEND _OpsTestUt_TilingSources ${OPS_ADV_UTEST_OPS_TEST_DIR}/stubs/tiling/tiling_templates_registry.cpp)
-    set(_Target ${UTest_NamePrefix}_Tiling)
+    set(_Target ${UTest_NamePrefix}_OpTiling)
     add_library(${_Target} SHARED)
     target_sources(${_Target} PRIVATE ${_OpsTestUt_TilingSources})
     target_include_directories(${_Target} PRIVATE
@@ -491,7 +589,7 @@ function(OpsTestUt_AddLaunch)
             $<BUILD_INTERFACE:intf_utest_strict_compile_options>
             $<BUILD_INTERFACE:intf_pub_utest>
             ${UTest_NamePrefix}_Utils
-            ${UTest_NamePrefix}_Tiling
+            ${UTest_NamePrefix}_OpTiling
     )
 
     # 执行用例

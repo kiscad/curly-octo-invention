@@ -70,6 +70,8 @@ public:
 
     /**
      * 获取当前用例
+     *
+     * \attention 若子类需要调用该接口, 需确保已重写 InitCurrentCasePtr 实现, 以确保所获取指针的正确性.
      */
     static void *GetCurrentCase();
 
@@ -91,6 +93,8 @@ protected:
 
     /**
      * 设置当前用例
+     *
+     * \attention 若子类需要调用 GetCurrentCase 接口, 需确保已重写本接口实现, 以确保所获取指针的正确性.
      */
     virtual bool InitCurrentCasePtr();
 

@@ -324,19 +324,19 @@ bool FaParam::Init()
      * TensorData 初始化
      * 出于性能角度考虑, 此处仅申请 Tiling 阶段必需的 TensorData
      */
-    if (!this->InitTensor(prefix, prefixTensorData)) {
+    if (!ops::adv::tests::fa::FaParam::InitTensor(prefix, prefixTensorData)) {
         return false;
     }
-    if (!this->InitTensor(actualSeqQLen, actualSeqQLenTensorData)) {
+    if (!ops::adv::tests::fa::FaParam::InitTensor(actualSeqQLen, actualSeqQLenTensorData)) {
         return false;
     }
-    if (!this->InitTensor(actualSeqKvLen, actualSeqKVLenTensorData)) {
+    if (!ops::adv::tests::fa::FaParam::InitTensor(actualSeqKvLen, actualSeqKVLenTensorData)) {
         return false;
     }
-    if (!this->InitTensor(qStartIdx, qStartIdxTensorData)) {
+    if (!ops::adv::tests::fa::FaParam::InitTensor(qStartIdx, qStartIdxTensorData)) {
         return false;
     }
-    if (!this->InitTensor(kvStartIdx, kvStartIdxTensorData)) {
+    if (!ops::adv::tests::fa::FaParam::InitTensor(kvStartIdx, kvStartIdxTensorData)) {
         return false;
     }
     return true;

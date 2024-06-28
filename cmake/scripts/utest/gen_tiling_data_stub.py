@@ -60,7 +60,13 @@ class Process:
 
     @classmethod
     def _get_tiling_source(cls, ori_file: Path) -> str:
-        def_source = \
+        """
+        获取 TilingData 定义源码
+
+        :param ori_file: 原始文件
+        :return: 生成文件内容
+        """
+        rst_source = \
             ("#include <cstdint>\n"
              "#include <cstring>\n"
              "#include <securec.h>\n"
@@ -71,56 +77,64 @@ class Process:
             lines = fd.readlines()
             for line in lines:
                 line = line.strip()
-                tmp_source = ""
+                struct_src = ""
                 if line.startswith('BEGIN_TILING_DATA_DEF'):
-                    struct = re.findall(pattern, line)[0]
-                    tmp_source += \
+                    struct_name = re.findall(pattern, line)[0]
+                    struct_src += \
                         ("#pragma pack(1)\n"
-                         "struct {}\n").format(struct)
-                    tmp_source += "{\n"
-                    tmp_offset = 0
+                         "struct {}\n").format(struct_name)
+                    struct_src += "{\n"
+                    struct_offset = 0
                 elif line.startswith('TILING_DATA_FIELD_DEF_ARR'):
                     field_params = re.findall(pattern, line)[0]
                     fds = field_params.split(',')
                     fds_dtype = fds[0].strip()
                     fds_num = int(fds[1].strip())
                     fds_name = fds[2].strip()
-                    source, offset = cls._get_tmp_str(offset=tmp_offset, dtype=fds_dtype, name=fds_name, num=fds_num)
-                    tmp_source += source
-                    tmp_offset += offset
+                    tmp_src, tmp_offset = cls._get_tmp_src(offset=struct_offset, dtype=fds_dtype,
+                                                           name=fds_name, num=fds_num)
+                    struct_src += tmp_src
+                    struct_offset += tmp_offset
                 elif line.startswith('TILING_DATA_FIELD_DEF_STRUCT'):
                     field_params = re.findall(pattern, line)[0]
                     fds = field_params.split(',')
-                    tmp_source += "  {} {};\n".format(fds[0].strip(), fds[1].strip())
+                    struct_src += "  {} {};\n".format(fds[0].strip(), fds[1].strip())
                 elif line.startswith('TILING_DATA_FIELD_DEF'):
                     field_params = re.findall(pattern, line)[0]
                     fds = field_params.split(',')
                     fds_dtype = fds[0].strip()
                     fds_num = int(1)
                     fds_name = fds[1].strip()
-                    source, offset = cls._get_tmp_str(offset=tmp_offset, dtype=fds_dtype, name=fds_name, num=fds_num)
-                    tmp_source += source
-                    tmp_offset += offset
+                    tmp_src, tmp_offset = cls._get_tmp_src(offset=struct_offset, dtype=fds_dtype,
+                                                           name=fds_name, num=fds_num)
+                    struct_src += tmp_src
+                    struct_offset += tmp_offset
                 elif line.startswith('END_TILING_DATA_DEF'):
-                    tmp_source += "};"
-                    tmp_source += "\n"
-                    tmp_source += "#pragma pack()\n"
-                    tmp_source += "\n"
-                    tmp_source += "inline void Init{stru}(uint8_t* tiling, {stru}* const_data)\n".format(stru=struct)
-                    tmp_source += "{\n"
-                    tmp_source += "  (void)memcpy_s(const_data, sizeof({stru}), tiling, sizeof({stru}));\n".format(
-                        stru=struct)
-                    tmp_source += "}\n"
-                    tmp_source += "\n"
-                def_source += tmp_source
-        def_source += \
+                    # 要求结构体满足 8 字节对齐
+                    if struct_offset % 8 != 0:
+                        pad_num = 8 - (struct_offset % 8)
+                        struct_src += "  uint8_t {}_PH[{}] = {{}};\n".format(struct_name, pad_num)
+                        struct_offset += pad_num
+                    struct_src += "};"
+                    struct_src += "\n"
+                    struct_src += "#pragma pack()\n"
+                    struct_src += "\n"
+                    struct_src += "inline void Init{struct_name}(" \
+                                  "uint8_t* tiling, {struct_name}* const_data)\n".format(struct_name=struct_name)
+                    struct_src += "{\n"
+                    struct_src += "  (void)memcpy_s(const_data, sizeof({struct_name}), " \
+                                  "tiling, sizeof({struct_name}));\n".format(struct_name=struct_name)
+                    struct_src += "}\n"
+                    struct_src += "\n"
+                rst_source += struct_src
+        rst_source += \
             (""
              "#undef GET_TILING_DATA\n"
              "#define GET_TILING_DATA(tiling_data, tiling_arg) \\\n"
-             "{struct} tiling_data;                            \\\n"
-             "Init{struct}(tiling_arg, &tiling_data)\n"
-             "\n").format(struct=struct)
-        return def_source
+             "{struct_name} tiling_data;                       \\\n"
+             "Init{struct_name}(tiling_arg, &tiling_data)\n"
+             "\n").format(struct_name=struct_name)
+        return rst_source
 
     @classmethod
     def _gen_tiling_h(cls, ori_file: Path, gen_dir: Path):
@@ -152,7 +166,7 @@ class Process:
         return d_len
 
     @classmethod
-    def _get_tmp_str(cls, offset: int, dtype: str, name: str, num: int):
+    def _get_tmp_src(cls, offset: int, dtype: str, name: str, num: int):
         source = ""
         result = 0
         dtype_size = cls._get_type_size(dtype=dtype)

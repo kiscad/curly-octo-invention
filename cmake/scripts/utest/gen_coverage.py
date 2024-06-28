@@ -68,10 +68,10 @@ class GenCoverage:
         p.html_report_dir = args.html_report[0] if args.html_report else Path(p.info_file.parent, "html_report")
         p.html_report_dir = Path(p.html_report_dir).absolute()
         p.init_filter_str(fs=args.filter)
-        logging.debug(f"filter_str={p.filter_str}")
+        logging.debug("filter_str=%s", p.filter_str)
         # 参数检查
         if not p.data_dir.exists():
-            logging.error(f"The dir({p.data_dir}) required to find the .da files not exist.")
+            logging.error("The dir(%s) required to find the .da files not exist.", p.data_dir)
             return
         if not p.info_file.exists():
             p.info_file.parent.mkdir(parents=True, exist_ok=True)
@@ -106,23 +106,23 @@ class GenCoverage:
         """
         # 生成覆盖率
         cmd = f"lcov -c -d {param.data_dir} -o {param.info_file}"
-        logging.info(f"[BGN] generated origin coverage file, cmd={cmd}")
+        logging.info("[BGN] generated origin coverage file, cmd=%s", cmd)
         ret = subprocess.run(cmd.split(), capture_output=False, check=True, encoding='utf-8')
         ret.check_returncode()
-        logging.info(f"[END] generated origin coverage file {param.info_file}")
+        logging.info("[END] generated origin coverage file %s", param.info_file)
         # 滤掉某些文件/路径的覆盖率信息
         cmd = f"lcov --remove {param.info_file} {param.filter_str} -o {param.info_file_filtered}"
-        logging.info(f"[BGN] generated filtered coverage file, cmd={cmd}")
+        logging.info("[BGN] generated filtered coverage file, cmd=%s", cmd)
         ret = subprocess.run(cmd.split(), capture_output=False, check=True, encoding='utf-8')
         ret.check_returncode()
-        logging.info(f"[END] generated filtered coverage file {param.info_file_filtered}")
+        logging.info("[END] generated filtered coverage file %s", param.info_file_filtered)
         # 生成 html 报告
         sub_cmd_prefix = f"-p {param.source_dir}" if param.source_dir else ""
         cmd = f'genhtml {param.info_file_filtered} {sub_cmd_prefix} -o {param.html_report_dir}'
-        logging.info(f"[BGN] generated filtered coverage html report, cmd={cmd}")
+        logging.info("[BGN] generated filtered coverage html report, cmd=%s", cmd)
         ret = subprocess.run(cmd.split(), capture_output=False, check=True, encoding='utf-8')
         ret.check_returncode()
-        logging.info(f"[END] generated filtered coverage html report. {param.html_report_dir}")
+        logging.info("[END] generated filtered coverage html report. %s", param.html_report_dir)
 
 
 if __name__ == "__main__":

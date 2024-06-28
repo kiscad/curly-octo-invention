@@ -126,16 +126,29 @@ Platform &Platform::SetSocVersion(const SocVersion &socVersion)
                 {
                     "version",
                     {
-                        {"Short_SoC_version", std::string("Ascend910B1")},
+                        {"SoC_version", std::string("Ascend910B1")},
+                        {"Short_SoC_version", std::string("Ascend910B")},
                     },
                 },
                 {
                     "SoCInfo",
                     {
                         {"core_type_list", std::string("CubeCore,VectorCore")},
-                        {"ai_core_cnt", std::uint32_t(48)},
+                        {"ai_core_cnt", std::uint32_t(24)},
                         {"cube_core_cnt", std::uint32_t(24)},
                         {"vector_core_cnt", std::uint32_t(48)},
+                    },
+                },
+                {
+                    "AICoreSpec",
+                    {
+                        {"ubblock_size", std::uint32_t(32)},
+                    },
+                },
+                {
+                    "DtypeMKN",
+                    {
+                        {"Default", std::string("16,16,16")},
                     },
                 },
                 {
@@ -164,16 +177,29 @@ Platform &Platform::SetSocVersion(const SocVersion &socVersion)
                 {
                     "version",
                     {
-                        {"Short_SoC_version", std::string("Ascend910B2")},
+                        {"SoC_version", std::string("Ascend910B2")},
+                        {"Short_SoC_version", std::string("Ascend910B")},
                     },
                 },
                 {
                     "SoCInfo",
                     {
                         {"core_type_list", std::string("CubeCore,VectorCore")},
-                        {"ai_core_cnt", std::uint32_t(48)},
+                        {"ai_core_cnt", std::uint32_t(24)},
                         {"cube_core_cnt", std::uint32_t(24)},
                         {"vector_core_cnt", std::uint32_t(48)},
+                    },
+                },
+                {
+                    "AICoreSpec",
+                    {
+                        {"ubblock_size", std::uint32_t(32)},
+                    },
+                },
+                {
+                    "DtypeMKN",
+                    {
+                        {"Default", std::string("16,16,16")},
                     },
                 },
                 {
@@ -202,16 +228,29 @@ Platform &Platform::SetSocVersion(const SocVersion &socVersion)
                 {
                     "version",
                     {
-                        {"Short_SoC_version", std::string("Ascend910B3")},
+                        {"SoC_version", std::string("Ascend910B3")},
+                        {"Short_SoC_version", std::string("Ascend910B")},
                     },
                 },
                 {
                     "SoCInfo",
                     {
                         {"core_type_list", std::string("CubeCore,VectorCore")},
-                        {"ai_core_cnt", std::uint32_t(40)},
+                        {"ai_core_cnt", std::uint32_t(20)},
                         {"cube_core_cnt", std::uint32_t(20)},
                         {"vector_core_cnt", std::uint32_t(40)},
+                    },
+                },
+                {
+                    "AICoreSpec",
+                    {
+                        {"ubblock_size", std::uint32_t(32)},
+                    },
+                },
+                {
+                    "DtypeMKN",
+                    {
+                        {"Default", std::string("16,16,16")},
                     },
                 },
                 {
@@ -244,7 +283,7 @@ Platform &Platform::SetSocVersion(const SocVersion &socVersion)
 uint32_t Platform::GetCoreNum() const
 {
     uint32_t coreNum = 0;
-    return socSpec.Get("SoCInfo", "ai_core_cnt", coreNum) ? coreNum : 0;
+    return socSpec.Get("SoCInfo", "vector_core_cnt", coreNum) ? coreNum : 0;
 }
 
 int64_t Platform::GetBlockDim() const
@@ -287,8 +326,8 @@ void *Platform::LoadSoSym(void *hdl, const char *name)
 
 bool Platform::LoadTilingSo(const char *relPath)
 {
-    std::string tilingSoAbsPath = exeAbsPath_ + relPath;
-    tilingSoHdl_ = this->LoadSo(tilingSoAbsPath.c_str());
+    std::string absPath = exeAbsPath_ + relPath;
+    tilingSoHdl_ = this->LoadSo(absPath.c_str());
     return tilingSoHdl_ != nullptr;
 }
 
@@ -302,6 +341,20 @@ bool Platform::UnLoadTilingSo()
 void *Platform::LoadTilingSoSym(const char *name)
 {
     return this->LoadSoSym(tilingSoHdl_, name);
+}
+
+bool Platform::LoadProtoSo(const char *relPath)
+{
+    std::string absPath = exeAbsPath_ + relPath;
+    protoSoHdl_ = this->LoadSo(absPath.c_str());
+    return protoSoHdl_ != nullptr;
+}
+
+bool Platform::UnLoadProtoSo()
+{
+    auto rst = this->UnLoadSo(this->protoSoHdl_);
+    this->protoSoHdl_ = nullptr;
+    return rst;
 }
 
 } // namespace ops::adv::tests::utils

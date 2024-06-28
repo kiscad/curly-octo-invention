@@ -61,7 +61,7 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreTilingFuncStub(gert::TilingC
         if (faCase->DoOpTiling(p)) {
             return p.ret;
         }
-        return faCase->fasTilingFunc(context);
+        return faCase->fasOriginTilingFunc(context);
     }
     return ge::GRAPH_FAILED;
 }
@@ -81,7 +81,7 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreGradTilingFuncStub(gert::Til
         if (faCase->DoOpTiling(p)) {
             return p.ret;
         }
-        return faCase->fagTilingFunc(context);
+        return faCase->fagOriginTilingFunc(context);
     }
     return ge::GRAPH_FAILED;
 }
@@ -212,7 +212,7 @@ bool FaCase::InitOpInfo()
     std::string kernelSoRelPath = "src/transformer/flash_attention/libUTest_Fa_Kernel_";
     if (param.dtype == ge::DataType::DT_FLOAT16) {
         kernelSoRelPath += "fp16.so";
-    } else if(param.dtype == ge::DataType::DT_FLOAT) {
+    } else if (param.dtype == ge::DataType::DT_FLOAT) {
         kernelSoRelPath += "fp32.so";
     } else {
         kernelSoRelPath += "bf16.so";
@@ -262,6 +262,17 @@ bool FaCase::InitOpInfo()
         return rst;
     }
 
+    if (!this->InitOriginTilingFunc()) {
+        return false;
+    }
+    IMPL_OP(FlashAttentionScore).Tiling(FlashAttentionScoreTilingFuncStub);
+    IMPL_OP(FlashAttentionScoreGrad).Tiling(FlashAttentionScoreGradTilingFuncStub);
+
+    return true;
+}
+
+bool FaCase::InitOriginTilingFunc()
+{
     auto *platform = Platform::GetGlobalPlatform();
     if (platform == nullptr) {
         LOG_ERR("Global Platform is null");
@@ -270,17 +281,14 @@ bool FaCase::InitOpInfo()
 
     /* FlashAttentionScore FlashAttentionScoreGrad 需提供修改 TilingContext 功能 */
     /* FlashAttentionScoreGrad 需提供按指定优先级调用 Tiling 模板功能 */
-    fasTilingFunc =
+    fasOriginTilingFunc =
         (gert::OpImplKernelRegistry::TilingKernelFunc)platform->LoadTilingSoSym("TilingFlashAttentionScore");
-    fagTilingFunc =
+    fagOriginTilingFunc =
         (gert::OpImplKernelRegistry::TilingKernelFunc)platform->LoadTilingSoSym("TilingFlashAttentionGradScore");
-    if (fasTilingFunc == nullptr || fagTilingFunc == nullptr) {
-        LOG_ERR("Can't get origin tiling func, Fas(%p), Fag(%p)", fasTilingFunc, fagTilingFunc);
+    if (fasOriginTilingFunc == nullptr || fagOriginTilingFunc == nullptr) {
+        LOG_ERR("Can't get origin tiling func, Fas(%p), Fag(%p)", fasOriginTilingFunc, fagOriginTilingFunc);
         return false;
     }
-    IMPL_OP(FlashAttentionScore).Tiling(FlashAttentionScoreTilingFuncStub);
-    IMPL_OP(FlashAttentionScoreGrad).Tiling(FlashAttentionScoreGradTilingFuncStub);
-
     return true;
 }
 
@@ -323,7 +331,8 @@ bool FaCase::DoOpTiling(DoTilingParam &tilingParam)
     return true;
 }
 
-void FaCase::PreTilingRunCbf_SetPlatformInfoNull(FaCase::DoTilingParam &tilingParam) {
+void FaCase::PreTilingRunCbf_SetPlatformInfoNull(FaCase::DoTilingParam &tilingParam)
+{
     if (tilingParam.ctx == nullptr) {
         return;
     }
@@ -333,6 +342,6 @@ void FaCase::PreTilingRunCbf_SetPlatformInfoNull(FaCase::DoTilingParam &tilingPa
     }
     /* PlatformInfo 位于 Inputs 和 Outputs 之后 */
     const size_t index = compute_node_info->GetInputsNum() + compute_node_info->GetOutputsNum() + 1U;
-    auto kernelContext = (gert::KernelContext* )tilingParam.ctx;
+    auto kernelContext = (gert::KernelContext *)tilingParam.ctx;
     kernelContext->GetContext()->values[index] = nullptr;
 }

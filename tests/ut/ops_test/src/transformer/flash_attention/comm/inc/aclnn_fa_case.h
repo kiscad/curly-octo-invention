@@ -15,41 +15,35 @@
 
 #pragma once
 
-#include "tests/utils/aclnn_case.h"
+#include "fa_case.h"
 #include "tests/utils/op_info.h"
 #include "tests/utils/aclnn_context.h"
 #include "aclnn_fa_param.h"
 
 namespace ops::adv::tests::fa {
 
-class AclnnFaCase : public ops::adv::tests::utils::AclnnCase {
+class AclnnFaCase : public ops::adv::tests::fa::FaCase {
 public:
-    using OpInfo = ops::adv::tests::utils::OpInfo;
     using AclnnContext = ops::adv::tests::utils::AclnnContext;
 
 public:
     /* 算子控制信息 */
-    OpInfo forward;
-    OpInfo reverse;
-    AclnnContext forwardCtx;
-    AclnnContext reverseCtx;
+    AclnnContext aclnnForwardCtx;
+    AclnnContext aclnnReverseCtx;
 
     /* 输入/输出 参数 */
-    AclnnFaParam param;
+    AclnnFaParam aclnnParam;
 
 public:
-    explicit AclnnFaCase(int32_t deviceId = kDefaultDeviceId);
-    AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse, AclnnFaParam param,
-                int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
-    AclnnFaCase(int32_t deviceId, const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse,
-                AclnnFaParam param, int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
-
+    AclnnFaCase();
+    AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse,
+                const AclnnFaParam &param, int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
     bool Run() override;
 
 protected:
     bool InitParam() override;
-
     bool InitOpInfo() override;
+    bool InitCurrentCasePtr() override;
 };
 
 } // namespace ops::adv::tests::fa

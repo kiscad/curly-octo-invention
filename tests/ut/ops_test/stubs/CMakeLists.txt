@@ -9,7 +9,8 @@
 
 set(_Target ${UTest_NamePrefix}_Stubs)
 set(_Sources
-        platform/platform_infos_def.cpp
+        acl/aclrt_stubs.cpp
+        platform/platform_stubs.cpp
         runtime/runtime_stubs.cpp
 )
 add_library(${_Target} SHARED)

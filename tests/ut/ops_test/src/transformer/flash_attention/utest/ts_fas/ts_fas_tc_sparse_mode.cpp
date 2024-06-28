@@ -1875,7 +1875,6 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_052)
      * 用例 预制条件修改, 期望结果设置
      */
     cs.preTilingRunCbf = FaCase::PreTilingRunCbf_SetPlatformInfoNull;
-    cs.forward.exp.success = false;
 
     /**
      * 运行用例

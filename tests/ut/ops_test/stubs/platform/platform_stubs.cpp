@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file platform_infos_def.cpp
+ * \file platform_stubs.cpp
  * \brief
  */
 

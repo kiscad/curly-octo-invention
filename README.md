@@ -90,7 +90,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
 
      如果使用非root用户安装，需要在安装命令后加上--user，例如**pip3 install protobuf==3.20.0 --user**。
 
-   - googletest（可选，仅在执行UT时需要安装该依赖）
+   - googletest（可选，仅执行UT时依赖，建议版本 [release-1.11.0](https://github.com/google/googletest/releases/tag/release-1.11.0)）
 
      如下以[googletest源码](https://github.com/google/googletest.git)编译安装为例，安装命令如下：
 
@@ -124,7 +124,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
      # CANN开发套件包安装命令示例：
      ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
      # 算子二进制包安装命令示例：
-     ./Ascend-cann-kernels-<soc_version>_<cann_version>_linux.run  --install -path=${install_path}
+     ./Ascend-cann-kernels-<soc_version>_<cann_version>_linux.run --install --install-path=${install_path}
      ```
 
      安装完成后，CANN开发套件包存储在\${install_path}指定路径；算子二进制包存储在`${install_path}/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel`路径。

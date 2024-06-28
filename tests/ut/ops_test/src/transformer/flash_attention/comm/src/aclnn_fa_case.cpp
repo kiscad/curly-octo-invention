@@ -13,6 +13,7 @@
  * \brief FlashAttentionScore / FlashAttentionScoreGrad Aclnn 测试用例.
  */
 
+#include <utility>
 #include "aclnn_fa_case.h"
 #include "tests/utils/log.h"
 #include "aclnnop/aclnn_flash_attention_score.h"
@@ -23,27 +24,33 @@ using namespace ops::adv::tests::fa;
 bool FasTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExecutor **opExecutor)
 {
     auto *cs = static_cast<AclnnFaCase *>(curCase);
-    auto *param = &cs->param;
+    auto *aclnnParam = &cs->aclnnParam;
 
     aclnnStatus ret;
-    if (!param->IsUnPaddingAttention()) {
+    if (!aclnnParam->IsUnPaddingAttention()) {
         ret = aclnnFlashAttentionScoreGetWorkspaceSize(
-            param->aclnnQuery.GetAclTensor(), param->aclnnKey.GetAclTensor(), param->aclnnValue.GetAclTensor(),
-            param->aclnnPse.GetAclTensor(), param->aclnnDropMask.GetAclTensor(), param->aclnnPaddingMask.GetAclTensor(),
-            param->aclnnAttenMask.GetAclTensor(), param->aclnnPrefixIntAry, param->scale, param->keepProb,
-            param->preTokens, param->nxtTokens, param->n1, (char *)param->layout.c_str(), param->innerPrecise,
-            param->sparseMode, param->aclnnSoftmaxMax.GetAclTensor(), param->aclnnSoftmaxSum.GetAclTensor(),
-            param->aclnnSoftmaxRes.GetAclTensor(), param->aclnnAttenRes.GetAclTensor(), workSpaceSize, opExecutor);
+            aclnnParam->aclnnQuery.GetAclTensor(), aclnnParam->aclnnKey.GetAclTensor(),
+            aclnnParam->aclnnValue.GetAclTensor(), aclnnParam->aclnnPse.GetAclTensor(),
+            aclnnParam->aclnnDropMask.GetAclTensor(), aclnnParam->aclnnPaddingMask.GetAclTensor(),
+            aclnnParam->aclnnAttenMask.GetAclTensor(), aclnnParam->aclnnPrefixIntAry, aclnnParam->scale,
+            aclnnParam->keepProb, aclnnParam->preTokens, aclnnParam->nxtTokens, aclnnParam->n1,
+            (char *)aclnnParam->layout.c_str(), aclnnParam->innerPrecise, aclnnParam->sparseMode,
+            aclnnParam->aclnnSoftmaxMax.GetAclTensor(), aclnnParam->aclnnSoftmaxSum.GetAclTensor(),
+            aclnnParam->aclnnSoftmaxRes.GetAclTensor(), aclnnParam->aclnnAttenRes.GetAclTensor(), workSpaceSize,
+            opExecutor);
         LOG_IF(ret != ACL_SUCCESS, LOG_ERR("aclnnFlashAttentionScoreGetWorkspaceSize failed, ERROR: %d", ret));
     } else {
         ret = aclnnFlashAttentionVarLenScoreGetWorkspaceSize(
-            param->aclnnQuery.GetAclTensor(), param->aclnnKey.GetAclTensor(), param->aclnnValue.GetAclTensor(),
-            param->aclnnPse.GetAclTensor(), param->aclnnDropMask.GetAclTensor(), param->aclnnPaddingMask.GetAclTensor(),
-            param->aclnnAttenMask.GetAclTensor(), param->aclnnPrefixIntAry, param->aclnnActualSeqQLenIntAry,
-            param->aclnnActualSeqKvLenIntAry, param->scale, param->keepProb, param->preTokens, param->nxtTokens,
-            param->n1, (char *)param->layout.c_str(), param->innerPrecise, param->sparseMode,
-            param->aclnnSoftmaxMax.GetAclTensor(), param->aclnnSoftmaxSum.GetAclTensor(),
-            param->aclnnSoftmaxRes.GetAclTensor(), param->aclnnAttenRes.GetAclTensor(), workSpaceSize, opExecutor);
+            aclnnParam->aclnnQuery.GetAclTensor(), aclnnParam->aclnnKey.GetAclTensor(),
+            aclnnParam->aclnnValue.GetAclTensor(), aclnnParam->aclnnPse.GetAclTensor(),
+            aclnnParam->aclnnDropMask.GetAclTensor(), aclnnParam->aclnnPaddingMask.GetAclTensor(),
+            aclnnParam->aclnnAttenMask.GetAclTensor(), aclnnParam->aclnnPrefixIntAry,
+            aclnnParam->aclnnActualSeqQLenIntAry, aclnnParam->aclnnActualSeqKvLenIntAry, aclnnParam->scale,
+            aclnnParam->keepProb, aclnnParam->preTokens, aclnnParam->nxtTokens, aclnnParam->n1,
+            (char *)aclnnParam->layout.c_str(), aclnnParam->innerPrecise, aclnnParam->sparseMode,
+            aclnnParam->aclnnSoftmaxMax.GetAclTensor(), aclnnParam->aclnnSoftmaxSum.GetAclTensor(),
+            aclnnParam->aclnnSoftmaxRes.GetAclTensor(), aclnnParam->aclnnAttenRes.GetAclTensor(), workSpaceSize,
+            opExecutor);
         LOG_IF(ret != ACL_SUCCESS, LOG_ERR("aclnnFlashAttentionVarLenScoreGetWorkspaceSize failed, ERROR: %d", ret));
     }
     return ret == ACL_SUCCESS;
@@ -52,11 +59,11 @@ bool FasTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExecutor **opE
 bool FasKernelRunCbf(void *curCase)
 {
     auto *cs = static_cast<AclnnFaCase *>(curCase);
-    auto *param = &cs->param;
-    auto *ctx = &cs->forwardCtx;
+    auto *aclnnParam = &cs->aclnnParam;
+    auto *ctx = &cs->aclnnForwardCtx;
 
     aclnnStatus ret;
-    if (!param->IsUnPaddingAttention()) {
+    if (!aclnnParam->IsUnPaddingAttention()) {
         ret = aclnnFlashAttentionScore(ctx->GetWorkspacePtr(), ctx->GetWorkspaceSize(), ctx->GetAclOpExecutor(),
                                        ctx->GetAclRtStream());
         LOG_IF(ret != ACL_SUCCESS, LOG_ERR("aclnnFlashAttentionScore failed, ERROR: %d", ret));
@@ -71,31 +78,35 @@ bool FasKernelRunCbf(void *curCase)
 bool FagTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExecutor **opExecutor)
 {
     auto *cs = static_cast<AclnnFaCase *>(curCase);
-    auto *param = &cs->param;
+    auto *aclnnParam = &cs->aclnnParam;
 
     aclnnStatus ret;
-    if (!param->IsUnPaddingAttention()) {
+    if (!aclnnParam->IsUnPaddingAttention()) {
         ret = aclnnFlashAttentionScoreGradGetWorkspaceSize(
-            param->aclnnQuery.GetAclTensor(), param->aclnnKey.GetAclTensor(), param->aclnnValue.GetAclTensor(),
-            param->aclnnDy.GetAclTensor(), param->aclnnPse.GetAclTensor(), param->aclnnDropMask.GetAclTensor(),
-            param->aclnnPaddingMask.GetAclTensor(), param->aclnnAttenMask.GetAclTensor(),
-            param->aclnnSoftmaxMax.GetAclTensor(), param->aclnnSoftmaxSum.GetAclTensor(),
-            param->aclnnSoftmaxRes.GetAclTensor(), param->aclnnAttenRes.GetAclTensor(), param->aclnnPrefixIntAry,
-            param->scale, param->keepProb, param->preTokens, param->nxtTokens, param->n1, (char *)param->layout.c_str(),
-            param->innerPrecise, param->sparseMode, param->aclnnDq.GetAclTensor(), param->aclnnDk.GetAclTensor(),
-            param->aclnnDv.GetAclTensor(), param->aclnnDpse.GetAclTensor(), workSpaceSize, opExecutor);
+            aclnnParam->aclnnQuery.GetAclTensor(), aclnnParam->aclnnKey.GetAclTensor(),
+            aclnnParam->aclnnValue.GetAclTensor(), aclnnParam->aclnnDy.GetAclTensor(),
+            aclnnParam->aclnnPse.GetAclTensor(), aclnnParam->aclnnDropMask.GetAclTensor(),
+            aclnnParam->aclnnPaddingMask.GetAclTensor(), aclnnParam->aclnnAttenMask.GetAclTensor(),
+            aclnnParam->aclnnSoftmaxMax.GetAclTensor(), aclnnParam->aclnnSoftmaxSum.GetAclTensor(),
+            aclnnParam->aclnnSoftmaxRes.GetAclTensor(), aclnnParam->aclnnAttenRes.GetAclTensor(),
+            aclnnParam->aclnnPrefixIntAry, aclnnParam->scale, aclnnParam->keepProb, aclnnParam->preTokens,
+            aclnnParam->nxtTokens, aclnnParam->n1, (char *)aclnnParam->layout.c_str(), aclnnParam->innerPrecise,
+            aclnnParam->sparseMode, aclnnParam->aclnnDq.GetAclTensor(), aclnnParam->aclnnDk.GetAclTensor(),
+            aclnnParam->aclnnDv.GetAclTensor(), aclnnParam->aclnnDpse.GetAclTensor(), workSpaceSize, opExecutor);
         LOG_IF(ret != ACL_SUCCESS, LOG_ERR("aclnnFlashAttentionScoreGradGetWorkspaceSize failed, ERROR: %d", ret));
     } else {
         ret = aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(
-            param->aclnnQuery.GetAclTensor(), param->aclnnKey.GetAclTensor(), param->aclnnValue.GetAclTensor(),
-            param->aclnnDy.GetAclTensor(), param->aclnnPse.GetAclTensor(), param->aclnnDropMask.GetAclTensor(),
-            param->aclnnPaddingMask.GetAclTensor(), param->aclnnAttenMask.GetAclTensor(),
-            param->aclnnSoftmaxMax.GetAclTensor(), param->aclnnSoftmaxSum.GetAclTensor(),
-            param->aclnnSoftmaxRes.GetAclTensor(), param->aclnnAttenRes.GetAclTensor(), param->aclnnPrefixIntAry,
-            param->aclnnActualSeqQLenIntAry, param->aclnnActualSeqKvLenIntAry, param->scale, param->keepProb,
-            param->preTokens, param->nxtTokens, param->n1, (char *)param->layout.c_str(), param->innerPrecise,
-            param->sparseMode, param->aclnnDq.GetAclTensor(), param->aclnnDk.GetAclTensor(),
-            param->aclnnDv.GetAclTensor(), param->aclnnDpse.GetAclTensor(), workSpaceSize, opExecutor);
+            aclnnParam->aclnnQuery.GetAclTensor(), aclnnParam->aclnnKey.GetAclTensor(),
+            aclnnParam->aclnnValue.GetAclTensor(), aclnnParam->aclnnDy.GetAclTensor(),
+            aclnnParam->aclnnPse.GetAclTensor(), aclnnParam->aclnnDropMask.GetAclTensor(),
+            aclnnParam->aclnnPaddingMask.GetAclTensor(), aclnnParam->aclnnAttenMask.GetAclTensor(),
+            aclnnParam->aclnnSoftmaxMax.GetAclTensor(), aclnnParam->aclnnSoftmaxSum.GetAclTensor(),
+            aclnnParam->aclnnSoftmaxRes.GetAclTensor(), aclnnParam->aclnnAttenRes.GetAclTensor(),
+            aclnnParam->aclnnPrefixIntAry, aclnnParam->aclnnActualSeqQLenIntAry, aclnnParam->aclnnActualSeqKvLenIntAry,
+            aclnnParam->scale, aclnnParam->keepProb, aclnnParam->preTokens, aclnnParam->nxtTokens, aclnnParam->n1,
+            (char *)aclnnParam->layout.c_str(), aclnnParam->innerPrecise, aclnnParam->sparseMode,
+            aclnnParam->aclnnDq.GetAclTensor(), aclnnParam->aclnnDk.GetAclTensor(), aclnnParam->aclnnDv.GetAclTensor(),
+            aclnnParam->aclnnDpse.GetAclTensor(), workSpaceSize, opExecutor);
         LOG_IF(ret != ACL_SUCCESS,
                LOG_ERR("aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize failed, ERROR: %d", ret));
     }
@@ -105,11 +116,11 @@ bool FagTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExecutor **opE
 bool FagKernelRunCbf(void *curCase)
 {
     auto *cs = static_cast<AclnnFaCase *>(curCase);
-    auto *param = &cs->param;
-    auto *ctx = &cs->reverseCtx;
+    auto *aclnnParam = &cs->aclnnParam;
+    auto *ctx = &cs->aclnnReverseCtx;
 
     aclnnStatus ret;
-    if (!param->IsUnPaddingAttention()) {
+    if (!aclnnParam->IsUnPaddingAttention()) {
         ret = aclnnFlashAttentionScoreGrad(ctx->GetWorkspacePtr(), ctx->GetWorkspaceSize(), ctx->GetAclOpExecutor(),
                                            ctx->GetAclRtStream());
         LOG_IF(ret != ACL_SUCCESS, LOG_ERR("aclnnFlashAttentionScoreGrad failed, ERROR: %d", ret));
@@ -121,63 +132,52 @@ bool FagKernelRunCbf(void *curCase)
     return ret == ACL_SUCCESS;
 }
 
-AclnnFaCase::AclnnFaCase(int32_t deviceId)
-    : AclnnFaCase(deviceId, "Undefined", true, "", OpInfo(), OpInfo(), AclnnFaParam(), kTilingTemplatePriority_Invalid)
+AclnnFaCase::AclnnFaCase()
+    : FaCase(), aclnnForwardCtx(AclnnContext()), aclnnReverseCtx(AclnnContext()), aclnnParam(AclnnFaParam())
 {
 }
 
 AclnnFaCase::AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse,
-                         AclnnFaParam param, int32_t tilingTemplatePriority)
-    : AclnnFaCase(kDefaultDeviceId, name, enable, dbgInfo, forward, reverse, param, tilingTemplatePriority)
+                         const AclnnFaParam &aclnnParam, int32_t tilingTemplatePriority)
+    : FaCase(name, enable, dbgInfo, std::move(forward), std::move(reverse), FaParam(), tilingTemplatePriority),
+      aclnnParam(aclnnParam)
 {
-}
-
-AclnnFaCase::AclnnFaCase(int32_t deviceId, const char *name, bool enable, const char *dbgInfo, OpInfo forward,
-                         OpInfo reverse, AclnnFaParam param, int32_t tilingTemplatePriority)
-    : AclnnCase(deviceId, name, enable, dbgInfo, tilingTemplatePriority), forward(std::move(forward)),
-      reverse(std::move(reverse)), param(std::move(param))
-{
-    this->forward.name = "FlashAttentionScore";
-    this->reverse.name = "FlashAttentionScoreGrad";
 }
 
 bool AclnnFaCase::Run()
 {
-    if (!enable) {
-        return true;
-    }
-    if (!forward.ProcessTiling(name)) {
-        return false;
-    }
-    if (!forward.ProcessKernel(name)) {
-        return false;
-    }
-    if (!reverse.ProcessTiling(name)) {
-        return false;
-    }
-    if (!reverse.ProcessKernel(name)) {
-        return false;
-    }
-    return true;
+    auto ret = FaCase::Run();
+    (void)aclnnFinalize();
+    return ret;
 }
 
 bool AclnnFaCase::InitParam()
 {
-    return param.Init();
+    return aclnnParam.Init();
 }
 
 bool AclnnFaCase::InitOpInfo()
 {
-    auto rst = forwardCtx.SetOpName(this->forward.name.c_str());
-    rst = rst && forwardCtx.SetTilingRunCbf(FasTilingRunCbf);
-    rst = rst && forwardCtx.SetKernelRunCbf(FasKernelRunCbf);
-    rst = rst && forwardCtx.SetOutputs(
-                     {&param.aclnnSoftmaxMax, &param.aclnnSoftmaxSum, &param.aclnnSoftmaxRes, &param.aclnnAttenRes});
-    rst = rst && forward.SetContext(&forwardCtx);
-    rst = rst && reverseCtx.SetOpName(this->reverse.name.c_str());
-    rst = rst && reverseCtx.SetTilingRunCbf(FagTilingRunCbf);
-    rst = rst && reverseCtx.SetKernelRunCbf(FagKernelRunCbf);
-    rst = rst && reverseCtx.SetOutputs({&param.aclnnDq, &param.aclnnDk, &param.aclnnDv, &param.aclnnDpse});
-    rst = rst && reverse.SetContext(&reverseCtx);
+    if (!FaCase::InitOpInfo()) {
+        return false;
+    }
+    auto rst = aclnnForwardCtx.SetOpName(this->forward.name.c_str());
+    rst = rst && aclnnForwardCtx.SetTilingRunCbf(FasTilingRunCbf);
+    rst = rst && aclnnForwardCtx.SetKernelRunCbf(FasKernelRunCbf);
+    rst = rst && aclnnForwardCtx.SetOutputs({&aclnnParam.aclnnSoftmaxMax, &aclnnParam.aclnnSoftmaxSum,
+                                             &aclnnParam.aclnnSoftmaxRes, &aclnnParam.aclnnAttenRes});
+    rst = rst && forward.SetContext(&aclnnForwardCtx);
+    rst = rst && aclnnReverseCtx.SetOpName(this->reverse.name.c_str());
+    rst = rst && aclnnReverseCtx.SetTilingRunCbf(FagTilingRunCbf);
+    rst = rst && aclnnReverseCtx.SetKernelRunCbf(FagKernelRunCbf);
+    rst = rst && aclnnReverseCtx.SetOutputs(
+                     {&aclnnParam.aclnnDq, &aclnnParam.aclnnDk, &aclnnParam.aclnnDv, &aclnnParam.aclnnDpse});
+    rst = rst && reverse.SetContext(&aclnnReverseCtx);
     return rst;
+}
+
+bool AclnnFaCase::InitCurrentCasePtr()
+{
+    Case::currentCasePtr = this;
+    return true;
 }

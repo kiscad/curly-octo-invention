@@ -74,10 +74,6 @@ bool AclnnContext::RunTiling()
 
 bool AclnnContext::RunKernelProcess()
 {
-    if (aclrtStream_ == nullptr) {
-        auto ret = aclrtCreateStream(&aclrtStream_);
-        LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclrtCreateStream failed, ERROR: %d", ret), return false);
-    }
     auto *curCase = ops::adv::tests::utils::Case::GetCurrentCase();
     if (curCase == nullptr) {
         LOG_ERR("Current case nil");
@@ -91,8 +87,6 @@ bool AclnnContext::RunKernelProcess()
         LOG_DBG("Op[%s] Run Kernel failed", opName_.c_str());
         return false;
     }
-    auto ret = aclrtSynchronizeStream(aclrtStream_);
-    LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclrtSynchronizeStream failed, ERROR: %d", ret), return false);
     return true;
 }
 

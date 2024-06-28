@@ -58,8 +58,12 @@ public:
     [[maybe_unused]] bool UnLoadTilingSo();
     [[maybe_unused]] [[nodiscard]] void *LoadTilingSoSym(const char *name);
 
+    [[maybe_unused]] bool LoadProtoSo(const char *relPath);
+    [[maybe_unused]] bool UnLoadProtoSo();
+
 private:
     void *tilingSoHdl_ = nullptr;
+    void *protoSoHdl_ = nullptr;
     std::string exeAbsPath_;
 };
 

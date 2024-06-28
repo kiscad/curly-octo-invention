@@ -428,7 +428,7 @@ REG_OP(FlashAttentionScore)
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
 
-    // 调用aaclnnFlashAttentionUnpaddingScoreGrad第一段接口
+    // 调用aclnnFlashAttentionUnpaddingScoreGrad第一段接口
     ret = aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize(q, k, v, dx, pse, dropMask, padding,
               attenmask, softmaxMax, softmaxSum, softmaxIn, attentionIn, prefix, acSeqQLen, acSeqKvLen, qStartIdx, kvStartIdx,
               scaleValue, keepProb, preTockens, nextTockens, headNum, layOut, innerPrecise, sparseMod, pseType,

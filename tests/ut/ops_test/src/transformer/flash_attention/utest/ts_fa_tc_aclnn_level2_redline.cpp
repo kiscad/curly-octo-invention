@@ -25,17 +25,38 @@ TEST_P(Ts_Fa_Ascend910B2_Aclnn_Level2_Redline, Tc_Redline)
 
 const auto Tc_Fa_Aclnn_Level2_Redline_Case = ::testing::Values(
 
-    AclnnFaCase("Test_001", true,                                        /* CaseName,Enable */
+    AclnnFaCase("Test_000", true,                                        /* CaseName,Enable */
                 "",                                                      /* DebugInfo */
-                OpInfo(ControlInfo(true, false),                         /* RunTiling,RunKernel */
+                OpInfo(ControlInfo(true, true),                          /* RunTiling,RunKernel */
                        ExpectInfo(true,                                  /* ExpectSuccess */
                                   ExpectInfo::kInvalidTilingKey,         /* ExpectTilingKey */
                                   ExpectInfo::kInvalidTilingBlockDim)),  /* ExpectTilingBlockDim */
-                OpInfo(ControlInfo(true, false),                         /* RunTiling,RunKernel */
+                OpInfo(ControlInfo(true, true),                          /* RunTiling,RunKernel */
                        ExpectInfo(true,                                  /* ExpectSuccess */
                                   ExpectInfo::kInvalidTilingKey,         /* ExpectTilingKey */
                                   ExpectInfo::kInvalidTilingBlockDim)),  /* ExpectTilingBlockDim */
                 AclnnFaParam(2, 5, 1, 2048, 2048, 128,                   /* B,N2,G,S1,S2,D */
+                             ge::DataType::DT_FLOAT16, LayoutType::BNSD, /* Dtype,Layout */
+                             0.125f, 0.9f, 65536, 65536,                 /* Scale,KeepProb,PreTokens,NxtTokens */
+                             0, 0,                                       /* InnerPrecise,SparseMode */
+                             PseShapeType::NONE,                         /* PseShapeType */
+                             DropMaskShapeType::B_N1_S1_S2DIV8,          /* DropMaskShapeType */
+                             PaddingMaskShapeType::NONE,                 /* PaddingMaskShapeType */
+                             AttenMaskShapeType::NONE,                   /* AttentionMaskShapeType */
+                             ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
+                             PrefixShapeType::NONE)                      /* PrefixShapeType */
+                ),
+    AclnnFaCase("Test_001", true,                                        /* CaseName,Enable */
+                "",                                                      /* DebugInfo */
+                OpInfo(ControlInfo(true, true),                          /* RunTiling,RunKernel */
+                       ExpectInfo(true,                                  /* ExpectSuccess */
+                                  ExpectInfo::kInvalidTilingKey,         /* ExpectTilingKey */
+                                  ExpectInfo::kInvalidTilingBlockDim)),  /* ExpectTilingBlockDim */
+                OpInfo(ControlInfo(true, true),                          /* RunTiling,RunKernel */
+                       ExpectInfo(true,                                  /* ExpectSuccess */
+                                  ExpectInfo::kInvalidTilingKey,         /* ExpectTilingKey */
+                                  ExpectInfo::kInvalidTilingBlockDim)),  /* ExpectTilingBlockDim */
+                AclnnFaParam(2, 5, 1, 4096, 2048, 128,                   /* B,N2,G,S1,S2,D */
                              ge::DataType::DT_FLOAT16, LayoutType::BNSD, /* Dtype,Layout */
                              0.125f, 0.9f, 65536, 65536,                 /* Scale,KeepProb,PreTokens,NxtTokens */
                              0, 0,                                       /* InnerPrecise,SparseMode */

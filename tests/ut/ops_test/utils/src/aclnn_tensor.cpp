@@ -25,6 +25,7 @@ std::map<ge::DataType, aclDataType> geDtype2AclDtypeMap = {{ge::DataType::DT_FLO
                                                            {ge::DataType::DT_BF16, ACL_BF16},
                                                            {ge::DataType::DT_FLOAT, ACL_FLOAT},
                                                            {ge::DataType::DT_BOOL, ACL_BOOL},
+                                                           {ge::DataType::DT_UINT8, ACL_UINT8},
                                                            {ge::DataType::DT_INT64, ACL_INT64}};
 }
 

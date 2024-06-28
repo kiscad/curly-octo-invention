@@ -13,26 +13,29 @@
 
 # 正向
 set(_FAS_OpApiSourcesExt
-        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score.cpp
-        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/aclnn_flash_attention_score.cpp
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score.cpp
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score/ophost/aclnn_flash_attention_score.cpp
+)
+set(_FAS_OpProtoSourcesExt
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_proto.cpp
 )
 file(GLOB _FAS_TilingSourcesExt_cc
-        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling*.cc"
+        "${OPS_ADV_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling*.cc"
 )
 file(GLOB _FAS_TilingSourcesExt_cpp
-        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling*.cpp"
+        "${OPS_ADV_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling*.cpp"
 )
 set(_FAS_TilingSourcesExt
         ${_FAS_TilingSourcesExt_cc}
         ${_FAS_TilingSourcesExt_cpp}
 )
 set(_FAS_TilingPrivateIncludesExt
-        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost
 )
 set(_FAS_KernelTilingDataDefH
-        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling.h
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score/ophost/flash_attention_score_tiling.h
 )
-aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score _FAS_KernelSourcesExt)
+aux_source_directory(${OPS_ADV_DIR}/src/transformer/flash_attention_score _FAS_KernelSourcesExt)
 set(_FAS_TargetPrivateIncludeExt
 )
 set(_FAS_TargetPrivateLinkLibrariesExt
@@ -40,14 +43,17 @@ set(_FAS_TargetPrivateLinkLibrariesExt
 
 # 反向
 set(_FAG_OpApiSourcesExt
-        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad.cpp
-        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/aclnn_flash_attention_score_grad.cpp
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad.cpp
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/aclnn_flash_attention_score_grad.cpp
+)
+set(_FAG_OpProtoSourcesExt
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_proto.cpp
 )
 file(GLOB _FASG_TilingSourcesExt_cc
-        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*.cc"
+        "${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*.cc"
 )
 file(GLOB _FASG_TilingSourcesExt_cpp
-        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*.cpp"
+        "${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*.cpp"
 )
 set(_FASG_TilingSourcesExt
         ${_FASG_TilingSourcesExt_cc}
@@ -56,14 +62,14 @@ set(_FASG_TilingSourcesExt
 set(_FASG_TilingPrivateIncludesExt
 )
 file(GLOB _FASG_KernelTilingDataDefH_def
-        "${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*_def.h"
+        "${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*_def.h"
 )
 set(_FASG_KernelTilingDataDefH
-        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling_common.h
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling_common.h
         ${_FASG_KernelTilingDataDefH_def}
-        ${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling.h
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling.h
 )
-aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/flash_attention_score_grad _FASG_KernelSourcesExt)
+aux_source_directory(${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad _FASG_KernelSourcesExt)
 set(_FAG_TargetPrivateIncludeExt
 )
 set(_FAG_TargetPrivateLinkLibrariesExt
@@ -74,6 +80,10 @@ set(_FAG_TargetPrivateLinkLibrariesExt
 set(_FA_OpApiSourcesExt
         ${_FAS_OpApiSourcesExt}
         ${_FAG_OpApiSourcesExt}
+)
+set(_FA_OpProtoSourcesExt
+        ${_FAS_OpProtoSourcesExt}
+        ${_FAG_OpProtoSourcesExt}
 )
 set(_FA_TilingSourcesExt
         ${_FAS_TilingSourcesExt}
@@ -88,7 +98,7 @@ set(_FA_KernelSourcesExt
         ${_FASG_KernelSourcesExt}
 )
 set(_FA_KernelTilingDataDefH
-        ${CMAKE_SOURCE_DIR}/src/utils/inc/tiling/data_copy_transpose_tiling_def.h
+        ${OPS_ADV_DIR}/src/utils/inc/tiling/data_copy_transpose_tiling_def.h
         ${_FAS_KernelTilingDataDefH}
         ${_FASG_KernelTilingDataDefH}
 )
@@ -110,6 +120,7 @@ OpsTest_Level2_AddOp(
         BRIEF                                   Fa
         SNAKE                                   flash_attention
         OPAPI_SOURCES_EXT                       ${_FA_OpApiSourcesExt}
+        PROTO_SOURCES_EXT                       ${_FA_OpProtoSourcesExt}
         TILING_SOURCES_EXT                      ${_FA_TilingSourcesExt}
         TILING_PRIVATE_INCLUDES_EXT             ${_FA_TilingPrivateIncludesExt}
         KERNEL_SOURCES_EXT                      ${_FA_KernelSourcesExt}

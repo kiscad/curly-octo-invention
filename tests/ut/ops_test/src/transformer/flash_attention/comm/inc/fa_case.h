@@ -53,14 +53,17 @@ public:
     typedef void (*PreTilingRunCbf)(DoTilingParam &tilingParam);
 
 public:
+    /* 算子控制信息 */
     OpInfo forward;
     OpInfo reverse;
     Context forwardCtx;
     Context reverseCtx;
+
+    /* 输入/输出 参数 */
     FaParam param;
 
-    gert::OpImplKernelRegistry::TilingKernelFunc fasTilingFunc = nullptr;
-    gert::OpImplKernelRegistry::TilingKernelFunc fagTilingFunc = nullptr;
+    gert::OpImplKernelRegistry::TilingKernelFunc fasOriginTilingFunc = nullptr;
+    gert::OpImplKernelRegistry::TilingKernelFunc fagOriginTilingFunc = nullptr;
     PreTilingRunCbf preTilingRunCbf = nullptr;
 
 public:
@@ -76,6 +79,7 @@ public:
 protected:
     bool InitParam() override;
     bool InitOpInfo() override;
+    bool InitOriginTilingFunc();
     bool InitCurrentCasePtr() override;
 };
 
