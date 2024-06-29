@@ -64,6 +64,10 @@ const int64_t S2_REUSE_SIZE_1024 = 1024L;
 const int64_t S1_REUSE_SIZE_3840 = 3840L;
 const int64_t S1_REUSE_SIZE_2048 = 2048L;
 const int64_t D_SPECIFIC_SIZE = 64L;
+const int64_t B_BALANCE_LOAD_SIZE_128 = 128L;
+const int64_t B_BALANCE_LOAD_SIZE_256 = 256L;
+const int64_t G_BALANCE_LOAD_SPECIFIC_SIZE = 2L;
+const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
 const int64_t BMM1_BASICBLOCK_M_128 = 128L;
 const int64_t BMM1_BASICBLOCK_N_256 = 256L;
 const int64_t BMM1_BASICBLOCK_K_64 = 64L;
@@ -1708,10 +1712,10 @@ ge::graphStatus FlashAttentionScoreTilingBase::PostTiling()
                                 tilingData.multiCoreParams.get_coreNum();
         workspaces[0] += pseAlibiBytes;
     }
-    OPS_LOG_D(context_, "[%s]final workspace size: %zu, pseAlibiBaseS1:%ld, pseAlibiBaseS2:%ld.",
+    OPS_LOG_D(context_, "[%s] final workspace size: %zu, pseAlibiBaseS1:%ld, pseAlibiBaseS2:%ld.",
               templateName, workspaces[0], pseAlibiBaseS1, pseAlibiBaseS2);
-    OPS_LOG_D_FULL(opName, "[%s]tiling data: %s", templateName, GetTilingDataDebugStr().c_str());
-    OPS_LOG_D(context_, "[%s]tiling data size: %zu", templateName, tilingData.GetDataSize());
+    OPS_LOG_D_FULL(opName, "[%s] tiling data: %s", templateName, GetTilingDataDebugStr().c_str());
+    OPS_LOG_D(context_, "[%s] tiling data size: %zu", templateName, tilingData.GetDataSize());
 
     return ge::GRAPH_SUCCESS;
 }
@@ -1866,6 +1870,10 @@ bool FlashAttentionScoreTilingBase::InitSparseValidArray(std::vector<int64_t> &s
         int64_t s2BlkNum = CeilDivision(s2Size, s2BasicBlock);
         int64_t validS1Size = CeilDivision(s1SparseValidSize, s1BasicBlock);
         int64_t validS2Size = CeilDivision(s2SparseValidSize, s2BasicBlock);
+        int64_t invalid_row_sparse_ratio = INVALID_ROW_SPARSE_RATIO;
+        if (s2Size <= s2BasicBlock) {
+            invalid_row_sparse_ratio = 1;
+        }
         for (int64_t i = 0; i < static_cast<int64_t>(sparseValidArray.size()); i++) {
             int64_t reduceBlk =
                 (i < validS1Size) ? 0 : (CeilDivision((i + 1) * s1BasicBlock - s1SparseValidSize, s2BasicBlock) - 1);
@@ -1873,7 +1881,7 @@ bool FlashAttentionScoreTilingBase::InitSparseValidArray(std::vector<int64_t> &s
                 std::min(s2BlkNum - validS2Size,
                          CeilDivision((i + 1) * s1BasicBlock + s2SparseValidSize, s2BasicBlock) - validS2Size);
             int64_t validBlockNum = validS2Size - reduceBlk + addBlk;
-            sparseValidArray[i] = validBlockNum > 0 ? validBlockNum : INVALID_ROW_SPARSE_RATIO;
+            sparseValidArray[i] = validBlockNum > 0 ? validBlockNum : invalid_row_sparse_ratio;
             maxValidS2Len = std::max(sparseValidArray[i] * s1BasicBlock, maxValidS2Len);
         }
     }
@@ -2767,6 +2775,14 @@ protected:
             return;
         }
 
+        if ((tilingData.inputParams.get_layoutType() == LAYOUT_BSND || tilingData.inputParams.get_layoutType() ==
+            LAYOUT_BSH) && s2Size <= L1REUSE_S2_Limit_2048 && dSize <= D_SPECIFIC_SIZE &&
+            bSize * n1Size <= L1REUSE_BNG_Limit) {
+            OPS_LOG_D(context_, "Current condition [dSize(%ld) && layout(BSH/BSND) && BN(%ld)] does not enable L1Reuse",
+                      dSize, bSize * n1Size);
+            return;
+        }
+
         if (tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::CAUSAL) ||
             tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::PREFIX)) {
             if (bSize * n1Size * gSize <= L1REUSE_BNG_Limit && s2Size <= L1REUSE_S2_Limit_2048) {
@@ -3297,6 +3313,7 @@ protected:
             s1SparseValidSize = std::min(AlignUp(preTokens, HIGH_PERF_BLOCK_SIZE), s1Size);
             s2SparseValidSize = std::min(AlignUp(nextTokens, HIGH_PERF_BLOCK_SIZE), s2Size);
             sparseType = SparseEnum::BAND;
+            isSparseValidSizeAligned = true;
             return true;
         }
 
@@ -3306,6 +3323,7 @@ protected:
                 s1SparseValidSize = std::min(AlignUp(preTokens, HIGH_PERF_BLOCK_SIZE), 0L);
                 s2SparseValidSize = std::min(AlignUp(nextTokens, HIGH_PERF_BLOCK_SIZE), s2Size);
                 sparseType = SparseEnum::BAND;
+                isSparseValidSizeAligned = true;
                 return true;
             } else {
                 OPS_LOG_E(context_,
@@ -3441,14 +3459,18 @@ protected:
         OPS_ERR_IF(sparseValidArray.size() == 0,
                    OPS_REPORT_VECTOR_INNER_ERR(opName, "Sparse valid array size should be larger than 0."),
                    return false);
-
+        uint8_t sparseType = tilingData.inputParams.get_sparseType();
         // 特殊系数, 代表s2Size=[128, 256, 384, 512, 640, 768, 896, 1024] 对应的真实耗时膨胀值
         // 如 {256, 384, 512, 640, 768, 896, 960, 1024}; {384, 512, 640, 768, 832, 896, 960, 1024};
         // 和 {256, 256, 512, 512, 768, 768, 1024, 1024};
         // cof数组可变化，以下为当前选择参数，可优化不对齐场景负载均衡
-        const int64_t cof[] = {256, 384, 512, 640, 768, 896, 960, 1024};
+        int64_t cof[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
+        if (sparseType == ALL_MASK && (bSize == B_BALANCE_LOAD_SIZE_128 || bSize == B_BALANCE_LOAD_SIZE_256) &&
+            gSize <= G_BALANCE_LOAD_SPECIFIC_SIZE) {
+            int64_t cof_tmp[BALANCE_LOAD_LIST_SIZE] = {128, 256, 384, 512, 640, 768, 896, 1024};
+            std::copy(std::begin(cof_tmp), std::end(cof_tmp), std::begin(cof));
+        }
         auto &coreParams = tilingData.coreParams;
-        uint8_t sparseType = tilingData.inputParams.get_sparseType();
         int64_t localAccumS1BlockNum = 0;
         for (int32_t i = 0; i < bSize; i++) {
             int64_t n2G = coreParams.get_n2OuterSize() * coreParams.get_gOuterSize();
