@@ -82,13 +82,17 @@ Atlas A2 训练系列产品
 
   - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，表示位置编码，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024；alibi位置编码场景，preTockens和nextTockens必须配置下三角；如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N],\[N]。
 
-  - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持UINT8\(标识8个1bit BOOL\)，[数据格式](common/数据格式.md)支持ND。
+  - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持UINT8，[数据格式](common/数据格式.md)支持ND，其shape和数据排布可表示为：
+
+    $$
+     (\sum_{b=0}^{B-1} (\sum_{n=0}^{N-1}(Sq*Skv)))/8
+    $$
 
   - paddingMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，**暂不支持该传参**。
 
-  - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
+  - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND。
 
-  - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
+  - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND。
 
   - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max,S2Max\]；综合约束请见[约束与限制](#1)。
 
@@ -98,7 +102,7 @@ Atlas A2 训练系列产品
 
   - softmaxInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，**预留参数暂未使用，调用时该参数需传空**。
 
-  - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。
+  - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型和shape与query一致，[数据格式](common/数据格式.md)支持ND。
 
   - prefixOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，代表prefix稀疏计算场景每个Batch的N值，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
 
@@ -185,7 +189,10 @@ Atlas A2 训练系列产品
 ## 约束与限制<a name="1"></a>
 
 - 该接口与pytorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配
-
+- 输入query、key、value、dy的B：batchsize必须相等。
+- 输入query、key、value、dy的input_layout必须一致。
+- 输入key/value的shape必须一致，在query/key/value的d大小相同的情况下，query/dy的shape必须一致。注：当前版本仅支持query/key/value的d大小相同的情况。
+- 支持输入query/dy的N和key/value的N不相等，但必须成比例关系，即Nq/Nkv必须是非0整数，Nq取值范围1~256。
 - 关于数据shape的约束，以inputLayout的TND为例，其中：
 
     -   B：取值范围为1\~2K。带prefixOptional的时候B最大支持1K。
@@ -194,7 +201,7 @@ Atlas A2 训练系列产品
     -   D：取值范围为1\~512。
     -   KeepProb：取值范围为(0, 1]。
 
-- prefixOptional稀疏计算仅支持压缩场景，sparseModeOptional=6。
+- prefixOptional稀疏计算仅支持压缩场景，sparseModeOptional=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
 - sparse_mode=7或者8时，不支持可选输入pseShiftOptional。
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入pseShiftOptional。
 - 关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\],TND的输入格式除外，此时为\[T, N, 8\]，注：T=B*S。

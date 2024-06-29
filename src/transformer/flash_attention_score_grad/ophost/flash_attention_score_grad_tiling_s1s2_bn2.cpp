@@ -1501,10 +1501,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::ProcessDropInfo() {
         dropMaskShapeSize *= dimValue;
     }
 
-    dropMaskShapeSize *= BITNUM;
-    if (dropMaskShapeSize < tmpData_.dropMaskSize) {
+    auto shapeSize = AlignUp(tmpData_.dropMaskSize, static_cast<int64_t>(BITNUM)) / BITNUM;
+    if (dropMaskShapeSize < shapeSize) {
         OPS_LOG_E(context_, "FAG Input dropMask shapeSize is invalid, it should not be less than %ld, but got %ld",
-                    tmpData_.dropMaskSize, dropMaskShapeSize);
+                  shapeSize, dropMaskShapeSize);
         return ge::GRAPH_FAILED;
     }
 
