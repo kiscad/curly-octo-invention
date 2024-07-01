@@ -2621,7 +2621,8 @@ protected:
         if (bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
             return false;
         }
-        if (bmm2.SetFixSplit(tmpS1BasicBlock, std::min(128L, tmpDBasicBlock)) != 0) {
+        int64_t maxDBasicBlock = AlignDown(aicoreParams_.l0cSize / (tmpS1BasicBlock * calcTypeSize), 16UL);
+        if (bmm2.SetFixSplit(tmpS1BasicBlock, std::min(maxDBasicBlock, tmpDBasicBlock)) != 0) {
             return false;
         }
         return true;
