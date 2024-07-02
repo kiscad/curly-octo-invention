@@ -8,7 +8,7 @@
 # ======================================================================================================================
 
 function(add_target_source)
-    cmake_parse_arguments(ADD "" "TARGET_NAME;BASE_TARGET;SRC_DIR" "" ${ARGN})
+    cmake_parse_arguments(ADD "" "BASE_TARGET;SRC_DIR" "TARGET_NAME" ${ARGN})
 
     get_target_property(all_srcs ${ADD_BASE_TARGET} SOURCES)
     set(add_srcs)
@@ -19,10 +19,6 @@ function(add_target_source)
         endif ()
     endforeach()
 
-    target_sources(${ADD_TARGET_NAME} PRIVATE
-            ${add_srcs}
-    )
-
     get_target_property(all_includes ${ADD_BASE_TARGET} INCLUDE_DIRECTORIES)
     set(add_includes)
     foreach(_include ${all_includes})
@@ -32,9 +28,15 @@ function(add_target_source)
         endif ()
     endforeach()
 
-    target_include_directories(${ADD_TARGET_NAME} PRIVATE
-            ${add_includes}
-    )
+    foreach(_target_name ${ADD_TARGET_NAME})
+        target_sources(${_target_name} PRIVATE
+                ${add_srcs}
+        )
+
+        target_include_directories(${_target_name} PRIVATE
+                ${add_includes}
+        )
+    endforeach()
 endfunction()
 
 function(op_add_subdirectory OP_LIST OP_DIR_LIST ALL_OP_DIR_LIST)
@@ -414,6 +416,85 @@ function(redefine_file_macro)
     endforeach()
 endfunction()
 
+function(add_static_ops)
+    cmake_parse_arguments(STATIC "" "SRC_DIR" "ACLNN_SRC;ACLNN_INNER_SRC" ${ARGN})
+    set(prepare_ops_adv_static_target prepare_ops_adv_static)
+    set(static_src_temp_dir ${CMAKE_CURRENT_BINARY_DIR}/static_src_temp_dir)
+    set(modified_files)
+    foreach(ops_type ${OPS_STATIC_TYPES})
+        get_target_property(all_srcs aclnn_ops_${ops_type} SOURCES)
+        set(add_srcs)
+        set(generate_aclnn_srcs)
+        foreach(_src ${all_srcs})
+            string(REGEX MATCH "^${STATIC_SRC_DIR}" is_match "${_src}")
+            if (is_match)
+                list(APPEND add_srcs ${_src})
+            endif ()
+        endforeach()
+
+        foreach(_src ${add_srcs})
+            get_filename_component(name_without_ext ${_src} NAME_WE)
+            string(REGEX REPLACE "^aclnn_" "" _op_name ${name_without_ext})
+
+            foreach(_aclnn_src ${STATIC_ACLNN_SRC})
+                get_filename_component(aclnn_name ${_aclnn_src} NAME_WE)
+                if("aclnn_${_op_name}" STREQUAL "${aclnn_name}")
+                    list(APPEND generate_aclnn_srcs ${_aclnn_src})
+                    break()
+                endif()
+            endforeach()
+
+            foreach(_aclnn_inner_src ${STATIC_ACLNN_INNER_SRC})
+                get_filename_component(aclnn_inner_name ${_aclnn_inner_src} NAME_WE)
+                if("aclnnInner_${_op_name}" STREQUAL "${aclnn_inner_name}")
+                    list(APPEND generate_aclnn_srcs ${_aclnn_inner_src})
+                    break()
+                endif()
+            endforeach()
+        endforeach()
+
+        if(add_srcs)
+            list(TRANSFORM add_srcs REPLACE "${STATIC_SRC_DIR}" "${static_src_temp_dir}" OUTPUT_VARIABLE add_static_srcs)
+            list(APPEND modified_files ${add_static_srcs})
+            set(aclnn_ops_static_target aclnn_ops_${ops_type}_static)
+            set_source_files_properties(${add_static_srcs}
+                    TARGET_DIRECTORY ${aclnn_ops_static_target}
+                    PROPERTIES GENERATED TRUE
+            )
+
+            target_sources(${aclnn_ops_static_target} PRIVATE
+                    ${add_static_srcs}
+            )
+            add_dependencies(${aclnn_ops_static_target} ${prepare_ops_adv_static_target})
+        endif()
+
+        if(generate_aclnn_srcs)
+            list(REMOVE_DUPLICATES generate_aclnn_srcs)
+            set(aclnn_op_target acl_op_${ops_type}_builtin)
+            set_source_files_properties(${generate_aclnn_srcs}
+                    TARGET_DIRECTORY ${aclnn_op_target}
+                    PROPERTIES GENERATED TRUE
+            )
+
+            target_sources(${aclnn_op_target} PRIVATE
+                    ${generate_aclnn_srcs}
+            )
+        endif()
+    endforeach()
+
+    if(NOT TARGET ${prepare_ops_adv_static_target})
+        list(REMOVE_DUPLICATES modified_files)
+        add_custom_command(OUTPUT ${static_src_temp_dir}
+                COMMAND mkdir -p ${static_src_temp_dir}
+                COMMAND cp -rf ${STATIC_SRC_DIR}/src ${static_src_temp_dir}
+                COMMAND ${HI_PYTHON} -B ${OPS_STATIC_SCRIPT} InsertIni -p ${static_src_temp_dir} -f ${modified_files}
+        )
+
+        add_custom_target(${prepare_ops_adv_static_target}
+                DEPENDS ${static_src_temp_dir}
+        )
+    endif()
+endfunction()
 
 if (BUILD_OPEN_PROJECT)
     if (TESTS_UT_OPS_TEST)

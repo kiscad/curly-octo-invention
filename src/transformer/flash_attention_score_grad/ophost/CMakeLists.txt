@@ -22,14 +22,11 @@ target_sources(opapi PRIVATE
         flash_attention_score_grad.cpp
         aclnn_flash_attention_score_grad.cpp
 )
+
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(aclnn_ops_train PRIVATE
             flash_attention_score_grad.cpp
             aclnn_flash_attention_score_grad.cpp
-    )
-
-    target_sources(aclnn_ops_infer PRIVATE
-            flash_attention_score_grad.cpp
     )
 endif ()
 

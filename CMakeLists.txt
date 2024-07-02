@@ -208,20 +208,6 @@ foreach (OP_DIR ${ALL_OP_DIR_LIST})
     add_subdirectory(${OP_DIR}/ophost)
 endforeach ()
 
-if (NOT BUILD_OPEN_PROJECT)
-    add_target_source(
-            TARGET_NAME opmaster_rt2.0
-            BASE_TARGET optiling
-            SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}
-    )
-
-    add_target_source(
-            TARGET_NAME opsproto_rt2.0
-            BASE_TARGET opsproto
-            SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}
-    )
-endif ()
-
 # ------------------------------------------------ aclnn ------------------------------------------------
 get_target_property(base_aclnn_srcs op_host_aclnn SOURCES)
 get_target_property(base_aclnn_inner_srcs op_host_aclnnInner SOURCES)
@@ -362,6 +348,24 @@ else()
         )
         add_dependencies(opsproto_rt2.0 ops_proto_headers)
     endif ()
+
+    add_target_source(
+            TARGET_NAME opmaster_rt2.0 opmaster_static_rt2.0
+            BASE_TARGET optiling
+            SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_target_source(
+            TARGET_NAME opsproto_rt2.0 opsproto_static_rt2.0
+            BASE_TARGET opsproto
+            SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_static_ops(
+            ACLNN_SRC ${generate_aclnn_srcs}
+            ACLNN_INNER_SRC ${generate_aclnn_inner_srcs}
+            SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}
+    )
 endif ()
 
 if (generate_aclnn_headers)
