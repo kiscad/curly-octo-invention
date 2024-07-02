@@ -45,7 +45,7 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |           ├── log                                # 日志头文件
   |           ├── tiling                             # 公共tiling头文件
   ├── tests
-  |   ├── ut                                         # 算子UT用例       
+      ├── ut                                         # 算子UT用例
   ```
 
 ## 融合算子列表
@@ -58,7 +58,6 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                                                                                      | <li>[FlashAttentionScoreGrad](./docs/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./docs/FlashAttentionUnpaddingScoreGrad.md)          |
 | FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数**。                    | <li>[FlashAttentionScoreGradV2](./docs/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./docs/FlashAttentionUnpaddingScoreGradV2.md) |
 
-更多融合算子请参见[昇腾社区](https://www.hiascend.com/document/redirect/CannCommunityFusionOp)。
 
 ## 环境准备<a name="1"></a>
 
@@ -112,7 +111,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
      # CANN开发套件包安装命令示例：
      ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
      # 算子二进制包安装命令示例：
-     ./Ascend-cann-kernels-<soc_version>_<cann_version>_linux.run  --install
+     ./Ascend-cann-kernels-<soc_version>_<cann_version>_linux.run --install
      ```
 
      - 若使用root用户安装，安装完成后CANN开发套件包存储在`/usr/local/Ascend/ascend-toolkit/latest`路径；算子二进制包存储在`/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/kernel`路径。
@@ -134,7 +133,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
    - 默认路径，root用户安装
 
      ```bash
-      source /usr/local/Ascend/ascend-toolkit/set_env.sh
+     source /usr/local/Ascend/ascend-toolkit/set_env.sh
      ```
 
    - 默认路径，非root用户安装
@@ -167,7 +166,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
   ```bash
   cd cann-ops-adv
   mkdir build && cd build     # 在融合算子源码根目录下创建临时目录并进入
-  cmake ..                  
+  cmake ..
   make package -j 并发数      # 编译并生成自定义算子run包，并发数请替换为实际取值
   ```
 
@@ -188,8 +187,8 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
 安装前，需确保所安装的自定义算子包与所安装CANN开发套件包CPU架构一致，并且要先设置CANN开发套件包环境变量，然后再进行安装，仅支持在配套版本安装自定义算子包，安装命令如下：
 
   ```bash
-  source /usr/local/Ascend/ascend-toolkit/set_env.sh # 设置CANN开发套件包环境变量，以root用户默认路径为例，如已设置，则请忽略该操作 
-  ./CANN-custom_ops-<cann_version>-linux.<arch>.run --quiet         # 安装自定义算子run包     
+  source /usr/local/Ascend/ascend-toolkit/set_env.sh # 设置CANN开发套件包环境变量，以root用户默认路径为例，如已设置，则请忽略该操作
+  ./CANN-custom_ops-<cann_version>-linux.<arch>.run --quiet         # 安装自定义算子run包
   ```
 
 执行上述命令后，自定义算子run包会默认安装到CANN软件包目录，例如，`/usr/local/Ascend/ascend-toolkit/latest/opp/vendors/` 目录。

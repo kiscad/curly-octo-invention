@@ -172,7 +172,7 @@ REG_OP(FlashAttentionScore)
 
 - aclnn单算子调用方式
 
-  通过aclnn单算子调用示例如下：
+  通过aclnn单算子调用示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
 
   ```C++
   #include <iostream>
