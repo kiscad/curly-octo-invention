@@ -134,8 +134,14 @@ ge::graphStatus CheckAttentionInShape(gert::TilingContext *context)
 }
 
 ge::graphStatus CheckSoftmaxDtype(gert::TilingContext *context) {
-    auto softmaxMaxType = static_cast<uint32_t>(context->GetOptionalInputDesc(SOFTMAX_MAX)->GetDataType());
-    auto softmaxSumType = static_cast<uint32_t>(context->GetOptionalInputDesc(SOFTMAX_SUM)->GetDataType());
+    auto softmaxMax = context->GetOptionalInputDesc(SOFTMAX_MAX);
+    auto softmaxSum = context->GetOptionalInputDesc(SOFTMAX_SUM);
+    OPS_ERR_IF(softmaxMax == nullptr || softmaxSum == nullptr,
+               OPS_REPORT_VECTOR_INNER_ERR(context, "softmax_max or softmax_sum is nullptr."),
+               return ge::GRAPH_FAILED);
+
+    auto softmaxMaxType = static_cast<uint32_t>(softmaxMax->GetDataType());
+    auto softmaxSumType = static_cast<uint32_t>(softmaxSum->GetDataType());
     
     bool softmaxTypeCheck = (softmaxMaxType == softmaxSumType) &&
                             (softmaxMaxType == ge::DT_FLOAT);
@@ -147,8 +153,14 @@ ge::graphStatus CheckSoftmaxDtype(gert::TilingContext *context) {
 }
 
 ge::graphStatus CheckAttentionInDtype(gert::TilingContext *context) {
-    auto queryType = static_cast<uint32_t>(context->GetInputDesc(QUERY)->GetDataType());
-    auto attentionInType = static_cast<uint32_t>(context->GetOptionalInputDesc(ATTENTION_IN)->GetDataType());
+    auto query = context->GetInputDesc(QUERY);
+    auto attentionIn = context->GetOptionalInputDesc(ATTENTION_IN);
+    OPS_ERR_IF(query == nullptr || attentionIn == nullptr,
+               OPS_REPORT_VECTOR_INNER_ERR(context, "query or attentionIn is nullptr."),
+               return ge::GRAPH_FAILED);
+
+    auto queryType = static_cast<uint32_t>(query->GetDataType());
+    auto attentionInType = static_cast<uint32_t>(attentionIn->GetDataType());
 
     OPS_ERR_IF(queryType != attentionInType,
                OPS_REPORT_VECTOR_INNER_ERR(context, "invalid attentionIn dtype should be same with query's dtype"),

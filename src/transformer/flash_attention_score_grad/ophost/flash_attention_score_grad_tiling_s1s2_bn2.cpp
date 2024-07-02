@@ -44,6 +44,9 @@ constexpr int64_t GM_ALIGN = 512;
 constexpr uint32_t MAX_STRIDE_LIMIT = 65535;
 constexpr uint32_t MM_RATIO_4 = 4;
 constexpr uint32_t PSE_ALIBI_S1_SIZE = 1024;
+constexpr uint32_t PSE_ALIBI_S2_LIMIT_SIZE = 1024;
+constexpr uint32_t PSE_DIM_NUM_1 = 1;
+constexpr uint32_t PSE_DIM_NUM_2 = 2;
 constexpr uint32_t MATMUL_MINI_N = 16;
 constexpr uint32_t VEC_REPEAT_LIMIT = 255;
 constexpr uint32_t BAND_MODE = 3;
@@ -367,7 +370,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
     */
     auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
     auto pse = context_->GetOptionalInputDesc(PSE_SHIFT);
-    if (pseShape != nullptr && pseShape->GetStorageShape().GetDimNum() != 0) {
+    if (pse != nullptr && pseShape != nullptr && pseShape->GetStorageShape().GetDimNum() != 0) {
         // pse support [B N S1 S2](0) + [B N 1 S2](1) + [1 N S1 S2](2)
         // pse support alibi: [B N H S2](3) + [1 N H S2](4)
         tmpData_.pse_cfg = PseConfig::EXIST_PSE;
@@ -387,14 +390,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
         }
         if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
             tmpData_.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
-            if (pseShapeDims == 1) {
+            if (pseShapeDims == PSE_DIM_NUM_1) {
                 auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
                 OPS_ERR_IF(dim0 != tmpData_.n2 * tmpData_.g,
                            OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid pse shape %ld, should be same with n1 %ld",
                            dim0, tmpData_.n2 * tmpData_.g),
                            return ge::GRAPH_FAILED);
                 td_.opInfo.set_pseShapeType(PSE_1_N2_G_SLOPE);
-            } else if (pseShapeDims == 2) {
+            } else if (pseShapeDims == PSE_DIM_NUM_2) {
                 auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
                 auto dim1 = pseShape->GetStorageShape().GetDim(DIM_1);
                 OPS_ERR_IF(dim0 != tmpData_.b || dim1 != tmpData_.n2 * tmpData_.g,
@@ -407,7 +410,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPseInfo()
                 OPS_LOG_E(context_, "pse inner mode, unsupported pse shape");
                 return ge::GRAPH_FAILED;
             }
-        } else if (pseShapeDims == 1 && isUnpad) {
+        } else if (pseShapeDims == PSE_DIM_NUM_1 && isUnpad) {
             auto dim0 = storageShape.GetDim(DIM_0);
             int64_t shapeN1 = td_.opInfo.get_N2() * td_.opInfo.get_G();
             bool isUnpadBN1S = isUnpad && (dim0 == tmpData_.t2 * shapeN1);
@@ -670,7 +673,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
         }
     }
     td_.opInfo.set_pseType(tmpData_.pseType);
-
 
     SetBandIdx();
     status = CheckTokens();
@@ -1256,8 +1258,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
     workspaces[0] += dqWorkspaceLen + dkWorkspaceLen + dvWorkspaceLen;
     if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
         tmpData_.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
-        tmpData_.pseAlibiBaseS2 = 1024;
-        int64_t s2Tail = td_.opInfo.get_S2() % 1024;
+        tmpData_.pseAlibiBaseS2 = PSE_ALIBI_S2_LIMIT_SIZE;
+        int64_t s2Tail = td_.opInfo.get_S2() % PSE_ALIBI_S2_LIMIT_SIZE;
         if (s2Tail != 0) {
             tmpData_.pseAlibiBaseS1 = std::min(static_cast<int64_t>(baseMmm),
                                                UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
@@ -1494,6 +1496,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::ProcessDropInfo() {
                 return ge::GRAPH_FAILED);
 
     auto dropMaskShape = context_->GetOptionalInputShape(DROP_MASK);
+    OPS_ERR_IF(dropMaskShape == nullptr,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG keepProb [%f], dropMaskShape can not be nullptr",
+                td_.opInfo.get_keepProb()),
+                return ge::GRAPH_FAILED);
     int64_t dropMaskDim = dropMaskShape->GetStorageShape().GetDimNum();
     int64_t dropMaskShapeSize = 1;
     for (int64_t i = 0; i < dropMaskDim; ++i) {

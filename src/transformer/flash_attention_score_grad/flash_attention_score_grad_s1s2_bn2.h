@@ -2365,7 +2365,6 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             } else {
                 pingLowerMask = pingLowerMask + (pingVar << (7 - i));
             }
-
         }
     }
 

@@ -32,9 +32,11 @@ constexpr uint32_t TEMP_BUFFER_REMAIN_SIZE = 1024 * 2;
 
 constexpr uint32_t ATTEN_MASK_SHAPE_DIMS_0 = 0;
 constexpr uint32_t ATTEN_MASK_SHAPE_DIMS_1 = 1;
-
 constexpr uint32_t ATTEN_MASK_DIM_LENGTH_2 = 2;
 constexpr uint32_t ATTEN_MASK_DIM_LENGTH_4 = 4;
+
+constexpr uint32_t PSE_DIM_NUM_1 = 1;
+constexpr uint32_t PSE_DIM_NUM_2 = 2;
 
 constexpr uint32_t INPUT_FROAMT_BN2GS2D = 0; // BNSD
 constexpr uint32_t INPUT_FROAMT_S2BN2GD = 1; // SBH
@@ -78,6 +80,7 @@ constexpr uint32_t CV_RATIO_2 = 2;
 constexpr uint32_t CV_RATIO_4 = 4;
 constexpr uint32_t CV_RATIO_16 = 16;
 constexpr uint32_t WORKSPACE_BUFFER = 20 * 1024 * 1024;
+constexpr uint32_t PSE_ALIBI_S2_LIMIT_SIZE = 1024;
 constexpr uint32_t BIT_NUMS = 8;
 constexpr uint32_t S2_NZ_SIZE = 128;
 constexpr uint32_t MM12_ND2NZ_SIZE = 5000;
@@ -373,14 +376,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const 
     if (fBaseParams.pseType == PSE_INNER_MUL_ADD_TYPE ||
         fBaseParams.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
         // 输入为[N1]或者[B, N1]
-        if (pseShapeDim == 1) {
+        if (pseShapeDim == PSE_DIM_NUM_1) {
             auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
             OPS_ERR_IF(dim0 != fBaseParams.n1,
                    OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid pse shape %ld, should be same with n1 %ld",
                    dim0, fBaseParams.n1),
                    return ge::GRAPH_FAILED);
             fBaseParams.pseShapeType = PSE_1_N2_G_SLOPE;
-        } else if (pseShapeDim == 2) {
+        } else if (pseShapeDim == PSE_DIM_NUM_2) {
             auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
             auto dim1 = pseShape->GetStorageShape().GetDim(DIM_1);
             OPS_ERR_IF(dim0 != fBaseParams.b || dim1 != fBaseParams.n1,
@@ -393,7 +396,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const 
             OPS_LOG_E(context_, "pse inner mode, unsupported pse shape");
             return ge::GRAPH_FAILED;
         }
-    } else if (pseShapeDim == 1 && isTnd) {
+    } else if (pseShapeDim == PSE_DIM_NUM_1 && isTnd) {
         auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
         bool isTndPseBN1S = isTnd && (dim0 == fBaseParams.t2 * fBaseParams.n1);
         bool isTndPseBNSS = isTnd && (dim0 == fBaseParams.sumS1S2Product * fBaseParams.n1);
@@ -414,6 +417,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::CheckAttenMaskShape()
 {
     auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);
+    OPS_ERR_IF(attenMaskShape == nullptr,
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "attenMaskShape is nullptr."),
+               return ge::GRAPH_FAILED);
     auto storageShape = attenMaskShape->GetStorageShape();
     size_t dimNum = storageShape.GetDimNum();
     fBaseParams.attenMaskS2Size = storageShape.GetDim(dimNum - LAST_AXIS_IDX);
@@ -554,6 +560,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
                OPS_REPORT_VECTOR_INNER_ERR(context_, "headNum is 0."),
                return ge::GRAPH_FAILED);
 
+    OPS_ERR_IF(queryShape == nullptr,
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "queryShape is nullptr."),
+               return ge::GRAPH_FAILED);
+
     uint32_t dimSize = queryShape->GetStorageShape().GetDimNum();
     OPS_ERR_IF(static_cast<size_t>(dimSize) != strlen(inputLayout),
                OPS_REPORT_VECTOR_INNER_ERR(context_, "layout dims is not inputLayout's length."),
@@ -683,6 +693,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessDropInfo(const
                 OPS_REPORT_VECTOR_INNER_ERR(context_,
                 "FAG keepProb [%f], dropMask can not be nullptr", fBaseParams.keepProb),
                 return ge::GRAPH_FAILED);
+
     auto dropMaskType = dropMask->GetDataType();
     OPS_ERR_IF(dropMaskType != ge::DT_UINT8,
                 OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid dropMask dtype[%s], only support uint8.",
@@ -690,6 +701,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessDropInfo(const
                 return ge::GRAPH_FAILED);
 
     auto dropMaskShape = context_->GetOptionalInputShape(DROP_MASK);
+    OPS_ERR_IF(dropMaskShape == nullptr,
+                OPS_REPORT_VECTOR_INNER_ERR(context_,
+                "FAG keepProb [%f], dropMaskShape can not be nullptr", fBaseParams.keepProb),
+                return ge::GRAPH_FAILED);
+
     int64_t dropMaskDim = dropMaskShape->GetStorageShape().GetDimNum();
     int64_t dropMaskShapeSize = 1;
     for (int64_t i = 0; i < dropMaskDim; ++i) {
@@ -721,15 +737,15 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessDropInfo(const
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
 {
+    OPS_ERR_IF(context_->GetAttrs() == nullptr,
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "GetAttrs is nullptr."),
+               return ge::GRAPH_FAILED);
+
     auto ret = GetBaseShapeInfo();
     if (ret != ge::GRAPH_SUCCESS) {
         PrintShapeInfo();
         return ret;
     }
-
-    OPS_ERR_IF(context_->GetAttrs() == nullptr,
-               OPS_REPORT_VECTOR_INNER_ERR(context_, "GetAttrs is nullptr."),
-               return ge::GRAPH_FAILED);
 
     const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
 
@@ -1212,8 +1228,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
 
     if (fBaseParams.pseType == PSE_INNER_MUL_ADD_TYPE ||
         fBaseParams.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
-        fBaseParams.pseAlibiBaseS2 = 1024;
-        int64_t s2Tail = fBaseParams.s2 % 1024;
+        fBaseParams.pseAlibiBaseS2 = PSE_ALIBI_S2_LIMIT_SIZE;
+        int64_t s2Tail = fBaseParams.s2 % PSE_ALIBI_S2_LIMIT_SIZE;
         if (s2Tail != 0) {
             fBaseParams.pseAlibiBaseS1 = std::min(static_cast<int64_t>(s1Inner),
                                                   UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
@@ -1223,8 +1239,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
         }
         fBaseParams.pseAlibiBaseS1 = std::max(fBaseParams.pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1Inner);
         if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
-            if (fBaseParams.s2 > 1024) {
-                fBaseParams.pseAlibiBaseS2 = 1024;
+            if (fBaseParams.s2 > PSE_ALIBI_S2_LIMIT_SIZE) {
+                fBaseParams.pseAlibiBaseS2 = PSE_ALIBI_S2_LIMIT_SIZE;
             } else {
                 fBaseParams.pseAlibiBaseS2 = fBaseParams.s2Align;
             }
