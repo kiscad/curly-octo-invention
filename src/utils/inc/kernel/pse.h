@@ -295,10 +295,16 @@ __aicore__ inline void PseAlibiCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INP
         }
         int64_t offset = PseAlibiComputeOffset<layOutType, hasPse>(pseInfo);
         if constexpr (IsSameType<INPUT_T, T>::value) {
-            DataCopyIn<INPUT_T, hasPse>(dstTensor, srcTensor, offset, pseInfo.vec1S1RealSize, pseInfo.readS2Size,
+            if (!pseInfo.align8){
+                DataCopyIn<INPUT_T, hasPse>(dstTensor, srcTensor, offset, pseInfo.vec1S1RealSize, pseInfo.readS2Size,
                                         pseInfo.pseS2Size);
+            } else {
+                DataCopyInAlign8<INPUT_T, hasPse>(dstTensor, srcTensor, offset, pseInfo.vec1S1RealSize,
+                        pseInfo.readS2Size, pseInfo.pseS2Size);
+            }
             return;
         }
+
         DataCopyIn<INPUT_T, hasPse>(tmpTensor, srcTensor, offset, pseInfo.vec1S1RealSize, pseInfo.readS2Size,
                                     pseInfo.pseS2Size);
         if (pseInfo.needCast) {

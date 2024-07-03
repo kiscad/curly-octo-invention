@@ -455,6 +455,7 @@ protected:
 
     PingPongEmitInsn pingEI;
     PingPongEmitInsn pongEI;
+    bool isPseInnerGenerate{0};
 
     // const
     constexpr static const uint32_t BNGSD = 0;
@@ -527,6 +528,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             tilingData->opInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE)) {
             LocalTensor<half> pseHelpBuffer = vecQue.GetWithOffset<half>(16 * 1024 / sizeof(half), 116 * 1024);
             PseInnerAlibiCreate<true>(this->pseAlibiGm, pseHelpBuffer, pseInfo);
+            isPseInnerGenerate = true;
         }
     }
 
@@ -848,7 +850,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     usedWorkspaceLen += dqWorkspaceLen + dkWorkspaceLen + dvWorkspaceLen;
 
     int64_t pseInnerAlibiSize = tilingData->opInfo.pseAlibiBaseS1 *
-                                this->tilingData->opInfo.pseAlibiBaseS2 * sizeof(T1);
+                                this->tilingData->opInfo.pseAlibiBaseS2 * sizeof(half);
     int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;
 
     uint64_t pseAlibiAddr = dvAddr + dvWorkspaceLen / sizeof(float);
@@ -1929,6 +1931,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         dropMaskInfo.s2TotalSize = realS2;
 
         CopyInDropMask<true>(dropmaskTensor, dropoutWorkspaceGm, dropMaskGm, this->dropMaskInfo);
+        if constexpr (IsSameType<T1, float>::value) {
+            pipe_barrier(PIPE_ALL);
+        }
     }
 }
 
@@ -2196,17 +2201,28 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
                 dropMaskInfo.lstAxis = emitInsn.s2InnerAlign;
                 dropMaskInfo.maskLstAxis = emitInsn.s2Inner;
                 ComputeDropMask<T2, true>(b32Node0, mm2Tensor, dropmaskTensor, b8FusedTensor, this->dropMaskInfo);
+                pipe_barrier(PIPE_ALL);
             }
 
             if (lowerMask != 0) {
                 pipe_barrier(PIPE_V);
                 uint64_t mask[2] = {static_cast<uint64_t>(lowerMask), static_cast<uint64_t>(highMask)};
                 if constexpr (DROPOUT_CFG != 0) {
-                    Duplicate<T1>(b32Node0[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                    if (isPseInnerGenerate) {
+                        Duplicate<T1>(b32Node0[emitInsn.s2InnerAlign - 16], 0, mask, emitInsn.s1Inner, 1,
+                                emitInsn.s2InnerAlign / dataCopyBlockNum);
+                    } else {
+                        Duplicate<T1>(b32Node0[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
                             emitInsn.s2InnerAlign / dataCopyBlockNum);
+                    }
                 } else {
-                    Duplicate<T1>(mm2Tensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                    if (isPseInnerGenerate) {
+                        Duplicate<T1>(mm2Tensor[emitInsn.s2InnerAlign - 16], 0, mask, emitInsn.s1Inner, 1,
                             emitInsn.s2InnerAlign / dataCopyBlockNum);
+                    } else {
+                        Duplicate<T1>(mm2Tensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                            emitInsn.s2InnerAlign / dataCopyBlockNum);
+                    }
                 }
             }
 
@@ -2304,8 +2320,13 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
                 Duplicate<T1>(pseTensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
                           emitInsn.s2InnerAlign / dataCopyBlockNum);
             } else {
-                Duplicate<T1>(mm2Tensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                if (isPseInnerGenerate) {
+                    Duplicate<T1>(mm2Tensor[emitInsn.s2InnerAlign - 16], 0, mask, emitInsn.s1Inner, 1,
                           emitInsn.s2InnerAlign / dataCopyBlockNum);
+                } else {
+                    Duplicate<T1>(mm2Tensor[emitInsn.s2InnerAlign - dataCopyBlockNum], 0, mask, emitInsn.s1Inner, 1,
+                          emitInsn.s2InnerAlign / dataCopyBlockNum);
+                }
             }
         }
 
@@ -2354,7 +2375,11 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     }
     if (rp.vPingLoopS2 == rp.vS2Times - 1) {
         rp.vPingS2Inner = rp.vS2InnerTail;
-        rp.vPingS2InnerAlign = (rp.vS2InnerTail + dataCopyBlockNum - 1) / dataCopyBlockNum * dataCopyBlockNum;
+        if (isPseInnerGenerate) {
+            rp.vPingS2InnerAlign = (rp.vS2InnerTail + 15) / 16 * 16;
+        } else {
+            rp.vPingS2InnerAlign = (rp.vS2InnerTail + dataCopyBlockNum - 1) / dataCopyBlockNum * dataCopyBlockNum;
+        }
     }
 
     pingLowerMask = 0;
@@ -2363,7 +2388,11 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             if constexpr (!IsSameType<T1, float>::value) {
                 pingLowerMask = pingLowerMask + (pingVar << (15 - i));
             } else {
-                pingLowerMask = pingLowerMask + (pingVar << (7 - i));
+                if (isPseInnerGenerate) {
+                    pingLowerMask = pingLowerMask + (pingVar << (15 - i));
+                } else {
+                    pingLowerMask = pingLowerMask + (pingVar << (7 - i));
+                }
             }
         }
     }
@@ -2418,7 +2447,11 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     }
     if (rp.vPongLoopS2 == rp.vS2Times - 1) {
         rp.vPongS2Inner = rp.vS2InnerTail;
-        rp.vPongS2InnerAlign = (rp.vS2InnerTail + dataCopyBlockNum - 1) / dataCopyBlockNum * dataCopyBlockNum;
+        if (isPseInnerGenerate) {
+            rp.vPongS2InnerAlign = (rp.vS2InnerTail + 15) / 16 * 16;
+        } else {
+            rp.vPongS2InnerAlign = (rp.vS2InnerTail + dataCopyBlockNum - 1) / dataCopyBlockNum * dataCopyBlockNum;
+        }
     }
 
     pongLowerMask = 0;
@@ -2427,10 +2460,15 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             if constexpr (!IsSameType<T1, float>::value) {
                 pongLowerMask = pongLowerMask + (pongVar << (15 - i));
             } else {
-                pongLowerMask = pongLowerMask + (pongVar << (7 - i));
+                if (isPseInnerGenerate) {
+                    pongLowerMask = pongLowerMask + (pongVar << (15 - i));
+                } else {
+                    pongLowerMask = pongLowerMask + (pongVar << (7 - i));
+                }
             }
         }
     }
+
 
     isPongFirst = pongLoop == 1;
     isPongLast = isEven ? pongLoop == totalLoops - 1 : pongLoop == totalLoops - 2;
@@ -2575,7 +2613,11 @@ __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     if (isSparse != 1) {
         realProcessN = rp.processN;
         b32AlignProcessN = (realProcessN + calcBlockNum - 1) / calcBlockNum * calcBlockNum;
-        b16AlignProcessN = (realProcessN + dataCopyBlockNum - 1) / dataCopyBlockNum * dataCopyBlockNum;
+        if (isPseInnerGenerate) {
+            b16AlignProcessN = (realProcessN + 15) / 16 * 16;
+        } else {
+            b16AlignProcessN = (realProcessN + dataCopyBlockNum - 1) / dataCopyBlockNum * dataCopyBlockNum;
+        }
         usedSingleNBegin = 0;
         return true;
     }
@@ -2593,7 +2635,11 @@ __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         }
     }
     b32AlignProcessN = (realProcessN + calcBlockNum - 1) / calcBlockNum * calcBlockNum;
-    b16AlignProcessN = (realProcessN + dataCopyBlockNum - 1) / dataCopyBlockNum * dataCopyBlockNum;
+    if (isPseInnerGenerate) {
+        b16AlignProcessN = (realProcessN + 15) / 16 * 16;
+    } else {
+        b16AlignProcessN = (realProcessN + dataCopyBlockNum - 1) / dataCopyBlockNum * dataCopyBlockNum;
+    }
     return true;
 }
 

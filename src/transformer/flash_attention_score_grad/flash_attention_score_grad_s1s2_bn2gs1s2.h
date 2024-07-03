@@ -443,7 +443,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     }
 
     int64_t pseInnerAlibiSize = TilingData->s1s2BNGS1S2BaseParams.pseAlibiBaseS1 *
-                                this->TilingData->s1s2BNGS1S2BaseParams.pseAlibiBaseS2 * sizeof(T1);
+                                this->TilingData->s1s2BNGS1S2BaseParams.pseAlibiBaseS2 * sizeof(half);
     int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;
 
     // matmal1 and matmal2 workspace size
