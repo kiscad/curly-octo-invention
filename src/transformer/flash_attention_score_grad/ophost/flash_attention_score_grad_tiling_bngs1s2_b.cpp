@@ -130,11 +130,11 @@ public:
 
         OPS_ERR_IF(context_->GetAttrs() == nullptr,
                    OPS_REPORT_VECTOR_INNER_ERR(context_, "GetAttrs is nullptr."),
-                   return ge::GRAPH_FAILED);
+                   return false);
 
         if (context_->GetAttrs()->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
             auto psetype = *context_->GetAttrs()->GetAttrPointer<int>(PSETYPE); // 8
-            if (psetype != 1) {
+            if (psetype != 1) { // 不支持非默认的psetype
                 return false;
             }
         }

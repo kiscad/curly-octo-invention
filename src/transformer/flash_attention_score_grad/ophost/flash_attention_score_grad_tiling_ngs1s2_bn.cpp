@@ -161,22 +161,22 @@ public:
             return false;
         }
 
+        OPS_ERR_IF(context_->GetAttrs() == nullptr,
+                   OPS_REPORT_VECTOR_INNER_ERR(context_, "GetAttrs is nullptr."),
+                   return false);
+
+        if (context_->GetAttrs()->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
+            auto psetype = *context_->GetAttrs()->GetAttrPointer<int>(PSETYPE); // 8
+            if (psetype != 1) { // 不支持非默认的psetype
+                return false;
+            }
+        }
+
         OPS_LOG_D(context_, "Ungs1s2Bbn check is capable.");
         int64_t gSqSkvSize = td_.opInfo.get_g() * td_.opInfo.get_sQ() * td_.opInfo.get_sKVAlignSizeVec();
         /* 计算g * sQ * sKVAlign的大小是否小于当前 */
         if (gSqSkvSize == 0 || td_.opInfo.get_g() != 1 || td_.opInfo.get_sKVAlignSizeVec() > MAX_KV_SEQLEN) {
           return false;
-        }
-
-        OPS_ERR_IF(context_->GetAttrs() == nullptr,
-                   OPS_REPORT_VECTOR_INNER_ERR(context_, "GetAttrs is nullptr."),
-                   return ge::GRAPH_FAILED);
-
-        if (context_->GetAttrs()->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
-            auto psetype = *context_->GetAttrs()->GetAttrPointer<int>(PSETYPE); // 8
-            if (psetype != 1) {
-                return false;
-            }
         }
 
         if (gSqSkvSize <= BEST_BASIC_BLOCK_SIZE) {
