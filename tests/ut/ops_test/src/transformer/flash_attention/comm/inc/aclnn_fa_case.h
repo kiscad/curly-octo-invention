@@ -38,7 +38,6 @@ public:
     AclnnFaCase();
     AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse,
                 const AclnnFaParam &param, int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
-    bool Run() override;
 
 protected:
     bool InitParam() override;

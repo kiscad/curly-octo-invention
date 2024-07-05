@@ -37,6 +37,7 @@ if (BUILD_OPEN_PROJECT)
         set(_param
                 "--cann_path=${ASCEND_CANN_PACKAGE_PATH}"
                 "--cann_package_name=toolkit"
+                "check_code_compatible"
                 "--code_version_info_file=${CMAKE_CURRENT_SOURCE_DIR}/version.info"
         )
         execute_process(
@@ -72,7 +73,6 @@ set(OP_DEBUG_CONFIG               "false"                         CACHE   STRING
 get_filename_component(OPS_ADV_DIR                  "${CMAKE_CURRENT_SOURCE_DIR}"           REALPATH)
 get_filename_component(OPS_ADV_CMAKE_DIR            "${OPS_ADV_DIR}/cmake"                  REALPATH)
 get_filename_component(OPS_ADV_UTILS_KERNEL_INC     "${OPS_ADV_DIR}/src/utils/inc/kernel"   REALPATH)
-get_filename_component(OPS_ADV_UTEST_OPS_TEST_DIR   "${OPS_ADV_DIR}/tests/ut/ops_test"      REALPATH)
 
 
 #   构建树相关路径

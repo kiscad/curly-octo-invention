@@ -144,13 +144,6 @@ AclnnFaCase::AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpI
 {
 }
 
-bool AclnnFaCase::Run()
-{
-    auto ret = FaCase::Run();
-    (void)aclnnFinalize();
-    return ret;
-}
-
 bool AclnnFaCase::InitParam()
 {
     return aclnnParam.Init();

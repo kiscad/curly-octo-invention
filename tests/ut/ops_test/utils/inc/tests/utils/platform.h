@@ -54,12 +54,12 @@ public:
     [[maybe_unused]] static bool UnLoadSo(void *hdl);
     [[maybe_unused]] [[nodiscard]] static void *LoadSoSym(void *hdl, const char *name);
 
-    [[maybe_unused]] bool LoadTilingSo(const char *relPath);
-    [[maybe_unused]] bool UnLoadTilingSo();
-    [[maybe_unused]] [[nodiscard]] void *LoadTilingSoSym(const char *name);
+    [[maybe_unused]] bool LoadOpTilingSo(const char *relPath);
+    [[maybe_unused]] bool UnLoadOpTilingSo();
+    [[maybe_unused]] [[nodiscard]] void *LoadOpTilingSoSym(const char *name);
 
-    [[maybe_unused]] bool LoadProtoSo(const char *relPath);
-    [[maybe_unused]] bool UnLoadProtoSo();
+    [[maybe_unused]] bool LoadOpProtoSo(const char *relPath);
+    [[maybe_unused]] bool UnLoadOpProtoSo();
 
 private:
     void *tilingSoHdl_ = nullptr;

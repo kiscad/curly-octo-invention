@@ -324,33 +324,33 @@ void *Platform::LoadSoSym(void *hdl, const char *name)
     return dlsym(hdl, name);
 }
 
-bool Platform::LoadTilingSo(const char *relPath)
+bool Platform::LoadOpTilingSo(const char *relPath)
 {
     std::string absPath = exeAbsPath_ + relPath;
     tilingSoHdl_ = this->LoadSo(absPath.c_str());
     return tilingSoHdl_ != nullptr;
 }
 
-bool Platform::UnLoadTilingSo()
+bool Platform::UnLoadOpTilingSo()
 {
     auto rst = this->UnLoadSo(this->tilingSoHdl_);
     this->tilingSoHdl_ = nullptr;
     return rst;
 }
 
-void *Platform::LoadTilingSoSym(const char *name)
+void *Platform::LoadOpTilingSoSym(const char *name)
 {
     return this->LoadSoSym(tilingSoHdl_, name);
 }
 
-bool Platform::LoadProtoSo(const char *relPath)
+bool Platform::LoadOpProtoSo(const char *relPath)
 {
     std::string absPath = exeAbsPath_ + relPath;
     protoSoHdl_ = this->LoadSo(absPath.c_str());
     return protoSoHdl_ != nullptr;
 }
 
-bool Platform::UnLoadProtoSo()
+bool Platform::UnLoadOpProtoSo()
 {
     auto rst = this->UnLoadSo(this->protoSoHdl_);
     this->protoSoHdl_ = nullptr;
