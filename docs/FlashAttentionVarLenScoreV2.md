@@ -120,6 +120,7 @@ Atlas A2 训练系列产品
     -   S：取值范围为1\~1M。
     -   D：取值范围为1\~512。
     -   T(B*S)：取值范围为1\~1M。
+- 部分场景下，如果计算量过大可能会导致算子执行超时(aicore error类型报错，errorStr为：timeout or trap error)，此时建议做轴切分处理，注：这里的计算量会受B、S、N、D等参数的影响，值越大计算量越大。
 - band场景，preTockensOptional和nextTockensOptional之间必须要有交集。
 - prefixOptional稀疏计算场景即sparseModeOptional=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
 - sparse_mode=7或者8时，不支持可选输入realShiftOptional。
