@@ -431,7 +431,7 @@ public:
                     return ge::GRAPH_FAILED;
                 }
             } else {
-                OPS_LOG_E(context_, "Ungs1s2Bb not support pseShape dim num: %zu",
+                OPS_LOG_D(context_, "Ungs1s2Bb not support pseShape dim num: %zu",
                           pseShapeDims);
                 return ge::GRAPH_FAILED;
             }
