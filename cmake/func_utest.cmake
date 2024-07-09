@@ -305,6 +305,7 @@ function(OpsTest_AddOpTilingShared)
                 ascendalog
                 tiling_api
                 c_sec
+                json
     )
 endfunction()
 

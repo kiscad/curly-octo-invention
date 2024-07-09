@@ -206,6 +206,9 @@ bool Context::InitTilingJsonStr()
         } else if (value.type() == typeid(std::string)) {
             auto sv = std::any_cast<std::string>(value);
             attrsJson_ += R"(str", "value": ")" + std::string(sv) + R"(" },)";
+        } else if (value.type() == typeid(bool)) {
+            auto bv = std::any_cast<bool>(value);
+            attrsJson_ += R"(bool", "value": )" + std::string(bv ? "true" : "false") + " },";
         } else {
             LOG_ERR("Unknown Attrs(%s)'s dtype(%s).", a.first.c_str(), value.type().name());
             return false;

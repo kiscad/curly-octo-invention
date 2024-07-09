@@ -9,5 +9,6 @@
 
 set(flash_attention_score_alias flash_attention)
 set(flash_attention_score_grad_alias flash_attention)
+set(ffn_alias ffn)
 
 OpsTestUt_AddSubdirectory()

@@ -141,10 +141,6 @@ function build_kernel(){
     build ops_kernel
 }
 
-function build_test() {
-    build ops_test_utest
-}
-
 while [[ $# -gt 0 ]]; do
     case $1 in
     -h|--help)
@@ -185,6 +181,7 @@ while [[ $# -gt 0 ]]; do
         else
             TEST="all"
         fi
+        BUILD=ops_test_utest
         ;;
     -e|--example)
         shift
@@ -200,6 +197,7 @@ while [[ $# -gt 0 ]]; do
         else
             EXAMPLE="all"
         fi
+        BUILD=ops_test_example
         ;;
     -f|--changed_list)
         filelist_path="$2"
@@ -337,10 +335,7 @@ fi
 
 cd ${BUILD_DIR}
 
-if [ -n "${TEST}" ];then
-    cmake_config
-    build_test
-elif [ "${BUILD}" == "host" ];then
+if [ "${BUILD}" == "host" ];then
     cmake_config -DENABLE_OPS_KERNEL=OFF
     build_host
     # TO DO

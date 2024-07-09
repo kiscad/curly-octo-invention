@@ -46,6 +46,18 @@ src:
             options:
               - flash_attention
 
+    ffn:
+      module: True
+      src:
+        - src/transformer/ffn
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/ffn
+            options:
+              - ffn
+
   utils:
     module: True
     src:

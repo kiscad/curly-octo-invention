@@ -51,12 +51,15 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 ## 融合算子列表
 
 
-| 算子名                       | 概述                                                                                                                 | 实现接口                                                                                                                                                              |
-|---------------------------|--------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。                                                                       | <li>[FlashAttentionScore](./docs/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./docs/FlashAttentionVarLenScore.md)                                 |
-| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreV2](./docs/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./docs/FlashAttentionVarLenScoreV2.md)                        |
-| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                                                                                      | <li>[FlashAttentionScoreGrad](./docs/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./docs/FlashAttentionUnpaddingScoreGrad.md)          |
-| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数**。                    | <li>[FlashAttentionScoreGradV2](./docs/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./docs/FlashAttentionUnpaddingScoreGradV2.md) |
+| 算子名                    | 概述                                                         | 实现接口                                                     |
+| ------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| FlashAttentionScore       | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | <li>[FlashAttentionScore](./docs/FlashAttentionScore.md)<br> <li>[FlashAttentionVarLenScore](./docs/FlashAttentionVarLenScore.md) |
+| FlashAttentionScoreV2     | 训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**相较于FlashAttentionScore，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreV2](./docs/FlashAttentionScoreV2.md)<br/> <li>[FlashAttentionVarLenScoreV2](./docs/FlashAttentionVarLenScoreV2.md) |
+| FlashAttentionScoreGrad   | 完成FlashAttentionScore算子的反向计算。                      | <li>[FlashAttentionScoreGrad](./docs/FlashAttentionScoreGrad.md) <br> <li>[FlashAttentionUnpaddingScoreGrad](./docs/FlashAttentionUnpaddingScoreGrad.md) |
+| FlashAttentionScoreGradV2 | FlashAttentionScoreV2的反向计算，**相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数**。 | <li>[FlashAttentionScoreGradV2](./docs/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./docs/FlashAttentionUnpaddingScoreGradV2.md) |
+| FFN                       | 将Transformer网络结构中的FFN融合成一个算子进行计算。         | [FFN](./docs/FFN.md)                                         |
+| FFNV2                     | 相较于FFN，新增了tokensIndexFlag参数，以支持输入expertTokens为索引值。 | [FFNV2](./docs/FFNV2.md)                                     |
+| FFNV3                     | 相较于FFNV2，expertTokens从aclIntArray指针输入改为了aclTensor指针输入。 | [FFNV3](./docs/FFNV3.md)                                     |
 
 
 ## 环境准备<a name="1"></a>
@@ -99,6 +102,18 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
      make
      make install                         # root用户安装googletest
      # sudo make install                  # 非root用户安装googletest
+     ```
+     
+   - json（可选，当编译全量算子或者编译FFN算子时需要）
+
+     如下以[json源码](https://github.com/nlohmann/json/)编译安装为例，安装命令如下：
+
+     ```bash
+     mkdir build && cd build                 # 在json源码根目录下创建build目录并进入
+     cmake ..
+     make
+     make install                         # root用户安装json
+     # sudo make install                  # 非root用户安装json
      ```
 
 3. **安装CANN软件包**

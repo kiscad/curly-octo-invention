@@ -18,6 +18,28 @@ if ((NOT Python3_FOUND) OR (${Python3_EXECUTABLE} STREQUAL ""))
 endif ()
 set(HI_PYTHON   "${Python3_EXECUTABLE}" CACHE   STRING   "python executor")
 
+# json
+if (BUILD_OPEN_PROJECT)
+    find_package(nlohmann_json CONFIG)
+    if (NOT nlohmann_json_FOUND)
+        get_filename_component(ASCEND_3RD_LIB_PATH "$ENV{ASCEND_3RD_LIB_PATH}" REALPATH)
+        if (EXISTS "${ASCEND_3RD_LIB_PATH}/cmake/modules")
+            list(APPEND CMAKE_MODULE_PATH ${ASCEND_3RD_LIB_PATH}/cmake/modules)
+        endif ()
+        if (EXISTS "${ASCEND_3RD_LIB_PATH}/json/share/cmake/nlohmann_json")
+            list(APPEND CMAKE_PREFIX_PATH ${ASCEND_3RD_LIB_PATH}/json/share/cmake/nlohmann_json)
+            find_package(nlohmann_json CONFIG REQUIRED)
+        endif ()
+    endif ()
+    if (NOT nlohmann_json_FOUND)
+        message(WARNING "Can't find any nlohmann_json.")
+    endif ()
+    add_library(json INTERFACE)
+    target_compile_definitions(json INTERFACE nlohmann=ascend_nlohmann)
+    target_link_libraries(json INTERFACE nlohmann_json)
+endif ()
+
+
 # 获取基础 CANN 路径
 if (CUSTOM_ASCEND_CANN_PACKAGE_PATH)
     set(ASCEND_CANN_PACKAGE_PATH  ${CUSTOM_ASCEND_CANN_PACKAGE_PATH})

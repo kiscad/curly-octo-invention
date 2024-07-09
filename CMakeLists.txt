@@ -125,6 +125,9 @@ if (BUILD_OPEN_PROJECT)
 
     # op tiling
     add_library(optiling SHARED)
+    target_sources(optiling PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/utils/src/fallback_comm.cpp
+    )
     target_compile_options(optiling PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=c++11>
             -fvisibility=hidden
@@ -153,6 +156,7 @@ if (BUILD_OPEN_PROJECT)
             -Wl,--no-whole-archive
             mmpa
             c_sec
+            json
     )
     set_target_properties(optiling PROPERTIES OUTPUT_NAME
             cust_opmaster_rt2.0

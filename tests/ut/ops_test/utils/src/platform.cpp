@@ -274,6 +274,45 @@ Platform &Platform::SetSocVersion(const SocVersion &socVersion)
                 },
             };
             break;
+        case SocVersion::Ascend310P3:
+            socSpec.spec = {
+                {
+                    "version",
+                    {
+                        {"Short_SoC_version", std::string("Ascend310P")},
+                        {"SoC_version", std::string("Ascend310P3")},
+                    },
+                },
+                {
+                    "SoCInfo",
+                    {
+                        {"core_type_list", std::string("CubeCore,VectorCore")},
+                        {"ai_core_cnt", std::uint32_t(8)},
+                        {"cube_core_cnt", std::uint32_t(8)},
+                        {"vector_core_cnt", std::uint32_t(7)},
+                    },
+                },
+                {
+                    "LocalMemSize",
+                    {
+                        {"0", std::uint64_t(65536)},    /* L0_A */
+                        {"1", std::uint64_t(65536)},    /* L0_B */
+                        {"2", std::uint64_t(262144)},   /* L0_C */
+                        {"3", std::uint64_t(1048576)},   /* L1 */
+                        {"4", std::uint64_t(16777216)}, /* L2 */
+                        {"5", std::uint64_t(262144)},   /* UB */
+                        {"6", std::uint64_t(0)},        /* HBM */
+                    },
+                },
+                {
+                    "LocalMemBw",
+                    {
+                        {"4", std::uint64_t(110)}, /* L2 */
+                        {"6", std::uint64_t(32)},  /* HBM */
+                    },
+                },
+            };
+            break;
         default:
             break;
     }

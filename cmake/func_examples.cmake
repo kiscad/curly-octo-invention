@@ -59,4 +59,9 @@ function(add_execute_example)
                 COMMENT "Run ${EXAMPLE_TARGET_NAME}"
         )
     endif ()
+
+    if (NOT TARGET ops_test_example)
+        add_custom_target(ops_test_example)
+    endif ()
+    add_dependencies(ops_test_example ${EXAMPLE_TARGET_NAME})
 endfunction()

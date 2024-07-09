@@ -28,6 +28,7 @@ public:
         Ascend910B1,
         Ascend910B2,
         Ascend910B3,
+        Ascend310P3,
     };
     class SocSpec {
     public:
