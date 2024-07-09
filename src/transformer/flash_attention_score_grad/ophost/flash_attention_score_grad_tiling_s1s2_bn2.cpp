@@ -536,6 +536,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetSparseParams()
     }
 
     td_.opInfo.set_isSparse(1);
+
+    if (sparseMode == LEFT_UP_CAUSAL || sparseMode == RIGHT_DOWN_CAUSAL) {
+        td_.opInfo.set_preTokens(INT32_MAX);
+        td_.opInfo.set_nextTokens(0);
+    }
     return ge::GRAPH_SUCCESS;
 }
 
@@ -639,7 +644,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
                 return ge::GRAPH_FAILED);
 
     if (td_.opInfo.get_keepProb() < 1) {
-        tmpData_.drop_out_cfg = DropOutConfig::EXIST_DROP_OUT; 
+        tmpData_.drop_out_cfg = DropOutConfig::EXIST_DROP_OUT;
         status = ProcessDropInfo();
         if (status != ge::GRAPH_SUCCESS) {
             PrintShapeInfo();
@@ -1216,7 +1221,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
     // Tiling传递的内存大小、起始地址，统一为字节数，单位为B
     auto blockdim = CalcTschBlockDim(aicoreParams_.blockDim, aicoreParams_.aicNum, aicoreParams_.blockDim);
     OPS_ERR_IF(blockdim == 0,
-               OPS_REPORT_VECTOR_INNER_ERR(context_, 
+               OPS_REPORT_VECTOR_INNER_ERR(context_,
                                            "blockdim is 0, aicNum is %ld, aivNum is %ld.", aicoreParams_.aicNum,
                                            aicoreParams_.blockDim),
                return ge::GRAPH_FAILED);
