@@ -70,6 +70,19 @@ static constexpr int64_t SPARE_ALIGN_D_DIM_SIZE = 16;
 static constexpr int64_t MAX_BSN_DIMS_SIZE = 65535;
 static constexpr int64_t MAX_LAYOUT_SIZE = 5;
 static constexpr int64_t PSE_TYPE_V1 = 1; // add and mul
+static const int64_t HEAD_DIM_72 = 72;
+static const int64_t HEAD_DIM_88 = 88;
+static const int64_t SEQ_LEN_1024 = 1024;
+
+bool CheckIsNoNeedPad(const FagInShapeInfo &fagShape)
+{
+    if ((fagShape.dDim == HEAD_DIM_72 || fagShape.dDim == HEAD_DIM_88) && fagShape.s1Dim < SEQ_LEN_1024 &&
+         fagShape.s2Dim < SEQ_LEN_1024 &&  fagShape.inputLayoutStr != "BNSD" && fagShape.inputLayoutStr != "TND" &&
+         fagShape.n1Dim == fagShape.n2Dim && fagShape.needTranspose == false) {
+            return true;
+    }
+    return false;
+}
 
 static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *key, int64_t headNum,
                                      const char *inputLayout, FagInShapeInfo &fagShape)
@@ -123,6 +136,11 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
         (fagShape.inputLayoutStr != "BNSD" && fagShape.inputLayoutStr != "TND" &&
          (fagShape.querySDimStrideSize > MAX_BSN_DIMS_SIZE || fagShape.kvSDimStrideSize > MAX_BSN_DIMS_SIZE));
     fagShape.needTranspose = needTranspose;
+
+    if (CheckIsNoNeedPad(fagShape)) {
+        fagShape.needPadDimD = false;
+    }
+
     fagShape.passThrowInnerFag = (!(fagShape.needPadDimD) && !(fagShape.needTranspose));
     fagShape.needBackwordReshape =
         (fagShape.inputLayoutStr == "SBH" && fagShape.needPadDimD && !(fagShape.needTranspose));
