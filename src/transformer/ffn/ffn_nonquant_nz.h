@@ -20,11 +20,10 @@
 
 namespace FFN {
 
-template <typename ComputeType>
-class FFNProcess {
- private:
-    ComputeType& computeOp;   // inernal computation operator
-    const FFNTilingData* __restrict tilingData;
+template <typename ComputeType> class FFNProcess {
+private:
+    ComputeType &computeOp; // inernal computation operator
+    const FFNTilingData *__restrict tilingData;
 
     uint32_t k1;
     uint32_t n1;
@@ -37,11 +36,13 @@ class FFNProcess {
     uint32_t tokens;
     uint32_t coreNum;
 
- public:
+public:
     /** @brief constructor */
-    __aicore__ inline FFNProcess(ComputeType& computeOp_) : computeOp(computeOp_) {}
+    __aicore__ inline FFNProcess(ComputeType &computeOp_) : computeOp(computeOp_)
+    {
+    }
 
-    __aicore__ inline void Init(const FFNTilingData* __restrict tiling);
+    __aicore__ inline void Init(const FFNTilingData *__restrict tiling);
 
     __aicore__ inline void Process();
 
@@ -56,7 +57,8 @@ class FFNProcess {
 };
 
 template <typename ComputeType>
- __aicore__ inline void FFNProcess<ComputeType>::Init(const FFNTilingData* __restrict tiling) {
+__aicore__ inline void FFNProcess<ComputeType>::Init(const FFNTilingData *__restrict tiling)
+{
     blockIdx = GetBlockIdx();
     coreIdx = blockIdx / GetTaskRation();
     tilingData = tiling;
@@ -71,9 +73,11 @@ template <typename ComputeType>
     ubBaseN = tilingData->ffnSingleCoreParams.baseN1;
 }
 
-template <typename ComputeType>
-__aicore__ inline void FFNProcess<ComputeType>::Process() {
-    if (unlikely(ZeroN1Process())) {return;}
+template <typename ComputeType> __aicore__ inline void FFNProcess<ComputeType>::Process()
+{
+    if (unlikely(ZeroN1Process())) {
+        return;
+    }
 
     MNConfig mnConfig1;
     MNConfigProcess(mnConfig1, tilingData->mm1TilingData, k1, n1);
@@ -94,7 +98,8 @@ __aicore__ inline void FFNProcess<ComputeType>::Process() {
 
 template <typename ComputeType>
 __aicore__ inline void FFNProcess<ComputeType>::MNConfigProcess(MNConfig &mnConfig, const TCubeTiling &mmTilingData,
-                                                                const uint32_t k, const uint32_t n) {
+                                                                const uint32_t k, const uint32_t n)
+{
     mnConfig.k = k;
     mnConfig.n = n;
     mnConfig.baseM = mmTilingData.baseM;
@@ -102,8 +107,8 @@ __aicore__ inline void FFNProcess<ComputeType>::MNConfigProcess(MNConfig &mnConf
     mnConfig.blockDimN = Ceil(mnConfig.n, mnConfig.baseN);
 }
 
-template <typename ComputeType>
-__aicore__ inline void FFNProcess<ComputeType>::MM1Process(MNConfig &mnConfig) {
+template <typename ComputeType> __aicore__ inline void FFNProcess<ComputeType>::MM1Process(MNConfig &mnConfig)
+{
     uint32_t totalBlock = mnConfig.blockDimM * mnConfig.blockDimN;
     uint32_t curBlock = coreIdx;
     while (curBlock < totalBlock) {
@@ -116,8 +121,8 @@ __aicore__ inline void FFNProcess<ComputeType>::MM1Process(MNConfig &mnConfig) {
     }
 }
 
-template <typename ComputeType>
-__aicore__ inline void FFNProcess<ComputeType>::MM2Process(MNConfig &mnConfig) {
+template <typename ComputeType> __aicore__ inline void FFNProcess<ComputeType>::MM2Process(MNConfig &mnConfig)
+{
     uint32_t totalBlock = mnConfig.blockDimM * mnConfig.blockDimN;
     uint32_t curBlock = coreIdx;
     while (curBlock < totalBlock) {
@@ -130,8 +135,8 @@ __aicore__ inline void FFNProcess<ComputeType>::MM2Process(MNConfig &mnConfig) {
     }
 }
 
-template <typename ComputeType>
-__aicore__ inline bool FFNProcess<ComputeType>::ZeroN1Process() {
+template <typename ComputeType> __aicore__ inline bool FFNProcess<ComputeType>::ZeroN1Process()
+{
     if (likely(n1 > 0)) {
         return false;
     }
@@ -151,12 +156,12 @@ __aicore__ inline bool FFNProcess<ComputeType>::ZeroN1Process() {
 
 template <typename T, class mm1Type, class mm2Type = mm1Type, typename c1T = T, typename c2T = c1T, typename BiasT = T>
 class FFNCompute {
- private:
+private:
     // define matmul
-    typename mm1Type::MT& mm1;
-    typename mm2Type::MT& mm2;
+    typename mm1Type::MT &mm1;
+    typename mm2Type::MT &mm2;
 
-    TPipe* pipe;
+    TPipe *pipe;
     GlobalTensor<T> xGm;
     GlobalTensor<T> weight1Gm;
     GlobalTensor<BiasT> bias1Gm;
@@ -177,9 +182,11 @@ class FFNCompute {
     uint32_t activeType;
     int32_t activeBuffBias;
 
- public:
+public:
     /** @brief constructor */
-    __aicore__ inline FFNCompute(typename mm1Type::MT& mm1_, typename mm2Type::MT& mm2_) : mm1(mm1_), mm2(mm2_) {}
+    __aicore__ inline FFNCompute(typename mm1Type::MT &mm1_, typename mm2Type::MT &mm2_) : mm1(mm1_), mm2(mm2_)
+    {
+    }
 
     /** Init function before process function
      * @param x: input 2D matrix.
@@ -192,50 +199,55 @@ class FFNCompute {
      * @param tiling: tiling pointer.
      * @param tPipe: memory manager.
      */
-    __aicore__ inline void Init(__gm__ uint8_t* x, __gm__ uint8_t* weight1, __gm__ uint8_t* weight2,
-                                __gm__ uint8_t* bias1, __gm__ uint8_t* bias2, __gm__ uint8_t* y,
-                                __gm__ uint8_t* workspace, const FFNTilingData* __restrict tiling, TPipe* tPipe);
+    __aicore__ inline void Init(__gm__ uint8_t *x, __gm__ uint8_t *weight1, __gm__ uint8_t *weight2,
+                                __gm__ uint8_t *bias1, __gm__ uint8_t *bias2, __gm__ uint8_t *y,
+                                __gm__ uint8_t *workspace, const FFNTilingData *__restrict tiling, TPipe *tPipe);
 
-    __aicore__ inline void MM1Compute(MNConfig& mnConfig);
+    __aicore__ inline void CalcOffset(const MNConfig &mnConfig, uint32_t &posN, uint64_t &xOffset, uint64_t &wOffset,
+                                      uint64_t &outOffset);
 
-    __aicore__ inline void MM2Compute(MNConfig& mnConfig);
+    __aicore__ inline void MM1Compute(MNConfig &mnConfig);
 
-    __aicore__ inline void Elewise(const MNConfig& mnConfig, const uint64_t activeOffset);
+    __aicore__ inline void MM2Compute(MNConfig &mnConfig);
+
+    __aicore__ inline void Elewise(const MNConfig &mnConfig, const uint64_t activeOffset);
 
     __aicore__ inline void ElewiseCompute(const uint32_t computeSize);
 
-    __aicore__ inline void ZeroN1Compute(MNConfig& mnConfig, const uint32_t coreIdx);
+    __aicore__ inline void ZeroN1Compute(MNConfig &mnConfig, const uint32_t coreIdx);
 
     __aicore__ inline uint32_t CursingleMNCompute(const uint32_t singleMN, const uint32_t mOrN, const uint32_t offset);
 
-    __aicore__ inline void ZeroN1WithoutBiasCompute(const MNConfig& mnConfig, const uint32_t coreIdx);
+    __aicore__ inline void ZeroN1WithoutBiasCompute(const MNConfig &mnConfig, const uint32_t coreIdx);
 
-    __aicore__ inline void ZeroN1WithBiasCompute(MNConfig& mnConfig, const uint32_t coreIdx);
+    __aicore__ inline void ZeroN1WithBiasCompute(MNConfig &mnConfig, const uint32_t coreIdx);
 
     __aicore__ inline void AllCoreSync();
 };
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::Init(__gm__ uint8_t* x,
-    __gm__ uint8_t* weight1, __gm__ uint8_t* weight2, __gm__ uint8_t* bias1, __gm__ uint8_t* bias2,
-    __gm__ uint8_t* y, __gm__ uint8_t* workspace, const FFNTilingData* __restrict tiling, TPipe* tPipe) {
+__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::Init(
+    __gm__ uint8_t *x, __gm__ uint8_t *weight1, __gm__ uint8_t *weight2, __gm__ uint8_t *bias1, __gm__ uint8_t *bias2,
+    __gm__ uint8_t *y, __gm__ uint8_t *workspace, const FFNTilingData *__restrict tiling, TPipe *tPipe)
+{
     activeType = tiling->ffnBaseParams.activeType;
     pipe = tPipe;
     // init global buffer
-    xGm.SetGlobalBuffer((__gm__ T*)x);
-    weight1Gm.SetGlobalBuffer((__gm__ T*)weight1);
-    weight2Gm.SetGlobalBuffer((__gm__ T*)weight2);
+    xGm.SetGlobalBuffer((__gm__ T *)x);
+    weight1Gm.SetGlobalBuffer((__gm__ T *)weight1);
+    weight2Gm.SetGlobalBuffer((__gm__ T *)weight2);
     if (bias1 != nullptr) {
-        bias1Gm.SetGlobalBuffer((__gm__ BiasT*)bias1);
+        bias1Gm.SetGlobalBuffer((__gm__ BiasT *)bias1);
     }
     if (bias2 != nullptr) {
-        bias2Gm.SetGlobalBuffer((__gm__ BiasT*)bias2);
+        bias2Gm.SetGlobalBuffer((__gm__ BiasT *)bias2);
     }
     hasBias1 = bias1 != nullptr;
     hasBias2 = bias2 != nullptr;
-    yGm.SetGlobalBuffer((__gm__ T*)y);
-    syncGm.SetGlobalBuffer((__gm__ int32_t*)workspace);
-    mm2WorkspaceGm.SetGlobalBuffer((__gm__ T*)(workspace + tiling->ffnBaseParams.syncWorkspaceSize + tiling->ffnBaseParams.workspace1Size));
+    yGm.SetGlobalBuffer((__gm__ T *)y);
+    syncGm.SetGlobalBuffer((__gm__ int32_t *)workspace);
+    mm2WorkspaceGm.SetGlobalBuffer(
+        (__gm__ T *)(workspace + tiling->ffnBaseParams.syncWorkspaceSize + tiling->ffnBaseParams.workspace1Size));
 
     uint32_t ubCalSize = tiling->ffnSingleCoreParams.ubCalSize;
     pipe->InitBuffer(vecInQueue, 1, ubCalSize * sizeof(c1T) + UB_BLOCK_UNIT_SIZE);
@@ -261,20 +273,38 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::Init(__
 }
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::AllCoreSync() {
+__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::AllCoreSync()
+{
     LocalTensor<int32_t> syncLocal = ubTemp.template ReinterpretCast<int32_t>();
     SyncAll(syncGm, syncLocal);
 }
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::MM1Compute(MNConfig& mnConfig) {
-    uint32_t posN = mnConfig.nIdx * mnConfig.baseN;
+__aicore__ inline void
+FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::CalcOffset(const MNConfig &mnConfig, uint32_t &posN,
+                                                             uint64_t &xOffset, uint64_t &wOffset, uint64_t &outOffset)
+{
     uint32_t posM = mnConfig.mIdx * mnConfig.baseM;
-    if (mnConfig.nIdx == mnConfig.blockDimN - 1) {mnConfig.singleN = mnConfig.n - posN;}
-    if (mnConfig.mIdx == mnConfig.blockDimM - 1) {mnConfig.singleM = mnConfig.m - posM;}
-    uint64_t xOffset = posM * CUBE_BASE_ALIGN_FACTOR;
-    uint64_t wOffset = posN * mnConfig.k;
-    uint64_t outOffset = posN * mnConfig.m + xOffset;
+    posN = mnConfig.nIdx * mnConfig.baseN;
+    if (mnConfig.nIdx == mnConfig.blockDimN - 1) {
+        mnConfig.singleN = mnConfig.n - posN;
+    }
+    if (mnConfig.mIdx == mnConfig.blockDimM - 1) {
+        mnConfig.singleM = mnConfig.m - posM;
+    }
+    xOffset = posM * CUBE_BASE_ALIGN_FACTOR;
+    wOffset = posN * mnConfig.k;
+    outOffset = (uint64_t)posN * mnConfig.m + xOffset;
+}
+
+template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
+__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::MM1Compute(MNConfig &mnConfig)
+{
+    uint32_t posN;
+    uint64_t xOffset;
+    uint64_t wOffset;
+    uint64_t outOffset;
+    CalcOffset(mnConfig, posN, xOffset, wOffset, outOffset);
 
     mm1.SetOrgShape(mnConfig.m, mnConfig.n, mnConfig.k);
     mm1.SetSingleShape(mnConfig.singleM, mnConfig.singleN, mnConfig.k);
@@ -288,7 +318,7 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::MM1Comp
 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 200
     GlobalTensor<uint64_t> global;
-    global.SetGlobalBuffer((__gm__ uint64_t*)0);
+    global.SetGlobalBuffer((__gm__ uint64_t *)0);
     DataCacheCleanAndInvalid<uint64_t, CacheLine::ENTIRE_DATA_CACHE>(global);
 #endif
 
@@ -306,8 +336,9 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::MM1Comp
 }
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::Elewise(const MNConfig& mnConfig,
-                                                                                 const uint64_t activeOffset) {
+__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::Elewise(const MNConfig &mnConfig,
+                                                                                 const uint64_t activeOffset)
+{
     uint32_t computeSize = mnConfig.singleM * mnConfig.singleN;
     ElewiseCompute(computeSize);
 
@@ -319,17 +350,18 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::Elewise
         uint32_t singleMAlign = mnConfig.singleM * CUBE_BASE_ALIGN_FACTOR;
         for (uint32_t nLoop = 0; nLoop < blockCount; nLoop++) {
             DataCopy(mm2WorkspaceGm[activeOffset + nLoop * mAlign], activeResUb[nLoop * singleMAlign],
-                {1, static_cast<uint16_t>(mnConfig.singleM), 0, 0});
+                     {1, static_cast<uint16_t>(mnConfig.singleM), 0, 0});
         }
     } else {
-        DataCopy(mm2WorkspaceGm[activeOffset], activeResUb, {blockCount, static_cast<uint16_t>(mnConfig.singleM), 0,
-            static_cast<uint16_t>(dstStride)});
+        DataCopy(mm2WorkspaceGm[activeOffset], activeResUb,
+                 {blockCount, static_cast<uint16_t>(mnConfig.singleM), 0, static_cast<uint16_t>(dstStride)});
     }
     vecOutQueue.FreeTensor(activeResUb);
 }
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ElewiseCompute(const uint32_t computeSize) {
+__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ElewiseCompute(const uint32_t computeSize)
+{
     LocalTensor<uint8_t> tmpLocal = ubTemp[activeBuffBias];
     LocalTensor<T> activeResUb = vecOutQueue.AllocTensor<T>();
     ActiveType active = ActiveType(activeType);
@@ -341,14 +373,13 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::Elewise
 }
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::MM2Compute(MNConfig& mnConfig) {
-    uint32_t posN = mnConfig.nIdx * mnConfig.baseN;
-    uint32_t posM = mnConfig.mIdx * mnConfig.baseM;
-    if (mnConfig.nIdx == mnConfig.blockDimN - 1) {mnConfig.singleN = mnConfig.n - posN;}
-    if (mnConfig.mIdx == mnConfig.blockDimM - 1) {mnConfig.singleM = mnConfig.m - posM;}
-    uint64_t xOffset = posM * CUBE_BASE_ALIGN_FACTOR;
-    uint64_t wOffset = posN * mnConfig.k;
-    uint64_t outOffset = posN * mnConfig.m + xOffset;
+__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::MM2Compute(MNConfig &mnConfig)
+{
+    uint32_t posN;
+    uint64_t xOffset;
+    uint64_t wOffset;
+    uint64_t outOffset;
+    CalcOffset(mnConfig, posN, xOffset, wOffset, outOffset);
 
     mm2.SetOrgShape(mnConfig.m, mnConfig.n, mnConfig.k);
     mm2.SetSingleShape(mnConfig.singleM, mnConfig.singleN, mnConfig.k);
@@ -363,8 +394,9 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::MM2Comp
 }
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1Compute(MNConfig& mnConfig,
-                                                                                       const uint32_t coreIdx) {
+__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1Compute(MNConfig &mnConfig,
+                                                                                       const uint32_t coreIdx)
+{
     if (hasBias2) {
         ZeroN1WithBiasCompute(mnConfig, coreIdx);
     } else {
@@ -374,7 +406,9 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1C
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
 __aicore__ inline uint32_t FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::CursingleMNCompute(const uint32_t singleMN,
-    const uint32_t mOrN, const uint32_t offset) {
+                                                                                                const uint32_t mOrN,
+                                                                                                const uint32_t offset)
+{
     uint32_t cursingleMN = singleMN;
     if (offset >= mOrN) {
         cursingleMN = 0;
@@ -386,8 +420,10 @@ __aicore__ inline uint32_t FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::Cur
 }
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1WithoutBiasCompute(
-    const MNConfig& mnConfig, const uint32_t coreIdx) {
+__aicore__ inline void
+FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1WithoutBiasCompute(const MNConfig &mnConfig,
+                                                                           const uint32_t coreIdx)
+{
     uint32_t offset = mnConfig.singleN * coreIdx;
     uint32_t cursingleN = CursingleMNCompute(mnConfig.singleN, mnConfig.n, offset);
     if (cursingleN == 0) {
@@ -398,8 +434,9 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1W
 }
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
-__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1WithBiasCompute(MNConfig& mnConfig,
-                                                                                               const uint32_t coreIdx) {
+__aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1WithBiasCompute(MNConfig &mnConfig,
+                                                                                               const uint32_t coreIdx)
+{
     if (mnConfig.singleN < mnConfig.baseN) {
         mnConfig.singleN = mnConfig.baseN;
     }
@@ -434,16 +471,16 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::ZeroN1W
             if (dstStride > UINT16_MAX) {
                 for (uint32_t nLoop = 0; nLoop < blockCount; nLoop++) {
                     DataCopy(yGm[biasOffset * mnConfig.m + (nLoop * mnConfig.m + loopCnt) * CUBE_BASE_ALIGN_FACTOR],
-                        outLocalBias2[nLoop * CUBE_BASE_ALIGN_FACTOR], {1, 1, 0, 0});
+                             outLocalBias2[nLoop * CUBE_BASE_ALIGN_FACTOR], {1, 1, 0, 0});
                 }
             } else {
                 DataCopy(yGm[biasOffset * mnConfig.m + loopCnt * CUBE_BASE_ALIGN_FACTOR], outLocalBias2,
-                    {blockCount, 1, 0, static_cast<uint16_t>(dstStride)});
+                         {blockCount, 1, 0, static_cast<uint16_t>(dstStride)});
             }
         }
         vecOutQueue.FreeTensor(outLocalBias2);
     }
 }
-}  // namespace FFN
+} // namespace FFN
 
-#endif  // ASCENDC_FFN_NONQUANT_NZ_H
+#endif // ASCENDC_FFN_NONQUANT_NZ_H

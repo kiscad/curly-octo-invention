@@ -20,31 +20,32 @@
 using namespace ge;
 namespace ops {
 
-ge::graphStatus InferShapeFFN(gert::InferShapeContext* context) {
-  auto in_shape = context->GetInputShape(0);
-  OPS_LOG_E_IF_NULL(context, in_shape, return ge::GRAPH_FAILED);
-  auto out_shape = context->GetOutputShape(0);
-  OPS_LOG_E_IF_NULL(context, out_shape, return ge::GRAPH_FAILED);
-  *out_shape = *in_shape;
-  return ge::GRAPH_SUCCESS;
+ge::graphStatus InferShapeFFN(gert::InferShapeContext *context)
+{
+    auto in_shape = context->GetInputShape(0);
+    OPS_LOG_E_IF_NULL(context, in_shape, return ge::GRAPH_FAILED);
+    auto out_shape = context->GetOutputShape(0);
+    OPS_LOG_E_IF_NULL(context, out_shape, return ge::GRAPH_FAILED);
+    *out_shape = *in_shape;
+    return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus InferDataTypeFFN(gert::InferDataTypeContext* context) {
-  auto input_x_dtype = context->GetInputDataType(0);
-  if (input_x_dtype == ge::DT_INT8) {
-    auto attrs = context->GetAttrs();
-    const int64_t* output_dtype = attrs->GetInt(2);
-    if (output_dtype != NULL && *output_dtype == 1) {
-      context->SetOutputDataType(0, ge::DT_BF16);
+ge::graphStatus InferDataTypeFFN(gert::InferDataTypeContext *context)
+{
+    auto input_x_dtype = context->GetInputDataType(0);
+    if (input_x_dtype == ge::DT_INT8) {
+        auto attrs = context->GetAttrs();
+        const int64_t *output_dtype = attrs->GetInt(2);
+        if (output_dtype != NULL && *output_dtype == 1) {
+            context->SetOutputDataType(0, ge::DT_BF16);
+        } else {
+            context->SetOutputDataType(0, ge::DT_FLOAT16);
+        }
     } else {
-      context->SetOutputDataType(0, ge::DT_FLOAT16);
+        context->SetOutputDataType(0, input_x_dtype);
     }
-  } else {
-    context->SetOutputDataType(0, input_x_dtype);
-  }
-  return GRAPH_SUCCESS;
+    return GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFERSHAPE(FFN).InferShape(InferShapeFFN)
-    .InferDataType(InferDataTypeFFN);
-}  // namespace ops
+IMPL_OP_INFERSHAPE(FFN).InferShape(InferShapeFFN).InferDataType(InferDataTypeFFN);
+} // namespace ops

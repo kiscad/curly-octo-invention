@@ -58,6 +58,6 @@ TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, mm2TilingData);
 TILING_DATA_FIELD_DEF_STRUCT(FFNBaseParams, ffnBaseParams);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(FFN, FFNTilingData)
-} // optiling
+} // namespace optiling
 
 #endif // AIR_CXX_RUNTIME_V2_OP_IMPL_FFN_H_

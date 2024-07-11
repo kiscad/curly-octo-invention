@@ -21,13 +21,16 @@
 namespace FFN {
 template <typename T, class mm1Type, class mm2Type = mm1Type, typename c1T = T, typename c2T = c1T, typename BiasT = T>
 class FFNHighPerformence : public FFNBase<T, mm1Type, mm2Type, c1T, c2T, BiasT> {
- public:
-    __aicore__ inline FFNHighPerformence(typename mm1Type::MT& mm1_, typename mm2Type::MT& mm2_)
-        : FFNBase<T, mm1Type, mm2Type, c1T, c2T, BiasT>(mm1_, mm2_) {}
+public:
+    __aicore__ inline FFNHighPerformence(typename mm1Type::MT &mm1_, typename mm2Type::MT &mm2_)
+        : FFNBase<T, mm1Type, mm2Type, c1T, c2T, BiasT>(mm1_, mm2_)
+    {
+    }
 
     /** @brief main entry function.
-    */
-    __aicore__ inline void Process() {
+     */
+    __aicore__ inline void Process()
+    {
         if (unlikely(this->ProcessZeroN1())) {
             return;
         }
@@ -36,6 +39,6 @@ class FFNHighPerformence : public FFNBase<T, mm1Type, mm2Type, c1T, c2T, BiasT> 
     }
 };
 
-}  // namespace FFN
+} // namespace FFN
 
-#endif  // ASCENDC_FFN_HIGH_PERFORMENCE_H
+#endif // ASCENDC_FFN_HIGH_PERFORMENCE_H

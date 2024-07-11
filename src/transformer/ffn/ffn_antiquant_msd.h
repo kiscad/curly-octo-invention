@@ -19,8 +19,7 @@
 #include "ffn_base.h"
 #include "ffn.h"
 
-namespace FFN
-{
+namespace FFN {
 struct TilingConfig {
     uint32_t mCube;
     uint32_t mVec;
@@ -44,7 +43,8 @@ struct TilingConfig {
     bool hasBias;
 
     __aicore__ inline void SetBaseParams(const uint32_t mCube_, const uint32_t mVec_, const uint32_t n_,
-                                         const uint32_t k_, bool hasBias_) {
+                                         const uint32_t k_, bool hasBias_)
+    {
         mCube = mCube_;
         mVec = mVec_;
         n = n_;
@@ -53,7 +53,8 @@ struct TilingConfig {
     }
 
     __aicore__ inline void SetTilingParams(const uint32_t baseM_, const uint32_t baseN_,
-                                           const uint32_t aicNumPerExpert_, const uint32_t aivNumPerExpert_) {
+                                           const uint32_t aicNumPerExpert_, const uint32_t aivNumPerExpert_)
+    {
         cubeBaseM = baseM_;
         cubeBaseN = baseN_;
         aicNumPerExpert = aicNumPerExpert_;
@@ -63,7 +64,8 @@ struct TilingConfig {
 
 template <typename T>
 __aicore__ inline void DataCopyPad2D(const LocalTensor<T> dst, const GlobalTensor<T> src, uint32_t dim1, uint32_t dim0,
-                                     uint32_t fullDim0) {
+                                     uint32_t fullDim0)
+{
     DataCopyExtParams params;
     params.blockCount = dim1;
     params.blockLen = dim0 * sizeof(T);
@@ -80,7 +82,8 @@ __aicore__ inline void DataCopyPad2D(const LocalTensor<T> dst, const GlobalTenso
 
 template <typename T>
 __aicore__ inline void DataCopyPad2D(const GlobalTensor<T> dst, const LocalTensor<T> src, uint32_t dim1, uint32_t dim0,
-                                     uint32_t srcFullDim0, uint32_t dstFullDim0) {
+                                     uint32_t srcFullDim0, uint32_t dstFullDim0)
+{
     DataCopyExtParams params;
     params.blockCount = dim1;
     params.blockLen = dim0 * sizeof(T);
@@ -91,65 +94,68 @@ __aicore__ inline void DataCopyPad2D(const GlobalTensor<T> dst, const LocalTenso
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 class FFNAntiQuantMSD {
-   public:
-    __aicore__ inline FFNAntiQuantMSD(mm1Type& mm1_, mm2Type& mm2_) : mm1(mm1_), mm2(mm2_) {}
-    __aicore__ inline void Init(__gm__ uint8_t* x, __gm__ uint8_t* weight1, __gm__ uint8_t* weight2,
-                              __gm__ uint8_t* expertTokens, __gm__ uint8_t* bias1, __gm__ uint8_t* bias2,
-                              __gm__ uint8_t* antiQuantScale1, __gm__ uint8_t* antiQuantScale2,
-                              __gm__ uint8_t* antiQuantOffset1, __gm__ uint8_t* antiQuantOffset2,
-                              __gm__ uint8_t* y, __gm__ uint8_t* mm1Workspace, const FFNTilingData* __restrict tiling,
-                              TPipe* tPipe);
+public:
+    __aicore__ inline FFNAntiQuantMSD(mm1Type &mm1_, mm2Type &mm2_) : mm1(mm1_), mm2(mm2_)
+    {
+    }
+    __aicore__ inline void Init(__gm__ uint8_t *x, __gm__ uint8_t *weight1, __gm__ uint8_t *weight2,
+                                __gm__ uint8_t *expertTokens, __gm__ uint8_t *bias1, __gm__ uint8_t *bias2,
+                                __gm__ uint8_t *antiQuantScale1, __gm__ uint8_t *antiQuantScale2,
+                                __gm__ uint8_t *antiQuantOffset1, __gm__ uint8_t *antiQuantOffset2, __gm__ uint8_t *y,
+                                __gm__ uint8_t *mm1Workspace, const FFNTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void InitTilingData();
-    __aicore__ inline void GetMaxToken(__gm__ uint8_t* expertTokens);
-    __aicore__ inline void InitWorkspace(__gm__ uint8_t* workSpace);
-    __aicore__ inline void AllocLocalTensor(TPipe* tPipe);
+    __aicore__ inline void GetMaxToken(__gm__ uint8_t *expertTokens);
+    __aicore__ inline void InitWorkspace(__gm__ uint8_t *workSpace);
+    __aicore__ inline void AllocLocalTensor(TPipe *tPipe);
     __aicore__ inline void Process();
     __aicore__ inline void PreProcessMM1(TilingConfig tilingParams, ExpertParallInfo mmExpertParallInfo);
-    __aicore__ inline void PreProcessMM2(uint32_t offsetM, TilingConfig tilingParams, uint32_t& syncCount,
+    __aicore__ inline void PreProcessMM2(uint32_t offsetM, TilingConfig tilingParams, uint32_t &syncCount,
                                          ExpertParallInfo mmExpertParallInfo);
-    __aicore__ inline void MM1VectorTiling(TilingConfig& tilingParams);
+    __aicore__ inline void MM1VectorTiling(TilingConfig &tilingParams);
     __aicore__ inline void MM2VectorTiling(uint32_t curV2BaseN, uint32_t blockDimK, uint32_t v2BaseM,
-                                           TilingConfig& tilingParams);
+                                           TilingConfig &tilingParams);
     __aicore__ inline void CalcReduceMax(uint32_t gmReduceOffset, uint32_t curBaseM, uint32_t curBaseK,
                                          GlobalTensor<float> reduceMaxWorkspaceGm);
     __aicore__ inline void CalcReduceSum(uint32_t gmReduceOffset, uint32_t curBaseM, uint32_t curBaseK,
                                          GlobalTensor<float> reduceSumWorkspaceGm);
-    __aicore__ inline void CalcA1A2(TilingConfig tilingParams, uint32_t offsetM, uint32_t curBaseM, uint32_t curBaseK,
-                                    uint32_t aOffsetGm, GlobalTensor<int8_t> workspaceAMatrixGm);
-    __aicore__ inline void MM1Compute(uint32_t curCubeSingleCoreN, uint32_t offsetN, TilingConfig tilingParams,
+    __aicore__ inline void CalcA1A2(const TilingConfig &tilingParams, uint32_t offsetM, uint32_t curBaseM,
+                                    uint32_t curBaseK, uint32_t aOffsetGm, GlobalTensor<int8_t> workspaceAMatrixGm);
+    __aicore__ inline void MM1Compute(uint32_t curCubeSingleCoreN, uint32_t offsetN, const TilingConfig &tilingParams,
                                       ExpertParallInfo mmExpertParallInfo);
     __aicore__ inline void MM2Compute(uint32_t curCubeSingleCoreN, uint32_t offsetN, TilingConfig tilingParams,
                                       ExpertParallInfo mmExpertParallInfo, uint32_t curIterCount);
     __aicore__ inline void SaveAmaxInUb(uint32_t m, GlobalTensor<float> reduceMaxWorkspaceGm,
                                         ExpertParallInfo mmExpertParallInfo, uint32_t expertIdxInParaGroupMM);
     __aicore__ inline void CopyInBias(uint32_t curV2BaseN, uint32_t offsetAndScaleOffset, TilingConfig tilingParam,
-                                      GlobalTensor<biasT> biasGm);                        
+                                      GlobalTensor<biasT> biasGm);
     __aicore__ inline void CopyOutFinalResult(uint32_t curV2BaseM, uint32_t curV2BaseN, uint32_t yOffset, uint32_t n);
     __aicore__ inline void ComputeExpert(ExpertParallInfo mm1ExpertParallInfo, ExpertParallInfo mm2ExpertParallInfo);
-    __aicore__ inline void ComputeExpertMM1(TilingConfig& tilingParams1, TilingConfig& tilingParams2,
+    __aicore__ inline void SyncAllByCount(uint32_t count);
+    __aicore__ inline void ComputeExpertMM1(TilingConfig &tilingParams1, TilingConfig &tilingParams2,
                                             ExpertParallInfo mm1ExpertParallInfo);
-    __aicore__ inline void ComputeExpertMM2(TilingConfig& tilingParams, ExpertParallInfo mm2ExpertParallInfo);
-    __aicore__ inline void CubeResultPostProcess(TilingConfig& tilingParams2, ExpertParallInfo mm2ExpertParallInfo,
+    __aicore__ inline void ComputeExpertMM2(TilingConfig &tilingParams, ExpertParallInfo mm2ExpertParallInfo);
+    __aicore__ inline void CubeResultPostProcess(TilingConfig &tilingParams2, ExpertParallInfo mm2ExpertParallInfo,
                                                  const uint32_t curIterCount, const uint32_t preExpertUsedCoreInIter,
                                                  const uint32_t idx);
     __aicore__ inline void ActivationCompute(uint32_t computeSize);
     __aicore__ inline void Elewise1(uint32_t curV2BaseM, uint32_t curV2BaseN);
-    __aicore__ inline void CubeTiling(TilingConfig& tilingParams);
-    __aicore__ inline void ComputeExpertParallNum(const uint32_t expertI, ExpertParallInfo& expertParallInfo);
+    __aicore__ inline void CubeTiling(TilingConfig &tilingParams);
+    __aicore__ inline void ComputeExpertParallNum(const uint32_t expertI, ExpertParallInfo &expertParallInfo);
     __aicore__ inline void CalcTailBlock(TilingConfig tilingParams, uint32_t &curSingleM, uint32_t &curBaseK);
-    __aicore__ inline void CopyOriginInput(TilingConfig& tilingParams, uint32_t curBaseM, uint32_t curBaseK,
+    __aicore__ inline void CopyOriginInput(const TilingConfig &tilingParams, uint32_t curBaseM, uint32_t curBaseK,
                                            uint32_t xGmOffset);
     __aicore__ inline void CalcResDataUsedInPostProcessMM1(uint32_t offsetM, uint32_t vecOffsetN,
-                                                           TilingConfig tilingParams1,
+                                                           const TilingConfig &tilingParams1,
                                                            ExpertParallInfo mm1ExpertParallInfo);
     __aicore__ inline void CalcResDataUsedInPostProcessMM2(uint32_t offsetM, uint32_t vecOffsetN,
                                                            ExpertParallInfo mm1ExpertParallInfo,
                                                            TilingConfig tilingParams2);
     __aicore__ inline void ProcessC1C2(uint32_t curV2BaseM, uint32_t curV2BaseN, uint32_t MMOutputOffset,
-                                       TilingConfig tilingParams, GlobalTensor<int32_t> workspaceMMOutputGm);
+                                       const TilingConfig &tilingParams, GlobalTensor<int32_t> workspaceMMOutputGm);
     __aicore__ inline void CalcCMatrix(uint32_t curV2BaseM, uint32_t curV2BaseN, uint32_t offsetM);
-    __aicore__ inline void AddOffsetAndMulScale(uint32_t curV2BaseM, uint32_t curV2BaseN, TilingConfig tilingParams);
-    __aicore__ inline void CalcAMax(TilingConfig& tilingParams, uint32_t gmReduceOffset, uint32_t curBaseM,
+    __aicore__ inline void AddOffsetAndMulScale(uint32_t curV2BaseM, uint32_t curV2BaseN,
+                                                const TilingConfig &tilingParams);
+    __aicore__ inline void CalcAMax(const TilingConfig &tilingParams, uint32_t gmReduceOffset, uint32_t curBaseM,
                                     uint32_t offsetM, GlobalTensor<float> reduceMaxWorkspaceGm);
     __aicore__ inline void CopyInReduceSum(uint32_t curV2BaseM, uint32_t reduceSumOffset,
                                            GlobalTensor<float> reduceSumWorkspaceGm);
@@ -160,8 +166,8 @@ class FFNAntiQuantMSD {
 
     TPipe *pipe;
     const FFNTilingData *tilingData;
-    mm1Type& mm1;
-    mm2Type& mm2;
+    mm1Type &mm1;
+    mm2Type &mm2;
 
     GlobalTensor<xT> xGm;
     GlobalTensor<int8_t> workspaceMM1AMatrixGm_;
@@ -239,7 +245,7 @@ class FFNAntiQuantMSD {
     bool hasBias2 = false;
     uint32_t subBlockIdx_;
     uint32_t tokens;
-    uint32_t tokensOffset;  // tokensOffset = tilingData->ffnBaseParams.tokensArr[0...i-1];
+    uint32_t tokensOffset; // tokensOffset = tilingData->ffnBaseParams.tokensArr[0...i-1];
     bool mm2WaitStatue = false;
     uint32_t currentExpertMM1 = 0;
     uint32_t currentExpertMM1Pre = 0;
@@ -256,43 +262,45 @@ class FFNAntiQuantMSD {
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::Init(
-    __gm__ uint8_t* x, __gm__ uint8_t* weight1, __gm__ uint8_t* weight2, __gm__ uint8_t* expertTokens,
-    __gm__ uint8_t* bias1, __gm__ uint8_t* bias2, __gm__ uint8_t* antiQuantScale1, __gm__ uint8_t* antiQuantScale2,
-    __gm__ uint8_t* antiQuantOffset1, __gm__ uint8_t* antiQuantOffset2, __gm__ uint8_t* y, __gm__ uint8_t* workSpace,
-    const FFNTilingData* __restrict tiling, TPipe* tPipe) {
+    __gm__ uint8_t *x, __gm__ uint8_t *weight1, __gm__ uint8_t *weight2, __gm__ uint8_t *expertTokens,
+    __gm__ uint8_t *bias1, __gm__ uint8_t *bias2, __gm__ uint8_t *antiQuantScale1, __gm__ uint8_t *antiQuantScale2,
+    __gm__ uint8_t *antiQuantOffset1, __gm__ uint8_t *antiQuantOffset2, __gm__ uint8_t *y, __gm__ uint8_t *workSpace,
+    const FFNTilingData *__restrict tiling, TPipe *tPipe)
+{
     tilingData = tiling;
     pipe = tPipe;
     InitTilingData();
     GetMaxToken(expertTokens);
 
     // init global buffer
-    xGm.SetGlobalBuffer((__gm__ xT*)x);
-    weight1Gm.SetGlobalBuffer((__gm__ int8_t*)weight1);
+    xGm.SetGlobalBuffer((__gm__ xT *)x);
+    weight1Gm.SetGlobalBuffer((__gm__ int8_t *)weight1);
     if (bias1 != nullptr) {
         hasBias1 = true;
-        bias1Gm.SetGlobalBuffer((__gm__ biasT*)bias1);
+        bias1Gm.SetGlobalBuffer((__gm__ biasT *)bias1);
     }
-    weight2Gm.SetGlobalBuffer((__gm__ int8_t*)weight2);
+    weight2Gm.SetGlobalBuffer((__gm__ int8_t *)weight2);
     if (bias2 != nullptr) {
         hasBias2 = true;
-        bias2Gm.SetGlobalBuffer((__gm__ biasT*)bias2);
+        bias2Gm.SetGlobalBuffer((__gm__ biasT *)bias2);
     }
 
-    scale1WorkspaceGm.SetGlobalBuffer((__gm__ xT*)antiQuantScale1);
-    scale2WorkspaceGm.SetGlobalBuffer((__gm__ xT*)antiQuantScale2);
-    offset1WorkspaceGm.SetGlobalBuffer((__gm__ xT*)antiQuantOffset1);
-    offset2WorkspaceGm.SetGlobalBuffer((__gm__ xT*)antiQuantOffset2);
-    yGm.SetGlobalBuffer((__gm__ yT*)y);
+    scale1WorkspaceGm.SetGlobalBuffer((__gm__ xT *)antiQuantScale1);
+    scale2WorkspaceGm.SetGlobalBuffer((__gm__ xT *)antiQuantScale2);
+    offset1WorkspaceGm.SetGlobalBuffer((__gm__ xT *)antiQuantOffset1);
+    offset2WorkspaceGm.SetGlobalBuffer((__gm__ xT *)antiQuantOffset2);
+    yGm.SetGlobalBuffer((__gm__ yT *)y);
 
     InitWorkspace(workSpace);
     AllocLocalTensor(tPipe);
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::InitTilingData() {
+__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::InitTilingData()
+{
     curBlockIdx_ = GetBlockIdx();
     subBlockIdx_ = GetSubBlockIdx();
-    coreIdx  = curBlockIdx_ / GetTaskRation();
+    coreIdx = curBlockIdx_ / GetTaskRation();
 
     totalTokens = tilingData->ffnBaseParams.totalTokens;
     k1 = tilingData->ffnBaseParams.k1;
@@ -313,15 +321,16 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::GetMaxToken(
-    __gm__ uint8_t* expertTokens) {
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::GetMaxToken(__gm__ uint8_t *expertTokens)
+{
     uint32_t expertTokensUbSize = AlignUp<UB_BLOCK_UNIT_SIZE>(expertNum * sizeof(int64_t));
-    pipe->InitBuffer(eTokens64Buf, expertTokensUbSize);  // 32Byte alignment
+    pipe->InitBuffer(eTokens64Buf, expertTokensUbSize); // 32Byte alignment
     ubTokens = eTokens64Buf.Get<int64_t>();
     if (likely(expertTokens != nullptr)) {
         // copy tokens array from GM
-        expertTokensGm.SetGlobalBuffer((__gm__ int64_t*)expertTokens);
-        DataCopy(ubTokens, expertTokensGm, AlignUp<EXPERT_NUM_ALIGN>(expertNum));  // 32Byte alignment
+        expertTokensGm.SetGlobalBuffer((__gm__ int64_t *)expertTokens);
+        DataCopy(ubTokens, expertTokensGm, AlignUp<EXPERT_NUM_ALIGN>(expertNum)); // 32Byte alignment
         set_flag(PIPE_MTE2, PIPE_S, EVENT_ID0);
         wait_flag(PIPE_MTE2, PIPE_S, EVENT_ID0);
         if (tilingData->ffnBaseParams.tokensIndexFlag) {
@@ -339,8 +348,9 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::InitWorkspace(
-    __gm__ uint8_t* workSpace) {
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::InitWorkspace(__gm__ uint8_t *workSpace)
+{
     // 初始化Global
     uint32_t maxParallelExpertNum1 = Max<uint32_t>(cubeCoreNum / Ceil(n1, tilingData->mm1TilingData.baseN), 1);
     uint32_t maxParallelExpertNum2 = Max<uint32_t>(cubeCoreNum / Ceil(n2, tilingData->mm2TilingData.baseN), 1);
@@ -348,40 +358,40 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     workspaceMM1AMatrixGm_.SetGlobalBuffer((__gm__ int8_t *)(workSpace),
                                            ANTIQUANT_MSD_STEP * maxTokens * k1 * maxParallelExpertNum1);
     usedWorkspaceSize += ANTIQUANT_MSD_STEP * maxTokens * k1 * sizeof(int8_t) * maxParallelExpertNum1;
-    workspaceMM1OutputGm_.SetGlobalBuffer((__gm__ int32_t*)(workSpace + usedWorkspaceSize),
+    workspaceMM1OutputGm_.SetGlobalBuffer((__gm__ int32_t *)(workSpace + usedWorkspaceSize),
                                           ANTIQUANT_MSD_STEP * maxTokens * n1 * maxParallelExpertNum1);
     usedWorkspaceSize += ANTIQUANT_MSD_STEP * maxTokens * n1 * sizeof(int32_t) * maxParallelExpertNum1;
-    workspaceMM2AMatrixGm_.SetGlobalBuffer((__gm__ int8_t*)(workSpace + usedWorkspaceSize),
+    workspaceMM2AMatrixGm_.SetGlobalBuffer((__gm__ int8_t *)(workSpace + usedWorkspaceSize),
                                            ANTIQUANT_MSD_STEP * maxTokens * k2 * maxParallelExpertNum1);
     usedWorkspaceSize += ANTIQUANT_MSD_STEP * maxTokens * k2 * sizeof(int8_t) * maxParallelExpertNum1;
-    workspaceMM2OutputGm_.SetGlobalBuffer((__gm__ int32_t*)(workSpace + usedWorkspaceSize),
+    workspaceMM2OutputGm_.SetGlobalBuffer((__gm__ int32_t *)(workSpace + usedWorkspaceSize),
                                           ANTIQUANT_MSD_STEP * maxTokens * n2 * maxParallelExpertNum2);
     usedWorkspaceSize += ANTIQUANT_MSD_STEP * maxTokens * n2 * sizeof(int32_t) * maxParallelExpertNum2;
 
     uint32_t reduceMaxWorkspaceGmSize = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE * totalTokens * sizeof(float);
-    reduceMax1WorkspaceGm_.SetGlobalBuffer((__gm__ float*)(workSpace + usedWorkspaceSize));
-    InitOutput(reduceMax1WorkspaceGm_, reduceMaxWorkspaceGmSize); //workspace清零
+    reduceMax1WorkspaceGm_.SetGlobalBuffer((__gm__ float *)(workSpace + usedWorkspaceSize));
+    InitOutput(reduceMax1WorkspaceGm_, reduceMaxWorkspaceGmSize); // workspace清零
     usedWorkspaceSize += reduceMaxWorkspaceGmSize;
-    reduceSum1WorkspaceGm_.SetGlobalBuffer((__gm__ float*)(workSpace + usedWorkspaceSize)); 
-    InitOutput(reduceSum1WorkspaceGm_, reduceMaxWorkspaceGmSize); //workspace清零
+    reduceSum1WorkspaceGm_.SetGlobalBuffer((__gm__ float *)(workSpace + usedWorkspaceSize));
+    InitOutput(reduceSum1WorkspaceGm_, reduceMaxWorkspaceGmSize); // workspace清零
     usedWorkspaceSize += reduceMaxWorkspaceGmSize;
-    reduceMax2WorkspaceGm_.SetGlobalBuffer((__gm__ float*)(workSpace + usedWorkspaceSize));
-    InitOutput(reduceMax2WorkspaceGm_, reduceMaxWorkspaceGmSize); //workspace清零
+    reduceMax2WorkspaceGm_.SetGlobalBuffer((__gm__ float *)(workSpace + usedWorkspaceSize));
+    InitOutput(reduceMax2WorkspaceGm_, reduceMaxWorkspaceGmSize); // workspace清零
     usedWorkspaceSize += reduceMaxWorkspaceGmSize;
-    reduceSum2WorkspaceGm_.SetGlobalBuffer((__gm__ float*)(workSpace + usedWorkspaceSize)); 
-    InitOutput(reduceSum2WorkspaceGm_, reduceMaxWorkspaceGmSize); //workspace清零
+    reduceSum2WorkspaceGm_.SetGlobalBuffer((__gm__ float *)(workSpace + usedWorkspaceSize));
+    InitOutput(reduceSum2WorkspaceGm_, reduceMaxWorkspaceGmSize); // workspace清零
     SyncAll<true>();
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::AllocLocalTensor(TPipe* tPipe) {
+__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::AllocLocalTensor(TPipe *tPipe)
+{
     pipe = tPipe;
     // 初始化UB Tbuffer
     uint32_t reduceMaxUbSize = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE * maxTokens * sizeof(float);
     uint32_t expertTokensUbSize = AlignUp<UB_BLOCK_UNIT_SIZE>(expertNum * sizeof(int64_t));
-    
-    tmpBuffSize = ubSize - ubCalcShape_ * (sizeof(float) + sizeof(half))
-                  - reduceMaxUbSize - expertTokensUbSize;
+
+    tmpBuffSize = ubSize - ubCalcShape_ * (sizeof(float) + sizeof(half)) - reduceMaxUbSize - expertTokensUbSize;
     pipe->InitBuffer(tmpBuff_, tmpBuffSize);
 
     // 初始化UB TQUEUE
@@ -394,29 +404,31 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     countOfFloatUbCalcShape += 1;
     middleResult2 = tmpBuff_.GetWithOffset<float>(ubCalcShape_, ubCalcShape_ * sizeof(float));
     countOfFloatUbCalcShape += 1;
-    middleResult3 = tmpBuff_.GetWithOffset<float>(ubCalcShape_,
-        countOfFloatUbCalcShape * ubCalcShape_ * sizeof(float));
+    middleResult3 = tmpBuff_.GetWithOffset<float>(ubCalcShape_, countOfFloatUbCalcShape * ubCalcShape_ * sizeof(float));
     countOfFloatUbCalcShape += 1;
-    tmpScaleAndOffset = tmpBuff_.GetWithOffset<float>(ubCalcShape_,
-        countOfFloatUbCalcShape * ubCalcShape_ * sizeof(float));
+    tmpScaleAndOffset =
+        tmpBuff_.GetWithOffset<float>(ubCalcShape_, countOfFloatUbCalcShape * ubCalcShape_ * sizeof(float));
     countOfFloatUbCalcShape += 1;
-    middleResultFP16 = tmpBuff_.GetWithOffset<half>(ubCalcShape_,
-        countOfFloatUbCalcShape * ubCalcShape_ * sizeof(float));
+    middleResultFP16 =
+        tmpBuff_.GetWithOffset<half>(ubCalcShape_, countOfFloatUbCalcShape * ubCalcShape_ * sizeof(float));
     aMax = tmpBuff_.GetWithOffset<float>(maxTokens * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE,
-        countOfFloatUbCalcShape * ubCalcShape_ * sizeof(float) + ubCalcShape_ * sizeof(half));
+                                         countOfFloatUbCalcShape * ubCalcShape_ * sizeof(float) +
+                                             ubCalcShape_ * sizeof(half));
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM1VectorTiling(
-    TilingConfig& tilingParams) {
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM1VectorTiling(TilingConfig &tilingParams)
+{
     uint32_t vecBlockDimK_ = tilingParams.aivNumPerExpert;
-    uint32_t vecBaseK_ = Ceil(tilingParams.k, vecBlockDimK_);  // k根据分核获得baseK大小
+    uint32_t vecBaseK_ = Ceil(tilingParams.k, vecBlockDimK_); // k根据分核获得baseK大小
     // baseK 256向上对齐
     vecBaseK_ = (vecBaseK_ + NUM_ALIGN_TO_ONE_HUNDRED_TWEENTY_EIGHT) & (~NUM_ALIGN_TO_ONE_HUNDRED_TWEENTY_EIGHT);
-    vecBlockDimK_ = Ceil(tilingParams.k, vecBaseK_);  // k向上对齐后重新计算需要核数 (k核数必定小于原vecBlockDimK_)
-    uint32_t vecBlockDimM_ = tilingParams.aivNumPerExpert / vecBlockDimK_;  // 根据新k分核，重新计算m分核 (m核数必定多余原核数)
-    uint32_t vecSingleM_ = Ceil(tilingParams.mVec, vecBlockDimM_);  // 根据m分核求singleM
-    vecBlockDimM_ = Ceil(tilingParams.mVec, vecSingleM_);  // 防止计算tail时出现回绕
+    vecBlockDimK_ = Ceil(tilingParams.k, vecBaseK_); // k向上对齐后重新计算需要核数 (k核数必定小于原vecBlockDimK_)
+    uint32_t vecBlockDimM_ =
+        tilingParams.aivNumPerExpert / vecBlockDimK_; // 根据新k分核，重新计算m分核 (m核数必定多余原核数)
+    uint32_t vecSingleM_ = Ceil(tilingParams.mVec, vecBlockDimM_); // 根据m分核求singleM
+    vecBlockDimM_ = Ceil(tilingParams.mVec, vecSingleM_);          // 防止计算tail时出现回绕
     uint32_t vecSingleMTail_ = tilingParams.mVec - (vecBlockDimM_ - 1) * vecSingleM_;
     uint32_t vecBaseM_ = ubCalcShape_ / vecBaseK_;
     vecBaseM_ = vecBaseM_ < vecSingleM_ ? vecBaseM_ : vecSingleM_;
@@ -429,8 +441,10 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM2VectorTiling(
-    uint32_t curV2BaseN, uint32_t blockDimK, uint32_t v2BaseM, TilingConfig& tilingParams) {
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM2VectorTiling(uint32_t curV2BaseN, uint32_t blockDimK,
+                                                                           uint32_t v2BaseM, TilingConfig &tilingParams)
+{
     tilingParams.vecBaseK = curV2BaseN;
     tilingParams.vecBaseM = v2BaseM;
     tilingParams.vecBlockDimK = blockDimK;
@@ -440,25 +454,26 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CubeTiling(
-    TilingConfig& tilingParams) {
+__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CubeTiling(TilingConfig &tilingParams)
+{
     tilingParams.cubeSingleM = ANTIQUANT_MSD_STEP * tilingParams.mCube; // 需确保单核上2m一次性算完
     tilingParams.cubeSingleM = (tilingParams.cubeSingleM + NUM_ALIGN_TO_SIXTEEN) & (~NUM_ALIGN_TO_SIXTEEN);
-    tilingParams.cubeSingleM = tilingParams.cubeSingleM > tilingParams.cubeBaseM ?
-                               tilingParams.cubeSingleM : tilingParams.cubeBaseM;
+    tilingParams.cubeSingleM =
+        tilingParams.cubeSingleM > tilingParams.cubeBaseM ? tilingParams.cubeSingleM : tilingParams.cubeBaseM;
     tilingParams.cubeBlockDimM = 1;
     tilingParams.cubeBlockDimN = tilingParams.aicNumPerExpert;
     tilingParams.cubeSingleN = Ceil(tilingParams.n, tilingParams.cubeBlockDimN);
     tilingParams.cubeSingleN = (tilingParams.cubeSingleN + NUM_ALIGN_TO_SIXTEEN) & (~NUM_ALIGN_TO_SIXTEEN);
-    tilingParams.cubeSingleN = tilingParams.cubeSingleN > tilingParams.cubeBaseN ?
-                               tilingParams.cubeSingleN : tilingParams.cubeBaseN;
+    tilingParams.cubeSingleN =
+        tilingParams.cubeSingleN > tilingParams.cubeBaseN ? tilingParams.cubeSingleN : tilingParams.cubeBaseN;
     tilingParams.cubeBlockDimN = Ceil(tilingParams.n, tilingParams.cubeSingleN);
     tilingParams.cubeSingleNTail = tilingParams.n - (tilingParams.cubeBlockDimN - 1) * tilingParams.cubeSingleN;
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CopyOriginInput(
-    TilingConfig& tilingParams, uint32_t curBaseM, uint32_t curBaseK, uint32_t xGmOffset) {
+    const TilingConfig &tilingParams, uint32_t curBaseM, uint32_t curBaseK, uint32_t xGmOffset)
+{
     uint32_t alignedBaseK = (curBaseK + NUM_ALIGN_TO_SIXTEEN) & (~NUM_ALIGN_TO_SIXTEEN);
     LocalTensor<xT> xLocal = inQueueX_.AllocTensor<xT>();
     DataCopyPadExtParams<xT> padParams;
@@ -476,8 +491,10 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcTailBlock(
-    TilingConfig tilingParams, uint32_t &curSingleM, uint32_t &curBaseK){
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcTailBlock(TilingConfig tilingParams,
+                                                                         uint32_t &curSingleM, uint32_t &curBaseK)
+{
     if (vec1BlockMIdx_ == tilingParams.vecBlockDimM - 1) {
         curSingleM = tilingParams.vecSingleMTail;
     }
@@ -487,8 +504,10 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::PreProcessMM1(
-    TilingConfig tilingParams, ExpertParallInfo mmExpertParallInfo) {
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::PreProcessMM1(TilingConfig tilingParams,
+                                                                         ExpertParallInfo mmExpertParallInfo)
+{
     MM1VectorTiling(tilingParams);
     vec1BlockKIdx_ = (coreIdx - expertIdxInParaGroupMM1Pre * tilingParams.aivNumPerExpert) % tilingParams.vecBlockDimK;
     vec1BlockMIdx_ = (coreIdx - expertIdxInParaGroupMM1Pre * tilingParams.aivNumPerExpert) / tilingParams.vecBlockDimK;
@@ -498,20 +517,20 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     uint32_t curSingleM = tilingParams.vecSingleM;
     CalcTailBlock(tilingParams, curSingleM, curBaseK);
 
-    uint32_t xGmOffset;
-    uint32_t gmReduceOffset;
-    uint32_t aOffsetGm;
-    
+    uint32_t globalOffset = mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1Pre];
+    uint32_t localOffset = mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1Pre] * ANTIQUANT_MSD_STEP;
+    uint32_t coreIdxThreshold = expertIdxInParaGroupMM1Pre * tilingParams.aivNumPerExpert +
+                                tilingParams.vecBlockDimM * tilingParams.vecBlockDimK;
+
     for (uint32_t offsetM = 0; offsetM < curSingleM; offsetM += tilingParams.vecBaseM) {
-        if (offsetM + tilingParams.vecBaseM >= curSingleM) {curBaseM = curSingleM - offsetM;}
-        if (coreIdx < expertIdxInParaGroupMM1Pre * tilingParams.aivNumPerExpert
-                            + tilingParams.vecBlockDimM * tilingParams.vecBlockDimK && subBlockIdx_ == 0) {
-            xGmOffset = (mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1Pre]
-                        + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM)
-                        * tilingParams.k + vec1BlockKIdx_ * tilingParams.vecBaseK;
+        if (offsetM + tilingParams.vecBaseM >= curSingleM) {
+            curBaseM = curSingleM - offsetM;
+        }
+        if (coreIdx < coreIdxThreshold && subBlockIdx_ == 0) {
+            uint32_t offsetBase = globalOffset + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM;
+            uint32_t xGmOffset = offsetBase * tilingParams.k + vec1BlockKIdx_ * tilingParams.vecBaseK;
             CopyOriginInput(tilingParams, curBaseM, curBaseK, xGmOffset);
-            gmReduceOffset = (mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1Pre]
-                              + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
+            uint32_t gmReduceOffset = offsetBase * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
             CalcReduceMax(gmReduceOffset, curBaseM, curBaseK, reduceMax1WorkspaceGm_);
             CalcReduceSum(gmReduceOffset, curBaseM, curBaseK, reduceSum1WorkspaceGm_);
         }
@@ -519,18 +538,15 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     SyncAll<true>();
     curBaseM = tilingParams.vecBaseM;
     for (uint32_t offsetM = 0; offsetM < curSingleM; offsetM += tilingParams.vecBaseM) {
-        if (offsetM + tilingParams.vecBaseM >= curSingleM) {curBaseM = curSingleM - offsetM;}
-        if (coreIdx < expertIdxInParaGroupMM1Pre * tilingParams.aivNumPerExpert 
-                            + tilingParams.vecBlockDimM * tilingParams.vecBlockDimK && subBlockIdx_ == 0) 
-        {
-            xGmOffset = (mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1Pre]
-                        + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * tilingParams.k
-                        + vec1BlockKIdx_ * tilingParams.vecBaseK;
-            gmReduceOffset = (mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1Pre]
-                             + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
-            aOffsetGm = (mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1Pre] * ANTIQUANT_MSD_STEP
-                        + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * tilingParams.k
-                        + vec1BlockKIdx_ * tilingParams.vecBaseK;
+        if (offsetM + tilingParams.vecBaseM >= curSingleM) {
+            curBaseM = curSingleM - offsetM;
+        }
+        if (coreIdx < coreIdxThreshold && subBlockIdx_ == 0) {
+            uint32_t offsetBase = globalOffset + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM;
+            uint32_t xGmOffset = offsetBase * tilingParams.k + vec1BlockKIdx_ * tilingParams.vecBaseK;
+            uint32_t gmReduceOffset = offsetBase * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
+            uint32_t aOffsetGm = (localOffset + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * tilingParams.k +
+                                 vec1BlockKIdx_ * tilingParams.vecBaseK;
             CopyOriginInput(tilingParams, curBaseM, curBaseK, xGmOffset);
             CalcAMax(tilingParams, gmReduceOffset, curBaseM, offsetM, reduceMax1WorkspaceGm_);
             CalcA1A2(tilingParams, offsetM, curBaseM, curBaseK, aOffsetGm, workspaceMM1AMatrixGm_);
@@ -541,33 +557,33 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::PreProcessMM2(
-    uint32_t offsetM, TilingConfig tilingParams, uint32_t& syncCount, ExpertParallInfo mmExpertParallInfo) {
-    
+    uint32_t offsetM, TilingConfig tilingParams, uint32_t &syncCount, ExpertParallInfo mmExpertParallInfo)
+{
     uint32_t curBaseK = tilingParams.vecBaseK;
     uint32_t curBaseM = tilingParams.vecBaseM;
     uint32_t aOffsetGm;
     uint32_t gmReduceOffset;
-    
-    if (coreIdx < expertIdxInParaGroupMM1 * tilingParams.aivNumPerExpert
-                            + tilingParams.vecBlockDimM * tilingParams.vecBlockDimK && subBlockIdx_ == 0) 
-    {
-        vec1BlockKIdx_ = (coreIdx - expertIdxInParaGroupMM1 * tilingParams.aivNumPerExpert)
-                         % tilingParams.vecBlockDimK;
-        vec1BlockMIdx_ = (coreIdx - expertIdxInParaGroupMM1 * tilingParams.aivNumPerExpert)
-                         / tilingParams.vecBlockDimK;
-        gmReduceOffset = (mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1]
-                              + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
+
+    if (coreIdx < expertIdxInParaGroupMM1 * tilingParams.aivNumPerExpert +
+                      tilingParams.vecBlockDimM * tilingParams.vecBlockDimK &&
+        subBlockIdx_ == 0) {
+        vec1BlockKIdx_ = (coreIdx - expertIdxInParaGroupMM1 * tilingParams.aivNumPerExpert) % tilingParams.vecBlockDimK;
+        vec1BlockMIdx_ = (coreIdx - expertIdxInParaGroupMM1 * tilingParams.aivNumPerExpert) / tilingParams.vecBlockDimK;
+        gmReduceOffset = (mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1] +
+                          vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) *
+                         FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
         CalcReduceMax(gmReduceOffset, curBaseM, curBaseK, reduceMax2WorkspaceGm_);
         CalcReduceSum(gmReduceOffset, curBaseM, curBaseK, reduceSum2WorkspaceGm_);
     }
     SyncAll<true>();
     syncCount -= 1;
-    if (coreIdx < expertIdxInParaGroupMM1 * tilingParams.aivNumPerExpert
-                            + tilingParams.vecBlockDimM * tilingParams.vecBlockDimK && subBlockIdx_ == 0) 
-    {
-        aOffsetGm = (mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP
-                    + vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * tilingParams.k
-                    + vec1BlockKIdx_ * tilingParams.vecBaseK;
+    if (coreIdx < expertIdxInParaGroupMM1 * tilingParams.aivNumPerExpert +
+                      tilingParams.vecBlockDimM * tilingParams.vecBlockDimK &&
+        subBlockIdx_ == 0) {
+        aOffsetGm = (mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP +
+                     vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) *
+                        tilingParams.k +
+                    vec1BlockKIdx_ * tilingParams.vecBaseK;
         CalcAMax(tilingParams, gmReduceOffset, curBaseM, offsetM, reduceMax2WorkspaceGm_);
         CalcA1A2(tilingParams, offsetM, curBaseM, curBaseK, aOffsetGm, workspaceMM2AMatrixGm_);
     }
@@ -575,7 +591,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcReduceMax(
-    uint32_t gmReduceOffset, uint32_t curBaseM, uint32_t curBaseK, GlobalTensor<float> reduceMaxWorkspaceGm) {
+    uint32_t gmReduceOffset, uint32_t curBaseM, uint32_t curBaseK, GlobalTensor<float> reduceMaxWorkspaceGm)
+{
     uint32_t alignedBaseK = (curBaseK + NUM_ALIGN_TO_SIXTEEN) & (~NUM_ALIGN_TO_SIXTEEN);
     Abs(middleResult2, middleResult1, curBaseM * alignedBaseK);
     pipe_barrier(PIPE_V);
@@ -588,7 +605,7 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     }
     pipe_barrier(PIPE_V);
     for (uint32_t idxM = 0; idxM < curBaseM; ++idxM) {
-        float aLocalMax  = blockReduceMaxInUb.GetValue(idxM * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
+        float aLocalMax = blockReduceMaxInUb.GetValue(idxM * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
         event_t eventIdSToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
         SetFlag<HardEvent::S_V>(eventIdSToV);
         WaitFlag<HardEvent::S_V>(eventIdSToV);
@@ -601,8 +618,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     DataCopyExtParams aMaxOutParams;
     aMaxOutParams.blockLen = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE * dtypeSizeFP32_;
     aMaxOutParams.blockCount = curBaseM;
-    aMaxOutParams.srcStride = 0; 
-    aMaxOutParams.dstStride = 0; 
+    aMaxOutParams.srcStride = 0;
+    aMaxOutParams.dstStride = 0;
     DataCopyPad(reduceMaxWorkspaceGm[gmReduceOffset], blockReduceMax, aMaxOutParams);
     SetAtomicNone();
     outQueueY_.FreeTensor(blockReduceMax);
@@ -610,7 +627,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcReduceSum(
-    uint32_t gmReduceOffset, uint32_t curBaseM, uint32_t curBaseK, GlobalTensor<float> reduceSumWorkspaceGm) {
+    uint32_t gmReduceOffset, uint32_t curBaseM, uint32_t curBaseK, GlobalTensor<float> reduceSumWorkspaceGm)
+{
     // 计算ReduceSum
     LocalTensor<float> blockReduceSumInUb = outQueueY_.AllocTensor<float>();
     for (uint32_t idxM = 0; idxM < curBaseM; ++idxM) {
@@ -619,7 +637,7 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     }
     pipe_barrier(PIPE_V);
     for (uint32_t idxM = 0; idxM < curBaseM; ++idxM) {
-        float aLocalSum  = blockReduceSumInUb.GetValue(idxM * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
+        float aLocalSum = blockReduceSumInUb.GetValue(idxM * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
         event_t eventIdSToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
         SetFlag<HardEvent::S_V>(eventIdSToV);
         WaitFlag<HardEvent::S_V>(eventIdSToV);
@@ -632,8 +650,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     DataCopyExtParams aSumOutParams;
     aSumOutParams.blockLen = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE * dtypeSizeFP32_;
     aSumOutParams.blockCount = curBaseM;
-    aSumOutParams.srcStride = 0; 
-    aSumOutParams.dstStride = 0; 
+    aSumOutParams.srcStride = 0;
+    aSumOutParams.dstStride = 0;
     DataCopyPad(reduceSumWorkspaceGm[gmReduceOffset], blockReduceSum, aSumOutParams);
     SetAtomicNone();
     outQueueY_.FreeTensor(blockReduceSum);
@@ -641,8 +659,9 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcAMax(
-    TilingConfig& tilingParams, uint32_t gmReduceOffset, uint32_t curBaseM, uint32_t offsetM,
-    GlobalTensor<float> reduceMaxWorkspaceGm) {
+    const TilingConfig &tilingParams, uint32_t gmReduceOffset, uint32_t curBaseM, uint32_t offsetM,
+    GlobalTensor<float> reduceMaxWorkspaceGm)
+{
     // Calc Amax
     LocalTensor<float> aMaxLocal = inQueueReduceMax_.AllocTensor<float>();
     DataCopyPadExtParams<float> padParams;
@@ -651,12 +670,12 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     aMaxInParams.blockCount = curBaseM;
     aMaxInParams.srcStride = 0; // 8 - dtypeSizeFP32_
     aMaxInParams.dstStride = 0; // (8 - 4) / 32
-    DataCopyPad(aMaxLocal, reduceMaxWorkspaceGm[gmReduceOffset], aMaxInParams, padParams); 
+    DataCopyPad(aMaxLocal, reduceMaxWorkspaceGm[gmReduceOffset], aMaxInParams, padParams);
     inQueueReduceMax_.EnQue(aMaxLocal);
-    LocalTensor<float> aMaxInUb  = inQueueReduceMax_.DeQue<float>();
-    
+    LocalTensor<float> aMaxInUb = inQueueReduceMax_.DeQue<float>();
+
     Muls(aMax[(vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE], aMaxInUb,
-               static_cast<float>(1.001), curBaseM * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
+         static_cast<float>(1.001), curBaseM * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
     event_t eventIdVToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
     SetFlag<HardEvent::V_S>(eventIdVToS);
     WaitFlag<HardEvent::V_S>(eventIdVToS);
@@ -666,14 +685,15 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcA1A2(
-    TilingConfig tilingParams, uint32_t offsetM, uint32_t curBaseM, uint32_t curBaseK, uint32_t aOffsetGm,
-    GlobalTensor<int8_t> workspaceAMatrixGm) {
+    const TilingConfig &tilingParams, uint32_t offsetM, uint32_t curBaseM, uint32_t curBaseK, uint32_t aOffsetGm,
+    GlobalTensor<int8_t> workspaceAMatrixGm)
+{
     uint32_t alignedBaseK = (curBaseK + NUM_ALIGN_TO_THIRTYTWO) & (~NUM_ALIGN_TO_THIRTYTWO);
 
     // A1 : A/AMax
     for (uint32_t idxM = 0; idxM < curBaseM; ++idxM) {
-        float invertAMaxPerRow = 1.0f / aMax((vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM + idxM)
-                                 * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
+        float invertAMaxPerRow =
+            1.0f / aMax((vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM + idxM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
         event_t eventIdSToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
         SetFlag<HardEvent::S_V>(eventIdSToV);
         WaitFlag<HardEvent::S_V>(eventIdSToV);
@@ -697,8 +717,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     DataCopyExtParams aOutParams;
     aOutParams.blockLen = curBaseK;
     aOutParams.blockCount = curBaseM;
-    aOutParams.srcStride = 0; 
-    aOutParams.dstStride = tilingParams.k - curBaseK; 
+    aOutParams.srcStride = 0;
+    aOutParams.dstStride = tilingParams.k - curBaseK;
     DataCopyPad(workspaceAMatrixGm[aOffsetGm], a1Int8, aOutParams);
 
     // A2 : floor((A/AMax - A1/128)*128*128)
@@ -724,13 +744,14 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void
 FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM1Compute(uint32_t curCubeSingleCoreN, uint32_t offsetN,
-                                                                      TilingConfig tilingParams,
-                                                                      ExpertParallInfo mmExpertParallInfo) {
-    uint32_t AMatrixMM1Offset = mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP
-                                * tilingParams.k;
+                                                                      const TilingConfig &tilingParams,
+                                                                      ExpertParallInfo mmExpertParallInfo)
+{
+    uint32_t AMatrixMM1Offset =
+        mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP * tilingParams.k;
     uint32_t w1CoreOffset = currentExpertMM1 * tilingParams.n * tilingParams.k + offsetN;
-    uint32_t outOffset = mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP
-                         * tilingParams.n + offsetN;
+    uint32_t outOffset =
+        mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP * tilingParams.n + offsetN;
     mm1.SetOrgShape(2 * tilingParams.mCube, tilingParams.n, tilingParams.k);
     mm1.SetSingleShape(2 * tilingParams.mCube, curCubeSingleCoreN, tilingParams.k);
     mm1.SetTensorA(workspaceMM1AMatrixGm_[AMatrixMM1Offset]);
@@ -739,18 +760,17 @@ FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM1Compute(uint32_t c
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void
-FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM2Compute(uint32_t curCubeSingleCoreN, uint32_t offsetN,
-                                                                      TilingConfig tilingParams,
-                                                                      ExpertParallInfo mmExpertParallInfo,
-                                                                      uint32_t curIterCount) {   
-    uint32_t AMatrixMM2Offset = mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM2] * ANTIQUANT_MSD_STEP
-                                * tilingParams.k;
+__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM2Compute(
+    uint32_t curCubeSingleCoreN, uint32_t offsetN, TilingConfig tilingParams, ExpertParallInfo mmExpertParallInfo,
+    uint32_t curIterCount)
+{
+    uint32_t AMatrixMM2Offset =
+        mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM2] * ANTIQUANT_MSD_STEP * tilingParams.k;
     uint32_t w2CoreOffset = currentExpertMM2 * tilingParams.n * tilingParams.k + offsetN;
-    uint32_t outOffset =
-        (mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM2]
-        - mmExpertParallInfo.LocalOffset[curIterCount * mmExpertParallInfo.expertParallelism])
-        * tilingParams.n * ANTIQUANT_MSD_STEP + offsetN;
+    uint32_t outOffset = (mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM2] -
+                          mmExpertParallInfo.LocalOffset[curIterCount * mmExpertParallInfo.expertParallelism]) *
+                             tilingParams.n * ANTIQUANT_MSD_STEP +
+                         offsetN;
     mm2.SetOrgShape(2 * tilingParams.mCube, tilingParams.n, tilingParams.k);
     mm2.SetSingleShape(2 * tilingParams.mCube, curCubeSingleCoreN, tilingParams.k);
     mm2.SetTensorA(workspaceMM2AMatrixGm_[AMatrixMM2Offset]);
@@ -759,11 +779,10 @@ FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::MM2Compute(uint32_t c
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void
-FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::SaveAmaxInUb(uint32_t m,
-                                                                        GlobalTensor<float> reduceMaxWorkspaceGm,
-                                                                        ExpertParallInfo mmExpertParallInfo,
-                                                                        uint32_t expertIdxInParaGroupMM) {
+__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::SaveAmaxInUb(
+    uint32_t m, GlobalTensor<float> reduceMaxWorkspaceGm, ExpertParallInfo mmExpertParallInfo,
+    uint32_t expertIdxInParaGroupMM)
+{
     LocalTensor<float> aMaxLocal = inQueueReduceMax_.AllocTensor<float>();
     DataCopyPadExtParams<float> padParams;
     DataCopyExtParams aMaxInParams;
@@ -771,12 +790,9 @@ FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::SaveAmaxInUb(uint32_t
     aMaxInParams.blockCount = m;
     aMaxInParams.srcStride = 0; // 8 - dtypeSizeFP32_
     aMaxInParams.dstStride = 0; // (8 - 4) / 32
-    uint32_t reduceMaxWorkspaceOffset = mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM]
-                                        * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
-    DataCopyPad(
-        aMaxLocal,
-        reduceMaxWorkspaceGm[reduceMaxWorkspaceOffset],
-        aMaxInParams, padParams); 
+    uint32_t reduceMaxWorkspaceOffset =
+        mmExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM] * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
+    DataCopyPad(aMaxLocal, reduceMaxWorkspaceGm[reduceMaxWorkspaceOffset], aMaxInParams, padParams);
     inQueueReduceMax_.EnQue(aMaxLocal);
     LocalTensor<float> aMaxInUb = inQueueReduceMax_.DeQue<float>();
     Muls(aMax, aMaxInUb, static_cast<float>(1.001), m * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE);
@@ -786,7 +802,8 @@ FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::SaveAmaxInUb(uint32_t
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CopyInReduceSum(
-    uint32_t curV2BaseM, uint32_t reduceSumOffset, GlobalTensor<float> reduceSumWorkspaceGm) {
+    uint32_t curV2BaseM, uint32_t reduceSumOffset, GlobalTensor<float> reduceSumWorkspaceGm)
+{
     LocalTensor<float> aSumLocal = inQueueReduceMax_.AllocTensor<float>();
     DataCopyPadExtParams<float> padParams;
     DataCopyExtParams aSumInParams;
@@ -794,16 +811,17 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     aSumInParams.blockCount = curV2BaseM;
     aSumInParams.srcStride = 0; // 8 - dtypeSizeFP32_
     aSumInParams.dstStride = 0; // (8 - 4) / 32
-    DataCopyPad(aSumLocal, reduceSumWorkspaceGm[reduceSumOffset], aSumInParams, padParams); 
+    DataCopyPad(aSumLocal, reduceSumWorkspaceGm[reduceSumOffset], aSumInParams, padParams);
     inQueueReduceMax_.EnQue(aSumLocal);
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::OffsetProcess(
-    uint32_t curV2BaseM, uint32_t curV2BaseN, uint32_t offsetAndScaleOffset,
-    TilingConfig tilingParams, GlobalTensor<xT> offsetWorkspaceGm) {
+    uint32_t curV2BaseM, uint32_t curV2BaseN, uint32_t offsetAndScaleOffset, TilingConfig tilingParams,
+    GlobalTensor<xT> offsetWorkspaceGm)
+{
     LocalTensor<xT> offsetF16 = inQueueX_.AllocTensor<xT>();
-    LocalTensor<float> v2Asum  = inQueueReduceMax_.DeQue<float>();
+    LocalTensor<float> v2Asum = inQueueReduceMax_.DeQue<float>();
 
     DataCopyPad2D(offsetF16, offsetWorkspaceGm[offsetAndScaleOffset], 1, curV2BaseN, tilingParams.n);
     inQueueX_.EnQue(offsetF16);
@@ -812,19 +830,19 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     pipe_barrier(PIPE_V);
     inQueueX_.FreeTensor(offsetF16InUb);
     // (m, 8) (1, n) -> (m, n)
-    uint32_t mask = DATASIZE_EACH_REPEAT_TIME / sizeof(float);  // 64 
+    uint32_t mask = DATASIZE_EACH_REPEAT_TIME / sizeof(float); // 64
     uint32_t mainRepeatN = curV2BaseN / mask;
     uint32_t tailN = curV2BaseN % mask;
     BinaryRepeatParams repeatParams;
     repeatParams.dstBlkStride = 1;
     repeatParams.src0BlkStride = 0;
     repeatParams.src1BlkStride = 1;
-    repeatParams.dstRepStride = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;  // 8
+    repeatParams.dstRepStride = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE; // 8
     repeatParams.src0RepStride = 0;
-    repeatParams.src1RepStride = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;  // 8
+    repeatParams.src1RepStride = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE; // 8
     for (uint32_t idxM = 0; idxM < curV2BaseM; ++idxM) {
-        Mul(middleResult2[idxM * curV2BaseN], v2Asum[idxM * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE], tmpScaleAndOffset,
-            mask, mainRepeatN, repeatParams);
+        Mul(middleResult2[idxM * curV2BaseN], v2Asum[idxM * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE], tmpScaleAndOffset, mask,
+            mainRepeatN, repeatParams);
     }
     if (tailN > 0) {
         for (uint32_t idxM = 0; idxM < curV2BaseM; ++idxM) {
@@ -837,7 +855,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ScaleProcess(
-    uint32_t curV2BaseN, uint32_t offsetAndScaleOffset, TilingConfig tilingParams, GlobalTensor<xT> scaleWorkspaceGm) {
+    uint32_t curV2BaseN, uint32_t offsetAndScaleOffset, TilingConfig tilingParams, GlobalTensor<xT> scaleWorkspaceGm)
+{
     LocalTensor<xT> scaleF16 = inQueueX_.AllocTensor<xT>();
     DataCopyPad2D(scaleF16, scaleWorkspaceGm[offsetAndScaleOffset], 1, curV2BaseN, tilingParams.n);
     inQueueX_.EnQue(scaleF16);
@@ -849,8 +868,9 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ProcessC1C2(
-    uint32_t curV2BaseM, uint32_t curV2BaseN, uint32_t MMOutputOffset, TilingConfig tilingParams,
-    GlobalTensor<int32_t> workspaceMMOutputGm) {
+    uint32_t curV2BaseM, uint32_t curV2BaseN, uint32_t MMOutputOffset, const TilingConfig &tilingParams,
+    GlobalTensor<int32_t> workspaceMMOutputGm)
+{
     uint32_t curBaseNAligned = (curV2BaseN + NUM_ALIGN_TO_THIRTYTWO) & (~NUM_ALIGN_TO_THIRTYTWO);
 
     // k * (m, cubeN) -> k * (m, vecN)
@@ -861,17 +881,16 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
     // 处理C1
     LocalTensor<int32_t> c1S32InUb = tmpBuff_.GetWithOffset<int32_t>(ubCalcShape_, 0);
-    LocalTensor<int32_t> c2S32InUb = tmpBuff_.GetWithOffset<int32_t>(ubCalcShape_, 2 * ubCalcShape_ *sizeof(float));
+    LocalTensor<int32_t> c2S32InUb = tmpBuff_.GetWithOffset<int32_t>(ubCalcShape_, 2 * ubCalcShape_ * sizeof(float));
     event_t eventIdMte2ToV0 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
     event_t eventIdMte2ToV1 = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
-    DataCopyPad2D(c1S32InUb, workspaceMMOutputGm[MMOutputOffset], curV2BaseM,
-                  curV2BaseN, tilingParams.n);
+    DataCopyPad2D(c1S32InUb, workspaceMMOutputGm[MMOutputOffset], curV2BaseM, curV2BaseN, tilingParams.n);
     SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV0);
     WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV0);
     Cast(middleResult1, c1S32InUb, RoundMode::CAST_NONE, curV2BaseM * curBaseNAligned);
     pipe_barrier(PIPE_V);
     Muls(middleResult1, middleResult1, static_cast<float>(1.0 / 128), curV2BaseM * curBaseNAligned);
-    
+
     // 处理C2
     DataCopyPad2D(c2S32InUb, workspaceMMOutputGm[tilingParams.mCube * tilingParams.n + MMOutputOffset], curV2BaseM,
                   curV2BaseN, tilingParams.n);
@@ -880,8 +899,7 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(eventIdMte2ToV1);
     Cast(middleResult3, c2S32InUb, RoundMode::CAST_NONE, curV2BaseM * curBaseNAligned);
     pipe_barrier(PIPE_V);
-    Muls(middleResult3, middleResult3, static_cast<float>(1.0 / (128 * 128)),
-         curV2BaseM * curBaseNAligned);
+    Muls(middleResult3, middleResult3, static_cast<float>(1.0 / (128 * 128)), curV2BaseM * curBaseNAligned);
     pipe_barrier(PIPE_V);
     // 处理C1+C2
     Add(middleResult1, middleResult3, middleResult1, curV2BaseM * curBaseNAligned);
@@ -891,9 +909,10 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcCMatrix(uint32_t curV2BaseM,
                                                                                               uint32_t curV2BaseN,
-                                                                                              uint32_t offsetM) {
+                                                                                              uint32_t offsetM)
+{
     // 乘Amax获得C (m, n) * (m, 8) -> (m, n)
-    uint32_t mask = DATASIZE_EACH_REPEAT_TIME / sizeof(float);  // 64
+    uint32_t mask = DATASIZE_EACH_REPEAT_TIME / sizeof(float); // 64
     uint32_t mainRepeatN = curV2BaseN / mask;
     uint32_t tailN = curV2BaseN % mask;
     BinaryRepeatParams repeatParams;
@@ -901,12 +920,11 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     repeatParams.src0BlkStride = 1;
     repeatParams.src1BlkStride = 0;
     repeatParams.dstRepStride = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;  // 8
-    repeatParams.src0RepStride = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;  // 8
+    repeatParams.src0RepStride = FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE; // 8
     repeatParams.src1RepStride = 0;
     for (uint32_t idxM = 0; idxM < curV2BaseM; ++idxM) {
         Mul(middleResult3[idxM * curV2BaseN], middleResult1[idxM * curV2BaseN],
-            aMax[(offsetM + idxM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE],
-            mask, mainRepeatN, repeatParams);
+            aMax[(offsetM + idxM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE], mask, mainRepeatN, repeatParams);
     }
     if (tailN > 0) {
         for (uint32_t idxM = 0; idxM < curV2BaseM; ++idxM) {
@@ -920,7 +938,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::AddOffsetAndMulScale(
-    uint32_t curV2BaseM, uint32_t curV2BaseN, TilingConfig tilingParams) {
+    uint32_t curV2BaseM, uint32_t curV2BaseN, const TilingConfig &tilingParams)
+{
     uint32_t curBaseNAligned = (curV2BaseN + NUM_ALIGN_TO_THIRTYTWO) & (~NUM_ALIGN_TO_THIRTYTWO);
     // 和处理后的offset相加
     Add(middleResult2, middleResult2, middleResult3, curV2BaseM * curBaseNAligned);
@@ -934,11 +953,11 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
     // 如果有bias，加bias
     if (tilingParams.hasBias) {
-        uint32_t usedTmpBufferSize = (countOfFloatUbCalcShape * ubCalcShape_
-                                     + maxTokens * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE) * sizeof(float)
-                                     + ubCalcShape_ * sizeof(half);
-        LocalTensor<float> tmpLocal = tmpBuff_.GetWithOffset<float>((tmpBuffSize - usedTmpBufferSize) / sizeof(float),
-                                                                    usedTmpBufferSize);
+        uint32_t usedTmpBufferSize =
+            (countOfFloatUbCalcShape * ubCalcShape_ + maxTokens * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE) * sizeof(float) +
+            ubCalcShape_ * sizeof(half);
+        LocalTensor<float> tmpLocal =
+            tmpBuff_.GetWithOffset<float>((tmpBuffSize - usedTmpBufferSize) / sizeof(float), usedTmpBufferSize);
         for (uint32_t idxM = 0; idxM < curV2BaseM; ++idxM) {
             Add(middleResult3[idxM * curV2BaseN], middleResult3[idxM * curV2BaseN], tmpLocal, curBaseNAligned);
         }
@@ -949,7 +968,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void
 FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CopyOutFinalResult(uint32_t curV2BaseM, uint32_t curV2BaseN,
-                                                                          uint32_t yOffset, uint32_t n) {
+                                                                              uint32_t yOffset, uint32_t n)
+{
     uint32_t curBaseNAligned = (curV2BaseN + NUM_ALIGN_TO_THIRTYTWO) & (~NUM_ALIGN_TO_THIRTYTWO);
     LocalTensor<yT> outputInUb = outQueueY_.AllocTensor<yT>();
     if constexpr (IsSameType<xT, half>::value) {
@@ -967,13 +987,14 @@ FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CopyOutFinalResult(ui
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ActivationCompute(
-    uint32_t computeSize) {
-    uint32_t usedTmpBufferSize = (countOfFloatUbCalcShape * ubCalcShape_
-                                 + maxTokens * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE) * sizeof(float)
-                                 + ubCalcShape_ * sizeof(half);
-    LocalTensor<uint8_t> tmpLocal = tmpBuff_.GetWithOffset<uint8_t>((tmpBuffSize - usedTmpBufferSize),
-                                                                    usedTmpBufferSize);
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ActivationCompute(uint32_t computeSize)
+{
+    uint32_t usedTmpBufferSize =
+        (countOfFloatUbCalcShape * ubCalcShape_ + maxTokens * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE) * sizeof(float) +
+        ubCalcShape_ * sizeof(half);
+    LocalTensor<uint8_t> tmpLocal =
+        tmpBuff_.GetWithOffset<uint8_t>((tmpBuffSize - usedTmpBufferSize), usedTmpBufferSize);
 
     ActiveType active = ActiveType(activeType);
     if (active == ActiveType::FASTGELU) {
@@ -992,11 +1013,11 @@ template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CopyInBias(
     uint32_t curV2BaseN, uint32_t offsetAndScaleOffset, TilingConfig tilingParams, GlobalTensor<biasT> biasGm)
 {
-    uint32_t usedTmpBufferSize = (countOfFloatUbCalcShape * ubCalcShape_
-                                 + maxTokens * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE) * sizeof(float)
-                                 + ubCalcShape_ * sizeof(half);
-    LocalTensor<float> tmpLocal = tmpBuff_.GetWithOffset<float>((tmpBuffSize - usedTmpBufferSize) / sizeof(float),
-                                                                usedTmpBufferSize);
+    uint32_t usedTmpBufferSize =
+        (countOfFloatUbCalcShape * ubCalcShape_ + maxTokens * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE) * sizeof(float) +
+        ubCalcShape_ * sizeof(half);
+    LocalTensor<float> tmpLocal =
+        tmpBuff_.GetWithOffset<float>((tmpBuffSize - usedTmpBufferSize) / sizeof(float), usedTmpBufferSize);
     // 如果有bias，DataCopy进ub，如果是fp16场景需转fp32
     if constexpr (IsSameType<xT, half>::value) {
         LocalTensor<biasT> bias = inQueueX_.AllocTensor<biasT>();
@@ -1017,26 +1038,30 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::Elewise1(uint32_t curV2BaseM,
-                                                                                           uint32_t curV2BaseN) {
+                                                                                           uint32_t curV2BaseN)
+{
     uint32_t computeBaseN1;
     uint32_t computeSize;
 
     // mm1 is float16 and 32-byte aligned. mm1 is float32 and 64-byte aligned.
     computeBaseN1 = AlignUp<GetNumInUbBlock<xT>()>(curV2BaseN);
     computeSize = curV2BaseM * computeBaseN1;
-    ActivationCompute(computeSize);  // GELU compute
+    ActivationCompute(computeSize); // GELU compute
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcResDataUsedInPostProcessMM1(
-    uint32_t offsetM, uint32_t vecOffsetN, TilingConfig tilingParams1, ExpertParallInfo mm1ExpertParallInfo) {
-    uint32_t reduceSumOffset = (mm1ExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1] + offsetM)
-                               * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
+    uint32_t offsetM, uint32_t vecOffsetN, const TilingConfig &tilingParams1, ExpertParallInfo mm1ExpertParallInfo)
+{
+    uint32_t reduceSumOffset =
+        (mm1ExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM1] + offsetM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
     uint32_t offsetAndScaleOffset = currentExpertMM1 * tilingParams1.n + vecOffsetN;
     CopyInReduceSum(curV2BaseM1, reduceSumOffset, reduceSum1WorkspaceGm_);
     OffsetProcess(curV2BaseM1, curV2BaseN1, offsetAndScaleOffset, tilingParams1, offset1WorkspaceGm);
     ScaleProcess(curV2BaseN1, offsetAndScaleOffset, tilingParams1, scale1WorkspaceGm);
-    if (hasBias1) {CopyInBias(curV2BaseN1, offsetAndScaleOffset, tilingParams1, bias1Gm);}
+    if (hasBias1) {
+        CopyInBias(curV2BaseN1, offsetAndScaleOffset, tilingParams1, bias1Gm);
+    }
     if (offsetM == 0) {
         SaveAmaxInUb(tilingParams1.mCube, reduceMax1WorkspaceGm_, mm1ExpertParallInfo, expertIdxInParaGroupMM1);
         mm1.WaitIterateAll();
@@ -1046,14 +1071,17 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CalcResDataUsedInPostProcessMM2(
-    uint32_t offsetM, uint32_t vecOffsetN, ExpertParallInfo mm2ExpertParallInfo, TilingConfig tilingParams2) {
-    uint32_t reduceSumOffset = (mm2ExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM2] + offsetM)
-                               * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
+    uint32_t offsetM, uint32_t vecOffsetN, ExpertParallInfo mm2ExpertParallInfo, TilingConfig tilingParams2)
+{
+    uint32_t reduceSumOffset =
+        (mm2ExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM2] + offsetM) * FACTOR_FOR_FLOAT_ALIGN_TO_32BYTE;
     uint32_t offsetAndScaleOffset = currentExpertMM2 * tilingParams2.n + vecOffsetN;
     CopyInReduceSum(curV2BaseM2, reduceSumOffset, reduceSum2WorkspaceGm_);
     OffsetProcess(curV2BaseM2, curV2BaseN2, offsetAndScaleOffset, tilingParams2, offset2WorkspaceGm);
-    ScaleProcess(curV2BaseN2, offsetAndScaleOffset, tilingParams2, scale2WorkspaceGm);    
-    if (hasBias2) {CopyInBias(curV2BaseN2, offsetAndScaleOffset, tilingParams2, bias2Gm);}
+    ScaleProcess(curV2BaseN2, offsetAndScaleOffset, tilingParams2, scale2WorkspaceGm);
+    if (hasBias2) {
+        CopyInBias(curV2BaseN2, offsetAndScaleOffset, tilingParams2, bias2Gm);
+    }
     if (offsetM == 0) {
         SaveAmaxInUb(tilingParams2.mCube, reduceMax2WorkspaceGm_, mm2ExpertParallInfo, expertIdxInParaGroupMM2);
         mm2.WaitIterateAll();
@@ -1062,8 +1090,18 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
+__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::SyncAllByCount(uint32_t count)
+{
+    while (count > 0) {
+        SyncAll<true>();
+        count--;
+    }
+}
+
+template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ComputeExpertMM1(
-    TilingConfig& tilingParams1, TilingConfig& tilingParams2, ExpertParallInfo mm1ExpertParallInfo) {
+    TilingConfig &tilingParams1, TilingConfig &tilingParams2, ExpertParallInfo mm1ExpertParallInfo)
+{
     curCubeNIdx = (coreIdx - expertIdxInParaGroupMM1 * tilingParams1.aicNumPerExpert) % tilingParams1.cubeBlockDimN;
     uint32_t curCubeSingleCoreN = tilingParams1.cubeSingleN;
     if (curCubeNIdx == tilingParams1.cubeBlockDimN - 1) {
@@ -1073,12 +1111,11 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     uint32_t cubeOffsetN = curCubeNIdx * tilingParams1.cubeSingleN;
     PreProcessMM1(tilingParams1, mm1ExpertParallInfo);
     event_t eventIdMTE3ToMTE2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
-    uint32_t v2BaseN = tilingParams1.cubeSingleN;
-    v2BaseN = (v2BaseN + NUM_ALIGN_TO_THIRTYTWO) & (~NUM_ALIGN_TO_THIRTYTWO);
+    uint32_t v2BaseN = (tilingParams1.cubeSingleN + NUM_ALIGN_TO_THIRTYTWO) & (~NUM_ALIGN_TO_THIRTYTWO);
     uint32_t v2BaseM = ubCalcShape_ / v2BaseN;
+    uint32_t coreIdxThreshold = expertIdxInParaGroupMM1 * tilingParams1.aicNumPerExpert + tilingParams1.cubeBlockDimN;
     // MM1 cube计算开始
-    if (coreIdx < expertIdxInParaGroupMM1 * tilingParams1.aicNumPerExpert + tilingParams1.cubeBlockDimN
-        && subBlockIdx_ == 0) {
+    if (coreIdx < coreIdxThreshold && subBlockIdx_ == 0) {
         MM1Compute(curCubeSingleCoreN, cubeOffsetN, tilingParams1, mm1ExpertParallInfo);
     }
     curV2BaseM1 = v2BaseM;
@@ -1086,18 +1123,22 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     uint32_t syncCount2 = Ceil(maxTokenInParallelGroup, v2BaseM);
     // MM1 cube计算与offset scale处理并行
     for (uint32_t offsetM = 0; offsetM < tilingParams1.mCube; offsetM += v2BaseM) {
-        if (offsetM + curV2BaseM1 >= tilingParams1.mCube) {curV2BaseM1 = tilingParams1.mCube - offsetM;}
-        if (offsetM > 0) {WaitFlag<HardEvent::MTE3_MTE2>(eventIdMTE3ToMTE2);}
+        if (offsetM + curV2BaseM1 >= tilingParams1.mCube) {
+            curV2BaseM1 = tilingParams1.mCube - offsetM;
+        }
+        if (offsetM > 0) {
+            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMTE3ToMTE2);
+        }
         uint32_t vecOffsetN = curCubeNIdx * tilingParams1.cubeSingleN;
-        uint32_t MMOutputOffset = (mm1ExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP
-                                  + offsetM) * tilingParams1.n + vecOffsetN;
-        if (coreIdx < expertIdxInParaGroupMM1 * tilingParams1.aicNumPerExpert + tilingParams1.cubeBlockDimN
-            && subBlockIdx_ == 0) {
+        uint32_t localOffset = mm1ExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP;
+        uint32_t MMOutputOffset = (localOffset + offsetM) * tilingParams1.n + vecOffsetN;
+        if (coreIdx < coreIdxThreshold && subBlockIdx_ == 0) {
             CalcResDataUsedInPostProcessMM1(offsetM, vecOffsetN, tilingParams1, mm1ExpertParallInfo);
         }
-        if(offsetM == 0) {SyncAll<true>();}
-        if (coreIdx < expertIdxInParaGroupMM1 * tilingParams1.aicNumPerExpert + tilingParams1.cubeBlockDimN
-            && subBlockIdx_ == 0) {
+        if (offsetM == 0) {
+            SyncAll<true>();
+        }
+        if (coreIdx < coreIdxThreshold && subBlockIdx_ == 0) {
             // MM1 cube计算结束，开始对cube计算结果进行后处理
             ProcessC1C2(curV2BaseM1, curV2BaseN1, MMOutputOffset, tilingParams1, workspaceMM1OutputGm_);
             CalcCMatrix(curV2BaseM1, curV2BaseN1, offsetM);
@@ -1108,30 +1149,31 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
         // MM2 左矩阵输入进行预处理
         MM2VectorTiling(curV2BaseN1, tilingParams1.cubeBlockDimN, curV2BaseM1, tilingParams2);
         PreProcessMM2(offsetM, tilingParams2, syncCount2, mm1ExpertParallInfo);
-        if (offsetM + curV2BaseM1 < tilingParams1.mCube) {SetFlag<HardEvent::MTE3_MTE2>(eventIdMTE3ToMTE2);}
+        if (offsetM + curV2BaseM1 < tilingParams1.mCube) {
+            SetFlag<HardEvent::MTE3_MTE2>(eventIdMTE3ToMTE2);
+        }
     }
-    while (syncCount2 > 0) {
-        SyncAll<true>();
-        syncCount2 -= 1;
-    }   
+    SyncAllByCount(syncCount2);
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ComputeExpertMM2(
-    TilingConfig& tilingParams2, ExpertParallInfo mm2ExpertParallInfo) {       
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ComputeExpertMM2(TilingConfig &tilingParams2,
+                                                                            ExpertParallInfo mm2ExpertParallInfo)
+{
     uint32_t curIterCount = 0;
     for (uint32_t i = mm2ExpertParallInfo.start; i < mm2ExpertParallInfo.size;
          i += mm2ExpertParallInfo.expertParallelism) {
         expertIdxInParaGroupMM2 = Min<uint32_t>(coreIdx / tilingParams2.aicNumPerExpert,
-                                                mm2ExpertParallInfo.expertParallelism - 1);  // 当前并行的专家中的idx
+                                                mm2ExpertParallInfo.expertParallelism - 1); // 当前并行的专家中的idx
         expertIdxInParaGroupMM2 += curIterCount * mm2ExpertParallInfo.expertParallelism;
         expertIdxInParaGroupMM2 = Min<uint32_t>(expertIdxInParaGroupMM2, mm2ExpertParallInfo.size - 1);
-        currentExpertMM2 = mm2ExpertParallInfo.expertIdxBuf[expertIdxInParaGroupMM2];  //所有专家中的idx
+        currentExpertMM2 = mm2ExpertParallInfo.expertIdxBuf[expertIdxInParaGroupMM2]; // 所有专家中的idx
         currentTokensMM2 = ubTokens.GetValue(currentExpertMM2);
         tilingParams2.mCube = currentTokensMM2;
         CubeTiling(tilingParams2);
-        preExpertUsedCoreInIter = (expertIdxInParaGroupMM2 - curIterCount * mm2ExpertParallInfo.expertParallelism)
-                                  * tilingParams2.aicNumPerExpert;  // 表示当次for循环内前面的专家用掉的aic核数
+        preExpertUsedCoreInIter = (expertIdxInParaGroupMM2 - curIterCount * mm2ExpertParallInfo.expertParallelism) *
+                                  tilingParams2.aicNumPerExpert; // 表示当次for循环内前面的专家用掉的aic核数
         curCubeNIdx = (coreIdx - preExpertUsedCoreInIter) % tilingParams2.cubeBlockDimN;
         uint32_t curCubeSingleCoreN = tilingParams2.cubeSingleN;
         if (curCubeNIdx == tilingParams2.cubeBlockDimN - 1) {
@@ -1156,39 +1198,51 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::CubeResultPostProcess(
-    TilingConfig& tilingParams2, ExpertParallInfo mm2ExpertParallInfo, const uint32_t curIterCount,
-    const uint32_t v2BaseM, const uint32_t idx) {
+    TilingConfig &tilingParams2, ExpertParallInfo mm2ExpertParallInfo, const uint32_t curIterCount,
+    const uint32_t v2BaseM, const uint32_t idx)
+{
     event_t eventIdMTE3ToMTE2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
     for (uint32_t offsetM = 0; offsetM < tilingParams2.mCube; offsetM += v2BaseM) {
-        if (offsetM + curV2BaseM2 >= tilingParams2.mCube) {curV2BaseM2 = tilingParams2.mCube - offsetM;}
-        if (idx > mm2ExpertParallInfo.start || offsetM > 0) {WaitFlag<HardEvent::MTE3_MTE2>(eventIdMTE3ToMTE2);}
+        if (offsetM + curV2BaseM2 >= tilingParams2.mCube) {
+            curV2BaseM2 = tilingParams2.mCube - offsetM;
+        }
+        if (idx > mm2ExpertParallInfo.start || offsetM > 0) {
+            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMTE3ToMTE2);
+        }
         uint32_t vecOffsetN = curCubeNIdx * tilingParams2.cubeSingleN;
         uint32_t MMOutputOffset =
-            ((mm2ExpertParallInfo.LocalOffset[expertIdxInParaGroupMM2]
-            - mm2ExpertParallInfo.LocalOffset[curIterCount * mm2ExpertParallInfo.expertParallelism])
-            * ANTIQUANT_MSD_STEP + offsetM) * tilingParams2.n + vecOffsetN;
+            ((mm2ExpertParallInfo.LocalOffset[expertIdxInParaGroupMM2] -
+              mm2ExpertParallInfo.LocalOffset[curIterCount * mm2ExpertParallInfo.expertParallelism]) *
+                 ANTIQUANT_MSD_STEP +
+             offsetM) *
+                tilingParams2.n +
+            vecOffsetN;
         if (coreIdx < preExpertUsedCoreInIter + tilingParams2.cubeBlockDimN && subBlockIdx_ == 0) {
             CalcResDataUsedInPostProcessMM2(offsetM, vecOffsetN, mm2ExpertParallInfo, tilingParams2);
         }
-        if (offsetM == 0) {SyncAll<true>();}
+        if (offsetM == 0) {
+            SyncAll<true>();
+        }
         if (coreIdx < preExpertUsedCoreInIter + tilingParams2.cubeBlockDimN && subBlockIdx_ == 0) {
             ProcessC1C2(curV2BaseM2, curV2BaseN2, MMOutputOffset, tilingParams2, workspaceMM2OutputGm_);
             CalcCMatrix(curV2BaseM2, curV2BaseN2, offsetM);
             AddOffsetAndMulScale(curV2BaseM2, curV2BaseN2, tilingParams2);
-            uint32_t yOffset = (mm2ExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM2] + offsetM) * tilingParams2.n
-                               + vecOffsetN;
+            uint32_t yOffset =
+                (mm2ExpertParallInfo.GlobalOffset[expertIdxInParaGroupMM2] + offsetM) * tilingParams2.n + vecOffsetN;
             CopyOutFinalResult(curV2BaseM2, curV2BaseN2, yOffset, tilingParams2.n);
         }
-        if (idx + mm2ExpertParallInfo.expertParallelism < mm2ExpertParallInfo.size
-            || offsetM + curV2BaseM2 < tilingParams2.mCube) {
+        if (idx + mm2ExpertParallInfo.expertParallelism < mm2ExpertParallInfo.size ||
+            offsetM + curV2BaseM2 < tilingParams2.mCube) {
             SetFlag<HardEvent::MTE3_MTE2>(eventIdMTE3ToMTE2);
         }
     }
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ComputeExpert(
-    ExpertParallInfo mm1ExpertParallInfo, ExpertParallInfo mm2ExpertParallInfo) {
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ComputeExpert(ExpertParallInfo mm1ExpertParallInfo,
+                                                                         ExpertParallInfo mm2ExpertParallInfo)
+{
     TilingConfig tilingParams1;
     TilingConfig tilingParams2;
     uint32_t coreNumEachExpert1 = cubeCoreNum / mm1ExpertParallInfo.expertParallelism;
@@ -1199,17 +1253,17 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     currentExpertMM1 = mm1ExpertParallInfo.expertIdxBuf[expertIdxInParaGroupMM1];
     currentTokensMM1 = ubTokens.GetValue(currentExpertMM1);
     // 获取MM1 vecto左矩阵预处理时每个aiv对应的并行专家组中的索引，并获取对应的需要处理的专家的token数
-    expertIdxInParaGroupMM1Pre = Min<uint32_t>(coreIdx / coreNumEachExpert1Vec,
-                                               mm1ExpertParallInfo.expertParallelism - 1);
+    expertIdxInParaGroupMM1Pre =
+        Min<uint32_t>(coreIdx / coreNumEachExpert1Vec, mm1ExpertParallInfo.expertParallelism - 1);
     currentExpertMM1Pre = mm1ExpertParallInfo.expertIdxBuf[expertIdxInParaGroupMM1Pre];
     currentTokensMM1Pre = ubTokens.GetValue(currentExpertMM1Pre);
     tilingParams1.SetBaseParams(currentTokensMM1, currentTokensMM1Pre, n1, k1, hasBias1);
-    tilingParams1.SetTilingParams(tilingData->mm1TilingData.baseM, tilingData->mm1TilingData.baseN,
-                                  coreNumEachExpert1, coreNumEachExpert1Vec);
+    tilingParams1.SetTilingParams(tilingData->mm1TilingData.baseM, tilingData->mm1TilingData.baseN, coreNumEachExpert1,
+                                  coreNumEachExpert1Vec);
     // MM2 临时传入mCube，后续在ComputeExpertMM2中修改
     tilingParams2.SetBaseParams(currentTokensMM1, currentTokensMM1, n2, k2, hasBias2);
-    tilingParams2.SetTilingParams(tilingData->mm2TilingData.baseM, tilingData->mm2TilingData.baseN,
-                                  coreNumEachExpert2, coreNumEachExpert1);
+    tilingParams2.SetTilingParams(tilingData->mm2TilingData.baseM, tilingData->mm2TilingData.baseN, coreNumEachExpert2,
+                                  coreNumEachExpert1);
     CubeTiling(tilingParams1);
     event_t eventIdSToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
     SetFlag<HardEvent::S_V>(eventIdSToV);
@@ -1219,8 +1273,10 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void  FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ComputeExpertParallNum(
-    const uint32_t expertI, ExpertParallInfo& expertParallInfo) {
+__aicore__ inline void
+FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ComputeExpertParallNum(const uint32_t expertI,
+                                                                                  ExpertParallInfo &expertParallInfo)
+{
     if (expertI == expertNum) {
         expertParallInfo.expertParallelism = Min(expertParallInfo.size, expertParallInfo.maxExpertParallelism);
         expertParallInfo.start = 0;
@@ -1233,12 +1289,13 @@ __aicore__ inline void  FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT
         expertParallInfo.expertParallelism = expertParallInfo.maxExpertParallelism;
         expertParallInfo.start = 0;
     } else {
-        expertParallInfo.expertParallelism = 0;  // store this expert information, not to compute the expert
+        expertParallInfo.expertParallelism = 0; // store this expert information, not to compute the expert
     }
 }
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
-__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::Process() {
+__aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::Process()
+{
     ExpertParallInfo mm1ExpertParallInfo(cubeCoreNum, Ceil(n1, tilingData->mm1TilingData.baseN));
     ExpertParallInfo mm2ExpertParallInfo(cubeCoreNum, Ceil(n2, tilingData->mm2TilingData.baseN));
     if (mm2ExpertParallInfo.maxSize < mm1ExpertParallInfo.maxSize) {
@@ -1257,12 +1314,14 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     tokensOffset = 0;
     tokens = 0;
 
-    for (uint32_t expertI(0); expertI < expertNum || mm1ExpertParallInfo.size > 0
-         || mm2ExpertParallInfo.size > 0; ++expertI) {
-        tokensOffset += tokensThisLoop;  // cannot ignore Step5
+    for (uint32_t expertI(0); expertI < expertNum || mm1ExpertParallInfo.size > 0 || mm2ExpertParallInfo.size > 0;
+         ++expertI) {
+        tokensOffset += tokensThisLoop; // cannot ignore Step5
         if (likely(expertI < expertNum)) {
             tokensThisLoop = ubTokens.GetValue(expertI);
-            if (tokensThisLoop == 0) {continue;}
+            if (tokensThisLoop == 0) {
+                continue;
+            }
             maxTokenInParallelGroup = Max(tokensThisLoop, maxTokenInParallelGroup);
             tokens = tokensThisLoop;
         }
@@ -1286,6 +1345,6 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
     }
 }
 
-}  // namespace FFN
+} // namespace FFN
 
-#endif  // ASCENDC_FFN_ANTIQUANT_MSD_H
+#endif // ASCENDC_FFN_ANTIQUANT_MSD_H

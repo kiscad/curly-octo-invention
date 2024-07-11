@@ -20,18 +20,17 @@
 
 namespace FFN {
 
-template <typename T, class mm1Type, class mm2Type = mm1Type, typename c1T = T, typename c2T = c1T,
-          typename BiasT = T>
+template <typename T, class mm1Type, class mm2Type = mm1Type, typename c1T = T, typename c2T = c1T, typename BiasT = T>
 class FFNBase {
- protected:
+protected:
     using Btype = typename mm1Type::BT;
 
-    const FFNTilingData* __restrict tilingData;
+    const FFNTilingData *__restrict tilingData;
     // define matmul
-    typename mm1Type::MT& mm1;
-    typename mm2Type::MT& mm2;
+    typename mm1Type::MT &mm1;
+    typename mm2Type::MT &mm2;
 
-    TPipe* pipe;
+    TPipe *pipe;
     GlobalTensor<T> xGm;
     GlobalTensor<int64_t> expertTokensGm;
     GlobalTensor<T> weight1Gm;
@@ -66,9 +65,11 @@ class FFNBase {
     uint32_t maxCoreNum;
     uint32_t aivCoreNum;
 
- public:
+public:
     /** @brief constructor */
-    __aicore__ inline FFNBase(typename mm1Type::MT& mm1_, typename mm2Type::MT& mm2_) : mm1(mm1_), mm2(mm2_) {}
+    __aicore__ inline FFNBase(typename mm1Type::MT &mm1_, typename mm2Type::MT &mm2_) : mm1(mm1_), mm2(mm2_)
+    {
+    }
 
     /** Init function before process function
      * @param x: input 2D matrix.
@@ -81,10 +82,11 @@ class FFNBase {
      * @param tiling: tiling pointer.
      * @param tPipe: memory manager.
      */
-    __aicore__ inline void Init(__gm__ uint8_t* x, __gm__ uint8_t* weight1, __gm__ uint8_t* weight2,
-                                __gm__ uint8_t* expertTokens, __gm__ uint8_t* bias1, __gm__ uint8_t* bias2,
-                                __gm__ uint8_t* y, __gm__ uint8_t* workspace,
-                                const FFNTilingData* __restrict tiling, TPipe* tPipe) {
+    __aicore__ inline void Init(__gm__ uint8_t *x, __gm__ uint8_t *weight1, __gm__ uint8_t *weight2,
+                                __gm__ uint8_t *expertTokens, __gm__ uint8_t *bias1, __gm__ uint8_t *bias2,
+                                __gm__ uint8_t *y, __gm__ uint8_t *workspace, const FFNTilingData *__restrict tiling,
+                                TPipe *tPipe)
+    {
         blockIdx = GetBlockIdx();
         subBlockIdx = GetSubBlockIdx();
         coreIdx = blockIdx / GetTaskRation();
@@ -93,20 +95,20 @@ class FFNBase {
         InitTilingData();
 
         // init global buffer
-        xGm.SetGlobalBuffer((__gm__ T*)x);
-        weight1Gm.SetGlobalBuffer((__gm__ T*)weight1);
+        xGm.SetGlobalBuffer((__gm__ T *)x);
+        weight1Gm.SetGlobalBuffer((__gm__ T *)weight1);
         if (bias1 != nullptr) {
             hasBias1 = true;
-            bias1Gm.SetGlobalBuffer((__gm__ BiasT*)bias1);
+            bias1Gm.SetGlobalBuffer((__gm__ BiasT *)bias1);
         }
-        weight2Gm.SetGlobalBuffer((__gm__ T*)weight2);
+        weight2Gm.SetGlobalBuffer((__gm__ T *)weight2);
         if (bias2 != nullptr) {
             hasBias2 = true;
-            bias2Gm.SetGlobalBuffer((__gm__ BiasT*)bias2);
+            bias2Gm.SetGlobalBuffer((__gm__ BiasT *)bias2);
         }
-        yGm.SetGlobalBuffer((__gm__ T*)y);
-        mm1WorkspaceGm.SetGlobalBuffer((__gm__ c1T*)workspace);
-        mm2WorkspaceGm.SetGlobalBuffer((__gm__ T*)(workspace + tilingData->ffnBaseParams.workspace1Size));
+        yGm.SetGlobalBuffer((__gm__ T *)y);
+        mm1WorkspaceGm.SetGlobalBuffer((__gm__ c1T *)workspace);
+        mm2WorkspaceGm.SetGlobalBuffer((__gm__ T *)(workspace + tilingData->ffnBaseParams.workspace1Size));
 
         uint32_t ubCalSize = tilingData->ffnSingleCoreParams.ubCalSize;
         pipe->InitBuffer(vecInQueue, 1, ubCalSize * sizeof(c1T));
@@ -119,8 +121,9 @@ class FFNBase {
         ubTokens = GetUbTokens(expertTokens, expertTokensGm, tilingData, pipe);
     }
 
- protected:
-    __aicore__ inline void InitTilingData() {
+protected:
+    __aicore__ inline void InitTilingData()
+    {
         k1 = tilingData->ffnBaseParams.k1;
         n1 = tilingData->ffnBaseParams.n1;
         k2 = n1;
@@ -136,21 +139,20 @@ class FFNBase {
         ubBaseN = tilingData->ffnSingleCoreParams.baseN1;
     }
 
-    __aicore__ inline bool CheckSyncBeforeMM1(MNConfig& mnConfig, uint32_t maxMM1ExpertParallelism,
-                                              uint32_t maxMM2ExpertParallelism) {
-        UpdateKernelTilingInfo info;
-        info.n1 = n1;
-        info.n2 = n2;
-        info.expertNum = expertNum;
-        info.maxMM1ExpertParallelism = maxMM1ExpertParallelism;
-        
+    __aicore__ inline bool CheckSyncBeforeMM1(MNConfig &mnConfig, uint32_t maxMM1ExpertParallelism,
+                                              uint32_t maxMM2ExpertParallelism)
+    {
+        UpdateKernelTilingInfo info{n1, n2, expertNum, maxMM1ExpertParallelism};
+
         uint32_t maxMM1UsedCubeCore;
         UpdateKernelTilingBeforeMM1(mnConfig, maxMM1UsedCubeCore, tokens, info, tilingData);
+
         uint32_t minMM2UsedCubeCore = mnConfig.blockDimM * mnConfig.blockDimN;
         return minMM2UsedCubeCore < maxMM1UsedCubeCore;
     }
 
-    __aicore__ inline void SyncBeforeMM1(bool waitIterateAll, bool& mm2WaitStatus, bool& firstMM1) {
+    __aicore__ inline void SyncBeforeMM1(bool waitIterateAll, bool &mm2WaitStatus, bool &firstMM1)
+    {
         if (mm2WaitStatus) {
             mm2.WaitIterateAll();
             mm2.End();
@@ -165,18 +167,19 @@ class FFNBase {
         }
     }
 
-    __aicore__ inline void MM1Compute(MNConfig& mnConfig, uint32_t baseBlockIdx, uint32_t expertIdx,
-                                      uint32_t tokensOffset, uint32_t outRowOffset) {
+    __aicore__ inline void MM1Compute(MNConfig &mnConfig, uint32_t baseBlockIdx, uint32_t expertIdx,
+                                      uint32_t tokensOffset, uint32_t outRowOffset)
+    {
         uint32_t mIdx = baseBlockIdx / mnConfig.blockDimN;
         uint32_t nIdx = baseBlockIdx % mnConfig.blockDimN;
         uint32_t tailN = nIdx * mnConfig.singleN;
         uint32_t curSingleN = (nIdx == mnConfig.blockDimN - 1) ? (mnConfig.n - tailN) : mnConfig.singleN;
-        uint32_t curSingleM = (mIdx == mnConfig.blockDimM - 1) ? (mnConfig.m - mIdx * mnConfig.singleM) :
-            mnConfig.singleM;
+        uint32_t curSingleM =
+            (mIdx == mnConfig.blockDimM - 1) ? (mnConfig.m - mIdx * mnConfig.singleM) : mnConfig.singleM;
         uint64_t outOffset = uint64_t(outRowOffset + mIdx * mnConfig.singleM) * n1 + tailN;
         uint64_t xCoreOffset = uint64_t(tokensOffset + mIdx * mnConfig.singleM) * k1;
         uint64_t w1CoreOffset = expertIdx * (uint64_t)k1 * n1;
-        if constexpr(Btype::format == CubeFormat::NZ) {
+        if constexpr (Btype::format == CubeFormat::NZ) {
             w1CoreOffset += tailN * k1;
         } else {
             w1CoreOffset += tailN;
@@ -205,7 +208,8 @@ class FFNBase {
     }
 
     __aicore__ inline void Elewise2(uint32_t curSingleM, uint32_t curSingleN, uint64_t mm1OutOffset,
-                                    uint64_t activeOffset) {
+                                    uint64_t activeOffset)
+    {
         DataCopyPadParams padParams;
         DataCopyParams intriParams1;
         DataCopyParams intriParams2;
@@ -237,7 +241,8 @@ class FFNBase {
     }
 
     __aicore__ inline void Elewise1(uint32_t curSingleM, uint32_t curSingleN, uint64_t mm1OutOffset,
-                                    uint64_t activeOffset) {
+                                    uint64_t activeOffset)
+    {
         DataCopyPadExtParams<c1T> padParams;
         DataCopyExtParams intriParams1;
         DataCopyExtParams intriParams2;
@@ -261,7 +266,7 @@ class FFNBase {
                 intriParams1.blockCount = curBaseM;
                 intriParams1.srcStride = (n1 - curBaseN1) * sizeof(c1T);
                 intriParams1.dstStride = 0;
-                uint64_t offset = (uint64_t)(offsetM) * n1 + offsetN;
+                uint64_t offset = (uint64_t)(offsetM)*n1 + offsetN;
                 DataCopyPad(inLocal, mm1WorkspaceGm[mm1OutOffset + offset], intriParams1, padParams);
                 vecInQueue.EnQue(inLocal);
                 Elewise1Compute(computeSize);
@@ -276,16 +281,17 @@ class FFNBase {
         }
     }
 
-    __aicore__ inline void Elewise1HighPrecision(uint32_t curSingleM, uint32_t curSingleN, uint64_t mm1OutOffset, 
-                                                 uint64_t activeOffset) {
-        uint32_t curBaseM = ubBaseM / 2;    // 2: half size
+    __aicore__ inline void Elewise1HighPrecision(uint32_t curSingleM, uint32_t curSingleN, uint64_t mm1OutOffset,
+                                                 uint64_t activeOffset)
+    {
+        uint32_t curBaseM = ubBaseM / 2; // 2: half size
         DataCopyPadExtParams<c1T> padParams;
         DataCopyExtParams intriParams1;
         DataCopyExtParams intriParams2;
         uint32_t computeBaseN1;
         uint32_t computeSize;
-        for (uint32_t offsetM = 0; offsetM < curSingleM; offsetM += (ubBaseM / 2)) {    // 2: half size
-            if (offsetM + (ubBaseM / 2) >= curSingleM) {    // 2: half size
+        for (uint32_t offsetM = 0; offsetM < curSingleM; offsetM += (ubBaseM / 2)) { // 2: half size
+            if (offsetM + (ubBaseM / 2) >= curSingleM) {                             // 2: half size
                 curBaseM = curSingleM - offsetM;
             }
             uint32_t curBaseN1 = ubBaseN;
@@ -293,14 +299,14 @@ class FFNBase {
                 if (offsetN + ubBaseN >= curSingleN) {
                     curBaseN1 = curSingleN - offsetN;
                 }
-                computeBaseN1 = AlignUp<16>(curBaseN1);  // 16 elements alignment, due to Cast operator.
+                computeBaseN1 = AlignUp<16>(curBaseN1); // 16 elements alignment, due to Cast operator.
                 computeSize = curBaseM * computeBaseN1;
                 LocalTensor<c1T> inLocal = vecInQueue.template AllocTensor<c1T>();
                 intriParams1.blockLen = curBaseN1 * sizeof(c1T);
                 intriParams1.blockCount = curBaseM;
                 intriParams1.srcStride = (n1 - curBaseN1) * sizeof(c1T);
-                intriParams1.dstStride = (computeBaseN1 - curBaseN1) * sizeof(c1T) / 32;    // 32: unit of stride
-                uint64_t offset = (uint64_t)(offsetM) * n1 + offsetN;
+                intriParams1.dstStride = (computeBaseN1 - curBaseN1) * sizeof(c1T) / 32; // 32: unit of stride
+                uint64_t offset = (uint64_t)(offsetM)*n1 + offsetN;
                 DataCopyPad(inLocal, mm1WorkspaceGm[mm1OutOffset + offset], intriParams1, padParams);
                 vecInQueue.EnQue(inLocal);
                 Elewise1ComputeHighPrecision(computeSize);
@@ -315,7 +321,8 @@ class FFNBase {
         }
     }
 
-    __aicore__ inline void Elewise1Compute(uint32_t computeSize) {
+    __aicore__ inline void Elewise1Compute(uint32_t computeSize)
+    {
         LocalTensor<T> mm1ResUb = vecInQueue.DeQue<T>();
         LocalTensor<T> activeResUb = vecOutQueue.AllocTensor<T>();
 
@@ -333,7 +340,8 @@ class FFNBase {
         vecOutQueue.EnQue<T>(activeResUb);
     }
 
-    __aicore__ inline void Elewise1ComputeHighPrecision(uint32_t computeSize) {
+    __aicore__ inline void Elewise1ComputeHighPrecision(uint32_t computeSize)
+    {
         LocalTensor<c1T> mm1ResUb = vecInQueue.template DeQue<c1T>();
         LocalTensor<T> activeResUb = vecOutQueue.template AllocTensor<T>();
         LocalTensor<c1T> activeResUbFp32 = ubTemp.template ReinterpretCast<c1T>()[computeSize];
@@ -355,16 +363,16 @@ class FFNBase {
         vecOutQueue.template EnQue<T>(activeResUb);
     }
 
-    __aicore__ inline void MM1Process(
-        ExpertParallInfo& mm1ExpertParallInfo, bool waitIterateAll, MNConfig& mnConfig, bool& mm2WaitStatus,
-        bool& firstMM1) {
+    __aicore__ inline void MM1Process(ExpertParallInfo &mm1ExpertParallInfo, bool waitIterateAll, MNConfig &mnConfig,
+                                      bool &mm2WaitStatus, bool &firstMM1)
+    {
         uint32_t coreNumEachExpert = maxCoreNum / mm1ExpertParallInfo.expertParallelism;
-        mnConfig.SetConstriant(tokens, n1, tilingData->mm1TilingData.baseM,
-                                tilingData->mm1TilingData.baseN, coreNumEachExpert);
+        mnConfig.SetConstriant(tokens, n1, tilingData->mm1TilingData.baseM, tilingData->mm1TilingData.baseN,
+                               coreNumEachExpert);
         KernelTiling(mnConfig);
         coreNumEachExpert = mnConfig.blockDimM * mnConfig.blockDimN;
-        size_t expertOrderInBuf = Min<uint32_t>(mm1ExpertParallInfo.start + coreIdx / coreNumEachExpert,
-                                                mm1ExpertParallInfo.maxSize - 1);
+        size_t expertOrderInBuf =
+            Min<uint32_t>(mm1ExpertParallInfo.start + coreIdx / coreNumEachExpert, mm1ExpertParallInfo.maxSize - 1);
         // make sure which expert each core/cube needs to compute
         uint32_t expertIMM = mm1ExpertParallInfo.expertIdxBuf[expertOrderInBuf];
         tokens = ubTokens.GetValue(expertIMM);
@@ -376,17 +384,18 @@ class FFNBase {
             // local m-offset of the expert
             mnConfig.m = tokens;
             uint32_t baseBlockIdx = coreIdx % coreNumEachExpert;
-            uint32_t outRowOffset = mm1ExpertParallInfo.LocalOffset[expertOrderInBuf]
-                                    - mm1ExpertParallInfo.LocalOffset[mm1ExpertParallInfo.start];
+            uint32_t outRowOffset = mm1ExpertParallInfo.LocalOffset[expertOrderInBuf] -
+                                    mm1ExpertParallInfo.LocalOffset[mm1ExpertParallInfo.start];
             // todo, contain activation currently
             MM1Compute(mnConfig, baseBlockIdx, expertIMM, mm1ExpertParallInfo.GlobalOffset[expertOrderInBuf],
-                outRowOffset);
+                       outRowOffset);
         }
     }
 
-    template<bool sync = false>
-    __aicore__ inline void MM2Compute(MNConfig& mnConfig, uint32_t baseBlockIdx, uint32_t expertIdx,
-                                      uint32_t tokensRowOffset, uint32_t outRowOffset, bool waitIterateAll) {
+    template <bool sync = false>
+    __aicore__ inline void MM2Compute(MNConfig &mnConfig, uint32_t baseBlockIdx, uint32_t expertIdx,
+                                      uint32_t tokensRowOffset, uint32_t outRowOffset, bool waitIterateAll)
+    {
         uint32_t mIdx = baseBlockIdx / mnConfig.blockDimN;
         uint32_t nIdx = baseBlockIdx % mnConfig.blockDimN;
         uint32_t curSingleN = mnConfig.singleN;
@@ -394,7 +403,8 @@ class FFNBase {
         if (nIdx == mnConfig.blockDimN - 1) {
             curSingleN = mnConfig.n - tailN;
             // If there is no sync op after mm2, the last core needs the same computation load as others
-            if (!waitIterateAll && mnConfig.n > mnConfig.singleN && Ceil(mnConfig.singleN, 64) > Ceil(curSingleN, 64)) {  // 64: an experimental threshold
+            if (!waitIterateAll && mnConfig.n > mnConfig.singleN &&
+                Ceil(mnConfig.singleN, 64) > Ceil(curSingleN, 64)) { // 64: an experimental threshold
                 tailN = mnConfig.n - mnConfig.singleN;
                 curSingleN = mnConfig.singleN;
             }
@@ -406,7 +416,7 @@ class FFNBase {
         uint64_t outOffset = uint64_t(outRowOffset + mIdx * mnConfig.singleM) * n2 + tailN;
         uint64_t xCoreOffset = uint64_t(tokensRowOffset + mIdx * mnConfig.singleM) * k2;
         uint64_t w2CoreOffset = expertIdx * (uint64_t)k2 * n2;
-        if constexpr(Btype::format == CubeFormat::NZ) {
+        if constexpr (Btype::format == CubeFormat::NZ) {
             w2CoreOffset += tailN * k2;
         } else {
             w2CoreOffset += tailN;
@@ -426,10 +436,11 @@ class FFNBase {
         }
     }
 
-    __aicore__ inline void MM2Process(ExpertParallInfo& mm2ExpertParallInfo, bool waitIterateAll, MNConfig& mnConfig,
-                                      bool& mm2WaitStatus) {
+    __aicore__ inline void MM2Process(ExpertParallInfo &mm2ExpertParallInfo, bool waitIterateAll, MNConfig &mnConfig,
+                                      bool &mm2WaitStatus)
+    {
         for (uint32_t i = mm2ExpertParallInfo.start; i < mm2ExpertParallInfo.size;
-            i += mm2ExpertParallInfo.expertParallelism) {
+             i += mm2ExpertParallInfo.expertParallelism) {
             if (i + mm2ExpertParallInfo.expertParallelism > mm2ExpertParallInfo.size) {
                 mm2ExpertParallInfo.expertParallelism = mm2ExpertParallInfo.size - i;
             }
@@ -441,29 +452,29 @@ class FFNBase {
             uint32_t expertOrderInBuf = i + coreIdx / coreNumEachExpert;
             uint32_t expertIMM = mm2ExpertParallInfo.expertIdxBuf[expertOrderInBuf];
             tokens = ubTokens.GetValue(expertIMM);
-            mnConfig.SetConstriant(tokens, n2, tilingData->mm2TilingData.baseM,
-                                   tilingData->mm2TilingData.baseN, coreNumEachExpert);
+            mnConfig.SetConstriant(tokens, n2, tilingData->mm2TilingData.baseM, tilingData->mm2TilingData.baseN,
+                                   coreNumEachExpert);
             KernelTiling(mnConfig);
             uint32_t baseBlockIdx = coreIdx % coreNumEachExpert;
             coreNumEachExpert = mnConfig.blockDimM * mnConfig.blockDimN;
             if (baseBlockIdx < coreNumEachExpert) {
-                uint32_t tokensRowOffset = mm2ExpertParallInfo.LocalOffset[expertOrderInBuf]
-                                           - mm2ExpertParallInfo.LocalOffset[mm2ExpertParallInfo.start];
+                uint32_t tokensRowOffset = mm2ExpertParallInfo.LocalOffset[expertOrderInBuf] -
+                                           mm2ExpertParallInfo.LocalOffset[mm2ExpertParallInfo.start];
                 uint32_t outRowOffset = mm2ExpertParallInfo.GlobalOffset[expertOrderInBuf];
                 if (mm2WaitStatus) {
                     mm2.WaitIterateAll();
                     mm2.End();
                     mm2WaitStatus = false;
                 }
-                MM2Compute<false>(mnConfig, baseBlockIdx, expertIMM, tokensRowOffset, outRowOffset,
-                                  waitIterateAll);
+                MM2Compute<false>(mnConfig, baseBlockIdx, expertIMM, tokensRowOffset, outRowOffset, waitIterateAll);
                 mm2WaitStatus = waitIterateAll;
             }
         }
     }
 
-    __aicore__ inline void ComputeExpertParallNum(const uint32_t& expertI, const uint32_t& baseM,
-                                                  ExpertParallInfo& expertParallInfo) {
+    __aicore__ inline void ComputeExpertParallNum(const uint32_t &expertI, const uint32_t &baseM,
+                                                  ExpertParallInfo &expertParallInfo)
+    {
         if (expertI == expertNum) {
             expertParallInfo.expertParallelism = Min(expertParallInfo.size, expertParallInfo.maxExpertParallelism);
             expertParallInfo.start = 0;
@@ -473,7 +484,8 @@ class FFNBase {
         ComputeExpertParallelNum(expertI, baseM, tokens, tokensOffset, expertParallInfo);
     }
 
-    __aicore__ inline void ComputeZeroN1WithoutBias(uint32_t coreIdx, uint32_t expertIdx) {
+    __aicore__ inline void ComputeZeroN1WithoutBias(uint32_t coreIdx, uint32_t expertIdx)
+    {
         uint32_t singleM1 = Ceil(tokens, tilingData->ffnBaseParams.coreNum);
         singleM1 = AlignUp<CUBE_BASE_ALIGN_FACTOR>(singleM1);
         uint32_t cursingleM = singleM1;
@@ -488,44 +500,48 @@ class FFNBase {
     }
 
     __aicore__ inline void ComputeStepZeroN1WithBias(uint32_t expertIdx, uint32_t baseN2, uint32_t offset,
-                                                     uint32_t curBaseN2, uint32_t n2InnerIdx) {
+                                                     uint32_t curBaseN2, uint32_t n2InnerIdx)
+    {
         DataCopyPadParams padParams;
         if constexpr (IsSameType<c1T, float>::value) {
-          LocalTensor<BiasT> inLocalBias2 = vecInQueue.template AllocTensor<BiasT>();
-          DataCopyParams intriParams1{1, static_cast<uint16_t>(curBaseN2 * sizeof(BiasT)), 0, 0};
-          DataCopyPad(inLocalBias2, bias2Gm[expertIdx * n2 + offset + n2InnerIdx * baseN2], intriParams1, padParams);
-          vecInQueue.template EnQue<BiasT>(inLocalBias2);
-          inLocalBias2 = vecInQueue.template DeQue<BiasT>();
-          LocalTensor<c2T> outLocalBias2 = vecOutQueue.template AllocTensor<c2T>();
-          Cast(outLocalBias2, inLocalBias2, RoundMode::CAST_ROUND, curBaseN2);
-          vecInQueue.template FreeTensor(inLocalBias2);
-          vecOutQueue.template EnQue<c2T>(outLocalBias2);
-          outLocalBias2 = vecOutQueue.template DeQue<c2T>();
-          DataCopyParams intriParams2{1, static_cast<uint16_t>(curBaseN2 * sizeof(c2T)), 0, 0};
-          for (uint32_t loopCnt = 0; loopCnt < tokens; loopCnt++) {
-            pipe_barrier(PIPE_ALL);
-            DataCopyPad(yGm[(tokensOffset + loopCnt) * n2 + offset + n2InnerIdx * baseN2], outLocalBias2, intriParams2);
-          }
-          vecOutQueue.template FreeTensor(outLocalBias2);
+            LocalTensor<BiasT> inLocalBias2 = vecInQueue.template AllocTensor<BiasT>();
+            DataCopyParams intriParams1{1, static_cast<uint16_t>(curBaseN2 * sizeof(BiasT)), 0, 0};
+            DataCopyPad(inLocalBias2, bias2Gm[expertIdx * n2 + offset + n2InnerIdx * baseN2], intriParams1, padParams);
+            vecInQueue.template EnQue<BiasT>(inLocalBias2);
+            inLocalBias2 = vecInQueue.template DeQue<BiasT>();
+            LocalTensor<c2T> outLocalBias2 = vecOutQueue.template AllocTensor<c2T>();
+            Cast(outLocalBias2, inLocalBias2, RoundMode::CAST_ROUND, curBaseN2);
+            vecInQueue.template FreeTensor(inLocalBias2);
+            vecOutQueue.template EnQue<c2T>(outLocalBias2);
+            outLocalBias2 = vecOutQueue.template DeQue<c2T>();
+            DataCopyParams intriParams2{1, static_cast<uint16_t>(curBaseN2 * sizeof(c2T)), 0, 0};
+            for (uint32_t loopCnt = 0; loopCnt < tokens; loopCnt++) {
+                pipe_barrier(PIPE_ALL);
+                DataCopyPad(yGm[(tokensOffset + loopCnt) * n2 + offset + n2InnerIdx * baseN2], outLocalBias2,
+                            intriParams2);
+            }
+            vecOutQueue.template FreeTensor(outLocalBias2);
         } else {
-          LocalTensor<T> inLocalBias2 = vecInQueue.AllocTensor<T>();
-          DataCopyParams intriParams1{1, static_cast<uint16_t>(curBaseN2 * sizeof(T)), 0, 0};
-          DataCopyPad(inLocalBias2, bias2Gm[expertIdx * n2 + offset + n2InnerIdx * baseN2], intriParams1, padParams);
-          vecInQueue.EnQue<T>(inLocalBias2);
-          inLocalBias2 = vecInQueue.DeQue<T>();
-          LocalTensor<T> outLocalBias2 = vecOutQueue.AllocTensor<T>();
-          Adds(outLocalBias2, inLocalBias2, (T)0, curBaseN2);
-          vecInQueue.FreeTensor(inLocalBias2);
-          vecOutQueue.EnQue<T>(outLocalBias2);
-          outLocalBias2 = vecOutQueue.DeQue<T>();
-          for (uint32_t loopCnt = 0; loopCnt < tokens; loopCnt++) {
-            DataCopyPad(yGm[(tokensOffset + loopCnt) * n2 + offset + n2InnerIdx * baseN2], outLocalBias2, intriParams1);
-          }
-          vecOutQueue.FreeTensor(outLocalBias2);
+            LocalTensor<T> inLocalBias2 = vecInQueue.AllocTensor<T>();
+            DataCopyParams intriParams1{1, static_cast<uint16_t>(curBaseN2 * sizeof(T)), 0, 0};
+            DataCopyPad(inLocalBias2, bias2Gm[expertIdx * n2 + offset + n2InnerIdx * baseN2], intriParams1, padParams);
+            vecInQueue.EnQue<T>(inLocalBias2);
+            inLocalBias2 = vecInQueue.DeQue<T>();
+            LocalTensor<T> outLocalBias2 = vecOutQueue.AllocTensor<T>();
+            Adds(outLocalBias2, inLocalBias2, (T)0, curBaseN2);
+            vecInQueue.FreeTensor(inLocalBias2);
+            vecOutQueue.EnQue<T>(outLocalBias2);
+            outLocalBias2 = vecOutQueue.DeQue<T>();
+            for (uint32_t loopCnt = 0; loopCnt < tokens; loopCnt++) {
+                DataCopyPad(yGm[(tokensOffset + loopCnt) * n2 + offset + n2InnerIdx * baseN2], outLocalBias2,
+                            intriParams1);
+            }
+            vecOutQueue.FreeTensor(outLocalBias2);
         }
     }
 
-    __aicore__ inline void ComputeZeroN1WithBias(uint32_t coreIdx, uint32_t expertIdx) {
+    __aicore__ inline void ComputeZeroN1WithBias(uint32_t coreIdx, uint32_t expertIdx)
+    {
         uint32_t singleN2;
         if constexpr (IsSameType<c1T, float>::value) {
             singleN2 = Ceil(n2, aivCoreNum);
@@ -557,7 +573,8 @@ class FFNBase {
         }
     }
 
-    __aicore__ inline bool ProcessZeroN1() {
+    __aicore__ inline bool ProcessZeroN1()
+    {
         if (likely(n1 > 0)) {
             return false;
         }
@@ -576,14 +593,15 @@ class FFNBase {
         return true;
     }
 
-    __aicore__ inline void ProcessNormal() {
-        uint32_t tokensThisLoop = 0;  // backup tokens value, bacasue `tokens` will be modified soon after.
+    __aicore__ inline void ProcessNormal()
+    {
+        uint32_t tokensThisLoop = 0; // backup tokens value, bacasue `tokens` will be modified soon after.
         ExpertParallInfo mm1ExpertParallInfo(maxCoreNum, Ceil(n1, tilingData->mm1TilingData.baseN));
         ExpertParallInfo mm2ExpertParallInfo(maxCoreNum, Ceil(n2, tilingData->mm2TilingData.baseN));
         if (mm2ExpertParallInfo.maxSize < mm1ExpertParallInfo.maxSize) {
-            // MM1 first computes experts, then MM2. If an expert is not processed by mm1, it cannot be processed by mm2.
-            // Expertsin MM1 buffer are all unprocessed, so the buffer of MM2 should hold these experts too.
-            // This requires MM2's maxSize >= MM1's maxSize, no matter what relative value of both of maxExpertParallelism.
+            // MM1 first computes experts, then MM2. If an expert is not processed by mm1, it cannot be processed by
+            // mm2. Expertsin MM1 buffer are all unprocessed, so the buffer of MM2 should hold these experts too. This
+            // requires MM2's maxSize >= MM1's maxSize, no matter what relative value of both of maxExpertParallelism.
             mm2ExpertParallInfo.maxSize = mm1ExpertParallInfo.maxSize;
         }
         if (mm2ExpertParallInfo.maxExpertParallelism > mm1ExpertParallInfo.maxExpertParallelism) {
@@ -596,14 +614,16 @@ class FFNBase {
         bool firstMM1 = true;
         bool mm2WaitStatus = false;
         bool waitIterateAll = CheckSyncBeforeMM1(mnConfig, mm1ExpertParallInfo.maxExpertParallelism,
-                                                    mm2ExpertParallInfo.maxExpertParallelism);
+                                                 mm2ExpertParallInfo.maxExpertParallelism);
 
-        for (uint32_t expertI(0); expertI < expertNum || mm1ExpertParallInfo.size > 0
-            || mm2ExpertParallInfo.size > 0; ++expertI) {
-            tokensOffset += tokensThisLoop;  // cannot ignore Step5
+        for (uint32_t expertI(0); expertI < expertNum || mm1ExpertParallInfo.size > 0 || mm2ExpertParallInfo.size > 0;
+             ++expertI) {
+            tokensOffset += tokensThisLoop; // cannot ignore Step5
             if (likely(expertI < expertNum)) {
                 tokensThisLoop = ubTokens.GetValue(expertI);
-                if (tokensThisLoop == 0) {continue;}
+                if (tokensThisLoop == 0) {
+                    continue;
+                }
                 tokens = tokensThisLoop;
             }
             // Step0: detemine expert parallalism and core number for each expert.
@@ -634,6 +654,6 @@ class FFNBase {
         }
     }
 };
-}  // namespace FFN
+} // namespace FFN
 
-#endif  // ASCENDC_FFN_BASE_H
+#endif // ASCENDC_FFN_BASE_H
