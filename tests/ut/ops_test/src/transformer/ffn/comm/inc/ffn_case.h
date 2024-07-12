@@ -23,30 +23,15 @@
 #include "tests/utils/tensor.h"
 #include "tests/utils/context.h"
 #include "tests/utils/op_info.h"
+#include "ffn_param.h"
 
 namespace ops::adv::tests::ffn {
 
 using ops::adv::tests::utils::Context;
 using ops::adv::tests::utils::OpInfo;
-using ops::adv::tests::utils::Tensor;
+using ops::adv::tests::ffn::Param;
 
 class FFNCase : public ops::adv::tests::utils::Case {
-public:
-    class Param {
-    public:
-        std::map<std::string, Tensor> tensors;
-        std::vector<int64_t> expertTokensData = {};
-        std::string activation;
-        int32_t innerPrecise = 0;
-        int32_t outputDtype = -1;
-        bool tokensIndexFlag = false;
-
-    public:
-        Param() = default;
-        Param(std::vector<Tensor> inputs, std::vector<int64_t> expertTokensData, std::string activation,
-              int32_t innerPrecise, int32_t outputDtype, bool tokensIndexFlag = false);
-    };
-
 public:
     OpInfo opInfo;
     Context ctx;

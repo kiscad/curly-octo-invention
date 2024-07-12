@@ -74,16 +74,6 @@ bool RunFFN(void *func, uint64_t tilingKey, int64_t blockDim, std::vector<Tensor
     return true;
 }
 
-FFNCase::Param::Param(std::vector<Tensor> inputs, std::vector<int64_t> expertTokensData, std::string activation,
-                      int32_t innerPrecise, int32_t outputDtype, bool tokensIndexFlag)
-    : expertTokensData(std::move(expertTokensData)), activation(activation), innerPrecise(innerPrecise),
-      outputDtype(outputDtype), tokensIndexFlag(tokensIndexFlag)
-{
-    for (auto &tensor : inputs) {
-        tensors[tensor.Name()] = tensor;
-    }
-}
-
 FFNCase::FFNCase() : FFNCase("Undefined", true, "", OpInfo(), Param(), 0)
 {
 }

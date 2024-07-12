@@ -31,7 +31,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, false),
                ExpectInfo(true, 2000,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {84, 5120}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {84, 5120}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 5120, 2560}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {4, 2560, 5120}, ge::DataType::DT_FLOAT16),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -44,7 +44,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 0,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -57,7 +57,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 0,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -70,7 +70,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 0,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -83,7 +83,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 0,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 512, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {4, 512, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -96,7 +96,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 1,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param(
+        Param(
             {GenTensor("x", {256, 512}, ge::DataType::DT_INT8),
              GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_INT8),
              GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_INT8),
@@ -113,7 +113,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, false),
                ExpectInfo(true, 2001,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {8, 5120}, ge::DataType::DT_INT8),
+        Param({GenTensor("x", {8, 5120}, ge::DataType::DT_INT8),
                         GenTensor("weight1", {4, 5120, 2560}, ge::DataType::DT_INT8),
                         GenTensor("weight2", {4, 2560, 5120}, ge::DataType::DT_INT8),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -131,7 +131,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 1,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param(
+        Param(
             {GenTensor("x", {256, 512}, ge::DataType::DT_INT8),
              GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_INT8),
              GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_INT8),
@@ -148,7 +148,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 1,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param(
+        Param(
             {GenTensor("x", {256, 512}, ge::DataType::DT_INT8),
              GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_INT8),
              GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_INT8),
@@ -165,7 +165,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 6,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_INT8),
                         GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_INT8),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -183,7 +183,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 3,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -196,7 +196,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 7,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_BF16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_BF16),
                         GenTensor("weight1", {4, 512, 0}, ge::DataType::DT_BF16),
                         GenTensor("weight2", {4, 0, 512}, ge::DataType::DT_BF16),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -208,7 +208,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 7,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_BF16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_BF16),
                         GenTensor("weight1", {4, 512, 0}, ge::DataType::DT_BF16),
                         GenTensor("weight2", {4, 0, 512}, ge::DataType::DT_BF16),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -221,7 +221,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 6000,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {8, 5120}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {8, 5120}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 5120, 2560}, ge::DataType::DT_FLOAT16, ge::FORMAT_FRACTAL_NZ),
                         GenTensor("weight2", {4, 2560, 5120}, ge::DataType::DT_FLOAT16, ge::FORMAT_FRACTAL_NZ),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -234,7 +234,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 11,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param(
+        Param(
             {GenTensor("x", {256, 512}, ge::DataType::DT_INT8),
              GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_INT8),
              GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_INT8),
@@ -251,7 +251,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 12,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_INT8),
                         GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_INT8),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -269,7 +269,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 15,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {4, 2560}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {4, 2560}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {4, 2560, 1536}, ge::DataType::DT_INT8),
                         GenTensor("weight2", {4, 1536, 2560}, ge::DataType::DT_INT8),
                         GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
@@ -287,7 +287,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 0,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {64, 768}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {64, 768}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {768, 1024}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {1024, 768}, ge::DataType::DT_FLOAT16),
                         GenTensor("bias1", {1024}, ge::DataType::DT_FLOAT16),
@@ -300,7 +300,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 3,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {6, 1024}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {6, 1024}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {1024, 256}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {256, 1024}, ge::DataType::DT_FLOAT16),
                         GenTensor("bias1", {256}, ge::DataType::DT_FLOAT16),
@@ -313,7 +313,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 2,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {6, 640}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {6, 640}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {640, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {256, 640}, ge::DataType::DT_FLOAT16),
                         GenTensor("bias1", {512}, ge::DataType::DT_FLOAT16),
@@ -326,7 +326,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 2,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {6, 640}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {6, 640}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {640, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {256, 640}, ge::DataType::DT_FLOAT16),
                         GenTensor("bias1", {512}, ge::DataType::DT_FLOAT16),
@@ -339,7 +339,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 2,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param({GenTensor("x", {6, 640}, ge::DataType::DT_FLOAT16),
+        Param({GenTensor("x", {6, 640}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight1", {640, 512}, ge::DataType::DT_FLOAT16),
                         GenTensor("weight2", {256, 640}, ge::DataType::DT_FLOAT16),
                         GenTensor("bias1", {512}, ge::DataType::DT_FLOAT16),
@@ -352,7 +352,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, false),
                ExpectInfo(true, 13,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param(
+        Param(
             {GenTensor("x", {8, 5120}, ge::DataType::DT_INT8),
              GenTensor("weight1", {4, 5120, 0}, ge::DataType::DT_INT8),
              GenTensor("weight2", {4, 0, 5120}, ge::DataType::DT_INT8),
@@ -368,7 +368,7 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 13,
                           ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        FFNCase::Param(
+        Param(
             {GenTensor("x", {256, 512}, ge::DataType::DT_INT8),
              GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_INT8),
              GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_INT8),

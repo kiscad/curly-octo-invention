@@ -21,6 +21,7 @@
 
 using ops::adv::tests::ffn::FFNCase;
 using ops::adv::tests::ffn::GenTensor;
+using ops::adv::tests::ffn::Param;
 
 class Ts_FFN : public Ts<FFNCase> {};
 class Ts_FFN_Ascend910B1 : public Ts_Ascend910B1<FFNCase> {};
