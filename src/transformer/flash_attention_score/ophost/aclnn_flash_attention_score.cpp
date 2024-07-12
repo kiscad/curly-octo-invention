@@ -233,15 +233,15 @@ void SetShapeInfoForSbh(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
     }
 }
 
-bool IsNoNeedPad(const FaShapeInfo &shapeInfo)
+bool IsNeedPad(const FaShapeInfo &shapeInfo)
 {
     if ((shapeInfo.axes.d == HEAD_DIM_72 || shapeInfo.axes.d == HEAD_DIM_88) && shapeInfo.axes.s1 < SEQ_LEN_1024 &&
          shapeInfo.axes.s2 < SEQ_LEN_1024 && shapeInfo.inputLayout != InputLayout::BNSD &&
          shapeInfo.inputLayout != InputLayout::TND && shapeInfo.axes.n1 == shapeInfo.axes.n2 &&
          shapeInfo.needTranspose == false) {
-            return true;
+        return false;
     }
-    return false;
+    return true;
 }
 
 aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const aclTensor *value,
@@ -321,7 +321,7 @@ aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, char *in
         SetShapeInfoForSbh(alignedH1Size, shapeInfo);
     }
 
-    if (IsNoNeedPad(shapeInfo)) {
+    if (!IsNeedPad(shapeInfo)) {
         shapeInfo.needPad = false;
         shapeInfo.padNum = 0;
         shapeInfo.needReshape = false;

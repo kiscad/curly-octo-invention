@@ -74,14 +74,14 @@ static const int64_t HEAD_DIM_72 = 72;
 static const int64_t HEAD_DIM_88 = 88;
 static const int64_t SEQ_LEN_1024 = 1024;
 
-bool CheckIsNoNeedPad(const FagInShapeInfo &fagShape)
+bool CheckIsNeedPad(const FagInShapeInfo &fagShape)
 {
     if ((fagShape.dDim == HEAD_DIM_72 || fagShape.dDim == HEAD_DIM_88) && fagShape.s1Dim < SEQ_LEN_1024 &&
          fagShape.s2Dim < SEQ_LEN_1024 &&  fagShape.inputLayoutStr != "BNSD" && fagShape.inputLayoutStr != "TND" &&
          fagShape.n1Dim == fagShape.n2Dim && fagShape.needTranspose == false) {
-            return true;
+        return false;
     }
-    return false;
+    return true;
 }
 
 static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *key, int64_t headNum,
@@ -137,7 +137,7 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
          (fagShape.querySDimStrideSize > MAX_BSN_DIMS_SIZE || fagShape.kvSDimStrideSize > MAX_BSN_DIMS_SIZE));
     fagShape.needTranspose = needTranspose;
 
-    if (CheckIsNoNeedPad(fagShape)) {
+    if (!CheckIsNeedPad(fagShape)) {
         fagShape.needPadDimD = false;
     }
 
