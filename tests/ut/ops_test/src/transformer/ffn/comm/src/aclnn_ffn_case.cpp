@@ -71,12 +71,20 @@ bool FFNTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExecutor **opE
 bool FFNKernelRunCbf(void *curCase)
 {
     auto *cs = static_cast<AclnnFFNCase *>(curCase);
+    auto *aclnnParam = &cs->aclnnParam;
     auto *aclnnCtx = &cs->aclnnCtx;
 
     aclnnStatus ret;
-
-    ret = aclnnFFN(aclnnCtx->GetWorkspacePtr(), aclnnCtx->GetWorkspaceSize(), aclnnCtx->GetAclOpExecutor(),
-                   aclnnCtx->GetAclRtStream());
+    if (aclnnParam->aclnnFFNVersion == AclnnFFNVersion::V1) {
+        ret = aclnnFFN(aclnnCtx->GetWorkspacePtr(), aclnnCtx->GetWorkspaceSize(), aclnnCtx->GetAclOpExecutor(),
+                       aclnnCtx->GetAclRtStream());
+    } else if (aclnnParam->aclnnFFNVersion == AclnnFFNVersion::V2) {
+        ret = aclnnFFNV2(aclnnCtx->GetWorkspacePtr(), aclnnCtx->GetWorkspaceSize(), aclnnCtx->GetAclOpExecutor(),
+                         aclnnCtx->GetAclRtStream());
+    } else if (aclnnParam->aclnnFFNVersion == AclnnFFNVersion::V3) {
+        ret = aclnnFFNV3(aclnnCtx->GetWorkspacePtr(), aclnnCtx->GetWorkspaceSize(), aclnnCtx->GetAclOpExecutor(),
+                         aclnnCtx->GetAclRtStream());
+    }
     LOG_IF(ret != ACL_SUCCESS, LOG_ERR("aclnnFFN failed, ERROR: %d", ret));
 
     return ret == ACL_SUCCESS;

@@ -120,6 +120,11 @@ bool AclnnFFNParam::Init()
 
 bool AclnnFFNParam::InitExpertTokens()
 {
+    auto iter = tensors.find("expertTokens");
+    if (iter == tensors.end()) {
+        return true;
+    }
+
     if (aclnnFFNVersion == AclnnFFNVersion::V3) {
         if (expertTokensData.size() > 0) {
             size_t dataSize = expertTokensData.size() * sizeof(int64_t);
