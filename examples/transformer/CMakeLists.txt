@@ -10,3 +10,4 @@
 set(EXAMPLES_TRANSFORMER_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/scripts)
 add_subdirectory(flash_attention_score)
 add_subdirectory(flash_attention_score_grad)
+add_subdirectory(ffn)
