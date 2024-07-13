@@ -15,9 +15,8 @@
 
 #include "ts_aclnn_ffn.h"
 
-class Ts_FFN_Aclnn_Ascend910B3 : public Ts_Aclnn_FFN_WithParam_Ascend910B3 {};
-
-TEST_P(Ts_FFN_Aclnn_Ascend910B3, Tc_Aclnn_FFN)
+namespace {
+TEST_P(Ts_Aclnn_FFN_WithParam_Ascend910B3, Tc_Aclnn_FFN)
 {
    ASSERT_TRUE(case_->Init());
    ASSERT_TRUE(case_->Run());
@@ -173,4 +172,5 @@ const auto Tc_FFN_Aclnn_Case = ::testing::Values(
                  )
 );
 
-INSTANTIATE_TEST_SUITE_P(FFN, Ts_FFN_Aclnn_Ascend910B3, Tc_FFN_Aclnn_Case);
+INSTANTIATE_TEST_SUITE_P(FFN, Ts_Aclnn_FFN_WithParam_Ascend910B3, Tc_FFN_Aclnn_Case);
+}

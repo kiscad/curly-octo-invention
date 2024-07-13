@@ -203,7 +203,7 @@ public:
                                 __gm__ uint8_t *bias1, __gm__ uint8_t *bias2, __gm__ uint8_t *y,
                                 __gm__ uint8_t *workspace, const FFNTilingData *__restrict tiling, TPipe *tPipe);
 
-    __aicore__ inline void CalcOffset(const MNConfig &mnConfig, uint32_t &posN, uint64_t &xOffset, uint64_t &wOffset,
+    __aicore__ inline void CalcOffset(MNConfig &mnConfig, uint32_t &posN, uint64_t &xOffset, uint64_t &wOffset,
                                       uint64_t &outOffset);
 
     __aicore__ inline void MM1Compute(MNConfig &mnConfig);
@@ -281,7 +281,7 @@ __aicore__ inline void FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::AllCore
 
 template <typename T, class mm1Type, class mm2Type, typename c1T, typename c2T, typename BiasT>
 __aicore__ inline void
-FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::CalcOffset(const MNConfig &mnConfig, uint32_t &posN,
+FFNCompute<T, mm1Type, mm2Type, c1T, c2T, BiasT>::CalcOffset(MNConfig &mnConfig, uint32_t &posN,
                                                              uint64_t &xOffset, uint64_t &wOffset, uint64_t &outOffset)
 {
     uint32_t posM = mnConfig.mIdx * mnConfig.baseM;

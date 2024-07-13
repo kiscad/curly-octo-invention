@@ -14,10 +14,8 @@
  */
 
 #include "ffn.h"
-#include "opdev/op_log.h"
-#include "opdev/op_dfx.h"
-#include "opdev/shape_utils.h"
 #include "opdev/make_op_executor.h"
+#include "opdev/op_dfx.h"
 
 using namespace op;
 

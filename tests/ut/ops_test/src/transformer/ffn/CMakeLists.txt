@@ -27,6 +27,10 @@ set(_FFN_OpApiSourcesExt
         ${CMAKE_SOURCE_DIR}/src/transformer/ffn/ophost/aclnn_ffn.cpp
 )
 
+set(_FFN_OpProtoSourcesExt
+        ${CMAKE_SOURCE_DIR}/src/transformer/ffn/ophost/ffn_proto.cpp
+)
+
 aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/ffn _FFN_KernelSourcesExt)
 set(_FFN_KernelPrivateCompileDefinitionsExt
         KernelSoSuffix fp16 DTYPE_X=half DTYPE_WEIGHT1=half DTYPE_WEIGHT2=half DTYPE_BIAS1=half DTYPE_BIAS2=half DTYPE_Y=half
@@ -50,11 +54,11 @@ set(_FFN_TargetPrivateLinkLibrariesExt
         ops_utils_tiling_headers
 )
 
-
 OpsTest_Level2_AddOp(
         BRIEF                                   FFN
         SNAKE                                   ffn
         OPAPI_SOURCES_EXT                       ${_FFN_OpApiSourcesExt}
+        PROTO_SOURCES_EXT                       ${_FFN_OpProtoSourcesExt}
         TILING_SOURCES_EXT                      ${_FFN_TilingSourcesExt}
         TILING_PRIVATE_INCLUDES_EXT             ${_FFN_TilingPrivateIncludesExt}
         TILING_PRIVATE_LINK_LIBRARIES_EXT       ${_FFN_TillingPrivateLinkLibrariesExt}

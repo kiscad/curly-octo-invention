@@ -15,11 +15,8 @@
 
 #include "ts_ffn.h"
 
-
-class Ts_FFN_Kernel_Ascend910B3 : public Ts_FFN_WithParam_Ascend910B3 {};
-
-
-TEST_P(Ts_FFN_Kernel_Ascend910B3, Tc_Kernel_FFN)
+namespace {
+TEST_P(Ts_FFN_WithParam_Ascend910B3, Tc_Kernel_FFN)
 {
     ASSERT_TRUE(case_->Init());
     ASSERT_EQ(case_->Run(), case_->opInfo.exp.success);
@@ -381,4 +378,5 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
             {64, 64, 64, 64}, "fastgelu", 1, -1),
         0));
 
-INSTANTIATE_TEST_SUITE_P(FFN, Ts_FFN_Kernel_Ascend910B3, Tc_FFN_Kernel_Case);
+INSTANTIATE_TEST_SUITE_P(FFN, Ts_FFN_WithParam_Ascend910B3, Tc_FFN_Kernel_Case);
+}
