@@ -14,7 +14,7 @@ add_ops_compile_options(
                 -Werror
 )
 
-target_sources(op_host_aclnnInner PRIVATE
+target_sources(op_host_aclnnExc PRIVATE
         ffn_def.cpp
 )
 
