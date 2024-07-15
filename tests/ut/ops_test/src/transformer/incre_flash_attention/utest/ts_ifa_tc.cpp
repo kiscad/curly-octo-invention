@@ -1,0 +1,508 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*!
+ * \file ts_ifa_tc.cpp
+ * \brief IncreFlashAttention用例.
+ */
+
+#include "ts_ifa.h"
+class Ts_Ifa_Ascend910B2_Case : public Ts_Ifa_WithParam_Ascend910B2 {};
+class Ts_Ifa_Ascend310P3_Case : public Ts_Ifa_WithParam_Ascend310P3 {};
+TEST_P(Ts_Ifa_Ascend910B2_Case, general_case) {
+  ASSERT_TRUE(case_->Init());
+  ASSERT_TRUE(case_->Run());
+}
+TEST_P(Ts_Ifa_Ascend310P3_Case, general_case) {
+  ASSERT_TRUE(case_->Init());
+  ASSERT_TRUE(case_->Run());
+}
+
+const auto Tc_Ifa_General_Case =
+    ::testing::Values(IfaCase("case_001", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(1, 4, 1024, 128, "BSH", 4, 4, 1.0f, 0, 1, {})),
+                      IfaCase("case_002", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(1, 5, 128, 128, "BSH", 5, 5, 1.0f, 0, 1, {})),
+                      IfaCase("case_003", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(1, 40, 128, 128, "BSH", 40, 40, 1.0f, 0, 1, {})),
+                      IfaCase("case_004", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(13, 20, 2048, 128, "BSH", 20, 20, 1.0f, 0, 1, {})),
+                      IfaCase("case_005", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(20, 40, 2048, 128, "BSH", 40, 40, 1.0f, 0, 1, {})),
+                      IfaCase("case_006", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(20, 40, 2048, 128, "BSH", 40, 40, 1.0f, 0, 1,
+                                            {1024, 512,  2048, 2048, 2048, 2048, 2048, 2048, 2048, 2048,
+                                            2048, 2048, 2048, 2048, 2048, 2048, 2048, 2048, 2048, 2048})),
+                      IfaCase("case_007", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(1, 40, 128, 128, "BNSD", 40, 40, 1.0f, 0, 1, {})),
+                      IfaCase("case_008", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(1, 40, 1, 128, "BSH", 40, 40, 1.0f, 0, 1, {})),
+                      IfaCase("case_009", true, "dbginfo",
+                              OpInfo(ControlInfo(true, false), ExpectInfo(true, ExpectInfo::kInvalidTilingKey,
+                                                                          ExpectInfo::kInvalidTilingBlockDim)),
+                              IfaCase::Param(2, 40, 4096, 128, "BSND", 40, 40, 1.0f, 0, 1, {}))                       
+                              );
+
+INSTANTIATE_TEST_SUITE_P(Ifa, Ts_Ifa_Ascend910B2_Case, Tc_Ifa_General_Case);
+INSTANTIATE_TEST_SUITE_P(Ifa, Ts_Ifa_Ascend310P3_Case, Tc_Ifa_General_Case);
+
+
+
+TEST_F(Ts_Ifa_Ascend910B2, case_atten_mask) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 20;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.numHeads = 20;
+  cs.incre.exp.tilingKey = 11000000000100000;  // expected tiling key
+  cs.incre.exp.tilingBlockDim = 24;            // expected block dim
+  cs.incre.ctr.runTiling = true;
+  cs.incre.ctr.runKernel = false;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_empty_query) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 40;
+  cs.param.scaleValue = 1.0f;
+  cs.incre.exp.success = false;  // expected exec result
+  ASSERT_TRUE(cs.Init());
+  cs.query = Tensor("query", {cs.param.b, cs.param.n, 0, cs.param.d}, "BNSD", cs.param.qDataType, ge::FORMAT_ND);
+  ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_empty_query_bf16) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 40;
+  cs.param.scaleValue = 1.0f;
+  cs.param.qDataType=ge::DT_BF16;
+  cs.incre.exp.success = false;
+  ASSERT_TRUE(cs.Init());
+  cs.query = Tensor("query", {cs.param.b, cs.param.n, 0, cs.param.d}, "BNSD", cs.param.qDataType, ge::FORMAT_ND);
+  ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+  }
+
+  TEST_F(Ts_Ifa_Ascend910B2, case_empty_key) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 100;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 40;
+  cs.param.scaleValue = 1.0f;
+  cs.param.qDataType=ge::DataType::DT_BF16;
+  cs.incre.exp.success = false;
+  ASSERT_TRUE(cs.Init());
+  cs.key = Tensor("key", {cs.param.b, cs.param.n, 0, cs.param.d}, "BNSD", cs.param.kvDataType, ge::FORMAT_ND);
+  cs.value = Tensor("value", {cs.param.b, cs.param.n, 0, cs.param.d}, "BNSD", cs.param.kvDataType, ge::FORMAT_ND);
+  ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+  }
+
+  TEST_F(Ts_Ifa_Ascend910B2, case_invalid_quant_1) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.qDataType = ge::DT_INT8;
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.outDataType = ge::DT_INT8;
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.quantType = QuantShapeType::ALL_1;
+  cs.param.actualSeqLength = {1000};
+  cs.param.numHeads = 40;
+  cs.incre.exp.success = false;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+  TEST_F(Ts_Ifa_Ascend910B2, case_invalid_atten_mask_1) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.actualSeqLength = {1000};
+  cs.param.numHeads = 40;
+  cs.incre.exp.success = false;
+  ASSERT_TRUE(cs.Init());
+  cs.attenMask= Tensor("attenMask", {2,40,1,1000}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+  ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_invalid_hd) {
+  IfaCase cs;
+  cs.param.b = 4;
+  cs.param.n = 11;
+  cs.param.s = 2014;
+  cs.param.d = 128;
+  cs.param.layout = "BSH";
+  cs.param.numHeads = 11;
+  cs.param.scaleValue = 1.0f;
+  cs.param.attenMaskType = AttenMaskShapeType::B_1_S;
+  cs.incre.exp.success = false;
+  ASSERT_TRUE(cs.Init());
+  cs.query = Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+  cs.key = Tensor("key", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+  cs.value = Tensor("value", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+  cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+  ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+
+TEST_F(Ts_Ifa_Ascend910B2, case_atten_mask_2) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.numHeads = 40;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_BN_greater_than_core_number) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 49;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.numHeads = 49;
+  cs.param.kvNumHeads = 1;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+TEST_F(Ts_Ifa_Ascend910B2, case_quant_1) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.outDataType = ge::DT_INT8;
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.quantType = QuantShapeType::POST_1;
+  cs.param.actualSeqLength = {1000};
+  cs.param.numHeads = 40;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+TEST_F(Ts_Ifa_Ascend910B2, case_kvAntiQuant_1) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.antiQuantType = AntiQuantShapeType::_2_N_1_D;
+  cs.param.actualSeqLength = {1000};
+  cs.param.numHeads = 40;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+TEST_F(Ts_Ifa_Ascend310P3, case_kvAntiQuant_1) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.antiQuantType = AntiQuantShapeType::_2_N_1_D;
+  cs.param.actualSeqLength = {1000};
+  cs.param.numHeads = 40;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+TEST_F(Ts_Ifa_Ascend910B2, case_qunat_kvAntiQuant_1) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 40;
+  cs.param.s = 1000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.outDataType = ge::DT_INT8;
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.antiQuantType = AntiQuantShapeType::_2_N_1_D;
+  cs.param.quantType = QuantShapeType::POST_1;
+  cs.param.actualSeqLength = {1000};
+  cs.param.numHeads = 40;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvAntiQuant_bf16) {
+  IfaCase cs;
+  cs.param.b = 5;
+  cs.param.n = 40;
+  cs.param.s = 16000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.qDataType = ge::DT_BF16;
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.outDataType = ge::DT_INT8;
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.antiQuantType = AntiQuantShapeType::_2_N_1_D;
+  cs.param.quantType = QuantShapeType::POST_1;
+  cs.param.actualSeqLength = {1000,1000,1000,1000,1000};
+  cs.param.numHeads = 40;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvAntiQuant_unflash_splitB_largeS) {
+  IfaCase cs;
+  cs.param.b = 96;
+  cs.param.n = 11;
+  cs.param.s = 8192;
+  cs.param.d = 128;
+  cs.param.layout = "BSH";
+  cs.param.qDataType = ge::DT_BF16;
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.outDataType =ge::DT_BF16;
+  cs.param.attenMaskType = AttenMaskShapeType::B_1_S;
+  cs.param.antiQuantType = AntiQuantShapeType::_2_N_D;
+  cs.param.numHeads = 11;
+  cs.param.kvNumHeads=1;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_empty_kvPadding) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 20;
+  cs.param.s = 4096;
+  cs.param.d = 16;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 20;
+  cs.param.kvNumHeads=2;
+  cs.param.scaleValue = 1.0f;
+  cs.param.actualSeqLength = {1};
+  cs.param.enbaleKvPaing = true;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend310P3, case_empty_kvPadding) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 20;
+  cs.param.s = 4096;
+  cs.param.d = 16;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 20;
+  cs.param.scaleValue = 1.0f;
+  cs.param.actualSeqLength = {1};
+  cs.param.enbaleKvPaing = true;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+TEST_F(Ts_Ifa_Ascend910B2, case_kvPadding) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 20;
+  cs.param.s = 4096;
+  cs.param.d = 16;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 20;
+  cs.param.kvNumHeads = 2;
+  cs.param.scaleValue = 1.0f;
+  cs.param.actualSeqLength = {1};
+  cs.param.enbaleKvPaing = true;
+  cs.param.kvPaddingSize = 1;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend310P3, case_kvPadding) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 20;
+  cs.param.s = 4096;
+  cs.param.d = 16;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 20;
+  cs.param.scaleValue = 1.0f;
+  cs.param.actualSeqLength = {1};
+  cs.param.enbaleKvPaing = true;
+  cs.param.kvPaddingSize = 1;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvPadding_no_act_sqe_len) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 20;
+  cs.param.s = 4096;
+  cs.param.d = 16;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 20;
+  cs.param.kvNumHeads = 2;
+  cs.param.scaleValue = 1.0f;
+  cs.param.enbaleKvPaing = true;
+  cs.param.kvPaddingSize = 1;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvAntiquant_bf16_quant_scale2_type_3) {
+  IfaCase cs;
+  cs.param.b = 5;
+  cs.param.n = 40;
+  cs.param.s = 16000;
+  cs.param.d = 128;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 40;
+  cs.param.kvNumHeads = 1;
+  cs.param.scaleValue = 1.0f;
+  cs.param.qDataType = ge::DT_BF16;
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.outDataType = ge::DT_INT8;
+  cs.param.actualSeqLength = {1};
+  cs.param.quantType = QuantShapeType::POST_1;
+  cs.param.antiQuantType = AntiQuantShapeType::_2_H;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+TEST_F(Ts_Ifa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB_largeS) {
+  IfaCase cs;
+  cs.param.b = 96;
+  cs.param.n = 11;
+  cs.param.s = 8192;
+  cs.param.d = 128;
+  cs.param.layout = "BSH";
+  cs.param.numHeads = 11;
+  cs.param.kvNumHeads = 1;
+  cs.param.scaleValue = 1.0f;
+  cs.param.qDataType = ge::DT_BF16;
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.outDataType = ge::DT_BF16;
+  cs.param.actualSeqLength = {1};
+  cs.param.antiQuantType = AntiQuantShapeType::_2_H;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB) {
+  IfaCase cs;
+  cs.param.b = 96;
+  cs.param.n = 11;
+  cs.param.s = 4096;
+  cs.param.d = 128;
+  cs.param.layout = "BSH";
+  cs.param.numHeads = 11;
+  cs.param.kvNumHeads = 1;
+  cs.param.scaleValue = 1.0f;
+  cs.param.qDataType = ge::DT_BF16;
+  cs.param.kvDataType = ge::DT_INT8;
+  cs.param.outDataType = ge::DT_BF16;
+  cs.param.actualSeqLength = {1};
+  cs.param.antiQuantType = AntiQuantShapeType::_2_H;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_invalid_hn_bsh) {
+  IfaCase cs;
+  cs.param.b = 4;
+  cs.param.s = 2048;
+  cs.param.layout = "BSH";
+  cs.param.numHeads = 11;
+  cs.param.scaleValue = 1.0f;
+  cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+  ASSERT_TRUE(cs.Init());
+  cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+  cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+  cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+  cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+  cs.incre.exp.success =false;
+  ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_attenmask_fp16) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 4;
+  cs.param.s = 8192;
+  cs.param.d = 256;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 4;
+  cs.param.actualSeqLength = {1};
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.pseShiftType = PseShiftShapeType::B_N_1_S;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
+
+TEST_F(Ts_Ifa_Ascend310P3, case_attenmask_fp16) {
+  IfaCase cs;
+  cs.param.b = 1;
+  cs.param.n = 4;
+  cs.param.s = 8192;
+  cs.param.d = 256;
+  cs.param.layout = "BNSD";
+  cs.param.numHeads = 4;
+  cs.param.actualSeqLength = {1};
+  cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+  cs.param.pseShiftType = PseShiftShapeType::B_N_1_S;
+  ASSERT_TRUE(cs.Init());
+  ASSERT_TRUE(cs.Run());
+}
