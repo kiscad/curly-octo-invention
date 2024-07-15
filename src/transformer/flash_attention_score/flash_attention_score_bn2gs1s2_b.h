@@ -822,7 +822,7 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
                     SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
                     WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
                     this->CopyInAttenMask(extraInfo, this->attenMaskOffsetPre);
-                    int32_t maskNum =
+                    int32_t maskTotalNum =
                         extraInfo.vecS1BaseSize * extraInfo.s2AlignBlockSize / 2; // 除2数据量按照uint16类型折半
                     event_t eventIdMte2ToVTmp = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
                     SetFlag<HardEvent::MTE2_V>(eventIdMte2ToVTmp);
@@ -831,7 +831,7 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
                     LocalTensor<uint8_t> attenMaskPrefixUb = this->pseTBuf.template Get<uint8_t>();
                     auto attenMaskCasualTmp = attenMaskCasualUb.ReinterpretCast<uint16_t>();
                     auto attenMaskPrefixUbTmp = attenMaskPrefixUb.ReinterpretCast<uint16_t>();
-                    And(attenMaskCasualTmp, attenMaskCasualTmp, attenMaskPrefixUbTmp, maskNum);
+                    And(attenMaskCasualTmp, attenMaskCasualTmp, attenMaskPrefixUbTmp, maskTotalNum);
                     pipe_barrier(PIPE_V);
                     attenMaskCasualUb = attenMaskCasualTmp.ReinterpretCast<uint8_t>();
                     this->ComputeAttenMask(extraInfo, stage1PingTensor, 0);
@@ -1286,11 +1286,13 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
         } else if (this->attenMaskCompressMode == static_cast<uint8_t>(AttenMaskCompressMode::PREFIX_MODE)) {
             deltaCausalOrNext = s1Offset - s2Offset - deltaN;
             deltaPre = (this->s1Size + ((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx] > this->s2Size) ?
-                           (((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx] - s2Offset) :
-                           0;
+                           (((__gm__ int64_t *)this->prefixNAddr)[extraInfo.boIdx] - s2Offset) : 0;
             this->attenMaskOffsetPre =
                 this->ComputeOffsetForPrefixRectangle(deltaPre, this->s2Size,
                                                       this->tilingData->inputParams.attenMaskS2Size);
+            if (this->blockIdx + extraInfo.vecS1BaseSize < prefixAttenMaskDownHeight) { // in case of out of bound
+                this->attenMaskOffsetPre += this->tilingData->inputParams.attenMaskS2Size * this->blockIdx;
+            }
         } else {
             return 0;
         }
