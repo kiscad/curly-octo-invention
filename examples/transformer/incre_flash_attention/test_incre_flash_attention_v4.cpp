@@ -17,6 +17,7 @@
 #include <vector>
 #include <math.h>
 #include <cstring>
+#include "securec.h"
 #include "acl/acl.h"
 #include "aclnnop/aclnn_incre_flash_attention_v4.h"
  
@@ -85,11 +86,11 @@ int main() {
   CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
  
   // 2. 构造输入与输出，需要根据API的接口自定义构造
-  std::vector<int64_t> queryShape = {1, 2, 1, 2}; // BNSD
-  std::vector<int64_t> keyShape = {1, 2, 2, 2}; // BNSD
-  std::vector<int64_t> valueShape = {1, 2, 2, 2}; // BNSD
+  std::vector<int64_t> queryShape = {1, 2, 1, 16}; // BNSD
+  std::vector<int64_t> keyShape = {1, 2, 2, 16}; // BNSD
+  std::vector<int64_t> valueShape = {1, 2, 2, 16}; // BNSD
   std::vector<int64_t> attenShape = {1, 1, 1, 2}; // B11S
-  std::vector<int64_t> outShape = {1, 2, 1, 2}; // BNSD
+  std::vector<int64_t> outShape = {1, 2, 1, 16}; // BNSD
   void *queryDeviceAddr = nullptr;
   void *keyDeviceAddr = nullptr;
   void *valueDeviceAddr = nullptr;
@@ -100,11 +101,16 @@ int main() {
   aclTensor *valueTensor = nullptr;
   aclTensor *attenTensor = nullptr;
   aclTensor *outTensor = nullptr;
-  std::vector<float> queryHostData = {0.1, 0.2, 0.3 ,0.4};
-  std::vector<float> keyHostData = {0.1, 0.2, 0.3 ,0.4, 0.5, 0.6, 0.7, 0.8};
-  std::vector<float> valueHostData = {0.1, 0.2, 0.3 ,0.4, 0.5, 0.6, 0.7, 0.8};
-  std::vector<int8_t> attenHostData = {0, 1};
-  std::vector<float> outHostData = {0, 100, 0 ,0};
+  int64_t queryShapeSize = GetShapeSize(queryShape);
+  int64_t keyShapeSize = GetShapeSize(keyShape);
+  int64_t valueShapeSize = GetShapeSize(valueShape);
+  int64_t attenyShapeSize = GetShapeSize(attenShape);
+  int64_t outShapeSize = GetShapeSize(outShape);
+  std::vector<float> queryHostData(queryShapeSize, 1);
+  std::vector<float> keyHostData(keyShapeSize, 1);
+  std::vector<float> valueHostData(valueShapeSize, 1);
+  std::vector<int8_t> attenHostData(attenyShapeSize, 1);
+  std::vector<float> outHostData(outShapeSize, 1);
  
   // 创建query aclTensor
   ret = CreateAclTensor(queryHostData, queryShape, &queryDeviceAddr, aclDataType::ACL_FLOAT16, &queryTensor);
@@ -138,7 +144,7 @@ int main() {
   double scaleValue= 1 / sqrt(2); // 1/sqrt(d)
   string sLayerOut = "BNSD";
   char layerOut[sLayerOut.length()];
-  strcpy(layerOut, sLayerOut.c_str());
+  strcpy_s(layerOut, strlen(sLayerOut.c_str()) +1, sLayerOut.c_str());
   // 3. 调用CANN算子库API
   uint64_t workspaceSize = 0;
   aclOpExecutor* executor;

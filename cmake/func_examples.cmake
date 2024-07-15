@@ -29,6 +29,7 @@ function(add_execute_example)
             PRIVATE
                 $<BUILD_INTERFACE:intf_pub>
                 ${OPAPI_SHARED_REL_PATH}
+                c_sec
                 -lascendcl
                 -lnnopbase
     )
