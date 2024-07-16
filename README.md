@@ -29,6 +29,9 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   ├── transformer                                # 大模型算子
   |       ├── flash_attention_score                  # 训练FA算子示例代码
   |       ├── flash_attention_score_grad             # 训练FAG算子示例代码
+  |       ├── incre_flash_attention                  # 推理IFA算子示例代码
+  |       ├── prompt_flash_attention                 # 推理PFA算子示例代码
+  |       ├── fused_infer_attention_score            # 推理FIA算子示例代码
   |
   ├── src                                            # 所有算子的源代码
   |   ├── transformer                                # 大模型算子
@@ -36,8 +39,17 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── flash_attention_score*.*           # FA算子kernel源文件
   |   |   ├── flash_attention_score_grad             # 训练FAG算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── flash_attention_score_grad*.*      # FAG算子kernel源文件
+  |   |   ├── incre_flash_attention                  # 推理IFA算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── incre_flash_attention*.*           # IFA算子kernel源文件
+  |   |   ├── prompt_flash_attention                 # 推理PFA算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── prompt_flash_attention*.*          # PFA算子Kernel源文件
+  |   |   ├── fused_infer_attention_score            # 推理FIA算子源代码
   |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
-  |   |       ├── flash_attention_score_grad*.*      # FAG算子kernel源文件
+  |   |       ├── fused_infer_attention_score*.*     # FIA算子Kernel源文件
   |   |
   |   ├── utils                                      # 所有算子用到的公共接口
   |       ├── inc                                    # 公共头文件
@@ -63,7 +75,11 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | PromptFlashAttention       | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | [PromptFlashAttention](./docs/PromptFlashAttention.md)       |
 | PromptFlashAttentionV2     | 相较于PromptFlashAttention增强全量化功能                     | [PromptFlashAttentionV2](./docs/PromptFlashAttentionV2.md)   |
 | PromptFlashAttentionV3     | 相较于PromptFlashAttentionV2新增innerPrecise增加精度模式     | [PromptFlashAttentionV3](./docs/PromptFlashAttentionV3.md)   |
-| FusedInferAttentionScore   | 融合PromptFlashAttention，IncreFusedFlashAttention的功能     | [FusedInferAttentionScore](./docs/FusedInferAttentionScore.md) |
+| IncreFlashAttention        | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | [IncreFlashAttention](./docs/IncreFlashAttention.md)         |
+| IncreFlashAttentionV2      | 在IncreFlashAttention基础上新增量化特性                      | [IncreFlashAttentionV2](./docs/IncreFlashAttentionV2.md)     |
+| IncreFlashAttentionV3      | 在IncreFlashAttentionV2基础上新增page attention和kv cache反量化特性 | [IncreFlashAttentionV3](./docs/IncreFlashAttentionV3.md)     |
+| IncreFlashAttentionV4      | 在IncreFlashAttentionV3基础上新增kv左Padding特性             | [IncreFlashAttentionV4](./docs/IncreFlashAttentionV4.md)     |
+| FusedInferAttentionScore   | 融合PromptFlashAttention，IncreFusedFlashAttention的功能     | [FusedInferAttentionScores](./docs/FusedInferAttentionScore.md) |
 | FusedInferAttentionScoreV2 | 相较于FusedInferAttentionScore实现kv伪量化参数分离           | [FusedInferAttentionScoreV2](./docs/FusedInferAttentionScoreV2.md) |
 
 
@@ -256,7 +272,7 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
 
 ### 融合算子设计介绍
 
-详情请参见[FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)。
+详情请参见[FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)，[IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)，[PFA算子设计介绍](./docs/common/PromptFlashAttention算子设计介绍.md)。
 
 ## 贡献指南
 
