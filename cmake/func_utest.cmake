@@ -273,7 +273,7 @@ function(OpsTest_AddOpTilingShared)
     target_sources(${_Target}
             PRIVATE
                 ${_OpsTestUt_OpTilingSources}
-                ${OPS_ADV_DIR}/tests/ut/ops_test/stubs/tiling/tiling_templates_registry.cpp
+                ${OPS_ADV_DIR}/tests/ut/ops_test/framework/stubs/tiling/tiling_templates_registry.cpp
     )
     target_include_directories(${_Target}
             PRIVATE
@@ -744,7 +744,7 @@ function(OpsTest_AddLaunch)
     if (_OpsTestUt_UTestCaseLibraries)
         set(_UTest_Main ${UTest_NamePrefix}_Main_Normal)
         add_executable(${_UTest_Main})
-        target_sources(${_UTest_Main} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
+        target_sources(${_UTest_Main} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/framework/main.cpp)
         target_compile_options(${_UTest_Main} PRIVATE -fPIC)
         target_link_libraries(${_UTest_Main}
                 PRIVATE
@@ -791,7 +791,7 @@ function(OpsTest_AddLaunch)
     if (_OpsTestUt_UTestAclnnCaseLibraries AND _ACLNN_UTEST_SUPPORTED)
         set(_UTest_Main_Aclnn ${UTest_NamePrefix}_Main_Aclnn)
         add_executable(${_UTest_Main_Aclnn})
-        target_sources(${_UTest_Main_Aclnn} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/main_aclnn.cpp)
+        target_sources(${_UTest_Main_Aclnn} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/framework/main_aclnn.cpp)
         target_compile_options(${_UTest_Main_Aclnn} PRIVATE -fPIC)
         target_link_libraries(${_UTest_Main_Aclnn}
                 PRIVATE

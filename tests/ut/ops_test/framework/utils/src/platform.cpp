@@ -13,9 +13,9 @@
  * \brief 提供平台相关接口的打桩及辅助功能.
  */
 
+#include "tests/utils/platform.h"
 #include <dlfcn.h>
 #include <map>
-#include "tests/utils/platform.h"
 #include "tests/utils/log.h"
 
 namespace {

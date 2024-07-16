@@ -57,6 +57,7 @@ src:
               - tests/ut/ops_test/src/transformer/ffn
             options:
               - ffn
+
     incre_flash_attention:
       module: True
       src:
@@ -68,7 +69,7 @@ src:
               - tests/ut/ops_test/src/transformer/incre_flash_attention
             options:
               - incre_flash_attention
-    
+
     prompt_flash_attention:
       module: True
       src:
@@ -80,6 +81,7 @@ src:
               - tests/ut/ops_test/src/transformer/prompt_flash_attention
             options:
               - prompt_flash_attention
+
     fused_infer_attention_score:
       module: True
       src:
@@ -91,6 +93,7 @@ src:
               - tests/ut/ops_test/src/transformer/fused_infer_attention_score
             options:
               - fused_infer_attention_score
+
   utils:
     module: True
     src:
@@ -109,10 +112,7 @@ tests:
         ut:
           ops_test:
             src:
-              - tests/ut/ops_test/stubs
-              - tests/ut/ops_test/utest
-              - tests/ut/ops_test/utils
+              - tests/ut/ops_test/framework
               - tests/ut/ops_test/CMakeLists.txt
-              - tests/ut/ops_test/main.cpp
             options:
               - all
