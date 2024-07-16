@@ -331,13 +331,13 @@ protected:
     bool AnalyzeOptionalInput();
     bool MatchTemplate();
     virtual void CalcS1S2BasicBlock(const BufferNum &bufferNum);
-    virtual void CalcDBasicBlock(const BufferNum &bufferNum);
+    virtual void CalcDBasicBlock();
     int64_t CalcMaxS1BasicBlockSize(int64_t actualD, const BufferNum &bufferNum) const;
     int64_t CalcMaxS2BasicBlockSize(const BufferNum &bufferNum, int64_t tmpS1BasicBlock) const;
-    virtual bool CalcUBSize(const BufferNum &bufferNum, int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
+    virtual bool CalcUBSize(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
                             int64_t tmpDBasicBlock, int64_t batch = 1) = 0;
     bool IsBasicBlockInSoftMax(const ge::Shape &shape) const;
-    virtual bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock,
+    virtual bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
                                     int64_t batch, matmul_tiling::MatmulApiTiling &bmm1);
     virtual bool SetBmm2TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock,
                                     int64_t batch, matmul_tiling::MatmulApiTiling &bmm2) = 0;
@@ -1487,13 +1487,13 @@ bool FlashAttentionScoreTilingBase::MatchTemplate()
         return false;
     }
 
-    CalcDBasicBlock(bufferNum);
+    CalcDBasicBlock();
     actualTemplate.splitS1 = s1BasicBlock < alignedS1 ? 1 : 0;
     actualTemplate.splitS2 = s2BasicBlock < alignedS2 ? 1 : 0;
     actualTemplate.splitD = dBasicBlock < alignedD ? 1 : 0;
 
     if (IsTemplateMatched()) {
-        (void)CalcUBSize(bufferNum, s1BasicBlock, s2BasicBlock, dBasicBlock);
+        (void)CalcUBSize(s1BasicBlock, s2BasicBlock, dBasicBlock);
         OPS_LOG_D(context_, "[%s]final basic block: [%ld, %ld, %ld], match template[%s].", templateName, s1BasicBlock,
                   s2BasicBlock, dBasicBlock, actualTemplate.ToString().c_str());
         return true;
@@ -1525,7 +1525,7 @@ void FlashAttentionScoreTilingBase::CalcS1S2BasicBlock(const BufferNum &bufferNu
 
             int64_t tmpDBasicBlock = expectTemplate.splitD == 1 ? std::min(tmpS2BasicBlock, alignedD) : alignedD;
             OPS_LOG_D(context_, "[%s]try basic block: [%ld, %ld]", templateName, tmpS1BasicBlock, tmpS2BasicBlock);
-            if (CalcUBSize(bufferNum, tmpS1BasicBlock, tmpS2BasicBlock, tmpDBasicBlock, 1) &&
+            if (CalcUBSize(tmpS1BasicBlock, tmpS2BasicBlock, tmpDBasicBlock, 1) &&
                 SetMatMulTiling(tmpS1BasicBlock, tmpS2BasicBlock, tmpDBasicBlock)) {
                 break;
             }
@@ -1549,7 +1549,7 @@ void FlashAttentionScoreTilingBase::CalcS1S2BasicBlock(const BufferNum &bufferNu
     }
 }
 
-void FlashAttentionScoreTilingBase::CalcDBasicBlock(const BufferNum &bufferNum)
+void FlashAttentionScoreTilingBase::CalcDBasicBlock()
 {
     return;
 }
@@ -1720,8 +1720,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::PostTiling()
     return ge::GRAPH_SUCCESS;
 }
 
-bool FlashAttentionScoreTilingBase::SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
-                                                       int64_t tmpDBasicBlock, int64_t batch,
+bool FlashAttentionScoreTilingBase::SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t batch,
                                                        matmul_tiling::MatmulApiTiling &bmm1)
 {
     bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
@@ -1745,7 +1744,7 @@ bool FlashAttentionScoreTilingBase::SetMatMulTiling(int64_t tmpS1BasicBlock, int
                                                     matmul_tiling::MatmulApiTiling &bmm1,
                                                     matmul_tiling::MatmulApiTiling &bmm2)
 {
-    if (!SetBmm1TilingInput(tmpS1BasicBlock, tmpS2BasicBlock, tmpDBasicBlock, batch, bmm1) ||
+    if (!SetBmm1TilingInput(tmpS1BasicBlock, tmpS2BasicBlock, batch, bmm1) ||
         !SetBmm2TilingInput(tmpS1BasicBlock, tmpS2BasicBlock, tmpDBasicBlock, batch, bmm2)) {
         return false;
     }
@@ -2306,7 +2305,7 @@ protected:
         return s1Ratio;
     }
 
-    bool CalcUBSize(const BufferNum &bufferNum, int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
+    bool CalcUBSize(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
                     int64_t tmpDBasicBlock, int64_t batch) override
     {
         apiMaxUBSize = tmpS1BasicBlock * tmpS2BasicBlock * sizeof(float) + softmaxExtraSize;
@@ -2324,12 +2323,12 @@ protected:
         s2BasicBlock = std::min(128L, alignedS2);
     }
 
-    void CalcDBasicBlock(const BufferNum &bufferNum) override
+    void CalcDBasicBlock() override
     {
         dBasicBlock = std::min(128L, alignedD);
     }
 
-    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock, int64_t batch,
+    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t batch,
                             matmul_tiling::MatmulApiTiling &bmm1) override
     {
         bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
@@ -2578,12 +2577,12 @@ protected:
         tensorSizeParams.set_bmm2ResUbSize(coreParams.get_s1Vec2BaseSize() * dBasicBlock);
     }
 
-    void CalcDBasicBlock(const BufferNum &bufferNum) override
+    void CalcDBasicBlock() override
     {
         dBasicBlock = alignedD;
     }
 
-    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock, int64_t batch,
+    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t batch,
                             matmul_tiling::MatmulApiTiling &bmm1) override
     {
         bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
@@ -2664,7 +2663,7 @@ protected:
         return true;
     }
 
-    bool CalcUBSize(const BufferNum &bufferNum, int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
+    bool CalcUBSize(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
                     int64_t tmpDBasicBlock, int64_t batch) override
     {
         apiMaxUBSize = HIGH_PERF_API_BUFFER_MULTIPLE * tmpS1BasicBlock * tmpS2BasicBlock * sizeof(float);
@@ -2741,7 +2740,7 @@ protected:
         }
     }
 
-    void CalcDBasicBlock(const BufferNum &bufferNum) override
+    void CalcDBasicBlock() override
     {
         dBasicBlock = std::min(128L, alignedD);
     }
@@ -2806,7 +2805,7 @@ protected:
         }
     }
 
-    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock, int64_t batch,
+    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t batch,
                             matmul_tiling::MatmulApiTiling &bmm1) override
     {
         bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
@@ -2872,7 +2871,7 @@ protected:
         return true;
     }
 
-    bool CalcUBSize(const BufferNum &bufferNum, int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
+    bool CalcUBSize(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
                     int64_t tmpDBasicBlock, int64_t batch) override
     {
         apiMaxUBSize = HIGH_PERF_API_BUFFER_MULTIPLE * tmpS1BasicBlock * tmpS2BasicBlock * sizeof(float);
@@ -3025,12 +3024,12 @@ protected:
         s2BasicBlock = std::min(128L, alignedS2);
     }
 
-    void CalcDBasicBlock(const BufferNum &bufferNum) override
+    void CalcDBasicBlock() override
     {
         dBasicBlock = std::min(128L, alignedD);
     }
 
-    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock, int64_t batch,
+    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t batch,
                             matmul_tiling::MatmulApiTiling &bmm1) override
     {
         bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
@@ -3143,7 +3142,7 @@ protected:
         return true;
     }
 
-    bool CalcUBSize(const BufferNum &bufferNum, int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
+    bool CalcUBSize(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
                     int64_t tmpDBasicBlock, int64_t batch) override
     {
         apiMaxUBSize = HIGH_PERF_API_BUFFER_MULTIPLE * tmpS1BasicBlock * tmpS2BasicBlock * sizeof(float);
@@ -3290,7 +3289,7 @@ protected:
         return true;
     }
 
-    bool SparseNoMaskModeCheck(int64_t maxS1Val, int64_t minS1Val, int64_t maxS2Val, int64_t minS2Val,
+    bool SparseNoMaskModeCheck(int64_t maxS1Val, int64_t maxS2Val, int64_t minS2Val,
                                SparseEnum &sparseType)
     {
         if (nextTokens < 0) {
@@ -3430,9 +3429,8 @@ protected:
                 if (preTokens >= s1Size && nextTokens >= s2Size) {
                     return true;
                 }
-                int64_t minS1Val = *std::min_element(actualSeqLenData.begin(), actualSeqLenData.begin() + bSize);
                 int64_t minS2Val = *std::min_element(actualSeqLenKvData.begin(), actualSeqLenKvData.begin() + bSize);
-                if (!SparseNoMaskModeCheck(s1Size, minS1Val, s2Size, minS2Val, sparseType)) {
+                if (!SparseNoMaskModeCheck(s1Size, s2Size, minS2Val, sparseType)) {
                     return false;
                 }
             }
@@ -3691,7 +3689,7 @@ protected:
         return ge::GRAPH_PARAM_INVALID;
     }
 
-    bool CalcUBSize(const BufferNum &bufferNum, int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
+    bool CalcUBSize(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock,
                     int64_t tmpDBasicBlock, int64_t batch) override
     {
         return true;
