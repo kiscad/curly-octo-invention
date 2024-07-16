@@ -506,3 +506,629 @@ TEST_F(Ts_Ifa_Ascend310P3, case_attenmask_fp16) {
   ASSERT_TRUE(cs.Init());
   ASSERT_TRUE(cs.Run());
 }
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtype_float) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtype_bf16) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_BF16, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_BF16, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtype_bool) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_BOOL, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_BOOL, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtype_default) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_INT16, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_INT16, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_invalid_layout) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtensor_1) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 20, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtensor_2) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 20, 10, 11}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtensor_bsh) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {3, 1, 10}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtensor_bsnd) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSND";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {3, 1, 10, 11}, "BSND", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10, 11}, "BSND", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10, 11}, "BSND", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10,11}, "BSND", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_kvtensor_list) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSND";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {3, 1, 10, 11}, "BSND", cs.param.qDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {1, 2048, 10, 11}, "BSND", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {1, 2048, 10, 11}, "BSND", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {3, 1, 10,11}, "BSH", cs.param.outDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_keyshape_size) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 0}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 0}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_input_ouput_all_int8) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_input_ouput_int8_float16) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_input_ouput_all_float) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_input_ouput_int16_float) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", ge::DT_INT16, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend310P3, case_input_ouput_int8_float16) {
+IfaCase cs;
+cs.param.b = 1;
+cs.param.n = 20;
+cs.param.s = 4096;
+cs.param.d = 16;
+cs.param.layout = "BSND";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10, 16}, "BSND", ge::DT_INT8, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10, 16}, "BSND", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10, 16}, "BSND", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10, 16}, "BSND", ge::DT_FLOAT16, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_maskshape_size) {
+IfaCase cs;
+cs.param.b = 1;
+cs.param.n = 40;
+cs.param.s = 1000;
+cs.param.d = 128;
+cs.param.layout = "BNSD";
+cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+cs.param.actualSeqLength = {1};
+cs.param.numHeads = 40;
+cs.incre.exp.success = true;
+ASSERT_TRUE(cs.Init());
+cs.attenMask= Tensor("attenMask", {2,40,0,1000}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_masksize_batchsize) {
+IfaCase cs;
+cs.param.b = 1;
+cs.param.n = 40;
+cs.param.s = 1000;
+cs.param.d = 128;
+cs.param.layout = "BNSD";
+cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+cs.param.actualSeqLength = {1};
+cs.param.numHeads = 40;
+cs.incre.exp.success = false;
+ASSERT_TRUE(cs.Init());
+cs.attenMask= Tensor("attenMask", {2,40,1,1000}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_masksize_maxcctualseq) {
+IfaCase cs;
+cs.param.b = 1;
+cs.param.n = 40;
+cs.param.s = 1000;
+cs.param.d = 128;
+cs.param.layout = "BNSD";
+cs.param.attenMaskType = AttenMaskShapeType::B_N_1_S;
+cs.param.actualSeqLength = {1};
+cs.param.numHeads = 40;
+cs.incre.exp.success = false;
+ASSERT_TRUE(cs.Init());
+cs.attenMask= Tensor("attenMask", {1,40,1,100}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_quantscale2_bsh) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {4, 1, 10}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_quantscale2_bnsd) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BNSD";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 1, 10}, "BNSD", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 1, 10}, "BNSD", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 1, 10}, "BNSD", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 1, 10}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {4, 1, 1, 10}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_quantscale2_bh) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {4, 1}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_quantscale2_b1) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_quantscale2_b5) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =true;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_pa_bsh) {
+IfaCase cs;
+cs.param.b = 3;
+cs.param.n = 48;
+cs.param.s = 10;
+cs.param.d = 16;
+cs.param.layout = "BSH";
+cs.param.numHeads = 48;
+cs.param.scaleValue = 1.0f;
+cs.param.blockSize = 16;
+cs.param.actualSeqLength = {1,1,1};
+cs.param.blocktable = {5, 5};
+ASSERT_TRUE(cs.Init());
+cs.key = Tensor("key", {9, 4, 768}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {9, 4, 768}, "BSH", cs.param.qDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_pa_bnsd) {
+IfaCase cs;
+cs.param.b = 3;
+cs.param.n = 48;
+cs.param.s = 10;
+cs.param.d = 16;
+cs.param.layout = "BNSD";
+cs.param.numHeads = 48;
+cs.param.scaleValue = 1.0f;
+cs.param.blockSize = 16;
+cs.param.actualSeqLength = {1,1,1};
+cs.param.blocktable = {5, 5};
+ASSERT_TRUE(cs.Init());
+cs.key = Tensor("key", {4, 1, 1, 10}, "BNSD", cs.param.qDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 1, 1, 10}, "BNSD", cs.param.qDataType, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_quant_offset2_scale2) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.quantOffset2 = Tensor("quantOffset2", {2,2,2,2,2}, "2", ge::DT_FLOAT16, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_quant_offset2) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.quantOffset2 = Tensor("quantOffset2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =true;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_antiquantscale_exist) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantOffset = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_antiquantscale_nullptr) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantOffset = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_antiquantscale_inputqtype) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantScale = Tensor("antiquantScale", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantOffset = Tensor("antiquantOffset", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_antiquantscale_dim) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantScale = Tensor("antiquantScale", {2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantOffset = Tensor("antiquantOffset", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_antiquantScale_dim_bnsd) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantScale = Tensor("antiquantScale", {2,2,2,2}, "4", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantOffset = Tensor("quantScale2", {2,2,2,2}, "4", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_antiquantscale_dim_bh) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantScale = Tensor("antiquantScale", {2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantOffset = Tensor("quantScale2", {2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
+
+TEST_F(Ts_Ifa_Ascend910B2, case_antiquantscale_antiquantoffset) {
+IfaCase cs;
+cs.param.b = 4;
+cs.param.s = 2048;
+cs.param.layout = "BSH";
+cs.param.numHeads = 10;
+cs.param.scaleValue = 1.0f;
+cs.param.attenMaskType= AttenMaskShapeType::B_1_S;
+ASSERT_TRUE(cs.Init());
+cs.query=Tensor("query", {4, 1, 10}, "BSH", cs.param.kvDataType, ge::FORMAT_ND);
+cs.key = Tensor("key", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.value = Tensor("value", {4, 2048, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+cs.quantScale2 = Tensor("quantScale2", {2,2,2,2,2}, "2", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.antiquantScale = Tensor("antiquantScale", {2}, "1", cs.param.kvDataType, ge::FORMAT_ND);
+cs.antiquantOffset = Tensor("antiquantOffset", {2}, "1", ge::DT_FLOAT, ge::FORMAT_ND);
+cs.incre.exp.success =false;
+ASSERT_EQ(cs.Run(), cs.incre.exp.success);
+}
