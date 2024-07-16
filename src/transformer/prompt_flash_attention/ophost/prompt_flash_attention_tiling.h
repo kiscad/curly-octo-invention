@@ -332,11 +332,6 @@ protected:
     ge::graphStatus AdjustCVTiling(uint32_t hDivN, uint32_t n, int64_t middle_actualSeqLengths,
         int64_t ubSize, int64_t l1Size, int64_t l0CSize, uint32_t maskElemSize,
         uint32_t& sOuterFactor, uint32_t& sInnerFactor, PromptFlashAttentionTilingData& tilingData);
-    ge::graphStatus AdjustCVTilingSplitDS2(uint32_t hDivN, int64_t ubSize, int64_t l1Size, int64_t l0CSize,
-        uint32_t maskElemSize, uint32_t& sOuterFactor, uint32_t& sInnerFactor,PromptFlashAttentionTilingData& tilingData);
-    ge::graphStatus AdjustCVTilingSplitDNotSplitS2(uint32_t hDivN, uint32_t n, int64_t middle_actualSeqLengths,
-        uint32_t seqInnerSize, int64_t ubSize, int64_t l1Size, int64_t l0CSize, uint32_t maskElemSize,
-        uint32_t& sOuterFactor, uint32_t& sInnerFactor, PromptFlashAttentionTilingData& tilingData);
     ge::graphStatus AdjustCVTilingCVDiff(int64_t ubSize, int64_t l1Size, int64_t l0CSize,
         uint32_t maskElemSize, uint32_t& sOuterFactor, uint32_t& sInnerFactor, uint32_t& softmaxSOuterFactor,
         PromptFlashAttentionTilingData& tilingData);

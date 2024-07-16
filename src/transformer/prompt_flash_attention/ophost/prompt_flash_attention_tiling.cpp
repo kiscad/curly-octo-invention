@@ -2489,43 +2489,26 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     uint32_t softmaxSInnerFactor;
     uint32_t softmaxSOuterFactor;
 
-    if (splitD == 1) {
-        if (splitS2 == 1) {
-            auto ret = AdjustCVTilingSplitDS2(hDivN, ubSize, l1Size, l0CSize,
-                                              maskElemSize, sOuterFactor, sInnerFactor, tilingData);
-            OPS_ERR_IF(ret != ge::GRAPH_SUCCESS,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "adjust split d s2 tiling fail"),
-                            return ret);
-        } else {
-            auto ret = AdjustCVTilingSplitDNotSplitS2(hDivN, *n, middleActualSeqLengths, seqInnerSize, ubSize, l1Size,
-                                                      l0CSize, maskElemSize, sOuterFactor, sInnerFactor, tilingData);
-            OPS_ERR_IF(ret != ge::GRAPH_SUCCESS,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "adjust split d tiling fail"),
-                            return ret);
-        }
+    // 当前不会出现D拆分场景, 分块时默认splitD=0
+    if (tilingMod == TilingMod::CVSAME) {
+        OPS_ERR_IF(lenDims > 128,
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "when D axis size(%u) is unaligend with 32 bytes, batch size(%zu) can not larger then 128.", hDivN, lenDims),
+                        return ge::GRAPH_FAILED);
+        auto ret = AdjustCVTiling(hDivN, *n, middleActualSeqLengths, ubSize, l1Size, l0CSize, maskElemSize,
+                                    sOuterFactor, sInnerFactor, tilingData);
+        OPS_ERR_IF(ret != ge::GRAPH_SUCCESS,
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "adjust tiling fail"),
+                        return ret);
         softmaxSOuterFactor = sOuterFactor;
         softmaxSInnerFactor = sInnerFactor;
     } else {
-        if (tilingMod == TilingMod::CVSAME) {
-            OPS_ERR_IF(lenDims > 128,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                            "when D axis size(%u) is unaligend with 32 bytes, batch size(%zu) can not larger then 128.", hDivN, lenDims),
-                            return ge::GRAPH_FAILED);
-            auto ret = AdjustCVTiling(hDivN, *n, middleActualSeqLengths, ubSize, l1Size, l0CSize, maskElemSize,
-                                      sOuterFactor, sInnerFactor, tilingData);
-            OPS_ERR_IF(ret != ge::GRAPH_SUCCESS,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "adjust tiling fail"),
-                            return ret);
-            softmaxSOuterFactor = sOuterFactor;
-            softmaxSInnerFactor = sInnerFactor;
-        } else {
-            auto ret = AdjustCVTilingCVDiff(ubSize, l1Size, l0CSize, maskElemSize, sOuterFactor,
-                                            sInnerFactor, softmaxSOuterFactor, tilingData);
-            OPS_ERR_IF(ret != ge::GRAPH_SUCCESS,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "adjust tiling cv diff fail"),
-                            return ret);
-            softmaxSInnerFactor = sInnerFactor;
-        }
+        auto ret = AdjustCVTilingCVDiff(ubSize, l1Size, l0CSize, maskElemSize, sOuterFactor,
+                                        sInnerFactor, softmaxSOuterFactor, tilingData);
+        OPS_ERR_IF(ret != ge::GRAPH_SUCCESS,
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "adjust tiling cv diff fail"),
+                        return ret);
+        softmaxSInnerFactor = sInnerFactor;
     }
 
     uint32_t isKvContinuous = contextKeyParams.isKvContinuous;
@@ -2682,94 +2665,6 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTiling(uint32_t hDivN, uint3
                 return ge::GRAPH_FAILED;
             }
             minFactor = (rectangleQueue.front());
-        }
-    }
-    sOuterFactor = minFactor;
-    sInnerFactor = rectangleFactor;
-    return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingSplitDS2(uint32_t hDivN, int64_t ubSize, int64_t l1Size,
-                                                                   int64_t l0CSize, uint32_t maskElemSize,
-                                                                   uint32_t& sOuterFactor, uint32_t& sInnerFactor,
-                                                                   PromptFlashAttentionTilingData& tilingData)
-{
-    // S1固定切成64，S2固定切成128，D调整大小做切分
-    uint32_t minFactor = DSPLIT_MINFACTOR;
-    uint32_t rectangleFactor = DSPLIT_THRESHOLDS_128; // Sinner
-    uint32_t dFacorThreshold = std::min(DSPLIT_THRESHOLDS_FACTOR, static_cast<uint32_t>(hDivN) / DSPLIT_MINFACTOR * DSPLIT_MINFACTOR);
-    uint32_t dSplitFactor = hDivN; // D切分值
-    std::queue<uint32_t> dSplitQueue;
-
-    GetRectangleFactor(dFacorThreshold, dSplitQueue, DSPLIT_MINFACTOR);
-    dSplitFactor = dSplitQueue.front();
-
-    while (true) {
-        bool updateDivRect = false;
-        if (PromptFlashAttentionCheckArgsLegal(tilingData, ubSize, l1Size, l0CSize,
-            softmaxDataTypeSize, minFactor, rectangleFactor, updateDivRect, maskElemSize, dSplitFactor)) {
-            break;
-        }
-        if (updateDivRect) {
-            dSplitQueue.pop();
-            if (dSplitQueue.size() == 0) {
-                return ge::GRAPH_FAILED;
-            }
-            dSplitFactor = dSplitQueue.front();
-        }
-    }
-    sOuterFactor = minFactor;
-    sInnerFactor = rectangleFactor;
-    return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingSplitDNotSplitS2(uint32_t hDivN, uint32_t n,
-    int64_t middleActualSeqLengths, uint32_t seqInnerSize, int64_t ubSize, int64_t l1Size, int64_t l0CSize,
-    uint32_t maskElemSize, uint32_t& sOuterFactor, uint32_t& sInnerFactor,
-    PromptFlashAttentionTilingData& tilingData)
-{
-    // S2不切分，D调整大小做切分 S1调整大小做切分
-    uint32_t minFactor = 128; // Souter
-    uint32_t seqFactorThreshold = 128; // Souter
-    uint32_t rectangleFactor = (seqInnerSize + 16 - 1) / 16 * 16;
-    uint32_t dFacorThreshold = std::min(DSPLIT_THRESHOLDS_FACTOR, (int)hDivN / DSPLIT_MINFACTOR * DSPLIT_MINFACTOR);
-    uint32_t dSplitFactor = hDivN; // D切分值
-
-    // 策略 当分核心不够时 对 souter 初始值减半，最低到32
-    while (n * middleActualSeqLengths / seqFactorThreshold <= coreNum) {
-        seqFactorThreshold = seqFactorThreshold / NUM_2; // div 2
-        if (seqFactorThreshold <= 32) { // 最低到32
-            break;
-        }
-    }
-
-    std::queue<uint32_t> rectangleQueue;
-    GetRectangleFactor(seqFactorThreshold, rectangleQueue, DSPLIT_THRESHOLDS_RECTANGLE);
-    minFactor = rectangleQueue.front();
-
-    std::queue<uint32_t> dSplitQueue;
-    while (true) {
-        bool updateDivRect = false;
-        GetRectangleFactor(dFacorThreshold, dSplitQueue, DSPLIT_MINFACTOR);
-        while (true) { // 先调整D轴长度
-            if (dSplitQueue.size() == 0) {
-                break;
-            }
-            dSplitFactor = dSplitQueue.front();
-            if (PromptFlashAttentionCheckArgsLegal(tilingData, ubSize, l1Size, l0CSize, softmaxDataTypeSize,
-                minFactor, rectangleFactor, updateDivRect, maskElemSize, dSplitFactor)) {
-                break;
-            }
-            dSplitQueue.pop();
-        }
-        if (updateDivRect) {
-            rectangleQueue.pop();
-            if (rectangleQueue.size() == 0) {
-                return ge::GRAPH_FAILED;
-            }
-            minFactor = rectangleQueue.front();  // 后调整sOuter轴长度
-        } else {
-            break;
         }
     }
     sOuterFactor = minFactor;
