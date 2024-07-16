@@ -78,7 +78,7 @@ bool PfaCase::InitParam() {
   }else if(param.attenMaskType == AttenMaskShapeType::B_1_S){
     attenMask = Tensor("attenMask", {param.b,  1, param.s}, "B_1_S", ge::DataType::DT_BOOL, ge::FORMAT_ND);
   }
-  
+
   if (param.actualSeqLength.size() != 0) {
     actualSeqLengths = Tensor("actualSeqLengths", {param.b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
   }
@@ -157,6 +157,6 @@ PfaCase::Param::Param(int64_t b, int64_t n, int64_t s, int64_t d, std::string la
                       int64_t kvNumHeads, float scaleValue, int64_t blockSize, int64_t innerPrecise,
                       int64_t sparseMode, int64_t preTokens, int64_t nextTokens):
                        b(b), n(n), s(s), d(d), layout(layout), numHeads(numHeads), kvNumHeads(kvNumHeads),
-                       scaleValue(scaleValue), blockSize(blockSize), innerPrecise(innerPrecise), 
+                       scaleValue(scaleValue), blockSize(blockSize), innerPrecise(innerPrecise),
                        sparseMode(sparseMode), preTokens(preTokens), nextTokens(nextTokens) {
 }

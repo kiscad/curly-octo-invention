@@ -94,7 +94,7 @@ bool FiaCase::InitOpInfo() {
   rst = rst && fiaCtx.SetDeterministic(false);
   rst = rst && fiaCtx.SetInputs({&query, &key, &value, &pseShift, &attenMask, &actualSeqLengths, &actualSeqLengthsKV,
                                  &deqScale1, &quantScale1, &deqScale2, &quantScale2, &quantOffset2, &antiquantScale,
-                                 &antiquantOffset, &blocktable, &queryPaddinSize, &kvPaddingSize, &keyAntiquantScale, 
+                                 &antiquantOffset, &blocktable, &queryPaddinSize, &kvPaddingSize, &keyAntiquantScale,
                                  &keyAntiquantOffset, &valueAntiquantScale, &valueAntiquantOffset, &keySharedPrefix,
                                  &valueSharedPrefix, &actualSharedPrefixLen});
 

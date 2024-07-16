@@ -95,7 +95,7 @@ bool IfaCase::InitParam() {
   } else if (param.actualSeqLength.size() != 0) {
     actualSeqLengths = Tensor("actualSeqLengths", {param.b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
   }
-  
+
   if (param.quantType == QuantShapeType::ALL_1) {
     deqScale1 = Tensor("deqScale1", {1}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND);
     quantScale1 = Tensor("quantScale1", {1}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND);
@@ -123,7 +123,7 @@ bool IfaCase::InitParam() {
     antiquantOffset =
         Tensor("antiquantOffset", {2, kvNum, 1, param.d}, "2_N_1_D",param.qDataType, ge::FORMAT_ND);
   }
-  
+
   if (param.blocktable.size() == 2) {
     blocktable =
         Tensor("blocktable", {param.blocktable[0], param.blocktable[1]}, "A_B", ge::DataType::DT_INT32, ge::FORMAT_ND);
@@ -185,5 +185,5 @@ IfaCase::Param::Param(int64_t b, int64_t n, int64_t s, int64_t d, std::string la
                       int64_t kvNumHeads, float scaleValue, int64_t blockSize, int64_t innerPrecise,
                       std::vector<int64_t> actualSeqLength):
                        b(b), n(n), s(s), d(d), layout(layout), numHeads(numHeads), kvNumHeads(kvNumHeads),
-                       scaleValue(scaleValue), blockSize(blockSize), innerPrecise(innerPrecise), 
+                       scaleValue(scaleValue), blockSize(blockSize), innerPrecise(innerPrecise),
                        actualSeqLength(actualSeqLength){}
