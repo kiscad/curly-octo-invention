@@ -2,7 +2,7 @@
 
 # IncreFlashAttention
 
-## 支持的芯片型号
+## 支持的产品型号
 
 - Atlas A2 训练系列产品
 - Atlas 推理系列产品（Ascend 310P处理器）中的加速卡
