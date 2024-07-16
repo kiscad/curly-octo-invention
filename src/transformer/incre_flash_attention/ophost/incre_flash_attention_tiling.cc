@@ -530,6 +530,10 @@ ge::graphStatus IFATiling::KvShapePostProcess() {
     } else {  // BNSD
       pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BNSD;
     }
+    const std::string inputLayoutStr = context_->layOut;
+    OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayoutStr != "BNSD"),
+            OPS_LOG_E(context_->opName, "when Page Attention scene, kvcache is BNBD, query layout must be BNSD"),
+            return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
   }
 
