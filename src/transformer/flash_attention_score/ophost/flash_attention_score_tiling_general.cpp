@@ -64,10 +64,8 @@ const int64_t S2_REUSE_SIZE_1024 = 1024L;
 const int64_t S1_REUSE_SIZE_3840 = 3840L;
 const int64_t S1_REUSE_SIZE_2048 = 2048L;
 const int64_t D_SPECIFIC_SIZE = 64L;
-const int64_t B_BALANCE_LOAD_SIZE_128 = 128L;
-const int64_t B_BALANCE_LOAD_SIZE_256 = 256L;
-const int64_t G_BALANCE_LOAD_SPECIFIC_SIZE = 2L;
 const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
+constexpr int64_t cof[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
 const int64_t BMM1_BASICBLOCK_M_128 = 128L;
 const int64_t BMM1_BASICBLOCK_N_256 = 256L;
 const int64_t BMM1_BASICBLOCK_K_64 = 64L;
@@ -3455,38 +3453,24 @@ protected:
 
     bool InitSparseValidArray(std::vector<int64_t> &sparseValidArray, int64_t bIdx) override
     {
-        OPS_ERR_IF(sparseValidArray.size() == 0,
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "Sparse valid array size should be larger than 0."),
-                   return false);
         uint8_t sparseType = tilingData.inputParams.get_sparseType();
-        // 特殊系数, 代表s2Size=[128, 256, 384, 512, 640, 768, 896, 1024] 对应的真实耗时膨胀值
-        // 如 {256, 384, 512, 640, 768, 896, 960, 1024}; {384, 512, 640, 768, 832, 896, 960, 1024};
-        // 和 {256, 256, 512, 512, 768, 768, 1024, 1024};
-        // cof数组可变化，以下为当前选择参数，可优化不对齐场景负载均衡
-        int64_t cof[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
-        if (sparseType == ALL_MASK && (bSize == B_BALANCE_LOAD_SIZE_128 || bSize == B_BALANCE_LOAD_SIZE_256) &&
-            gSize <= G_BALANCE_LOAD_SPECIFIC_SIZE) {
-            int64_t cof_tmp[BALANCE_LOAD_LIST_SIZE] = {128, 256, 384, 512, 640, 768, 896, 1024};
-            std::copy(std::begin(cof_tmp), std::end(cof_tmp), std::begin(cof));
-        }
         auto &coreParams = tilingData.coreParams;
         int64_t localAccumS1BlockNum = 0;
         for (int32_t i = 0; i < bSize; i++) {
             int64_t n2G = coreParams.get_n2OuterSize() * coreParams.get_gOuterSize();
             int64_t s1BlockNum = CeilDivision(actualSeqLenData[i], s1BasicBlock);
-            for (int64_t j = 0; j < s1BlockNum; j++) {
-                // 此处暂时设置为1, 由于实测尾块1和128性能差距不大，理论上应该如下所示
-                // 理论值: s1RealSize为std::min(s1BasicBlock, (actualSeqLenData[i] - s1BasicBlock * j))
-                int64_t s1RealSize = 1;
-                int64_t s2RealSize = GetS2RealSize(sparseType, i, j);
-                // 新增一个系数, 解决理论和实际的差异
-                int64_t s2RemainSize = s2RealSize % s2sizeLimitMax;
-                s2RealSize = (s2RealSize / s2sizeLimitMax) * s2sizeLimitMax;
-                s2RealSize += ((s2RemainSize > 0) ? cof[CeilDivision(s2RemainSize, 128L) - 1] : 0);
-
-                // 每个s1方向上切分块的计算量
-                for (int64_t k = 0; k < n2G; k++) {
-                    sparseValidArray[localAccumS1BlockNum + k * s1BlockNum + j] = s1RealSize * s2RealSize;
+            // 每个s1方向上切分块的计算量
+            for (int64_t k = 0; k < n2G; k++) {
+                for (int64_t j = 0; j < s1BlockNum; j++) {
+                    // 此处暂时设置为1, 由于实测尾块1和128性能差距不大，理论上应该如下所示
+                    // 理论值: s1RealSize为std::min(s1BasicBlock, (actualSeqLenData[i] - s1BasicBlock * j))
+                    int64_t s1RealSize = 1;
+                    int64_t s2RealSize = GetS2RealSize(sparseType, i, j);
+                    // 新增一个系数, 解决理论和实际的差异
+                    int64_t s2RemainSize = s2RealSize % s2sizeLimitMax;
+                    s2RealSize = (s2RealSize / s2sizeLimitMax) * s2sizeLimitMax;
+                    s2RealSize += ((s2RemainSize > 0) ? cof[CeilDivision(s2RemainSize, 128L) - 1] : 0);
+                    sparseValidArray.emplace_back(s1RealSize * s2RealSize);
                 }
             }
             localAccumS1BlockNum += (s1BlockNum * n2G);
@@ -3630,7 +3614,8 @@ protected:
     {
         auto &coreParams = tilingData.coreParams;
         auto &multiCoreParams = tilingData.multiCoreParams;
-        std::vector<int64_t> sparseValidArray(multiCoreParams.get_totalSize(), 0);
+        std::vector<int64_t> sparseValidArray;
+        sparseValidArray.reserve(multiCoreParams.get_totalSize());
         InitSparseValidArray(sparseValidArray, 0);
         SetSparseStartIdx(sparseValidArray, multiCoreParams);
 
@@ -3643,10 +3628,11 @@ class FlashAttentionScoreTilingDropMask : public FlashAttentionScoreTilingBase {
 public:
     explicit FlashAttentionScoreTilingDropMask(gert::TilingContext *context) : FlashAttentionScoreTilingBase(context)
     {
-        // manually initialize tiling data in hostapi scenario
-        OPS_ERR_IF(memset_s(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity(), 0,
-                            context_->GetRawTilingData()->GetCapacity()) != EOK,
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to memset tiling data"), return;);
+        if (context_->GetRawTilingData()->GetCapacity() >= tilingData.GetDataSize()) {
+            OPS_ERR_IF(memset_s(context_->GetRawTilingData()->GetData(), tilingData.GetDataSize(), 0,
+                                tilingData.GetDataSize()) != EOK,
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to memset tiling data"), return;);
+        }
     }
     ~FlashAttentionScoreTilingDropMask() override = default;
 
