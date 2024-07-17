@@ -29,9 +29,9 @@ function(add_execute_example)
             PRIVATE
                 $<BUILD_INTERFACE:intf_pub>
                 ${OPAPI_SHARED_REL_PATH}
-                c_sec
                 -lascendcl
                 -lnnopbase
+                -lc_sec
     )
     target_compile_options(${EXAMPLE_TARGET_NAME}
             PRIVATE

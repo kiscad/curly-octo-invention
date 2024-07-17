@@ -43,3 +43,12 @@ install(TARGETS test_prompt_flash_attention test_prompt_flash_attention_v2 test_
         RUNTIME DESTINATION bin
         OPTIONAL
 )
+target_link_libraries(test_prompt_flash_attention PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_prompt_flash_attention_v2 PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_prompt_flash_attention_v3 PRIVATE
+    -lc_sec
+)

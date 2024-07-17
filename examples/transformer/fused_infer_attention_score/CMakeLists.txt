@@ -33,3 +33,11 @@ install(TARGETS test_fused_infer_attention_score test_fused_infer_attention_scor
         RUNTIME DESTINATION bin
         OPTIONAL
 )
+
+
+target_link_libraries(test_fused_infer_attention_score PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2 PRIVATE
+    -lc_sec
+)
