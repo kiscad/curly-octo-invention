@@ -29,6 +29,9 @@ set(_OpsTestUt_OpTilingLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLib
 # 缓存此次编译 Kernel 目标(多 dtype 场景下可能有多个)
 set(_OpsTestUt_OpKernelLibraries "" CACHE INTERNAL "" FORCE)
 
+# 缓存所有算子 UTest 场景 Kernel 源码
+set(_OpsTestUt_OpKernelSources "" CACHE INTERNAL "" FORCE)
+
 # 缓存所有算子 UTest 场景 UTest用例 动态库相关信息
 set(_OpsTestUt_UTestCaseLibraries        "" CACHE INTERNAL "" FORCE)
 set(_OpsTestUt_UTestAclnnCaseLibraries   "" CACHE INTERNAL "" FORCE)
@@ -373,6 +376,8 @@ function(OpsTest_Level1_AddOpKernelShared)
     set(_TargetPrefix  ${UTest_NamePrefix}_${TMP_BRIEF}_OpKernel)
     aux_source_directory(${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE} _Sources)
     list(APPEND _Sources ${TMP_SOURCES_EXT})
+    set(_OpsTestUt_OpKernelSources ${_OpsTestUt_OpKernelSources} ${_Sources} CACHE INTERNAL "" FORCE)
+
     set(_PrivateIncludeDirectories
             ${_OpsTest_GenDirInc}
             ${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}
@@ -511,6 +516,12 @@ function(OpsTest_Level1_AddUTestCaseShared)
                     ${TMP_UTEST_PRIVATE_INCLUDES_EXT}
                     ${CMAKE_CURRENT_SOURCE_DIR}/utest
         )
+        if (TESTS_UT_OPS_TEST_CI_PR)
+            target_compile_definitions(${_Target_UTest}
+                    PRIVATE
+                        TESTS_UT_OPS_TEST_CI_PR
+            )
+        endif ()
         target_link_libraries(${_Target_UTest}
                 PRIVATE
                     ${_PrivateLinkLibraries}
@@ -541,6 +552,12 @@ function(OpsTest_Level1_AddUTestCaseShared)
                     ${TMP_UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT}
                     ${_Target_UTest_Common}
         )
+        if (TESTS_UT_OPS_TEST_CI_PR)
+            target_compile_definitions(${_Target_UTest}
+                    PRIVATE
+                        TESTS_UT_OPS_TEST_CI_PR
+            )
+        endif ()
         set(_OpsTestUt_UTestAclnnCaseLibraries ${_OpsTestUt_UTestAclnnCaseLibraries} ${_Target_UTest_Aclnn} CACHE INTERNAL "" FORCE)
     endif ()
 endfunction()
@@ -670,13 +687,18 @@ endfunction()
 
 # 生成覆盖率
 #[[
+调用参数:
+  one_value_keywords:
+      TARGET : 必选参数, 用于指定覆盖率生成所依赖的目标(POST_BUILD)
+  multi_value_keywords:
+      FILTER_DIRECTORIES : 可选参数, 用于指定覆盖率结果过滤目录
 ]]
 function(OpsTest_GenerateCoverage)
     cmake_parse_arguments(
             TMP
             ""
             "TARGET"
-            ""
+            "FILTER_DIRECTORIES"
             ""
             ${ARGN}
     )
@@ -698,15 +720,18 @@ function(OpsTest_GenerateCoverage)
             else ()
                 get_filename_component(SYS_ROOT "${_SUFFIX}/usr/include" REALPATH)
             endif ()
-            set(FILTER_DIRS
+            set(_FilterCmds
                     "-f=${SYS_ROOT}"
                     "-f=${GTEST_GTEST_INC}"
                     "-f=${OPS_ADV_DIR}/tests"
                     "-f=${ASCEND_CANN_PACKAGE_PATH_PARENT}"
-                    )
+            )
+            foreach (_dir ${TMP_FILTER_DIRECTORIES})
+                list(APPEND _FilterCmds "-f=${_dir}")
+            endforeach ()
             add_custom_command(
-                    TARGET ${TMP_TARGET}
-                    COMMAND ${HI_PYTHON} ${GEN_COV_PY} "-s=${OPS_ADV_DIR}" "-c=${GEM_COV_DATA_DIR}" ${FILTER_DIRS}
+                    TARGET ${TMP_TARGET} POST_BUILD
+                    COMMAND ${HI_PYTHON} ${GEN_COV_PY} "-s=${OPS_ADV_DIR}" "-c=${GEM_COV_DATA_DIR}" ${_FilterCmds}
                     COMMENT "Generate coverage for ${TMP_TARGET}"
             )
         endif ()
@@ -814,7 +839,12 @@ function(OpsTest_AddLaunch)
     endif ()
 
     # 生成覆盖率
-    OpsTest_GenerateCoverage(TARGET ops_test_utest)
+    set(_FilterDirectories)
+    if (NOT TESTS_UT_OPS_TEST_CI_PR)
+        set(_FilterDirectories ${_OpsTestUt_OpKernelSources})
+        list(REMOVE_DUPLICATES _FilterDirectories)
+    endif ()
+    OpsTest_GenerateCoverage(TARGET ops_test_utest FILTER_DIRECTORIES ${_FilterDirectories})
 endfunction()
 
 # 添加算子UT路径

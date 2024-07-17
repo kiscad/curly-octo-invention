@@ -202,7 +202,8 @@ while [[ $# -gt 0 ]]; do
     -f|--changed_list)
         filelist_path="$2"
         shift 2
-        changed_list=$(python3 $CURRENT_DIR/cmake/scripts/parse_changed_files.py -c $CURRENT_DIR/classify_rule.yaml -f $filelist_path get_related_ut)
+        changed_list=$(python3 "$CURRENT_DIR"/cmake/scripts/parse_changed_files.py -c "$CURRENT_DIR"/classify_rule.yaml -f "$filelist_path" get_related_ut)
+        TESTS_UT_OPS_TEST_CI_PR="ON"
         ;;
     --parent_job)
         PARENT_JOB="true"
@@ -269,6 +270,9 @@ fi
 
 if [ -n "${TEST}" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST=${TEST}"
+    if [ -n "${TEST}" ];then
+      CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST_CI_PR=${TESTS_UT_OPS_TEST_CI_PR}"
+    fi
 fi
 
 if [ "${ASAN}" == "true" ];then
