@@ -136,7 +136,7 @@ function(OpsTest_AddOpApiShared)
                 ascendalog
                 dl
     )
-    set(_UTest_OpApiLibrary ${UTest_NamePrefix}_OpApi PARENT_SCOPE)
+    set(_UTest_OpApiLibrary ${_Target} PARENT_SCOPE)
 endfunction()
 
 # Level1, 添加算子 OpProto 动态库
@@ -223,7 +223,7 @@ function(OpsTest_AddOpProtoShared)
                 -Wl,--no-whole-archive
                 ascendalog
     )
-    set(_UTest_OpProtoLibrary ${UTest_NamePrefix}_OpProto PARENT_SCOPE)
+    set(_UTest_OpProtoLibrary ${_Target} PARENT_SCOPE)
 endfunction()
 
 # Level1, 添加算子 OpTiling 动态库
@@ -310,6 +310,7 @@ function(OpsTest_AddOpTilingShared)
                 c_sec
                 json
     )
+    set(_UTest_OpTilingLibrary ${_Target} PARENT_SCOPE)
 endfunction()
 
 # Level1, 添加算子 Kernel 动态库
@@ -750,6 +751,7 @@ function(OpsTest_AddLaunch)
         message(FATAL_ERROR "_OpsTestUt_UTestCaseLibraries and _OpsTestUt_UTestAclnnCaseLibraries both empty.")
     endif ()
 
+    set(_UTest_OpTilingLibrary)
     set(_UTest_OpApiLibrary)
     set(_UTest_OpProtoLibrary)
     set(_UTest_Main)                     # UTest 用例可执行程序(常规)
@@ -786,7 +788,7 @@ function(OpsTest_AddLaunch)
                     -Wl,--no-whole-archive
                     c_sec
         )
-        add_dependencies(${_UTest_Main} ${UTest_NamePrefix}_OpTiling)
+        add_dependencies(${_UTest_Main} ${_UTest_OpTilingLibrary})
         add_dependencies(ops_test_utest ${_UTest_Main})
         OpsTest_RunLaunch(EXECUTABLE ${_UTest_Main})
     endif ()
@@ -833,7 +835,7 @@ function(OpsTest_AddLaunch)
                     -Wl,--no-whole-archive
                     c_sec
         )
-        add_dependencies(${_UTest_Main_Aclnn} ${_UTest_OpProtoLibrary})
+        add_dependencies(${_UTest_Main_Aclnn} ${_UTest_OpTilingLibrary} ${_UTest_OpProtoLibrary})
         add_dependencies(ops_test_utest ${_UTest_Main_Aclnn})
         OpsTest_RunLaunch(EXECUTABLE ${_UTest_Main_Aclnn})
     endif ()
