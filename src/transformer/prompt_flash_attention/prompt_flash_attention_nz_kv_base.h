@@ -29,11 +29,10 @@ public:
     __aicore__ inline PromptFlashAttentionNZKVBase() {};
     __aicore__ inline void Init(__gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value,
                                 __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask,
-                                __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
+                                __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV,
                                 __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
                                 __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
-                                const PromptFlashAttentionTilingData* __restrict tiling,
-                                __gm__ uint8_t* gmTiling, TPipe* tPipe);
+                                const PromptFlashAttentionTilingData* __restrict tiling, TPipe* tPipe);
     __aicore__ inline void Process();
     // define datatype
     using mmInputType = typename PromptFlashAttentionTypeTraitsNZ<T, M>::mmInputType;
@@ -237,11 +236,11 @@ template<typename T, typename U, CubeFormat FORMAT, typename O, ModeNZ M>
 __aicore__ inline void PromptFlashAttentionNZKVBase<T, U, FORMAT, O, M>::Init(__gm__ uint8_t* query, __gm__ uint8_t* key,
                                         __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
                                         __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths,
-                                        __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
+                                        __gm__ uint8_t* actualSeqLengthsKV,
                                         __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
                                         __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                         const PromptFlashAttentionTilingData* __restrict tiling,
-                                        __gm__ uint8_t* gmTiling, TPipe* tPipe) {
+                                        TPipe* tPipe) {
     tmp_block_idx = GetBlockIdx();
     // init global buffer
     tilingData = tiling;

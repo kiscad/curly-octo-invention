@@ -43,8 +43,6 @@ static const uint64_t CHAR_0 = 0;
 static const uint64_t CHAR_1 = 1;
 static const uint64_t CHAR_2 = 2;
 static const uint64_t CHAR_3 = 3;
-static const uint64_t CHAR_4 = 4;
-static const uint64_t CHAR_9 = 9;
 
 
 struct AxesInfo {
@@ -117,27 +115,27 @@ static aclnnStatus CheckDimsAndLayout(const aclTensor *query, const aclTensor *k
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
                 "the layout of q and k v must be same, but got q dim:%lu k dim:%lu v dim:%lu", qDimNum, kDimNum, vDimNum);
         return ACLNN_ERR_PARAM_INVALID;
-    } else if ((qDimNum != DIM_NUM_4) && strnlen(inputLayout, CHAR_4) >= CHAR_4 && (inputLayout[CHAR_0] == 'B' && inputLayout[CHAR_1] == 'N' &&
+    } else if ((qDimNum != DIM_NUM_4) && (inputLayout[CHAR_0] == 'B' && inputLayout[CHAR_1] == 'N' &&
         inputLayout[CHAR_2] == 'S' && inputLayout[CHAR_3] == 'D')) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
                 "layout is BNSD, input shape dim should be 4, but got %lu", qDimNum);
         return ACLNN_ERR_PARAM_INVALID;
-    } else if ((qDimNum != DIM_NUM_4) && strnlen(inputLayout, CHAR_4) >= CHAR_4 && (inputLayout[CHAR_0] == 'B' && inputLayout[CHAR_1] == 'S' &&
+    } else if ((qDimNum != DIM_NUM_4) && (inputLayout[CHAR_0] == 'B' && inputLayout[CHAR_1] == 'S' &&
         inputLayout[CHAR_2] == 'N' && inputLayout[CHAR_3] == 'D')) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
                 "layout is BSND, input shape dim should be 4, but got %lu", qDimNum);
         return ACLNN_ERR_PARAM_INVALID;
-    } else if ((qDimNum != DIM_NUM_3) && strnlen(inputLayout, CHAR_4) >= CHAR_3 && (inputLayout[CHAR_0] == 'B' && inputLayout[CHAR_1] == 'S' &&
+    } else if ((qDimNum != DIM_NUM_3) && (inputLayout[CHAR_0] == 'B' && inputLayout[CHAR_1] == 'S' &&
                inputLayout[CHAR_2] == 'H')) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
                 "layout is BSH, input shape dim should be 3, but got %lu", qDimNum);
         return ACLNN_ERR_PARAM_INVALID;
-    } else if ((qDimNum != DIM_NUM_3) && strnlen(inputLayout, CHAR_4) >= CHAR_3 && (inputLayout[CHAR_0] == 'N' && inputLayout[CHAR_1] == 'S' &&
+    } else if ((qDimNum != DIM_NUM_3) && (inputLayout[CHAR_0] == 'N' && inputLayout[CHAR_1] == 'S' &&
                inputLayout[CHAR_2] == 'D')) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
                 "layout is NSD, input shape dim should be 3, but got %lu", qDimNum);
         return ACLNN_ERR_PARAM_INVALID;
-    } else if ((qDimNum != DIM_NUM_2) && strnlen(inputLayout, CHAR_4) >= CHAR_2 && (inputLayout[CHAR_0] == 'S' && inputLayout[CHAR_1] == 'H')) {
+    } else if ((qDimNum != DIM_NUM_2) && (inputLayout[CHAR_0] == 'S' && inputLayout[CHAR_1] == 'H')) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
                 "layout is SH, input shape dim should be 2, but got %lu", qDimNum);
         return ACLNN_ERR_PARAM_INVALID;
@@ -163,7 +161,7 @@ static aclnnStatus analysisAxis(const aclTensor *query, const aclTensor *key, co
 
     // query: (B*S1, N1*D)
     // key/value: (B*S2, N2*D)
-    if (shapeInfo.dimNum == DIM_NUM_2 && strnlen(inputLayout, CHAR_4) >= CHAR_2 && inputLayout[0] == 'S' && inputLayout[1] == 'H') {
+    if (shapeInfo.dimNum == DIM_NUM_2 && inputLayout[0] == 'S' && inputLayout[1] == 'H') {
         uint64_t dSize = qShape[1] / headNum;
         if (dSize == 0) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input query shape is (S[%ld], H[%ld]), input num_head N is %ld, "
@@ -182,7 +180,7 @@ static aclnnStatus analysisAxis(const aclTensor *query, const aclTensor *key, co
 
     // query: (B,S1,N1*D)
     // key/value: (B,S2,N2*D)
-    if (shapeInfo.dimNum == DIM_NUM_3 && strnlen(inputLayout, CHAR_4) >= CHAR_3 && inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'H') {
+    if (shapeInfo.dimNum == DIM_NUM_3 && inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'H') {
         uint64_t dSize = qShape[2] / headNum;
         if (dSize == 0) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input query shape is (B[%ld], S[%ld], H[%ld]), input num_head N is %ld, "
@@ -201,7 +199,7 @@ static aclnnStatus analysisAxis(const aclTensor *query, const aclTensor *key, co
 
     // query: (B,S1,N1,D)
     // key/value: (B,S2,N2,D)
-    if (shapeInfo.dimNum == DIM_NUM_4 && strnlen(inputLayout, CHAR_4) >= CHAR_4 && inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'N' &&
+    if (shapeInfo.dimNum == DIM_NUM_4 && inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'N' &&
         inputLayout[3] == 'D') {
         shapeInfo.axes.b = qShape[0];
         shapeInfo.axes.n2 = kShape[INDEX_2];
@@ -214,7 +212,7 @@ static aclnnStatus analysisAxis(const aclTensor *query, const aclTensor *key, co
 
     // query: (B*N1,S1,D)
     // key/value: (B*N2,S2,D)
-    if (shapeInfo.dimNum == DIM_NUM_3 && strnlen(inputLayout, CHAR_4) >= CHAR_3 && inputLayout[0] == 'N' && inputLayout[1] == 'S' && inputLayout[2] == 'D') {
+    if (shapeInfo.dimNum == DIM_NUM_3 && inputLayout[0] == 'N' && inputLayout[1] == 'S' && inputLayout[2] == 'D') {
         shapeInfo.axes.b = 1;
         shapeInfo.axes.n2 = kShape[0];
         shapeInfo.axes.s1 = qShape[1];
@@ -226,14 +224,14 @@ static aclnnStatus analysisAxis(const aclTensor *query, const aclTensor *key, co
 
     // query: (B,N1,S1,D)
     // key/value: (B,N2,S2,D)
-    if (shapeInfo.dimNum == DIM_NUM_4 && strnlen(inputLayout, CHAR_4) >= CHAR_4 && inputLayout[0] == 'B' && inputLayout[1] == 'N' && inputLayout[2] == 'S' &&
+    if (shapeInfo.dimNum == DIM_NUM_4 && inputLayout[0] == 'B' && inputLayout[1] == 'N' && inputLayout[2] == 'S' &&
         inputLayout[3] == 'D') {
         shapeInfo.axes.b = qShape[0];
         shapeInfo.axes.n2 = kShape[1];
         shapeInfo.axes.s1 = qShape[2];
         shapeInfo.axes.s2 = kShape[2];
         shapeInfo.axes.d = qShape[3];
-        if (strnlen(inputLayout, CHAR_9) == CHAR_9 && inputLayout[4] == '_' && inputLayout[5] == 'B' && inputLayout[6] == 'S' && inputLayout[7] == 'N' &&
+        if (strlen(inputLayout) == 9 && inputLayout[4] == '_' && inputLayout[5] == 'B' && inputLayout[6] == 'S' && inputLayout[7] == 'N' &&
             inputLayout[8] == 'D') {
             shapeInfo.inputLayout = InputLayout::BNSD_BSND;
             shapeInfo.l0InputLayoutStr = "BNSD_BSND";

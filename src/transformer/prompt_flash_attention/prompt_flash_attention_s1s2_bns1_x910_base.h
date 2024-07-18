@@ -33,7 +33,6 @@ enum class MatMulType {
     MM_MDL = 0,
     MM_NORM,
     MM_IBSHARE_NORM,
-    MM_PA,
 };
 
 template <const MatMulType MM_TYPE>
@@ -58,12 +57,6 @@ template <>
 struct GetMatmulConfig<MatMulType::MM_IBSHARE_NORM> {
     static constexpr MatmulConfig mmcfg_value = CFG_IBSHARE_NORM;
     static constexpr bool ibshare_value = true;
-};
-
-template <>
-struct GetMatmulConfig<MatMulType::MM_PA> {
-    static constexpr MatmulConfig mmcfg_value = GetNormalConfig(false, false, false, BatchMode::BATCH_LESS_THAN_L1, false);
-    static constexpr bool ibshare_value = false;
 };
 
 template <PFALayout L, typename T, typename U, typename O = T, typename KV_T = T, Mode M = Mode::HighPerformance, const MatMulType MM_TYPE_TMP = MatMulType::MM_MDL, typename...Args>
@@ -122,11 +115,9 @@ struct PFAComputeParam {
     uint64_t pseShiftOffset;
     int64_t valueOffset;
     int64_t attentionOutOffset;
-    int64_t sInnerOffsetDataSize;
 
     int64_t sOuterOffset;
     int64_t batchNOffset;
-    uint32_t sInnerLoopOffset;
     int64_t multiSeqOffset;
     int64_t multiSeqOffsetBSNDOut;
     int gmPingpong;
@@ -151,11 +142,10 @@ public:
     __aicore__ inline PromptFlashAttentionS1s2Bns1X910Base() {};
     __aicore__ inline void Init(__gm__ uint8_t*  query, __gm__ uint8_t*  key, __gm__ uint8_t*  value,
                                 __gm__ uint8_t* pseShift, __gm__ uint8_t*  attenMask,
-                                __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
+                                __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV,
                                 __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
                                 __gm__ uint8_t*  attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t*  workspace,
-                                const PromptFlashAttentionTilingData* __restrict tiling,
-                                __gm__ uint8_t* gmTiling, TPipe* tPipe);
+                                const PromptFlashAttentionTilingData* __restrict tiling, TPipe* tPipe);
     __aicore__ inline void Process();
     __aicore__ inline void InitQuant(__gm__ uint8_t* deq_scale1, __gm__ uint8_t* scale1, __gm__ uint8_t* deq_scale2,
                                      __gm__ uint8_t* scale2, __gm__ uint8_t* offset2);
@@ -170,288 +160,19 @@ public:
     using computeType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::softmaxType;
     using pseShiftType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::pseShiftType;
     using pseShiftCastType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::pseShiftCastType;
-    template <class SRC_T>
-    static __aicore__ void CopyND2NZ(const LocalTensor<SRC_T>& dst, const GlobalTensor<SRC_T>& src, const int row, const int col, const int height,
-                                    const int width, const int gCol, const int ndNum = 1, const int srcNdMatrixStride = 0,
-                                    const int dstNzMatrixStride = 1, const bool kAlignToC0Size = false) {  // 参数取值范围最小为1
-        int64_t srcOffset = (int64_t)row * (int64_t)gCol + (int64_t)col;
-        int32_t alignNum = 16;
-        Nd2NzParams nd2nzParams;
-        nd2nzParams.ndNum = ndNum;
-        nd2nzParams.nValue = height;
-        nd2nzParams.dValue = width;
-        nd2nzParams.srcNdMatrixStride = srcNdMatrixStride;
-        nd2nzParams.srcDValue = gCol;
-        if (kAlignToC0Size) {
-            if constexpr (IsSameType<SRC_T, int8_t>::value) {
-                alignNum = 32;
-            } else if constexpr (IsSameType<SRC_T, float>::value) {
-                alignNum = 8;
-            }
-        }
-        nd2nzParams.dstNzC0Stride = Ceil(height, alignNum) * alignNum;
-        nd2nzParams.dstNzNStride = 1;
-        nd2nzParams.dstNzMatrixStride = dstNzMatrixStride;
-        DataCopy(dst, src[srcOffset], nd2nzParams);
-    }
 
-    static __aicore__ void bmm1CopyB1(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row, int col, int useK, int useN,
-                                      const uint64_t tilingPtr, const uint64_t dataPtr)
-    {
-        GlobalTensor<uint32_t> bmm1LocalInfo;
-        bmm1LocalInfo.SetGlobalBuffer((__gm__ uint32_t *)dataPtr, 8);  // 对齐到8个
-
-        uint32_t bmm1BIdx = bmm1LocalInfo.GetValue(0);
-        uint32_t bmm1NIdx = bmm1LocalInfo.GetValue(1);
-        uint32_t s2SingleOffset = bmm1LocalInfo.GetValue(2);
-        uint32_t bmm1TensorBAddr_high = bmm1LocalInfo.GetValue(3);
-        uint32_t bmm1TensorBAddr_low = bmm1LocalInfo.GetValue(4);
-        uint32_t bmm1BlockTableAddr_high = bmm1LocalInfo.GetValue(5);
-        uint32_t bmm1BlockTableAddr_low = bmm1LocalInfo.GetValue(6);
-        uint64_t bmm1TensorBAddr = (static_cast<uint64_t>(bmm1TensorBAddr_high) << 32) | static_cast<uint64_t>(bmm1TensorBAddr_low);
-        uint64_t bmm1BlockTableAddr = (static_cast<uint64_t>(bmm1BlockTableAddr_high) << 32) | static_cast<uint64_t>(bmm1BlockTableAddr_low);
-
-        // 其他场景用V侧设置的tilingptr里的tiling结果
-        __gm__ PromptFlashAttentionTilingData* tilingDataPtr = reinterpret_cast<__gm__ PromptFlashAttentionTilingData*>(tilingPtr);
-        // 静态编译时直接用栈上固定的 TilingData
-        PromptFlashAttentionTilingData allTilingData;
-
-        uint32_t blockTableDim2;
-        uint32_t blockSize;
-        uint32_t isLayoutBSH;  // BSH:1  BNSD:0
-        uint32_t headNumSize;
-        uint32_t headNumRatio;
-        uint32_t kvD;
-        uint32_t PABlockNumSum;
-        uint32_t baseK;
-        uint32_t baseN;
-        uint32_t Kb;
-
-        if (tilingDataPtr != nullptr) {
-            blockTableDim2 = tilingDataPtr->promptAttentionBaseParams.blockTableDim2;
-            blockSize = tilingDataPtr->promptAttentionBaseParams.blockSize;
-            isLayoutBSH = tilingDataPtr->promptAttentionBaseParams.PAlayoutType;  // BSH:1 BNSD:0
-            headNumSize = tilingDataPtr->promptAttentionBaseParams.headNumSize;
-            headNumRatio = tilingDataPtr->promptAttentionBaseParams.headNumRatio;
-            kvD = tilingDataPtr->promptAttentionBaseParams.headSize;
-            PABlockNumSum = tilingDataPtr->promptAttentionBaseParams.PABlockNumSum;
-            baseK = tilingDataPtr->bmm1TilingDataRect.baseK;
-            baseN = tilingDataPtr->bmm1TilingDataRect.baseN;
-            Kb = tilingDataPtr->bmm1TilingDataRect.Kb;
-        } else {
-            blockTableDim2 = allTilingData.promptAttentionBaseParams.blockTableDim2;
-            blockSize = allTilingData.promptAttentionBaseParams.blockSize;
-            isLayoutBSH = allTilingData.promptAttentionBaseParams.PAlayoutType;  // BSH:1 BNSD:0
-            headNumSize = allTilingData.promptAttentionBaseParams.headNumSize;
-            headNumRatio = allTilingData.promptAttentionBaseParams.headNumRatio;
-            kvD = allTilingData.promptAttentionBaseParams.headSize;
-            PABlockNumSum = allTilingData.promptAttentionBaseParams.PABlockNumSum;
-            baseK = allTilingData.bmm1TilingDataRect.baseK;
-            baseN = allTilingData.bmm1TilingDataRect.baseN;
-            Kb = allTilingData.bmm1TilingDataRect.Kb;
-        }
-
-        // bmm1 row方向对应K轴、D轴；col方向对应N轴、S2轴
-        uint32_t s2BaseOffset = col * baseN;  // S2方向当前useN块在single块中的偏移
-        uint32_t s2AllOffset = s2SingleOffset + s2BaseOffset;  // S2方向总偏移
-        uint32_t copyFinishRowCnt = 0;
-        uint64_t blockTableIdx = 0;
-        uint64_t offsetInBlock = 0;
-        uint32_t blockRowOffsetInSingle = 0;
-        uint32_t blockId = 0;
-        uint32_t copyRowCnt = 0;
-        uint64_t curOffset = 0;
-        uint32_t baseRowOffsetInSingle = 0;
-        uint32_t baseColOffsetInSingle = 0;
-        uint32_t colElementCnt = 0;
-        uint32_t ndNum = 0;
-        uint32_t kvHeadNum = headNumSize / headNumRatio;
-
-        colElementCnt = 32 / sizeof(T);
-        int32_t alignUseN = (useN + colElementCnt - 1) / colElementCnt * colElementCnt;
-
-        while (copyFinishRowCnt < useN) {  // 1. useN <= blockSize 拷blockSize的一部分 2. useN > blockSize 一个回调多次拷贝 3. 尾块
-            blockTableIdx = s2AllOffset / blockSize;  // block table上的索引  s2AllOffset / blockSize
-            offsetInBlock = s2AllOffset % blockSize;  // 最后一个block上的偏移
-
-            blockRowOffsetInSingle = blockTableIdx * blockSize - s2SingleOffset;
-            blockId = *(reinterpret_cast<__gm__ int32_t*>(bmm1BlockTableAddr) + bmm1BIdx * blockTableDim2 + blockTableIdx);
-            copyRowCnt = blockSize - offsetInBlock;
-            if (copyFinishRowCnt + copyRowCnt > useN) {  // 拷贝的比需要拷贝的多
-                copyRowCnt = useN - copyFinishRowCnt;
-            }
-
-            if (isLayoutBSH == 1) {
-                curOffset = blockId * blockSize * kvHeadNum * kvD + bmm1NIdx * kvD;
-            } else {
-                curOffset = blockId * blockSize * kvHeadNum * kvD + bmm1NIdx * blockSize * kvD;
-            }
-
-            GlobalTensor<T> src;  // 伪量化场景也是反量化到fp16存入GM
-            src.SetGlobalBuffer((__gm__ T *)bmm1TensorBAddr, PABlockNumSum * blockSize * kvHeadNum * kvD);
-            LocalTensor<T> dst = bMatrix.template ReinterpretCast<T>();
-
-            baseRowOffsetInSingle = col * baseN;  // 当前base起始点在single中偏移
-            baseColOffsetInSingle = row * baseK;
-
-            if (blockRowOffsetInSingle > baseRowOffsetInSingle) {
-                 baseRowOffsetInSingle = 0;
-            } else {
-                 baseRowOffsetInSingle -= blockRowOffsetInSingle;
-            }
-
-            if (blockSize < useN) {
-                ndNum = useK / colElementCnt;
-                CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curOffset], baseRowOffsetInSingle,
-                           baseColOffsetInSingle, copyRowCnt, colElementCnt, Kb, ndNum, colElementCnt, alignUseN * colElementCnt);
-            } else {
-                CopyND2NZ(dst[0], src[curOffset], baseRowOffsetInSingle, baseColOffsetInSingle, copyRowCnt, useK, Kb);
-            }
-
-            // 更新循环变量
-            copyFinishRowCnt += copyRowCnt;
-            s2AllOffset += copyRowCnt;
-        }
-    }
-
-    static __aicore__ void bmm2CopyB1(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row, int col, int useK, int useN,
-                                      const uint64_t tilingPtr, const uint64_t dataPtr)
-    {
-        GlobalTensor<uint32_t> bmm2LocalInfo;
-        bmm2LocalInfo.SetGlobalBuffer((__gm__ uint32_t*)dataPtr, 8);  // 对齐到8个
-
-        uint32_t bmm2BIdx = bmm2LocalInfo.GetValue(0);
-        uint32_t bmm2NIdx = bmm2LocalInfo.GetValue(1);
-        uint32_t s2SingleOffset = bmm2LocalInfo.GetValue(2);
-        uint32_t bmm2TensorBAddr_high = bmm2LocalInfo.GetValue(3);
-        uint32_t bmm2TensorBAddr_low = bmm2LocalInfo.GetValue(4);
-        uint32_t bmm2BlockTableAddr_high = bmm2LocalInfo.GetValue(5);
-        uint32_t bmm2BlockTableAddr_low = bmm2LocalInfo.GetValue(6);
-        uint64_t bmm2TensorBAddr = (static_cast<uint64_t>(bmm2TensorBAddr_high) << 32) | static_cast<uint64_t>(bmm2TensorBAddr_low);
-        uint64_t bmm2BlockTableAddr = (static_cast<uint64_t>(bmm2BlockTableAddr_high) << 32) | static_cast<uint64_t>(bmm2BlockTableAddr_low);
-
-        // 其他场景用V侧设置的tilingptr里的tiling结果
-        __gm__ PromptFlashAttentionTilingData* tilingDataPtr = reinterpret_cast<__gm__ PromptFlashAttentionTilingData*>(tilingPtr);
-        PromptFlashAttentionTilingData allTilingData;
-
-        uint32_t blockTableDim2;
-        uint32_t blockSize;
-        uint32_t isLayoutBSH;  // BSH:1  BNSD:0
-        uint32_t headNumSize;
-        uint32_t headNumRatio;
-        uint32_t kvD;
-        uint32_t PABlockNumSum;
-        uint32_t baseK;
-        uint32_t baseN;
-        uint32_t N;
-
-        if (tilingDataPtr != nullptr) {
-            blockTableDim2 = tilingDataPtr->promptAttentionBaseParams.blockTableDim2;
-            blockSize = tilingDataPtr->promptAttentionBaseParams.blockSize;
-            isLayoutBSH = tilingDataPtr->promptAttentionBaseParams.PAlayoutType;  // BSH:1  BNSD:0
-            headNumSize = tilingDataPtr->promptAttentionBaseParams.headNumSize;
-            headNumRatio = tilingDataPtr->promptAttentionBaseParams.headNumRatio;
-            kvD = tilingDataPtr->promptAttentionBaseParams.headSize;
-            PABlockNumSum = tilingDataPtr->promptAttentionBaseParams.PABlockNumSum;
-            baseK = tilingDataPtr->bmm2TilingDataRect.baseK;
-            baseN = tilingDataPtr->bmm2TilingDataRect.baseN;
-            N = tilingDataPtr->bmm2TilingDataRect.N;
-
-        } else {
-            blockTableDim2 = allTilingData.promptAttentionBaseParams.blockTableDim2;
-            blockSize = allTilingData.promptAttentionBaseParams.blockSize;
-            isLayoutBSH = allTilingData.promptAttentionBaseParams.PAlayoutType;  // BSH:1  BNSD:0
-            headNumSize = allTilingData.promptAttentionBaseParams.headNumSize;
-            headNumRatio = allTilingData.promptAttentionBaseParams.headNumRatio;
-            kvD = allTilingData.promptAttentionBaseParams.headSize;
-            PABlockNumSum = allTilingData.promptAttentionBaseParams.PABlockNumSum;
-            baseK = allTilingData.bmm2TilingDataRect.baseK;
-            baseN = allTilingData.bmm2TilingDataRect.baseN;
-            N = allTilingData.bmm2TilingDataRect.N;
-        }
-        // bmm2 row方向对应K轴、S2轴；col方向对应N轴、D轴
-        uint32_t s2BaseOffset = row * baseK;
-        uint32_t s2AllOffset = s2SingleOffset + s2BaseOffset;
-        uint32_t kvHeadNum = headNumSize / headNumRatio;
-        uint32_t copyFinishRowCnt = 0;
-        uint64_t blockTableIdx = 0;
-        uint64_t offsetInBlock = 0;
-        uint32_t blockRowOffsetInSingle = 0;
-        uint32_t blockId = 0;
-        uint32_t copyRowCnt = 0;
-        uint64_t curOffset = 0;
-        uint32_t baseRowOffsetInSingle = 0;
-        uint32_t baseColOffsetInSingle = 0;
-        uint32_t colElementCnt = 0;
-        uint32_t ndNum = 0;
-
-        colElementCnt = 32 / sizeof(T);
-        int32_t alignUseK = (useK + colElementCnt - 1) / colElementCnt * colElementCnt;
-
-        while (copyFinishRowCnt < useK) {
-            blockTableIdx = s2AllOffset / blockSize;
-            offsetInBlock = s2AllOffset % blockSize;
-
-            blockRowOffsetInSingle = blockTableIdx * blockSize - s2SingleOffset;
-            blockId = *(reinterpret_cast<__gm__ int32_t*>(bmm2BlockTableAddr) + bmm2BIdx * blockTableDim2 + blockTableIdx);
-
-            copyRowCnt = blockSize - offsetInBlock;
-            if (copyFinishRowCnt + copyRowCnt > useK) {
-                copyRowCnt = useK - copyFinishRowCnt;
-            }
-
-            if (isLayoutBSH == 1) {
-                curOffset = blockId * blockSize * kvHeadNum * kvD + bmm2NIdx * kvD;
-            } else {
-                curOffset = blockId * blockSize * kvHeadNum * kvD + bmm2NIdx * blockSize * kvD;
-            }
-
-            GlobalTensor<T> src;
-            src.SetGlobalBuffer((__gm__ T *)bmm2TensorBAddr, PABlockNumSum * blockSize * kvHeadNum * kvD);
-
-            LocalTensor<T> dst = bMatrix.template ReinterpretCast<T>();
-
-            baseRowOffsetInSingle = row * baseK;
-            baseColOffsetInSingle = col * baseN;
-
-            if (blockRowOffsetInSingle > baseRowOffsetInSingle) {
-                 baseRowOffsetInSingle = 0;
-            } else {
-                 baseRowOffsetInSingle -= blockRowOffsetInSingle;
-            }
-
-            if (blockSize < useK) {
-                ndNum = useN / colElementCnt;
-                CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curOffset], baseRowOffsetInSingle,
-                           baseColOffsetInSingle, copyRowCnt, colElementCnt, N, ndNum, colElementCnt, alignUseK * colElementCnt, true);
-            } else {
-                CopyND2NZ(dst[0], src[curOffset], baseRowOffsetInSingle,
-                           baseColOffsetInSingle, copyRowCnt, useN, N, 1, 0, 1, true);
-            }
-
-            // 更新循环变量
-            copyFinishRowCnt += copyRowCnt;
-            s2AllOffset += copyRowCnt;
-        }
-    }
     // define matmul
     using a1Type = MatmulType<TPosition::GM, CubeFormat::ND, T, false>;
     using b1Type = MatmulType<TPosition::GM, CubeFormat::ND, T, true, LayoutMode::NONE, PFAT::ibShare>;
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, mmBiasType>;
     using c1Type = MatmulType<TPosition::GM, CubeFormat::ND_ALIGN, mmOutputType>;
-    using PACBmm1 = typename AscendC::Conditional<PFAT::MM_TYPE == MatMulType::MM_PA,
-                                                  Matmul<a1Type, b1Type, c1Type, bias1Type, PFAT::mmCFG, matmul::MatmulCallBackFunc<nullptr, nullptr, bmm1CopyB1>>,
-                                                  Matmul<a1Type, b1Type, c1Type, bias1Type, PFAT::mmCFG>>::type;  // PA暂时不用大包搬运
-    PACBmm1 mm;
+    Matmul<a1Type, b1Type, c1Type, bias1Type, PFAT::mmCFG> mm;
     // define batchmatmul
     using a2Type = MatmulType<TPosition::GM, CubeFormat::ND, T, false>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, T, false, LayoutMode::NONE, PFAT::ibShare>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, mmBiasType>;
     using c2Type = MatmulType<TPosition::GM, CubeFormat::ND, mmOutputType>;
-    using PACBmm2 = typename AscendC::Conditional<PFAT::MM_TYPE == MatMulType::MM_PA,
-                                                  Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::mmCFG, matmul::MatmulCallBackFunc<nullptr, nullptr, bmm2CopyB1>>,
-                                                  Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::mmCFG>>::type;  // PA暂时不用大包搬运
-    PACBmm2 bmm2;
+    Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::mmCFG> bmm2;
 
 protected:
     const PromptFlashAttentionTilingData* __restrict tilingData;
@@ -460,10 +181,8 @@ protected:
     TQue<QuePosition::VECIN, 1> tempBmm2Queue;
     TQue<QuePosition::VECOUT, 1> Bmm1Queue;
     TQue<QuePosition::VECOUT, 1> softmaxOutQueue;
-
-    TBuf<> PABmm1UB;
-    TBuf<> PABmm2UB;
     TBuf<> selectSpaceUb;
+
     TBuf<> pseShiftCastUb;
     TBuf<> softmaxExpUb_;
     TBuf<> tempBmm2Ub;
@@ -479,8 +198,6 @@ protected:
     uint32_t softmaxSouterStepLen = 0;
     bool needAdd;
 
-    LocalTensor<uint32_t> bmm1LocalInfo;
-    LocalTensor<uint32_t> bmm2LocalInfo;
     LocalTensor<computeType> mmResUb[2];
     LocalTensor<float> softmaxMaxUb;
     LocalTensor<float> softmaxSumUb;
@@ -492,10 +209,6 @@ protected:
     __gm__ uint8_t* value_ptr;
     __gm__ uint8_t* currentKey;
     __gm__ uint8_t* currentValue;
-    __gm__ uint8_t* blocktable_ptr;
-
-    __gm__ uint32_t* bmm1CBDataPtr[2];
-    __gm__ uint32_t* bmm2CBDataPtr[2];
 
     GlobalTensor<T> queryGm;
     GlobalTensor<KV_T> keyGm;
@@ -511,8 +224,6 @@ protected:
     GlobalTensor<computeType> bmm1ResGmDb[2];
     GlobalTensor<int8_t> quant1ResGmDb[2];
     GlobalTensor<computeType> bmm2ResGmDb[2];
-    GlobalTensor<uint32_t> bmm1CBDataGm[2];
-    GlobalTensor<uint32_t> bmm2CBDataGm[2];
 
     GlobalTensor<int64_t> queryPaddingSizeGm;
     GlobalTensor<int64_t> kvPaddingSizeGm;
@@ -616,7 +327,6 @@ protected:
     uint32_t headNumRatio = 0;
     uint32_t maskTypeByteNum = 0;
     uint32_t selectSpaceUbSize = 0;
-    uint32_t maskBmm2ShareSize = 0;
 
     SoftMaxTiling softmaxTilingData;
     SoftMaxTiling softmaxFlashTilingData;
@@ -855,23 +565,23 @@ protected:
 
     TEMPLATE_LAYOUT
     __aicore__ inline TYPENAME_BSH_VOID ComputeOffset(uint32_t sInnerLoopIdx, int32_t firstInnerMargin) {
-        this->tailParams->sInnerOffsetDataSize = (sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
-        ComputePseShiftOffset(this->tailParams->sInnerOffsetDataSize);
-        ComputeAttenMaskOffset(this->tailParams->sInnerOffsetDataSize);
-        ComputeAttenMaskOffsetPre(this->tailParams->sInnerOffsetDataSize);
-        this->tailParams->valueOffset = valueCoreOffset + this->tailParams->sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+        int64_t sInnerOffsetDataSize = (sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
+        ComputePseShiftOffset(sInnerOffsetDataSize);
+        ComputeAttenMaskOffset(sInnerOffsetDataSize);
+        ComputeAttenMaskOffsetPre(sInnerOffsetDataSize);
+        this->tailParams->valueOffset = valueCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)MultiHeadKV;
         this->tailParams->tensorAOffset = tensorACoreOffset;
-        this->tailParams->tensorBOffset = tensorBCoreOffset + this->tailParams->sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+        this->tailParams->tensorBOffset = tensorBCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)MultiHeadKV;
     }
 
     TEMPLATE_LAYOUT
     __aicore__ inline TYPENAME_BNSD_VOID ComputeOffset(uint32_t sInnerLoopIdx, int32_t firstInnerMargin) {
-        this->tailParams->sInnerOffsetDataSize = (sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
-        ComputePseShiftOffset(this->tailParams->sInnerOffsetDataSize);
-        ComputeAttenMaskOffset(this->tailParams->sInnerOffsetDataSize);
-        ComputeAttenMaskOffsetPre(this->tailParams->sInnerOffsetDataSize);
+        int64_t sInnerOffsetDataSize = (sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
+        ComputePseShiftOffset(sInnerOffsetDataSize);
+        ComputeAttenMaskOffset(sInnerOffsetDataSize);
+        ComputeAttenMaskOffsetPre(sInnerOffsetDataSize);
         this->tailParams->valueOffset = valueCoreOffset + \
-            this->tailParams->sInnerOffsetDataSize * (int64_t)tilingData->promptAttentionBaseParams.headSize;
+            (int64_t)sInnerOffsetDataSize * (int64_t)tilingData->promptAttentionBaseParams.headSize;
     }
 
     __aicore__ inline int64_t GetQueryLeftPaddingSize(int sIdx) {
@@ -1244,8 +954,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::CalPseShiftOf
     if (!(this->tailParams->usePseShift)) {
         return;
     }
-    int64_t queryLeftpaddingSize = GetQueryLeftPaddingSize(sIdx);
-    int64_t kvLeftPaddingSize = GetKVLeftPaddingSize(sIdx);
+
     uint64_t pseShiftBatchOffset = 0;
     uint64_t pseShiftN = (uint64_t)tilingData->promptAttentionBaseParams.headNumSize;
     uint64_t pseShiftS1 = (uint64_t)tilingData->promptAttentionBaseParams.pseShiftS1Size;
@@ -1256,7 +965,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::CalPseShiftOf
     }
 
     pseShiftCoreOffset = pseShiftBatchOffset + (uint64_t)this->tailParams->batchNOffset * pseShiftS1 * pseShiftS2 +
-                         ((uint64_t)this->tailParams->sOuterOffset + queryLeftpaddingSize) * pseShiftS2 + kvLeftPaddingSize;
+                         (uint64_t)this->tailParams->sOuterOffset * pseShiftS2;
 }
 
 // quant: add quant functions
@@ -1364,11 +1073,10 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitKvAntiqua
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ uint8_t* query, __gm__ uint8_t* key,
                                         __gm__ uint8_t* value, __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask,
-                                        __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
+                                        __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV,
                                         __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
                                         __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
-                                        const PromptFlashAttentionTilingData* __restrict tiling,
-                                        __gm__ uint8_t* gmTiling, TPipe* tPipe) {
+                                        const PromptFlashAttentionTilingData* __restrict tiling, TPipe* tPipe) {
     tmp_block_idx = GetBlockIdx();
     // init global buffer
     tilingData = tiling;
@@ -1408,11 +1116,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
         ListTensorDesc valueListTensorDescInit((__gm__ void*)value_ptr);
         currentKey = (__gm__ uint8_t*)keyListTensorDescInit.GetDataPtr<__gm__ uint8_t>(0);
         currentValue = (__gm__ uint8_t*)valueListTensorDescInit.GetDataPtr<__gm__ uint8_t>(0);
-        if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
-            blocktable_ptr = blocktable;
-            mm.SetUserDefInfo(reinterpret_cast<uint64_t>(gmTiling));
-            bmm2.SetUserDefInfo(reinterpret_cast<uint64_t>(gmTiling));
-        }
+
         keyGm.SetGlobalBuffer((__gm__ KV_T*)currentKey);
         valueGm.SetGlobalBuffer((__gm__ KV_T*)currentValue);
     } else {
@@ -1448,7 +1152,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
         this->negativeScalar = NEGATIVE_MIN_VAULE_FP16;
     }
     uint64_t maskSize = (tilingData->promptAttentionTensorSizeRect.attenMaskUbSize) * sizeof(U);
-    maskBmm2ShareSize = (tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize) * sizeof(computeType);
+    uint32_t maskBmm2ShareSize = (tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize) * sizeof(computeType);
     if (maskBmm2ShareSize < maskSize) {
         maskBmm2ShareSize = maskSize;
     }
@@ -1468,10 +1172,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
     if (tilingData->promptAttentionTensorSizeRect.selectSpaceUbSize != 0) {
         pipe->InitBuffer(selectSpaceUb, tilingData->promptAttentionTensorSizeRect.selectSpaceUbSize);
     }
-    if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
-        pipe->InitBuffer(PABmm1UB, 64);  // dcci刷新64B
-        pipe->InitBuffer(PABmm2UB, 64);  // dcci刷新64B
-    }
+
     // 使用队列预取参数，每次计算外在tail入队一个新的计算参数，计算时使用队列head的参数，计算后出队head
     tailId = 0;
     headId = 0;
@@ -1533,15 +1234,13 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitOutputSin
 {
     auto &initParams = tilingData->promptAttentionInitOutputParams;
     int64_t tailSize = (int64_t)initParams.totalOutputSize - tmp_block_idx * (int64_t)initParams.singleCoreSize;
-    if (tailSize > 0) {
-        int64_t singleInitOutputSize = tailSize < initParams.singleCoreSize ? tailSize : initParams.singleCoreSize;
-        if constexpr (IsSameType<O, int8_t>::value) {
-            // InitOutput instr do not support int8/uint8, we Use half replace int8/uint8
-            // because D is 32bytes aligned, it will has no remainder even if we Converted into half
-            InitOutput<half>(attentionOutInitGm[tmp_block_idx * (int64_t)initParams.singleCoreSize / 2], singleInitOutputSize / 2, 0);
-        } else {
-            InitOutput<O>(attentionOutGm[tmp_block_idx * (int64_t)initParams.singleCoreSize], singleInitOutputSize, 0);
-        }
+    int64_t singleInitOutputSize = tailSize < initParams.singleCoreSize ? tailSize : initParams.singleCoreSize;
+    if constexpr (IsSameType<O, int8_t>::value) {
+        // InitOutput instr do not support int8/uint8, we Use half replace int8/uint8
+        // because D is 32bytes aligned, it will has no remainder even if we Converted into half
+        InitOutput<half>(attentionOutInitGm[tmp_block_idx * (int64_t)initParams.singleCoreSize / 2], singleInitOutputSize / 2, 0); 
+    } else {
+        InitOutput<O>(attentionOutGm[tmp_block_idx * (int64_t)initParams.singleCoreSize], singleInitOutputSize, 0); 
     }
     SyncAll();
 }
