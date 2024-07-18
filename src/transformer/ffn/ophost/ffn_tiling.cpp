@@ -250,7 +250,6 @@ protected:
     ge::graphStatus FFNCalUbSize(uint32_t baseN, uint32_t divideBlkNum, uint32_t ioBlkNum, uint32_t ubBlockAlign,
                                  uint32_t &baseM);
     inline ge::graphStatus N1EqualZeroWithBias2(uint64_t ubSize);
-    std::string GenerateKey(const gert::TilingContext *context) const;
     ge::graphStatus TilingCalcAndSetting(const gert::TilingContext *context,
                                          const matmul_tiling::PlatformInfo &platInfo,
                                          matmul_tiling::DataType matmulDtype);
@@ -340,7 +339,6 @@ private:
     ge::DataType deqscaleDtype;
     uint32_t maxTokens;         // When expert tokens are unknown, it equals bs
     uint32_t maxTokensCheckOpt; // max tokens for checking optimization branch
-    std::string lastTilingCase = "Init";
     int32_t innerPrecise;
     matmul_tiling::CubeFormat wFormat = matmul_tiling::CubeFormat::ND;
     matmul_tiling::CubeFormat xFormat = matmul_tiling::CubeFormat::ND;
@@ -557,40 +555,10 @@ void FFNTiling::CheckMSD()
                 maxTokensCheckOpt <= bestMaxTokenMsd && bs <= 512; // 512: Msd单专家可接受最大m
 }
 
-std::string FFNTiling::GenerateKey(const gert::TilingContext *context) const
-{
-    auto bias1 = context->GetOptionalInputDesc(BIAS1_INDEX);
-    auto bias2 = context->GetOptionalInputDesc(BIAS2_INDEX);
-    char hasBias1 = bias1 == nullptr ? '0' : '1';
-    char hasBias2 = bias2 == nullptr ? '0' : '1';
-    char maxTokenLevel;
-    if (maxTokens <= TINY_TOKEN_BOUND) {
-        maxTokenLevel = '0'; // tiny shape
-    } else if (maxTokens <= SMALL_TOKEN_BOUND) {
-        maxTokenLevel = '1'; // small shape
-    } else {
-        maxTokenLevel = '2'; // large shape
-    }
-    char haveMultiExperts = expertNum > 1 ? '1' : '0';
-    std::string keyStr = std::to_string(n1) + "_" + std::to_string(k1) + "_" + std::to_string(xDataTypeSize) +
-                         std::to_string(weightDataTypeSize) + "_" + hasBias1 + hasBias2 + maxTokenLevel + "_" +
-                         haveMultiExperts + "_" + std::to_string(isMsdCase);
-    return keyStr;
-}
-
 ge::graphStatus FFNTiling::TilingCalcAndSetting(const gert::TilingContext *context,
                                                 const matmul_tiling::PlatformInfo &platInfo,
                                                 matmul_tiling::DataType matmulDtype)
 {
-    std::string tilingCacheKey = GenerateKey(context);
-    if (tilingCacheKey == lastTilingCase) {
-        OPS_LOG_I(context, "Use cached tiling!");
-        // cache hit, previous tiling data will be used.
-        isTilingDataValid = true;
-        return ge::GRAPH_SUCCESS;
-    }
-    OPS_LOG_I(context, "Cached tiling is not suitable in this case, start calc tiling!");
-
     if (is310P) {
         OPS_ERR_IF(CalMM1TilingBaseMNKBasicBlock(context, platInfo) != ge::GRAPH_SUCCESS,
                    OPS_REPORT_VECTOR_INNER_ERR(context, "Calculate mm1 baseMNK failed!"), return ge::GRAPH_FAILED);
@@ -608,7 +576,6 @@ ge::graphStatus FFNTiling::TilingCalcAndSetting(const gert::TilingContext *conte
     OPS_ERR_IF(FFNSetMM2Tiling(context, platInfo, matmulDtype) != ge::GRAPH_SUCCESS,
                OPS_REPORT_VECTOR_INNER_ERR(context, "Set mm2 tiling failed!"), return ge::GRAPH_FAILED);
 
-    lastTilingCase = tilingCacheKey;
     OPS_LOG_I(context, "Calc tiling success!");
     isTilingDataValid = true;
     return ge::GRAPH_SUCCESS;
@@ -771,7 +738,6 @@ ge::graphStatus FFNTiling::TilingWithDifferentKN(gert::TilingContext *context, c
     }
 
     if (tilingStatus != ge::GRAPH_SUCCESS) {
-        lastTilingCase = "Init";
         FFNSingleCoreTiling(context, ubSize_);
         if (n1 != 0) {
             OPS_ERR_IF(FFNApiTiling(context, mmPlatInfo, static_cast<matmul_tiling::DataType>(xDataType)) !=
