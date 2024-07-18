@@ -77,10 +77,10 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | PromptFlashAttentionV3     | 相较于PromptFlashAttentionV2新增innerPrecise增加精度模式     | [PromptFlashAttentionV3](./docs/PromptFlashAttentionV3.md)   |
 | IncreFlashAttention        | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | [IncreFlashAttention](./docs/IncreFlashAttention.md)         |
 | IncreFlashAttentionV2      | 在IncreFlashAttention基础上新增量化特性                      | [IncreFlashAttentionV2](./docs/IncreFlashAttentionV2.md)     |
-| IncreFlashAttentionV3      | 在IncreFlashAttentionV2基础上新增page attention和kv cache反量化特性 | [IncreFlashAttentionV3](./docs/IncreFlashAttentionV3.md)     |
+| IncreFlashAttentionV3      | 在IncreFlashAttentionV2基础上新增位置编码，page attention，kv cache反量化特性 | [IncreFlashAttentionV3](./docs/IncreFlashAttentionV3.md)     |
 | IncreFlashAttentionV4      | 在IncreFlashAttentionV3基础上新增kv左Padding特性             | [IncreFlashAttentionV4](./docs/IncreFlashAttentionV4.md)     |
-| FusedInferAttentionScore   | 融合PromptFlashAttention，IncreFusedFlashAttention的功能     | [FusedInferAttentionScores](./docs/FusedInferAttentionScore.md) |
-| FusedInferAttentionScoreV2 | 相较于FusedInferAttentionScore实现kv伪量化参数分离           | [FusedInferAttentionScoreV2](./docs/FusedInferAttentionScoreV2.md) |
+| FusedInferAttentionScore   | 融合PromptFlashAttentionV3，IncreFlashAttentionV4的功能 <br>IFA新增:  lse输出，per-token伪量化特性<br>PFA新增: lse输出，伪量化，左Padding特性 | [FusedInferAttentionScores](./docs/FusedInferAttentionScore.md) |
+| FusedInferAttentionScoreV2 | 在FusedInferAttentionScore基础上， IFA 新增kv伪量化参数分离  | [FusedInferAttentionScoreV2](./docs/FusedInferAttentionScoreV2.md) |
 
 
 ## 环境准备<a name="1"></a>
