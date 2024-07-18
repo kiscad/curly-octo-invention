@@ -48,13 +48,6 @@ constexpr uint32_t MAX_KV_SEQLEN = 1536;
         }                                                                                                              \
     } while (0)
 
-#define ALIGN_DOWN(num1, num2)                                                                                         \
-    do {                                                                                                               \
-        if ((num1) > (num2)) {                                                                                         \
-            (num1) -= (num2);                                                                                          \
-        }                                                                                                              \
-    } while (0)
-
 #define NGS1S2BN_TILINGKEY(ub2, ub1, block, dtype, layout, sparse, mmCfg)                                              \
     (GET_TILINGKEY(ub2, ub1, block, dtype, layout, sparse, mmCfg))
 
@@ -1040,7 +1033,7 @@ public:
             CalcTschBlockDim(td_.splitCoreParams.get_usedCoreNum(), aicoreParams_.aicNum, aicoreParams_.blockDim);
         OPS_ERR_IF(blockdim == 0,
                    OPS_REPORT_VECTOR_INNER_ERR(context_,
-                                               "blockdim is 0, aicNum is %ld, aivNum is %ld.", aicoreParams_.aicNum,
+                                               "blockdim is 0, aicNum is %lu, aivNum is %lu.", aicoreParams_.aicNum,
                                                aicoreParams_.blockDim),
                    return ge::GRAPH_FAILED);
         context_->SetBlockDim(blockdim);
