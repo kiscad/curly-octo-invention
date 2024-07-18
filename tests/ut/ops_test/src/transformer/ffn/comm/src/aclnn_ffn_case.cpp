@@ -15,9 +15,9 @@
 
 #include <utility>
 #include "tests/utils/log.h"
-#include "aclnnop/aclnn_ffn.h"
-#include "aclnnop/aclnn_ffn_v2.h"
-#include "aclnnop/aclnn_ffn_v3.h"
+#include "aclnn_ffn.h"
+#include "aclnn_ffn_v2.h"
+#include "aclnn_ffn_v3.h"
 #include "aclnn_ffn_case.h"
 
 using namespace ops::adv::tests::ffn;
@@ -37,8 +37,8 @@ bool FFNTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExecutor **opE
             aclnnParam->aclnnDeqScale1.GetAclTensor(), aclnnParam->aclnnDeqScale2.GetAclTensor(),
             aclnnParam->aclnnAntiquantScale1.GetAclTensor(), aclnnParam->aclnnAntiquantScale2.GetAclTensor(),
             aclnnParam->aclnnAntiquantOffset1.GetAclTensor(), aclnnParam->aclnnAntiquantOffset2.GetAclTensor(),
-            aclnnParam->activation.c_str(), aclnnParam->innerPrecise, aclnnParam->aclnnY.GetAclTensor(),
-            workSpaceSize, opExecutor);
+            aclnnParam->activation.c_str(), aclnnParam->innerPrecise, aclnnParam->aclnnY.GetAclTensor(), workSpaceSize,
+            opExecutor);
     } else if (aclnnParam->aclnnFFNVersion == AclnnFFNVersion::V2) {
         ret = aclnnFFNV2GetWorkspaceSize(
             aclnnParam->aclnnX.GetAclTensor(), aclnnParam->aclnnWeight1.GetAclTensor(),
@@ -90,13 +90,12 @@ bool FFNKernelRunCbf(void *curCase)
     return ret == ACL_SUCCESS;
 }
 
-AclnnFFNCase::AclnnFFNCase()
-    : FFNCase(), aclnnCtx(AclnnContext()), aclnnParam(AclnnFFNParam())
+AclnnFFNCase::AclnnFFNCase() : FFNCase(), aclnnCtx(AclnnContext()), aclnnParam(AclnnFFNParam())
 {
 }
 
-AclnnFFNCase::AclnnFFNCase(const char *name, bool enable, const char *dbgInfo, OpInfo opInfo,
-                           AclnnFFNParam aclnnParam, int32_t tilingTemplatePriority)
+AclnnFFNCase::AclnnFFNCase(const char *name, bool enable, const char *dbgInfo, OpInfo opInfo, AclnnFFNParam aclnnParam,
+                           int32_t tilingTemplatePriority)
     : FFNCase(name, enable, dbgInfo, std::move(opInfo), Param(), tilingTemplatePriority),
       aclnnParam(std::move(aclnnParam))
 {

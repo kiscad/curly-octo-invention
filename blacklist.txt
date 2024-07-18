@@ -4,6 +4,9 @@ src/utils/inc/fallback_comm.h
 src/utils/inc/fallback.h
 src/utils/src/fallback_comm.cpp
 src/transformer/ffn/ophost/ffn_proto.cpp
+src/transformer/ffn/ophost/aclnn_ffn.h
+src/transformer/ffn/ophost/aclnn_ffn_v2.h
+src/transformer/ffn/ophost/aclnn_ffn_v3.h
 src/transformer/ffn/ophost/fallback_ffn.cpp
 src/transformer/ffn/ophost/ffn_def.cpp
 src/transformer/ffn/ophost/ffn_tuning_tiling.h

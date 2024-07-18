@@ -32,6 +32,7 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |       ├── incre_flash_attention                  # 推理IFA算子示例代码
   |       ├── prompt_flash_attention                 # 推理PFA算子示例代码
   |       ├── fused_infer_attention_score            # 推理FIA算子示例代码
+  |       ├── ffn                                    # 推理FFN算子示例代码
   |
   ├── src                                            # 所有算子的源代码
   |   ├── transformer                                # 大模型算子
@@ -48,14 +49,18 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── prompt_flash_attention*.*          # PFA算子Kernel源文件
   |   |   ├── fused_infer_attention_score            # 推理FIA算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── fused_infer_attention_score*.*     # FIA算子Kernel源文件
+  |   |   ├── ffn                                    # 推理FFN算子源代码
   |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
-  |   |       ├── fused_infer_attention_score*.*     # FIA算子Kernel源文件
+  |   |       ├── ffn*.*                             # FFN算子Kernel源文件
   |   |
   |   ├── utils                                      # 所有算子用到的公共接口
   |       ├── inc                                    # 公共头文件
-  |           ├── error                              # 错误码上报头文件
-  |           ├── log                                # 日志头文件
-  |           ├── tiling                             # 公共tiling头文件
+  |       |   ├── error                              # 错误码上报头文件
+  |       |   ├── log                                # 日志头文件
+  |       |   ├── tiling                             # 公共tiling头文件
+  |       ├── src                                    # 公共接口源代码
   ├── tests
       ├── ut                                         # 算子UT用例
   ```
@@ -125,7 +130,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
      # sudo make install                  # 非root用户安装googletest
      ```
      
-   - json（可选，当编译全量算子或者编译FFN算子时需要）
+   - json（必选，建议版本 [release-3.11.2](https://github.com/nlohmann/json/releases/tag/v3.11.2)）
 
      如下以[json源码](https://github.com/nlohmann/json/)编译安装为例，安装命令如下：
 
@@ -272,7 +277,7 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
 
 ### 融合算子设计介绍
 
-详情请参见[FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)，[IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)，[PFA算子设计介绍](./docs/common/PromptFlashAttention算子设计介绍.md)。
+详情请参见[FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)，[IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)，[PFA算子设计介绍](./docs/common/PromptFlashAttention算子设计介绍.md)，[FFN算子设计介绍](./docs/common/FFN算子设计介绍.md)。
 
 ## 贡献指南
 

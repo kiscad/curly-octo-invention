@@ -1480,7 +1480,7 @@ ge::graphStatus FFNTiling::FFNGlu(gert::TilingContext *context, uint64_t ubSize,
     tilingData.ffnBaseParams.set_workspace1Size(workspace1Size);
     tilingData.ffnBaseParams.set_workspace2Size(workspace2Size);
     workspaces[0] = workspace1Size + workspace2Size + SYS_WORKSPACE_SIZE;
-    // 拦截tilingDataSize超限的情况
+    // 不支持tilingDataSize超限的情况
     OPS_ERR_IF(tilingData.GetDataSize() > context->GetRawTilingData()->GetCapacity(),
                OPS_REPORT_VECTOR_INNER_ERR(context, "actual tiling data size %zu > context tiling data size %zu",
                                            tilingData.GetDataSize(), context->GetRawTilingData()->GetCapacity()),
@@ -1492,23 +1492,23 @@ ge::graphStatus FFNTiling::FFNGlu(gert::TilingContext *context, uint64_t ubSize,
 
 ge::graphStatus FFNTiling::FFNGluParamsCheck(const gert::TilingContext *context) const
 {
-    // 拦截n1为奇数的情况
+    // 不支持n1为奇数的情况
     OPS_ERR_IF((n1 % 2 != 0),
                OPS_REPORT_VECTOR_INNER_ERR(context, "the glu activation function only supports n1 is even"),
                return ge::GRAPH_FAILED);
-    // gelu激活函数只支持float16，拦截其他数据类型的情况
+    // gelu激活函数只支持float16，不支持其他数据类型的情况
     OPS_ERR_IF((xDataType != ge::DT_FLOAT16),
                OPS_REPORT_VECTOR_INNER_ERR(
                    context, "the glu activation function only supports the data type is float16, the dtype is %s",
                    TypeUtils::DataTypeToSerialString(xDataType).c_str()),
                return ge::GRAPH_FAILED);
-    // 拦截有专家数的情况
+    // 不支持有专家数的情况
     bool hasExperts = context->GetOptionalInputTensor(TOKENS_ARR_INDEX) != nullptr;
     OPS_ERR_IF(
         hasExperts,
         OPS_REPORT_VECTOR_INNER_ERR(context, "the glu activation function only supports the scene without experts"),
         return ge::GRAPH_FAILED);
-    // 拦截k2不等于n1/2的情况
+    // 不支持k2不等于n1/2的情况
     const gert::StorageShape *weight2Shape = context->GetInputShape(WEIGHT2_INDEX);
     size_t kIndex = hasExperts ? 1 : 0;
     auto k2 = weight2Shape->GetStorageShape().GetDim(kIndex);

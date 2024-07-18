@@ -145,7 +145,7 @@ for (int offsetM = 0; offsetM < cubeTiling.baseM; offsetM += baseM) {
 
 上述计算过程需要确定vector计算的baseM、baseN，同时确定UB buffer的分配复用情况。非量化、伪量化的计算过程简单，没有UB buffer的复用。量化场景多、计算复杂，UB buffer需要复用，以提高单次计算的数据量，其复用情况如下（量化模板vector计算过程见上文）：
 
-![FFN量化场景UB buffer分配](../fig/FFN量化场景UB buffer分配.png)
+![FFN量化场景UB buffer分配](../fig/FFN量化场景UB_buffer分配.png)
 
 定义每份buffer比上处理的数据个数（baseM*baseN，记为ubCalcSize）为该buffer的份数，总结不同场景的UB buffer分配情况如下：
 

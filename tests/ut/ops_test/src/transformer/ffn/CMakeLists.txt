@@ -44,6 +44,7 @@ set(_FFN_KernelPrivateCompileDefinitionsExt
 )
 
 set(_FFN_TargetPrivateIncludeExt
+        ${CMAKE_SOURCE_DIR}/src/transformer/ffn/ophost
 )
 
 set(_FFN_TillingPrivateLinkLibrariesExt

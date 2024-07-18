@@ -727,9 +727,14 @@ function(OpsTest_GenerateCoverage)
                     "-f=${OPS_ADV_DIR}/tests"
                     "-f=${ASCEND_CANN_PACKAGE_PATH_PARENT}"
             )
+            get_target_property(NLOHMANN_JSON_INC nlohmann_json::nlohmann_json INTERFACE_INCLUDE_DIRECTORIES)
+            foreach(_dir ${NLOHMANN_JSON_INC})
+                list(APPEND _FilterCmds "-f=${_dir}")
+            endforeach()
             foreach (_dir ${TMP_FILTER_DIRECTORIES})
                 list(APPEND _FilterCmds "-f=${_dir}")
             endforeach ()
+            list(REMOVE_DUPLICATES _FilterCmds)
             add_custom_command(
                     TARGET ${TMP_TARGET} POST_BUILD
                     COMMAND ${HI_PYTHON} ${GEN_COV_PY} "-s=${OPS_ADV_DIR}" "-c=${GEM_COV_DATA_DIR}" ${_FilterCmds}

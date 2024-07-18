@@ -13,8 +13,8 @@
  * \brief
  */
 
-#ifndef OP_API_INC_FNN_V3_H
-#define OP_API_INC_FNN_V3_H
+#ifndef OP_API_INC_FFN_V3_H
+#define OP_API_INC_FFN_V3_H
 #include "aclnn/aclnn_base.h"
 
 #ifdef __cplusplus
@@ -49,22 +49,22 @@ extern "C" {
  * @param [in]
  * offsetOptional：可选参数，Device侧的aclTensor，量化参数，量化偏移量，数据类型支持FLOAT32，数据格式支持ND，一维向量，输入元素个数在有/无专家时分别为[E]/[1]。
  * @param [in]
- * deqScale1Optional：可选参数，Device侧的aclTensor，量化参数，第一组matmul的反量化缩放系数，数据类型支持UINT64、INT64、FLOAT32、BFLOAT16，数据格式支持ND，输入在有/无专家时分别为[E,
+ * deqScale1Optional：可选参数，Device侧的aclTensor，量化参数，第一个matmul的反量化缩放系数，数据类型支持UINT64、INT64、FLOAT32、BFLOAT16，数据格式支持ND，输入在有/无专家时分别为[E,
  * N1]/[N1]。
  * @param [in]
- * deqScale2Optional：可选参数，Device侧的aclTensor，量化参数，第二组matmul的反量化缩放系数，数据类型支持UINT64、INT64、FLOAT32、BFLOAT16，数据格式支持ND，输入在有/无专家时分别为[E,
+ * deqScale2Optional：可选参数，Device侧的aclTensor，量化参数，第二个matmul的反量化缩放系数，数据类型支持UINT64、INT64、FLOAT32、BFLOAT16，数据格式支持ND，输入在有/无专家时分别为[E,
  * N2]/[N2]。
  * @param [in]
- * antiquantScale1Optional：可选参数，Device侧的aclTensor，伪量化参数，第一组matmul的缩放系数，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND，per-channel下输入在有/无专家时分别为[E,
+ * antiquantScale1Optional：可选参数，Device侧的aclTensor，伪量化参数，第一个matmul的缩放系数，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND，per-channel下输入在有/无专家时分别为[E,
  * N1]/[N1]，per-in-group下输入在有/无专家时分别为[E, G, N1]/[G, N1]。
  * @param [in]
- * antiquantScale2Optional：可选参数，Device侧的aclTensor，伪量化参数，第二组matmul的缩放系数，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND，per-channel下输入在有/无专家时分别为[E,
+ * antiquantScale2Optional：可选参数，Device侧的aclTensor，伪量化参数，第二个matmul的缩放系数，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND，per-channel下输入在有/无专家时分别为[E,
  * N2]/[N2]，per-in-group下输入在有/无专家时分别为[E, G, N2]/[G, N2]。
  * @param [in]
- * antiquantOffset1Optional：可选参数，Device侧的aclTensor，伪量化参数，第一组matmul的偏移量，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND，per-channel下输入在有/无专家时分别为[E,
+ * antiquantOffset1Optional：可选参数，Device侧的aclTensor，伪量化参数，第一个matmul的偏移量，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND，per-channel下输入在有/无专家时分别为[E,
  * N1]/[N1]，per-in-group下输入在有/无专家时分别为[E, G, N1]/[G, N1]。
  * @param [in]
- * antiquantOffset2Optional：可选参数，Device侧的aclTensor，伪量化参数，第二组matmul的偏移量，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND，per-channel下输入在有/无专家时分别为[E,
+ * antiquantOffset2Optional：可选参数，Device侧的aclTensor，伪量化参数，第二个matmul的偏移量，数据类型支持FLOAT16、BFLOAT16，数据格式支持ND，per-channel下输入在有/无专家时分别为[E,
  * N2]/[N2]，per-in-group下输入在有/无专家时分别为[E, G, N2]/[G, N2]。
  * @param [in]
  * activation：必选参数，Host侧的属性值，代表使用的激活函数，公式中的activation，当前支持fastgelu/gelu/relu/silu以及geglu/swiglu/reglu。
@@ -76,15 +76,13 @@ extern "C" {
  * @param [out] executor：返回op执行器，包含了算子计算流程。
  * @return      aclnnStatus: 返回状态码
  */
-aclnnStatus aclnnFFNV3GetWorkspaceSize(const aclTensor* x, const aclTensor* weight1, const aclTensor* weight2,
-                                                 const aclTensor* expertTokensOptional, const aclTensor* bias1Optional,
-                                                 const aclTensor* bias2Optional, const aclTensor* scaleOptional,
-                                                 const aclTensor* offsetOptional, const aclTensor* deqScale1Optional,
-                                                 const aclTensor* deqScale2Optional, const aclTensor* antiquantScale1Optional,
-                                                 const aclTensor* antiquantScale2Optional, const aclTensor* antiquantOffset1Optional,
-                                                 const aclTensor* antiquantOffset2Optional, const char* activation,
-                                                 int64_t innerPrecise, bool tokensIndexFlag, const aclTensor* y,
-                                                 uint64_t* workspaceSize, aclOpExecutor** executor);
+aclnnStatus aclnnFFNV3GetWorkspaceSize(
+    const aclTensor *x, const aclTensor *weight1, const aclTensor *weight2, const aclTensor *expertTokensOptional,
+    const aclTensor *bias1Optional, const aclTensor *bias2Optional, const aclTensor *scaleOptional,
+    const aclTensor *offsetOptional, const aclTensor *deqScale1Optional, const aclTensor *deqScale2Optional,
+    const aclTensor *antiquantScale1Optional, const aclTensor *antiquantScale2Optional,
+    const aclTensor *antiquantOffset1Optional, const aclTensor *antiquantOffset2Optional, const char *activation,
+    int64_t innerPrecise, bool tokensIndexFlag, const aclTensor *y, uint64_t *workspaceSize, aclOpExecutor **executor);
 
 /**
  * @brief aclnnFFNV3的第二段接口，用于执行计算。
@@ -94,10 +92,10 @@ aclnnStatus aclnnFFNV3GetWorkspaceSize(const aclTensor* x, const aclTensor* weig
  * @param [in] stream: 指定执行任务的AscendCL stream流。
  * @return     aclnnStatus: 返回状态码
  */
-aclnnStatus aclnnFFNV3(void* workspace, uint64_t workspaceSize, aclOpExecutor* executor, aclrtStream stream);
+aclnnStatus aclnnFFNV3(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // OP_API_INC_FNN_V3_H
+#endif // OP_API_INC_FFN_V3_H
