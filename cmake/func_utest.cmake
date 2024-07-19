@@ -305,7 +305,6 @@ function(OpsTest_AddOpTilingShared)
                 ascendalog
                 tiling_api
                 c_sec
-                json
     )
     set(_UTest_OpTilingLibrary ${_Target} PARENT_SCOPE)
 endfunction()
@@ -723,10 +722,6 @@ function(OpsTest_GenerateCoverage)
                     "-f=${OPS_ADV_DIR}/tests"
                     "-f=${ASCEND_CANN_PACKAGE_PATH_PARENT}"
             )
-            get_target_property(NLOHMANN_JSON_INC nlohmann_json::nlohmann_json INTERFACE_INCLUDE_DIRECTORIES)
-            foreach(_dir ${NLOHMANN_JSON_INC})
-                list(APPEND _FilterCmds "-f=${_dir}")
-            endforeach()
             foreach (_dir ${TMP_FILTER_DIRECTORIES})
                 list(APPEND _FilterCmds "-f=${_dir}")
             endforeach ()

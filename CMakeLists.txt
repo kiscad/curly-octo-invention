@@ -156,7 +156,6 @@ if (BUILD_OPEN_PROJECT)
             -Wl,--no-whole-archive
             mmpa
             c_sec
-            json
     )
     set_target_properties(optiling PROPERTIES OUTPUT_NAME
             cust_opmaster_rt2.0

@@ -48,7 +48,6 @@ set(_FFN_TargetPrivateIncludeExt
 )
 
 set(_FFN_TillingPrivateLinkLibrariesExt
-        runtime_kb
 )
 
 set(_FFN_TargetPrivateLinkLibrariesExt

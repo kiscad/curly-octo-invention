@@ -37,7 +37,6 @@ endif ()
 
 target_sources(optiling PRIVATE
         ffn_tiling.cpp
-        ffn_tuning_tiling.cpp
         fallback_ffn.cpp
 )
 

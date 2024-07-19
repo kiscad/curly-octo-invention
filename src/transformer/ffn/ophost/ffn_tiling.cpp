@@ -21,9 +21,6 @@
 #include "tiling/data_copy_transpose_tiling.h"
 #include "tiling/tiling_templates_registry.h"
 
-#include "ffn_tuning_tiling.h"
-#include "aoe/runtime_kb/runtime_kb_api.h"
-
 using namespace ge;
 using namespace AscendC;
 
@@ -280,20 +277,6 @@ protected:
                                           const uint32_t aicNum);
     void SetTilingBaseParams(gert::TilingContext *context, const FFNCompileInfo *compileInfoPtr, const uint32_t aicNum);
 
-    // FFN query repo
-    bool FFNQueryFromRepo(uint32_t aicNum, tuningtiling::TuningTilingDefPtr &repoTilingDef);
-
-    // FFN set tilingData from repo
-    ge::graphStatus FFNProcessTilingDataFromRepo(const gert::TilingContext *context,
-                                                 const tuningtiling::TuningTilingDefPtr &repoTilingDef,
-                                                 uint64_t ubSize);
-
-    ge::graphStatus FFNSetTilingDataFromRepo(const gert::TilingContext *context,
-                                             const tuningtiling::FfnTunnerTilingPtr &repoTiling, uint64_t ubSize);
-
-    ge::graphStatus CalMM1TilingFromRepo(const gert::TilingContext *context,
-                                         const tuningtiling::FfnTunnerTilingPtr &repoTiling, uint64_t ubSize);
-
     void UpdateMM2BaseNByCoreTiling(uint32_t baseM, uint32_t &mm2BaseN);
 
     inline uint32_t GetSmallElementsNum(int32_t baseM) const
@@ -393,107 +376,6 @@ void FFNTiling::UpdateMM2BaseNByCoreTiling(uint32_t baseM, uint32_t &mm2BaseN)
             mm2BaseN = newmm2BaseN;
         }
     }
-}
-
-bool FFNTiling::FFNQueryFromRepo(uint32_t aicNum, tuningtiling::TuningTilingDefPtr &repoTilingDef)
-{
-    if (expertNum > 1) {
-        // When expert tokens are unknown, it is impossible to compare repsitory keys, so it is impossible to query from
-        // the repository
-        return false;
-    }
-    tuningtiling::FFNInputArgs inputArgs;
-
-    inputArgs.totalTokensRepoFFN = tilingData.ffnBaseParams.get_totalTokens();
-    inputArgs.nRepoFFN = tilingData.ffnBaseParams.get_n1();
-    inputArgs.hRepoFFN = tilingData.ffnBaseParams.get_k1();
-    inputArgs.expertNumRepoFFN = expertNum;
-    inputArgs.maxTokensRepoFFN = tilingData.ffnBaseParams.get_maxTokens();
-    size_t tokensArrRepoFFNSize = sizeof(inputArgs.tokensArrRepoFFN) / sizeof(inputArgs.tokensArrRepoFFN[0]);
-    for (size_t i = 0; i < tokensArrRepoFFNSize; ++i) {
-        inputArgs.tokensArrRepoFFN[i] = 0;
-    }
-    // assign values to the elements of the inputArgs.tokensArrRepoFFN
-    inputArgs.tokensArrRepoFFN[0] = bs;
-
-    size_t structSize = sizeof(tuningtiling::FFNInputArgs);
-    const std::string &opType = "FFN";
-    auto ret = RuntimeKb::QueryBank(&inputArgs, structSize, opType, repoTilingDef);
-    if (ret != 0 || repoTilingDef == nullptr) {
-        OPS_LOG_I(opType, "Cannot find ffn repo tiling from repository.");
-        return false;
-    }
-    OPS_LOG_I(opType, "Found ffn repo tiling from repository.");
-    return true;
-}
-
-ge::graphStatus FFNTiling::FFNProcessTilingDataFromRepo(const gert::TilingContext *context,
-                                                        const tuningtiling::TuningTilingDefPtr &repoTilingDef,
-                                                        uint64_t ubSize)
-{
-    const auto repoFFNTiling = std::static_pointer_cast<tuningtiling::FfnTunnerTiling>(repoTilingDef);
-
-    return FFNSetTilingDataFromRepo(context, repoFFNTiling, ubSize); // set the tiling data and print
-}
-
-// set the tiling data to (tilingData.mm1TilingData) (tilingData.mm2TilingData)
-ge::graphStatus FFNTiling::FFNSetTilingDataFromRepo(const gert::TilingContext *context,
-                                                    const tuningtiling::FfnTunnerTilingPtr &repoTiling, uint64_t ubSize)
-{
-    tilingData.mm1TilingData.set_baseM(repoTiling->mm1TilingSpace.baseM);
-    tilingData.mm1TilingData.set_baseN(repoTiling->mm1TilingSpace.baseN);
-    tilingData.mm1TilingData.set_baseK(repoTiling->mm1TilingSpace.baseK);
-
-    uint32_t stepMMm1Repo = repoTiling->mm1TilingSpace.stepM;
-    uint32_t stepNMm1Repo = repoTiling->mm1TilingSpace.stepN;
-    uint32_t stepKaMm1Repo = repoTiling->mm1TilingSpace.stepKa;
-    uint32_t stepKbMm1Repo = repoTiling->mm1TilingSpace.stepKb;
-
-    tilingData.mm1TilingData.set_stepM(stepMMm1Repo);
-    tilingData.mm1TilingData.set_stepN(stepNMm1Repo);
-    tilingData.mm1TilingData.set_stepKa(stepKaMm1Repo);
-    tilingData.mm1TilingData.set_stepKb(stepKbMm1Repo);
-
-    uint32_t dbAL1FlagMm1Repo = repoTiling->mm1TilingSpace.dbAL1Flag;
-    uint32_t dbBL1FlagMm1Repo = repoTiling->mm1TilingSpace.dbBL1Flag;
-
-    uint32_t mm1DepthA1Repo = stepMMm1Repo * stepKaMm1Repo * dbAL1FlagMm1Repo;
-    uint32_t mm1DepthB1Repo = stepNMm1Repo * stepKbMm1Repo * dbBL1FlagMm1Repo;
-
-    tilingData.mm1TilingData.set_depthA1(mm1DepthA1Repo);
-    tilingData.mm1TilingData.set_depthB1(mm1DepthB1Repo);
-    tilingData.mm1TilingData.set_iterateOrder(repoTiling->mm1TilingSpace.iterateOrder);
-
-    tilingData.mm2TilingData.set_baseM(repoTiling->mm2TilingSpace.baseM);
-    tilingData.mm2TilingData.set_baseN(repoTiling->mm2TilingSpace.baseN);
-    tilingData.mm2TilingData.set_baseK(repoTiling->mm2TilingSpace.baseK);
-
-    uint32_t stepMMm2Repo = repoTiling->mm2TilingSpace.stepM;
-    uint32_t stepNMm2Repo = repoTiling->mm2TilingSpace.stepN;
-    uint32_t stepKaMm2Repo = repoTiling->mm2TilingSpace.stepKa;
-    uint32_t stepKbMm2Repo = repoTiling->mm2TilingSpace.stepKb;
-
-    tilingData.mm2TilingData.set_stepM(stepMMm2Repo);
-    tilingData.mm2TilingData.set_stepN(stepNMm2Repo);
-    tilingData.mm2TilingData.set_stepKa(stepKaMm2Repo);
-    tilingData.mm2TilingData.set_stepKb(stepKbMm2Repo);
-
-    uint32_t dbAL1FlagMm2Repo = repoTiling->mm2TilingSpace.dbAL1Flag;
-    uint32_t dbBL1FlagMm2Repo = repoTiling->mm2TilingSpace.dbBL1Flag;
-
-    uint32_t mm2DepthA1Repo = stepMMm2Repo * stepKaMm2Repo * dbAL1FlagMm2Repo;
-    uint32_t mm2DepthB1Repo = stepNMm2Repo * stepKbMm2Repo * dbBL1FlagMm2Repo;
-
-    tilingData.mm2TilingData.set_depthA1(mm2DepthA1Repo);
-    tilingData.mm2TilingData.set_depthB1(mm2DepthB1Repo);
-    tilingData.mm2TilingData.set_iterateOrder(repoTiling->mm2TilingSpace.iterateOrder);
-
-    CalMM1TilingFromRepo(context, repoTiling, ubSize); // set baseM1 baseN1 mm1ResUbSize
-
-    tilingData.ffnSingleCoreParams.set_baseN2(repoTiling->mm2TilingSpace.baseN);
-
-    isTilingDataValid = true;
-    return ge::GRAPH_SUCCESS;
 }
 
 ActiveType FFNTiling::GetActiveType(const gert::TilingContext *context, const char *activeType) const
@@ -802,18 +684,6 @@ ge::graphStatus FFNTiling::RunFusionKernelTiling(gert::TilingContext *context)
     tilingData.ffnBaseParams.set_maxTokens(maxTokens);
     tilingData.mm1TilingData.set_usedCoreNum(aicNum);
     tilingData.mm2TilingData.set_usedCoreNum(aicNum);
-
-    // start FFN query repo
-    tuningtiling::TuningTilingDefPtr repoFFNTilingDef = nullptr;
-    bool isInRepoFFN = FFNQueryFromRepo(aicNum, repoFFNTilingDef);
-    if (isInRepoFFN) {
-        OPS_LOG_I(context, "FFNTilingKbRepo is found in knowledge base. ");
-        if (FFNProcessTilingDataFromRepo(context, repoFFNTilingDef, compileInfoPtr->ubSize) != ge::GRAPH_SUCCESS) {
-            return ge::GRAPH_FAILED;
-        }
-    } else {
-        OPS_LOG_I(context, "FFNTilingKbRepo is not found in knowledge base. ");
-    }
 
     FFNGetScaleGroupNum(context, tokensArrTensor);
     OPS_ERR_IF(FFNSetTilingData(context) != ge::GRAPH_SUCCESS,
@@ -1221,48 +1091,6 @@ ge::graphStatus FFNTiling::CalMM1TilingBaseMNK(const gert::TilingContext *contex
     tilingData.ffnSingleCoreParams.set_baseM1(baseM);
     tilingData.ffnSingleCoreParams.set_baseN1(baseN);
     tilingData.ffnSingleCoreParams.set_mm1ResUbSize(mm1VaildUbBytes);
-    return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus FFNTiling::CalMM1TilingFromRepo(const gert::TilingContext *context,
-                                                const tuningtiling::FfnTunnerTilingPtr &repoTiling, uint64_t ubSize)
-{
-    int64_t mm1VaildUbBytes = ubSize / UB_DIVIDE_NUM;
-    if (innerPrecise == HIGH_PRECISION) {
-        mm1VaildUbBytes = ubSize_ / UB_DIVIDE_NUM_HIGH_PRECISION;
-    }
-    uint32_t baseN = repoTiling->mm1TilingSpace.baseN;
-
-    baseM1_ = repoTiling->mm1TilingSpace.baseM; // 替换为知识库中的baseM1
-    baseM1_ = SixteenAlign(baseM1_);
-    if (baseM1_ == 0) {
-        return ge::GRAPH_FAILED;
-    }
-
-    // 基于ub内存计算baseM(vector)
-    uint32_t baseM = mm1VaildUbBytes / (baseN * xDataTypeSize);
-    if (FFNSetUbDivideBlk() == ge::GRAPH_SUCCESS) {
-        OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, ubBlockAlign, baseM) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "antiquant calculate ub failed."), return ge::GRAPH_FAILED);
-    }
-    baseM = SixteenAlign(baseM);
-    if (baseM == 0) {
-        return ge::GRAPH_FAILED;
-    }
-    // 依据baseM1_%baseM==0找到符合条件的baseM
-    uint32_t cubeMFactor = baseM1_ / SIXTEEN_ALIGN_CONSTANT;
-    uint32_t vectorMFactor = baseM / SIXTEEN_ALIGN_CONSTANT;
-    for (uint32_t i = vectorMFactor; i >= 1; i--) {
-        if (cubeMFactor % i == 0) {
-            baseM = i * SIXTEEN_ALIGN_CONSTANT;
-            break;
-        }
-    }
-    mm1VaildUbBytes = baseM * baseN;
-    tilingData.ffnSingleCoreParams.set_baseM1(baseM);
-    tilingData.ffnSingleCoreParams.set_baseN1(baseN);
-    tilingData.ffnSingleCoreParams.set_mm1ResUbSize(mm1VaildUbBytes);
-
     return ge::GRAPH_SUCCESS;
 }
 
@@ -2168,8 +1996,6 @@ ASCENDC_EXTERN_C ge::graphStatus TilingPrepareForFFN(gert::TilingParseContext *c
 {
     fe::PlatFormInfos *platformInfoPtr = context->GetPlatformInfo();
     OPS_LOG_E_IF_NULL(context, platformInfoPtr, return ge::GRAPH_FAILED);
-    bool ret = RuntimeKb::InitBank(platformInfoPtr);
-    OPS_ERR_IF(!ret, OPS_REPORT_VECTOR_INNER_ERR(context, "Init tiling bank failed."), return ge::GRAPH_FAILED);
     auto compileInfoPtr = context->GetCompiledInfo<FFNCompileInfo>();
     OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);
 
