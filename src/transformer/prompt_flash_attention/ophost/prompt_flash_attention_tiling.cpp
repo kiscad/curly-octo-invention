@@ -398,7 +398,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitSoftmaxLseOutputSplit(u
 
 ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData,
-    uint32_t coreNum, int64_t *actualSeqLengths, int64_t *actualSeqLengthsKV, bool useBalanceTiling) {
+    uint32_t curCoreNum, int64_t *actualSeqLengths, int64_t *actualSeqLengthsKV, bool useBalanceTiling) {
     if (contextKeyParams.fromTilingSink != 0) {
         return ge::GRAPH_SUCCESS;
     }
@@ -412,12 +412,12 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     uint32_t sInnerLoopTimes[arrayLen];
     uint32_t sOuterBlockNums[arrayLen];
 
-    uint32_t coreSposEnd[coreNum];
-    uint32_t coreSposStart[coreNum];
-    uint32_t coreSidEnd[coreNum];
-    uint32_t coreSidStart[coreNum];
-    uint32_t coreNidEnd[coreNum];
-    uint32_t coreNidStart[coreNum];
+    uint32_t coreSposEnd[curCoreNum];
+    uint32_t coreSposStart[curCoreNum];
+    uint32_t coreSidEnd[curCoreNum];
+    uint32_t coreSidStart[curCoreNum];
+    uint32_t coreNidEnd[curCoreNum];
+    uint32_t coreNidStart[curCoreNum];
 
     int64_t totalBlockWight = 0;
     int totalOuterBlockNum = 0;
@@ -459,7 +459,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
         accumSOuterTilingNums[0] = 0;
     }
 
-    float coreWightTarget = (float(totalBlockWight * baseParams->get_headNumSize()) / float(coreNum));
+    float coreWightTarget = (float(totalBlockWight * baseParams->get_headNumSize()) / float(curCoreNum));
 
     // 临时算法 待优化
     int curWight = 0;
@@ -570,7 +570,7 @@ bool PromptFlashAttentionTiling::EnableSplitSeqOneN(PromptFlashAttentionTilingDa
 }
 
 void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAttentionTilingData& tilingData,
-                                                                  uint32_t coreNum, bool isVectorCore) {
+                                                                  uint32_t curCoreNum, bool isVectorCore) {
     PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
     PromptAttentionSingleCoreParams* singleCoreParams = &tilingData.promptAttentionSingleCoreParams;
     PromptAttentionSeqParams* seqParams = &tilingData.promptAttentionSeqParams;
@@ -584,7 +584,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
     uint32_t sOuterSize = singleCoreParams->get_singleProcessSOuterSize();
     if (!isVectorCore) {        // 以cube为视角时，sOuter*2去分核，每个cube核内，2个vector核拿到的仍然是sOuter
         sOuterSize = sOuterSize * 2;  // 2 : sOuter*2去分核
-        coreNum = coreNum / 2;  // 2 : 每个cube核内，2个vector核拿到的仍然是sOuter
+        curCoreNum = curCoreNum / 2;  // 2 : 每个cube核内，2个vector核拿到的仍然是sOuter
     }
 
     int64_t outerBlockNums = (actualSeqLength + sOuterSize - 1) / sOuterSize;
@@ -600,7 +600,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
     int64_t rightUpBlockNums = (innerBlockRightUpFirstRowNums + 1) * innerBlockRightUpFirstRowNums / 2;
 
     int64_t toCalcBlockNums = innerBlockNums * outerBlockNums - rightUpBlockNums - leftDownBlockNums;
-    double perWeight = static_cast<double>(toCalcBlockNums) / static_cast<double>(coreNum);
+    double perWeight = static_cast<double>(toCalcBlockNums) / static_cast<double>(curCoreNum);
 
     uint32_t coreSOuterIndexStart[50] = {0};
     uint32_t coreSOuterIndexEnd[50] = {0};
@@ -618,7 +618,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
             coreSOuterIndexEnd[coreIndex] = sOuterIndex;
             coreIndex++;
             coreSOuterIndexStart[coreIndex] = sOuterIndex;
-            if (coreIndex >= coreNum - 1) {
+            if (coreIndex >= curCoreNum - 1) {
                 coreSOuterIndexEnd[coreIndex] = outerBlockNums;
                 break;
             }
@@ -1262,7 +1262,7 @@ bool PromptFlashAttentionTiling::CheckNonEmptyShapeExceptions(ContextParamsForPF
 
 bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling& contextKeyParams, uint32_t b, uint32_t sQ, uint32_t sKV,
                                                       const gert::Tensor* actualSeqLenQ, const gert::Tensor* actualSeqLenKV,
-                                                      InputLayout inputLayout) {
+                                                      InputLayout inLayout) {
     if (contextKeyParams.fromTilingSink != 0) {
         return true;
     }
@@ -1271,10 +1271,10 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
     bool inputActualSeqQ  = !((actualLenDimsQ  == 0) || (actualSeqLenQ  == nullptr) || (actualSeqLenQ->GetData<int64_t>()  == nullptr));
     bool inputActualSeqKV = !((actualLenDimsKV == 0) || (actualSeqLenKV == nullptr) || (actualSeqLenKV->GetData<int64_t>() == nullptr));
     int64_t actualSeqQSum = 0;
-    int64_t actualSeqTmp = 0U;
+    int64_t actualSeqTmp = 0;
 
     // SH格式单独校验
-    if (inputLayout == InputLayout::SH) {
+    if (inLayout == InputLayout::SH) {
         if (inputActualSeqQ) {
             for (uint32_t i = LOOP_BEGIN_NUM; i < b; ++i) {
                 actualSeqQSum = actualSeqQSum + static_cast<uint32_t>(actualSeqLenQ->GetData<int64_t>()[i]);
@@ -1293,7 +1293,7 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
         for (uint32_t i = LOOP_BEGIN_NUM; i < b; ++i) {
             actualSeqTmp = static_cast<int64_t>(actualSeqLenQ->GetData<int64_t>()[i]);
             OPS_ERR_IF(actualSeqTmp < 0 || actualSeqTmp > sQ,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths[%d](%lu) must be in range[0, %d]!", i, actualSeqTmp, sQ),
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths[%u](%ld) must be in range[0, %u]!", i, actualSeqTmp, sQ),
                             return false);
         }
     }
@@ -1305,17 +1305,17 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
             actualSeqTmp = static_cast<uint32_t>(actualSeqLenKV->GetData<int64_t>()[i]);
             if (contextKeyParams.isKvContinuous == 1) {
                 OPS_ERR_IF(actualSeqTmp < 0 || actualSeqTmp > sKV,
-                                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%d](%lu) must be in range[0, %u]!", i, actualSeqTmp, sKV),
+                                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%u](%ld) must be in range[0, %u]!", i, actualSeqTmp, sKV),
                                 return false);
             } else {
-                if ((inputLayout == InputLayout::BSND) || (inputLayout == InputLayout::BSH)) {
+                if ((inLayout == InputLayout::BSND) || (inLayout == InputLayout::BSH)) {
                     OPS_ERR_IF(actualSeqTmp < 0 || actualSeqTmp > contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(1),
-                                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%d](%lu) must be in range[0, %li]!", i, actualSeqTmp,
+                                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%u](%ld) must be in range[0, %li]!", i, actualSeqTmp,
                                                                     contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(1)),
                                     return false);
                 } else {
                     OPS_ERR_IF(actualSeqTmp < 0 || actualSeqTmp > contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(2),
-                                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%d](%lu) must be in range[0, %li]!", i, actualSeqTmp,
+                                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%u](%ld) must be in range[0, %li]!", i, actualSeqTmp,
                                                                     contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(2)),
                                     return false);
                 }
@@ -1327,7 +1327,7 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
 }
 
 bool PromptFlashAttentionTiling::CheckPseShiftTypeAndShape(ContextParamsForPFATiling& contextKeyParams,
-    const gert::StorageShape *pseShiftShape, uint32_t b, uint32_t n, uint32_t s1, uint32_t s2, uint32_t h) {
+    const gert::StorageShape *pseShiftShape, uint32_t b, uint32_t n, uint32_t s1, uint32_t s2) {
     pseShiftElemType = contextKeyParams.pseShiftDataType;
 
     OPS_ERR_IF((curShortSocName == platform_ascendc::SocVersion::ASCEND310P),
@@ -1482,7 +1482,7 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
     } else {
         if ((inputLayout == InputLayout::BNSD) || (inputLayout == InputLayout::NSD)) {
             OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDimNum() != 4,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim num[%ld] should be 4 if layout is BNSD or NSD!", antiquantScaleShape->GetStorageShape().GetDimNum()),
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim num[%zu] should be 4 if layout is BNSD or NSD!", antiquantScaleShape->GetStorageShape().GetDimNum()),
                             return false);
             OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 || antiquantScaleShape->GetStorageShape().GetDim(1) != n || 
                             antiquantScaleShape->GetStorageShape().GetDim(2) != 1 || antiquantScaleShape->GetStorageShape().GetDim(3) != d,
@@ -1490,7 +1490,7 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
                             antiquantScaleShape->GetStorageShape().GetDim(1), antiquantScaleShape->GetStorageShape().GetDim(2), antiquantScaleShape->GetStorageShape().GetDim(3)),
                             return false);
             OPS_ERR_IF(antiquantOffsetShape != nullptr && antiquantOffsetShape->GetStorageShape().GetDimNum() != 4,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim num[%ld] should be 4 if layout is BNSD or NSD!", antiquantOffsetShape->GetStorageShape().GetDimNum()),
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim num[%zu] should be 4 if layout is BNSD or NSD!", antiquantOffsetShape->GetStorageShape().GetDimNum()),
                             return false);
             OPS_ERR_IF(antiquantOffsetShape != nullptr && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 || antiquantOffsetShape->GetStorageShape().GetDim(1) != n || 
                             antiquantOffsetShape->GetStorageShape().GetDim(2) != 1 || antiquantOffsetShape->GetStorageShape().GetDim(3) != d),
@@ -1499,14 +1499,14 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
                             return false);
         } else if ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH)) {
             OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDimNum() != 2,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim num[%ld] should be 2 if layout is BSH or SH!", antiquantScaleShape->GetStorageShape().GetDimNum()),
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim num[%zu] should be 2 if layout is BSH or SH!", antiquantScaleShape->GetStorageShape().GetDimNum()),
                             return false);
             OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 || antiquantScaleShape->GetStorageShape().GetDim(1) != h,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim [%ld, %ld] is wrong!", antiquantScaleShape->GetStorageShape().GetDim(0),
                             antiquantScaleShape->GetStorageShape().GetDim(1)),
                             return false);
             OPS_ERR_IF(antiquantOffsetShape != nullptr && antiquantOffsetShape->GetStorageShape().GetDimNum() != 2,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim num[%ld] should be 2 if layout is BSH or SH!", antiquantOffsetShape->GetStorageShape().GetDimNum()),
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim num[%zu] should be 2 if layout is BSH or SH!", antiquantOffsetShape->GetStorageShape().GetDimNum()),
                             return false);
             OPS_ERR_IF(antiquantOffsetShape != nullptr && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 || antiquantOffsetShape->GetStorageShape().GetDim(1) != h),
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim [%ld, %ld] is wrong!", antiquantOffsetShape->GetStorageShape().GetDim(0),
@@ -1514,7 +1514,7 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
                             return false);
         } else if ((inputLayout == InputLayout::BSND)) {
             OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDimNum() != 3,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim num[%ld] should be 3 if layout is BSND!", antiquantScaleShape->GetStorageShape().GetDimNum()),
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim num[%zu] should be 3 if layout is BSND!", antiquantScaleShape->GetStorageShape().GetDimNum()),
                             return false);
             OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 || antiquantScaleShape->GetStorageShape().GetDim(1) != n || 
                             antiquantScaleShape->GetStorageShape().GetDim(2) != d,
@@ -1522,7 +1522,7 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
                             antiquantScaleShape->GetStorageShape().GetDim(1), antiquantScaleShape->GetStorageShape().GetDim(2)),
                             return false);
             OPS_ERR_IF(antiquantOffsetShape != nullptr && antiquantOffsetShape->GetStorageShape().GetDimNum() != 3,
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim num[%ld] should be 3 if layout is BSND!", antiquantOffsetShape->GetStorageShape().GetDimNum()),
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim num[%zu] should be 3 if layout is BSND!", antiquantOffsetShape->GetStorageShape().GetDimNum()),
                             return false);
             OPS_ERR_IF(antiquantOffsetShape != nullptr && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 || antiquantOffsetShape->GetStorageShape().GetDim(1) != n || 
                             antiquantOffsetShape->GetStorageShape().GetDim(2) != d),
@@ -2137,7 +2137,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     // 防护pse的数据类型和shape
     if (contextKeyParams.pseShift != nullptr) {
         usePseShift = 1;
-        if (!CheckPseShiftTypeAndShape(contextKeyParams, pseShiftShape, b, *n, s, seqInnerSize, h)) {
+        if (!CheckPseShiftTypeAndShape(contextKeyParams, pseShiftShape, b, *n, s, seqInnerSize)) {
             return ge::GRAPH_FAILED;
         }
     } else {
