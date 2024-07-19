@@ -287,7 +287,7 @@ protected:
     void EnableBandInvalidLineImplMode();
     bool SparseModeProcess(SparseEnum &sparseType);
     void SetSparseTilingInfo(SparseEnum &sparseType);
-    bool SparseBandModeCheck(int64_t maxS1Val, int64_t maxS2Val, int64_t minS1Val, int64_t minS2Val,
+    bool SparseBandModeCheck(int64_t maxS1Value, int64_t maxS2Value, int64_t minS1Value, int64_t minS2Value,
                              SparseEnum &sparseType);
     bool PretokenAndNexttokenAdjustment(SparseEnum &sparseType);
 
@@ -600,17 +600,17 @@ bool FlashAttentionScoreTilingBase::PretokenAndNexttokenAdjustment(SparseEnum &s
     return true;
 }
 
-bool FlashAttentionScoreTilingBase::SparseBandModeCheck(int64_t maxS1Val, int64_t maxS2Val, int64_t minS1Val,
-                                                        int64_t minS2Val, SparseEnum &sparseType)
+bool FlashAttentionScoreTilingBase::SparseBandModeCheck(int64_t maxS1Value, int64_t maxS2Value, int64_t minS1Value,
+                                                        int64_t minS2Value, SparseEnum &sparseType)
 {
     int64_t oriPreTokens = (sparseMode == BAND) ? (preTokens + s2Size - s1Size) : preTokens;
     int64_t oriNextTokens = (sparseMode == BAND) ? (nextTokens + s1Size - s2Size) : nextTokens;
     if (preTokens >= 0 && nextTokens >= 0) {
-        if (preTokens >= maxS1Val && nextTokens >= maxS2Val) {
+        if (preTokens >= maxS1Value && nextTokens >= maxS2Value) {
             OPS_LOG_W(context_,
                       "PreTokens[%ld] and nextTokens[%ld] config error, should not both greater than maxS1Val[%ld] "
                       "maxS2Val[%ld].",
-                      oriPreTokens, oriNextTokens, maxS1Val, maxS2Val);
+                      oriPreTokens, oriNextTokens, maxS1Value, maxS2Value);
             return true;
         }
         s1SparseValidSize = std::min(AlignUp(preTokens, HIGH_PERF_BLOCK_SIZE), s1Size);
@@ -630,7 +630,7 @@ bool FlashAttentionScoreTilingBase::SparseBandModeCheck(int64_t maxS1Val, int64_
 
     if (preTokens < 0 && nextTokens >= 0) {
         int64_t absPreTokens = std::abs(preTokens);
-        if (nextTokens >= absPreTokens && absPreTokens < minS2Val) {
+        if (nextTokens >= absPreTokens && absPreTokens < minS2Value) {
             // check need to enable AA_INVALID_LINE_HIGH_PRECISION
             EnableBandInvalidLineImplMode();
             s1SparseValidSize = std::min(AlignUp(preTokens, HIGH_PERF_BLOCK_SIZE), 0L);
@@ -641,14 +641,14 @@ bool FlashAttentionScoreTilingBase::SparseBandModeCheck(int64_t maxS1Val, int64_
         } else {
             OPS_LOG_E(context_,
                       "PreTokens[%ld] and nextTokens[%ld] config error with S1[%ld], there is no valid data block.",
-                      oriPreTokens, oriNextTokens, minS1Val);
+                      oriPreTokens, oriNextTokens, minS1Value);
             return false;
         }
     }
 
     if (preTokens >= 0 && nextTokens < 0) {
         int64_t absNextTokens = std::abs(nextTokens);
-        if (absNextTokens <= preTokens && absNextTokens < minS1Val) {
+        if (absNextTokens <= preTokens && absNextTokens < minS1Value) {
             // check need to enable AA_INVALID_LINE_HIGH_PRECISION
             EnableBandInvalidLineImplMode();
             s1SparseValidSize = std::min(AlignUp(preTokens, HIGH_PERF_BLOCK_SIZE), s1Size);
@@ -659,7 +659,7 @@ bool FlashAttentionScoreTilingBase::SparseBandModeCheck(int64_t maxS1Val, int64_
         } else {
             OPS_LOG_E(context_,
                       "PreTokens[%ld] and nextTokens[%ld] config error with S2[%ld], there is no valid data block.",
-                      oriPreTokens, oriNextTokens, minS2Val);
+                      oriPreTokens, oriNextTokens, minS2Value);
             return false;
         }
     }
@@ -887,7 +887,7 @@ bool FlashAttentionScoreTilingBase::AnalyzeDtype()
     }
 
     bmm2OutDtype = bmm1OutDtype;
-    OPS_LOG_D(context_, "get high precision flag: %d.", isHighPercision);
+    OPS_LOG_D(context_, "Get high precision flag: %d.", isHighPercision);
     return true;
 }
 
@@ -907,7 +907,7 @@ bool FlashAttentionScoreTilingBase::AnalyzeAttrs()
     keepProb = *keepProbPtr;
     scaleValue = *scaleValuePtr;
     n1Size = *n1SizePtr;
-    OPS_ERR_IF(n1Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "head num is zero."), return false);
+    OPS_ERR_IF(n1Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "Head num is zero."), return false);
     OPS_ERR_IF(keepProb <= 0.0 || keepProb > 1.0,
                OPS_REPORT_VECTOR_INNER_ERR(opName, "keepProb value must be in range of (0, 1]."), return false);
 
@@ -946,7 +946,7 @@ bool FlashAttentionScoreTilingBase::AnalyzeAttrs()
     }
     OPS_LOG_D(context_, "attrs: scale_value[%f] keep_prob[%f] pre_tockens[%ld] next_tockens[%ld] head_num[%ld]"
               "input_layout[%s] inner_precise[%d] sparse_mode[%ld] pseType[%ld].",
-              scaleValue, keepProb, preTokens, nextTokens, n1Size, inputLayout, implMode,sparseMode, pseType);
+              scaleValue, keepProb, preTokens, nextTokens, n1Size, inputLayout, implMode, sparseMode, pseType);
     return true;
 }
 
@@ -956,18 +956,18 @@ bool FlashAttentionScoreTilingBase::AnalyzeLayout()
     auto &keyShape = context_->GetInputShape(1)->GetStorageShape();
 
     size_t layoutLen = strlen(inputLayout);
-    OPS_LOG_D(context_, "get input_layout [%s].", inputLayout);
+    OPS_LOG_D(context_, "Get input_layout [%s].", inputLayout);
     OPS_ERR_IF(queryShape.GetDimNum() != layoutLen || keyShape.GetDimNum() != layoutLen,
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid layout[%s].", inputLayout), return false);
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "Invalid layout[%s].", inputLayout), return false);
     OPS_ERR_IF(!Analyze3DimLayout(queryShape, keyShape, layoutLen) ||
                    !Analyze4DimLayout(queryShape, keyShape, layoutLen),
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "get unsupported layout: %s", inputLayout), return false);
-    OPS_ERR_IF(gSize == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "gSize is zero"), return false);
-    OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "n2Size is zero"), return false);
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "Get unsupported layout: %s", inputLayout), return false);
+    OPS_ERR_IF(gSize == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "gSize is zero."), return false);
+    OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "n2Size is zero."), return false);
     OPS_ERR_IF(dSize > HEAD_DIM_MAX_VALUE || dSize <= 0L,
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "dSize is not in range:(0, 512]"), return false);
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "dSize is not in range:(0, 512]."), return false);
     OPS_ERR_IF(n1Size % n2Size != 0,
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "n1Size [%ld] should be a multiple of n2Size [%ld]", n1Size, n2Size),
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "n1Size [%ld] should be a multiple of n2Size [%ld].", n1Size, n2Size),
                return false);
     return true;
 }
@@ -3076,7 +3076,7 @@ protected:
 
     bool SetPseAlibiParams() override
     {
-        OPS_LOG_D(context_, "SetPseAlibiParams.");
+        OPS_LOG_D(context_, "Set PseAlibiParams.");
         auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
         if (pseShape == nullptr) {
             OPS_LOG_D(context_, "SetPseAlibiParams pseShape == nullptr.");
@@ -3287,14 +3287,14 @@ protected:
         return true;
     }
 
-    bool SparseNoMaskModeCheck(int64_t maxS1Val, int64_t maxS2Val, int64_t minS2Val,
+    bool SparseNoMaskModeCheck(int64_t maxS1Value, int64_t maxS2Value, int64_t minS2Value,
                                SparseEnum &sparseType)
     {
         if (nextTokens < 0) {
             OPS_LOG_E(context_, "nextTokens[%ld] config error, there is no valid data block.", nextTokens);
             return false;
         }
-        if (preTokens >= maxS1Val && nextTokens >= maxS2Val) {
+        if (preTokens >= maxS1Value && nextTokens >= maxS2Value) {
             return true;
         }
         for (int64_t i = 0L; i < bSize; ++i) {
@@ -3326,7 +3326,7 @@ protected:
             } else {
                 OPS_LOG_E(context_,
                           "preTokens[%ld] and nextTokens[%ld] config error with S[%ld], has invalid data block.",
-                          preTokens, nextTokens, minS2Val);
+                          preTokens, nextTokens, minS2Value);
                 return false;
             }
         }
@@ -3343,7 +3343,7 @@ protected:
 
         auto &prefixShape = prefixN->GetShape().GetStorageShape();
         if (prefixShape.GetDimNum() != 1) {
-            OPS_LOG_E(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %ld.", templateName,
+            OPS_LOG_E(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %zu.", templateName,
                       prefixShape.GetDimNum());
             return false;
         }
@@ -3411,7 +3411,7 @@ protected:
     bool GetSparseInfo(SparseEnum &sparseType) override
     {
         OPS_LOG_D(context_,
-                  "check sparse feature: preTokens[%ld], nextTokens[%ld], s1[%ld], s2[%ld], attenMaskExist[%d]",
+                  "check sparse feature: preTokens[%ld], nextTokens[%ld], s1[%ld], s2[%ld], attenMaskExist[%d].",
                   preTokens, nextTokens, s1Size, s2Size, attenMaskExistFlag);
         if (attenMaskExistFlag != 1 || tilingKeyLayout != LayoutType::LAYOUT_TND) {
             return true;
@@ -3427,8 +3427,8 @@ protected:
                 if (preTokens >= s1Size && nextTokens >= s2Size) {
                     return true;
                 }
-                int64_t minS2Val = *std::min_element(actualSeqLenKvData.begin(), actualSeqLenKvData.begin() + bSize);
-                if (!SparseNoMaskModeCheck(s1Size, s2Size, minS2Val, sparseType)) {
+                int64_t minS2Value = *std::min_element(actualSeqLenKvData.begin(), actualSeqLenKvData.begin() + bSize);
+                if (!SparseNoMaskModeCheck(s1Size, s2Size, minS2Value, sparseType)) {
                     return false;
                 }
             }
