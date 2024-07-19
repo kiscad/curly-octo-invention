@@ -39,3 +39,17 @@ reviewers:
 - shunqi
 - wangjun-qt
 - jiang-lirui
+
+files:
+  "blacklist.txt":
+    approvers:
+      - yangxu19921206
+      - li-shengxian
+  "CMakeLists.txt":
+    approvers:
+      - yangxu19921206
+      - li-shengxian
+  "LICENSE"
+    approvers:
+      - yangxu19921206
+      - li-shengxian

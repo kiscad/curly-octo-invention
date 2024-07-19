@@ -29,13 +29,16 @@ int main(int argc, char **argv)
     if (!platform.InitArgsInfo(argc, argv)) {
         return 1;
     }
-    if (!platform.LoadOpTilingSo("libUTest_OpTiling.so")) {
-        return 2;
+    if (!platform.LoadOpTilingSo()) {
+        return 1;
     }
 
     testing::InitGoogleTest(&argc, argv);
     int ret = RUN_ALL_TESTS();
 
-    (void)platform.UnLoadOpTilingSo();
+    if (!platform.UnLoadOpTilingSo()) {
+        return 1;
+    }
+
     return ret;
 }

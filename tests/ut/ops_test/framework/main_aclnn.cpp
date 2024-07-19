@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 #include <aclnn/aclnn_base.h>
 #include "tests/utils/platform.h"
+#include "tests/utils/log.h"
 
 using Platform = ops::adv::tests::utils::Platform;
 
@@ -30,18 +31,27 @@ int main(int argc, char **argv)
     if (!platform.InitArgsInfo(argc, argv)) {
         return 1;
     }
-    if (!platform.LoadOpProtoSo("libUTest_OpProto.so")) {
-        return 2;
+    if (!platform.LoadOpProtoSo()) {
+        return 1;
     }
-    if (!platform.LoadOpTilingSo("libUTest_OpTiling.so")) {
-        return 3;
+    if (!platform.LoadOpTilingSo()) {
+        return 1;
     }
 
     testing::InitGoogleTest(&argc, argv);
     int ret = RUN_ALL_TESTS();
 
-    (void)aclnnFinalize();
-    (void)platform.UnLoadOpTilingSo();
-    (void)platform.UnLoadOpProtoSo();
+    auto aclRet = aclnnFinalize();
+    if (aclRet != ACL_SUCCESS) {
+        LOG_ERR("aclnnFinalize ERROR: %d", aclRet);
+        return aclRet;
+    }
+    if (!platform.UnLoadOpTilingSo()) {
+        return 1;
+    }
+    if (!platform.UnLoadOpProtoSo()) {
+        return 1;
+    }
+
     return ret;
 }

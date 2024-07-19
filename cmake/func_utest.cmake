@@ -29,9 +29,6 @@ set(_OpsTestUt_OpTilingLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLib
 # 缓存此次编译 Kernel 目标(多 dtype 场景下可能有多个)
 set(_OpsTestUt_OpKernelLibraries "" CACHE INTERNAL "" FORCE)
 
-# 缓存所有算子 UTest 场景 Kernel 源码
-set(_OpsTestUt_OpKernelSources "" CACHE INTERNAL "" FORCE)
-
 # 缓存所有算子 UTest 场景 UTest用例 动态库相关信息
 set(_OpsTestUt_UTestCaseLibraries        "" CACHE INTERNAL "" FORCE)
 set(_OpsTestUt_UTestAclnnCaseLibraries   "" CACHE INTERNAL "" FORCE)
@@ -377,7 +374,6 @@ function(OpsTest_Level1_AddOpKernelShared)
     set(_TargetPrefix  ${UTest_NamePrefix}_${TMP_BRIEF}_OpKernel)
     aux_source_directory(${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE} _Sources)
     list(APPEND _Sources ${TMP_SOURCES_EXT})
-    set(_OpsTestUt_OpKernelSources ${_OpsTestUt_OpKernelSources} ${_Sources} CACHE INTERNAL "" FORCE)
 
     set(_PrivateIncludeDirectories
             ${_OpsTest_GenDirInc}
@@ -756,21 +752,21 @@ function(OpsTest_AddLaunch)
         message(FATAL_ERROR "_OpsTestUt_UTestCaseLibraries and _OpsTestUt_UTestAclnnCaseLibraries both empty.")
     endif ()
 
-    set(_UTest_OpTilingLibrary)
     set(_UTest_OpApiLibrary)
     set(_UTest_OpProtoLibrary)
+    set(_UTest_OpTilingLibrary)
     set(_UTest_Main)                     # UTest 用例可执行程序(常规)
     set(_UTest_Main_Aclnn)               # UTest 用例可执行程序(Aclnn)
     add_custom_target(ops_test_utest)
-
-    # OpTiling 动态库
-    OpsTest_AddOpTilingShared()
 
     # OpApi 动态库(可选)
     OpsTest_AddOpApiShared()
 
     # OpProto 动态库(可选)
     OpsTest_AddOpProtoShared()
+
+    # OpTiling 动态库(必选)
+    OpsTest_AddOpTilingShared()
 
     # UTest 用例可执行程序(常规)
     if (_OpsTestUt_UTestCaseLibraries)
@@ -840,17 +836,14 @@ function(OpsTest_AddLaunch)
                     -Wl,--no-whole-archive
                     c_sec
         )
-        add_dependencies(${_UTest_Main_Aclnn} ${_UTest_OpTilingLibrary} ${_UTest_OpProtoLibrary})
+        add_dependencies(${_UTest_Main_Aclnn} ${_UTest_OpProtoLibrary} ${_UTest_OpTilingLibrary})
         add_dependencies(ops_test_utest ${_UTest_Main_Aclnn})
         OpsTest_RunLaunch(EXECUTABLE ${_UTest_Main_Aclnn})
     endif ()
 
     # 生成覆盖率
     set(_FilterDirectories)
-    if (NOT TESTS_UT_OPS_TEST_CI_PR)
-        set(_FilterDirectories ${_OpsTestUt_OpKernelSources})
-        list(REMOVE_DUPLICATES _FilterDirectories)
-    endif ()
+    list(REMOVE_DUPLICATES _FilterDirectories)
     OpsTest_GenerateCoverage(TARGET ops_test_utest FILTER_DIRECTORIES ${_FilterDirectories})
 endfunction()
 

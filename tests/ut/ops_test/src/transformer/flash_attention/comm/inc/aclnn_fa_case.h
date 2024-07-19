@@ -25,6 +25,7 @@ namespace ops::adv::tests::fa {
 class AclnnFaCase : public ops::adv::tests::fa::FaCase {
 public:
     using AclnnContext = ops::adv::tests::utils::AclnnContext;
+    using AclnnFaParam = ops::adv::tests::fa::AclnnFaParam;
 
 public:
     /* 算子控制信息 */
