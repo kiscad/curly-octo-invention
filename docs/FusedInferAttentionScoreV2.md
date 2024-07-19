@@ -93,8 +93,6 @@
        **说明**：
        query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N
     
-       
-    
     - numKeyValueHeads（int64\_t，计算输入）：Host侧的int，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景，数据类型支持INT64。用户不特意指定时可传入默认值0，表示和key/value的head个数相等，需要满足numHeads整除numKeyValueHeads，numHeads与numKeyValueHeads的比值不能大于64。在BNSD场景下，还需要与shape中的key/value的N轴shape值相同，否则执行异常。
     
     - sparseMode（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持：INT64。Q_S为1时该参数无效。
@@ -169,15 +167,27 @@
     - 输入为INT8，输出为FLOAT16的场景：入参deqScale1、quantScale1、deqScale2需要同时存在，若存在入参quantOffset2 或 quantScale2（即不为nullptr），则报错并返回。
     - 输入全为FLOAT16或BFLOAT16，输出为INT8的场景：入参quantScale2需存在，quantOffset2可选，不传时默认为0，若存在入参deqScale1 或 quantScale1 或 deqScale2（即不为nullptr），则报错并返回。
     - 入参 quantScale2 和 quantOffset2 支持 per-tensor/per-channel 两种格式和 FLOAT32/BFLOAT16 两种数据类型。若传入 quantOffset2 ，需保证其类型和shape信息与 quantScale2 一致。当输入为BFLOAT16时，同时支持 FLOAT32和BFLOAT16 ，否则仅支持 FLOAT32 。per-channel 格式，当输出layout为BSH时，要求 quantScale2 所有维度的乘积等于H；其他layout要求乘积等于N*D。（建议输出layout为BSH时，quantScale2 shape传入[1,1,H]或[H]；输出为BNSD时，建议传入[1,N,1,D]或[N,D]；输出为BSND时，建议传入[1,1,N,D]或[N,D]）
--   antiquantScale和antiquantOffset参数约束：
+-   伪量化参数 antiquantScale和antiquantOffset约束：
     - 支持per-channel、per-tensor和per-token三种模式：
       - per-channel模式:两个参数BNSD场景下shape为\(2, N, 1, D\)，BSND场景下shape为\(2, N, D\)，BSH场景下shape为\(2, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同，antiquantMode置0。
       - per-tensor模式:两个参数的shape均为(2)，数据类型和query数据类型相同, antiquantMode置0。
       - per-token模式:两个参数的shape均为\(2, B, S\), 数据类型固定为FLOAT32, antiquantMode置1。
+-   KV分离量化参数 KeyAntiquanScale、valueAntiquantScale、KeyAntiquantOffset和valueAntiquantOffset约束：
+    - 支持per-channel、per-tensor和per-token三种模式：
+      - per-channel模式:两个参数BNSD场景下shape为\(1, N, 1, D\)，BSND场景下shape为\(1, N, D\)，BSH场景下shape为\(1, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同。
+      - per-tensor模式:两个参数的shape均为(1)，数据类型和query数据类型相同。
+      - per-token模式:两个参数的shape均为\(1, B, S\), 数据类型固定为FLOAT32。
+    - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
 
     - 支持对称量化和非对称量化：
       - 非对称量化模式下， antiquantScale和antiquantOffset参数需同时存在。
       - 对称量化模式下，antiquantOffset可以为空（即nullptr）；当antiquantOffset参数为空时，执行对称量化，否则执行非对称量化。
+-   prefix相关参数约束：
+      - keySharedPrefix和valueSharedPrefix要么都为空，要么都不为空
+      - keySharedPrefix和valueSharedPrefix都不为空时，keySharedPrefix、valueSharedPrefix、key、value的维度相同、dtype保持一致。
+      - keySharedPrefix和valueSharedPrefix都不为空时，keySharedPrefix的shape第一维batch必须为1，layout为BNSD和BSND情况下N、D轴要与key一致、BSH情况下H要与key一致，valueSharedPrefix同理。
+      - 当actualSharedPrefixLen存在时，actualSharedPrefixLen的shape需要为[1]，值不能大于keySharedPrefix和valueSharedPrefix的S
+      - 公共前缀的S加上key或value的S的结果，要满足原先key或value的S的限制
 
 - **当Q_S大于1时**：
    -   query，key，value输入，功能使用限制如下：
@@ -264,10 +274,10 @@ REG_OP(FusedInferAttentionScore)
     .OPTIONAL_INPUT(block_table, TensorType({DT_INT32}))
     .OPTIONAL_INPUT(query_padding_size, TensorType({DT_INT64}))
     .OPTIONAL_INPUT(kv_padding_size, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(key_antiquant_scale, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(key_antiquant_offset, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(value_antiquant_scale, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(value_antiquant_offset, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(key_antiquant_scale, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(key_antiquant_offset, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(value_antiquant_scale, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(value_antiquant_offset, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OPTIONAL_INPUT(key_shared_prefix, TensorType({DT_INT8, DT_FLOAT16,DT_BF16}))
     .OPTIONAL_INPUT(value_shared_prefix, TensorType({DT_INT8, DT_FLOAT16,DT_BF16}))
     .OPTIONAL_INPUT(actual_shared_prefix_len, TensorType({DT_INT64}))
