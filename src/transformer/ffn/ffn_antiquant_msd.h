@@ -109,8 +109,8 @@ public:
     __aicore__ inline void AllocLocalTensor(TPipe *tPipe);
     __aicore__ inline void Process();
     __aicore__ inline void PreProcessMM1(TilingConfig tilingParams, ExpertParallInfo mmExpertParallInfo);
-    __aicore__ inline void PreProcessMM2(uint32_t offsetM, TilingConfig tilingParams, uint32_t &syncCount,
-                                         ExpertParallInfo mmExpertParallInfo);
+    __aicore__ inline void PreProcessMM2(uint32_t offsetM, uint32_t curBaseK, TilingConfig tilingParams,
+                                         uint32_t &syncCount, ExpertParallInfo mmExpertParallInfo);
     __aicore__ inline void MM1VectorTiling(TilingConfig &tilingParams);
     __aicore__ inline void MM2VectorTiling(uint32_t curV2BaseN, uint32_t blockDimK, uint32_t v2BaseM,
                                            TilingConfig &tilingParams);
@@ -557,9 +557,9 @@ FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::PreProcessMM1(TilingC
 
 template <typename xT, typename wT, typename mm1Type, typename mm2Type, typename c1T, typename yT, typename biasT>
 __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::PreProcessMM2(
-    uint32_t offsetM, TilingConfig tilingParams, uint32_t &syncCount, ExpertParallInfo mmExpertParallInfo)
+    uint32_t offsetM,  uint32_t curBaseK, TilingConfig tilingParams, uint32_t &syncCount,
+    ExpertParallInfo mmExpertParallInfo)
 {
-    uint32_t curBaseK = tilingParams.vecBaseK;
     uint32_t curBaseM = tilingParams.vecBaseM;
     uint32_t aOffsetGm;
     uint32_t gmReduceOffset;
@@ -581,8 +581,7 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
                       tilingParams.vecBlockDimM * tilingParams.vecBlockDimK &&
         subBlockIdx_ == 0) {
         aOffsetGm = (mmExpertParallInfo.LocalOffset[expertIdxInParaGroupMM1] * ANTIQUANT_MSD_STEP +
-                     vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) *
-                        tilingParams.k +
+                    vec1BlockMIdx_ * tilingParams.vecSingleM + offsetM) * tilingParams.k +
                     vec1BlockKIdx_ * tilingParams.vecBaseK;
         CalcAMax(tilingParams, gmReduceOffset, curBaseM, offsetM, reduceMax2WorkspaceGm_);
         CalcA1A2(tilingParams, offsetM, curBaseM, curBaseK, aOffsetGm, workspaceMM2AMatrixGm_);
@@ -1147,8 +1146,8 @@ __aicore__ inline void FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>
             Elewise1(curV2BaseM1, curV2BaseN1);
         }
         // MM2 左矩阵输入进行预处理
-        MM2VectorTiling(curV2BaseN1, tilingParams1.cubeBlockDimN, curV2BaseM1, tilingParams2);
-        PreProcessMM2(offsetM, tilingParams2, syncCount2, mm1ExpertParallInfo);
+        MM2VectorTiling(tilingParams1.cubeSingleN, tilingParams1.cubeBlockDimN, curV2BaseM1, tilingParams2);
+        PreProcessMM2(offsetM, curV2BaseN1, tilingParams2, syncCount2, mm1ExpertParallInfo);
         if (offsetM + curV2BaseM1 < tilingParams1.mCube) {
             SetFlag<HardEvent::MTE3_MTE2>(eventIdMTE3ToMTE2);
         }
