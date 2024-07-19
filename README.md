@@ -78,8 +78,8 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | FFNV2                      | 相较于FFN，新增了tokensIndexFlag参数，以支持输入expertTokens为索引值。 | [FFNV2](./docs/FFNV2.md)                                     |
 | FFNV3                      | 相较于FFNV2，expertTokens从aclIntArray指针输入改为了aclTensor指针输入。 | [FFNV3](./docs/FFNV3.md)                                     |
 | PromptFlashAttention       | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | [PromptFlashAttention](./docs/PromptFlashAttention.md)       |
-| PromptFlashAttentionV2     | 相较于PromptFlashAttention增强全量化功能                     | [PromptFlashAttentionV2](./docs/PromptFlashAttentionV2.md)   |
-| PromptFlashAttentionV3     | 相较于PromptFlashAttentionV2新增innerPrecise增加精度模式     | [PromptFlashAttentionV3](./docs/PromptFlashAttentionV3.md)   |
+| PromptFlashAttentionV2     | 相较于PromptFlashAttention新增量化特性、sparse特性、指定key/value的有效Sequence Length特性                   | [PromptFlashAttentionV2](./docs/PromptFlashAttentionV2.md)   |
+| PromptFlashAttentionV3     | 相较于PromptFlashAttentionV2新增支持指定精度模式特性    | [PromptFlashAttentionV3](./docs/PromptFlashAttentionV3.md)   |
 | IncreFlashAttention        | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | [IncreFlashAttention](./docs/IncreFlashAttention.md)         |
 | IncreFlashAttentionV2      | 在IncreFlashAttention基础上新增量化特性                      | [IncreFlashAttentionV2](./docs/IncreFlashAttentionV2.md)     |
 | IncreFlashAttentionV3      | 在IncreFlashAttentionV2基础上新增位置编码，page attention，kv cache反量化特性 | [IncreFlashAttentionV3](./docs/IncreFlashAttentionV3.md)     |
