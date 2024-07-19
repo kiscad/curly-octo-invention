@@ -305,7 +305,6 @@ REG_OP(FlashAttentionScore)
     std::vector<float> softmaxMaxHostData(2048, 3.0);
     std::vector<float> softmaxSumHostData(2048, 3.0);
 
-
     ret = CreateAclTensor(qHostData, qShape, &qDeviceAddr, aclDataType::ACL_FLOAT16, &q);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(kHostData, kShape, &kDeviceAddr, aclDataType::ACL_FLOAT16, &k);
@@ -320,7 +319,7 @@ REG_OP(FlashAttentionScore)
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(softmaxSumHostData, softmaxSumShape, &softmaxSumDeviceAddr, aclDataType::ACL_FLOAT, &softmaxSum);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
-
+    
     std::vector<int64_t> prefixOp = {0};
     std::vector<int64_t> qStartIdxOp = {0};
     std::vector<int64_t> kvStartIdxOp = {0};
@@ -336,38 +335,38 @@ REG_OP(FlashAttentionScore)
     int64_t sparseMod = 0;
     int64_t pseType = 1;
     char layOut[5] = {'S', 'B', 'H', 0};
-
+    
     // 3. 调用CANN算子库API，需要修改为具体的Api名称
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
-
+    
     // 调用aclnnFlashAttentionScore第一段接口
     ret = aclnnFlashAttentionScoreV2GetWorkspaceSize(
               q, k, v, pse, dropMask, padding, attenmask, prefix, qStartIdx, kvStartIdx, scaleValue,
               keepProb, preTockens, nextTockens, headNum, layOut, innerPrecise,
               sparseMod, pseType, softmaxMax, softmaxSum, softmaxOut, attentionOut, &workspaceSize, &executor);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreV2GetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
-
+    
     // 根据第一段接口计算出的workspaceSize申请device内存
     void* workspaceAddr = nullptr;
     if (workspaceSize > 0) {
       ret = aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret); return ret);
     }
-
+    
     // 调用aclnnFlashAttentionScore第二段接口
     ret = aclnnFlashAttentionScoreV2(workspaceAddr, workspaceSize, executor, stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreV2 failed. ERROR: %d\n", ret); return ret);
-
+    
     // 4. （固定写法）同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
-
+    
     // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
     PrintOutResult(attentionOutShape, &attentionOutDeviceAddr);
     PrintOutResult(softmaxMaxShape, &softmaxMaxDeviceAddr);
     PrintOutResult(softmaxSumShape, &softmaxSumDeviceAddr);
-
+    
     // 6. 释放aclTensor和aclScalar，需要根据具体API的接口定义修改
     aclDestroyTensor(q);
     aclDestroyTensor(k);
@@ -376,7 +375,7 @@ REG_OP(FlashAttentionScore)
     aclDestroyTensor(attentionOut);
     aclDestroyTensor(softmaxMax);
     aclDestroyTensor(softmaxSum);
-
+    
     // 7. 释放device资源
     aclrtFree(qDeviceAddr);
     aclrtFree(kDeviceAddr);
@@ -391,7 +390,8 @@ REG_OP(FlashAttentionScore)
     aclrtDestroyStream(stream);
     aclrtResetDevice(deviceId);
     aclFinalize();
-
+    
     return 0;
   }
+
   ```

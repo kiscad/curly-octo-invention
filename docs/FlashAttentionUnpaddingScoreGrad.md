@@ -381,7 +381,6 @@ REG_OP(FlashAttentionScoreGrad)
     std::vector<short> dkHostData(32768, 0);
     std::vector<short> dvHostData(32768, 0);
 
-
     ret = CreateAclTensor(qHostData, qShape, &qDeviceAddr, aclDataType::ACL_FLOAT16, &q);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(kHostData, kShape, &kDeviceAddr, aclDataType::ACL_FLOAT16, &k);
@@ -404,7 +403,7 @@ REG_OP(FlashAttentionScoreGrad)
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(dvHostData, dvShape, &dvDeviceAddr, aclDataType::ACL_FLOAT16, &dv);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
-
+    
     std::vector<int64_t> prefixOp = {0};
     aclIntArray* prefix = aclCreateIntArray(prefixOp.data(), 1);
     std::vector<int64_t>  acSeqQLenOp = {256};
@@ -418,40 +417,40 @@ REG_OP(FlashAttentionScoreGrad)
     int64_t headNum = 1;
     int64_t innerPrecise = 0;
     int64_t sparseMod = 0;
-
+    
     char layOut[5] = {'T', 'N', 'D', 0};
-
+    
     // 3. 调用CANN算子库API，需要修改为具体的Api名称
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
-
+    
     // 调用aclnnFlashAttentionUnpaddingScoreGrad第一段接口
     ret = aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(q, k, v, dx, pse, dropMask, padding,
               attenmask, softmaxMax, softmaxSum, softmaxIn, attentionIn, prefix, acSeqQLen, acSeqKvLen,
               scaleValue, keepProb, preTockens, nextTockens, headNum, layOut, innerPrecise, sparseMod,
               dq, dk, dv, dpse, &workspaceSize, &executor);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
-
+    
     // 根据第一段接口计算出的workspaceSize申请device内存
     void* workspaceAddr = nullptr;
     if (workspaceSize > 0) {
       ret = aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret); return ret);
     }
-
+    
     // 调用aclnnFlashAttentionUnpaddingScoreGrad第二段接口
     ret = aclnnFlashAttentionUnpaddingScoreGrad(workspaceAddr, workspaceSize, executor, stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionUnpaddingScoreGrad failed. ERROR: %d\n", ret); return ret);
-
+    
     // 4. （固定写法）同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
-
+    
     // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
     PrintOutResult(dqShape, &dqDeviceAddr);
     PrintOutResult(dkShape, &dkDeviceAddr);
     PrintOutResult(dvShape, &dvDeviceAddr);
-
+    
     // 6. 释放aclTensor和aclScalar，需要根据具体API的接口定义修改
     aclDestroyTensor(q);
     aclDestroyTensor(k);
@@ -464,7 +463,7 @@ REG_OP(FlashAttentionScoreGrad)
     aclDestroyTensor(dq);
     aclDestroyTensor(dk);
     aclDestroyTensor(dv);
-
+    
     // 7. 释放device资源
     aclrtFree(qDeviceAddr);
     aclrtFree(kDeviceAddr);
@@ -484,8 +483,8 @@ REG_OP(FlashAttentionScoreGrad)
     aclrtDestroyContext(context);
     aclrtResetDevice(deviceId);
     aclFinalize();
-
+    
     return 0;
   }
-  ```
 
+  ```

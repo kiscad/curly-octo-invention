@@ -211,7 +211,7 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
 
 编译成功后在 `cann-ops-adv/output` 目录生成自定义算子包：CANN-custom_ops-\<cann_version>-linux.\<arch>.run。
 
-### 自定义算子包安装
+### 自定义算子包安装<a name="2"></a>
 
 安装前，需确保所安装的自定义算子包与所安装CANN开发套件包CPU架构一致，并且要先设置CANN开发套件包环境变量，然后再进行安装，仅支持在配套版本安装自定义算子包，安装命令如下：
 
@@ -248,13 +248,13 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
 
 上述cmake编译参数详细解释请参见[cmake编译参数说明](./docs/common/cmake编译参数说明.md)。
 
-**说明**：当前还提供了一键式编译脚本，命令如下：
+**说明**：当前还提供了一键式编译脚本，命令如下，执行完自定义算子包一键式编译命令，需要完成[自定义算子包安装](#2)后，才能执行后续命令。
 
   ```bash
   cd cann-ops-adv
-  bash build.sh         #编译所有算子
-  bash build.sh -t      #编译并执行所有算子UT
-  bash build.sh -e      #编译并执行所有算子examples用例
+  bash build.sh         #自定义算子包编译
+  bash build.sh -t      #单元测试编译执行
+  bash build.sh -e      #示例工程编译执行
   ```
 
 ## 开发指导
@@ -265,7 +265,11 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
 
 ### 融合算子设计介绍
 
-详情请参见[FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)，[IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)，[PFA算子设计介绍](./docs/common/PromptFlashAttention算子设计介绍.md)，[FFN算子设计介绍](./docs/common/FFN算子设计介绍.md)。
+cann-ops-adv仓提供了如下融合算子的代码实现设计，方便开发人员更深入的理解融合算子：
+- [FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)
+- [IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)
+- [PFA算子设计介绍](./docs/common/PromptFlashAttention算子设计介绍.md)
+- [FFN算子设计介绍](./docs/common/FFN算子设计介绍.md)
 
 ## 贡献指南
 
