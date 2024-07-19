@@ -138,7 +138,7 @@
     -   kvCache的搬运起点计算公式为：Smax - kvPaddingSize - actualSeqLengths；kvCache的搬运终点计算公式为：Smax - kvPaddingSize。其中kvCache的搬运起点或终点小于0时，返回数据结果为全0。
     -   kvPaddingSize小于0时将被置为0。
     -   需要与actualSeqLengths参数一起使能，否则默认为kv右padding场景。
-    -   需要与attenMask参数一起使能，且需要保证attenMask含义正确，即能够正确的对无效数据进行隐藏。否则将引入精度问题。
+    -   与attenMask参数一起使能时，需要保证attenMask含义正确，即能够正确的对无效数据进行隐藏。否则将引入精度问题。
 -   antiquantScale和antiquantOffset参数约束：
     - 支持per-channel、per-tensor和per-token三种模式：
       - per-channel模式：两个参数BNSD场景下shape为\(2, N, 1, D\)，BSND场景下shape为\(2, N, D\)，BSH场景下shape为\(2, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同。

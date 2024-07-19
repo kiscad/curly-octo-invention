@@ -223,10 +223,10 @@
       -   支持B轴小于等于65536，支持N轴小于等于256，支持D轴小于等于512。
       -   query、key、value输入类型均为INT8的场景暂不支持。
   -   page attention场景:
-      -   page attention的使能必要条件是blocktable存在且有效，同时key、value是按照blocktable中的索引在一片连续内存中排布，支持key、value dtype为FLOAT16/BFLOAT16/INT8，在该场景下key、value的inputLayout参数无效。
+      -   page attention的使能必要条件是blocktable存在且有效，同时key、value是按照blocktable中的索引在一片连续内存中排布，支持key、value dtype为FLOAT16/BFLOAT16/INT8，在该场景下inputLayout对key、value无效。
       -   blockSize是用户自定义的参数，该参数的取值会影响page attention的性能，在使能page attention场景下，blockSize需要传入非0值, 且blocksize最大不超过512。key、value输入类型为FLOAT16/BFLOAT16时需要16对齐，key、value 输入类型为INT8时需要32对齐，推荐使用128。通常情况下，page attention可以提高吞吐量，但会带来性能上的下降。
-      -   page attention使能场景下，当输入kv cache排布格式为（blocknum, blocksize, H），且 numKvHeads * headDim 超过64k时，受硬件指令约束，会被拦截报错。可通过使能GQA（减小 numKvHeads）或调整kv cache排布格式为（blocknum, numKvHeads, blocksize, D）解决。
-      -   page attention场景的参数key、value各自对应tensor的shape所有维度相乘不能超过int32的表示范围。
+      -   page attention使能场景下，当输入kv cache排布格式为（blocknum, blocksize, H），当 H 超过64k时，受硬件指令约束，会被拦截报错。（H=numKvHeads * headDims）
+      -   page attention使能场景下，支持kv cache排布格式为（blocknum, numKvHeads, blocksize, headDims），此时query layout仅支持BNSD。
   -   page attention的使能场景下，以下场景输入S需要大于等于maxBlockNumPerSeq * blockSize
       - 使能 Attention mask，如 mask shape为 \(B, 1, 1, S\)
       - 使能 pseShift，如 pseShift shape为\(B, N, 1, S\)
@@ -235,7 +235,7 @@
       -   kv左padding场景kvCache的搬运起点计算公式为：KV_S - kvPaddingSize - actualSeqLengths。kvCache的搬运终点计算公式为：KV_S - kvPaddingSize。其中kvCache的搬运起点或终点小于0时，返回数据结果为全0。
       -   kv左padding场景kvPaddingSize小于0时将被置为0。
       -   kv左padding场景需要与actualSeqLengths参数一起使能，否则默认为kv右padding场景。
-      -   kv左padding场景需要与attenMask参数一起使能，且需要保证attenMask含义正确，即能够正确的对无效数据进行隐藏。否则将引入精度问题。
+      -   kv左padding场景与attenMask参数一起使能时，需要保证attenMask含义正确，即能够正确的对无效数据进行隐藏。否则将引入精度问题。
   -   pseShift功能使用限制如下：
       - pseShift数据类型需与query数据类型保持一致。
       - 仅支持D轴对齐，即D轴可以被16整除。
@@ -292,7 +292,15 @@ REG_OP(FusedInferAttentionScore)
 
 ## 调用示例
 
-示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
+该融合算子有两种调用方式：
+
+- PyTorch框架调用
+
+  如果通过PyTorch单算子方式调用该融合算子，则需要参考PyTorch融合算子[torch_npu.npu_fused_infer_attention_score](https://hiascend.com/document/redirect/PyTorchAPI)；如果用户定制了该融合算子，则需要参考《Ascend C算子开发》手册[适配PyTorch框架](https://hiascend.com/document/redirect/CannCommunityAscendCInvorkOnNetwork)。
+
+- aclnn单算子调用方式
+
+  通过aclnn单算子调用示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
 ```c++
 
 #include <iostream>
