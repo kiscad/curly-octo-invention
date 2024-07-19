@@ -11,17 +11,13 @@
 
 import numpy as np
 import sys
+import os
 
 if __name__ == '__main__':
-    case_name = sys.argv[1]
-    print_head = "====================== Show sample " + case_name + " result start ================="
-    y = "no output"
-    if case_name == 'test_ffn':
-        y = np.fromfile("ffn_output_y.bin", dtype=np.float16)
-    elif case_name == 'test_ffn_v2':
-        y = np.fromfile("ffn_v2_output_y.bin", dtype=np.float16)
-    elif case_name == 'test_ffn_v3':
-        y = np.fromfile("ffn_v3_output_y.bin", dtype=np.float16)
-    else:
-        raise RuntimeError(f"Invalid case name:", case_name)
-    print(f"{case_name} output: ", y)
+    test_case = sys.argv[1]
+    print_head = "====================== Show sample " + test_case + " result start ================="
+    file = test_case + '.bin'
+    if not os.path.isfile(file):
+        raise RuntimeError(f"Invalid case name:", test_case)
+    y = np.fromfile(file, dtype=np.float16)
+    print(f"{test_case} output: ", y)

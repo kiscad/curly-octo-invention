@@ -26,6 +26,13 @@ using namespace ffn_example;
 
 int main(int argc, char **argv)
 {
+    if (argv == nullptr || argc < 2) { // 2: exeFile and test_case
+        LOG_PRINT("Number of nput parameter error, except >= 2 but got %d inputs.\n", argc);
+        return 0;
+    }
+    std::string test_case(argv[1]);
+    bool no_expert = test_case.find("no_expert") != std::string::npos;
+
     // 1. （固定写法）device/context/stream初始化，参考AscendCL对外接口列表
     // 根据自己的实际device填写deviceId
     int32_t deviceId = 0;
@@ -49,6 +56,11 @@ int main(int argc, char **argv)
     std::vector<int64_t> yShape = {bs, h};
     std::vector<int64_t> expertToken{16, 16, 16, 16};
     std::vector<int16_t> yData(bs * h, 0);
+    if (no_expert) {
+        weight1Shape = {h, n};
+        weight2Shape = {n, h};
+        bias1Shape = {n};
+    }
 
     const char *activation = "relu";
     int64_t innerPrecise = 1;
@@ -58,10 +70,6 @@ int main(int argc, char **argv)
 
     uint64_t workspaceSize = 0;
 
-    if (argv == nullptr || argv[0] == nullptr) {
-        LOG_PRINT("Environment error, Argv=%p, Argv[0]=%p", argv, argv == nullptr ? nullptr : argv[0]);
-        return 0;
-    }
     std::string exeFile(argv[0]);
     std::string currentPath = std::string(exeFile.substr(0, exeFile.rfind('/')) + "/");
     std::string xFilePath = currentPath + "x.bin";
@@ -76,9 +84,11 @@ int main(int argc, char **argv)
     ret = CreateAclTensor(weight2FilePath, weight2Shape, 2, &addrs.weight2, aclDataType::ACL_FLOAT16, &params.weight2);
     CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
 
-    ret = CreateAclTensor(expertToken, expertShape, &addrs.expertTokens, aclDataType::ACL_INT64,
-                          &params.expertTokensTensor);
-    CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
+    if (!no_expert) {
+        ret = CreateAclTensor(expertToken, expertShape, &addrs.expertTokens, aclDataType::ACL_INT64,
+                              &params.expertTokensTensor);
+        CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
+    }
 
     std::string bias1FilePath = currentPath + "bias1.bin";
     ret = CreateAclTensor(bias1FilePath, bias1Shape, 2, &addrs.bias1, aclDataType::ACL_FLOAT16, &params.bias1);
@@ -115,8 +125,8 @@ int main(int argc, char **argv)
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret);
               FreeResource(params, addrs, deviceId, &context, &stream); return ret);
 
-    std::string yFileName = "ffn_v3_output_y.bin";
-    SaveOutResult<float>(yFileName, yShape, &addrs.y);
+    std::string outFile = test_case + ".bin";
+    SaveOutResult<float>(outFile, yShape, &addrs.y);
 
     // 6. 释放aclTensor，需要根据具体API的接口定义修改; 释放device资源
     FreeResource(params, addrs, deviceId, &context, &stream);

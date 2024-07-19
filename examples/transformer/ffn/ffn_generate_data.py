@@ -10,19 +10,13 @@
 # ======================================================================================================================
 
 import numpy as np
-import sys
 
 if __name__ == '__main__':
-    case_name = sys.argv[1]
-    if case_name == 'test_ffn' or case_name == 'test_ffn_v2' or case_name == 'test_ffn_v3':
-        x = np.random.uniform(-0.1, 0.1, (64, 1024)).astype(np.float16)
-        weight1 = np.random.uniform(-0.1, 0.1, (4, 1024, 2048)).astype(np.float16)
-        weight2 = np.random.uniform(-0.1, 0.1, (4, 2048, 1024)).astype(np.float16)
-        bias1 = np.random.uniform(-0.1, 0.1, (4, 2048)).astype(np.float16)
-        x.tofile('x.bin')
-        weight1.tofile('weight1.bin')
-        weight2.tofile('weight2.bin')
-        bias1.tofile('bias1.bin')
-
-    else:
-        raise RuntimeError(f"Invalid case name:", case_name)
+    x = np.random.uniform(-0.1, 0.1, (64, 1024)).astype(np.float16)
+    weight1 = np.random.uniform(-0.1, 0.1, (4, 1024, 2048)).astype(np.float16)
+    weight2 = np.random.uniform(-0.1, 0.1, (4, 2048, 1024)).astype(np.float16)
+    bias1 = np.random.uniform(-0.1, 0.1, (4, 2048)).astype(np.float16)
+    x.tofile('x.bin')
+    weight1.tofile('weight1.bin')
+    weight2.tofile('weight2.bin')
+    bias1.tofile('bias1.bin')

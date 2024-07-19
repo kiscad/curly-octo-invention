@@ -135,8 +135,8 @@ cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步�
      如下以[json源码](https://github.com/nlohmann/json/)编译安装为例，安装命令如下：
 
      ```bash
-     mkdir build && cd build                 # 在json源码根目录下创建build目录并进入
-     cmake ..
+     mkdir build && cd build              # 在json源码根目录下创建build目录并进入
+     cmake .. -DJSON_BuildTests=OFF
      make
      make install                         # root用户安装json
      # sudo make install                  # 非root用户安装json

@@ -55,7 +55,7 @@ function(add_execute_example)
     if (_execute_flag)
         add_custom_command(
                 TARGET ${EXAMPLE_TARGET_NAME} POST_BUILD
-                COMMAND bash ${EXAMPLE_SCRIPT} ${EXAMPLE_TARGET_NAME} $<TARGET_FILE:${EXAMPLE_TARGET_NAME}>
+                COMMAND bash ${EXAMPLE_SCRIPT} ${EXAMPLE_TARGET_NAME} $<TARGET_FILE:${EXAMPLE_TARGET_NAME}> ${EXAMPLE_TEST_CASE}
                 WORKING_DIRECTORY $<TARGET_FILE_DIR:${EXAMPLE_TARGET_NAME}>
                 COMMENT "Run ${EXAMPLE_TARGET_NAME}"
         )

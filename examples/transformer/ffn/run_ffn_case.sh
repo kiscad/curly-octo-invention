@@ -13,22 +13,23 @@ CURRENT_DIR=$(dirname $(readlink -f ${BASH_SOURCE[0]}))
 # 根据cmake传进来的算子名参数 区分Case
 case_name=$1
 test_program=$2
+test_case=$3
 
-echo "=========================================== Run $case_name ===================================="
+echo "=========================================== Run $test_case ===================================="
 echo "=========================================== Generate input data ======================================"
-python3 ${CURRENT_DIR}/ffn_generate_data.py $case_name
+python3 ${CURRENT_DIR}/ffn_generate_data.py $test_case
 
-echo "=========================================== Excute $case_name sample start ===================="
+echo "=========================================== Excute $test_case sample start ===================="
 # execute test program
-${test_program}
+${test_program} $test_case
 if [ $? -ne 0 ];then
     echo "Error: Excute ${test_program} failed."
     exit 1
 fi
-echo "=========================================== Excute $case_name sample end ======================"
+echo "=========================================== Excute $test_case sample end ======================"
 
-python3 ${CURRENT_DIR}/ffn_print_result.py $case_name
+python3 ${CURRENT_DIR}/ffn_print_result.py $test_case
 
 rm -rf *.bin
-echo "=========================================== Run $case_name success =============================="
+echo "=========================================== Run $test_case success =============================="
 exit 0

@@ -11,30 +11,45 @@ add_executable(test_ffn
         test_ffn.cpp
 )
 
-add_execute_example(
-        TARGET_NAME test_ffn
-        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
-        TEST_CASE ffn_case
-        ACLNN_FUNC "aclnnFFN"
-)
-
 add_executable(test_ffn_v2
         test_ffn_v2.cpp
-)
-add_execute_example(
-        TARGET_NAME test_ffn_v2
-        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
-        TEST_CASE ffn_v2_case
-        ACLNN_FUNC "aclnnFFNV2"
 )
 
 add_executable(test_ffn_v3
         test_ffn_v3.cpp
 )
+
+if (NOT "${ASCEND_COMPUTE_UNIT}" STREQUAL "ascend310p")
+        add_execute_example(
+                TARGET_NAME test_ffn
+                SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
+                TEST_CASE ffn_case
+                ACLNN_FUNC "aclnnFFN"
+        )
+        add_execute_example(
+                TARGET_NAME test_ffn_v2
+                SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
+                TEST_CASE ffn_v2_case
+                ACLNN_FUNC "aclnnFFNV2"
+        )
+        add_execute_example(
+                TARGET_NAME test_ffn_v3
+                SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
+                TEST_CASE ffn_v3_case
+                ACLNN_FUNC "aclnnFFNV3"
+        )
+endif()
+
+add_execute_example(
+        TARGET_NAME test_ffn_v2
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
+        TEST_CASE ffn_v2_case_no_expert
+        ACLNN_FUNC "aclnnFFNV2"
+)
 add_execute_example(
         TARGET_NAME test_ffn_v3
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
-        TEST_CASE ffn_v3_case
+        TEST_CASE ffn_v3_case_no_expert
         ACLNN_FUNC "aclnnFFNV3"
 )
 
