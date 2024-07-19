@@ -50,6 +50,9 @@ function help_info() {
     echo "--tiling_key         Sets the tiling key list for operators. If there are multiple values, separate them with semicolons and use quotation marks. The default is all."
     echo "                     For example: --tiling_key \"1\" or --tiling_key \"1;2;3;4\""
     echo
+    echo "--op_debug_config    Sets the operator debug configuration. Supported options are (oom, dump_cce, dump_bin, dump_loc, ccec_O0, ccec_g, check_flag)"
+    echo "                     For example: --op_debug_config dump_cce or --op_debug_config ccec_g"
+    echo
     echo "--asan               Compiles with asan."
     echo
     echo "--cov                Compiles with cov."
@@ -81,11 +84,13 @@ function clean()
         rm -rf ${BUILD_DIR}
     fi
 
-    if [ -n "${OUTPUT_DIR}" ];then
-        rm -rf ${OUTPUT_DIR}
+    if [ -z "${TEST}" ] && [ -z "${EXAMPLE}" ];then
+        if [ -n "${OUTPUT_DIR}" ];then
+            rm -rf ${OUTPUT_DIR}
+        fi
     fi
 
-    mkdir ${BUILD_DIR}
+    mkdir -p ${BUILD_DIR} ${OUTPUT_DIR}
 }
 
 function cmake_config()
