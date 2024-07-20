@@ -268,7 +268,7 @@ UT（单元测试用例），用来看护编译是否正常，依次执行如下
 cann-ops-adv仓提供了如下融合算子的代码实现设计，方便开发人员更深入的理解融合算子：
 - [FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)
 - [IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)
-- [PFA算子设计介绍](./docs/common/PromptFlashAttention算子设计介绍.md)
+- [PFA算子设计介绍](./docs/common/PFA算子设计介绍.md)
 - [FFN算子设计介绍](./docs/common/FFN算子设计介绍.md)
 
 ## 贡献指南
