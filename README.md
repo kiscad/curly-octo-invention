@@ -87,7 +87,7 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | FusedInferAttentionScore   | 融合PromptFlashAttentionV3，IncreFlashAttentionV4的功能 <br>IFA新增:  lse输出，per-token伪量化特性<br>PFA新增: lse输出，伪量化，左Padding特性 | [FusedInferAttentionScores](./docs/FusedInferAttentionScore.md) |
 | FusedInferAttentionScoreV2 | 在FusedInferAttentionScore基础上， IFA 新增kv伪量化参数分离  | [FusedInferAttentionScoreV2](./docs/FusedInferAttentionScoreV2.md) |
 
-
+以上算子当前支持Atlas A2 训练系列产品。
 ## 环境准备<a name="1"></a>
 
 cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步骤完成相关环境准备。

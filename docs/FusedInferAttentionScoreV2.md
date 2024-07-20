@@ -172,22 +172,9 @@
       - per-channel模式:两个参数BNSD场景下shape为\(2, N, 1, D\)，BSND场景下shape为\(2, N, D\)，BSH场景下shape为\(2, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同，antiquantMode置0。
       - per-tensor模式:两个参数的shape均为(2)，数据类型和query数据类型相同, antiquantMode置0。
       - per-token模式:两个参数的shape均为\(2, B, S\), 数据类型固定为FLOAT32, antiquantMode置1。
--   KV分离量化参数 KeyAntiquanScale、valueAntiquantScale、KeyAntiquantOffset和valueAntiquantOffset约束：
-    - 支持per-channel、per-tensor和per-token三种模式：
-      - per-channel模式:两个参数BNSD场景下shape为\(1, N, 1, D\)，BSND场景下shape为\(1, N, D\)，BSH场景下shape为\(1, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同。
-      - per-tensor模式:两个参数的shape均为(1)，数据类型和query数据类型相同。
-      - per-token模式:两个参数的shape均为\(1, B, S\), 数据类型固定为FLOAT32。
-    - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
-
     - 支持对称量化和非对称量化：
       - 非对称量化模式下， antiquantScale和antiquantOffset参数需同时存在。
       - 对称量化模式下，antiquantOffset可以为空（即nullptr）；当antiquantOffset参数为空时，执行对称量化，否则执行非对称量化。
--   prefix相关参数约束：
-      - keySharedPrefix和valueSharedPrefix要么都为空，要么都不为空
-      - keySharedPrefix和valueSharedPrefix都不为空时，keySharedPrefix、valueSharedPrefix、key、value的维度相同、dtype保持一致。
-      - keySharedPrefix和valueSharedPrefix都不为空时，keySharedPrefix的shape第一维batch必须为1，layout为BNSD和BSND情况下N、D轴要与key一致、BSH情况下H要与key一致，valueSharedPrefix同理。
-      - 当actualSharedPrefixLen存在时，actualSharedPrefixLen的shape需要为[1]，值不能大于keySharedPrefix和valueSharedPrefix的S
-      - 公共前缀的S加上key或value的S的结果，要满足原先key或value的S的限制
 
 - **当Q_S大于1时**：
    -   query，key，value输入，功能使用限制如下：
@@ -253,7 +240,17 @@
       - KeyAntiquantMode 和 valueAntiquantMode需要保持一致
       - KeyAntiquanScale 和 valueAntiquantScale要么都为空，要么都不为空;KeyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
       - KeyAntiquantScale 和valueAntiquantScale都不为空时，其shape需要保持一致;KeyAntiquanOffset 和 valueAntiquantOffset都不为空时，其shape需要保持一致
-
+    - 支持per-channel、per-tensor和per-token三种模式：
+      - per-channel模式:两个参数BNSD场景下shape为\(1, N, 1, D\)，BSND场景下shape为\(1, N, D\)，BSH场景下shape为\(1, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同。
+      - per-tensor模式:两个参数的shape均为(1)，数据类型和query数据类型相同。
+      - per-token模式:两个参数的shape均为\(1, B, S\), 数据类型固定为FLOAT32。
+    - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+  -   prefix相关参数约束：
+      - keySharedPrefix和valueSharedPrefix要么都为空，要么都不为空
+      - keySharedPrefix和valueSharedPrefix都不为空时，keySharedPrefix、valueSharedPrefix、key、value的维度相同、dtype保持一致。
+      - keySharedPrefix和valueSharedPrefix都不为空时，keySharedPrefix的shape第一维batch必须为1，layout为BNSD和BSND情况下N、D轴要与key一致、BSH情况下H要与key一致，valueSharedPrefix同理。
+      - 当actualSharedPrefixLen存在时，actualSharedPrefixLen的shape需要为[1]，值不能大于keySharedPrefix和valueSharedPrefix的S
+      - 公共前缀的S加上key或value的S的结果，要满足原先key或value的S的限制
 ## 算子原型
 ```
 REG_OP(FusedInferAttentionScore)
