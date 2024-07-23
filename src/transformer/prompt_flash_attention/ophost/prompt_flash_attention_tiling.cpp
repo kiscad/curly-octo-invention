@@ -318,7 +318,7 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
 
 ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextParamsForPFATiling& contextKeyParams,
                                             PromptFlashAttentionTilingData& tilingData,
-                                            uint32_t curCoreNum, int64_t *actualSeqLengths) {
+                                            uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths) {
     if (contextKeyParams.fromTilingSink != 0) {
         return ge::GRAPH_SUCCESS;
     }
@@ -408,7 +408,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitSoftmaxLseOutputSplit(u
 
 ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData,
-    uint32_t curCoreNum, int64_t *actualSeqLengths, int64_t *actualSeqLengthsKV, bool useBalanceTiling) {
+    uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV, bool useBalanceTiling) {
     if (contextKeyParams.fromTilingSink != 0) {
         return ge::GRAPH_SUCCESS;
     }
@@ -418,20 +418,16 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
 
     uint32_t arrayLen = baseParams->get_dimNumOfseq();
 
-    std::vector<uint32_t> accumSOuterTilingNums(static_cast<size_t>(arrayLen), 0U);
-    std::vector<uint32_t> sInnerLoopTimes(static_cast<size_t>(arrayLen), 0U);
-    std::vector<uint32_t> sOuterBlockNums(static_cast<size_t>(arrayLen), 0U);
+    uint32_t accumSOuterTilingNums[arrayLen];
+    uint32_t sInnerLoopTimes[arrayLen];
+    uint32_t sOuterBlockNums[arrayLen];
 
-    // tiling结构体元素, 长度需要大于等于TILING_DATA_FIELD_DEF_ARR指定的长度
-    // tiling结构体定义指定长度为50, 则vector定义需比较与curCoreNum的大小, 取较大值
-    const size_t tilingElementArrayLen = (static_cast<size_t>(curCoreNum) > 50UL) ? \
-        static_cast<size_t>(curCoreNum) : 50UL;
-    std::vector<uint32_t> coreSposEnd(tilingElementArrayLen, 0U);
-    std::vector<uint32_t> coreSposStart(tilingElementArrayLen, 0U);
-    std::vector<uint32_t> coreSidEnd(tilingElementArrayLen, 0U);
-    std::vector<uint32_t> coreSidStart(tilingElementArrayLen, 0U);
-    std::vector<uint32_t> coreNidEnd(tilingElementArrayLen, 0U);
-    std::vector<uint32_t> coreNidStart(tilingElementArrayLen, 0U);
+    uint32_t coreSposEnd[curCoreNum];
+    uint32_t coreSposStart[curCoreNum];
+    uint32_t coreSidEnd[curCoreNum];
+    uint32_t coreSidStart[curCoreNum];
+    uint32_t coreNidEnd[curCoreNum];
+    uint32_t coreNidStart[curCoreNum];
 
     int64_t totalBlockWight = 0;
     int totalOuterBlockNum = 0;
@@ -526,12 +522,12 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     coreSposEnd[curCore] = sOuterBlockNums[arrayLen-1];
 
     // 临时复用
-    seqParams->set_CoreHeadNumTail(coreNidStart.data());
-    seqParams->set_actualS1(coreNidEnd.data());
-    seqParams->set_actualCoreNums(coreSidStart.data());
-    seqParams->set_singleCoreHeadNumSize(coreSidEnd.data());
-    seqParams->set_coreSeqPosStart(coreSposStart.data());
-    seqParams->set_coreSeqPosEnd(coreSposEnd.data());
+    seqParams->set_CoreHeadNumTail(coreNidStart);
+    seqParams->set_actualS1(coreNidEnd);
+    seqParams->set_actualCoreNums(coreSidStart);
+    seqParams->set_singleCoreHeadNumSize(coreSidEnd);
+    seqParams->set_coreSeqPosStart(coreSposStart);
+    seqParams->set_coreSeqPosEnd(coreSposEnd);
 
     singleCoreParams->set_multiSmaxsInnerLoopTimes(multiSmaxsInnerLoopTimes);
     singleCoreParams->set_actualCoreNums(curCore + 1);
@@ -2020,7 +2016,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     innerPrecise = innerPrecisePtr ? *innerPrecisePtr : HIGH_PERFORMANCE; // 910B默认高性能, 310P的高性能指的是高精度(不走近似计算)
 
-    if ((innerPrecise < 0) || (innerPrecise >= 4)) { //0 : 复数无效 4 : 大于等于4无效 0,1,2,3是innerPrecise有效值
+    if (innerPrecise >= 4) { //0 : 复数无效 4 : 大于等于4无效 0,1,2,3是innerPrecise有效值
         OPS_LOG_W(contextKeyParams.opName, "innerPrecise [%d] should be 0,1,2,3, please check.", innerPrecise);
     }
     // 判断innerPrecise的bit1位，是否需要行无效修正
@@ -2033,7 +2029,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     innerPrecise = ((innerPrecise >> 0) & 1) ? HIGH_PERFORMANCE : HIGH_PRECISION;
     OPS_ERR_IF(((innerPrecise != HIGH_PERFORMANCE) && (innerPrecise != HIGH_PRECISION)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "precision mode[%ld] should be 0 or 1", innerPrecise),
+                    "precision mode[%lu] should be 0 or 1", innerPrecise),
                     return ge::GRAPH_FAILED); // 当前只支持高精度0和高性能1
     if (inputType != ge::DT_FLOAT16) {
         OPS_LOG_W(contextKeyParams.opName,
@@ -2351,13 +2347,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "query batch must be equal to key/value batch, query batch = %u , key/value batch = %u .", b, bKV),
                     return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(((b < 0) || (b > BLIMIT) || (b > 128 && (inputLayout == InputLayout::SH))),
+    OPS_ERR_IF((b > BLIMIT || (b > 128 && (inputLayout == InputLayout::SH))),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "batch size = %u, more than 65536 or more than 128(when layout is SH) or less than 0, is error.", b),
                     return ge::GRAPH_FAILED);
     OPS_ERR_IF((curShortSocName == platform_ascendc::SocVersion::ASCEND310P && b > 128U),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "ascend310p platform do not support batch size(%d) more than 128.", b),
+                    "ascend310p platform do not support batch size(%u) more than 128.", b),
                     return ge::GRAPH_FAILED);
 
     bool iskvdiff = (seqInnerSize != s);
@@ -2495,9 +2491,9 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     size_t lenDims = b; // 当前actual_seq_length数组长度等于b
     uint32_t isLayoutSH = (inputLayout == InputLayout::SH) ? 1U : 0U;
 
-    int64_t actualSeqLengths[lenDims];
+    std::vector<int64_t> actualSeqLengths(lenDims);
     int64_t middleActualSeqLengths = 0;
-    int64_t actualSeqLengthsKV[lenDims];
+    std::vector<int64_t> actualSeqLengthsKV(lenDims);
 
     OPS_ERR_IF(((*n <= 0) || (*n > static_cast<int32_t>(h))),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "num heads is error."),
@@ -2527,11 +2523,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                                     "nexttoken absolute value should be smaller than actual length of q."),
                                     return ge::GRAPH_FAILED);
                 }
-                if (inputLayout == InputLayout::SH) {
-                    middleActualSeqLengths += actualSeqLengths[i];
-                } else {
-                    middleActualSeqLengths += actualSeqLengths[i];
-                }
+                middleActualSeqLengths += actualSeqLengths[i];
             }
             if ((actualLenDimsKV == 0) || (tempDataKV == nullptr) || (tempDataKV->GetData<int64_t>() == nullptr)) {       // 用户没输入act_seq_kv
                 if (contextKeyParams.isKvContinuous == 1){
@@ -2589,7 +2581,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
             OPS_ERR_IF((isBandMode && (sparsePreTokens < 0) && (sparsePreTokens * (-1) >= (int64_t)actualSeqLengths[i])),
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                            "preTokens absolute value should be smaller than actual length of q in band mode, preTokens = %d, actual length of q = %lu", sparsePreTokens, actualSeqLengths[i]),
+                            "preTokens absolute value should be smaller than actual length of q in band mode, preTokens = %d, actual length of q = %ld", sparsePreTokens, actualSeqLengths[i]),
                             return ge::GRAPH_FAILED);
 
             if(isBandMode && (int64_t)actualSeqLengths[i] > (int64_t)actualSeqLengthsKV[i] + (int64_t)preTokensPerbatch){
@@ -2822,18 +2814,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     return ge::GRAPH_SUCCESS;
 }
 
-void PromptFlashAttentionTiling::InferTilingMod(const ContextParamsForPFATiling& contextKeyParams, const int64_t actualSeqLengths[], const int64_t actualSeqLengthsKV[],
+void PromptFlashAttentionTiling::InferTilingMod(const ContextParamsForPFATiling& contextKeyParams, const std::vector<int64_t>& actualSeqLengths, const std::vector<int64_t>& actualSeqLengthsKV,
                                                 uint32_t actualSeqArrayLen, uint32_t hDivN, uint32_t seqInnerSize, int32_t sparseModeVal)
 {
-    uint32_t dSplitThreshold; // D切分阈值
-    if ((inputType == ge::DT_FLOAT16) || (inputType == ge::DT_INT8)) {
-        // S1S2D切分fp16和int8类型
-        dSplitThreshold = DSPLIT_THRESHOLDS_512;
-    } else {
-        // S1S2D切分bf16类型
-        dSplitThreshold = DSPLIT_THRESHOLDS_512;
-    }
-    if (hDivN > dSplitThreshold) {
+    if (hDivN > DSPLIT_THRESHOLDS_512) {   // D切分阈值 // S1S2D切分fp16和int8类型
         splitD = 1;
     }
 
