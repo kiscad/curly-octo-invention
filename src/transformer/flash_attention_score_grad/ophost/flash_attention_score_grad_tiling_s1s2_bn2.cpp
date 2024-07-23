@@ -1306,6 +1306,18 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::PostTiling()
 {
+    // 判断如果GetDataSize > GetCapacity的异常情况,其中确定性计算下终止流程，非确定性计算流入下一个模板判断
+    OPS_ERR_IF((td_.GetDataSize() > context_->GetRawTilingData()->GetCapacity()) && (context_->GetDeterministic() == 1),
+               OPS_LOG_E(context_,
+                         "The size of TilingDataSize[%zu] is larger than the size of MaxDataCapacity[%zu].",
+                         td_.GetDataSize(), context_->GetRawTilingData()->GetCapacity()),
+               return ge::GRAPH_FAILED);
+    OPS_ERR_IF((td_.GetDataSize() > context_->GetRawTilingData()->GetCapacity()) && (context_->GetDeterministic() != 1),
+               OPS_LOG_W(context_,
+                         "The size of TilingDataSize[%zu] is larger than the size of MaxDataCapacity[%zu].",
+                         td_.GetDataSize(), context_->GetRawTilingData()->GetCapacity()),
+               return ge::GRAPH_PARAM_INVALID);
+
     td_.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
     context_->GetRawTilingData()->SetDataSize(td_.GetDataSize());
 

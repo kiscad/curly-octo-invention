@@ -495,7 +495,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessSparseModeInfo
         }
     }
 
-    if ((fBaseParams.layoutType != INPUT_FROAMT_TND) && 
+    if ((fBaseParams.layoutType != INPUT_FROAMT_TND) &&
         (fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND || fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL)) {
         OPS_LOG_E(context_, " layout %u not support sparsemode %u", fBaseParams.layoutType, fBaseParams.sparseMode);
         return ge::GRAPH_FAILED;
@@ -683,7 +683,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
     OPS_ERR_IF(!ret,
                 OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG different shape keyShape and valueShape"),
                 return ge::GRAPH_FAILED);
-    
+
     return ge::GRAPH_SUCCESS;
 }
 
@@ -810,7 +810,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
             return ret;
         }
     }
-    
+
     // token_info
     fBaseParams.s1Token = *(context_->GetAttrs()->GetAttrPointer<int64_t>(PRE_TOKENS));
     fBaseParams.s2Token = *(context_->GetAttrs()->GetAttrPointer<int64_t>(NEXT_TOKENS));
@@ -1264,6 +1264,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::PostTiling()
                return ge::GRAPH_FAILED);
     context_->SetBlockDim(blockdim);
 
+    // 判断如果GetDataSize > GetCapacity的异常情况，1.1模板直接终止
+    OPS_ERR_IF(tilingData.GetDataSize() > context_->GetRawTilingData()->GetCapacity(),
+               OPS_LOG_E(context_,
+                         "The size of TilingDataSize[%zu] is larger than the size of MaxDataCapacity[%zu].",
+                         tilingData.GetDataSize(), context_->GetRawTilingData()->GetCapacity()),
+               return ge::GRAPH_FAILED);
+
     tilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
     context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
 
@@ -1394,7 +1401,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessTokensInfo()
     if (fBaseParams.layoutType != INPUT_FROAMT_TND &&
         (-fBaseParams.s1Token > int64_t(fBaseParams.s2) || -fBaseParams.s2Token > int64_t(fBaseParams.s1) ||
          (fBaseParams.s1Token + fBaseParams.s2Token) < 0)) {
-        OPS_LOG_E(context_, 
+        OPS_LOG_E(context_,
                   "pre_token and next_token is invalid in the pad scene, got s1 %ld, s2 %ld,  "
                   "pre_token %ld, next_token %ld",
                   fBaseParams.s1, fBaseParams.s2, fBaseParams.s1Token, fBaseParams.s2Token);

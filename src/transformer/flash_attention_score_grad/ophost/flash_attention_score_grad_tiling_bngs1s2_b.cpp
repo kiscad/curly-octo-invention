@@ -957,6 +957,14 @@ public:
 
         size_t *workspaces = context_->GetWorkspaceSizes(1);
         workspaces[0] = workspaceSize_;
+
+        // 判断如果GetDataSize > GetCapacity的异常情况，流入下一个模板判断
+        OPS_ERR_IF(td_.GetDataSize() > context_->GetRawTilingData()->GetCapacity(),
+                  OPS_LOG_W(context_,
+                            "The size of TilingDataSize[%zu] is larger than the size of MaxDataCapacity[%zu].",
+                            td_.GetDataSize(), context_->GetRawTilingData()->GetCapacity()),
+                  return ge::GRAPH_PARAM_INVALID);
+
         td_.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
         context_->GetRawTilingData()->SetDataSize(td_.GetDataSize());
         OPS_LOG_D("FAG split B", "tiling data size is %zu.", td_.GetDataSize());
