@@ -16,6 +16,9 @@
 #include "pfa_case.h"
 
 using PfaCase = ops::adv::tests::pfa::PfaCase;
+using QuantShapeType = PfaCase::QuantShapeType;
+using AttenMaskShapeType = PfaCase::AttenMaskShapeType;
+using PseShiftShapeType = PfaCase::PseShiftShapeType;
 
 class Ts_Pfa : public Ts<PfaCase> {};
 class Ts_Pfa_Ascend910B2 : public Ts_Ascend910B2<PfaCase> {};
