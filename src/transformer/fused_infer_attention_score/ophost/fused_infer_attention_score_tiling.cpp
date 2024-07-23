@@ -52,6 +52,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
     contextKeyParams.antiquantOffset = context->GetOptionalInputTensor(ANTIQUANT_OFFSET_INDEX);
     contextKeyParams.queryPaddingSize = context->GetOptionalInputTensor(QUERY_PADDING_SIZE_INDEX);
     contextKeyParams.kvPaddingSize = context->GetOptionalInputTensor(KV_PADDING_SIZE_INDEX);
+    contextKeyParams.blockTable = context->GetOptionalInputTensor(BLOCK_TABLE_INDEX);
     contextKeyParams.inputDataType = context->GetInputDesc(QUERY_INDEX)->GetDataType();
     contextKeyParams.kDataType = context->GetInputDesc(KEY_INDEX)->GetDataType();
     contextKeyParams.vDataType = context->GetInputDesc(VALUE_INDEX)->GetDataType();
@@ -62,7 +63,9 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
     contextKeyParams.quantScale2Type = (context->GetOptionalInputDesc(QUANT_SCALE2_INDEX) != nullptr) ?
         context->GetOptionalInputDesc(QUANT_SCALE2_INDEX)->GetDataType() : ge::DT_FLOAT;
     contextKeyParams.quantOffset2Type = (context->GetOptionalInputDesc(QUANT_OFFSET2_INDEX) != nullptr) ?
-        context->GetOptionalInputDesc(QUANT_OFFSET2_INDEX)->GetDataType() : ge::DT_FLOAT;    
+        context->GetOptionalInputDesc(QUANT_OFFSET2_INDEX)->GetDataType() : ge::DT_FLOAT;
+    contextKeyParams.blockTableType = (context->GetOptionalInputDesc(BLOCK_TABLE_INDEX) != nullptr) ?
+        context->GetOptionalInputDesc(BLOCK_TABLE_INDEX)->GetDataType() : ge::DT_INT32;
     contextKeyParams.outputDataType = context->GetOutputDesc(ATTENTION_OUT_INDEX)->GetDataType();
     contextKeyParams.queryInputShape = context->GetInputShape(QUERY_INDEX);
     contextKeyParams.keyInputShape = context->GetInputShape(KEY_INDEX);
@@ -76,6 +79,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
     contextKeyParams.offset2Shape = context->GetOptionalInputShape(QUANT_OFFSET2_INDEX);
     contextKeyParams.antiquantScaleShape = context->GetOptionalInputShape(ANTIQUANT_SCALE_INDEX);
     contextKeyParams.antiquantOffsetShape = context->GetOptionalInputShape(ANTIQUANT_OFFSET_INDEX);
+    contextKeyParams.blockTableShape = context->GetOptionalInputShape(BLOCK_TABLE_INDEX);
     contextKeyParams.outputShape = context->GetOutputShape(ATTENTION_OUT_INDEX);
     contextKeyParams.lseoutputShape = context->GetOutputShape(SOFTMAX_LSE_INDEX);
     auto attrs = context->GetAttrs();
@@ -90,6 +94,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
     contextKeyParams.scaleValue = attrs->GetAttrPointer<float>(ATTR_SCALE_INDEX);
     contextKeyParams.layout = attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX);
     contextKeyParams.numKeyValueHeads = attrs->GetAttrPointer<int32_t>(ATTR_NUM_KV_HEADS_INDEX);
+    contextKeyParams.blockSize = attrs->GetAttrPointer<int32_t>(ATTR_BLOCK_SIZE_INDEX);
     contextKeyParams.workspaceSize = context->GetWorkspaceSizes(1);
     contextKeyParams.isBSNDOut = (string(contextKeyParams.layout) == "BNSD_BSND") ? 1 : 0;
     contextKeyParams.softmaxLseFlag = attrs->GetAttrPointer<bool>(SOFTMAX_LSE_FLAG_INDEX);
@@ -103,7 +108,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
         batchOfK = contextKeyParams.keyInputShape->GetStorageShape().GetDim(0);
     }
 
-    if (batchOfQ != batchOfK) {
+    if ((batchOfQ != batchOfK) && (contextKeyParams.blockTable == nullptr)) {
         int64_t validBatchOfK = 0;
         int64_t validBatchOfV = 0;
         int64_t cumulativeKeyS = 0;
@@ -216,7 +221,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
 
     OPS_ERR_IF(((contextKeyParams.isKvContinuous == 0) &&
                 ((contextKeyParams.queryPaddingSize != nullptr) ||
-                (context->GetOptionalInputTensor(KV_PADDING_SIZE_INDEX) != nullptr))),
+                (contextKeyParams.kvPaddingSize != nullptr))),
                 OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "when tensorlist is used, left padding is not supported!"),
                 return ge::GRAPH_FAILED);
 
@@ -229,6 +234,12 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
                 (contextKeyParams.kvPaddingSize->GetStorageShape().GetShapeSize() != 1 ||
                 contextKeyParams.kvPaddingSize->GetStorageShape().GetDimNum() != 1)),
                 OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "KV PaddingSize input is invalid!"),
+                return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(((contextKeyParams.blockTable != nullptr) &&
+                ((contextKeyParams.queryPaddingSize != nullptr) ||
+                (contextKeyParams.kvPaddingSize != nullptr))),
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "when page attention is used, left padding is not supported!"),
                 return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(((contextKeyParams.queryPaddingSize != nullptr) &&
@@ -452,13 +463,6 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext* context)
         ContextParamsForPFATiling contextParamsForPFATiling = {0};
         PromptFlashAttentionCompileInfo tempCompileInfoPtr = {0};
 
-        OPS_ERR_IF((attrs->GetAttrPointer<uint32_t>(ATTR_BLOCK_SIZE_INDEX) != nullptr) &&
-                   (*attrs->GetAttrPointer<uint32_t>(ATTR_BLOCK_SIZE_INDEX) != 0),
-                        OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "block_size is not supported!"),
-                        return ge::GRAPH_FAILED);
-        OPS_ERR_IF((context->GetOptionalInputTensor(BLOCK_TABLE_INDEX) != nullptr),
-                        OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "block_table is not supported!"),
-                        return ge::GRAPH_FAILED);
         OPS_ERR_IF((attrs->GetAttrPointer<uint64_t>(ANTIQUANT_MODE_INDEX) != nullptr) &&
                    (*attrs->GetAttrPointer<uint64_t>(ANTIQUANT_MODE_INDEX) != 0),
                         OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "antiquant_mode is not supported!"),

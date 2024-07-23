@@ -66,11 +66,13 @@ struct ContextParamsForPFATiling
     const gert::Tensor* antiquantOffset;
     const gert::Tensor* queryPaddingSize;
     const gert::Tensor* kvPaddingSize;
+    const gert::Tensor* blockTable;
     ge::DataType inputDataType;
     ge::DataType kDataType;
     ge::DataType vDataType;
     ge::DataType pseShiftDataType;
     ge::DataType maskDataType;
+    ge::DataType blockTableType;
     ge::DataType outputDataType;
     const char* opName;
     const gert::StorageShape* queryInputShape;
@@ -85,6 +87,7 @@ struct ContextParamsForPFATiling
     const gert::StorageShape* offset2Shape;
     const gert::StorageShape* antiquantScaleShape;
     const gert::StorageShape* antiquantOffsetShape;
+    const gert::StorageShape* blockTableShape;
     const gert::StorageShape* outputShape;
     const gert::StorageShape* lseoutputShape;
     const int64_t* innerPrecisePtr;
@@ -93,6 +96,7 @@ struct ContextParamsForPFATiling
     const int32_t* preToken;
     const int32_t* nextToken;
     const float* scaleValue;
+    const int32_t* blockSize;
     const char* layout;
     const int32_t* numKeyValueHeads;
     size_t* workspaceSize;
@@ -121,6 +125,9 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
   TILING_DATA_FIELD_DEF(float, scaleValue);
   TILING_DATA_FIELD_DEF(int32_t, preTokens);
   TILING_DATA_FIELD_DEF(int32_t, nextTokens);
+  TILING_DATA_FIELD_DEF(int32_t, blockSize);
+  TILING_DATA_FIELD_DEF(int32_t, blockTableDim2);
+  TILING_DATA_FIELD_DEF(int32_t, PABlockNumSum);
   TILING_DATA_FIELD_DEF(uint32_t, dimNumOfseq);
   TILING_DATA_FIELD_DEF(uint32_t, typeByteNum);
   TILING_DATA_FIELD_DEF(uint32_t, seqInnerSize);
@@ -138,6 +145,7 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
   TILING_DATA_FIELD_DEF(uint32_t, splitS2);
   TILING_DATA_FIELD_DEF(uint32_t, splitD);
   TILING_DATA_FIELD_DEF(uint32_t, layoutType);
+  TILING_DATA_FIELD_DEF(uint32_t, PAlayoutType);
   TILING_DATA_FIELD_DEF(uint32_t, pseShiftS1Size);
   TILING_DATA_FIELD_DEF(uint32_t, pseShiftS2Size);
   TILING_DATA_FIELD_DEF(uint32_t, maskKVsSize);
@@ -309,6 +317,8 @@ protected:
                               const gert::Tensor* actualSeqLenQ, const gert::Tensor* actualSeqLenKV, InputLayout inLayout);
     bool CheckPseShiftTypeAndShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape *pseShiftShape,
                                    uint32_t b, uint32_t n, uint32_t s1, uint32_t s2);
+    bool CheckPATypeAndShape(ContextParamsForPFATiling& contextKeyParams, const gert::Tensor* actualSeqLenKV,
+                                   int32_t b, int32_t n, int32_t h, int32_t headNumRatio);
     bool CheckAttenMaskShape(ContextParamsForPFATiling& contextKeyParams, const int32_t* sparseMode, const gert::StorageShape* attenMaskShape,
                              uint32_t sQ, uint32_t sK, uint32_t batchSize);
     bool CheckAntiquantParamsShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* antiquantScaleShape,
@@ -348,6 +358,7 @@ protected:
         bool enableKvAntiquant = false;
         bool enableQuantBF16 = false;
         bool enableMatmulNorm = false;
+        bool enablePA = false;
         bool enableSplitSeqOneN = false;
         InputLayout inputLayout = InputLayout::BSH;
         ge::DataType inputType{ge::DT_FLOAT16};
@@ -367,6 +378,9 @@ protected:
         uint32_t pseShiftS1 = 0;
         uint32_t pseShiftS2 = 0;
         uint32_t usePseShift = 0;
+        uint32_t tmpS2 = 0;  // PA场景下无S2轴，用改变量归一PA和非PA场景的S2长度
+        int32_t blockTableDim2 = 1;
+        int32_t PABlockNumSum = 1;
         uint32_t maskTypeByteNum;
         uint32_t maxQuerySeq = 0;
         int64_t apiTmpSize = 1;
@@ -375,6 +389,7 @@ protected:
         platform_ascendc::SocVersion curShortSocName;
         uint32_t dataTypeSize_ = 4;
         uint32_t layoutType = 0;
+        uint32_t PAlayoutType = 0;
         platform_ascendc::PlatformAscendC ascendcPlatform;
         TilingMod tilingMod = TilingMod::CVSAME;
         uint32_t splitD = 0;
