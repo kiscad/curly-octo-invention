@@ -271,7 +271,7 @@ size_t PromptFlashAttentionTiling::GetPFAWorkSpaceSize(PromptFlashAttentionTilin
 }
 
 ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(uint64_t& tilingKey,
-    ContextParamsForPFATiling& contextKeyParams, uint32_t coreNum, bool useNewTiling, PromptFlashAttentionTilingData &tilingData) {
+    ContextParamsForPFATiling& contextKeyParams, uint32_t curCoreNum, bool useNewTiling, PromptFlashAttentionTilingData &tilingData) {
     auto inputDataType = contextKeyParams.inputDataType; // input q
     auto attenMaskElemType = contextKeyParams.maskDataType;
     auto outputDataType = contextKeyParams.outputDataType; // output tensor
@@ -318,7 +318,7 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
 
 ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextParamsForPFATiling& contextKeyParams,
                                             PromptFlashAttentionTilingData& tilingData,
-                                            uint32_t coreNum, int64_t *actualSeqLengths) {
+                                            uint32_t curCoreNum, int64_t *actualSeqLengths) {
     if (contextKeyParams.fromTilingSink != 0) {
         return ge::GRAPH_SUCCESS;
     }
@@ -356,22 +356,22 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextP
 
         // 两种策略 1。gcd均分核心   2。舍弃部分核心
         uint32_t headNumSize = baseParams->get_headNumSize();
-        uint32_t n1 = promptGcd(coreNum, headNumSize);
+        uint32_t n1 = promptGcd(curCoreNum, headNumSize);
         if (headNumSize / n1 > sOuterBlockNums[i]) {
             //舍弃部分核心 or N维度分核
-            if (headNumSize > coreNum) {
-                singleCoreHeadNumSize[i] = headNumSize / coreNum;
-                CoreHeadNumTail[i] = headNumSize % coreNum;
+            if (headNumSize > curCoreNum) {
+                singleCoreHeadNumSize[i] = headNumSize / curCoreNum;
+                CoreHeadNumTail[i] = headNumSize % curCoreNum;
                 actualS1[i] = 1;
-                actualCoreNums[i] = coreNum;
+                actualCoreNums[i] = curCoreNum;
             } else {
                 singleCoreHeadNumSize[i] = 1;
                 CoreHeadNumTail[i] = 0;
-                actualS1[i] = coreNum / headNumSize;
+                actualS1[i] = curCoreNum / headNumSize;
                 actualCoreNums[i] = actualS1[i] * headNumSize;
             }
         } else { //gcd均分核心
-            uint32_t s1 = (coreNum / n1);
+            uint32_t s1 = (curCoreNum / n1);
             singleCoreHeadNumSize[i] = (headNumSize / n1);
             CoreHeadNumTail[i] = 0;
             actualS1[i] = s1;
@@ -389,18 +389,18 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextP
 }
 
 void PromptFlashAttentionTiling::PromptFlashAttentionInitOutputSplit(uint64_t totalSize,
-    PromptFlashAttentionTilingData &tilingData, uint32_t coreNum)
+    PromptFlashAttentionTilingData &tilingData, uint32_t curCoreNum)
 {
     PromptAttentionInitOutputParams *initParams = &tilingData.promptAttentionInitOutputParams;
 
-    uint32_t singleCoreSize = (totalSize + coreNum - 1) / (coreNum); // 向上取整, coreNum获取时已校验非0
+    uint32_t singleCoreSize = (totalSize + curCoreNum - 1) / (curCoreNum); // 向上取整, coreNum获取时已校验非0
 
     initParams->set_singleCoreSize(singleCoreSize);
     initParams->set_totalOutputSize(totalSize);
 }
 
 void PromptFlashAttentionTiling::PromptFlashAttentionInitSoftmaxLseOutputSplit(uint64_t totalSize,
-    PromptFlashAttentionTilingData &tilingData, uint32_t coreNum)
+    PromptFlashAttentionTilingData &tilingData, uint32_t curCoreNum)
 {
     PromptAttentionInitOutputParams *initParams = &tilingData.promptAttentionInitOutputParams;
     initParams->set_totalSoftMaxLseOutputSize(totalSize);

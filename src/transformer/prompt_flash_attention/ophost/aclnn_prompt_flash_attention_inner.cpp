@@ -416,9 +416,9 @@ static aclnnStatus preprocessQKVInput(const aclTensor *&query, const aclTensor *
     if (shapeInfo.inputLayout == InputLayout::BSH && shapeInfo.needPad) {
         // (B,S,N,D) -> (B,S,N*D)
         FVector<int64_t, DIM_NUM_3> queryShape{shapeInfo.axes.b, shapeInfo.axes.s1,
-                                               shapeInfo.axes.n1 * (shapeInfo.axes.d + shapeInfo.padNum)};
+                                               shapeInfo.axes.n1 * (shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum))};
         FVector<int64_t, DIM_NUM_3> keyValueShape{shapeInfo.axes.b, shapeInfo.axes.s2,
-                                                  shapeInfo.axes.n2 * (shapeInfo.axes.d + shapeInfo.padNum)};
+                                                  shapeInfo.axes.n2 * (shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum))};
 
         CHECK_RET(reShapeMiddle(query, key, value, queryShape.data(), queryShape.size(),
                                 keyValueShape.data(), keyValueShape.size(), executor) == ACLNN_SUCCESS,
@@ -428,9 +428,9 @@ static aclnnStatus preprocessQKVInput(const aclTensor *&query, const aclTensor *
     if (shapeInfo.inputLayout == InputLayout::SH && shapeInfo.needPad) {
         // (B,S,N,D) -> (B*S,N*D)
         FVector<int64_t, DIM_NUM_2> queryShape{shapeInfo.axes.b * shapeInfo.axes.s1,
-                                               shapeInfo.axes.n1 * (shapeInfo.axes.d + shapeInfo.padNum)};
+                                               shapeInfo.axes.n1 * (shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum))};
         FVector<int64_t, DIM_NUM_2> keyValueShape{shapeInfo.axes.b * shapeInfo.axes.s2,
-                                                  shapeInfo.axes.n2 * (shapeInfo.axes.d + shapeInfo.padNum)};
+                                                  shapeInfo.axes.n2 * (shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum))};
 
         CHECK_RET(reShapeMiddle(query, key, value, queryShape.data(), queryShape.size(),
                                 keyValueShape.data(), keyValueShape.size(), executor) == ACLNN_SUCCESS,
@@ -440,9 +440,9 @@ static aclnnStatus preprocessQKVInput(const aclTensor *&query, const aclTensor *
     if (shapeInfo.inputLayout == InputLayout::NSD && shapeInfo.needPad) {
         // (B,N,S,Dp) -> (B*N,S,Dp)
         FVector<int64_t, DIM_NUM_3> queryShape{shapeInfo.axes.b * shapeInfo.axes.n1, shapeInfo.axes.s1,
-                                               (shapeInfo.axes.d + shapeInfo.padNum)};
+                                               (shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum))};
         FVector<int64_t, DIM_NUM_3> keyValueShape{shapeInfo.axes.b * shapeInfo.axes.n2, shapeInfo.axes.s2, 
-                                                  (shapeInfo.axes.d + shapeInfo.padNum)};
+                                                  (shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum))};
 
         CHECK_RET(reShapeMiddle(query, key, value, queryShape.data(), queryShape.size(),
                                 keyValueShape.data(), keyValueShape.size(), executor) == ACLNN_SUCCESS,
@@ -460,7 +460,7 @@ static aclnnStatus postProcessOutput(const aclTensor *&l0AttentionOutOut, const 
             (shapeInfo.inputLayout == InputLayout::SH)) {
             // (B,S,Hp) -> (B,S,N,Dp)
             FVector<int64_t, DIM_NUM_4> paddedSBNDShape{shapeInfo.axes.b, shapeInfo.axes.s1, shapeInfo.axes.n1,
-                                                shapeInfo.axes.d + shapeInfo.padNum};
+                                                shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum)};
             l0AttentionOutOut =
                 l0op::Reshape(l0AttentionOutOut,
                             executor->AllocIntArray(paddedSBNDShape.data(), paddedSBNDShape.size()), executor);
@@ -468,7 +468,7 @@ static aclnnStatus postProcessOutput(const aclTensor *&l0AttentionOutOut, const 
         } else if (shapeInfo.inputLayout == InputLayout::NSD) {
             // (N,S,Dp) -> (B,N,S,Dp)
             FVector<int64_t, DIM_NUM_4> paddedSBNDShape{shapeInfo.axes.b, shapeInfo.axes.n1, shapeInfo.axes.s1,
-                                                shapeInfo.axes.d + shapeInfo.padNum};
+                                                shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum)};
             l0AttentionOutOut =
                 l0op::Reshape(l0AttentionOutOut,
                             executor->AllocIntArray(paddedSBNDShape.data(), paddedSBNDShape.size()), executor);

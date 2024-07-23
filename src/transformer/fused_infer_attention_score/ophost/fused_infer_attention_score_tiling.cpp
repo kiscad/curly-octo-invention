@@ -461,7 +461,8 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext* context)
         PromptFlashAttentionTilingData pfaTilingData;
         PromptFlashAttentionTiling pfa_tiling(nullptr);
         ContextParamsForPFATiling contextParamsForPFATiling = {0};
-        PromptFlashAttentionCompileInfo tempCompileInfoPtr = {0};
+        PromptFlashAttentionCompileInfo tempCompileInfoPtr = {0, 0, 0, 0, 0, 0, 0, 0,
+            platform_ascendc::SocVersion::ASCEND310P};
 
         OPS_ERR_IF((attrs->GetAttrPointer<uint64_t>(ANTIQUANT_MODE_INDEX) != nullptr) &&
                    (*attrs->GetAttrPointer<uint64_t>(ANTIQUANT_MODE_INDEX) != 0),
