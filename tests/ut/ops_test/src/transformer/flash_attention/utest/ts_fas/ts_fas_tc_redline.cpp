@@ -1748,6 +1748,24 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     PrefixShapeType::B,                          /* PrefixShapeType */
                     {1025},{},{})                                     /* PrefixTensorData */
 
+    ),
+    FasCase("Fas_Redline_SpecCore_Case_040", true,               /* CaseName, Enable */
+            "",                                                  /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                     /* RunTiling, RunKernel */
+                   ExpectInfo(false,                              /* ExpectSuccess */
+                              92UL,            /* ExpectTilingKey */
+                              1)), /* ExpectTilingBlockDim */
+            FaParam(1, 1, 1, 1, 0, 16,                        /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT, LayoutType::BSH,     /* Dtype, Layout */
+                    0.08838f, 0.9f, 65535, 0,                    /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 1,                                        /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                          /* PseShapeType */
+                    DropMaskShapeType::NONE,                     /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                  /* PaddingMaskShapeType */
+                    AttenMaskShapeType::PREFIXCOMPRESS,          /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
+                    PrefixShapeType::NONE                        /* PrefixShapeType */
+            )
     )
 );
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fas_Ascend910B2_Redline_SpecCore, Tc_Fas_Redline_SpecCore_Case);
