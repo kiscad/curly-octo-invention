@@ -555,6 +555,19 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
     return true;
 }
 
+static inline bool CheckResultOutShapePfa(const aclTensor *inferOut, const aclTensor *out) {
+    auto const &xShape = inferOut->GetViewShape();
+    auto const &yShape = out->GetViewShape();
+    if(xShape != yShape) {
+        if(!(xShape.GetShapeSize() == 1 && yShape.GetShapeSize() == 1)) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Out tensor's shape[%s] is not equal with inferOut shape[%s].",
+                op::ToString(out->GetViewShape()).GetString(), op::ToString(inferOut->GetViewShape()).GetString());
+            return false;
+        }
+    }
+    return true;
+}
+
 aclnnStatus aclnnInnerPromptFlashAttentionGetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *pseShift,
     const aclTensor *attenMask, const aclIntArray *actualSeqLengths, const aclIntArray *actualSeqLengthsKv,
@@ -606,6 +619,7 @@ aclnnStatus aclnnInnerPromptFlashAttentionGetWorkspaceSize(
     CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(postProcessOutput(l0AttentionOutOut, attentionOut, shapeInfo, l0Executor) == ACLNN_SUCCESS,
               ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(CheckResultOutShapePfa(l0AttentionOutOut, attentionOut), ACLNN_ERR_PARAM_INVALID);
     auto viewCopyResult = l0op::ViewCopy(l0AttentionOutOut, attentionOut, l0Executor);
     CHECK_RET(viewCopyResult != nullptr, ACLNN_ERR_INNER_NULLPTR);
 
