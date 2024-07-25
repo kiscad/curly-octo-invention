@@ -338,6 +338,8 @@ class IFATiling {
     return passToOldTiling_;
   }
 
+  uint32_t GetAntiquantSeqLength();
+
  private:
   ge::graphStatus GetNpuInfo();
   ge::graphStatus PreProcess();

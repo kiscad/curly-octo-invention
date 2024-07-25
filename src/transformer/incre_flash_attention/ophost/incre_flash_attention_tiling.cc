@@ -1396,6 +1396,13 @@ ge::graphStatus IFATiling::ProcessSharedPrefix() {
   return ge::GRAPH_SUCCESS;
 }
 
+uint32_t IFATiling::GetAntiquantSeqLength() {
+  const size_t antiquantSIdx = 2;
+  return kvAntiParamSplitFlag_ ?
+    context_->keyAntiquantScale.tensor->GetStorageShape().GetDim(antiquantSIdx) :
+    context_->antiquantScale.tensor->GetStorageShape().GetDim(antiquantSIdx);
+}
+
 ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
   if (context_->actualSharedPrefixLen.tensor == nullptr || !sysPrefixFlag_) {
     maxActualPrefixLen_ = sMaxPrefix_;
@@ -1415,7 +1422,8 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
     maxActualPrefixLen_ = actualLenData[0];
     OPS_ERR_IF(
         maxActualPrefixLen_ > sMaxPrefix_,
-        OPS_LOG_E(context_->opName, "actual prefix len should not be large than S of prefix tensor"),
+        OPS_LOG_E(context_->opName, "actual prefix len[%u] should not be larger than S[%u] of prefix tensor",
+        maxActualPrefixLen_, sMaxPrefix_),
         return ge::GRAPH_FAILED);
   }
 
@@ -1437,7 +1445,7 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
   }
 
   if (antiquantMode_ == 1) {
-    uint32_t perTokenSize = context_->antiquantScale.tensor->GetStorageShape().GetDim(2);
+    uint32_t perTokenSize = GetAntiquantSeqLength();
     OPS_ERR_IF((totalS > perTokenSize),
                OPS_LOG_E(context_->opName, "total kv S Size (with shared prefix)[%d] bigger than antiquant perToken size[%d]",
                         totalS, perTokenSize),

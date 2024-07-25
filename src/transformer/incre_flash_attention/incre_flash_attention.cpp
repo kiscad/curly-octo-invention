@@ -276,7 +276,7 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
   } else if (TILING_KEY_IS(20000000000400301)) {
     INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                       LAYOUT::BSH, true, true);
-  } else if (TILING_KEY_IS(20000000010500301)) {
+  } else if (TILING_KEY_IS(20000000000500301)) {
     INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                       LAYOUT::BSH, true, true);
 #else
