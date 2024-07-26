@@ -779,9 +779,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
         fBaseParams.calBlockNum = FP32_BLOCK_NUMS;
     }
 
-    fBaseParams.mm1IsNZOut = (fBaseParams.s2 % S2_NZ_SIZE != 0 && fBaseParams.s2 < MM12_ND2NZ_SIZE && queryType != ge::DT_FLOAT);
-    fBaseParams.mm2IsNZOut =
-        (strcmp(inputLayout, "TND") == 0) && queryType != ge::DT_FLOAT && ((fBaseParams.d == 80) || (fBaseParams.d == 96)); // d为80或96时支持NZ输出
+    fBaseParams.mm1IsNZOut = (fBaseParams.s2 % S2_NZ_SIZE != 0 && fBaseParams.s2 < MM12_ND2NZ_SIZE
+            && queryType != ge::DT_FLOAT);
+    fBaseParams.mm2IsNZOut =  queryType != ge::DT_FLOAT && ((fBaseParams.d == 72) || (fBaseParams.d == 80)
+        || (fBaseParams.d == 88) || (fBaseParams.d == 96));  // d为72, 80, 88, 96时支持NZ输出
     fBaseParams.dataBlockNum = BYTE_BLOCK / fBaseParams.dataTypeSize;
     fBaseParams.calBlockNum = BYTE_BLOCK / fBaseParams.calTypeSize;
 
@@ -1263,13 +1264,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::PostTiling()
                                            fBaseParams.coreNum),
                return ge::GRAPH_FAILED);
     context_->SetBlockDim(blockdim);
-
-    // 判断如果GetDataSize > GetCapacity的异常情况，1.1模板直接终止
-    OPS_ERR_IF(tilingData.GetDataSize() > context_->GetRawTilingData()->GetCapacity(),
-               OPS_LOG_E(context_,
-                         "The size of TilingDataSize[%zu] is larger than the size of MaxDataCapacity[%zu].",
-                         tilingData.GetDataSize(), context_->GetRawTilingData()->GetCapacity()),
-               return ge::GRAPH_FAILED);
 
     tilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
     context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
@@ -1952,7 +1946,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoPostTiling()
                              WORKSPACE_NUM_ALIGN * WORKSPACE_NUM_ALIGN;
 
     int64_t qPostBaseNum =
-        fBaseParams.mm2IsNZOut ? (postUbBaseSize / fBaseParams.dataTypeSize / dAlign * fBaseParams.d) : (postUbBaseSize / fBaseParams.dataTypeSize);
+        fBaseParams.mm2IsNZOut ? (postUbBaseSize / fBaseParams.dataTypeSize / dAlign * fBaseParams.d)
+        : (postUbBaseSize / fBaseParams.dataTypeSize);
     OPS_ERR_IF(qPostBaseNum == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context_, "divisor qPostBaseNum is 0."),
                return ge::GRAPH_FAILED);
@@ -1999,6 +1994,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoPostTiling()
 
     workspaceOffsets = (workspaceOffsets + fBaseParams.kvSizeAlign * sizeof(float) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
     tilingData.postTilingData.set_dvWorkSpaceOffset(workspaceOffsets);
+
+    tilingData.postTilingData.set_b(fBaseParams.b);
+    tilingData.postTilingData.set_n2(fBaseParams.n2);
+    tilingData.postTilingData.set_g(fBaseParams.g);
+    tilingData.postTilingData.set_s1(fBaseParams.s1);
+    tilingData.postTilingData.set_s2(fBaseParams.s2);
+    tilingData.postTilingData.set_d(fBaseParams.d);
+
     return ge::GRAPH_SUCCESS;
 }
 

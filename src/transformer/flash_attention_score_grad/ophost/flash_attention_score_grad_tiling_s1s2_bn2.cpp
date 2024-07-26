@@ -125,8 +125,11 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2::GetTilingKey() const
         layout = LayoutEnum::TND;
         mmOutFormat = CubeFormatEnum::ND;
     }
+
+    auto mm345IsNZOut = tmpData_.queryType != ge::DT_FLOAT && !isTnd && (tmpData_.d == 72 || tmpData_.d == 88)
+        ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::N2, inDtype, layout, SparseEnum::ALL, mmConfig,
-                              mmOutFormat, tmpData_.pse_cfg, tmpData_.atten_mask_cfg, tmpData_.drop_out_cfg);
+                mmOutFormat, tmpData_.pse_cfg, tmpData_.atten_mask_cfg, tmpData_.drop_out_cfg, mm345IsNZOut);
 
     OPS_LOG_I(context_, "FAGTiling S1s2Bn2 DoTiling success, tilingkey is %lu.", tilingKey);
     return tilingKey;
@@ -1068,39 +1071,56 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoLibApiTiling()
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
 {
     // query
+    int64_t dAlign = (td_.opInfo.get_D() + 15) / 16 * 16;
     int64_t allNumQuery =
-        td_.opInfo.get_B() * td_.opInfo.get_N2() * td_.opInfo.get_G() * td_.opInfo.get_S1() * td_.opInfo.get_D();
+        td_.opInfo.get_B() * td_.opInfo.get_N2() * td_.opInfo.get_G() * td_.opInfo.get_S1() * dAlign;
     // TND时候要按照真实的query的num数计算
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
         allNumQuery = tmpData_.t1 * td_.opInfo.get_N2() * td_.opInfo.get_G() * td_.opInfo.get_D();
     }
 
     // K V
-    int64_t allNumKv = td_.opInfo.get_B() * td_.opInfo.get_N2() * td_.opInfo.get_S2() * td_.opInfo.get_D();
+    int64_t allNumKv = td_.opInfo.get_B() * td_.opInfo.get_N2() * td_.opInfo.get_S2() * dAlign;
     // TND时候要按照真实的k，v的num数计算
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
         allNumKv = tmpData_.t2 * td_.opInfo.get_N2() * 1 * td_.opInfo.get_D();
     }
     uint32_t typeSize = tmpData_.queryType == ge::DT_FLOAT ? B32 : B16;
     uint32_t usedCoreNum = td_.opInfo.get_castUsedCoreNum();
+    constexpr uint32_t POST_NZ_COEX_NODE = 5;
+    constexpr uint32_t BLOCK_SIZE = 32;
+    constexpr uint32_t POST_NZ_RESERVED_N = 1;
+    auto mm345IsNZOut = tmpData_.queryType != ge::DT_FLOAT &&
+        td_.opInfo.get_layout() != static_cast<uint32_t>(InputLayout::TND) && (tmpData_.d == 72 || tmpData_.d == 88);
+    uint32_t postUbBaseSize = 0;
+    uint32_t qPostBaseNum = 0;
+    int64_t nzReservedSize = 0;
+    if (!mm345IsNZOut) {
+        postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
+        qPostBaseNum = postUbBaseSize / typeSize;
+    } else {
+        int64_t curPostCoexNode = POST_NZ_COEX_NODE;
+        nzReservedSize = dAlign / 16 * BLOCK_SIZE * POST_NZ_RESERVED_N; // 16为一个单元长度
+        postUbBaseSize = (aicoreParams_.ubSize - nzReservedSize) / curPostCoexNode / BUFFER_NUM /
+                             BASE_LEN_256 * BASE_LEN_256;
+        qPostBaseNum = postUbBaseSize / typeSize / dAlign * td_.opInfo.get_D();
+    }
 
-    uint32_t postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
-    uint32_t qPostBaseNum = postUbBaseSize / typeSize;
     OPS_ERR_IF(qPostBaseNum == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context_, "qPostBaseNum is 0."),
                return ge::GRAPH_FAILED);
-    int64_t qPostBlockTotal = allNumQuery;
+    int64_t qPostBlockTotal = allNumQuery / dAlign * td_.opInfo.get_D();
     int64_t qSizeAlign = (qPostBlockTotal + BASE_LEN_256 - 1) / GM_ALIGN * GM_ALIGN * typeSize;
     int64_t qPostTailNumTmp = qPostBlockTotal % qPostBaseNum;
     int64_t qPostTailNum = qPostTailNumTmp == 0 ? qPostBaseNum : qPostTailNumTmp;
     int64_t qPostBlockOuterTotal = (qPostBlockTotal + qPostBaseNum - 1) / qPostBaseNum;
     int64_t qPostBlockFactor = (qPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
 
-    int64_t kvPostBaseNum = postUbBaseSize / typeSize;
+    int64_t kvPostBaseNum = qPostBaseNum;
     OPS_ERR_IF(kvPostBaseNum == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context_, "kvPostBaseNum is 0."),
                return ge::GRAPH_FAILED);
-    int64_t kvPostBlockTotal = allNumKv;
+    int64_t kvPostBlockTotal = allNumKv / dAlign * td_.opInfo.get_D();
     int64_t kvSizeAlign = (kvPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * typeSize;
     int64_t kvPostTailNumTmp = kvPostBlockTotal % kvPostBaseNum;
     int64_t kvPostTailNum = kvPostTailNumTmp == 0 ? kvPostBaseNum : kvPostTailNumTmp;
@@ -1121,11 +1141,18 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     td_.postTilingData.set_kvPostBaseNum(kvPostBaseNum);
     td_.postTilingData.set_kvPostTailNum(kvPostTailNum);
     td_.postTilingData.set_kvSizeAlign(kvSizeAlign);
-    td_.postTilingData.set_nzReservedSize(0);
+    td_.postTilingData.set_nzReservedSize(nzReservedSize);
 
     td_.opInfo.set_dqWorkspaceLen((allNumQuery * B32 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN);
     td_.opInfo.set_dkWorkspaceLen((allNumKv * B32 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN);
     td_.opInfo.set_dvWorkspaceLen((allNumKv * B32 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN);
+
+    td_.postTilingData.set_b(td_.opInfo.get_B());
+    td_.postTilingData.set_n2(td_.opInfo.get_N2());
+    td_.postTilingData.set_g(td_.opInfo.get_G());
+    td_.postTilingData.set_s1(td_.opInfo.get_S1());
+    td_.postTilingData.set_s2(td_.opInfo.get_S2());
+    td_.postTilingData.set_d(td_.opInfo.get_D());
 
     return ge::GRAPH_SUCCESS;
 }
@@ -1210,9 +1237,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DoPreTiling()
         dropoutWorkspaceLen = (dropoutWorkspaceLen + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN;
     }
     td_.opInfo.set_dropoutWorkspaceLen(dropoutWorkspaceLen);
-
     td_.preTilingData.set_dropoutIsDivisibleBy8(dropoutIsDivisibleBy8);
-
     td_.preTilingData.set_dropBeginAddr(0);
 }
 

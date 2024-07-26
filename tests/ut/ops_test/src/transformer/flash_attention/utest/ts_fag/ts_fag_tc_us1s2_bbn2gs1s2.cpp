@@ -560,7 +560,7 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                                   PseShapeType::NONE,                /* PseShapeType */
                                   DropMaskShapeType::B_N1_S1_S2DIV8, /* DropMaskShapeType */
                                   PaddingMaskShapeType::S1_S2,       /* PaddingMaskShapeType */
-                                  AttenMaskShapeType::S1_S2,     /* AttentionMaskShapeType */
+                                  AttenMaskShapeType::S1_S2,         /* AttentionMaskShapeType */
                                   ge::DataType::DT_BOOL,             /* AttentionMaskDtype */
                                   PrefixShapeType::NONE)             /* PrefixShapeType */
                           )
