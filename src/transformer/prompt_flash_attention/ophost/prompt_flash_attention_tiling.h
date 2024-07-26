@@ -67,6 +67,9 @@ struct ContextParamsForPFATiling
     const gert::Tensor* queryPaddingSize;
     const gert::Tensor* kvPaddingSize;
     const gert::Tensor* blockTable;
+    const gert::Tensor* keySharedPrefix;
+    const gert::Tensor* valueSharedPrefix;
+    const gert::Tensor* actualSharedPrefixLen;
     ge::DataType inputDataType;
     ge::DataType kDataType;
     ge::DataType vDataType;
@@ -131,6 +134,7 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
   TILING_DATA_FIELD_DEF(uint32_t, dimNumOfseq);
   TILING_DATA_FIELD_DEF(uint32_t, typeByteNum);
   TILING_DATA_FIELD_DEF(uint32_t, seqInnerSize);
+  TILING_DATA_FIELD_DEF(uint32_t, prefixSeqInnerSize);
   TILING_DATA_FIELD_DEF(uint32_t, usePseShift);
   TILING_DATA_FIELD_DEF(uint32_t, useMask);
   TILING_DATA_FIELD_DEF(uint32_t, headNumRatio);
@@ -164,6 +168,7 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
   TILING_DATA_FIELD_DEF(uint32_t, fromFused);
   TILING_DATA_FIELD_DEF(uint32_t, isBSNDOut);
   TILING_DATA_FIELD_DEF(uint32_t, isSoftMaxLseEnable);
+  TILING_DATA_FIELD_DEF(uint32_t, isActualSharedPrefixLenNull);
   TILING_DATA_FIELD_DEF(uint32_t, isQHasLeftPadding);
   TILING_DATA_FIELD_DEF(uint32_t, isKVHasLeftPadding);
 
@@ -264,7 +269,7 @@ protected:
                                                        uint32_t coreNum, bool useNewTiling, PromptFlashAttentionTilingData& tilingData);
     ge::graphStatus PromptFlashAttentionSplitNS(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData, uint32_t coreNum, std::vector<int64_t>& actualSeqLengths);
     ge::graphStatus PromptFlashAttentionSplitNSNew(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData, uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths,
-                                                    std::vector<int64_t>& actualSeqLengthsKV, bool useBalanceTiling);
+                                                    std::vector<int64_t>& actualSeqLengthsKV, int64_t actualSharedPrefixLen, bool useBalanceTiling);
     void GetPreNextTokensLeftUp(PromptFlashAttentionTilingData& tilingData, uint32_t actualSeqLength, uint32_t actualSeqLengthKV, int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp);
     bool EnableSplitSeqOneN(PromptFlashAttentionTilingData& tilingData, const ContextParamsForPFATiling& contextKeyParams);
     void PromptFlashAttentionSplitSeqOneN(PromptFlashAttentionTilingData& tilingData, uint32_t curCoreNum, bool isVectorCore);
@@ -359,6 +364,7 @@ protected:
         bool enableMatmulNorm = false;
         bool enablePA = false;
         bool enableSplitSeqOneN = false;
+        bool isKVHasPrefix = false;
         InputLayout inputLayout = InputLayout::BSH;
         ge::DataType inputType{ge::DT_FLOAT16};
         ge::DataType outputType{ge::DT_FLOAT16};

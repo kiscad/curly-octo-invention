@@ -105,12 +105,20 @@ protected:
             LocalTensor<T> dstLocal = this->kvAntiquantDstQueue.template AllocTensor<T>();
 
             kvCopyParam.blockCount = kvComputeSInnerSize;
-            if (this->isKvContinuous == 0) {
-                ListTensorDesc valueListDesc((__gm__ void*)this->value_ptr);
-                __gm__ uint8_t* tempValueGm = (__gm__ uint8_t*)valueListDesc.GetDataPtr<__gm__ uint8_t>(params->taskBatch);
-                this->valueGm.SetGlobalBuffer((__gm__ KV_T*)tempValueGm);
+            if constexpr (PFAT::enablePrefix) {
+                if (params->isPrefixInnerIter) {
+                    DataCopy(srcLocal, this->valueSharedPrefixGm[vOffset], kvCopyParam);
+                } else {
+                    DataCopy(srcLocal, this->valueGm[vOffset], kvCopyParam);
+                }
+            } else {
+                if (this->isKvContinuous == 0) {
+                    ListTensorDesc valueListDesc((__gm__ void*)this->value_ptr);
+                    __gm__ uint8_t* tempValueGm = (__gm__ uint8_t*)valueListDesc.GetDataPtr<__gm__ uint8_t>(params->taskBatch);
+                    this->valueGm.SetGlobalBuffer((__gm__ KV_T*)tempValueGm);
+                }
+                DataCopy(srcLocal, this->valueGm[vOffset], kvCopyParam);
             }
-            DataCopy(srcLocal, this->valueGm[vOffset], kvCopyParam);
             this->kvAntiquantSrcQueue.EnQue(srcLocal);
             srcLocal = this->kvAntiquantSrcQueue.template DeQue<int8_t>();
 
@@ -178,12 +186,20 @@ protected:
             LocalTensor<T> dstLocal = this->kvAntiquantDstQueue.template AllocTensor<T>();
 
             kvCopyParam.blockCount = kvComputeSInnerSize;
-            if (this->isKvContinuous == 0) {
-                ListTensorDesc keyListDesc((__gm__ void*)this->key_ptr);
-                __gm__ uint8_t* tempKeyGm = (__gm__ uint8_t*)keyListDesc.GetDataPtr<__gm__ uint8_t>(params->taskBatch);
-                this->keyGm.SetGlobalBuffer((__gm__ KV_T*)tempKeyGm);
+            if constexpr (PFAT::enablePrefix) {
+                if (params->isPrefixInnerIter) {
+                    DataCopy(srcLocal, this->keySharedPrefixGm[kOffset], kvCopyParam);
+                } else {
+                    DataCopy(srcLocal, this->keyGm[kOffset], kvCopyParam);
+                }
+            } else {
+                if (this->isKvContinuous == 0) {
+                    ListTensorDesc keyListDesc((__gm__ void*)this->key_ptr);
+                    __gm__ uint8_t* tempKeyGm = (__gm__ uint8_t*)keyListDesc.GetDataPtr<__gm__ uint8_t>(params->taskBatch);
+                    this->keyGm.SetGlobalBuffer((__gm__ KV_T*)tempKeyGm);
+                }
+                DataCopy(srcLocal, this->keyGm[kOffset], kvCopyParam);
             }
-            DataCopy(srcLocal, this->keyGm[kOffset], kvCopyParam);
             this->kvAntiquantSrcQueue.EnQue(srcLocal);
             srcLocal = this->kvAntiquantSrcQueue.template DeQue<int8_t>();
 
@@ -210,7 +226,7 @@ protected:
         WaitFlag<HardEvent::MTE3_MTE2>(bmmWaitAntiEvt);
     }
     __aicore__ inline void Bmm1ComputeIterate(int64_t qOffset, int64_t kOffset, const uint32_t BIdx, const uint32_t NIdx,
-                                              const uint32_t sInnerOffsetDataSize, int32_t singleCoreM, int32_t singleCoreN, int32_t unalignSingleCoreN, int pingpong, int taskBatch) {
+        const uint32_t sInnerOffsetDataSize, int32_t singleCoreM, int32_t singleCoreN, int32_t unalignSingleCoreN, int pingpong, int taskBatch, bool isPrefixInnerIter) {
        if (this->mm1SingleCoreNPrev != singleCoreN) {
             // 减少SetOrgShape调用次数，可以减少cv通信次数
             this->mm.SetOrgShape(this->tilingData->bmm1TilingDataRect.M, this->tilingData->bmm1TilingDataRect.N,
@@ -253,6 +269,12 @@ protected:
             this->mm.SetTensorB(this->keyGmAntiquant, true);
         } else if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
             this->mm.SetTensorB(this->keyGm, true);
+        } else if constexpr (PFAT::enablePrefix) {
+            if (isPrefixInnerIter) {
+                this->mm.SetTensorB(this->keySharedPrefixGm[kOffset], true);
+            } else {
+                this->mm.SetTensorB(this->keyGm[kOffset], true);
+            }
         } else {
             this->mm.SetTensorB(this->keyGm[kOffset], true);
         }
@@ -330,6 +352,7 @@ protected:
         int ubPingpong = 0;
         int64_t nextSouterOffset;
         uint32_t computeSize;
+        uint32_t padSize = 0;
         for (int64_t souterOffset = 0; souterOffset < params->singleProcessSOuterSize; souterOffset = nextSouterOffset) {     // 待整改
             int64_t leftSouterSize = params->singleProcessSOuterSize - souterOffset;
             int64_t souterSize = (leftSouterSize >= this->softmaxSouterStepLen) ? this->softmaxSouterStepLen : leftSouterSize;
@@ -364,8 +387,13 @@ protected:
                 pipe_barrier(PIPE_V);
                 this->tempBmm2Queue.FreeTensor(this->pseShiftUb);
                 if (params->useMask && params->sparseBandSelect0) {  // mask 预取，非band模式sparseBandSelect0为true，只需要关注前面的useMask
+                    if constexpr (PFAT::enablePrefix) {
+                        padSize = params->isPrefixInnerIter ? params->padPrefixSize : params->padSize;
+                    } else {
+                        padSize = params->padSize;
+                    }
                     this->PseOrMaskCopyIn(attenMaskOffset, souterSize, params->isInnerTail,
-                        params->maskCopyInCol, params->singleProcessSInnerBmmTail, params->padSize, true);
+                        params->maskCopyInCol, params->singleProcessSInnerBmmTail, padSize, true);
                 }
             }
 
@@ -422,12 +450,22 @@ protected:
                     attenMaskOffsetPre += souterSize * this->attentionMaskStride;
                 }
                 if (params->usePseShift) {  // pse 预取
+                    if constexpr (PFAT::enablePrefix) {
+                        padSize = params->isPrefixInnerIter ? params->pseShiftPadPrefixSize : params->pseShiftPadSize;
+                    } else {
+                        padSize = params->pseShiftPadSize;
+                    }
                     pseShiftOffset += souterSize * this->pseShiftStride;
                     this->PseOrMaskCopyIn(pseShiftOffset, nextSouterSize, params->isInnerTail,
-                        params->pseShiftCopyInCol, params->singleProcessSInnerBmmTail, params->pseShiftPadSize, false);
+                        params->pseShiftCopyInCol, params->singleProcessSInnerBmmTail, padSize, false);
                 } else if (params->useMask && params->sparseBandSelect0) {  // mask 预取，非band模式sparseBandSelect0为true，只需要关注前面的useMask
+                    if constexpr (PFAT::enablePrefix) {
+                        padSize = params->isPrefixInnerIter ? params->padPrefixSize : params->padSize;
+                    } else {
+                        padSize = params->padSize;
+                    }
                     this->PseOrMaskCopyIn(attenMaskOffset, nextSouterSize, params->isInnerTail, params->maskCopyInCol,
-                        params->singleProcessSInnerBmmTail, params->padSize, true);
+                        params->singleProcessSInnerBmmTail, padSize, true);
                 }
 
                 // mm1 result copyIn 预取
@@ -523,6 +561,12 @@ protected:
             this->bmm2.SetTensorB(this->valueGmAntiquant);
         } else if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
             this->bmm2.SetTensorB(this->valueGm);
+        } else if constexpr (PFAT::enablePrefix) {
+            if (params->isPrefixInnerIter) {
+                this->bmm2.SetTensorB(this->valueSharedPrefixGm[params->valueOffset]);
+            } else {
+                this->bmm2.SetTensorB(this->valueGm[params->valueOffset]);
+            }
         } else {
             this->bmm2.SetTensorB(this->valueGm[params->valueOffset]);
         }
@@ -581,6 +625,15 @@ protected:
         dst->nextTokensPerBatch = src->nextTokensPerBatch;
         dst->actualSeqLengthPerBatch = src->actualSeqLengthPerBatch;
         dst->actualSeqLengthKVPerBatch = src->actualSeqLengthKVPerBatch;
+        if constexpr (PFAT::enablePrefix) {
+            dst->singleProcessSInnerPrefixSizeTail = src->singleProcessSInnerPrefixSizeTail;
+            dst->maskInnerPrefixTailAlign = src->maskInnerPrefixTailAlign;
+            dst->padPrefixSize = src->padPrefixSize;
+            dst->pseShiftInnerPrefixTailAlign = src->pseShiftInnerPrefixTailAlign;
+            dst->pseShiftPadPrefixSize = src->pseShiftPadPrefixSize;
+            dst->unalignSInnerPrefix = src->unalignSInnerPrefix;
+            dst->isPrefixInnerIter = src->isPrefixInnerIter;
+        }
     }
 };
 
@@ -735,12 +788,23 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyI
     }
     uint32_t souterSize = this->softmaxSouterStepLen;
 
+    uint32_t padSize = 0;
     if (params->usePseShift) {
+        if constexpr (PFAT::enablePrefix) {
+            padSize = params->isPrefixInnerIter ? params->pseShiftPadPrefixSize : params->pseShiftPadSize;
+        } else {
+            padSize = params->pseShiftPadSize;
+        }
         this->PseOrMaskCopyIn(params->pseShiftOffset, souterSize, params->isInnerTail, params->pseShiftCopyInCol,
-            params->singleProcessSInnerBmmTail, params->pseShiftPadSize, false);
+            params->singleProcessSInnerBmmTail, padSize, false);
     } else if (params->useMask && params->sparseBandSelect0) {  // 非band模式sparseBandSelect0为true，只需要关注前面的useMask
+        if constexpr (PFAT::enablePrefix) {
+            padSize = params->isPrefixInnerIter ? params->padPrefixSize : params->padSize;
+        } else {
+            padSize = params->padSize;
+        }
         this->PseOrMaskCopyIn(params->attenMaskOffset, souterSize, params->isInnerTail, params->maskCopyInCol,
-            params->singleProcessSInnerBmmTail, params->padSize, true);
+            params->singleProcessSInnerBmmTail, padSize, true);
     }
 
     this->Bmm1GmResCopyInUb(this->mmResUb[0], 0,
@@ -758,8 +822,12 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SparseBandElewise
                                         params->maskCopyInCol, params->useMask, this->bmm1ResCopyInEvent[ubPingpong], 0);
     }
     if (params->sparseBandSelect1) {    // 选1的部分
+        uint32_t padSize = params->padSize;
+        if constexpr (PFAT::enablePrefix) {
+            padSize = params->isPrefixInnerIter ? params->padPrefixSize : params->padSize;
+        }
         this->PseOrMaskCopyIn(attenMaskOffsetPre, souterSize, params->isInnerTail, params->maskCopyInCol,
-            params->singleProcessSInnerBmmTail, params->padSize, true);
+            params->singleProcessSInnerBmmTail, padSize, true);
 
         pipe_barrier(PIPE_V);
         this->template ElewiseCompute<U>(this->mmResUb[ubPingpong], souterSize, params->singleProcessSInnerSizeNow,
@@ -858,6 +926,11 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SInnerLoopFunc(in
     int32_t startIndex = sInnerFirstToken / basicSInnerSize;
     int32_t endIndex = (sInnerLastToken + basicSInnerSize - 1) / basicSInnerSize;
     bool isS2Load = (this->maxInnerLoopTimes == 1);
+    if constexpr (PFAT::enablePrefix) {
+        if (this->actualKVPrefixLen < sInnerLastToken) {
+            endIndex = (this->actualKVPrefixLen + basicSInnerSize - 1) / basicSInnerSize + (sInnerLastToken - this->actualKVPrefixLen + basicSInnerSize - 1) / basicSInnerSize;
+        }
+    }
     if (endIndex > this->maxInnerLoopTimes) {
         endIndex = this->maxInnerLoopTimes;
     }
@@ -880,21 +953,39 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SInnerLoopFunc(in
         params->isFirstInnerIter = (sInnerLoopIdx == startIndex);
         params->isSecondInnerIter = (sInnerLoopIdx == (startIndex + 1));
         params->isLastInnerIter = (sInnerLoopIdx == endIndex - 1);
+        if constexpr (PFAT::enablePrefix) {
+            params->isPrefixInnerIter = sInnerLoopIdx * basicSInnerSize < this->actualKVPrefixLen;
+        } else {
+            params->isPrefixInnerIter = 0;
+        }
         if (unlikely(isS2Load)) {
             params->isInnerTail = true;
         } else {
-            params->isInnerTail = (sInnerLoopIdx == this->maxInnerLoopTimes - 1);
+            params->isInnerTail = (sInnerLoopIdx == (int32_t)this->maxInnerLoopTimes - 1) || (sInnerLoopIdx == (int32_t)this->maxInnerLoopPrefixTimes - 1);
         }
 
         if (unlikely(params->isInnerTail)) {
-            lastInnerMargin = (sInnerLoopIdx * basicSInnerSize + params->unalignSInner - sInnerLastToken)
-                / softmaxInnerBasicSize * softmaxInnerBasicSize;
-            lastInnerMargin = (lastInnerMargin > 0) ? lastInnerMargin : 0;
-            params->mm1SingleCoreN = params->singleProcessSInnerSizeTail - lastInnerMargin;
-            params->singleProcessSInnerSizeNow = params->singleProcessSInnerSizeTail - lastInnerMargin;
-            params->singleProcessSInnerBmmTail = params->unalignSInner - lastInnerMargin;
-            params->maskCopyInCol = params->maskInnerTailAlign - lastInnerMargin;
-            params->pseShiftCopyInCol = params->pseShiftInnerTailAlign - lastInnerMargin;
+            if (!params->isPrefixInnerIter) {
+                lastInnerMargin = (sInnerLoopIdx * basicSInnerSize + params->unalignSInner - sInnerLastToken)
+                    / softmaxInnerBasicSize * softmaxInnerBasicSize;
+                lastInnerMargin = (lastInnerMargin > 0) ? lastInnerMargin : 0;
+                if constexpr (PFAT::enablePrefix) {
+                    lastInnerMargin = 0;
+                }
+                params->mm1SingleCoreN = params->singleProcessSInnerSizeTail - lastInnerMargin;
+                params->singleProcessSInnerSizeNow = params->singleProcessSInnerSizeTail - lastInnerMargin;
+                params->singleProcessSInnerBmmTail = params->unalignSInner - lastInnerMargin;
+                params->maskCopyInCol = params->maskInnerTailAlign - lastInnerMargin;
+                params->pseShiftCopyInCol = params->pseShiftInnerTailAlign - lastInnerMargin;
+            } else {
+                if constexpr (PFAT::enablePrefix) {
+                    params->mm1SingleCoreN = params->singleProcessSInnerPrefixSizeTail;
+                    params->singleProcessSInnerSizeNow = params->singleProcessSInnerPrefixSizeTail;
+                    params->singleProcessSInnerBmmTail = params->unalignSInnerPrefix;
+                    params->maskCopyInCol = params->maskInnerPrefixTailAlign;
+                    params->pseShiftCopyInCol = params->pseShiftInnerPrefixTailAlign;
+                }
+            }
         } else {
             params->mm1SingleCoreN = params->singleProcessSInnerSize;
             params->singleProcessSInnerSizeNow = params->singleProcessSInnerSize;
@@ -902,6 +993,9 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SInnerLoopFunc(in
             params->maskCopyInCol = params->singleProcessSInnerSize;
             params->pseShiftCopyInCol = params->singleProcessSInnerSize;
             if (params->isLastInnerIter) {
+                if constexpr (PFAT::enablePrefix) {
+                    lastInnerMargin = 0;
+                }
                 params->mm1SingleCoreN -= lastInnerMargin;
                 params->singleProcessSInnerSizeNow -= lastInnerMargin;
                 params->singleProcessSInnerBmmTail -= lastInnerMargin;
@@ -910,16 +1004,19 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SInnerLoopFunc(in
             }
         }
         if (params->isFirstInnerIter) {
+            if constexpr (PFAT::enablePrefix) {
+                firstInnerMargin = 0;
+            }
             params->mm1SingleCoreN -= firstInnerMargin;
             params->singleProcessSInnerSizeNow -= firstInnerMargin;
             params->singleProcessSInnerBmmTail -= firstInnerMargin;
             params->maskCopyInCol -= firstInnerMargin;
             params->pseShiftCopyInCol -= firstInnerMargin;
             params->tensorBOffset = this->GetBmm1TensorBOffset(params, sInnerLoopIdx, firstInnerMargin);
-            this->ComputeOffset(sInnerLoopIdx, firstInnerMargin);
+            this->ComputeOffset(params, sInnerLoopIdx, firstInnerMargin);
         } else {
-            params->tensorBOffset = this->GetBmm1TensorBOffset(params, sInnerLoopIdx);
-            this->ComputeOffset(sInnerLoopIdx, 0);
+            params->tensorBOffset = this->GetBmm1TensorBOffset(params, sInnerLoopIdx, 0);
+            this->ComputeOffset(params, sInnerLoopIdx, 0);
         }
 
         if (this->attentionMaskType == 2 || this->attentionMaskType == 3) {
@@ -995,7 +1092,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSI
         }
         this->Bmm1ComputeIterate(params->tensorAOffset, params->tensorBOffset, params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize,
             params->singleProcessSOuterSize, params->mm1SingleCoreN, params->singleProcessSInnerBmmTail, params->gmPingpong,
-            params->taskBatch);
+            params->taskBatch, params->isPrefixInnerIter);
     }
     this->mm.WaitIterateAll();
 
@@ -1008,7 +1105,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSI
         }
         this->Bmm1ComputeIterate(nextParams->tensorAOffset, nextParams->tensorBOffset, nextParams->taskBatch, nextParams->batchNOffset, nextParams->sInnerOffsetDataSize,
             nextParams->singleProcessSOuterSize, nextParams->mm1SingleCoreN, nextParams->singleProcessSInnerBmmTail, nextParams->gmPingpong,
-            nextParams->taskBatch);
+            nextParams->taskBatch, nextParams->isPrefixInnerIter);
     }
 
     Bmm1ResDoVecBmm2Compute();
@@ -1047,9 +1144,28 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCore(u
     int64_t actualSeqLengthsIdx = 0;
     // 必须传引用赋值params，因为head地址在内部更新了
     PFAComputeParam *&params = this->tailParams;
+    if constexpr (PFAT::enablePrefix) {
+        this->actualKVPrefixLen = this->tilingData->promptAttentionBaseParams.isActualSharedPrefixLenNull ?
+            this->tilingData->promptAttentionBaseParams.prefixSeqInnerSize : this->actualSharedPrefixLenGm.GetValue(0);
+    } else {
+        this->actualKVPrefixLen = 0;
+    }
 
     for (uint32_t loopNIdx = nLoopStart; loopNIdx < nLoopEnd; loopNIdx++) {
         params->batchNOffset = loopNIdx;
+        // prefix 部分batch为1
+        if constexpr (PFAT::enablePrefix) {
+            if (PFAT::layout == PFALayout::BNSD) {
+                this->tensorBPrefixCoreOffset = (int64_t)params->batchNOffset / (int64_t)this->headNumRatio * (int64_t)this->tilingData->promptAttentionBaseParams.headSize *
+                    (int64_t)this->tilingData->promptAttentionBaseParams.prefixSeqInnerSize;
+            } else {
+                this->tensorBPrefixCoreOffset = (int64_t)this->tailParams->batchNOffset / (int64_t)this->headNumRatio * (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
+            }
+            this->valuePrefixCoreOffset = this->tensorBPrefixCoreOffset;
+        } else {
+            this->tensorBPrefixCoreOffset = 0;
+            this->valuePrefixCoreOffset = 0;
+        }
         if (loopNIdx != nLoopEnd - 1) {
             tmpSLoopEnd = sNum;
         } else {
@@ -1101,8 +1217,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCore(u
                     this->singleProcessSOuterSizeWhole * this->singleProcessSOuterSizeWhole)) {
                         continue;
                 }
-                int64_t sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - (int64_t)preTokens, 0, params->actualSeqLengthKVPerBatch);
-                int64_t sInnerLastToken = ClipSInnerToken(params->sOuterOffset + (int64_t)nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch);
+                int64_t sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - (int64_t)preTokens, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
+                int64_t sInnerLastToken = ClipSInnerToken(params->sOuterOffset + (int64_t)nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
                 if (sInnerLastToken <= sInnerFirstToken) {
                     continue;
                 }
@@ -1157,6 +1273,12 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreBa
                               this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize;
     int64_t sNumMulHeadNum = this->tilingData->promptAttentionBaseParams.headNumSize * sNum;
     int64_t totalTilingN = sNumMulHeadNum * sOuterBlockNum;
+    if constexpr (PFAT::enablePrefix) {
+        this->actualKVPrefixLen = this->tilingData->promptAttentionBaseParams.isActualSharedPrefixLenNull ?
+            this->tilingData->promptAttentionBaseParams.prefixSeqInnerSize : this->actualSharedPrefixLenGm.GetValue(0);
+    } else {
+        this->actualKVPrefixLen = 0;
+    }
 
     for (int64_t tilingIdx = coreIdx; tilingIdx < totalTilingN; tilingIdx += (blockNum - (tilingIdx % blockNum)) * 2 - 1) {
         int64_t sIdxMulbatchNOffset = tilingIdx % sNumMulHeadNum;
@@ -1186,8 +1308,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreBa
             this->singleProcessSOuterSizeWhole * this->singleProcessSOuterSizeWhole)) {
                 continue;
         }
-        int64_t sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - preTokens, 0, params->actualSeqLengthKVPerBatch);
-        int64_t sInnerLastToken = ClipSInnerToken(params->sOuterOffset + nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch);
+        int64_t sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - preTokens, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
+        int64_t sInnerLastToken = ClipSInnerToken(params->sOuterOffset + nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
         if (sInnerLastToken <= sInnerFirstToken) {
             continue;
         }
@@ -1308,8 +1430,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSp
                     params->singleProcessSOuterSize = this->singleProcessSOuterSizeWhole;
                 }
                 params->sOuterOffset = sOuterLoopIdx * this->singleProcessSOuterSizeWhole;
-                int64_t sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - preTokens, 0, params->actualSeqLengthKVPerBatch);
-                int64_t sInnerLastToken = ClipSInnerToken(params->sOuterOffset + nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch);
+                int64_t sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - preTokens, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
+                int64_t sInnerLastToken = ClipSInnerToken(params->sOuterOffset + nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
                 if (sInnerLastToken <= sInnerFirstToken) {
                     continue;
                 }

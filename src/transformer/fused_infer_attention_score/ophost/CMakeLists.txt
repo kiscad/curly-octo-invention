@@ -13,6 +13,18 @@ add_ops_compile_options(
                 -Wno-deprecated-declarations
                 -Werror
 )
+add_ops_compile_options(
+        OP_NAME FusedInferAttentionScore
+        COMPUTE_UNIT ascend910b1
+        OPTIONS -mllvm
+                -cce-aicore-hoist-movemask=false
+)
+add_ops_compile_options(
+        OP_NAME FusedInferAttentionScore
+        COMPUTE_UNIT ascend910c1
+        OPTIONS -mllvm
+                -cce-aicore-hoist-movemask=false
+)
 set(fused_infer_attention_score_depends transformer/incre_flash_attention transformer/prompt_flash_attention 
     PARENT_SCOPE)
 

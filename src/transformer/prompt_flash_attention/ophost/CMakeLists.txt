@@ -15,9 +15,23 @@ add_ops_compile_options(
 )
 add_ops_compile_options(
         OP_NAME PromptFlashAttention
+        COMPUTE_UNIT ascend910b1
+        OPTIONS -mllvm
+                -cce-aicore-hoist-movemask=false
+)
+add_ops_compile_options(
+        OP_NAME PromptFlashAttention
+        COMPUTE_UNIT ascend910c1
+        OPTIONS -mllvm
+                -cce-aicore-hoist-movemask=false
+)
+add_ops_compile_options(
+        OP_NAME PromptFlashAttention
         COMPUTE_UNIT ascend310p1
         OPTIONS -mllvm
                 -cce-aicore-jump-expand=true
+                -mllvm
+                -cce-aicore-hoist-movemask=false
 )
 target_sources(op_host_aclnnExc PRIVATE
         prompt_flash_attention_def.cpp

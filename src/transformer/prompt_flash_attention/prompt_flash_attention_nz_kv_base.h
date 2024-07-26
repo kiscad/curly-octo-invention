@@ -31,6 +31,7 @@ public:
                                 __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask,
                                 __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
                                 __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+                                __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                 __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                 const PromptFlashAttentionTilingData* __restrict tiling,
                                 __gm__ uint8_t* gmTiling, TPipe* tPipe);
@@ -239,6 +240,7 @@ __aicore__ inline void PromptFlashAttentionNZKVBase<T, U, FORMAT, O, M>::Init(__
                                         __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths,
                                         __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
                                         __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+                                        __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                         __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                         const PromptFlashAttentionTilingData* __restrict tiling,
                                         __gm__ uint8_t* gmTiling, TPipe* tPipe) {

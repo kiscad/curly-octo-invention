@@ -67,6 +67,7 @@ public:
                                 __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask,
                                 __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
                                 __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+                                __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                 __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                 const PromptFlashAttentionTilingData* __restrict tiling, __gm__ uint8_t* gmTiling, TPipe* tPipe);
     using T = typename PFAT::inputType;
@@ -305,6 +306,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Init(__gm__ u
                                         __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths,
                                         __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
                                         __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+                                        __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                         __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                         const PromptFlashAttentionTilingData* __restrict tiling, __gm__ uint8_t* gmTiling,
                                         TPipe* tPipe) {

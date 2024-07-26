@@ -156,6 +156,9 @@ ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, ContextP
     contextKeyParams.kDataType = context->GetInputDesc(KEY_INDEX)->GetDataType();
     contextKeyParams.vDataType = context->GetInputDesc(VALUE_INDEX)->GetDataType();
     contextKeyParams.blockTable = nullptr;
+    contextKeyParams.keySharedPrefix = (nullptr);
+    contextKeyParams.valueSharedPrefix = (nullptr);
+    contextKeyParams.actualSharedPrefixLen = (nullptr);
     contextKeyParams.pseShiftDataType = (contextKeyParams.pseShift != nullptr) ?
     context->GetOptionalInputDesc(PSE_SHIFT_INDEX)->GetDataType() : contextKeyParams.inputDataType;
     contextKeyParams.maskDataType = (contextKeyParams.attentionMask != nullptr) ?
@@ -313,6 +316,9 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     if (enablePA) {
         tilingKey += 10000000;  // 10000000: PA场景
     }
+    if (isKVHasPrefix) {
+        tilingKey += 100000000;  // 100000000 prefix场景
+    }
     return ge::GRAPH_SUCCESS;
 }
 
@@ -408,7 +414,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitSoftmaxLseOutputSplit(u
 
 ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData,
-    uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV, bool useBalanceTiling) {
+    uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV, int64_t actualSharedPrefixLen, bool useBalanceTiling) {
     if (contextKeyParams.fromTilingSink != 0) {
         return ge::GRAPH_SUCCESS;
     }
@@ -434,20 +440,22 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     uint32_t preAccumSOuterNum = 0U;
     uint32_t multiSmaxsInnerLoopTimes = 0U;
     int nextTokensPerBatch = 0;
+    uint32_t sInnerPrefixLoopTimes = (actualSharedPrefixLen + singleCoreParams->get_singleProcessSInnerSize() - 1)
+                                     / (singleCoreParams->get_singleProcessSInnerSize());
     for (uint32_t i = LOOP_BEGIN_NUM; i < arrayLen; i++) {
         int seqLen = actualSeqLengths[i];
         int subSeqInnerLen = actualSeqLengthsKV[i];
         sOuterBlockNums[i] = (seqLen + singleCoreParams->get_singleProcessSOuterSize() - 1)
                                 / (singleCoreParams->get_singleProcessSOuterSize());
         sInnerLoopTimes[i] = (subSeqInnerLen + singleCoreParams->get_singleProcessSInnerSize() - 1)
-                                / (singleCoreParams->get_singleProcessSInnerSize());
+                                / (singleCoreParams->get_singleProcessSInnerSize()) + sInnerPrefixLoopTimes;
         accumSOuterTilingNums[i] = (sOuterBlockNums[i] * baseParams->get_headNumSize()) + preAccumSOuterNum;
         preAccumSOuterNum = accumSOuterTilingNums[i];
 
         multiSmaxsInnerLoopTimes = std::max(multiSmaxsInnerLoopTimes, sInnerLoopTimes[i]);
 
         if (baseParams->get_sparseMode() == SPARSE_MODE_RIGHT_DOWN) {
-            nextTokensPerBatch = subSeqInnerLen - seqLen;
+            nextTokensPerBatch = subSeqInnerLen + actualSharedPrefixLen - seqLen;
         } else {
             nextTokensPerBatch = baseParams->get_nextTokens();
         }
@@ -480,7 +488,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     for (uint32_t i = LOOP_BEGIN_NUM; i < baseParams->get_headNumSize(); i++) {
         for (uint32_t j = 0; j < arrayLen; j++) {
             if (baseParams->get_sparseMode() == SPARSE_MODE_RIGHT_DOWN) {
-                nextTokensPerBatch = actualSeqLengthsKV[j] - actualSeqLengths[j];
+                nextTokensPerBatch = actualSeqLengthsKV[j] + actualSharedPrefixLen - actualSeqLengths[j];
             } else {
                 nextTokensPerBatch = baseParams->get_nextTokens();
             }
@@ -2157,6 +2165,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     "When query dtype is int8 and output dtype is fp16, quantScale2 and quantOffset2 should be null."),
                     return ge::GRAPH_FAILED);
 
+    // prefix
+    isKVHasPrefix = contextKeyParams.keySharedPrefix != nullptr && contextKeyParams.valueSharedPrefix != nullptr ? true : false;
+    uint32_t actualSharedPrefixLen = 0U;
+    OPS_ERR_IF(((contextKeyParams.isKvContinuous == 0) && isKVHasPrefix),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when tensorlist is used, system prefix is not supported!"),
+                return ge::GRAPH_FAILED);
+
     // set mask last dim size
     auto maskKVsSize = 2048; // 2048 : default last frist dim
     auto maskQsSize = 2048; // 2048 : default last second dim
@@ -2265,6 +2280,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     uint32_t s = 0U;
     uint32_t b = 0U;
     uint32_t bKV = 0U;
+    uint32_t prefixSeqInnerSize = 0;
 
     const gert::Tensor* tempData = contextKeyParams.actualSeqenceLengthQ;
     const gert::Tensor* tempDataKV = contextKeyParams.actualSeqenceLengthKV;
@@ -2301,12 +2317,14 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 s = queryShape->GetStorageShape().GetDim(1);
                 seqInnerSize = keyShape->GetStorageShape().GetDim(1);
                 h = (*n) * queryShape->GetStorageShape().GetDim(2); // dim num: 2
+                prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(1) : 0;
             } else {
                 b = queryShape->GetStorageShape().GetDim(0);
                 bKV = keyShape->GetStorageShape().GetDim(0);
                 s = queryShape->GetStorageShape().GetDim(2); // dim num: 2
                 seqInnerSize = keyShape->GetStorageShape().GetDim(2); // dim num: 2
                 h = queryShape->GetStorageShape().GetDim(1) * queryShape->GetStorageShape().GetDim(3);  // dim num: 3
+                prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(2) : 0; // dim num: 2
             }
         } else if ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND) ||
             (inputLayout == InputLayout::SH)) {
@@ -2316,12 +2334,14 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 s = queryShape->GetStorageShape().GetDim(0);
                 h = queryShape->GetStorageShape().GetDim(1);
                 seqInnerSize = keyShape->GetStorageShape().GetDim(0);
+                prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(0) : 0;
             } else if (queryShape->GetStorageShape().GetDimNum() == 3) { // 3 : BSH
                 b = queryShape->GetStorageShape().GetDim(0);
                 bKV = keyShape->GetStorageShape().GetDim(0);
                 s = queryShape->GetStorageShape().GetDim(1);
                 h = queryShape->GetStorageShape().GetDim(2); // dim num: 2
                 seqInnerSize = keyShape->GetStorageShape().GetDim(1);
+                prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(1) : 0;
             } else { // BSND
                 b = queryShape->GetStorageShape().GetDim(0);
                 bKV = keyShape->GetStorageShape().GetDim(0);
@@ -2329,6 +2349,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 h = queryShape->GetStorageShape().GetDim(INDEX_2) *
                     queryShape->GetStorageShape().GetDim(INDEX_3);
                 seqInnerSize = keyShape->GetStorageShape().GetDim(1);
+                prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(1) : 0;
             }
         } else {
             return ge::GRAPH_FAILED;
@@ -2337,6 +2358,15 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
             seqInnerSize = contextKeyParams.maxKVs;
         }
     }
+
+    if (isKVHasPrefix && contextKeyParams.actualSharedPrefixLen != nullptr) {
+        actualSharedPrefixLen = static_cast<uint32_t>(contextKeyParams.actualSharedPrefixLen->GetData<int64_t>()[0]);
+        tilingData.promptAttentionBaseParams.set_isActualSharedPrefixLenNull(0);
+    } else {
+        tilingData.promptAttentionBaseParams.set_isActualSharedPrefixLenNull(1);
+        actualSharedPrefixLen = prefixSeqInnerSize;
+    }
+    tilingData.promptAttentionBaseParams.set_prefixSeqInnerSize(prefixSeqInnerSize);
 
     if (((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND) || (inputLayout == InputLayout::SH)) && (h > 65535)) {  // 搬入stride不能超过65535
         OPS_LOG_W(contextKeyParams.opName, "h(%u) is larger than 65535, which may cause precision problem! Please use BNSD or BNSD_BSND instead.", h);
@@ -2773,7 +2803,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         PromptFlashAttentionSplitSeqOneN(tilingData, coreNum, false);
     } else {
         if (useNewTiling) {
-            PromptFlashAttentionSplitNSNew(contextKeyParams, tilingData, coreNum, actualSeqLengths, actualSeqLengthsKV, useBalanceTiling);
+            PromptFlashAttentionSplitNSNew(contextKeyParams, tilingData, coreNum, actualSeqLengths, actualSeqLengthsKV, actualSharedPrefixLen, useBalanceTiling);
         } else {
             PromptFlashAttentionSplitNS(contextKeyParams, tilingData, coreNum, actualSeqLengths);
         }
@@ -3290,6 +3320,9 @@ ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context) {
         .queryPaddingSize = nullptr,
         .kvPaddingSize = nullptr,
         .blockTable = nullptr,
+        .keySharedPrefix = nullptr,
+        .valueSharedPrefix = nullptr,
+        .actualSharedPrefixLen = nullptr,
         .inputDataType = ge::DataType::DT_FLOAT16,
         .kDataType = ge::DataType::DT_FLOAT16,
         .vDataType = ge::DataType::DT_FLOAT16,

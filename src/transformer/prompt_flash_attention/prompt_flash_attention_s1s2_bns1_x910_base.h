@@ -66,7 +66,7 @@ struct GetMatmulConfig<MatMulType::MM_PA> {
     static constexpr bool ibshare_value = false;
 };
 
-template <PFALayout L, typename T, typename U, typename O = T, typename KV_T = T, Mode M = Mode::HighPerformance, const MatMulType MM_TYPE_TMP = MatMulType::MM_MDL, typename...Args>
+template <PFALayout L, typename T, typename U, typename O = T, typename KV_T = T, Mode M = Mode::HighPerformance, const MatMulType MM_TYPE_TMP = MatMulType::MM_MDL, const bool F = false, typename...Args>
 struct PFAType {
     using inputType = T;
     using maskType = U;
@@ -77,6 +77,7 @@ struct PFAType {
     static constexpr MatMulType MM_TYPE = MM_TYPE_TMP;
     static constexpr MatmulConfig mmCFG = GetMatmulConfig<MM_TYPE>::mmcfg_value;
     static constexpr bool ibShare = GetMatmulConfig<MM_TYPE>::ibshare_value;
+    static constexpr bool enablePrefix = F;
 };
 
 constexpr static uint32_t NEGATIVE_MIN_VAULE_FP32 = 0xFF7FFFFF;
@@ -101,19 +102,26 @@ struct PFAComputeParam {
     bool useMask;
     bool usePseShift;
     bool kernelInvalidRow;
+    bool isPrefixInnerIter;
 
     uint32_t singleProcessSOuterSize;
     uint32_t singleProcessSInnerSize;
     uint32_t singleProcessSInnerSizeTail;
+    uint32_t singleProcessSInnerPrefixSizeTail;
     uint32_t singleProcessSInnerSizeNow;
     uint32_t singleProcessSInnerBmmTail;
     uint32_t padSize;
+    uint32_t padPrefixSize;
     uint32_t pseShiftPadSize;
+    uint32_t pseShiftPadPrefixSize;
     uint32_t unalignSInner;
+    uint32_t unalignSInnerPrefix;
     uint32_t maskCopyInCol;
     uint32_t pseShiftCopyInCol;
     uint32_t maskInnerTailAlign;
+    uint32_t maskInnerPrefixTailAlign;
     uint32_t pseShiftInnerTailAlign;
+    uint32_t pseShiftInnerPrefixTailAlign;
     uint32_t mm1SingleCoreN;
     int64_t tensorAOffset;
     int64_t tensorBOffset;
@@ -153,6 +161,7 @@ public:
                                 __gm__ uint8_t* pseShift, __gm__ uint8_t*  attenMask,
                                 __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
                                 __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+                                __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                 __gm__ uint8_t*  attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t*  workspace,
                                 const PromptFlashAttentionTilingData* __restrict tiling,
                                 __gm__ uint8_t* gmTiling, TPipe* tPipe);
@@ -517,6 +526,11 @@ protected:
     GlobalTensor<int64_t> queryPaddingSizeGm;
     GlobalTensor<int64_t> kvPaddingSizeGm;
 
+    GlobalTensor<KV_T> keySharedPrefixGm;
+    GlobalTensor<KV_T> valueSharedPrefixGm;
+    GlobalTensor<int64_t> actualSharedPrefixLenGm;
+    int64_t actualKVPrefixLen = 0;
+
     // quant: define quant variable
     uint64_t dequantScale1 = 0;
     float quantScale1 = 0;
@@ -574,8 +588,10 @@ protected:
     int64_t maskCoreOffset = 0;
     uint64_t attenMaskCoreOffset = 0;
     int64_t valueCoreOffset = 0;
+    int64_t valuePrefixCoreOffset = 0;
     int64_t tensorACoreOffset = 0;
     int64_t tensorBCoreOffset = 0;
+    int64_t tensorBPrefixCoreOffset = 0;
     int64_t offsetSS = 0;
     int64_t offsetSH = 0;
     int64_t offsetSTypeNum = 0;
@@ -623,6 +639,7 @@ protected:
     CopyTransposeTiling transposeTilingData;
     uint32_t MultiHeadQ = 0;
     uint32_t MultiHeadKV = 0;
+    uint32_t maxInnerLoopPrefixTimes = 0;
     uint32_t maxInnerLoopTimes = 0;
     int64_t seqListOffset = 0;
 
@@ -719,7 +736,7 @@ protected:
         int64_t preTokensOffset = 0;
         int64_t nextTokensOffset = 0;
         if (this->preHeadParams->preTokensPerBatch < 0) {
-            int64_t preTokenLength = this->preHeadParams->actualSeqLengthKVPerBatch + this->preHeadParams->preTokensPerBatch;
+            int64_t preTokenLength = this->preHeadParams->actualSeqLengthKVPerBatch + actualKVPrefixLen + this->preHeadParams->preTokensPerBatch;
             if (this->preHeadParams->sOuterOffset < preTokenLength &&
                 (this->preHeadParams->sOuterOffset + this->preHeadParams->singleProcessSOuterSize) > preTokenLength) {
                 preTokensOffset = this->preHeadParams->sOuterOffset + this->preHeadParams->singleProcessSOuterSize - preTokenLength;
@@ -790,7 +807,7 @@ protected:
         uint64_t copySize = this->preHeadParams->singleProcessSOuterSize * \
             tilingData->promptAttentionBaseParams.headSize;
         if (this->preHeadParams->preTokensPerBatch < 0) {
-            int64_t preTokenLength = this->preHeadParams->actualSeqLengthKVPerBatch + this->preHeadParams->preTokensPerBatch;
+            int64_t preTokenLength = this->preHeadParams->actualSeqLengthKVPerBatch + actualKVPrefixLen + this->preHeadParams->preTokensPerBatch;
             if (this->preHeadParams->sOuterOffset < preTokenLength &&
                 (this->preHeadParams->sOuterOffset + this->preHeadParams->singleProcessSOuterSize) > preTokenLength) {
                 preTokensOffset = this->preHeadParams->sOuterOffset + this->preHeadParams->singleProcessSOuterSize - preTokenLength;
@@ -854,24 +871,61 @@ protected:
     }
 
     TEMPLATE_LAYOUT
-    __aicore__ inline TYPENAME_BSH_VOID ComputeOffset(uint32_t sInnerLoopIdx, int32_t firstInnerMargin) {
-        this->tailParams->sInnerOffsetDataSize = (sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
-        ComputePseShiftOffset(this->tailParams->sInnerOffsetDataSize);
-        ComputeAttenMaskOffset(this->tailParams->sInnerOffsetDataSize);
-        ComputeAttenMaskOffsetPre(this->tailParams->sInnerOffsetDataSize);
-        this->tailParams->valueOffset = valueCoreOffset + this->tailParams->sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+    __aicore__ inline TYPENAME_BSH_VOID ComputeOffset(PFAComputeParam *params,uint32_t sInnerLoopIdx, int32_t firstInnerMargin) {
+        int64_t sInnerOffsetDataSize = 0;
+        int64_t computeOffset = 0;
+        if constexpr (PFAT::enablePrefix) {
+            if (!params->isPrefixInnerIter) {
+                int64_t prefixIdxOffset = (actualKVPrefixLen + this->tailParams->singleProcessSInnerSize - 1) / this->tailParams->singleProcessSInnerSize;
+                sInnerOffsetDataSize = (((int64_t)sInnerLoopIdx - prefixIdxOffset) * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
+                computeOffset = sInnerOffsetDataSize + this->actualKVPrefixLen;
+                this->tailParams->tensorBOffset = tensorBCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+                this->tailParams->valueOffset = valueCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+            } else {
+                sInnerOffsetDataSize = ((int64_t)sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
+                computeOffset = sInnerOffsetDataSize;
+                this->tailParams->tensorBOffset = tensorBPrefixCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+                this->tailParams->valueOffset = valuePrefixCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+            }
+        } else {
+            sInnerOffsetDataSize = (int64_t)sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin;
+            computeOffset = sInnerOffsetDataSize;
+            this->tailParams->tensorBOffset = tensorBCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+            this->tailParams->valueOffset = valueCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)MultiHeadKV;
+        }
+        ComputePseShiftOffset(computeOffset);
+        ComputeAttenMaskOffset(computeOffset);
+        ComputeAttenMaskOffsetPre(computeOffset);
+
+        this->tailParams->sInnerOffsetDataSize = sInnerOffsetDataSize;
         this->tailParams->tensorAOffset = tensorACoreOffset;
-        this->tailParams->tensorBOffset = tensorBCoreOffset + this->tailParams->sInnerOffsetDataSize * (int64_t)MultiHeadKV;
     }
 
     TEMPLATE_LAYOUT
-    __aicore__ inline TYPENAME_BNSD_VOID ComputeOffset(uint32_t sInnerLoopIdx, int32_t firstInnerMargin) {
-        this->tailParams->sInnerOffsetDataSize = (sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
-        ComputePseShiftOffset(this->tailParams->sInnerOffsetDataSize);
-        ComputeAttenMaskOffset(this->tailParams->sInnerOffsetDataSize);
-        ComputeAttenMaskOffsetPre(this->tailParams->sInnerOffsetDataSize);
-        this->tailParams->valueOffset = valueCoreOffset + \
-            this->tailParams->sInnerOffsetDataSize * (int64_t)tilingData->promptAttentionBaseParams.headSize;
+    __aicore__ inline TYPENAME_BNSD_VOID ComputeOffset(PFAComputeParam *params,uint32_t sInnerLoopIdx, int32_t firstInnerMargin) {
+        int64_t sInnerOffsetDataSize = 0;
+        int64_t computeOffset = 0;
+        if constexpr (PFAT::enablePrefix) {
+            if (!params->isPrefixInnerIter) {
+                int64_t prefixIdxOffset = (actualKVPrefixLen + this->tailParams->singleProcessSInnerSize - 1) / this->tailParams->singleProcessSInnerSize;
+                sInnerOffsetDataSize = (((int64_t)sInnerLoopIdx - prefixIdxOffset) * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
+                computeOffset = sInnerOffsetDataSize + this->actualKVPrefixLen;
+                this->tailParams->valueOffset = valueCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
+            } else {
+                sInnerOffsetDataSize = ((int64_t)sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin);
+                computeOffset = sInnerOffsetDataSize;
+                this->tailParams->valueOffset = valuePrefixCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
+            }
+        } else {
+            sInnerOffsetDataSize = (int64_t)sInnerLoopIdx * this->tailParams->singleProcessSInnerSize + firstInnerMargin;
+            computeOffset = sInnerOffsetDataSize;
+            this->tailParams->valueOffset = valueCoreOffset + (int64_t)sInnerOffsetDataSize * (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
+        }
+        ComputePseShiftOffset(computeOffset);
+        ComputeAttenMaskOffset(computeOffset);
+        ComputeAttenMaskOffsetPre(computeOffset);
+
+        this->tailParams->sInnerOffsetDataSize = sInnerOffsetDataSize;
     }
 
     __aicore__ inline int64_t GetQueryLeftPaddingSize(int sIdx) {
@@ -1012,27 +1066,31 @@ protected:
     }
 
     TEMPLATE_LAYOUT
-    __aicore__ inline TYPENAME_BSH_INT64 GetBmm1TensorBOffset(PFAComputeParam *params, int32_t sInnerLoopIdx) {
-        return this->tensorBCoreOffset + ((int64_t)sInnerLoopIdx * (int64_t)params->singleProcessSInnerSize) * (int64_t)this->MultiHeadKV;
-    }
-
-    TEMPLATE_LAYOUT
     __aicore__ inline TYPENAME_BSH_INT64 GetBmm1TensorBOffset(PFAComputeParam *params,
         int32_t sInnerLoopIdx, int32_t firstInnerMargin) {
-        return this->tensorBCoreOffset + ((int64_t)sInnerLoopIdx * (int64_t)params->singleProcessSInnerSize + (int64_t)firstInnerMargin) * (int64_t)this->MultiHeadKV;
-    }
-
-    TEMPLATE_LAYOUT
-    __aicore__ inline TYPENAME_BNSD_INT64 GetBmm1TensorBOffset(PFAComputeParam *params, int32_t sInnerLoopIdx) {
-        return this->tensorBCoreOffset + ((int64_t)sInnerLoopIdx * (int64_t)params->singleProcessSInnerSize) * \
-            (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
+        int64_t prefixIdxOffset = 0;
+        if constexpr (PFAT::enablePrefix) {
+            if (params->isPrefixInnerIter) {
+                return this->tensorBPrefixCoreOffset + ((int64_t)sInnerLoopIdx * (int64_t)params->singleProcessSInnerSize + (int64_t)firstInnerMargin) * (int64_t)this->MultiHeadKV;
+            }
+            prefixIdxOffset = (actualKVPrefixLen + (int64_t)params->singleProcessSInnerSize - 1) / (int64_t)params->singleProcessSInnerSize;
+        }
+        return this->tensorBCoreOffset + (((int64_t)sInnerLoopIdx  - prefixIdxOffset) * (int64_t)params->singleProcessSInnerSize + (int64_t)firstInnerMargin) * (int64_t)this->MultiHeadKV;
     }
 
     TEMPLATE_LAYOUT
     __aicore__ inline TYPENAME_BNSD_INT64 GetBmm1TensorBOffset(PFAComputeParam *params,
         int32_t sInnerLoopIdx, int32_t firstInnerMargin) {
-        return this->tensorBCoreOffset + ((int64_t)sInnerLoopIdx * (int64_t)params->singleProcessSInnerSize + (int64_t)firstInnerMargin) * \
-            (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
+        int64_t prefixIdxOffset = 0;
+        if constexpr (PFAT::enablePrefix) {
+            if (params->isPrefixInnerIter) {
+                return this->tensorBPrefixCoreOffset + ((int64_t)sInnerLoopIdx * (int64_t)params->singleProcessSInnerSize + (int64_t)firstInnerMargin) * \
+                    (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
+            }
+            prefixIdxOffset = (actualKVPrefixLen + (int64_t)params->singleProcessSInnerSize - 1) / (int64_t)params->singleProcessSInnerSize;
+        }
+        return this->tensorBCoreOffset + (((int64_t)sInnerLoopIdx -  prefixIdxOffset) * (int64_t)params->singleProcessSInnerSize + 
+            (int64_t)firstInnerMargin) * (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
     }
 
     TEMPLATE_MASKTYPE
@@ -1366,6 +1424,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
                                         __gm__ uint8_t* value, __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask,
                                         __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
                                         __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+                                        __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                         __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                         const PromptFlashAttentionTilingData* __restrict tiling,
                                         __gm__ uint8_t* gmTiling, TPipe* tPipe) {
@@ -1438,6 +1497,11 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
 
     if (tilingData->promptAttentionBaseParams.isKVHasLeftPadding) {
         kvPaddingSizeGm.SetGlobalBuffer((__gm__ int64_t*)kvPaddingSize);
+    }
+    if constexpr (PFAT::enablePrefix) {
+        keySharedPrefixGm.SetGlobalBuffer((__gm__ KV_T*)keySharedPrefix);
+        valueSharedPrefixGm.SetGlobalBuffer((__gm__ KV_T*)valueSharedPrefix);
+        actualSharedPrefixLenGm.SetGlobalBuffer((__gm__ int64_t*)actualSharedPrefixLen);
     }
 
     uint32_t preAccumSOuter = 0;
@@ -1810,8 +1874,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSingleCore
                                         actualSeqLengthPerBatch;
         }
     } else {
-        this->tailParams->preTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatch + actualSeqLengthPerBatch;
-        this->tailParams->nextTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatch - actualSeqLengthPerBatch;
+        this->tailParams->preTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatch - actualKVPrefixLen + actualSeqLengthPerBatch;
+        this->tailParams->nextTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatch + actualKVPrefixLen - actualSeqLengthPerBatch;
         if (isKvContinuous == 1) {
             actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
                                     (int64_t)actualSeqLengthKVPerBatch +
@@ -1830,8 +1894,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSingleCore
                                    actualSeqLengthPerBatch % singleProcessSOuterSizeWhole : singleProcessSOuterSizeWhole;
     this->tailParams->unalignSInner = (actualSeqLengthKVPerBatch % this->tailParams->singleProcessSInnerSize != 0) ?
                      actualSeqLengthKVPerBatch % this->tailParams->singleProcessSInnerSize : this->tailParams->singleProcessSInnerSize;
-    maxInnerLoopTimes = (actualSeqLengthKVPerBatch + this->tailParams->singleProcessSInnerSize - 1) / this->tailParams->singleProcessSInnerSize;
-    this->tailParams->singleProcessSInnerSizeTail = \
+    uint32_t maxInnerLoopPromptTimes = (actualSeqLengthKVPerBatch + this->tailParams->singleProcessSInnerSize - 1) / this->tailParams->singleProcessSInnerSize;    this->tailParams->singleProcessSInnerSizeTail = \
         (this->tailParams->unalignSInner + typeByteNum - 1) / typeByteNum * typeByteNum;
     this->tailParams->maskInnerTailAlign = \
         (this->tailParams->unalignSInner + maskTypeByteNum - 1) / maskTypeByteNum * maskTypeByteNum;
@@ -1843,6 +1906,22 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSingleCore
         this->tailParams->pseShiftPadSize = this->tailParams->pseShiftInnerTailAlign - this->tailParams->unalignSInner;
     }
 
+    if constexpr (PFAT::enablePrefix) {
+        this->tailParams->unalignSInnerPrefix = (actualKVPrefixLen % this->tailParams->singleProcessSInnerSize != 0) ?
+                        actualKVPrefixLen % this->tailParams->singleProcessSInnerSize : this->tailParams->singleProcessSInnerSize;
+        maxInnerLoopPrefixTimes = (actualKVPrefixLen + this->tailParams->singleProcessSInnerSize - 1) / this->tailParams->singleProcessSInnerSize;
+        this->tailParams->singleProcessSInnerPrefixSizeTail = \
+            (this->tailParams->unalignSInnerPrefix + typeByteNum - 1) / typeByteNum * typeByteNum;
+        this->tailParams->maskInnerPrefixTailAlign = \
+            (this->tailParams->unalignSInnerPrefix + maskTypeByteNum - 1) / maskTypeByteNum * maskTypeByteNum;
+        this->tailParams->padPrefixSize = this->tailParams->maskInnerPrefixTailAlign - this->tailParams->unalignSInnerPrefix;
+        if (pseShiftTypeByteNum != 0) {
+            this->tailParams->pseShiftInnerPrefixTailAlign = (this->tailParams->unalignSInnerPrefix + pseShiftTypeByteNum - 1) /
+                                                    pseShiftTypeByteNum * pseShiftTypeByteNum;
+            this->tailParams->pseShiftPadPrefixSize = this->tailParams->pseShiftInnerPrefixTailAlign - this->tailParams->unalignSInnerPrefix;
+        }
+    }
+    maxInnerLoopTimes = maxInnerLoopPromptTimes + maxInnerLoopPrefixTimes;
     InitTensorSize(&tilingData->promptAttentionTensorSizeRect);
     transposeTilingData = tilingData->transposeTilingDataRect;
     softmaxTilingData = tilingData->softmaxTilingDataRect;
@@ -1856,7 +1935,7 @@ template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSparseParam(int64_t* preTokens, int64_t* nextTokens, int sIdx, PFAComputeParam *&params) {
     if (attentionMaskType == 3) {
         *preTokens = 214748647;
-        *nextTokens = params->actualSeqLengthKVPerBatch - params->actualSeqLengthPerBatch;
+        *nextTokens = params->actualSeqLengthKVPerBatch + actualKVPrefixLen - params->actualSeqLengthPerBatch;
     }
     if (attentionMaskType == 4) {
         int64_t actualSeqLengthKVPerBatchUser;
@@ -1868,8 +1947,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSparsePara
         } else {
             actualSeqLengthKVPerBatchUser = this->isActualLenDimsKVNull ? s2InCurrentBatch : this->actualSeqLengthsKVGm.GetValue(sIdx);
         }
-        *preTokens = (int64_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatchUser + actualSeqLengthPerBatchUser;
-        *nextTokens = (int64_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatchUser - actualSeqLengthPerBatchUser;
+        *preTokens = (int64_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatchUser - actualKVPrefixLen + actualSeqLengthPerBatchUser;
+        *nextTokens = (int64_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatchUser + actualKVPrefixLen - actualSeqLengthPerBatchUser;
     }
     params->preTokensPerBatch = *preTokens;
     params->nextTokensPerBatch = *nextTokens;
