@@ -394,8 +394,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     }
     pipe_barrier(PIPE_ALL);
 
-
-    // // init k
+    // init k
     uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
     uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
     if (((cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum) > kvPostBlockTotal) {

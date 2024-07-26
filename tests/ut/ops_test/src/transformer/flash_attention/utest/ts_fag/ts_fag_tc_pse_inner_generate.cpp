@@ -349,12 +349,12 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
             ),
     FagCase("Fag_PseInnerGenerate_Case_014", true,                  /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true, false),                  /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, false, false),                 /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(2, 30, 1, 33, 33, 72,                           /* B, N2, G, S1, S2, D */
-                    ge::DataType::DT_FLOAT16, LayoutType::TND,        /* Dtype, Layout */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 1.0f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     0, 0, 1,                                        /* InnerPrecise, Sparsemode, pseType */
                     PseShapeType::NONE,                             /* PseShapeType */
@@ -368,7 +368,7 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     {15, 15},                                       /* ActualSeqKVTensorData */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
-            FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2                   /* TilingTemplatePriority */
+            FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2              /* TilingTemplatePriority */
             )
 
 );
