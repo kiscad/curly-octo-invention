@@ -3162,15 +3162,15 @@ protected:
 
         // dSize小于64的场景，无需切D， workspace占用较小
         if (dSize <= 64) {
-            // stage1占用2倍或4倍的空间，stage2占用2倍空间
+            // 默认使能NZND, stage1占用3倍的空间，stage2占用2倍空间
             workspaces[0] = static_cast<size_t>(
-                                (bmm1Byetes * SPACE_NUM_2 + stage1Bytes * SPACE_NUM_2 +
+                                (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
                                  SPACE_NUM_2 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) * aivNum) +
                                  WORK_SPACE_RESERVE_SIZE;
         } else {
-            // 切D场景，stage1占用2倍或4倍的空间，stage2占用4倍空间
+            // 切D场景，默认使能NZND，stage1占用3倍的空间，stage2占用4倍空间
             workspaces[0] = static_cast<size_t>(
-                                (bmm1Byetes * SPACE_NUM_2 + stage1Bytes * SPACE_NUM_2 +
+                                (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
                                  SPACE_NUM_4 * coreParams.get_s1BaseSize() * dSize * calcTypeSize) * aivNum) +
                                  WORK_SPACE_RESERVE_SIZE;
         }
