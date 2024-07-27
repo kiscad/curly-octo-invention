@@ -424,16 +424,20 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
 
     uint32_t arrayLen = baseParams->get_dimNumOfseq();
 
-    uint32_t accumSOuterTilingNums[arrayLen];
-    uint32_t sInnerLoopTimes[arrayLen];
-    uint32_t sOuterBlockNums[arrayLen];
+    std::vector<uint32_t> accumSOuterTilingNums(static_cast<size_t>(arrayLen), 0U);
+    std::vector<uint32_t> sInnerLoopTimes(static_cast<size_t>(arrayLen), 0U);
+    std::vector<uint32_t> sOuterBlockNums(static_cast<size_t>(arrayLen), 0U);
 
-    uint32_t coreSposEnd[curCoreNum];
-    uint32_t coreSposStart[curCoreNum];
-    uint32_t coreSidEnd[curCoreNum];
-    uint32_t coreSidStart[curCoreNum];
-    uint32_t coreNidEnd[curCoreNum];
-    uint32_t coreNidStart[curCoreNum];
+    // tiling结构体元素, 长度需要大于等于TILING_DATA_FIELD_DEF_ARR指定的长度
+    // tiling结构体定义指定长度为50, 则vector定义需比较与curCoreNum的大小, 取较大值
+    const size_t tilingElementArrayLen = (static_cast<size_t>(curCoreNum) > 50UL) ? \
+        static_cast<size_t>(curCoreNum) : 50UL;
+    std::vector<uint32_t> coreSposEnd(tilingElementArrayLen, 0U);
+    std::vector<uint32_t> coreSposStart(tilingElementArrayLen, 0U);
+    std::vector<uint32_t> coreSidEnd(tilingElementArrayLen, 0U);
+    std::vector<uint32_t> coreSidStart(tilingElementArrayLen, 0U);
+    std::vector<uint32_t> coreNidEnd(tilingElementArrayLen, 0U);
+    std::vector<uint32_t> coreNidStart(tilingElementArrayLen, 0U);
 
     int64_t totalBlockWight = 0;
     int totalOuterBlockNum = 0;
@@ -530,12 +534,12 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     coreSposEnd[curCore] = sOuterBlockNums[arrayLen-1];
 
     // 临时复用
-    seqParams->set_CoreHeadNumTail(coreNidStart);
-    seqParams->set_actualS1(coreNidEnd);
-    seqParams->set_actualCoreNums(coreSidStart);
-    seqParams->set_singleCoreHeadNumSize(coreSidEnd);
-    seqParams->set_coreSeqPosStart(coreSposStart);
-    seqParams->set_coreSeqPosEnd(coreSposEnd);
+    seqParams->set_CoreHeadNumTail(coreNidStart.data());
+    seqParams->set_actualS1(coreNidEnd.data());
+    seqParams->set_actualCoreNums(coreSidStart.data());
+    seqParams->set_singleCoreHeadNumSize(coreSidEnd.data());
+    seqParams->set_coreSeqPosStart(coreSposStart.data());
+    seqParams->set_coreSeqPosEnd(coreSposEnd.data());
 
     singleCoreParams->set_multiSmaxsInnerLoopTimes(multiSmaxsInnerLoopTimes);
     singleCoreParams->set_actualCoreNums(curCore + 1);
@@ -1347,11 +1351,11 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
             if (contextKeyParams.isKvContinuous == 1) {
                 if (!enablePA) {
                     OPS_ERR_IF(actualSeqTmp < 0 || actualSeqTmp > sKV,
-                                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%d](%lu) must be in range[0, %u]!", i, actualSeqTmp, sKV),
+                                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%u](%ld) must be in range[0, %u]!", i, actualSeqTmp, sKV),
                                 return false);
                 } else {
                     OPS_ERR_IF(actualSeqTmp < 0,
-                                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%d](%lu) must >= 0", i, actualSeqTmp),
+                                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Actual_seq_lengths_kv[%u](%ld) must >= 0", i, actualSeqTmp),
                                 return false);
                 }
             } else {
