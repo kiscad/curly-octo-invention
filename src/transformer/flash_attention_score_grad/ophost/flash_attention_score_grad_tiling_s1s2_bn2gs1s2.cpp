@@ -296,10 +296,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseNormal(cons
                OPS_REPORT_VECTOR_INNER_ERR(context_, "pseShape is nullptr."),
                return ge::GRAPH_FAILED);
     auto pseShapeDim = pseShape->GetStorageShape().GetDimNum();
-    if (pseShapeDim != PSE_NORMAL_SHAPE_DIM) {
-        OPS_LOG_E(context_, "The shape of pse is not 4 dimensions, got %lu", pseShapeDim);
-        return ge::GRAPH_PARAM_INVALID;
-    }
+    OPS_ERR_IF((pseShapeDim != PSE_NORMAL_SHAPE_DIM),
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "The shape of pse is not 4 dimensions, got %lu", pseShapeDim),
+               return ge::GRAPH_FAILED);
 
     auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
     auto dim1 = pseShape->GetStorageShape().GetDim(DIM_1);
@@ -336,7 +335,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseNormal(cons
     } else {
         OPS_LOG_E(context_, "The shape of pse[%ld,%ld,%ld,%ld] is invalid or tocken[%ld,%ld] not casual", dim0, dim1,
                     dim2, dim3, fBaseParams.s1Token, fBaseParams.s2Token);
-        return ge::GRAPH_PARAM_INVALID;
+        return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
 }
@@ -641,10 +640,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
         }
         const size_t seqQShapeSize = actualSeqQlenTensor->GetShapeSize();
         const size_t kvSeqShapeSize = actualSeqKvlenTensor->GetShapeSize();
-        if (seqQShapeSize != kvSeqShapeSize) {
-            OPS_LOG_E(context_, "actualSeqQlenTensor shapeSize is not equal actualSeqKvlenTensor");
-            return ge::GRAPH_PARAM_INVALID;
-        }
+        OPS_ERR_IF((seqQShapeSize != kvSeqShapeSize),
+            OPS_REPORT_VECTOR_INNER_ERR(context_, "actualSeqQlenTensor shapeSize is not equal actualSeqKvlenTensor"),
+            return ge::GRAPH_FAILED);
 
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
         const int64_t *kvValue = actualSeqKvlenTensor->GetData<int64_t>();
@@ -976,16 +974,16 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSparse()
     if (fBaseParams.isSparse) {
         if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
             OPS_ERR_IF((GetSparseUnpadBlockInfo() != ge::GRAPH_SUCCESS),
-                      OPS_LOG_W(context_, "get SparseUnpadBlockInfo fail."),
+                      OPS_REPORT_VECTOR_INNER_ERR(context_, "get SparseUnpadBlockInfo fail."),
                       return ge::GRAPH_FAILED);
         } else {
             if (fBaseParams.sparseMode == PREFIX || fBaseParams.sparseMode == PREFIX_COMPRESS) {
                 OPS_ERR_IF((GetSparsePrefixBlockInfo() != ge::GRAPH_SUCCESS),
-                          OPS_LOG_W(context_, "get SparsePrefixBlockInfo fail."),
+                          OPS_REPORT_VECTOR_INNER_ERR(context_, "get SparsePrefixBlockInfo fail."),
                           return ge::GRAPH_FAILED);
             } else {
                 OPS_ERR_IF((GetSparseBlockInfo() != ge::GRAPH_SUCCESS),
-                          OPS_LOG_W(context_, "get SparseBlockInfo fail."),
+                          OPS_REPORT_VECTOR_INNER_ERR(context_, "get SparseBlockInfo fail."),
                           return ge::GRAPH_FAILED);
             }
         }
