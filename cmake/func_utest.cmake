@@ -674,8 +674,11 @@ function(OpsTest_RunLaunch)
         if (ENABLE_ASAN)
             set(LD_LIBRARY_PATH_ "LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}:${ASCEND_CANN_PACKAGE_PATH}/compiler/lib64:${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/simulator/Ascend910B1/lib")
             # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
+            # halt_on_error=1, 出现 ASAN 告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
+            # detect_stack_use_after_return=1,栈空间返回后使用检测
+            # detect_leaks=1, 内存泄漏检测
             set(LD_PRELOAD_ "LD_PRELOAD=${ASAN_SHARED_PATH}:${STDC_SHARED_PATH}")
-            set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=0")
+            set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=1,detect_stack_use_after_return=1,detect_leaks=1")
             message(STATUS "${LD_PRELOAD_}")
             message(STATUS "${ASAN_OPTIONS_}")
             # 用例执行
