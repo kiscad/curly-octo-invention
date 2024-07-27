@@ -863,7 +863,8 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                                     MM2_OUT_FORMAT>::IsCubeBlockNeedCompute(int64_t baseIdx)
 {
     if constexpr (INPUT_LAYOUT == TND) {
-        int64_t resbaseIdx = baseIdx;
+        // 安全防护，baseIdx不可小于0，防止gDimTail、s2oCvDimIdx等出现除0
+        int64_t resbaseIdx = baseIdx < 0 ? 0 : baseIdx;
         int64_t actualS1Len;
         int64_t actualS2Len;
         for (int64_t bIdx = 0; bIdx < b; bIdx++) {
@@ -1262,7 +1263,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
                                                            INPUT_LAYOUT, MM2_OUT_FORMAT>::InitIndex(int64_t index)
 {
     if constexpr (INPUT_LAYOUT == TND) {
-        int64_t resbaseIdx = index;
+        // 安全防护，index不可小于0，防止n2DimIdx、gDimIdx等出现除0
+        int64_t resbaseIdx = index < 0 ? 0 : index;
         int64_t actualS1Len;
         int64_t actualS2Len;
         for (uint32_t bIdx = 0; bIdx < b; bIdx++) {
