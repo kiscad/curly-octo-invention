@@ -20,6 +20,7 @@ namespace ops::adv::tests::fag {
 class FagCase : public ops::adv::tests::fa::FaCase {
 public:
     /* 注册到 Tiling 公共框架的各模板优先级 */
+    static constexpr int32_t kTemplatePriority_s1s2_gs1_bn2s2 = 900; // S1s2GS1Bn2s2 模板
     static constexpr int32_t kTemplatePriority_Ubngs1s2_Bb = 10000;     // Ubngs1s2Bb 模板
     static constexpr int32_t kTemplatePriority_Ungs1s2_Bbn = 11000;     // Ungs1s2Bbn 模板
     static constexpr int32_t kTemplatePriority_Us1s2_Bbn2 = 15000;      // S1s2Bn2 模板

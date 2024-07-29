@@ -272,6 +272,23 @@ TILING_DATA_FIELD_DEF(uint64_t, dropBeginAddr);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PreParamsOp, PreParams)
 
+// sfmg pre
+BEGIN_TILING_DATA_DEF(PreSfmgParams)
+TILING_DATA_FIELD_DEF(uint32_t, usedCoreNum);
+TILING_DATA_FIELD_DEF(uint32_t, inputBufferLen);
+TILING_DATA_FIELD_DEF(uint32_t, castBufferLen);
+TILING_DATA_FIELD_DEF(uint32_t, outputBufferLen);
+TILING_DATA_FIELD_DEF(uint32_t, tempBufferLen);
+TILING_DATA_FIELD_DEF(int64_t, singleLoopNBurstNum);
+TILING_DATA_FIELD_DEF(int64_t, normalCoreLoopTimes);
+TILING_DATA_FIELD_DEF(int64_t, tailCoreLoopTimes);
+TILING_DATA_FIELD_DEF(int64_t, normalCoreLastLoopNBurstNum);
+TILING_DATA_FIELD_DEF(int64_t, tailCoreLastLoopNBurstNum);
+TILING_DATA_FIELD_DEF(int64_t, normalCoreNBurstNums);
+TILING_DATA_FIELD_DEF(int64_t, sfmgPreBeginAddr);
+END_TILING_DATA_DEF;
+REGISTER_TILING_DATA_CLASS(PreSfmgParamsOp, PreSfmgParams)
+
 // dq/dv/dk cast fp322T1
 BEGIN_TILING_DATA_DEF(PostParams)
 TILING_DATA_FIELD_DEF(uint32_t, coreNum);

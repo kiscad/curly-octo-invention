@@ -292,14 +292,14 @@ bool FaParam::Init()
                         Tensor::TensorType::REQUIRED_OUTPUT);
 
     if (!actualSeqQLenTensorData.empty()) {
-        actualSeqQLen = Tensor("actualSeqQLen", {b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND,
+        actualSeqQLen = Tensor("actualSeqQLen", {static_cast<int64_t>(actualSeqQLenTensorData.size())}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND,
                                Tensor::TensorType::OPTIONAL_INPUT);
     } else {
         actualSeqQLen = Tensor("actualSeqQLen", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND,
                                Tensor::TensorType::OPTIONAL_INPUT);
     }
     if (!actualSeqKVLenTensorData.empty()) {
-        actualSeqKvLen = Tensor("actualSeqKvLen", {b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND,
+        actualSeqKvLen = Tensor("actualSeqKvLen", {static_cast<int64_t>(actualSeqKVLenTensorData.size())}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND,
                                 Tensor::TensorType::OPTIONAL_INPUT);
     } else {
         actualSeqKvLen = Tensor("actualSeqKvLen", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND,
