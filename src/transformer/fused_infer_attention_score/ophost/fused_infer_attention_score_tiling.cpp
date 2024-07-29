@@ -111,8 +111,15 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
         batchOfK = contextKeyParams.keyInputShape->GetStorageShape().GetDim(0);
     }
 
-    if ((batchOfQ != batchOfK) && (contextKeyParams.blockTable == nullptr)) {
-        int64_t validBatchOfK = 0;
+    int64_t validBatchOfK = 0; // 获取实际输入的K的元素个数, 判断是否属于tensorlist场景
+    while (context->GetDynamicInputShape(KEY_INDEX, validBatchOfK) != nullptr) {
+        validBatchOfK++;
+        if (validBatchOfK > 1) { // 超过1个则break, 输入较大时节省时间, tensorlist场景还要单独校验是否为1
+            break;
+        }
+    }
+    if ((batchOfQ != batchOfK) && (validBatchOfK > 1) && (contextKeyParams.blockTable == nullptr)) {
+        validBatchOfK = 0;
         int64_t validBatchOfV = 0;
         int64_t cumulativeKeyS = 0;
         int64_t cumulativeValueS = 0;

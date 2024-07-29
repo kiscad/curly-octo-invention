@@ -1449,7 +1449,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     const int32_t* blockSize = contextKeyParams.blockSize;
     OPS_ERR_IF((*blockSize % BLOCK_SIZE_BASE != 0 || *blockSize < BLOCK_SIZE_BASE || *blockSize > BLOCK_SIZE_MAX),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "block size(%d) should be a multiple of %d, and can't greater than %d",
+                    "block size(%d) should be a multiple of %d, and can't greater than %d when PA enable",
                     *blockSize, BLOCK_SIZE_BASE, BLOCK_SIZE_MAX),
                     return false);
     
@@ -1474,11 +1474,11 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     int32_t valueDim = valueShape->GetStorageShape().GetDimNum();
     OPS_ERR_IF(keyDim != valueDim,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the dim num of key(%u) and value(%u) are inconsistent", keyDim, valueDim),
+                    "the dim num of key(%d) and value(%d) are inconsistent when PA enable", keyDim, valueDim),
                     return false);
     OPS_ERR_IF(((keyDim != 3) && (keyDim != 4)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the dim of key and value must be 3 or 4"),
+                    "the dim of key and value must be 3 or 4 when PA enable"),
                     return false);
 
     int32_t keyDim1 = keyShape->GetStorageShape().GetDim(0);  // block_num_sum
@@ -1504,22 +1504,28 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
 
     OPS_ERR_IF(((keyDim1 != valueDim1) || (keyDim2 != valueDim2) || (keyDim3 != valueDim3) || (keyDim4 != valueDim4)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the dim of key and value are inconsistent"),
+                    "the dim of key and value are inconsistent when PA enable"),
                     return false);
-    
+
     if (keyDim == 3) {  // dim num: 3
         PAlayoutType = 1;  // 三维则PAlayoutType = 1
         OPS_ERR_IF(((tempBlockSize != *blockSize) || (tempH * headNumRatio != h)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the dim of key [%u, %u, %u] is wrong, which should be [*, %u, %u]", keyDim1, keyDim2,
-                    keyDim3, *blockSize, h / headNumRatio),  // headNumRatio 赋值时已保证不会为0
+                    "the dim of key [%d, %d, %d] is wrong, which should be [*, %d, %d] when PA enable", keyDim1,
+                    keyDim2, keyDim3, *blockSize, h / headNumRatio),  // headNumRatio 赋值时已保证不会为0
+                    return false);
+        // pa场景BSH输入, 要求KV矩阵的h不超过65535, 前面已校验K/V的dim和dim3相等, 所以这里只校验K矩阵
+        OPS_ERR_IF(keyDim3 > 65535,
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                    "layout of key/value is BSH, the h of key/value %d should not > 65535 when PA enable",
+                    keyDim3),
                     return false);
     } else {
         PAlayoutType = 0;  // 四维则PAlayoutType = 0
         OPS_ERR_IF(((tempN * headNumRatio != n) || (tempBlockSize != *blockSize) || (tempD != (h / n))),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the dim of key [%u, %u, %u, %u] is wrong, which should be [*, %u, %u, %u]", keyDim1, keyDim2,
-                    keyDim3, keyDim4, n / headNumRatio, *blockSize, (h / n)),
+                    "the dim of key [%d, %d, %d, %d] is wrong, which should be [*, %d, %d, %d] when PA enable",
+                    keyDim1, keyDim2, keyDim3, keyDim4, n / headNumRatio, *blockSize, (h / n)),
                     return false);
     }
 
@@ -1527,30 +1533,30 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     if (layoutStr == "BNSD" || layoutStr == "BNSD_BSND" || layoutStr == "NSD") {
         OPS_ERR_IF(((keyDim != 3) && (keyDim != 4)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the layout of query is %s, key and value layout should be [*, %u, %u] or [*, %u, %u, %u]",
+                    "the layout of query is %s, key and value layout should be [*, %d, %d] or [*, %d, %d, %d] when PA enable",
                     layoutStr.c_str(), *blockSize, h, n, *blockSize, (h / n)),
                     return false);
     } else if (layoutStr == "BSH" || layoutStr == "BSND") {
         OPS_ERR_IF(keyDim != 3,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the layout of query is %s, key and value layout should be [*, %u, %u]",
+                    "the layout of query is %s, key and value layout should be [*, %d, %d] when PA enable",
                     layoutStr.c_str(), *blockSize, h),
                     return false);
     } else {
-        OPS_LOG_E(contextKeyParams.opName, "unsupported input data layout when PA");
+        OPS_LOG_E(contextKeyParams.opName, "unsupported input data layout when PA enable");
         return false;
     }
 
     ge::DataType blockTableType = contextKeyParams.blockTableType;
     OPS_ERR_IF((blockTableType != ge::DT_INT32),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "blockTable only support int32"),
+                    "blockTable only support int32 when PA enable"),
                     return false);
 
     int32_t blockTableDim = (int32_t)(blockTableShape->GetStorageShape().GetDimNum());
     OPS_ERR_IF(blockTableDim != 2,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the dim of block table must be 2"),
+                    "the dim of block table must be 2 when PA enable"),
                     return false);
 
     int32_t actualSeqKVPerBatch = 0;
@@ -1568,13 +1574,13 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
 
     OPS_ERR_IF(((blockTableDim1 != b) || (blockTableDim2 < maxBlockNumPerBatch)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "block table shape should be [%u, >=%u], now is [%u, %u]",
+                    "block table shape should be [%d, >=%d], now is [%d, %d] when PA enable",
                     b, maxBlockNumPerBatch, blockTableDim1, blockTableDim2),
                     return false);
     
     OPS_ERR_IF((keyDim1 < blockNumValid),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the first dim of key(%u) should not less than valid block num(%u)",
+                    "the first dim of key(%d) should not less than valid block num(%d) when PA enable",
                     keyDim1, blockNumValid),
                     return false);
 
