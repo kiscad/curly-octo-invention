@@ -191,11 +191,7 @@ inline aclTensor* ConvertType(const gert::Tensor* ge_tensor) {
 
   void* device_addr = nullptr;
   auto tensor_place = ge_tensor->GetPlacement();
-  if (tensor_place == gert::kOnDeviceHbm) {
-    device_addr = (void*)ge_tensor->GetAddr();
-  } else {
-    device_addr = (void*)ge_tensor->GetAddr();
-  }
+  device_addr = const_cast<void*>(ge_tensor->GetAddr());
 
   auto dataType = GetConvertType(ge_tensor);
 
