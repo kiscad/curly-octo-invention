@@ -566,6 +566,7 @@ class IFATiling {
 
 std::string DataTypeToSerialString(ge::DataType type);
 
+ge::graphStatus TilingPrepareForIncreFlashAttention(gert::TilingParseContext *context);
 ge::graphStatus TilingIncreFlashAttentionAdapter(gert::TilingContext* context, IncreFlashAttentionContext& ifaContext,
                                                  IncreFlashAttentionTilingDataV2& ifaTilingData);
 

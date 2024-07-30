@@ -38,7 +38,7 @@ static int64_t CeilDivision(int64_t num1, int64_t num2) {
 }
 
 // 获取公约数
-uint32_t increGcd(uint32_t a, uint32_t b) {
+static uint32_t increGcd(uint32_t a, uint32_t b) {
   if (a % b == 0) {
     return b;
   }
@@ -416,26 +416,26 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits() {
 
   if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
     OPS_ERR_IF((numHeads_ != numKvHeads_),  // unsupport gqa
-               OPS_LOG_E(context_->opName, "numHeads:%d of key must be equal to numHeads:%d of kv when 310P.",
+               OPS_LOG_E(context_->opName, "numHeads:%u of key must be equal to numHeads:%u of kv when 310P.",
                numHeads_, numKvHeads_), return ge::GRAPH_FAILED);
 
     OPS_ERR_IF((batchSize_ > 256),
-               OPS_LOG_E(context_->opName, "batch size:%d cannot be greater than 256 when 310P.",
+               OPS_LOG_E(context_->opName, "batch size:%u cannot be greater than 256 when 310P.",
                                            batchSize_),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF((sMax_ > 65536),
                OPS_LOG_E(context_->opName, "sMax:%u cannot be greater than 65536 when 310P.", sMax_),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF((headDim_ % 16 != 0),
-               OPS_LOG_E(context_->opName, "in 310P, headDim:%d need align to 16.", headDim_),
+               OPS_LOG_E(context_->opName, "in 310P, headDim:%u need align to 16.", headDim_),
                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF((antiQuantFlag_ && (headDim_ % 32 != 0)),
-               OPS_LOG_E(context_->opName, "in 310P, headDim:%d  need align to 32 when kv dtype is int8.", headDim_),
+               OPS_LOG_E(context_->opName, "in 310P, headDim:%u need align to 32 when kv dtype is int8.", headDim_),
                return ge::GRAPH_FAILED);
   } else {
     OPS_ERR_IF((batchSize_ > 65536),
-               OPS_LOG_E(context_->opName, "batch size:%d cannot be greater than 65536.", batchSize_),
+               OPS_LOG_E(context_->opName, "batch size:%u cannot be greater than 65536.", batchSize_),
                return ge::GRAPH_FAILED);
   }
 
@@ -470,13 +470,13 @@ ge::graphStatus IFATiling::CheckKVShape() {
     std::string layOutStr = context_->layOut;
     if (layOutStr == "BSH") {
       OPS_ERR_IF((keyTensorInList->GetStorageShape().GetDimNum() != DIM_BSH) || (valueTensorInList->GetStorageShape().GetDimNum() != DIM_BSH),
-        OPS_LOG_E(context_->opName, "IFA check input param failed, tensor in list dim num should be 3, k: %ld, v: %ld.",
+        OPS_LOG_E(context_->opName, "IFA check input param failed, tensor in list dim num should be 3, k: %lu, v: %lu.",
         keyTensorInList->GetStorageShape().GetDimNum(), valueTensorInList->GetStorageShape().GetDimNum()),
         return ge::GRAPH_FAILED);
     }
     if ((layOutStr == "BNSD") || (layOutStr == "BSND")) {
       OPS_ERR_IF((keyTensorInList->GetStorageShape().GetDimNum() != DIM_BNSD_OR_BNSD) || (valueTensorInList->GetStorageShape().GetDimNum() != DIM_BNSD_OR_BNSD),
-        OPS_LOG_E(context_->opName, "IFA check input param failed, tensor in list dim num should be 4, k: %ld, v: %ld.",
+        OPS_LOG_E(context_->opName, "IFA check input param failed, tensor in list dim num should be 4, k: %lu, v: %lu.",
         keyTensorInList->GetStorageShape().GetDimNum(), valueTensorInList->GetStorageShape().GetDimNum()),
         return ge::GRAPH_FAILED);
     }
@@ -788,7 +788,7 @@ ge::graphStatus IFATiling::ProcessAttenMask() {
 
   uint32_t batchSizeOfMask = maskShape->GetStorageShape().GetDim(0);
   if (batchSizeOfMask != batchSize_) {
-    OPS_LOG_E(context_->opName, "batchSize[%d] of atten_mask must be equal to batchSize[%d] of query.", batchSizeOfMask,
+    OPS_LOG_E(context_->opName, "batchSize[%u] of atten_mask must be equal to batchSize[%u] of query.", batchSizeOfMask,
               batchSize_);
     return ge::GRAPH_FAILED;
   }
@@ -856,7 +856,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen() {
         uint32_t seqSize = (kvListSeqLens_.size() == 1) ? kvListSeqLens_[0] : kvListSeqLens_[i];
         OPS_ERR_IF(static_cast<uint32_t>(actLen) > seqSize,
                    OPS_LOG_E(context_->opName,
-                   "actual_seq_lengths[%d](%ld) cannot be greater than seq_length(%d) in input key.", i, actLen, seqSize),
+                   "actual_seq_lengths[%u](%ld) cannot be greater than seq_length(%u) in input key.", i, actLen, seqSize),
                    return ge::GRAPH_FAILED);
       }
       maxActualseq_ = maxActualseq_ < static_cast<uint32_t>(actLen) ? static_cast<uint32_t>(actLen) : maxActualseq_;
@@ -1120,7 +1120,7 @@ ge::graphStatus IFATiling::CheckAntiQuantParam(const gert::Tensor* antiquantScal
   if (antiquantOffsetTensor != nullptr &&
       antiquantScaleTensor->GetStorageShape().GetDimNum() != antiquantOffsetTensor->GetStorageShape().GetDimNum()) {
     OPS_LOG_E(context_->opName,
-              "KV antiquant is enabled, but antiquant params have different layouts[scale: %ld, offset: %ld].",
+              "KV antiquant is enabled, but antiquant params have different layouts[scale: %lu, offset: %lu].",
               antiquantScaleTensor->GetStorageShape().GetDimNum(),
               antiquantOffsetTensor->GetStorageShape().GetDimNum());
     return ge::GRAPH_FAILED;
@@ -1264,8 +1264,8 @@ ge::graphStatus IFATiling::ProcessBlockTable() {
   if ((pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH) &&
       (numKvHeads_ * headDim_ > COPYND2NZ_SRC_STRIDE_LIMITATION)) {  // 0: BSH
     OPS_LOG_E(context_->opName,
-              "When input kvcache layout is BSH, the N * D of kvcache is %d, "
-              "exceeds the maximum limit (%d) of the datacopy instruction.",
+              "When input kvcache layout is BSH, the N * D of kvcache is %u, "
+              "exceeds the maximum limit (%u) of the datacopy instruction.",
               numKvHeads_ * headDim_, COPYND2NZ_SRC_STRIDE_LIMITATION);
     return ge::GRAPH_FAILED;
   }
@@ -1431,7 +1431,7 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
   if (pseShiftFlag_) {  // 存在pse时才校验
     OPS_ERR_IF((totalS > pseShiftS1_),
                OPS_LOG_E(context_->opName,
-                        "total kv S Size (with shared prefix)[%d] bigger than pseShift size[%d]",
+                        "total kv S Size (with shared prefix)[%u] bigger than pseShift size[%u]",
                         totalS, pseShiftS1_),
                return ge::GRAPH_FAILED);
   }
@@ -1439,7 +1439,7 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
   if (attenMaskFlag_) {  // 存在attenMask时才校验
     OPS_ERR_IF((totalS > attenMaskSize_),
                OPS_LOG_E(context_->opName,
-                        "total kv S Size (with shared prefix)[%d] bigger than attenMask size[%d]",
+                        "total kv S Size (with shared prefix)[%u] bigger than attenMask size[%u]",
                         totalS, attenMaskSize_),
                return ge::GRAPH_FAILED);
   }
@@ -1447,7 +1447,7 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
   if (antiquantMode_ == 1) {
     uint32_t perTokenSize = GetAntiquantSeqLength();
     OPS_ERR_IF((totalS > perTokenSize),
-               OPS_LOG_E(context_->opName, "total kv S Size (with shared prefix)[%d] bigger than antiquant perToken size[%d]",
+               OPS_LOG_E(context_->opName, "total kv S Size (with shared prefix)[%u] bigger than antiquant perToken size[%u]",
                         totalS, perTokenSize),
                return ge::GRAPH_FAILED);
   }
@@ -1461,7 +1461,7 @@ bool IFATiling::IsFlashDecode() const {
     return false;
   }
 
-  float flashDecodeBNRatio = 0.4;  // 0.4, 经验值
+  float flashDecodeBNRatio = static_cast<float>(0.4);  // 0.4, 经验值
   if (perfMode_ == IfaPerfMode::BMM_ALL_BY_VEC) {
     flashDecodeBNRatio = 0.5;  // 0.5, 全V模板可以按0.5切分
   }
@@ -2055,7 +2055,7 @@ ge::graphStatus IFATiling::GenTilingKey() {
       layoutVal = 0;
       break;
     default:
-      OPS_LOG_E(context_->opName, "not support inputLayout%d", inputLayout_);
+      OPS_LOG_E(context_->opName, "not support inputLayout%u", inputLayout_);
       return ge::GRAPH_FAILED;
   }
   switch (inputQType_) {
