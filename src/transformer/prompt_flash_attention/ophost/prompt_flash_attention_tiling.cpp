@@ -1244,17 +1244,17 @@ bool PromptFlashAttentionTiling::CheckInputDimAndHeadNum(ContextParamsForPFATili
     }
 
     OPS_ERR_IF(nQ > 256U,  // head最大限制到256
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) should not be more than 256!", queryShapeHeadNum),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) should not be more than 256!", nQ),
                     return false);
     
     OPS_ERR_IF(queryShapeHeadNum != nQ,
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in query shape must be equal to numHeads(%u) in attr!", queryShapeHeadNum, nQAttr),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in query shape must be equal to numQueryHeads(%u) in attr!", queryShapeHeadNum, nQ),
                     return false);
     OPS_ERR_IF(keyShapeHeadNum != nKV,
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in key shape do not match numHeads(%u) in attr!", keyShapeHeadNum, nKVAttr),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in key shape do not match numKeyValueHeads(%u) in attr!", keyShapeHeadNum, nKV),
                     return false);
     OPS_ERR_IF(valueShapeHeadNum != nKV,
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in value shape do not match numHeads(%u) in attr!", valueShapeHeadNum, nKVAttr),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in value shape do not match numKeyValueHeads(%u) in attr!", valueShapeHeadNum, nKV),
                     return false);
     return true;
 }
