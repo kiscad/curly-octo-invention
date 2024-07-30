@@ -2638,7 +2638,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     const uint32_t precisionBlockEleCut = BYTE_BLOCK / FLOAT16SIZE; // 高精度目前只支持FP16，按32/2=16对齐
     OPS_ERR_IF((hDivN > DLIMIT),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "d = %u, but d should <= 512. When layout is BNSD, d is query shape in dim 3, and layout is BSH, d = h / n", hDivN),
+                    "d = %u after it is aligned with 32B, but d should <= 512. When layout is BNSD,"
+                    "d is query shape in dim 3, and layout is BSH, d = h / n", hDivN),
                     return ge::GRAPH_FAILED); // 高精度和高性能的d均不能大于512
     if ((s > SLIMIT) || (tmpS2 > SLIMIT)) {
         OPS_LOG_W(contextKeyParams.opName,
