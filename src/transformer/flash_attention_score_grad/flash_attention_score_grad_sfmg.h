@@ -220,7 +220,7 @@ __aicore__ inline void FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LA
 
         int64_t singleCoreLoopTimes = TilingData->preSfmgTilingData.normalCoreLoopTimes;
         int64_t singleCoreLastLoopNBurstNum = TilingData->preSfmgTilingData.normalCoreLastLoopNBurstNum; // 普通单核最后一次loop处理多少个D
-        if (unlikely(cBlockIdx == usedCoreNum - 1)) {
+        if (cBlockIdx == usedCoreNum - 1) {
             singleCoreLoopTimes = TilingData->preSfmgTilingData.tailCoreLoopTimes;
             singleCoreLastLoopNBurstNum = TilingData->preSfmgTilingData.tailCoreLastLoopNBurstNum;
         }
@@ -231,7 +231,7 @@ __aicore__ inline void FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LA
         InitIndex(startIdx * d, curS, actual_seq_qlen_addr);
 
         for (int64_t i = 0; i < singleCoreLoopTimes; i++) {
-            if (unlikely(i == singleCoreLoopTimes - 1)) {
+            if (i == singleCoreLoopTimes - 1) {
                 nBurst = singleCoreLastLoopNBurstNum;
             }
 
@@ -277,7 +277,7 @@ __aicore__ inline void FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LA
             outputBuf.SetShapeInfo(ShapeInfo(2, shapeArray1, DataFormat::ND));
 
             bool isBasicBlock = (nBurst % SFMG_HIGH_PERF_N_FACTOR == 0) && (dAlign % SFMG_HIGH_PERF_D_FACTOR == 0);
-            if (isBasicBlock) {
+            if (likely(isBasicBlock)) {
                 SoftmaxGradFront<float, true>(outputBuf, sfmgClc1, sfmgClc2, tempBuf, TilingData->softmaxGradTilingData);
             } else {
                 SoftmaxGradFront<float, false>(outputBuf, sfmgClc1, sfmgClc2, tempBuf, TilingData->softmaxGradTilingData);

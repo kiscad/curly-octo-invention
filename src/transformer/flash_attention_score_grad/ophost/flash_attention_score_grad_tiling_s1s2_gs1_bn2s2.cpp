@@ -20,7 +20,7 @@
 namespace optiling {
 
 constexpr int64_t INITIAL_S1_SPLIT_NUM = 128; // to avoid repeat max value 255
-constexpr uint32_t MUL_CORE_SYNC_BUFFER = 256 * 1024;
+constexpr uint32_t DET_MUL_CORE_SYNC_BUFFER = 256 * 1024;
 
 constexpr uint32_t EMPTY_TENSOR = 0;
 constexpr uint32_t NORMAL_TENSOR = 1;
@@ -86,6 +86,12 @@ bool FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::IsCapable()
     if (context_->GetDeterministic() != 1) {
         OPS_LOG_I(context_, "FlashAttentionScoreGradTilingS1s2Gs1Bn2S2 only support deterministic, "
                  "but this flag is %d", context_->GetDeterministic());
+        return false;
+    }
+
+    // TND
+    if (fBaseParams.layoutType != INPUT_FORMAT_TND) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradTilingS1s2Gs1Bn2S2 only support TND inputformat.");
         return false;
     }
 
@@ -1597,7 +1603,7 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::SetMatmulTilingBufferInfo(TCubeT
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::GetWorkspaceSize()
 {
     size_t *workspaces = context_->GetWorkspaceSizes(1);
-    size_t workspaceSize = MUL_CORE_SYNC_BUFFER;
+    size_t workspaceSize = DET_MUL_CORE_SYNC_BUFFER;
     uint32_t s1Inner = std::min(INITIAL_S1_SPLIT_NUM, fBaseParams.s1Align);
 
     // dropmask bool workspace size
@@ -1925,7 +1931,7 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::DoPreTiling()
     tilingData.preTilingData.set_dropoutIsDivisibleBy8(fBaseParams.dropoutIsDivisibleBy8);
     tilingData.preTilingData.set_maskPreBlockTotal(maskPreBlockTotal);
 
-    int64_t dropBeginAddr = MUL_CORE_SYNC_BUFFER;
+    int64_t dropBeginAddr = DET_MUL_CORE_SYNC_BUFFER;
     tilingData.preTilingData.set_dropBeginAddr(dropBeginAddr);
 }
 
