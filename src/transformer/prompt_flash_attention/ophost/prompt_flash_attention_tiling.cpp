@@ -274,7 +274,7 @@ size_t PromptFlashAttentionTiling::GetPFAWorkSpaceSize(PromptFlashAttentionTilin
 }
 
 ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(uint64_t& tilingKey,
-    ContextParamsForPFATiling& contextKeyParams, uint32_t curCoreNum, bool useNewTiling, PromptFlashAttentionTilingData &tilingData) {
+    ContextParamsForPFATiling& contextKeyParams, bool useNewTiling, PromptFlashAttentionTilingData &tilingData) {
     auto inputDataType = contextKeyParams.inputDataType; // input q
     auto attenMaskElemType = contextKeyParams.maskDataType;
     auto outputDataType = contextKeyParams.outputDataType; // output tensor
@@ -334,15 +334,15 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextP
 
     uint32_t arrayLen = baseParams->get_dimNumOfseq();
 
-    uint32_t CoreHeadNumTail[arrayLen];
-    uint32_t actualS1[arrayLen];
-    uint32_t singleCoreHeadNumSize[arrayLen];
-    uint32_t actualCoreNums[arrayLen];
+    std::vector<uint32_t> CoreHeadNumTail(arrayLen, 0U);
+    std::vector<uint32_t> actualS1(arrayLen, 0U);
+    std::vector<uint32_t> singleCoreHeadNumSize(arrayLen, 0U);
+    std::vector<uint32_t> actualCoreNums(arrayLen, 0U);
 
     uint32_t multiSmaxsInnerLoopTimes = 0;
 
-    uint32_t sInnerLoopTimes[arrayLen];
-    uint32_t sOuterBlockNums[arrayLen];
+    std::vector<uint32_t> sInnerLoopTimes(arrayLen, 0U);
+    std::vector<uint32_t> sOuterBlockNums(arrayLen, 0U);
 
     for (uint32_t i = LOOP_BEGIN_NUM; i < arrayLen; i++) {
         int seqLen = actualSeqLengths[i];
@@ -384,10 +384,10 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextP
             actualCoreNums[i] = (n1 * actualS1[i]);
         }
     }
-    seqParams->set_singleCoreHeadNumSize(singleCoreHeadNumSize);
-    seqParams->set_actualS1(actualS1);
-    seqParams->set_CoreHeadNumTail(CoreHeadNumTail);
-    seqParams->set_actualCoreNums(actualCoreNums);
+    seqParams->set_singleCoreHeadNumSize(singleCoreHeadNumSize.data());
+    seqParams->set_actualS1(actualS1.data());
+    seqParams->set_CoreHeadNumTail(CoreHeadNumTail.data());
+    seqParams->set_actualCoreNums(actualCoreNums.data());
 
     singleCoreParams->set_multiSmaxsInnerLoopTimes(multiSmaxsInnerLoopTimes);
 
@@ -406,7 +406,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitOutputSplit(uint64_t to
 }
 
 void PromptFlashAttentionTiling::PromptFlashAttentionInitSoftmaxLseOutputSplit(uint64_t totalSize,
-    PromptFlashAttentionTilingData &tilingData, uint32_t curCoreNum)
+    PromptFlashAttentionTilingData &tilingData)
 {
     PromptAttentionInitOutputParams *initParams = &tilingData.promptAttentionInitOutputParams;
     initParams->set_totalSoftMaxLseOutputSize(totalSize);
@@ -2824,10 +2824,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     if (contextKeyParams.isSoftMaxLseEnable) {
-        PromptFlashAttentionInitSoftmaxLseOutputSplit(SoftmaxLseOutShape->GetStorageShape().GetShapeSize(), tilingData, coreNum);
+        PromptFlashAttentionInitSoftmaxLseOutputSplit(SoftmaxLseOutShape->GetStorageShape().GetShapeSize(), tilingData);
     }
 
-    ge::graphStatus tilingRet = TilingGetTilingKeyAttentionAscendC(tilingKey, contextKeyParams, coreNum, useNewTiling, tilingData);
+    ge::graphStatus tilingRet = TilingGetTilingKeyAttentionAscendC(tilingKey, contextKeyParams, useNewTiling, tilingData);
     OPS_ERR_IF(tilingRet != ge::GRAPH_SUCCESS,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Get tilingKey fail"),
                             return tilingRet);
