@@ -1710,9 +1710,9 @@ ge::graphStatus FlashAttentionScoreTilingBase::PostTiling()
                                 tilingData.multiCoreParams.get_coreNum();
         workspaces[0] += pseAlibiBytes;
     }
-    OPS_LOG_D(context_, "[%s] final workspace size: %zu, pseAlibiBaseS1:%ld, pseAlibiBaseS2:%ld.",
+    OPS_LOG_D(context_, "[%s] final workspace size:%zu, pseAlibiBaseS1:%ld, pseAlibiBaseS2:%ld.",
               templateName, workspaces[0], pseAlibiBaseS1, pseAlibiBaseS2);
-    OPS_LOG_D_FULL(opName, "[%s] tiling data: %s", templateName, GetTilingDataDebugStr().c_str());
+    OPS_LOG_D_FULL(opName, "[%s] tiling data:%s", templateName, GetTilingDataDebugStr().c_str());
     OPS_LOG_D(context_, "[%s] tiling data size: %zu", templateName, tilingData.GetDataSize());
 
     return ge::GRAPH_SUCCESS;
@@ -3666,7 +3666,6 @@ protected:
         baseUbCalSize = std::min(baseUbCalSize, shapeSingleCoreSize * ubCalFactor);
         // ub 的外层循环次数
         int64_t multiCoreFactorSize = CeilDivision(shapeSingleCoreSize * ubCalFactor, baseUbCalSize);
-        shapeTotalSize = AlignUp(shapeTotalSize, GM_ALIGN);
 
         dropmaskParams.set_shapeTotalSize(shapeTotalSize);
         dropmaskParams.set_multiCoreFactorSize(static_cast<int32_t>(multiCoreFactorSize));

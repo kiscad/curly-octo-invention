@@ -1789,14 +1789,14 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                                /* DebugInfo */
             OpInfo(ControlInfo(true, true),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                            /* ExpectSuccess */
-                              10000000010221212943UL,          /* ExpectTilingKey */
-                              2)),                             /* ExpectTilingBlockDim */
+                              10000000011221212943UL,          /* ExpectTilingKey */
+                              ExpectInfo::kFullTilingBlockDim)),                             /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 256, 1025, 32,                    /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT, LayoutType::SBH,   /* Dtype, Layout */
                     0.08838f, 0.9f, -200, 1024,                /* Scale, KeepProb, PreTokens, NxtTokens */
                     0, 4,                                      /* InnerPrecise, SparseMode */
                     PseShapeType::NONE,                        /* PseShapeType */
-                    DropMaskShapeType::NONE,                   /* DropMaskShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,             /* DropMaskShapeType */
                     PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
                     AttenMaskShapeType::SPARSE,                /* AttentionMaskShapeType */
                     ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
