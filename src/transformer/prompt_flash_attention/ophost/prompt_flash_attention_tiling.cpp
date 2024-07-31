@@ -1347,7 +1347,7 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Dim(%lu) of actual_seq_lengths_kv must equal to batch size(%u)!", actualLenDimsKV, b),
                         return false);
         for (uint32_t i = LOOP_BEGIN_NUM; i < b; ++i) {
-            actualSeqTmp = static_cast<uint32_t>(actualSeqLenKV->GetData<int64_t>()[i]);
+            actualSeqTmp = static_cast<int64_t>(actualSeqLenKV->GetData<int64_t>()[i]);
             if (contextKeyParams.isKvContinuous == 1) {
                 if (!enablePA) {
                     OPS_ERR_IF(actualSeqTmp < 0 || actualSeqTmp > sKV,
