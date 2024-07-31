@@ -33,6 +33,13 @@ using namespace op;
 extern "C" {
 #endif
 
+#define CHECK_SCALAR_TENSOR(condition)                                                                                             \
+    do {                                                                                                                           \
+        if (condition) {                                                                                                           \
+            OP_LOGW("There is a scalar tensor in the input optional parameters, and we will treat this input parameter as null."); \
+        }                                                                                                                          \
+    } while (0)
+
 typedef struct FagInShapeInfoS {
     int64_t n1Dim;
     int64_t n2Dim;
@@ -179,11 +186,8 @@ static inline aclnnStatus ContiguousTensorWithCheck(const aclTensor *inputTensor
         CHECK_RET(*outTensor != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
 
-    // 输入入参如果是标量tensor，需要报错；
-    if (inputTensor != nullptr && inputTensor->GetViewShape().GetDimNum() == 0) {
-      OP_LOGE(ACLNN_ERR_PARAM_INVALID, "There is a scalar tensor in the optional input parameter.");
-      return ACLNN_ERR_PARAM_INVALID;
-    }
+    // 输入入参如果是标量tensor，将会按照此可选输入为null处理 ;
+    CHECK_SCALAR_TENSOR(inputTensor != nullptr && inputTensor->GetViewShape().GetDimNum() == 0);
 
     return ACLNN_SUCCESS;
 }
