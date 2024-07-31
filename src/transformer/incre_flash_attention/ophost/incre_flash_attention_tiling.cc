@@ -1706,7 +1706,18 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize) {
   sInnerSize_ = MAX_SPLIT_SIZE;  // 8192
   if (antiQuantFlag_ && nNumOfQInOneGroup_ > 1) {
     sInnerSize_ = 1024U;
+  } else if (!antiQuantFlag_) {
+    /** 当前版本限制workspace大小不超过32MB，否则会影响网络中前后算子性能，
+     *  GQA场景下 nNumOfQInOneGroup_和sInnerSize_切分大小直接影响workspace大小,
+     *  具体计算参考CalcWorkSpace函数，这里根据nNumOfQInOneGroup_将sInnerSize_
+     *  分为8192，4096，2048三档，nNumOfQInOneGroup_增大时减小sInnerSize_，
+     *   保证最终workspace大小不超过32MB。
+     */
+    uint32_t sInnerSize[3U] = {8192U, 4096U, 2048U};
+    uint32_t idx = std::min(nNumOfQInOneGroup_ / 5U, 2U);
+    sInnerSize_ = sInnerSize[idx];
   }
+
   sInnerLoopTimes_ = (seqSize + sInnerSize_ - 1) / sInnerSize_;
   sInnerSizeTail_ = seqSize - (sInnerLoopTimes_ - 1) * sInnerSize_;
   if (sInnerSize_ > seqSize) {
