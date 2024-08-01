@@ -2812,7 +2812,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         useBalanceTiling = false;
     }
     OPS_LOG_I(contextKeyParams.opName,
-              "Tiling debug: b is %u, bKV is %d, n is %d, numKeyValueHeads is %d, s1 is %u, s2 is %u, h is %u, d is %u, headNumRatio = %u",
+              "Tiling Info: b is %u, bKV is %d, n is %d, numKeyValueHeads is %d, s1 is %u, s2 is %u, h is %u, d is %u, headNumRatio = %u",
               b, bKV, *n, *numKeyValueHeads, s, tmpS2, h, hDivN, tilingData.promptAttentionBaseParams.get_headNumRatio());
     OPS_LOG_I(contextKeyParams.opName,
               "inputLayout is %d, innerPrecise is %lu, "
