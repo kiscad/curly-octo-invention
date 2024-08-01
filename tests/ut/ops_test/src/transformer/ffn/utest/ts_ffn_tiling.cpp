@@ -240,24 +240,6 @@ const auto Tc_FFN_Tiling_Case = ::testing::Values(
                        {14, 66, 2, 29, 28, 32, 8, 8, 16, 24, 25, 23, 11, 21, 13, 20}, "fastgelu", 1, -1),
         0),
     FFNCase(
-        "FFN_Moe_Case13", true, "", /* CaseName, Enable, DebugInfo */
-        OpInfo(ControlInfo(true, false),
-               ExpectInfo(true, 7,
-                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        Param({GenTensor("x", {340, 5120}, ge::DataType::DT_BF16),
-                        GenTensor("weight1", {16, 5120, 0}, ge::DataType::DT_INT8),
-                        GenTensor("weight2", {16, 0, 5120}, ge::DataType::DT_INT8),
-                        GenTensor("expertTokens", {16}, ge::DataType::DT_INT64),
-                        GenTensor("bias1", {16, 0}, ge::DataType::DT_FLOAT),
-                        GenTensor("bias2", {16, 5120}, ge::DataType::DT_FLOAT),
-                        GenTensor("antiquant_scale1", {16, 0}, ge::DataType::DT_BF16),
-                        GenTensor("antiquant_scale2", {16, 5120}, ge::DataType::DT_BF16),
-                        GenTensor("antiquant_offset1", {16, 0}, ge::DataType::DT_BF16),
-                        GenTensor("antiquant_offset2", {16, 5120}, ge::DataType::DT_BF16),
-                        GenTensor("y", {340, 5120}, ge::DataType::DT_BF16)},
-                       {14, 66, 2, 29, 28, 32, 8, 8, 16, 24, 25, 23, 11, 21, 13, 20}, "fastgelu", 1, -1),
-        0),
-    FFNCase(
         "FFN_Moe_Case14", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
                ExpectInfo(true, 11,

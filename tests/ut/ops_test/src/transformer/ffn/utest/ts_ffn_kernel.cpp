@@ -214,19 +214,6 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
                        {64, 64, 64, 64}, "fastgelu", 1, -1),
         0),
     FFNCase(
-        "FFN_Moe_Case13", true, "", /* CaseName, Enable, DebugInfo */
-        OpInfo(ControlInfo(true, true),
-               ExpectInfo(true, 6000,
-                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        Param({GenTensor("x", {8, 5120}, ge::DataType::DT_FLOAT16),
-                        GenTensor("weight1", {4, 5120, 2560}, ge::DataType::DT_FLOAT16, ge::FORMAT_FRACTAL_NZ),
-                        GenTensor("weight2", {4, 2560, 5120}, ge::DataType::DT_FLOAT16, ge::FORMAT_FRACTAL_NZ),
-                        GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
-                        GenTensor("bias2", {4, 5120}, ge::DataType::DT_FLOAT16),
-                        GenTensor("y", {8, 5120}, ge::DataType::DT_FLOAT16)},
-                       {2, 2, 2, 2}, "silu", 1, -1),
-        0),
-    FFNCase(
         "FFN_Moe_Case14", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),
                ExpectInfo(true, 11,

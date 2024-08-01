@@ -43,7 +43,6 @@ constexpr size_t FFN_ATTR_INDEX_OUTPUT_DTYPE = 2;
 constexpr size_t FFN_ATTR_INDEX_TOKENS_INDEX_FLAG = 3;
 
 constexpr uint64_t ONE_MATMUL = 2 * 1000;
-constexpr uint64_t WEIGHT_NZ_FORMAT = 4 * 1000;
 constexpr uint64_t HIGH_PERFORMANCE_KEY = 0;
 constexpr uint64_t QUANT_KEY = 1;
 constexpr uint64_t HIGH_PRECISION_KEY = 3;
@@ -1922,9 +1921,6 @@ ge::graphStatus FFNTiling::FFNSetTilingKey(gert::TilingContext *context, uint64_
                 tilingData.mm2TilingData.get_stepN() == CONSTANT_TWO) {
                 featurekey += 1; // enable stepN=2
             }
-        }
-        if (key == HIGH_PERFORMANCE_KEY && wFormat == matmul_tiling::CubeFormat::NZ) {
-            featurekey += WEIGHT_NZ_FORMAT; // weight1 and weight2 is in NZ format
         }
         key = featurekey + key;
     }
