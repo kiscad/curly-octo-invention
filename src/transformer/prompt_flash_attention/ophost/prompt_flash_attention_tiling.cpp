@@ -2177,10 +2177,34 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     // prefix
     isKVHasPrefix = contextKeyParams.keySharedPrefix != nullptr && contextKeyParams.valueSharedPrefix != nullptr ? true : false;
-    uint32_t actualSharedPrefixLen = 0U;
-    OPS_ERR_IF(((contextKeyParams.isKvContinuous == 0) && isKVHasPrefix),
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when tensorlist is used, system prefix is not supported!"),
+    OPS_ERR_IF((!isKVHasPrefix && (contextKeyParams.keySharedPrefix != nullptr || contextKeyParams.valueSharedPrefix != nullptr)),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when system prefix is used, key_shared_prefix and value_shared_prefix are required!"),
                 return ge::GRAPH_FAILED);
+    if (isKVHasPrefix) {
+        // prefix不支持tensorlist、PA、左padding
+        OPS_ERR_IF((contextKeyParams.isKvContinuous == 0),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when tensorlist is used, system prefix is not supported!"),
+                    return ge::GRAPH_FAILED);
+        OPS_ERR_IF((enablePA),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when system prefix is used, page attention is not supported!"),
+                    return ge::GRAPH_FAILED);
+        OPS_ERR_IF(((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr)),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when system prefix is used, leftpadding is not supported!"),
+                    return ge::GRAPH_FAILED);
+
+        uint32_t prefixKeyDim = contextKeyParams.keySharedPrefix->GetStorageShape().GetDimNum();
+        uint32_t prefixValueDim = contextKeyParams.valueSharedPrefix->GetStorageShape().GetDimNum();
+        OPS_ERR_IF(((prefixKeyDim != keyShape->GetStorageShape().GetDimNum()) || (prefixKeyDim != prefixValueDim)),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix dim num is invalid, key_shared_prefix dim:%u, value_shared_prefix dim:%u!", prefixKeyDim, prefixValueDim),
+                    return ge::GRAPH_FAILED);
+        for (uint32_t i = 0; i < prefixKeyDim; i++) {
+            uint32_t tmpPrefixKeyDim = contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(i);
+            uint32_t tmpPrefixValueDim = contextKeyParams.valueSharedPrefix->GetStorageShape().GetDim(i);
+            OPS_ERR_IF(((tmpPrefixKeyDim != tmpPrefixValueDim) || (tmpPrefixKeyDim == 0)),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid prefix dim, key_shared_prefix[%u]:%u, value_shared_prefix[%u]:%u!", i, tmpPrefixKeyDim, i, tmpPrefixValueDim),
+                        return ge::GRAPH_FAILED);
+        }
+    }
 
     // set mask last dim size
     auto maskKVsSize = 2048; // 2048 : default last frist dim
@@ -2291,6 +2315,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     uint32_t b = 0U;
     uint32_t bKV = 0U;
     uint32_t prefixSeqInnerSize = 0;
+    uint32_t bPreifx = 0U;
+    uint32_t nPreifx = 0U;
+    uint32_t hPreifx = 0U;
+    uint32_t dPreifx = 0U;
 
     const gert::Tensor* tempData = contextKeyParams.actualSeqenceLengthQ;
     const gert::Tensor* tempDataKV = contextKeyParams.actualSeqenceLengthKV;
@@ -2334,7 +2362,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 s = queryShape->GetStorageShape().GetDim(2); // dim num: 2
                 seqInnerSize = keyShape->GetStorageShape().GetDim(2); // dim num: 2
                 h = queryShape->GetStorageShape().GetDim(1) * queryShape->GetStorageShape().GetDim(3);  // dim num: 3
-                prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(2) : 0; // dim num: 2
+                prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(INDEX_2) : 0;
+                bPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(0) : 0;
+                nPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(1) : 0;
+                dPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(INDEX_3) : 0;
             }
         } else if ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND) ||
             (inputLayout == InputLayout::SH)) {
@@ -2352,6 +2383,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 h = queryShape->GetStorageShape().GetDim(2); // dim num: 2
                 seqInnerSize = keyShape->GetStorageShape().GetDim(1);
                 prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(1) : 0;
+                bPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(0) : 0;
+                hPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(INDEX_2) : 0;
             } else { // BSND
                 b = queryShape->GetStorageShape().GetDim(0);
                 bKV = keyShape->GetStorageShape().GetDim(0);
@@ -2360,6 +2393,9 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     queryShape->GetStorageShape().GetDim(INDEX_3);
                 seqInnerSize = keyShape->GetStorageShape().GetDim(1);
                 prefixSeqInnerSize = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(1) : 0;
+                bPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(0) : 0;
+                nPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(INDEX_2) : 0;
+                dPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(INDEX_3) : 0;
             }
         } else {
             return ge::GRAPH_FAILED;
@@ -2369,14 +2405,37 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         }
     }
 
+    uint32_t actualSharedPrefixLen = 0U;
     if (isKVHasPrefix && contextKeyParams.actualSharedPrefixLen != nullptr) {
+        OPS_ERR_IF(((contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetShapeSize() != 1) ||
+                    (contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetDimNum() != 1)),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen input is invalid!"),
+                    return ge::GRAPH_FAILED);
         actualSharedPrefixLen = static_cast<uint32_t>(contextKeyParams.actualSharedPrefixLen->GetData<int64_t>()[0]);
+        OPS_ERR_IF((actualSharedPrefixLen > prefixSeqInnerSize),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen[%u] should be smaller than prefixSeqInnerSize[%u]!", actualSharedPrefixLen, prefixSeqInnerSize),
+                    return ge::GRAPH_FAILED);
         tilingData.promptAttentionBaseParams.set_isActualSharedPrefixLenNull(0);
     } else {
         tilingData.promptAttentionBaseParams.set_isActualSharedPrefixLenNull(1);
         actualSharedPrefixLen = prefixSeqInnerSize;
     }
     tilingData.promptAttentionBaseParams.set_prefixSeqInnerSize(prefixSeqInnerSize);
+
+    if (isKVHasPrefix) {
+        OPS_ERR_IF((bPreifx != 1),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix batch %u only support 1!", bPreifx),
+                    return ge::GRAPH_FAILED);
+        if (inputLayout == InputLayout::BSH) {
+            OPS_ERR_IF((hPreifx != h / tilingData.promptAttentionBaseParams.get_headNumRatio()),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix H:%u shoueld be same wath KV!", hPreifx),
+                        return ge::GRAPH_FAILED);
+        } else {
+            OPS_ERR_IF((nPreifx != (*n) / tilingData.promptAttentionBaseParams.get_headNumRatio()) || (dPreifx != h / (*n)),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix N:%u and D:%u shoueld be same with KV!", nPreifx, dPreifx),
+                        return ge::GRAPH_FAILED);
+        }
+    }
 
     if (((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND) || (inputLayout == InputLayout::SH)) && (h > 65535)) {  // 搬入stride不能超过65535
         OPS_LOG_W(contextKeyParams.opName, "h(%u) is larger than 65535, which may cause precision problem! Please use BNSD or BNSD_BSND instead.", h);
@@ -2415,13 +2474,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
     tilingData.promptAttentionBaseParams.set_PAlayoutType(PAlayoutType);
 
-    if (!CheckAttenMaskShape(contextKeyParams, sparseMode, attenMaskShape, s, tmpS2, b)) {
+    if (!CheckAttenMaskShape(contextKeyParams, sparseMode, attenMaskShape, s, tmpS2 + actualSharedPrefixLen, b)) {
         return ge::GRAPH_FAILED;
     }
     // 防护pse的数据类型和shape
     if (contextKeyParams.pseShift != nullptr) {
         usePseShift = 1;
-        if (!CheckPseShiftTypeAndShape(contextKeyParams, pseShiftShape, b, *n, s, tmpS2)) {
+        if (!CheckPseShiftTypeAndShape(contextKeyParams, pseShiftShape, b, *n, s + actualSharedPrefixLen, tmpS2)) {
             return ge::GRAPH_FAILED;
         }
     } else {
