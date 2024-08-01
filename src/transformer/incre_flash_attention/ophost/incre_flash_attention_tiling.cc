@@ -2364,7 +2364,46 @@ ge::graphStatus TilingIncreFlashAttention(gert::TilingContext* context) {
              return ge::GRAPH_FAILED);
 
   IncreFlashAttentionTilingDataV2 tilingData;
-  IncreFlashAttentionContext ifaContext{0};
+  IncreFlashAttentionContext ifaContext{.opName = nullptr,
+                                        .platformInfo = nullptr,
+                                        .query = {nullptr, nullptr},
+                                        .key = {nullptr, nullptr},
+                                        .value = {nullptr, nullptr},
+                                        .pseShift = {nullptr, nullptr},
+                                        .attenMask = {nullptr, nullptr},
+                                        .actualSeqLengths = {nullptr, nullptr},
+                                        .deqScale1 = {nullptr, nullptr},
+                                        .quantScale1 = {nullptr, nullptr},
+                                        .deqScale2 = {nullptr, nullptr},
+                                        .quantScale2 = {nullptr, nullptr},
+                                        .quantOffset2 = {nullptr, nullptr},
+                                        .antiquantScale = {nullptr, nullptr},
+                                        .antiquantOffset = {nullptr, nullptr},
+                                        .blockTable = {nullptr, nullptr},
+                                        .kvPaddingSize = {nullptr, nullptr},
+                                        .keyAntiquantScale = {nullptr, nullptr},
+                                        .keyAntiquantOffset = {nullptr, nullptr},
+                                        .valueAntiquantScale = {nullptr, nullptr},
+                                        .valueAntiquantOffset = {nullptr, nullptr},
+                                        .keySharedPrefix = {nullptr, nullptr},
+                                        .valueSharedPrefix = {nullptr, nullptr},
+                                        .actualSharedPrefixLen = {nullptr, nullptr},
+                                        .attenOut = {nullptr, nullptr},
+                                        .numHeads = nullptr,
+                                        .scaleValue = nullptr,
+                                        .kvHeadNums = nullptr,
+                                        .layOut = nullptr,
+                                        .blockSize = nullptr,
+                                        .innerPrecise = nullptr,
+                                        .antiquantMode = nullptr,
+                                        .softmaxLseFlag = nullptr,
+                                        .keyAntiquantMode = nullptr,
+                                        .valueAntiquantMode = nullptr,
+                                        .workSpaces = nullptr,
+                                        .kCache = {nullptr},
+                                        .vCache = {nullptr},
+                                        .tilingKey = 0,
+                                        .blockDim = 0};
 
   if (IFATiling::ConvertContext(*context, ifaContext) != ge::GRAPH_SUCCESS) {
     OPS_LOG_E(context->GetNodeName(), "Error occurred while converting tilingContext to ifa context");
