@@ -48,7 +48,7 @@ protected:
 
     __aicore__ inline void ComputeEachCoreSInnerLoop();
 
-    __aicore__ inline void SInnerLoopFunc(int64_t sInnerFirstToken, int64_t sInnerEndToken, int curBatch, int32_t preTokens, int32_t nextTokens);
+    __aicore__ inline void SInnerLoopFunc(int64_t sInnerFirstToken, int64_t sInnerEndToken, int curBatch, int64_t preTokens, int64_t nextTokens);
 
     __aicore__ inline void ComputeEachCore(uint32_t coreIdx);
 
@@ -919,7 +919,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::CheckRowInvalid(i
 
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SInnerLoopFunc(int64_t sInnerFirstToken, int64_t sInnerLastToken, int curBatch,
-                                                                            int32_t preTokens, int32_t nextTokens) {
+                                                                            int64_t preTokens, int64_t nextTokens) {
     // params 传引用，当tailParams, params也跟着更新
     PFAComputeParam *&params = this->tailParams;                // 配置新任务，新任务会放到队列尾，使用tailParams
     int32_t basicSInnerSize = (int32_t)(params->singleProcessSInnerSize);

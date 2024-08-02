@@ -1863,9 +1863,9 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSingleCore
         this->tailParams->nextTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.nextTokens;
             if (isKvContinuous == 1) {
         actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
-                                    (int64_t)actualSeqLengthKVPerBatch +
+                                    (int64_t)actualSeqLengthKVPerBatch + actualKVPrefixLen +
                                     (int64_t)tilingData->promptAttentionBaseParams.preTokens) && (attentionMaskType != 4)?
-                                    (int64_t)actualSeqLengthKVPerBatch + (int64_t)tilingData->promptAttentionBaseParams.preTokens :
+                                    (int64_t)actualSeqLengthKVPerBatch + actualKVPrefixLen + (int64_t)tilingData->promptAttentionBaseParams.preTokens :
                                     actualSeqLengthPerBatch;
     } else {
         actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
@@ -1878,9 +1878,9 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSingleCore
         this->tailParams->nextTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatch + actualKVPrefixLen - actualSeqLengthPerBatch;
         if (isKvContinuous == 1) {
             actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
-                                    (int64_t)actualSeqLengthKVPerBatch +
+                                    (int64_t)actualSeqLengthKVPerBatch + actualKVPrefixLen +
                                     (int64_t)this->tailParams->preTokensPerBatch) ?
-                                    (int64_t)actualSeqLengthKVPerBatch + (int64_t)this->tailParams->preTokensPerBatch :
+                                    (int64_t)actualSeqLengthKVPerBatch + actualKVPrefixLen + (int64_t)this->tailParams->preTokensPerBatch :
                                     actualSeqLengthPerBatch;
         } else {
             actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
