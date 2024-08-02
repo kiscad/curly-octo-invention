@@ -133,11 +133,11 @@ ge::graphStatus IFATiling::SetL2CacheFlag() {
       return ge::GRAPH_FAILED;
   }
 
-  uint32_t kvSize = 0;
+  uint64_t kvSize = 0;
   auto batchOfQuery = context_->query.shape->GetStorageShape().GetDim(0);
   auto batchOfKey = context_->key.shape->GetStorageShape().GetDim(0);
   if (context_->blockTable.tensor != nullptr) {
-    // 暂未实现
+    kvSize = context_->key.shape->GetStorageShape().GetShapeSize();
   } else if (batchOfQuery != batchOfKey) { /* kv noncontinuous */
     for (int64_t size = 0; size < batchOfQuery; ++size) {
       auto keyTensorInList = context_->kCache[size];
@@ -157,7 +157,7 @@ ge::graphStatus IFATiling::SetL2CacheFlag() {
   } else {
     l2CacheOffFlag_ = 0;
   }
-  OPS_LOG_D(context_->opName, "l2CacheOffFlag_:%u, kvSize:%u, kvTypeSize:%u, l2CacheSize:%u", l2CacheOffFlag_, kvSize,
+  OPS_LOG_D(context_->opName, "l2CacheOffFlag_:%u, kvSize:%llu, kvTypeSize:%u, l2CacheSize:%u", l2CacheOffFlag_, kvSize,
             kvTypeSize, l2CacheSize);
   return ge::GRAPH_SUCCESS;
 }
@@ -521,8 +521,8 @@ ge::graphStatus IFATiling::CheckQKOutShape()
 
 ge::graphStatus IFATiling::KvShapePostProcess() {
   if (pageAttentionFlag_) {
-    maxBlockNumPerSeq_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
-    sMax_ = maxBlockNumPerSeq_ * blockSize_;
+    maxBlockNumPerBatch_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
+    sMax_ = maxBlockNumPerBatch_ * blockSize_;
     seqSize_ = sMax_;
     uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
     if (kDimNum == 3U) {  // BSH
@@ -759,7 +759,7 @@ ge::graphStatus IFATiling::ProcessPseShift() {
     OPS_LOG_E(
         context_->opName,
         "The shape of pse shift is (%u, %u, %u, %u), the 3rd dim S[%u] shouldn't be less than sMax[%u]."
-        "When Page Attention is enabled, sMax is maxBlockPerSeq * blockNum.",
+        "When Page Attention is enabled, sMax is maxBlockNumPerBatch * blockSize.",
         pseShiftBatch_, pseShiftN, pseShiftS0, pseShiftS1_, pseShiftS1_, seqSize_);
     return GRAPH_FAILED;
   }
@@ -1275,6 +1275,12 @@ ge::graphStatus IFATiling::ProcessBlockTable() {
   }
 
   totalBlockNum_ = context_->kCache[0]->GetStorageShape().GetDim(0);
+  OPS_ERR_IF(maxActualseq_ > blockSize_ * maxBlockNumPerBatch_,
+             OPS_LOG_E(context_->opName,
+                       "Invalid actual seq length for PA, max actual seq length(%d) "
+                       "is larger than blocksize(%d) * max block num per batch(%d)",
+                       maxActualseq_, blockSize_, maxBlockNumPerBatch_),
+             return ge::GRAPH_FAILED);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -1839,7 +1845,7 @@ void IFATiling::FillTilingBaseParams() {
   tilingData_->baseParams.set_seqSize(sMax_);
   tilingData_->baseParams.set_headSize(headDim_);
   tilingData_->baseParams.set_blockSize(blockSize_);
-  tilingData_->baseParams.set_maxBlockNumPerSeq(maxBlockNumPerSeq_);
+  tilingData_->baseParams.set_maxBlockNumPerBatch(maxBlockNumPerBatch_);
   tilingData_->baseParams.set_scaleValue(scaleValue_);
   tilingData_->baseParams.set_kvHeadNum(numKvHeads_);
   tilingData_->baseParams.set_qHeadNum(numHeads_);

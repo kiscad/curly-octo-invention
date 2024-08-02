@@ -43,7 +43,7 @@ TILING_DATA_FIELD_DEF(uint32_t, batchSize)
 TILING_DATA_FIELD_DEF(uint32_t, seqSize)
 TILING_DATA_FIELD_DEF(uint32_t, headSize)
 TILING_DATA_FIELD_DEF(uint32_t, blockSize)
-TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerSeq)
+TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerBatch)
 TILING_DATA_FIELD_DEF(float, scaleValue)
 TILING_DATA_FIELD_DEF(uint32_t, kvHeadNum)
 TILING_DATA_FIELD_DEF(uint32_t, qHeadNum)
@@ -499,7 +499,7 @@ class IFATiling {
 
   bool pageAttentionFlag_ = false;
   uint32_t pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BSH;  // pa场景下kv的shape, 0:BSH 1:BNSD
-  uint32_t maxBlockNumPerSeq_ = 0;
+  uint32_t maxBlockNumPerBatch_ = 0;
   size_t kvPageResUbSize_ = 0;
   uint32_t totalBlockNum_ = 0;
 
