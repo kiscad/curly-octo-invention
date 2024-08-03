@@ -2480,7 +2480,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     // 防护pse的数据类型和shape
     if (contextKeyParams.pseShift != nullptr) {
         usePseShift = 1;
-        if (!CheckPseShiftTypeAndShape(contextKeyParams, pseShiftShape, b, *n, s, tmpS2 + actualSharedPrefixLen)) {
+        if (!CheckPseShiftTypeAndShape(contextKeyParams, pseShiftShape, b, *n, s, tmpS2)) {
             return ge::GRAPH_FAILED;
         }
     } else {
