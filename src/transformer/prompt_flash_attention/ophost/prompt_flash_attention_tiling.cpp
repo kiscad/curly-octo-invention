@@ -401,6 +401,10 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitOutputSplit(uint64_t to
 
     uint32_t singleCoreSize = (totalSize + curCoreNum - 1) / (curCoreNum); // 向上取整, coreNum获取时已校验非0
 
+    if (outputType == ge::DT_INT8) {
+        singleCoreSize = (singleCoreSize + 1) / 2 * 2;        // int8场景，初始化填0时按照half类型填，要求每个核分到的点数必须是偶数
+    }
+
     initParams->set_singleCoreSize(singleCoreSize);
     initParams->set_totalOutputSize(totalSize);
 }
