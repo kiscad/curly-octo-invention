@@ -24,7 +24,36 @@ target_compile_options(intf_pub
         INTERFACE
             -fPIC
             -O2
-            -Wall
+            -Wall -Wundef -Wcast-qual -Wpointer-arith -Wdate-time
+            -Wfloat-equal -Wformat=2 -Wshadow
+            -Wsign-compare -Wunused-macros -Wvla -Wdisabled-optimization -Wempty-body -Wignored-qualifiers
+            -Wimplicit-fallthrough=3 -Wtype-limits -Wshift-negative-value -Wswitch-default
+            -Wframe-larger-than=32768 -Woverloaded-virtual
+            -Wnon-virtual-dtor -Wshift-overflow=2 -Wshift-count-overflow
+            -Wwrite-strings -Wmissing-format-attribute -Wformat-nonliteral
+            -Wdelete-non-virtual-dtor -Wduplicated-cond
+            -Wtrampolines -Wsized-deallocation -Wlogical-op -Wsuggest-attribute=format -Wnested-externs
+            -Wduplicated-branches
+            -Wmissing-include-dirs -Wformat-signedness
+            -Wreturn-local-addr -Wextra
+            -Wredundant-decls -Wfloat-conversion
+            -Wno-write-strings -Wall -Wno-dangling-else -Wno-comment -Wno-conversion-null -Wno-return-type
+            -Wno-unknown-pragmas -Wno-sign-compare
+            -Wno-error=undef
+            -Wno-error=comment
+            -Wno-error=conversion-null
+            -Wno-error=dangling-else
+            -Wno-error=return-type
+            -Wno-error=shadow
+            -Wno-error=sign-compare
+            -Wno-error=unknown-pragmas
+            -Wno-error=unused-parameter
+            -Wno-error=cast-qual
+            -Wno-error=format=
+            -Wno-error=maybe-uninitialized
+            -Wno-error=missing-field-initializers
+            -Wno-error=redundant-decls
+            -Wno-error=unused-variable
             $<$<CONFIG:Debug>:-g>
             $<IF:$<VERSION_GREATER:${CMAKE_C_COMPILER_VERSION},4.8.5>,-fstack-protector-strong,-fstack-protector-all>
 )
