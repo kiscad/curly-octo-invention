@@ -990,7 +990,7 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::FillBlockInfo(
             actualCalcS2Token = 0;
         }
         if (fBaseParams.sparseMode == RIGHT_DOWN_CAUSAL || fBaseParams.sparseMode == BAND ||
-            fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND ||
+            fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND || fBaseParams.sparseMode == PREFIX_COMPRESS ||
             (fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL && i == fBaseParams.bandIdx)) {
             actualCalcS1Token = actualCalcS1Token + actualS1Len - actualS2Len;
             actualCalcS2Token = actualCalcS2Token - actualS1Len + actualS2Len;
@@ -1017,6 +1017,10 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::FillBlockInfo(
                     int64_t(std::min(int64_t(actualS1Len),
                                      std::max(fBaseParams.s2CvInner * j + cvBlockTail + actualCalcS1Token, 0L)) +
                                      fBaseParams.s1CvInner - 1) / fBaseParams.s1CvInner;
+            }
+            if (fBaseParams.sparseMode == PREFIX_COMPRESS) {
+                calculatedBlockInfo[i][j][BEGIN_IDX] = fBaseParams.s2CvInner * j < fBaseParams.prefixN[i] ?
+                                                       0 : calculatedBlockInfo[i][j][BEGIN_IDX];
             }
 
             int64_t tmpLength = calculatedBlockInfo[i][j][END_IDX] > calculatedBlockInfo[i][j][BEGIN_IDX] ?
