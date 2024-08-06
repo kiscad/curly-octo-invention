@@ -261,8 +261,8 @@ ge::graphStatus IFATiling::ProcessBaseTensors() {
   nNumOfQInOneGroup_ = numHeads_ / numKvHeads_;
 
   inputKvType_ = context_->key.desc->GetDataType();
-  pageAttentionFlag_ = context_->blockTable.tensor != nullptr;
-
+  pageAttentionFlag_ = (context_->blockTable.tensor != nullptr) &&
+                       (context_->blockTable.tensor->GetStorageShape().GetShapeSize() != 0);
   if (!pageAttentionFlag_) {
     uint32_t kvBatch = context_->key.shape->GetStorageShape().GetDim(0);
     batchContinuousFlag_ = (batchSize_ == kvBatch);
