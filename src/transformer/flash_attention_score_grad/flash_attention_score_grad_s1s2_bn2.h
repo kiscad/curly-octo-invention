@@ -1039,7 +1039,11 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         careWrite = (out_addr + align_n * dimB * dimN2 * dimD) * sizeof(T2) > dvWorkspaceLen;
     }
 
-    mm4.SetTail(careWrite ? real_n : align_n, -1, s1_inner);
+    if constexpr (IsSameType<T1, float>::value) {
+        mm4.SetTail(real_n, -1, s1_inner);
+    } else {
+        mm4.SetTail(careWrite ? real_n : align_n, -1, s1_inner);
+    }
     mm4.SetTensorA(mm4InputWorkspaceGm[a_in_addr], true);
     mm4.SetTensorB(dyGm[b_in_addr]);
     if (is_sync) {
