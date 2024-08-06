@@ -85,9 +85,9 @@ int32_t Context::GetTilingDataNum() const
     return tilingDataNum_;
 }
 
-void *Context::GetTilingData() const
+const void *Context::GetTilingData() const
 {
-    return (void *)tilingData_.data();
+    return (const void *)tilingData_.data();
 }
 
 const std::string &Context::GetTilingDataStr() const
@@ -138,7 +138,7 @@ bool Context::RunKernelProcess()
 uint8_t *Context::AllocWorkspaceImpl(uint64_t size)
 {
     auto *ptr = (uint8_t *)AscendC::GmAlloc(size);
-    LOG_IF(ptr == nullptr, LOG_ERR("AscendC::GmAlloc failed, Size(%ld)", size));
+    LOG_IF(ptr == nullptr, LOG_ERR("AscendC::GmAlloc failed, Size(%lu)", size));
     return ptr;
 }
 

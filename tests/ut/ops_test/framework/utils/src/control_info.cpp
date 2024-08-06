@@ -18,6 +18,6 @@
 using namespace ops::adv::tests::utils;
 
 ControlInfo::ControlInfo(bool runTiling, bool runKernel, bool deterministic)
-    : runTiling(runTiling), runKernel(runKernel), deterministic(deterministic)
+    : mRunTiling(runTiling), mRunKernel(runKernel), mDeterministic(deterministic)
 {
 }

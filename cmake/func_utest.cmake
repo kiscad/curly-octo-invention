@@ -15,6 +15,14 @@
 set(_OpsTestUt_OpApiSources            "" CACHE INTERNAL "" FORCE)  # Sources
 set(_OpsTestUt_OpApiPrivateIncludesExt "" CACHE INTERNAL "" FORCE)  # PrivateIncludesExt
 set(_OpsTestUt_OpApiLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLibrariesExt
+add_library(_OpsTestUt_OpApi_Wno INTERFACE)
+target_compile_options(_OpsTestUt_OpApi_Wno
+        INTERFACE
+            -Wno-format-signedness
+            -Wno-extra
+            -Wno-redundant-decls
+            -Werror
+)
 
 # 缓存所有算子 UTest 场景 OpProto 动态库相关信息
 set(_OpsTestUt_OpProtoSources            "" CACHE INTERNAL "" FORCE)  # Sources
@@ -25,13 +33,45 @@ set(_OpsTestUt_OpProtoLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLibr
 set(_OpsTestUt_OpTilingSources            "" CACHE INTERNAL "" FORCE)  # Sources
 set(_OpsTestUt_OpTilingPrivateIncludesExt "" CACHE INTERNAL "" FORCE)  # PrivateIncludesExt
 set(_OpsTestUt_OpTilingLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLibrariesExt
+add_library(_OpsTestUt_OpTiling_Wno INTERFACE)
+target_compile_options(_OpsTestUt_OpTiling_Wno
+        INTERFACE
+            -Wno-shadow
+            -Wno-format-signedness
+            -Wno-extra
+            -Werror
+)
 
 # 缓存所有算子 UTest 场景 OpKernel 目标
 set(_OpsTestUt_OpKernelLibraries "" CACHE INTERNAL "" FORCE)  # LinkLibrariesExt
+add_library(_OpsTestUt_OpKernel_Wno INTERFACE)
+target_compile_options(_OpsTestUt_OpKernel_Wno
+        INTERFACE
+            -Wno-undef
+            -Wno-cast-qual
+            -Wno-shadow
+            -Wno-sign-compare
+            -Wno-unused-macros
+            -Wno-unused-variable
+            -Wno-unused-but-set-variable
+            -Wno-duplicated-branches
+            -Wno-extra
+            -Wno-float-conversion
+            -Wno-parentheses
+            -Werror
+)
 
 # 缓存所有算子 UTest 场景 UTest用例 动态库相关信息
 set(_OpsTestUt_UTestCaseLibraries        "" CACHE INTERNAL "" FORCE)
 set(_OpsTestUt_UTestAclnnCaseLibraries   "" CACHE INTERNAL "" FORCE)
+
+# GTest 版本兼容性保证
+add_library(_OpsTestUt_GTest_Wno INTERFACE)
+target_compile_options(_OpsTestUt_GTest_Wno
+        INTERFACE
+            -Wno-undef
+            -Werror
+)
 
 ########################################################################################################################
 # 编译方法
@@ -74,11 +114,15 @@ function(OpsTest_Level1_AddOpApiShared)
     if (NOT EXISTS "${_L2_Src}")
         set(_L2_Src)
     endif ()
+    get_filename_component(_Inc "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/" REALPATH)
+    if (NOT EXISTS "${_Inc}")
+        set(_Inc)
+    endif ()
 
     set(_Sources ${TMP_SOURCES_EXT} ${_L0_Src} ${_L2_Src})
     list(REMOVE_DUPLICATES _Sources)
     if (_Sources)
-        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost)
+        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${_Inc})
         list(REMOVE_DUPLICATES _PrivateIncludeDirs)
         set(_OpsTestUt_OpApiSources            ${_OpsTestUt_OpApiSources}            ${_Sources}                       CACHE INTERNAL "" FORCE)
         set(_OpsTestUt_OpApiPrivateIncludesExt ${_OpsTestUt_OpApiPrivateIncludesExt} ${_PrivateIncludeDirs}            CACHE INTERNAL "" FORCE)
@@ -122,8 +166,8 @@ function(OpsTest_AddOpApiShared)
             PRIVATE
                 -Wl,--whole-archive
                 ${_OpsTestUt_OpApiLinkLibrariesExt}
-                $<BUILD_INTERFACE:intf_utest_strict_compile_options>
                 $<BUILD_INTERFACE:intf_pub_utest>
+                $<BUILD_INTERFACE:_OpsTestUt_OpApi_Wno>
                 -Wl,--no-whole-archive
                 -lopapi
                 nnopbase
@@ -169,11 +213,15 @@ function(OpsTest_Level1_AddOpProtoShared)
     if (NOT EXISTS "${_Src}")
         set(_Src)
     endif ()
+    get_filename_component(_Inc "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/" REALPATH)
+    if (NOT EXISTS "${_Inc}")
+        set(_Inc)
+    endif ()
 
     set(_Sources ${TMP_SOURCES_EXT} ${_Src})
     list(REMOVE_DUPLICATES _Sources)
     if (_Sources)
-        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost)
+        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${_Inc})
         list(REMOVE_DUPLICATES _PrivateIncludeDirs)
         set(_OpsTestUt_OpProtoSources            ${_OpsTestUt_OpProtoSources}            ${_Sources}                       CACHE INTERNAL "" FORCE)
         set(_OpsTestUt_OpProtoPrivateIncludesExt ${_OpsTestUt_OpProtoPrivateIncludesExt} ${_PrivateIncludeDirs}            CACHE INTERNAL "" FORCE)
@@ -214,7 +262,6 @@ function(OpsTest_AddOpProtoShared)
             PRIVATE
                 -Wl,--whole-archive
                 ${_OpsTestUt_OpProtoLinkLibrariesExt}
-                $<BUILD_INTERFACE:intf_utest_strict_compile_options>
                 $<BUILD_INTERFACE:intf_pub_utest>
                 $<BUILD_INTERFACE:ops_utils_proto_headers>
                 -Wl,--no-whole-archive
@@ -254,9 +301,15 @@ function(OpsTest_Level1_AddOpTilingShared)
     file(GLOB _Src2 "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/${TMP_SNAKE}_tiling.cpp")
     list(APPEND _Sources ${TMP_SOURCES_EXT} ${_Src1} ${_Src2})
     list(REMOVE_DUPLICATES _Sources)
+    get_filename_component(_Inc "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}/ophost/" REALPATH)
+    if (NOT EXISTS "${_Inc}")
+        set(_Inc)
+    endif ()
     if (_Sources)
+        set(_PrivateIncludeDirs ${TMP_PRIVATE_INCLUDES_EXT} ${_Inc})
+        list(REMOVE_DUPLICATES _PrivateIncludeDirs)
         set(_OpsTestUt_OpTilingSources            ${_OpsTestUt_OpTilingSources}            ${_Sources}                       CACHE INTERNAL "" FORCE)
-        set(_OpsTestUt_OpTilingPrivateIncludesExt ${_OpsTestUt_OpTilingPrivateIncludesExt} ${TMP_PRIVATE_INCLUDES_EXT}       CACHE INTERNAL "" FORCE)
+        set(_OpsTestUt_OpTilingPrivateIncludesExt ${_OpsTestUt_OpTilingPrivateIncludesExt} ${_PrivateIncludeDirs}            CACHE INTERNAL "" FORCE)
         set(_OpsTestUt_OpTilingLinkLibrariesExt   ${_OpsTestUt_OpTilingLinkLibrariesExt}   ${TMP_PRIVATE_LINK_LIBRARIES_EXT} CACHE INTERNAL "" FORCE)
     endif ()
 endfunction()
@@ -294,8 +347,8 @@ function(OpsTest_AddOpTilingShared)
                 -Wl,--as-needed
                 -Wl,--no-whole-archive
                 ${_OpsTestUt_OpTilingLinkLibrariesExt}
-                $<BUILD_INTERFACE:intf_utest_strict_compile_options>
                 $<BUILD_INTERFACE:intf_pub_utest>
+                $<BUILD_INTERFACE:_OpsTestUt_OpTiling_Wno>
                 $<BUILD_INTERFACE:ops_utils_tiling_headers>
                 graph
                 graph_base
@@ -378,9 +431,12 @@ function(OpsTest_Level1_AddOpKernelStatic)
     list(APPEND _Sources ${TMP_SOURCES_EXT})
     set(_PrivateIncludeDirectories
             ${_OpsTest_GenDirInc}
-            ${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}
             ${OPS_ADV_DIR}/src/utils/inc/kernel
     )
+    get_filename_component(_Inc "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}" REALPATH)
+    if (EXISTS "${_Inc}")
+        list(APPEND _PrivateIncludeDirectories ${_Inc})
+    endif ()
     set(_PrivateCompileOptions
             -include ${_OpsTest_GenDirInc}/tiling/${tmp_brief}/tiling_stub.h
     )
@@ -389,6 +445,7 @@ function(OpsTest_Level1_AddOpKernelStatic)
             -Wl,--no-whole-archive
             c_sec
             $<BUILD_INTERFACE:intf_pub_utest>
+            $<BUILD_INTERFACE:_OpsTestUt_OpKernel_Wno>
     )
 
     # 多 Kernel 处理
@@ -481,7 +538,6 @@ function(OpsTest_Level1_AddUTestCaseStatic)
     set(_PrivateLinkLibraries
             -Wl,--as-needed
             -Wl,--no-whole-archive
-            $<BUILD_INTERFACE:intf_utest_strict_compile_options>
             $<BUILD_INTERFACE:intf_pub_utest>
             tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
             ${UTest_NamePrefix}_${TMP_BRIEF}_OpTilingDataDef
@@ -536,6 +592,7 @@ function(OpsTest_Level1_AddUTestCaseStatic)
         target_link_libraries(${_Target_UTest}
                 PRIVATE
                     ${_PrivateLinkLibraries}
+                    $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
                     ${UTest_NamePrefix}_Utest
                     ${TMP_UTEST_PRIVATE_LINK_LIBRARIES_EXT}
                     ${_Target_UTest_Common}
@@ -559,6 +616,7 @@ function(OpsTest_Level1_AddUTestCaseStatic)
         target_link_libraries(${_Target_UTest_Aclnn}
                 PRIVATE
                     ${_PrivateLinkLibraries}
+                    $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
                     ${UTest_NamePrefix}_Utest
                     ${TMP_UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT}
                     ${_Target_UTest_Common}
@@ -791,14 +849,14 @@ function(OpsTest_AddLaunch)
                 PRIVATE
                     -Wl,--no-as-needed
                     -Wl,--whole-archive
-                    $<BUILD_INTERFACE:intf_utest_strict_compile_options>
                     $<BUILD_INTERFACE:intf_pub_utest>
                     GTest::gtest
+                    $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
                     ${_OpsTestUt_UTestCaseLibraries}
                     ${UTest_NamePrefix}_Stubs
                     ${UTest_NamePrefix}_Utils
                     ${_UTest_OpApiLibrary}   # 若算子在 UTest_{Op}_Common 内实现 Aclnn 相关执行逻辑, 则需要连接
-                    ${_OpsTestUt_OpKernelLibraries}  # 需要 dlsym 获取具体 Kernel 入口函数并执行, 故添加依赖
+                    ${_OpsTestUt_OpKernelLibraries}  # 当前各算子 common 内以 extern 方式声明 kernel 入口, 故添加依赖
                     -Wl,--as-needed
                     -Wl,--no-whole-archive
                     c_sec
@@ -839,9 +897,9 @@ function(OpsTest_AddLaunch)
                 PRIVATE
                     -Wl,--no-as-needed
                     -Wl,--whole-archive
-                    $<BUILD_INTERFACE:intf_utest_strict_compile_options>
                     $<BUILD_INTERFACE:intf_pub_utest>
                     GTest::gtest
+                    $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
                     ${_OpsTestUt_UTestAclnnCaseLibraries}
                     ${UTest_NamePrefix}_Stubs
                     ${UTest_NamePrefix}_Utils

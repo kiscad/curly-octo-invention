@@ -20,7 +20,7 @@ class Ts_Fag_Ascend910B2_UnpaddedAttention : public Ts_WithParam_Ascend910B2<Fag
 TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention, Tc_BatchCase)
 {
     ASSERT_TRUE(case_->Init());
-    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
+    ASSERT_EQ(case_->Run(), case_->mReverse.mExp.mSuccess);
 }
 
 const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
@@ -371,16 +371,16 @@ class Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam : public Ts_Fag_Ascend91
 TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam, Tc_seqlen_nullptr)
 {
     ASSERT_TRUE(case_->Init());
-    case_->param.actualSeqQLen = Tensor("actualSeqQLen", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND);
-    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
+    case_->mParam.actualSeqQLen = Tensor("actualSeqQLen", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND);
+    ASSERT_EQ(case_->Run(), case_->mReverse.mExp.mSuccess);
 }
 
 TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam, Tc_seqlen_dimerr)
 {
     ASSERT_TRUE(case_->Init());
-    case_->param.actualSeqQLen =
-        Tensor("actualSeqQLen", {case_->param.b + 1}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
-    ASSERT_EQ(case_->Run(), case_->reverse.exp.success);
+    case_->mParam.actualSeqQLen =
+        Tensor("actualSeqQLen", {case_->mParam.b + 1}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
+    ASSERT_EQ(case_->Run(), case_->mReverse.mExp.mSuccess);
 }
 
 const auto Tc_Fag_UnpaddedAttention_InvalidParam_BatchCase = ::testing::Values(
@@ -436,9 +436,9 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_seqlen_dim_long)
     );
     int64_t tmpData = 32;
     for (int64_t i = 0; i < 2049; i++) {
-        cur.param.actualSeqQLenTensorData.push_back(tmpData);
-        cur.param.actualSeqKVLenTensorData.push_back(tmpData);
+        cur.mParam.actualSeqQLenTensorData.push_back(tmpData);
+        cur.mParam.actualSeqKVLenTensorData.push_back(tmpData);
     }
     ASSERT_TRUE(cur.Init());
-    ASSERT_EQ(cur.Run(), (cur.reverse.exp.success));
+    ASSERT_EQ(cur.Run(), (cur.mReverse.mExp.mSuccess));
 }

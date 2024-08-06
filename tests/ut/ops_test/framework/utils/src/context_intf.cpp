@@ -97,7 +97,7 @@ bool ContextIntf::SaveOutputsToDir(const std::string &dir, const std::string &fi
 bool ContextIntf::RunKernelPrepare()
 {
     if (workspaceSize_ > kMaxWorkspaceSize) {
-        LOG_ERR("Op[%s] workspace(%ld) > kMaxWorkspaceSize(%ld)", opName_.c_str(), workspaceSize_, kMaxWorkspaceSize);
+        LOG_ERR("Op[%s] workspace(%lu) > kMaxWorkspaceSize(%lu)", opName_.c_str(), workspaceSize_, kMaxWorkspaceSize);
         return false;
     }
     if (workspaceSize_ > 0) {

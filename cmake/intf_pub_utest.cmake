@@ -7,12 +7,8 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-# UTest 场景, 严格检查源码实现的编译选项
-add_library(intf_utest_strict_compile_options INTERFACE)
-target_compile_options(intf_utest_strict_compile_options
-        INTERFACE
-            -Wall -Werror -fno-common -fno-strict-aliasing
-)
+# UTest 场景, 编译 Target 名称公共前缀
+set(UTest_NamePrefix UTest)
 
 # UTest 场景, 公共配置
 add_library(intf_pub_utest INTERFACE)
@@ -26,12 +22,28 @@ target_compile_definitions(intf_pub_utest
 )
 target_compile_options(intf_pub_utest
         INTERFACE
-            -Werror
             -fPIC
             $<IF:$<VERSION_GREATER:${CMAKE_C_COMPILER_VERSION},4.8.5>,-fstack-protector-strong,-fstack-protector-all>
             -g
             $<$<BOOL:${ENABLE_GCOV}>:--coverage -fprofile-arcs -ftest-coverage>
             $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize-recover=address,all -fno-omit-frame-pointer>
+            -Wall -fno-common -fno-strict-aliasing
+            -Wundef -Wcast-qual -Wpointer-arith -Wdate-time
+            -Wfloat-equal -Wformat=2 -Wshadow
+            -Wsign-compare -Wunused-macros -Wvla -Wdisabled-optimization -Wempty-body -Wignored-qualifiers
+            -Wimplicit-fallthrough=3 -Wtype-limits -Wshift-negative-value -Wswitch-default
+            -Wframe-larger-than=33554432    # 33554432=32768 * 1024, 兼容 ASAN场景对栈的额外消耗
+            -Woverloaded-virtual
+            -Wnon-virtual-dtor -Wshift-overflow=2 -Wshift-count-overflow
+            -Wwrite-strings -Wmissing-format-attribute -Wformat-nonliteral
+            -Wdelete-non-virtual-dtor -Wduplicated-cond
+            -Wtrampolines -Wsized-deallocation -Wlogical-op -Wsuggest-attribute=format
+            $<$<COMPILE_LANGUAGE:C>:-Wnested-externs>
+            -Wduplicated-branches
+            -Wmissing-include-dirs -Wformat-signedness
+            -Wreturn-local-addr -Wextra
+            -Wredundant-decls -Wfloat-conversion
+            -Werror
 )
 target_include_directories(intf_pub_utest
         INTERFACE
@@ -59,6 +71,3 @@ target_link_options(intf_pub_utest
             $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
             $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address>
 )
-
-# UTest 场景, 编译 Target 名称公共前缀
-set(UTest_NamePrefix UTest)

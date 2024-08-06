@@ -27,4 +27,3 @@ class Ts_Pfa_Ascend310P3 : public Ts_Ascend310P3<PfaCase> {};
 class Ts_Pfa_WithParam : public Ts_WithParam<PfaCase> {};
 class Ts_Pfa_WithParam_Ascend910B2 : public Ts_WithParam_Ascend910B2<PfaCase> {};
 class Ts_Pfa_WithParam_Ascend310P3 : public Ts_WithParam_Ascend310P3<PfaCase> {};
-
