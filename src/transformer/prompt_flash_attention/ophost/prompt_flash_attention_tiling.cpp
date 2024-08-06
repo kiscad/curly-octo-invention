@@ -2834,7 +2834,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     if (tilingMod == TilingMod::CVSAME) {
         OPS_ERR_IF(lenDims > 128,
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "when D axis size(%u) is unaligend with 32 bytes, batch size(%zu) can not larger then 128.", hDivN, lenDims),
+                        "when D axis size(%u) is unaligend with 32 bytes, batch size(%zu) can not larger than 128.", hDivN, lenDims),
                         return ge::GRAPH_FAILED);
         auto ret = AdjustCVTiling(hDivN, *n, middleActualSeqLengths, ubSize, l1Size, l0CSize, maskElemSize,
                                     sOuterFactor, sInnerFactor, tilingData);
