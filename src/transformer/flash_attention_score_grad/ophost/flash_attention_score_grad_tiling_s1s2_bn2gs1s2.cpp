@@ -83,6 +83,7 @@ constexpr uint32_t WORKSPACE_BUFFER = 20 * 1024 * 1024;
 constexpr uint32_t PSE_ALIBI_S2_LIMIT_SIZE = 1024;
 constexpr uint32_t BIT_NUMS = 8;
 constexpr uint32_t S2_NZ_SIZE = 128;
+constexpr uint32_t S1_NZ_SIZE = 128;
 constexpr uint32_t MM12_ND2NZ_SIZE = 5000;
 constexpr uint32_t ASCENDC_API_TEMP_BUFFER = 32 * 1024 + 1024; // ND2ND NEED ANOTHER 1K
 constexpr uint32_t API_BOOL_ALIGN = 32;                        // ASCEND API ATTENMASK OR DROPOUT LAST DIM ALIGN
@@ -814,7 +815,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
     fBaseParams.mm1IsNZOut = (fBaseParams.s2 % S2_NZ_SIZE != 0 && fBaseParams.s2 < MM12_ND2NZ_SIZE
             && queryType != ge::DT_FLOAT);
     fBaseParams.mm2IsNZOut =  queryType != ge::DT_FLOAT && ((fBaseParams.d == 72) || (fBaseParams.d == 80)
-        || (fBaseParams.d == 88) || (fBaseParams.d == 96));  // d为72, 80, 88, 96时支持NZ输出
+        || (fBaseParams.d == 88) || (fBaseParams.d == 96)) && (fBaseParams.s1 >= S1_NZ_SIZE);  // d为72, 80, 88, 96时支持NZ输出
     fBaseParams.dataBlockNum = BYTE_BLOCK / fBaseParams.dataTypeSize;
     fBaseParams.calBlockNum = BYTE_BLOCK / fBaseParams.calTypeSize;
 
