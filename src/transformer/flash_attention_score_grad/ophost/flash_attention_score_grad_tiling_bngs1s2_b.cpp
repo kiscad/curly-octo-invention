@@ -36,7 +36,6 @@ constexpr int64_t FP32_BLOCK_ELES = 8;
 constexpr int64_t BLOCK_BYTE = 32;
 constexpr int64_t PER_SUB_RANGE = 8;
 constexpr int64_t CV_RATIO = 2;
-constexpr int64_t MM_CV_RATIO = 1;
 constexpr int64_t BEST_BASIC_BLOCK_SIZE = 64 * 128 * 4;
 constexpr int64_t BEST_BASIC_BLOCK_NUM = 64 * 128;
 constexpr int64_t L1_BYTE_SIZE = 512 * 1024;

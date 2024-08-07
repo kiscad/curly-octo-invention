@@ -27,7 +27,7 @@ bool FFNTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExecutor **opE
     auto *cs = static_cast<AclnnFFNCase *>(curCase);
     auto *aclnnParam = &cs->mAclnnParam;
 
-    aclnnStatus ret;
+    aclnnStatus ret = ACL_SUCCESS;
     if (aclnnParam->mAclnnFFNVersion == AclnnFFNVersion::V1) {
         ret = aclnnFFNGetWorkspaceSize(
             aclnnParam->aclnnX.GetAclTensor(), aclnnParam->aclnnWeight1.GetAclTensor(),
@@ -74,7 +74,7 @@ bool FFNKernelRunCbf(void *curCase)
     auto *aclnnParam = &cs->mAclnnParam;
     auto *aclnnCtx = &cs->mAclnnCtx;
 
-    aclnnStatus ret;
+    aclnnStatus ret = ACL_SUCCESS;
     if (aclnnParam->mAclnnFFNVersion == AclnnFFNVersion::V1) {
         ret = aclnnFFN(aclnnCtx->GetWorkspacePtr(), aclnnCtx->GetWorkspaceSize(), aclnnCtx->GetAclOpExecutor(),
                        aclnnCtx->GetAclRtStream());

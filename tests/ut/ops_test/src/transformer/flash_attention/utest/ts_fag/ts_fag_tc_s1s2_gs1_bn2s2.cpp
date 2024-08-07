@@ -303,25 +303,25 @@ const auto Tc_Fag_s1s2_gs1_bn2s2_BatchCase = ::testing::Values(
                                 ge::DataType::DT_BOOL,             /* AttentionMaskDtype */
                                 PrefixShapeType::NONE)             /* PrefixShapeType */
                         ),
-    FagCaseS1s2Gs1Bn2s2("Fag_s1s2_gs1_bn2s2_Case_012", true,                    /* CaseName, Enable */
-                        "",                                                     /* DebugInfo */
-                        OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel, Deterministic */
-                               ExpectInfo(true,                                 /* ExpectSuccess */
-                                          10000000100101032434UL,               /* ExpectTilingKey */
+    FagCaseS1s2Gs1Bn2s2("Fag_s1s2_gs1_bn2s2_Case_012", true,      /* CaseName, Enable */
+                        "",                                       /* DebugInfo */
+                        OpInfo(ControlInfo(true, false, true),    /* RunTiling, RunKernel, Deterministic */
+                               ExpectInfo(true,                   /* ExpectSuccess */
+                                          10000000100101032434UL, /* ExpectTilingKey */
                                           ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                         FaParam(1, 5, 1, 2048, 2048, 128,                       /* B, N2, G, S1, S2, D */
                                 ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
-                                0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
-                                1, 6,                                           /* InnerPrecise, SparseMode */
-                                PseShapeType::NONE,                             /* PseShapeType */
-                                DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
-                                PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
-                                AttenMaskShapeType::PREFIXCOMPRESS,                      /* AttentionMaskShapeType */
-                                ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
-                                PrefixShapeType::B,                          /* PrefixShapeType */
-                                {256},                                         /* PrefixTensorData */
-                                {2048},                                         /* ActualSeqQTensorData */
-                                {2048})                                         /* ActualSeqKVTensorData */
+                                0.08838f, 0.8f, 65535, 0,           /* Scale, KeepProb, PreTokens, NxtTokens */
+                                1, 6,                               /* InnerPrecise, SparseMode */
+                                PseShapeType::NONE,                 /* PseShapeType */
+                                DropMaskShapeType::B_N1_S1_S2DIV8,  /* DropMaskShapeType */
+                                PaddingMaskShapeType::S1_S2,        /* PaddingMaskShapeType */
+                                AttenMaskShapeType::PREFIXCOMPRESS, /* AttentionMaskShapeType */
+                                ge::DataType::DT_BOOL,              /* AttentionMaskDtype */
+                                PrefixShapeType::B,                 /* PrefixShapeType */
+                                {256},                              /* PrefixTensorData */
+                                {2048},                             /* ActualSeqQTensorData */
+                                {2048})                             /* ActualSeqKVTensorData */
                         )
 
 );

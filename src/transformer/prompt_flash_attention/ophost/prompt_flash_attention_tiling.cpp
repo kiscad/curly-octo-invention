@@ -5,7 +5,7 @@
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License. 
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 /*!
@@ -39,7 +39,6 @@ using namespace matmul_tiling;
 namespace optiling {
 constexpr uint32_t BYTE_BLOCK = 32; // datacopy的block块大小，datacopy按block块粒度搬移数据
 constexpr uint32_t SOFTMAX_BUFFER_NUM = 3;
-constexpr uint32_t WORKSPACE_COEFF = 200;
 
 constexpr uint32_t NUM_2 = 2;
 constexpr uint32_t INDEX_2 = 2;
@@ -72,12 +71,6 @@ constexpr uint32_t ATTR_NUM_KV_HEADS_INDEX = 5;
 
 constexpr uint64_t EMPTY_KV_TILING_KEY = 20;
 constexpr uint32_t LOOP_BEGIN_NUM = 0;
-constexpr uint32_t TILING_KEY_OLD_WITH_NSD_NO_TAIL = 15;
-constexpr uint32_t TILING_KEY_OLD_NO_NSD_NO_TAIL = 10;
-constexpr uint32_t TILING_KEY_OLD_WITH_NSD_TAIL = 16;
-constexpr uint32_t TILING_KEY_OLD_NO_NSD_TAIL = 11;
-constexpr uint32_t TILING_KEY_NEW_NO_TAIL = 0;
-constexpr uint32_t TILING_KEY_NEW_WITH_TAIL = 1;
 constexpr uint32_t SPARSE_MODE_NO_MASK = 0;
 constexpr uint32_t SPARSE_MODE_ALL_MASK = 1;
 constexpr uint32_t SPARSE_MODE_LEFT_UP = 2;
@@ -95,7 +88,6 @@ constexpr int32_t BLOCK_SIZE_BASE = 128;  // 当前需要是128倍数，同时�
 constexpr int32_t BLOCK_SIZE_MAX = 512;
 
 constexpr uint32_t CVDIFF_S2_THRESHOLDS = 1;
-constexpr uint32_t CVDIFF_S2_THRESHOLDS_INT8 = 4096;
 constexpr uint32_t CVDIFF_SMALL_QS_THRESHOLDS = 16;
 constexpr uint32_t CVDIFF_MM1RES_UB_SIZE = 16384; // 128 * 128
 constexpr uint32_t CVDIFF_SOUTER_FACTOR_DEFAULT = 128;
@@ -106,10 +98,6 @@ constexpr uint32_t CVDIFF_SINNER_FACTOR_SMALL_QS = 2048;   // q_s <= 16 场景si
 
 constexpr uint32_t SPLIT_DOUBLE_UB = 2;
 constexpr uint32_t DSPLIT_THRESHOLDS_512 = 512;
-constexpr uint32_t DSPLIT_THRESHOLDS_128 = 128;
-constexpr uint32_t DSPLIT_MINFACTOR = 64;
-constexpr uint32_t DSPLIT_THRESHOLDS_FACTOR = 1024;
-constexpr uint32_t DSPLIT_THRESHOLDS_RECTANGLE = 16;
 constexpr uint64_t DSPLIT_S2_D_TILING_KEY = 400;
 constexpr uint64_t DSPLIT_S2_TILING_KEY = 300;
 constexpr uint32_t UB_ALIGN = 32;
@@ -771,7 +759,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
     int32_t ratio = tilingData.promptAttentionBaseParams.get_headNumRatio();
     int32_t strideQ = tilingData.promptAttentionBaseParams.get_headSize() *
                         tilingData.promptAttentionBaseParams.get_headNumSize();
-    int32_t strideK = strideQ / ratio; 
+    int32_t strideK = strideQ / ratio;
     if ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) ||
         (inputLayout == InputLayout::BSND)) {
         bmm1.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(),
@@ -1250,7 +1238,7 @@ bool PromptFlashAttentionTiling::CheckInputDimAndHeadNum(ContextParamsForPFATili
     OPS_ERR_IF(nQ > 256U,  // head最大限制到256
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) should not be more than 256!", nQ),
                     return false);
-    
+
     OPS_ERR_IF(queryShapeHeadNum != nQ,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in query shape must be equal to numQueryHeads(%u) in attr!", queryShapeHeadNum, nQ),
                     return false);
@@ -1456,7 +1444,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
                     "block size(%d) should be a multiple of %d, and can't greater than %d when PA enable",
                     *blockSize, BLOCK_SIZE_BASE, BLOCK_SIZE_MAX),
                     return false);
-    
+
     const gert::StorageShape* blockTableShape = contextKeyParams.blockTableShape;
     OPS_ERR_IF((((blockTableShape != nullptr) && (blockTableShape->GetStorageShape().GetShapeSize() == 0)) ||
                 (blockTableShape == nullptr)),
@@ -1471,7 +1459,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     if (contextKeyParams.fromTilingSink != 0) {
         tmpS2 = blockTableDim2 * (*blockSize); // tiling下沉场景，需要计算workspace，此时以blockTableDim2 * blockSize作为S2
         return true;
-    }              
+    }
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
     const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
     int32_t keyDim = keyShape->GetStorageShape().GetDimNum();
@@ -1581,7 +1569,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
                     "block table shape should be [%d, >=%d], now is [%d, %d] when PA enable",
                     b, maxBlockNumPerBatch, blockTableDim1, blockTableDim2),
                     return false);
-    
+
     OPS_ERR_IF((keyDim1 < blockNumValid),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "the first dim of key(%d) should not less than valid block num(%d) when PA enable",
@@ -1690,7 +1678,7 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
             OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDimNum() != 4,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim num[%zu] should be 4 if layout is BNSD or NSD!", antiquantScaleShape->GetStorageShape().GetDimNum()),
                             return false);
-            OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 || antiquantScaleShape->GetStorageShape().GetDim(1) != n || 
+            OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 || antiquantScaleShape->GetStorageShape().GetDim(1) != n ||
                             antiquantScaleShape->GetStorageShape().GetDim(2) != 1 || antiquantScaleShape->GetStorageShape().GetDim(3) != d,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim [%ld, %ld, %ld, %ld] is wrong!", antiquantScaleShape->GetStorageShape().GetDim(0),
                             antiquantScaleShape->GetStorageShape().GetDim(1), antiquantScaleShape->GetStorageShape().GetDim(2), antiquantScaleShape->GetStorageShape().GetDim(3)),
@@ -1698,7 +1686,7 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
             OPS_ERR_IF(antiquantOffsetShape != nullptr && antiquantOffsetShape->GetStorageShape().GetDimNum() != 4,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim num[%zu] should be 4 if layout is BNSD or NSD!", antiquantOffsetShape->GetStorageShape().GetDimNum()),
                             return false);
-            OPS_ERR_IF(antiquantOffsetShape != nullptr && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 || antiquantOffsetShape->GetStorageShape().GetDim(1) != n || 
+            OPS_ERR_IF(antiquantOffsetShape != nullptr && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 || antiquantOffsetShape->GetStorageShape().GetDim(1) != n ||
                             antiquantOffsetShape->GetStorageShape().GetDim(2) != 1 || antiquantOffsetShape->GetStorageShape().GetDim(3) != d),
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim [%ld, %ld, %ld, %ld] is wrong!", antiquantOffsetShape->GetStorageShape().GetDim(0),
                             antiquantOffsetShape->GetStorageShape().GetDim(1), antiquantOffsetShape->GetStorageShape().GetDim(2), antiquantOffsetShape->GetStorageShape().GetDim(3)),
@@ -1718,11 +1706,11 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim [%ld, %ld] is wrong!", antiquantOffsetShape->GetStorageShape().GetDim(0),
                             antiquantOffsetShape->GetStorageShape().GetDim(1)),
                             return false);
-        } else if ((inputLayout == InputLayout::BSND)) {
+        } else if (inputLayout == InputLayout::BSND) {
             OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDimNum() != 3,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim num[%zu] should be 3 if layout is BSND!", antiquantScaleShape->GetStorageShape().GetDimNum()),
                             return false);
-            OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 || antiquantScaleShape->GetStorageShape().GetDim(1) != n || 
+            OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 || antiquantScaleShape->GetStorageShape().GetDim(1) != n ||
                             antiquantScaleShape->GetStorageShape().GetDim(2) != d,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim [%ld, %ld, %ld] is wrong!", antiquantScaleShape->GetStorageShape().GetDim(0),
                             antiquantScaleShape->GetStorageShape().GetDim(1), antiquantScaleShape->GetStorageShape().GetDim(2)),
@@ -1730,7 +1718,7 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
             OPS_ERR_IF(antiquantOffsetShape != nullptr && antiquantOffsetShape->GetStorageShape().GetDimNum() != 3,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim num[%zu] should be 3 if layout is BSND!", antiquantOffsetShape->GetStorageShape().GetDimNum()),
                             return false);
-            OPS_ERR_IF(antiquantOffsetShape != nullptr && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 || antiquantOffsetShape->GetStorageShape().GetDim(1) != n || 
+            OPS_ERR_IF(antiquantOffsetShape != nullptr && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 || antiquantOffsetShape->GetStorageShape().GetDim(1) != n ||
                             antiquantOffsetShape->GetStorageShape().GetDim(2) != d),
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim [%ld, %ld, %ld] is wrong!", antiquantOffsetShape->GetStorageShape().GetDim(0),
                             antiquantOffsetShape->GetStorageShape().GetDim(1), antiquantOffsetShape->GetStorageShape().GetDim(2)),
@@ -1950,7 +1938,7 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
     OPS_ERR_IF(b > BLIMIT, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                "batch size should <= 65536, but batch size = %u", b), return ge::GRAPH_FAILED);
     if (s > SLIMIT) {
-        OPS_LOG_W(contextKeyParams.opName, 
+        OPS_LOG_W(contextKeyParams.opName,
                    "seq should <= 20m, but seq = %u", s);
     }
     if (inputLayout == InputLayout::BSH || inputLayout == InputLayout::SH) {
@@ -1958,9 +1946,9 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
                    "h should <= 512 * 256, but h = %u", h), return ge::GRAPH_FAILED);
     } else {
         OPS_ERR_IF(n > NLIMIT, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "n should <= 256, but n = %u", n), return ge::GRAPH_FAILED); 
+                "n should <= 256, but n = %u", n), return ge::GRAPH_FAILED);
         OPS_ERR_IF(d > DLIMIT, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "D should <= 512, but d = %u", d), return ge::GRAPH_FAILED);       
+                "D should <= 512, but d = %u", d), return ge::GRAPH_FAILED);
     }
 
     return ge::GRAPH_SUCCESS;
@@ -2078,7 +2066,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "not support 310P when blockTable is not null"),
                     return ge::GRAPH_FAILED);
-        
+
         OPS_ERR_IF(contextKeyParams.isKvContinuous == 0,  // 与左padding互斥的拦截已在FIA中实现
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "not support tensorlist when blockTable is not null"),
@@ -2255,8 +2243,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     OPS_ERR_IF(SetInputLayout(contextKeyParams.layout) == GRAPH_FAILED,
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid input layout:%s.", contextKeyParams.layout),
-                return ge::GRAPH_FAILED);    
-    
+                return ge::GRAPH_FAILED);
+
     // 入图场景可能有out为空tensor的情况出现，这里out为空对size 0处理，相当于什么都没做直接返回
     if ((keyShape->GetStorageShape().GetShapeSize() == 0) || (valueShape->GetStorageShape().GetShapeSize() == 0) ||
         (outShape->GetStorageShape().GetShapeSize() == 0) || (contextKeyParams.emptyTensor == 1)) {
@@ -2344,13 +2332,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                         return ge::GRAPH_FAILED);
         OPS_ERR_IF((s > 65536) || (seqInnerSize > 65536),
                         OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "310P not support Qs or KVs lager than 65536,Qs = %u, Kvs = %u", s, seqInnerSize),
-                        return ge::GRAPH_FAILED);    
+                        return ge::GRAPH_FAILED);
         OPS_ERR_IF((tilingData.promptAttentionBaseParams.get_useMask()!= 0 && (s % 16 != 0 || seqInnerSize % 16 != 0 || s != seqInnerSize)),
                         OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "attention mask must be NULL，when Qs,Kvs is unAlign or Qs is not equal to Kvs, Qs = %u, Kvs = %u", s, seqInnerSize),
                         return ge::GRAPH_FAILED);
         OPS_ERR_IF(((*preTokens < static_cast<int32_t>(s)) || (*nextTokens < static_cast<int32_t>(seqInnerSize) && *nextTokens != 0)),
                         OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "pretokens should lager than Qs, nexttokens should be 0 or larger than Kvs, Qs = %u, Kvs = %u, preTokens = %d, nextTokens = %d", s, seqInnerSize, *preTokens, *nextTokens),
-                        return ge::GRAPH_FAILED);        
+                        return ge::GRAPH_FAILED);
     } else {
         if (inputLayout == InputLayout::BNSD || inputLayout == InputLayout::NSD) {
             if (queryShape->GetStorageShape().GetDimNum() == 3) { // dim num: 3
@@ -2567,7 +2555,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     if (isDefaultMode && ((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr))) {
-        // sparse mode = 0 且有左padding的场景，对 attention mask 部分全算 
+        // sparse mode = 0 且有左padding的场景，对 attention mask 部分全算
         sparsePreTokens = SPARSE_MODE_INT_MAX;
         sparseNextTokens = SPARSE_MODE_INT_MAX;
     }
@@ -2707,7 +2695,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     if ((s > SLIMIT) || (tmpS2 > SLIMIT)) {
         OPS_LOG_W(contextKeyParams.opName,
                    "seq should <= 20M, qs = %u, kvs = %u", s, tmpS2);
-    }        
+    }
     OPS_ERR_IF(((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION) &&
                     (inputLayout == InputLayout::SH)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -2895,7 +2883,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     OPS_ERR_IF(tilingRet != ge::GRAPH_SUCCESS,
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Get tilingKey fail"),
                             return tilingRet);
-    
+
     if ((splitS2 == 1) && (splitD == 1)) {
         tilingKey = DSPLIT_S2_D_TILING_KEY;
     }
@@ -3444,7 +3432,7 @@ ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context) {
         .isBSNDOut = 0,
         .softmaxLseFlag = nullptr,
         .isSoftMaxLseEnable = false,
-        .fromTilingSink = 0 
+        .fromTilingSink = 0
     };
     auto ret = ConvertContextToPFAParams(context, contextParamsForPFATiling);
     uint64_t tilingKey = 7; // 7: default tiling key

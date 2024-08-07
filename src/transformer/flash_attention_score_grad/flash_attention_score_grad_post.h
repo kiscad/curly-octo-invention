@@ -270,9 +270,9 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint64_t dataSize, GM_ADDR seqS, int64_t curG,
     int64_t &curS, bool needMuls)
 {
-    LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
+    LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
     LocalTensor<float> tmpTensor = tmpBuf.template Get<float>();
-    LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();
+    LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
     uint32_t sClcSize = dataSize / d;
 
     uint64_t sLen = (sIdx + sClcSize) > curS ? (curS - sIdx) : sClcSize;
@@ -294,7 +294,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         sClcSize = sClcSize - sLen;
 
         inQueue.EnQue(vecIn);
-        inQueue.DeQue<float>();
+        inQueue.template DeQue<float>();
 
         if constexpr (!AscendC::IsSameType<OUT_TYPE, float>::value) {
             NZ2ND(tmpTensor, vecIn, sLen, ubOffset, inUbOffset);
@@ -326,7 +326,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         }
 
         outQueue.EnQue(vecOut);
-        outQueue.DeQue<OUT_TYPE>();
+        outQueue.template DeQue<OUT_TYPE>();
 
         if constexpr (LAYOUT == TND) {
             DataCopyPad(dstGm[copyOutDstOffset], vecOut[ubOffset],
@@ -432,23 +432,23 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         qEnd = qPostBlockTotal;
     }
     for (uint64_t i = qBegin; i < qEnd; i = i + qPostBaseNum) {
-        AscendC::LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
-        AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();
+        AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+        AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
         uint64_t dataSize = i + qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
         DataCopy(vecIn, dqWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
         inQueue.EnQue(vecIn);
-        inQueue.DeQue<float>();
+        inQueue.template DeQue<float>();
         if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
             Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
             outQueue.EnQue(vecOut);
-            outQueue.DeQue<OUT_TYPE>();
+            outQueue.template DeQue<OUT_TYPE>();
             DataCopy(dqGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
         } else {
             Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
             pipe_barrier(PIPE_V);
             Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
             outQueue.EnQue(vecOut);
-            outQueue.DeQue<OUT_TYPE>();
+            outQueue.template DeQue<OUT_TYPE>();
             DataCopy(dqGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
         }
         inQueue.FreeTensor(vecIn);
@@ -463,23 +463,23 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     }
 
     for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
-        AscendC::LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
-        AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();
+        AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+        AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
         uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
         DataCopy(vecIn, dkWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
         inQueue.EnQue(vecIn);
-        inQueue.DeQue<float>();
+        inQueue.template DeQue<float>();
         if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
             Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
             outQueue.EnQue(vecOut);
-            outQueue.DeQue<OUT_TYPE>();
+            outQueue.template DeQue<OUT_TYPE>();
             DataCopy(dkGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
         } else {
             Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
             pipe_barrier(PIPE_V);
             Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
             outQueue.EnQue(vecOut);
-            outQueue.DeQue<OUT_TYPE>();
+            outQueue.template DeQue<OUT_TYPE>();
             DataCopy(dkGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
         }
         inQueue.FreeTensor(vecIn);
@@ -491,15 +491,15 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 
     if constexpr (CAST_DV && !AscendC::IsSameType<OUT_TYPE, float>::value) {
         for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
-            AscendC::LocalTensor<float> vecIn = inQueue.AllocTensor<float>();
-            AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.AllocTensor<OUT_TYPE>();
+            AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+            AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
             uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
             DataCopy(vecIn, dvWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
             inQueue.EnQue(vecIn);
-            inQueue.DeQue<float>();
+            inQueue.template DeQue<float>();
             Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
             outQueue.EnQue(vecOut);
-            outQueue.DeQue<OUT_TYPE>();
+            outQueue.template DeQue<OUT_TYPE>();
             DataCopy(dvGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
             inQueue.FreeTensor(vecIn);
             outQueue.FreeTensor(vecOut);

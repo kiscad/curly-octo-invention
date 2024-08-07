@@ -65,7 +65,6 @@ constexpr uint32_t FP16_BLOCK_NUMS = 16;
 constexpr uint32_t FP32_BYTES = 4;
 constexpr uint32_t FP32_BLOCK_NUMS = 8;
 constexpr uint32_t C0_SIZE = 16;
-constexpr uint32_t BLOCK_SIZE = 32;
 constexpr uint32_t DB_NUM = 2;
 
 constexpr uint32_t WORKSPACE_BUFFER = 20 * 1024 * 1024;
@@ -300,7 +299,7 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::SetQKVStartIdx() {
         return;
     }
     fBaseParams.qStartIdx = value[0];
- 
+
     auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX);
     if (kvStartIdxTensor == nullptr) {
         OPS_LOG_W(context_, "[%s]kvStartIdxTensor is null pointer", templateNamegS1);
@@ -319,7 +318,7 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::SetQKVStartIdx() {
         return;
     }
     fBaseParams.kvStartIdx = kvValue[0];
- 
+
     tilingData.s1s2BNGS1S2BaseParams.set_qStartIdx(fBaseParams.qStartIdx);
     tilingData.s1s2BNGS1S2BaseParams.set_kvStartIdx(fBaseParams.kvStartIdx);
 }
@@ -517,7 +516,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::ProcessSparseModeInfo
         }
     }
 
-    if ((fBaseParams.layoutType != INPUT_FORMAT_TND) && 
+    if ((fBaseParams.layoutType != INPUT_FORMAT_TND) &&
         (fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND || fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL)) {
         OPS_LOG_E(context_, " layout %u not support sparse_mode %u", fBaseParams.layoutType, fBaseParams.sparseMode);
         return ge::GRAPH_FAILED;
@@ -700,7 +699,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::GetBaseShapeInfo() {
     OPS_ERR_IF(!ret,
                 OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG different shape keyShape and valueShape"),
                 return ge::GRAPH_FAILED);
-    
+
     return ge::GRAPH_SUCCESS;
 }
 
@@ -961,7 +960,7 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::CalcSparseVg2Info(
     }
     uint32_t vecCoreNumsInVg2 = fBaseParams.coreNum / fBaseParams.vg2Nums;
     fBaseParams.maxLoopInVg2 = (maxBlocksInVg2 + vecCoreNumsInVg2 - 1) / vecCoreNumsInVg2;
-    OPS_LOG_D("CalcSparseVg2Info", "FAG S1s2Gs1Bn2s2 max loop num in vg2: maxLoopInVg2 = %ld.", 
+    OPS_LOG_D("CalcSparseVg2Info", "FAG S1s2Gs1Bn2s2 max loop num in vg2: maxLoopInVg2 = %ld.",
               fBaseParams.maxLoopInVg2);
 }
 
@@ -1963,7 +1962,7 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::DoClearDkDvTiling()
         fBaseParams.coreNum + GM_ALIGN  - 1) / GM_ALIGN * GM_ALIGN / fBaseParams.dataTypeSize;  // 512B align
     int64_t initQCoreNum = (fBaseParams.qSize + initQFactor - 1) / initQFactor;
     int64_t initQFactorTail = fBaseParams.qSize - initQFactor * (initQCoreNum - 1);
- 
+
     OPS_LOG_D("DoClearDq Tiling", "FAG S1s2Gs1Bn2s2 initQCoreNum: %ld, initQFactor: %ld, initQFactorTail: %ld.",
               initQCoreNum, initQFactor, initQFactorTail);
     tilingData.s1s2BNGS1S2SplitCoreParams.set_initQCoreNum(initQCoreNum);

@@ -18,7 +18,8 @@ set(_OpsTestUt_OpApiLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLibrar
 add_library(_OpsTestUt_OpApi_Wno INTERFACE)
 target_compile_options(_OpsTestUt_OpApi_Wno
         INTERFACE
-            -Wno-format-signedness
+            $<$<CXX_COMPILER_ID:Clang>:-Wno-mismatched-tags>
+            $<$<CXX_COMPILER_ID:GNU>:-Wno-format-signedness>
             -Wno-extra
             -Wno-redundant-decls
             -Werror
@@ -36,8 +37,10 @@ set(_OpsTestUt_OpTilingLinkLibrariesExt   "" CACHE INTERNAL "" FORCE)  # LinkLib
 add_library(_OpsTestUt_OpTiling_Wno INTERFACE)
 target_compile_options(_OpsTestUt_OpTiling_Wno
         INTERFACE
+            $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-private-field>
+            $<$<CXX_COMPILER_ID:Clang>:-Wno-redundant-move>
             -Wno-shadow
-            -Wno-format-signedness
+            $<$<CXX_COMPILER_ID:GNU>:-Wno-format-signedness>
             -Wno-extra
             -Werror
 )
@@ -53,8 +56,8 @@ target_compile_options(_OpsTestUt_OpKernel_Wno
             -Wno-sign-compare
             -Wno-unused-macros
             -Wno-unused-variable
-            -Wno-unused-but-set-variable
-            -Wno-duplicated-branches
+            $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-but-set-variable>
+            $<$<CXX_COMPILER_ID:GNU>:-Wno-duplicated-branches>
             -Wno-extra
             -Wno-float-conversion
             -Wno-parentheses
@@ -64,6 +67,12 @@ target_compile_options(_OpsTestUt_OpKernel_Wno
 # 缓存所有算子 UTest 场景 UTest用例 动态库相关信息
 set(_OpsTestUt_UTestCaseLibraries        "" CACHE INTERNAL "" FORCE)
 set(_OpsTestUt_UTestAclnnCaseLibraries   "" CACHE INTERNAL "" FORCE)
+add_library(_OpsTestUt_UTestCaseStatic_Wno INTERFACE)
+target_compile_options(_OpsTestUt_UTestCaseStatic_Wno
+        INTERFACE
+            $<$<CXX_COMPILER_ID:Clang>:-Wno-vla>
+            -Werror
+)
 
 # GTest 版本兼容性保证
 add_library(_OpsTestUt_GTest_Wno INTERFACE)
@@ -539,6 +548,7 @@ function(OpsTest_Level1_AddUTestCaseStatic)
             -Wl,--as-needed
             -Wl,--no-whole-archive
             $<BUILD_INTERFACE:intf_pub_utest>
+            $<BUILD_INTERFACE:_OpsTestUt_UTestCaseStatic_Wno>
             tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
             ${UTest_NamePrefix}_${TMP_BRIEF}_OpTilingDataDef
             ${UTest_NamePrefix}_Utils
@@ -735,14 +745,12 @@ function(OpsTest_RunLaunch)
             # halt_on_error=1, 出现 ASAN 告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
             # detect_stack_use_after_return=1,栈空间返回后使用检测
             # detect_leaks=1, 内存泄漏检测
-            set(LD_PRELOAD_ "LD_PRELOAD=${ASAN_SHARED_PATH}:${STDC_SHARED_PATH}")
             set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=1,detect_stack_use_after_return=1,detect_leaks=1")
-            message(STATUS "${LD_PRELOAD_}")
             message(STATUS "${ASAN_OPTIONS_}")
             # 用例执行
             add_custom_command(
                     TARGET ${TMP_EXECUTABLE} POST_BUILD
-                    COMMAND export ${LD_LIBRARY_PATH_} && export ${LD_PRELOAD_} && ulimit -s 32768 && ${ASAN_OPTIONS_} ./${TMP_EXECUTABLE}
+                    COMMAND export ${LD_LIBRARY_PATH_} && ulimit -s 32768 && ${ASAN_OPTIONS_} ./${TMP_EXECUTABLE}
                     COMMENT "Run ${TMP_EXECUTABLE} with asan"
             )
         else()

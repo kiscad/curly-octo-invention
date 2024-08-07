@@ -31,18 +31,23 @@ target_compile_options(intf_pub_utest
             -Wundef -Wcast-qual -Wpointer-arith -Wdate-time
             -Wfloat-equal -Wformat=2 -Wshadow
             -Wsign-compare -Wunused-macros -Wvla -Wdisabled-optimization -Wempty-body -Wignored-qualifiers
-            -Wimplicit-fallthrough=3 -Wtype-limits -Wshift-negative-value -Wswitch-default
+            $<$<CXX_COMPILER_ID:GNU>:-Wimplicit-fallthrough=3> -Wtype-limits -Wshift-negative-value -Wswitch-default
             -Wframe-larger-than=33554432    # 33554432=32768 * 1024, 兼容 ASAN场景对栈的额外消耗
             -Woverloaded-virtual
-            -Wnon-virtual-dtor -Wshift-overflow=2 -Wshift-count-overflow
+            -Wnon-virtual-dtor $<$<CXX_COMPILER_ID:GNU>:-Wshift-overflow=2> -Wshift-count-overflow
             -Wwrite-strings -Wmissing-format-attribute -Wformat-nonliteral
-            -Wdelete-non-virtual-dtor -Wduplicated-cond
-            -Wtrampolines -Wsized-deallocation -Wlogical-op -Wsuggest-attribute=format
+            -Wdelete-non-virtual-dtor $<$<CXX_COMPILER_ID:GNU>:-Wduplicated-cond>
+            $<$<CXX_COMPILER_ID:GNU>:-Wtrampolines>
+            $<$<CXX_COMPILER_ID:GNU>:-Wsized-deallocation>
+            $<$<CXX_COMPILER_ID:GNU>:-Wlogical-op>
+            $<$<CXX_COMPILER_ID:GNU>:-Wsuggest-attribute=format>
             $<$<COMPILE_LANGUAGE:C>:-Wnested-externs>
-            -Wduplicated-branches
-            -Wmissing-include-dirs -Wformat-signedness
-            -Wreturn-local-addr -Wextra
+            $<$<CXX_COMPILER_ID:GNU>:-Wduplicated-branches>
+            -Wmissing-include-dirs
+            $<$<CXX_COMPILER_ID:GNU>:-Wformat-signedness>
+            $<$<CXX_COMPILER_ID:GNU>:-Wreturn-local-addr> -Wextra
             -Wredundant-decls -Wfloat-conversion
+            $<$<CXX_COMPILER_ID:Clang>:-Wno-tautological-unsigned-enum-zero-compare>
             -Werror
 )
 target_include_directories(intf_pub_utest
@@ -69,5 +74,5 @@ target_link_libraries(intf_pub_utest
 target_link_options(intf_pub_utest
         INTERFACE
             $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
-            $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address>
+            $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address $<IF:$<CXX_COMPILER_ID:GNU>,-static-libasan,-static-libsan>>
 )
