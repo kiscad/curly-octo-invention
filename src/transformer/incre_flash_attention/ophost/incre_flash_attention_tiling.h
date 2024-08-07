@@ -289,6 +289,18 @@ constexpr uint32_t KV_PADDING_SIZE_INPUT_INDEX = 14;
 constexpr uint32_t DIM_BNSD = 4;
 constexpr uint32_t DIM_BNSD_OR_BNSD = 4;
 constexpr uint32_t DIM_BSH = 3;
+constexpr uint32_t DIM_PER_TOKEN_KvSplit = 2;
+constexpr uint32_t DIM_PER_TOKEN = 3;
+constexpr uint32_t PER_TOKEN_MODE = 1;
+constexpr uint32_t DIM_PER_CHANNEL_BNSD = 4;
+constexpr uint32_t DIM_PER_CHANNEL_BSND = 3;
+constexpr uint32_t DIM_PER_CHANNEL_BSH = 2;
+constexpr uint32_t DIM_PER_TENSOR = 1;
+constexpr uint32_t PER_TOKEN_N = 0;
+constexpr uint32_t PER_TOKEN_B = 1;
+constexpr uint32_t PER_TOKEN_S = 2;
+constexpr uint32_t PER_TOKEN_Split_B = 0;
+constexpr uint32_t PER_TOKEN_Split_S = 1;
 constexpr uint32_t BNSD_B_IDX = 0;
 constexpr uint32_t BNSD_N_IDX = 1;
 constexpr uint32_t BNSD_S_IDX = 2;
@@ -376,6 +388,8 @@ class IFATiling {
 
   ge::graphStatus CheckQuant2Shape(const gert::Shape& inputParaShape);
   ge::graphStatus ProcessQuant2Dtype();
+  ge::graphStatus CheckKVAntiQuantPerToken(const gert::Shape& inputParaShape);
+  ge::graphStatus CheckKVAntiQuantPerChannel(const gert::Shape& inputParaShape);
   ge::graphStatus CheckKVAntiQuantParaShapeLegal(const gert::Shape& inputParaShape);
   ge::graphStatus CheckAntiQuantParam(const gert::Tensor* antiquantScaleTensor,
                                       const gert::Tensor* antiquantOffsetTensor,
@@ -449,6 +463,7 @@ class IFATiling {
   uint32_t msdIterNum_ = 1;
   uint32_t antiquantMode_ = 0;
   uint32_t antiquantPerTensorFlag_ = 0;
+  uint32_t antiqNum_ = 2;
 
   uint32_t headDim_ = 0;
   uint32_t seqSize_ = 0;
