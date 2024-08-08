@@ -739,24 +739,31 @@ function(OpsTest_RunLaunch)
             ${ARGN}
     )
     if (NOT UT_NO_EXEC)
-        if (ENABLE_ASAN)
+        if (ENABLE_ASAN OR ENABLE_UBSAN)
             set(LD_LIBRARY_PATH_ "LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}:${ASCEND_CANN_PACKAGE_PATH}/compiler/lib64:${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/simulator/Ascend910B1/lib")
-            # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
-            # halt_on_error=1, 出现 ASAN 告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
-            # detect_stack_use_after_return=1, 栈空间返回后使用检测
-            # check_initialization_order, 尝试捕获初始化顺序问题
-            # strict_init_order, 动态初始化器永远不能访问来自其他模块的全局变量, 及时或者已经初始化
-            # strict_string_checks, 检查字符串参数是否正确以 null 终止
-            # detect_leaks=1, 内存泄漏检测
-            set(LD_PRELOAD_ "LD_PRELOAD=${ASAN_SHARED_PATH}:${STDC_SHARED_PATH}")
-            set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=1,detect_stack_use_after_return=1,check_initialization_order=1,strict_init_order=1,strict_string_checks=1,detect_leaks=1")
-            message(STATUS "${LD_PRELOAD_}")
-            message(STATUS "${ASAN_OPTIONS_}")
+            message(STATUS "${SAN_LD_PRELOAD}")
+            if (ENABLE_ASAN)
+                # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
+                # halt_on_error=1, 出现 ASAN 告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
+                # detect_stack_use_after_return=1, 栈空间返回后使用检测
+                # check_initialization_order, 尝试捕获初始化顺序问题
+                # strict_init_order, 动态初始化器永远不能访问来自其他模块的全局变量, 及时或者已经初始化
+                # strict_string_checks, 检查字符串参数是否正确以 null 终止
+                # detect_leaks=1, 内存泄漏检测
+                set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=1,detect_stack_use_after_return=1,check_initialization_order=1,strict_init_order=1,strict_string_checks=1,detect_leaks=1")
+                message(STATUS "${ASAN_OPTIONS_}")
+            endif ()
+            if (ENABLE_UBSAN)
+                # 谨慎修改 UBSAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
+                # halt_on_error=1, 出现 ASAN 告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
+                set(UBSAN_OPTIONS_ "UBSAN_OPTIONS=halt_on_error=1")
+                message(STATUS "${UBSAN_OPTIONS_}")
+            endif ()
             # 用例执行
             add_custom_command(
                     TARGET ${TMP_EXECUTABLE} POST_BUILD
-                    COMMAND export ${LD_LIBRARY_PATH_} && export ${LD_PRELOAD_} && ulimit -s 32768 && ${ASAN_OPTIONS_} ./${TMP_EXECUTABLE}
-                    COMMENT "Run ${TMP_EXECUTABLE} with asan"
+                    COMMAND export ${LD_LIBRARY_PATH_} && export ${SAN_LD_PRELOAD} && ulimit -s 32768 && ${ASAN_OPTIONS_} ${UBSAN_OPTIONS_} ./${TMP_EXECUTABLE}
+                    COMMENT "Run ${TMP_EXECUTABLE} with Sanitizer, ASAN(${ENABLE_ASAN}), UBSAN(${ENABLE_UBSAN})"
             )
         else()
             set(LD_LIBRARY_PATH_ "LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}")

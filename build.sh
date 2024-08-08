@@ -17,6 +17,7 @@ USER_ID=$(id -u)
 PARENT_JOB="false"
 CHECK_COMPATIBLE="true"
 ASAN="false"
+UBSAN="false"
 COV="false"
 VERBOSE="false"
 
@@ -50,7 +51,9 @@ function help_info() {
     echo "--tiling_key         Sets the tiling key list for operators. If there are multiple values, separate them with semicolons and use quotation marks. The default is all."
     echo "                     For example: --tiling_key \"1\" or --tiling_key \"1;2;3;4\""
     echo
-    echo "--asan               Compiles with asan."
+    echo "--asan               Compiles with AddressSanitizer, only supported in UTest."
+    echo
+    echo "--ubsan              Compiles with UndefinedBehaviorSanitizer, only supported in UTest."
     echo
     echo "--cov                Compiles with cov."
     echo
@@ -231,6 +234,10 @@ while [[ $# -gt 0 ]]; do
         ASAN="true"
         shift
         ;;
+    --ubsan)
+        UBSAN="true"
+        shift
+        ;;
     --cov)
         COV="true"
         shift
@@ -283,6 +290,10 @@ fi
 
 if [ "${ASAN}" == "true" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_ASAN=true"
+fi
+
+if [ "${UBSAN}" == "true" ];then
+    CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_UBSAN=true"
 fi
 
 if [ "${COV}" == "true" ];then
