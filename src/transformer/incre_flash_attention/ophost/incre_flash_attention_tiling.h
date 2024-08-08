@@ -463,7 +463,7 @@ class IFATiling {
   uint32_t msdIterNum_ = 1;
   uint32_t antiquantMode_ = 0;
   uint32_t antiquantPerTensorFlag_ = 0;
-  uint32_t antiqNum_ = 2;
+  uint32_t antiquantNum_ = 2;
 
   uint32_t headDim_ = 0;
   uint32_t seqSize_ = 0;

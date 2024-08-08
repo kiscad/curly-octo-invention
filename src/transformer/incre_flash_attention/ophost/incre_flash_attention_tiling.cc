@@ -464,7 +464,8 @@ ge::graphStatus IFATiling::CheckKVShape() {
     auto keyTensorInList = context_->kCache[size];
     auto valueTensorInList = context_->vCache[size];
     if ((keyTensorInList == nullptr) || (valueTensorInList == nullptr)) {
-      OPS_LOG_E("IncreFlashAttention", "IFA check input param failed, tensor list kv is null of index: %ld, q batch: %ld", size, batchOfQuery);
+      OPS_LOG_E("IncreFlashAttention", "kv tensor list length should be greater than or equal to q batch, "
+                "kv tensor list index[%ld] is null, q batch: %ld", size, batchOfQuery);
       return ge::GRAPH_FAILED;
     }
     std::string layOutStr = context_->layOut;
@@ -838,7 +839,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen() {
   }
 
   OPS_ERR_IF(actualLenDims_ != 1 && actualLenDims_ < batchSize_,
-             OPS_LOG_E(context_->opName, "size of actual_seq_lengths(%u) obtained is not less than b(%u) or equal 1.",
+             OPS_LOG_E(context_->opName, "actual_seq_lengths size[%u] should be greater than q batch[%u] or equal to 1.",
              actualLenDims_, batchSize_),
              return ge::GRAPH_FAILED);
 
@@ -1057,9 +1058,9 @@ ge::graphStatus IFATiling::ProcessDequant2() {
 
 ge::graphStatus IFATiling::CheckKVAntiQuantPerToken(const gert::Shape& inputParaShape) {
   if(inputParaShape.GetDimNum() == DIM_PER_TOKEN){
-    OPS_ERR_IF((inputParaShape.GetDim(PER_TOKEN_N) != antiqNum_),
+    OPS_ERR_IF((inputParaShape.GetDim(PER_TOKEN_N) != antiquantNum_),
       OPS_LOG_E(context_->opName,"The 1st dim of antiquant should be %u instead of the current %ld",
-                antiqNum_, inputParaShape.GetDim(PER_TOKEN_N)), return ge::GRAPH_FAILED);
+                antiquantNum_, inputParaShape.GetDim(PER_TOKEN_N)), return ge::GRAPH_FAILED);
     OPS_ERR_IF((inputParaShape.GetDim(PER_TOKEN_B) != batchSize_),
       OPS_LOG_E(context_->opName,"The 2nd dim of antiquant should be %u instead of the current %ld",
                 batchSize_, inputParaShape.GetDim(PER_TOKEN_B)), return ge::GRAPH_FAILED);
@@ -1082,10 +1083,10 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerToken(const gert::Shape& inputPara
 
 ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputParaShape) {
   std::string layOutStr = context_->layOut;
-  gert::Shape expectParamShapeBNSD = gert::Shape({antiqNum_, numKvHeads_, 1, headDim_});
-  gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiqNum_, 1, numKvHeads_, headDim_});
-  gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiqNum_, numKvHeads_, headDim_});
-  gert::Shape expectParamShapeBH = gert::Shape({antiqNum_, numKvHeads_ * headDim_});
+  gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
+  gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
+  gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
+  gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
   bool validOffsetShape = (inputParaShape == expectParamShapeBNSD) || (inputParaShape == expectParamShapeBSNDType1) ||
                           (inputParaShape == expectParamShapeBSNDType2) || (inputParaShape == expectParamShapeBH);
 
@@ -1097,7 +1098,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
           "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. Expect [%u, %u, 1, %u] "
           "when input_layout is BNSD, Expect [%u, 1, %u, %u] when input_layout is BSND.", inputParaShape.GetDim(BNSD_B_IDX),
           inputParaShape.GetDim(BNSD_N_IDX), inputParaShape.GetDim(BNSD_S_IDX), inputParaShape.GetDim(BNSD_D_IDX),
-          antiqNum_, numKvHeads_, headDim_, antiqNum_, numKvHeads_, headDim_), return ge::GRAPH_FAILED);
+          antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_), return ge::GRAPH_FAILED);
   }else if(inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND){
     OPS_ERR_IF((layOutStr != "BSND"),
           OPS_LOG_E(context_->opName, "The layout does not match the dim of antiquant, When per_channel mode."),
@@ -1106,7 +1107,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
           "The shape of antiquant parameter[%ld, %ld, %ld] is not the expected. "
           "Expect[%u, %u, %u] when input_layout is BSND.", inputParaShape.GetDim(BSND_B_IDX),
           inputParaShape.GetDim(BSND_S_IDX), inputParaShape.GetDim(BSND_N_IDX),
-          antiqNum_, numKvHeads_, headDim_), return ge::GRAPH_FAILED);
+          antiquantNum_, numKvHeads_, headDim_), return ge::GRAPH_FAILED);
   }else if(inputParaShape.GetDimNum() == DIM_BH){
     OPS_ERR_IF((layOutStr != "BSH"),
           OPS_LOG_E(context_->opName, "The layout does not match the dim of antiquant, When per_channel mode."),
@@ -1114,7 +1115,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
     OPS_ERR_IF(!validOffsetShape, OPS_LOG_E(context_->opName,
           "The shape of antiquant parameter[%ld, %ld] is not the expected. "
           "Expect[%u, %u] when input_layout is BSH.", inputParaShape.GetDim(BH_B_IDX),
-          inputParaShape.GetDim(BH_H_IDX), antiqNum_, numKvHeads_ * headDim_),
+          inputParaShape.GetDim(BH_H_IDX), antiquantNum_, numKvHeads_ * headDim_),
           return ge::GRAPH_FAILED);
   }
   return ge::GRAPH_SUCCESS;
@@ -1122,31 +1123,22 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
 
 ge::graphStatus IFATiling::CheckKVAntiQuantParaShapeLegal(const gert::Shape& inputParaShape) {
   if (kvAntiParamSplitFlag_) {
-    antiqNum_ = 1;
+    antiquantNum_ = 1;
   }
-  gert::Shape expectParamShapePerTensor = gert::Shape({antiqNum_});
-  if(antiquantMode_ == PER_TOKEN_MODE){
-    if(CheckKVAntiQuantPerToken(inputParaShape) != ge::GRAPH_SUCCESS){
-      return ge::GRAPH_FAILED;
-    }
-    return ge::GRAPH_SUCCESS;
-  }
-
-  if(inputParaShape.GetDimNum() == DIM_PER_TENSOR){
+  gert::Shape expectParamShapePerTensor = gert::Shape({antiquantNum_});
+  if(antiquantMode_ == PER_TOKEN_MODE){ //per-token
+    return CheckKVAntiQuantPerToken(inputParaShape);
+  }else if(inputParaShape.GetDimNum() == DIM_PER_TENSOR){ //per-tensor
     antiquantMode_ = 0;
     antiquantPerTensorFlag_ = 1;
     OPS_ERR_IF((inputParaShape != expectParamShapePerTensor),
       OPS_LOG_E(context_->opName,"The shape of antiquant parameter[%ld] is not expected. Expect[%u] When per_tensor mode.",
-        inputParaShape.GetDim(BH_B_IDX), antiqNum_), return ge::GRAPH_FAILED);
+        inputParaShape.GetDim(BH_B_IDX), antiquantNum_), return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
-  }
-  
-  if(inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD ||
-     inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND ||
-     inputParaShape.GetDimNum() == DIM_BH){
-    if(CheckKVAntiQuantPerChannel(inputParaShape) != ge::GRAPH_SUCCESS){
-      return ge::GRAPH_FAILED;
-    }
+  }else if(inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD ||
+           inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND ||
+           inputParaShape.GetDimNum() == DIM_BH){ //per-channel
+    return CheckKVAntiQuantPerChannel(inputParaShape);
   }else{
     OPS_LOG_E(context_->opName, "The layout does not match the dim of antiquant, When per_channel mode.");
     return ge::GRAPH_FAILED;
