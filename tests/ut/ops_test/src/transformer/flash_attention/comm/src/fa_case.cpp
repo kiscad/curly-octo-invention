@@ -248,6 +248,7 @@ bool FaCase::InitOpInfo()
                                        {"inner_precise", mParam.innerPrecise},
                                        {"sparse_mode", mParam.sparseMode},
                                        {"pse_type", mParam.pseType}});
+    rst = rst && mForwardCtx.SetTilingMaxDataSize(2456);
     rst = rst && mForwardCtx.SetKernelRunCbf(RunFlashAttention);
     rst = rst && mForwardCtx.SetKernelMainFunc((void *)fasKernelFunc);
     rst = rst && mForward.SetContext(&mForwardCtx);
