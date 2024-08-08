@@ -740,6 +740,7 @@ function(OpsTest_RunLaunch)
     )
     if (NOT UT_NO_EXEC)
         if (ENABLE_ASAN OR ENABLE_UBSAN)
+            # 采用链接 ASAN/MSAN 动态库方式执行, 受 SAN 机制限制, 若采用静态库, 则会导致如 OpTiling/OpProto 内 SAN 功能失效.
             set(LD_LIBRARY_PATH_ "LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}:${ASCEND_CANN_PACKAGE_PATH}/compiler/lib64:${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/simulator/Ascend910B1/lib")
             message(STATUS "${SAN_LD_PRELOAD}")
             if (ENABLE_ASAN)
@@ -756,7 +757,8 @@ function(OpsTest_RunLaunch)
             if (ENABLE_UBSAN)
                 # 谨慎修改 UBSAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
                 # halt_on_error=1, 出现 ASAN 告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
-                set(UBSAN_OPTIONS_ "UBSAN_OPTIONS=halt_on_error=1")
+                # print_stacktrace=1, 出错时打印调用栈
+                set(UBSAN_OPTIONS_ "UBSAN_OPTIONS=halt_on_error=1,print_stacktrace=1")
                 message(STATUS "${UBSAN_OPTIONS_}")
             endif ()
             # 用例执行
