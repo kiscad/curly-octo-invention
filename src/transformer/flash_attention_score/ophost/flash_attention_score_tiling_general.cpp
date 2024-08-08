@@ -2821,10 +2821,11 @@ protected:
     bool SetBmm2TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock, int64_t batch,
                             matmul_tiling::MatmulApiTiling &bmm2) override
     {
+        int64_t singleM = std::min(tmpS1BasicBlock, s1Size);
         bmm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
         bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
         bmm2.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmm2OutDtype);
-        bmm2.SetShape(std::min(tmpS1BasicBlock, s1Size), dSize,
+        bmm2.SetShape(singleM, dSize,
                       std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size));
         bmm2.SetOrgShape(s1Size, s2StrideSize, std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size),
                          s2StrideSize);
@@ -2833,7 +2834,8 @@ protected:
             return false;
         }
         if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
-            tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::ALL)) {
+            tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::ALL) &&
+            singleM >= BMM2_BASICBLOCK_M_64) {
             if (bmm2.SetFixSplit(BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_K_256) != 0) {
                 return false;
             }
