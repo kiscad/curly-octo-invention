@@ -261,11 +261,15 @@ ge::graphStatus IFATiling::ProcessBaseTensors() {
   nNumOfQInOneGroup_ = numHeads_ / numKvHeads_;
 
   inputKvType_ = context_->key.desc->GetDataType();
-  pageAttentionFlag_ = (context_->blockTable.tensor != nullptr) &&
-                       (context_->blockTable.tensor->GetStorageShape().GetShapeSize() != 0);
+  pageAttentionFlag_ = context_->blockTable.tensor != nullptr;
+
   if (!pageAttentionFlag_) {
     uint32_t kvBatch = context_->key.shape->GetStorageShape().GetDim(0);
     batchContinuousFlag_ = (batchSize_ == kvBatch);
+  }else{
+    OPS_ERR_IF(context_->blockTable.tensor->GetStorageShape().GetShapeSize() == 0,
+               OPS_LOG_E(context_->opName, "check blockTable shape failed, blockTable shapeSize is zero."),
+               return ge::GRAPH_FAILED);
   }
 
   if (context_->softmaxLseFlag != nullptr) {
@@ -988,6 +992,14 @@ ge::graphStatus IFATiling::ProcessQuant2Dtype() {
       isOutQuantTypeBf16_ = true;
     }
   } else {
+    OPS_ERR_IF(context_->quantScale2.tensor != nullptr &&
+               context_->quantScale2.tensor->GetStorageShape().GetShapeSize() == 0,
+              OPS_LOG_E(context_->opName, "check quantScale2 shape failed, quantScale2 shapeSize is zero."),
+              return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->quantOffset2.tensor != nullptr &&
+               context_->quantOffset2.tensor->GetStorageShape().GetShapeSize() == 0,
+              OPS_LOG_E(context_->opName, "check quantOffset2 shape failed, quantOffset2 shapeSize is zero."),
+              return ge::GRAPH_FAILED);
     OPS_ERR_IF(context_->quantScale2.tensor != nullptr,
               OPS_LOG_E(context_->opName, "output data type is not int8, but quantScale2 exist"),
               return ge::GRAPH_FAILED);
