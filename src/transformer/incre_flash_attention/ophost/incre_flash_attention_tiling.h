@@ -63,6 +63,7 @@ TILING_DATA_FIELD_DEF(uint32_t, attenMaskSize)
 TILING_DATA_FIELD_DEF(uint32_t, softmaxLseFlag)
 TILING_DATA_FIELD_DEF(uint32_t, totalBlockNum)
 TILING_DATA_FIELD_DEF(uint32_t, paKvShapeType)
+TILING_DATA_FIELD_DEF(uint32_t, antiqSeqSize)
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionBaseParamsOp, IncreFlashAttentionBaseParams)
 
@@ -527,6 +528,9 @@ class IFATiling {
   bool quantFlag_ = false;
   size_t quantUbSize_ = 0;
 
+  bool isOutQuantPerChnOut_ = false;
+  bool isOutQuantTypeBf16_ = false;
+
   uint32_t actualLenDims_ = 0;
   uint32_t maxActualseq_ = 0;
 
@@ -542,6 +546,7 @@ class IFATiling {
   bool splitKVFlag_ = false;
   uint32_t kvSplit_ = 0;
   bool splitKVFlagPrefix_ = false;
+  uint32_t antiqSeqSize_ = 0;
 
   IfaPerfMode perfMode_ = IfaPerfMode::NORMAL;
   TilingInOutMode inOutMode_ = TilingInOutMode::FP16_FP16;

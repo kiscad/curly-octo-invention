@@ -985,7 +985,7 @@ ge::graphStatus IFATiling::ProcessQuant2Dtype() {
                OPS_LOG_E(context_->opName, "quantScale2 and quantOffset2 support bf16 when inputQ type is bf16"),
                return ge::GRAPH_FAILED);
     if (context_->quantScale2.desc->GetDataType() == ge::DT_BF16) {
-      tilingData_->outputParams.set_isOutQuantTypeBf16(1);
+      isOutQuantTypeBf16_ = true;
     }
   } else {
     OPS_ERR_IF(context_->quantScale2.tensor != nullptr,
@@ -1017,7 +1017,7 @@ ge::graphStatus IFATiling::ProcessQuant2() {
         OPS_LOG_E(context_->opName, "check quant scale2 shape failed");
         return ge::GRAPH_FAILED;
       }
-      tilingData_->outputParams.set_isPerChnOut(1);
+      isOutQuantPerChnOut_ = true;
     }
 
     // for offset optional
@@ -1034,7 +1034,7 @@ ge::graphStatus IFATiling::ProcessQuant2() {
           OPS_LOG_E(context_->opName, "check quant Offset2 shape failed");
           return ge::GRAPH_FAILED;
         }
-        tilingData_->outputParams.set_isPerChnOut(1);
+        isOutQuantPerChnOut_ = true;
       }
     }
   }
@@ -1291,6 +1291,7 @@ ge::graphStatus IFATiling::ProcessAntiQuant() {
       return ge::GRAPH_FAILED;
     }
   }
+  antiqSeqSize_ = GetAntiquantSeqLength();
   OPS_LOG_D(context_->opName, "antiquant info, iter num:%u, antiquant mode:%u", msdIterNum_, antiquantMode_);
   return ge::GRAPH_SUCCESS;
 }
@@ -1906,6 +1907,7 @@ void IFATiling::FillTilingBaseParams() {
   tilingData_->baseParams.set_softmaxLseFlag(softmaxLseFlag_);  // whether return lse
   tilingData_->baseParams.set_totalBlockNum(totalBlockNum_);
   tilingData_->baseParams.set_paKvShapeType(pageAttentionKvLayoutType_);
+  tilingData_->baseParams.set_antiqSeqSize(antiqSeqSize_);
 }
 
 // for flash decode
@@ -1947,6 +1949,8 @@ void IFATiling::FillTilingSoftmax() {
 
 // for zero output
 void IFATiling::FillTilingOutputParams() {
+  tilingData_->outputParams.set_isOutQuantTypeBf16(isOutQuantTypeBf16_);
+  tilingData_->outputParams.set_isPerChnOut(isOutQuantPerChnOut_);
 }
 
 void IFATiling::AdjustPABmm1Tiling(uint32_t& bmm1BaseN) {

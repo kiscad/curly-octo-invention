@@ -519,6 +519,7 @@ class IncreFlashAttentionAttenSplitBbn2s2Us2 {
   uint64_t antiqKeyParamCoreOffsetPerToken = 0ULL;
   uint64_t antiqParamOffsetPerToken = 0ULL;
   uint64_t attentMaskSize = 0ULL;
+  uint64_t antiqSeqSize = 0ULL;
 
   // splitKV
   uint32_t splitKVNum = 0U;
@@ -694,6 +695,7 @@ class IncreFlashAttentionAttenSplitBbn2s2Us2 {
                                           LocalTensor<T>& softmaxMaxUb, bool isPrefix);
   __aicore__ inline void SysPrefixSaveLseFd(uint32_t bIndex, uint32_t n2Index, LocalTensor<T>& lse, uint32_t start,
                                             uint32_t count, bool isPrefix);
+  __aicore__ inline void SysPrefixSaveLseFA(uint32_t bIndex, uint32_t n2Index, bool isPrefix);
   __aicore__ inline void SysPrefixSaveAttenRes(uint32_t bIndex, uint32_t n2Index, LocalTensor<T>& bmm2ResUb,
                                                uint32_t startRow, uint32_t rows, bool isPrefix);
 
@@ -758,6 +760,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::InitTilingD
   attenMaskFlag = (tilingData->baseParams.attenMaskFlag != 0) ? true : false;
   attentMaskSize = tilingData->baseParams.attenMaskSize;
   selectWithByteMaskTmpMinSize = tilingData->baseParams.selectWithByteMaskTmpMinSize;
+
+  antiqSeqSize = tilingData->baseParams.antiqSeqSize;
 
   pseShiftFlag = (tilingData->baseParams.pseShiftFlag == 1) ? true : false;
   if (pseShiftFlag) {
@@ -1133,15 +1137,14 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Init(
   if constexpr (SHARED_PREFIX) {
     if (isPrefix) {
       if constexpr (ANTIQUANT) {
-        msdRowMaxSize = gSize * BYTE_BLOCK;
-        msdRowSumSize = msdRowMaxSize;
-
-        size_t blockSize = msdRowMaxSize * batchSizeQ;
+        size_t blockSize = gSize * BYTE_BLOCK * batchSizeQ;
         msdRowMax1Gm.SetGlobalBuffer((__gm__ T*)(workspace + offset + tmpBlockIdx * blockSize * 4));
         msdRowMax2Gm = msdRowMax1Gm[blockSize / sizeof(T)];
         msdRowSum1Gm = msdRowMax1Gm[2 * blockSize / sizeof(T)];
         msdRowSum2Gm = msdRowMax1Gm[3 * blockSize / sizeof(T)];
         offset = offset + GetBlockNum() * GetTaskRation() * blockSize * 4;
+        msdRowMaxSize = gSize * BYTE_BLOCK / sizeof(T);
+        msdRowSumSize = msdRowMaxSize;
       }
 
       size_t blockSize = gSize * BYTE_BLOCK * batchSizeQ;
@@ -1173,7 +1176,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::InitQuant(
         antiValueOffsetInitPos = 1;
       }
       if constexpr (ANTIQUANT_PER_TOKEN) {
-        antiValueOffsetInitPos = batchSize * kvSeqSize;
+        antiValueOffsetInitPos = batchSize * antiqSeqSize;
       }
       keyAntiqScaleGm.SetGlobalBuffer((__gm__ ANTIQ_PARAMS_T*)antiquantScale);
       valueAntiqScaleGm.SetGlobalBuffer(((__gm__ ANTIQ_PARAMS_T*)antiquantScale) + antiValueOffsetInitPos);
@@ -1329,7 +1332,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcBN2Offs
   } else {
     antiqParamOffset = n2Idx * headDim;
   }
-  antiqKeyParamCoreOffsetPerToken = bIdx * kvSeqSize + kvPaddingBeginOffset;
+  antiqKeyParamCoreOffsetPerToken = bIdx * antiqSeqSize + kvPaddingBeginOffset;
   if (flashDecodeFlag) {
     antiqKeyParamCoreOffsetPerToken += s2Idx * sInnerLoopSize;
   }
@@ -1386,9 +1389,10 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcSInnerO
   attenMaskOffset = attenMaskCoreOffset + sInnerOffsetDataSize;
   antiqParamOffsetPerToken = antiqKeyParamCoreOffsetPerToken + sInnerOffsetDataSize;
   if (SHARED_PREFIX) {
-    if (!calcSysPrefixFlag)
+    if (!calcSysPrefixFlag) {
       attenMaskOffset += sysPrefixLen;
-    antiqParamOffsetPerToken += sysPrefixLen;
+      antiqParamOffsetPerToken += sysPrefixLen;
+    }
   }
 
   // Calc Params
@@ -1415,7 +1419,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::UpdateOffse
   } else {
     antiqParamOffset = n2Idx * headDim;
   }
-  antiqKeyParamCoreOffsetPerToken = bIdx * kvSeqSize + kvPaddingBeginOffset;
+  antiqKeyParamCoreOffsetPerToken = bIdx * antiqSeqSize + kvPaddingBeginOffset;
   if (flashDecodeFlag) {
     antiqKeyParamCoreOffsetPerToken += s2Idx * sInnerLoopSize;
   }
@@ -1858,6 +1862,9 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::QueryPrePro
         UpdateOffsetsVec(0);
         QueryPreProcessInner();
         SysPrefixSaveMsdMax1(bIdx);
+        if (softmaxLseFlag && antiqOffsetExistFlag) {
+          SysPrefixSaveMsdSum1(bIdx);
+        }
       }
       bIdx = bIdxOld;
       return;
@@ -2867,6 +2874,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::PreProcessV
       if (antiqOffsetExistFlag) {
         SysPrefixLoadMsdSum1(bIdx);
       }
+    } else if (antiqOffsetExistFlag && softmaxLseFlag) {
+      SysPrefixLoadMsdSum1(bIdx);
     }
   }
 
@@ -2923,7 +2932,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ProcessVec1
   if (sInnerLoopIdx == sInnerLoopTimes - 1) {
     if constexpr (SHARED_PREFIX) {
       if (!flashDecodeFlag) {
-        SysPrefixSaveLse(bIdx, n2Idx, softmaxSumUb, softmaxMaxUb, calcSysPrefixFlag);
+        SysPrefixSaveLseFA(bIdx, n2Idx, calcSysPrefixFlag);
       } else if constexpr (FLASH_DECODE) {
         ComputeLogSumExpAndCopyToGm(softmaxSumUb, softmaxMaxUb);
       }
@@ -3673,6 +3682,22 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SysPrefixSa
   outputQue2.DeQue();
   DataCopy(lseGm[offset], lseUb, lseSize);
   outputQue2.FreeTensor(lseUb);
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SysPrefixSaveLseFA(uint32_t bIndex,
+                                                                                        uint32_t n2Index,
+                                                                                        bool isPrefix) {
+  if constexpr (ANTIQUANT && ANTIQUANT_PER_CHANNEL) {
+    if (softmaxLseFlag && antiqOffsetExistFlag) {
+      // per chnnel msd mm1 计算优化舍弃了offset，输出lse需要补回，以保持和公式一致
+      Muls(qRowSumUb, qRowSumUb, static_cast<T>(tilingData->baseParams.scaleValue), gSize * FP32_ONE_BLOCK_SIZE);
+      pipe_barrier(PIPE_V);
+      Add(softmaxMaxUb, softmaxMaxUb, qRowSumUb, gSize * FP32_ONE_BLOCK_SIZE);
+      pipe_barrier(PIPE_V);
+    }
+  }
+  SysPrefixSaveLse(bIdx, n2Idx, softmaxSumUb, softmaxMaxUb, calcSysPrefixFlag);
 }
 
 template <typename IFAT>

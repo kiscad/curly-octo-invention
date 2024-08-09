@@ -546,16 +546,16 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
                                       bfloat16_t, false, true, LAYOUT::BSH, false, true);
   } else if (TILING_KEY_IS(20000000000422320)) {
     INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, false, LAYOUT::BNSD, true, false);
+                                      bfloat16_t, false, false, LAYOUT::BNSD, true, true);
   } else if (TILING_KEY_IS(20000000000522320)) {
     INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, true, LAYOUT::BNSD, true, false);
+                                      bfloat16_t, false, true, LAYOUT::BNSD, true, true);
   } else if (TILING_KEY_IS(20000000000422321)) {
     INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, false, LAYOUT::BSH, true, false);
+                                      bfloat16_t, false, false, LAYOUT::BSH, true, true);
   } else if (TILING_KEY_IS(20000000000522321)) {
     INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, true, LAYOUT::BSH, true, false);
+                                      bfloat16_t, false, true, LAYOUT::BSH, true, true);
   }
 
 #endif
