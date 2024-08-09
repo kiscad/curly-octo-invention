@@ -1463,7 +1463,8 @@ uint32_t IFATiling::GetAntiquantSeqLength() {
 }
 
 ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
-  if (context_->actualSharedPrefixLen.tensor == nullptr || !sysPrefixFlag_) {
+  auto tensor = context_->actualSharedPrefixLen.tensor;
+  if (tensor == nullptr || tensor->GetStorageShape().GetShapeSize() == 0 || !sysPrefixFlag_) {
     maxActualPrefixLen_ = sMaxPrefix_;
     return ge::GRAPH_SUCCESS;
   }
