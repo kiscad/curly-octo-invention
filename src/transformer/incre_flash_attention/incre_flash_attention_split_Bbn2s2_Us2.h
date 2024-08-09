@@ -129,7 +129,6 @@ class IncreFlashAttentionAttenSplitBbn2s2Us2 {
     uint64_t singleProcessSInnerSize = allTilingData.increFlashAttentionSingleCoreParams.singleProcessSInnerSize;
     uint64_t kvCacheBlockSize = allTilingData.baseParams.blockSize;
     uint32_t totalBlockNum = allTilingData.baseParams.totalBlockNum;
-    uint32_t pageAttentionKvShapeType = allTilingData.baseParams.paKvShapeType;
     uint32_t headSize = allTilingData.baseParams.headSize;
     uint32_t bmm1BaseN = allTilingData.bmm1TilingData.baseN;
     uint32_t kvHeadNum = allTilingData.baseParams.kvHeadNum;
@@ -157,7 +156,7 @@ class IncreFlashAttentionAttenSplitBbn2s2Us2 {
     uint64_t curSeqIdx = s2BatchOffset + startRow;
     uint32_t copyFinishRowCnt = 0;
     uint64_t bmm1N2Offset = 0;
-    if (pageAttentionKvShapeType == 0) {
+    if constexpr (LAYOUT_T == LAYOUT::BSH) {
       bmm1N2Offset = bmm1N2Idx * headSize;
     } else {
       bmm1N2Offset = bmm1N2Idx * headSize * kvCacheBlockSize;
@@ -228,7 +227,6 @@ class IncreFlashAttentionAttenSplitBbn2s2Us2 {
     uint64_t singleProcessSInnerSize = allTilingData.increFlashAttentionSingleCoreParams.singleProcessSInnerSize;
     uint64_t kvCacheBlockSize = allTilingData.baseParams.blockSize;
     uint32_t totalBlockNum = allTilingData.baseParams.totalBlockNum;
-    uint32_t pageAttentionKvShapeType = allTilingData.baseParams.paKvShapeType;
     uint32_t headSize = allTilingData.baseParams.headSize;
     uint32_t kvHeadNum = allTilingData.baseParams.kvHeadNum;
     uint32_t bmm2BaseK = allTilingData.bmm2TilingData.baseK;
@@ -255,7 +253,7 @@ class IncreFlashAttentionAttenSplitBbn2s2Us2 {
     uint64_t curSeqIdx = s2BatchOffset + startRow;
     uint32_t copyFinishRowCnt = 0;
     uint64_t bmm2N2Offset = 0;
-    if (pageAttentionKvShapeType == 0) {
+    if constexpr (LAYOUT_T == LAYOUT::BSH) {
       bmm2N2Offset = bmm2N2Idx * headSize;
     } else {
       bmm2N2Offset = bmm2N2Idx * headSize * kvCacheBlockSize;

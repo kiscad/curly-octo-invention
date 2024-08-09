@@ -527,9 +527,9 @@ ge::graphStatus IFATiling::KvShapePostProcess() {
     seqSize_ = sMax_;
     uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
     if (kDimNum == 3U) {  // BSH
-      pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BSH;
+      inputLayout_ = IfaLayout::BSH_BSND;
     } else {  // BNSD
-      pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BNSD;
+      inputLayout_ = IfaLayout::BNSD;
     }
     const std::string inputLayoutStr = context_->layOut;
     OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayoutStr != "BNSD"),
@@ -1302,7 +1302,7 @@ ge::graphStatus IFATiling::ProcessBlockTable() {
   }
 
   // gm到l1，copynd2nz的srcDValue最大支持65535
-  if ((pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH) &&
+  if ((inputLayout_ == IfaLayout::BSH_BSND) &&
       (numKvHeads_ * headDim_ > COPYND2NZ_SRC_STRIDE_LIMITATION)) {  // 0: BSH
     OPS_LOG_E(context_->opName,
               "When input kvcache layout is BSH, the N * D of kvcache is %u, "
@@ -1906,7 +1906,6 @@ void IFATiling::FillTilingBaseParams() {
   tilingData_->baseParams.set_l2CacheOffFlag(l2CacheOffFlag_);
   tilingData_->baseParams.set_softmaxLseFlag(softmaxLseFlag_);  // whether return lse
   tilingData_->baseParams.set_totalBlockNum(totalBlockNum_);
-  tilingData_->baseParams.set_paKvShapeType(pageAttentionKvLayoutType_);
   tilingData_->baseParams.set_antiqSeqSize(antiqSeqSize_);
 }
 
@@ -2018,8 +2017,7 @@ bool IFATiling::FillTilingBmm() {
     baseN = MATMUL_BASE_N;
   }
   // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
-  if (inputLayout_ == IfaLayout::BSH_BSND ||
-      (pageAttentionFlag_ && pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH)) {
+  if (inputLayout_ == IfaLayout::BSH_BSND) {
     bmm1.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, seqSize_, bmm1OrgKa, headDim_ * numKvHeads_);
   } else {
     bmm1.SetOrgShape(M, seqSize_, bmm1OrgKa, headDim_);
@@ -2053,8 +2051,7 @@ bool IFATiling::FillTilingBmm() {
   // (m, n, k) (so, d, si)
   bmm2.SetShape(M, headDim_, sInnerSize_);
   // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
-  if (inputLayout_ == IfaLayout::BSH_BSND ||
-      (pageAttentionFlag_ && pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH)) {
+  if (inputLayout_ == IfaLayout::BSH_BSND) {
     bmm2.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, headDim_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
   } else {
     bmm2.SetOrgShape(M, headDim_, sInnerSizeAlign_, seqSize_);

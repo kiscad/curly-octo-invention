@@ -62,13 +62,12 @@ TILING_DATA_FIELD_DEF(uint32_t, attenMaskFlag)
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskSize)
 TILING_DATA_FIELD_DEF(uint32_t, softmaxLseFlag)
 TILING_DATA_FIELD_DEF(uint32_t, totalBlockNum)
-TILING_DATA_FIELD_DEF(uint32_t, paKvShapeType)
 TILING_DATA_FIELD_DEF(uint32_t, antiqSeqSize)
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionBaseParamsOp, IncreFlashAttentionBaseParams)
 
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionCoreParams)
-TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSidxEnd);  // 50:MAX_CORE_NUM
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSidxEnd);  // 50:MAX_CORE_NUM  coreSidxEnd数组首地址要保证8字节对齐
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionCoreParamsOp, IncreFlashAttentionCoreParams);
 
@@ -514,7 +513,6 @@ class IFATiling {
   bool kvAntiParamSplitFlag_ = false;
 
   bool pageAttentionFlag_ = false;
-  uint32_t pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BSH;  // pa场景下kv的shape, 0:BSH 1:BNSD
   uint32_t maxBlockNumPerBatch_ = 0;
   size_t kvPageResUbSize_ = 0;
   uint32_t totalBlockNum_ = 0;
