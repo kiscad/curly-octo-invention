@@ -16,6 +16,7 @@
 #pragma once
 
 #include <gtest/gtest.h>
+#include "tests/utils/log.h"
 #include "tests/utils/case.h"
 #include "tests/utils/tensor.h"
 #include "tests/utils/op_info.h"
@@ -57,6 +58,7 @@ protected:
         case_ = nullptr;
         platform_ = nullptr;
         socVersion_ = SocVersion::Ascend910B2;
+        ASSERT_TRUE(ops::adv::tests::utils::ChkLogErrCnt());
     }
 
     [[maybe_unused]] [[nodiscard]] int64_t GetCoreNum() const

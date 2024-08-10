@@ -26,9 +26,9 @@ target_compile_options(intf_pub_utest
             $<IF:$<VERSION_GREATER:${CMAKE_C_COMPILER_VERSION},4.8.5>,-fstack-protector-strong,-fstack-protector-all>
             -g
             $<$<BOOL:${ENABLE_GCOV}>:--coverage -fprofile-arcs -ftest-coverage>
-            $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fno-omit-frame-pointer -fsanitize-address-use-after-scope -fsanitize-recover=address,all>
-            $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=leak>   # LSAN (built-in ASAN)
-            $<$<BOOL:${ENABLE_UBSAN}>:-fsanitize=undefined -fno-omit-frame-pointer -fsanitize=float-divide-by-zero -fsanitize=float-cast-overflow -fno-sanitize=alignment -fno-sanitize-recover=all>
+            $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize-address-use-after-scope -fsanitize=leak>
+            $<$<BOOL:${ENABLE_UBSAN}>:-fsanitize=undefined -fsanitize=integer-divide-by-zero -fsanitize=signed-integer-overflow -fsanitize=float-divide-by-zero -fsanitize=float-cast-overflow -fno-sanitize=alignment>
+            $<$<BOOL:${ENABLE_ASAN} OR ${ENABLE_UBSAN}>:-fno-omit-frame-pointer -fsanitize-recover=all>
             -Wall -fno-common -fno-strict-aliasing
             -Wundef -Wcast-qual -Wpointer-arith -Wdate-time
             -Wfloat-equal -Wformat=2 -Wshadow

@@ -248,7 +248,7 @@ bool FaCase::InitOpInfo()
                                        {"inner_precise", mParam.innerPrecise},
                                        {"sparse_mode", mParam.sparseMode},
                                        {"pse_type", mParam.pseType}});
-    rst = rst && mForwardCtx.SetTilingMaxDataSize(2456);
+    rst = rst && mForwardCtx.SetTilingDataMaxSize(2456);    /* 2456 FlashAttentionScore 最大 TilingData 大小 */
     rst = rst && mForwardCtx.SetKernelRunCbf(RunFlashAttention);
     rst = rst && mForwardCtx.SetKernelMainFunc((void *)fasKernelFunc);
     rst = rst && mForward.SetContext(&mForwardCtx);
@@ -269,7 +269,7 @@ bool FaCase::InitOpInfo()
                                        {"inner_precise", mParam.innerPrecise},
                                        {"sparse_mode", mParam.sparseMode},
                                        {"pse_type", mParam.pseType}});
-    rst = rst && mReverseCtx.SetTilingMaxDataSize(2560);
+    rst = rst && mReverseCtx.SetTilingDataMaxSize(2560);    /* 2560 FlashAttentionScoreGrad 最大 TilingData 大小 */
     rst = rst && mReverseCtx.SetKernelRunCbf(RunFlashAttentionGrad);
     rst = rst && mReverseCtx.SetKernelMainFunc((void *)fagKernelFunc);
     rst = rst && mReverse.SetContext(&mReverseCtx);

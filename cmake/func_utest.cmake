@@ -45,7 +45,7 @@ target_compile_options(_OpsTestUt_OpTiling_Wno
             -Werror
 )
 
-# 缓存所有算子 UTest 场景 OpKernel 目标
+# 缓存当前算子 UTest 场景 OpKernel 目标
 set(_OpsTestUt_OpKernelLibraries "" CACHE INTERNAL "" FORCE)  # LinkLibrariesExt
 add_library(_OpsTestUt_OpKernel_Wno INTERFACE)
 target_compile_options(_OpsTestUt_OpKernel_Wno
@@ -508,7 +508,7 @@ function(OpsTest_Level1_AddOpKernelStatic)
             list(APPEND _OpKernelLibraries ${_Target})
         endwhile ()
     endif ()
-    set(_OpsTestUt_OpKernelLibraries ${_OpsTestUt_OpKernelLibraries} ${_OpKernelLibraries} CACHE INTERNAL "" FORCE)
+    set(_OpsTestUt_OpKernelLibraries ${_OpKernelLibraries} CACHE INTERNAL "" FORCE)
 endfunction()
 
 # Level1, 添加算子 UTest 用例静态库
@@ -577,6 +577,7 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                 PRIVATE
                     ${_PrivateLinkLibraries}
                     ${TMP_UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT}
+                    ${_OpsTestUt_OpKernelLibraries}  # 当前各算子 common 内以 extern 方式声明 kernel 入口, 故添加依赖
         )
     endif ()
     if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/utest)
@@ -744,8 +745,8 @@ function(OpsTest_RunLaunch)
             set(LD_LIBRARY_PATH_ "LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}:${ASCEND_CANN_PACKAGE_PATH}/compiler/lib64:${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/simulator/Ascend910B1/lib")
             message(STATUS "${SAN_LD_PRELOAD}")
             if (ENABLE_ASAN)
-                # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
-                # halt_on_error=1, 出现 ASAN 告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
+                # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现告警会使 UT 失败.
+                # halt_on_error=1, 出现告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
                 # detect_stack_use_after_return=1, 栈空间返回后使用检测
                 # check_initialization_order, 尝试捕获初始化顺序问题
                 # strict_init_order, 动态初始化器永远不能访问来自其他模块的全局变量, 及时或者已经初始化
@@ -755,8 +756,8 @@ function(OpsTest_RunLaunch)
                 message(STATUS "${ASAN_OPTIONS_}")
             endif ()
             if (ENABLE_UBSAN)
-                # 谨慎修改 UBSAN_OPTIONS_ 取值, 当前出现 ASAN 告警会使 UT 失败.
-                # halt_on_error=1, 出现 ASAN 告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
+                # 谨慎修改 UBSAN_OPTIONS_ 取值, 当前出现告警会使 UT 失败.
+                # halt_on_error=1, 出现告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
                 # print_stacktrace=1, 出错时打印调用栈
                 set(UBSAN_OPTIONS_ "UBSAN_OPTIONS=halt_on_error=1,print_stacktrace=1")
                 message(STATUS "${UBSAN_OPTIONS_}")
@@ -878,7 +879,6 @@ function(OpsTest_AddLaunch)
                     ${UTest_NamePrefix}_Stubs
                     ${UTest_NamePrefix}_Utils
                     ${_UTest_OpApiLibrary}   # 若算子在 UTest_{Op}_Common 内实现 Aclnn 相关执行逻辑, 则需要连接
-                    ${_OpsTestUt_OpKernelLibraries}  # 当前各算子 common 内以 extern 方式声明 kernel 入口, 故添加依赖
                     -Wl,--as-needed
                     -Wl,--no-whole-archive
                     c_sec
@@ -926,7 +926,6 @@ function(OpsTest_AddLaunch)
                     ${UTest_NamePrefix}_Stubs
                     ${UTest_NamePrefix}_Utils
                     ${_UTest_OpApiLibrary}
-                    ${_OpsTestUt_OpKernelLibraries}  # 当前各算子 common 内以 extern 方式声明 kernel 入口, 故添加依赖
                     -Wl,--as-needed
                     -Wl,--no-whole-archive
                     c_sec
