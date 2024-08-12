@@ -423,8 +423,8 @@ void FFNTiling::UpdateMaxTokens()
 
 void FFNTiling::CheckMSD()
 {
-    uint64_t bestMaxTokenMsd = static_cast<uint64_t>
-        (static_cast<float>(n1) / static_cast<float>(TYPICAL1_N1) * TINY_TOKEN_BOUND);
+    uint64_t bestMaxTokenMsd =
+        static_cast<uint64_t>(static_cast<float>(n1) / static_cast<float>(TYPICAL1_N1) * TINY_TOKEN_BOUND);
     bool isMsdN1K1 =
         (n1 % BEST_BASEN_MSD == 0) && n1 > MSD_N_THRESHOLD && (k1 % BEST_BASEN_MSD == 0) && k1 > MSD_K_THRESHOLD;
     isMsdCase = isMsdN1K1 && (xDataType == ge::DT_BF16 || xDataType == ge::DT_FLOAT16) && weight1Dtype == ge::DT_INT8 &&
@@ -466,11 +466,11 @@ ge::graphStatus FFNTiling::FFNGetScaleGroupNum(const gert::TilingContext *contex
         const gert::StorageShape *antiScale1Shape = context->GetOptionalInputShape(ANTIQUANT_SCALE1_INDEX);
         uint32_t antiScale1DimNum = antiScale1Shape->GetStorageShape().GetDimNum();
         const gert::StorageShape *antiScale2Shape = context->GetOptionalInputShape(ANTIQUANT_SCALE2_INDEX);
-        if (tokensArrTensor == nullptr && antiScale1DimNum == DIMS_2) { // scale shape为(G,N)
+        if (tokensArrTensor == nullptr && antiScale1DimNum == DIMS_2) { // scale shape is (G,N)
             scale1GroupNum = antiScale1Shape->GetStorageShape().GetDim(0);
             scale2GroupNum = antiScale2Shape->GetStorageShape().GetDim(0);
             isPerGroup = true;
-        } else if (tokensArrTensor != nullptr && antiScale1DimNum == DIMS_3) { // scale shape为(E,G,N)
+        } else if (tokensArrTensor != nullptr && antiScale1DimNum == DIMS_3) { // scale shape is (E,G,N)
             scale1GroupNum = antiScale1Shape->GetStorageShape().GetDim(1);
             scale2GroupNum = antiScale2Shape->GetStorageShape().GetDim(1);
             isPerGroup = true;
