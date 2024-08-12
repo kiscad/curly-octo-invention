@@ -446,7 +446,8 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext* context)
         }
     }
     OPS_ERR_IF((tempD > maxDlimit),
-                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "D should be less than or equal to 512 of Q/KV shape!"),
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "D should be less than or equal to 512 of Q/KV shape! but now D = %u. "
+                                            "When layout is BNSD, D is the last dimension of Q/KV shape, and layout is BSH, D = h / n", tempD),
                 return ge::GRAPH_FAILED);
     OPS_ERR_IF(((s == 1) && (inputLayoutStr == "BNSD_BSND")),
                 OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "BNSD_BSND layout is not supported when S is 1!"),
