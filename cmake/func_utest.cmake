@@ -763,11 +763,19 @@ function(OpsTest_RunLaunch)
                 message(STATUS "${UBSAN_OPTIONS_}")
             endif ()
             # 用例执行
-            add_custom_command(
-                    TARGET ${TMP_EXECUTABLE} POST_BUILD
-                    COMMAND export ${LD_LIBRARY_PATH_} && export ${SAN_LD_PRELOAD} && ulimit -s 32768 && ${ASAN_OPTIONS_} ${UBSAN_OPTIONS_} ./${TMP_EXECUTABLE}
-                    COMMENT "Run ${TMP_EXECUTABLE} with Sanitizer, ASAN(${ENABLE_ASAN}), UBSAN(${ENABLE_UBSAN})"
-            )
+            if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
+                add_custom_command(
+                        TARGET ${TMP_EXECUTABLE} POST_BUILD
+                        COMMAND export ${LD_LIBRARY_PATH_} && ulimit -s 32768 && ${ASAN_OPTIONS_} ${UBSAN_OPTIONS_} ./${TMP_EXECUTABLE}
+                        COMMENT "Run ${TMP_EXECUTABLE} with Sanitizer, ASAN(${ENABLE_ASAN}), UBSAN(${ENABLE_UBSAN})"
+                )
+            else ()
+                add_custom_command(
+                        TARGET ${TMP_EXECUTABLE} POST_BUILD
+                        COMMAND export ${LD_LIBRARY_PATH_} && export ${SAN_LD_PRELOAD} && ulimit -s 32768 && ${ASAN_OPTIONS_} ${UBSAN_OPTIONS_} ./${TMP_EXECUTABLE}
+                        COMMENT "Run ${TMP_EXECUTABLE} with Sanitizer, ASAN(${ENABLE_ASAN}), UBSAN(${ENABLE_UBSAN})"
+                )
+            endif ()
         else()
             set(LD_LIBRARY_PATH_ "LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}")
             # 用例执行
