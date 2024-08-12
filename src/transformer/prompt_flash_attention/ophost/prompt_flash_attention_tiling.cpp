@@ -1240,7 +1240,7 @@ bool PromptFlashAttentionTiling::CheckInputDimAndHeadNum(ContextParamsForPFATili
                     return false);
 
     OPS_ERR_IF(queryShapeHeadNum != nQ,
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in query shape must be equal to numQueryHeads(%u) in attr!", queryShapeHeadNum, nQ),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in query shape must be equal to numHeads(%u) in attr!", queryShapeHeadNum, nQ),
                     return false);
     OPS_ERR_IF(keyShapeHeadNum != nKV,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) in key shape do not match numKeyValueHeads(%u) in attr!", keyShapeHeadNum, nKV),
