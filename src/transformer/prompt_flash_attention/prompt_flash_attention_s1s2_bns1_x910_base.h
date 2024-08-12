@@ -1861,17 +1861,17 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSingleCore
     if (attentionMaskType != 4) {
         this->tailParams->preTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.preTokens;
         this->tailParams->nextTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.nextTokens;
-            if (isKvContinuous == 1) {
-        actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
+        if (isKvContinuous == 1) {
+            actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
                                     (int64_t)actualSeqLengthKVPerBatch + actualKVPrefixLen +
                                     (int64_t)tilingData->promptAttentionBaseParams.preTokens) && (attentionMaskType != 4)?
                                     (int64_t)actualSeqLengthKVPerBatch + actualKVPrefixLen + (int64_t)tilingData->promptAttentionBaseParams.preTokens :
                                     actualSeqLengthPerBatch;
-    } else {
-        actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
+        } else {
+            actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
                                     (int64_t)s2InCurrentBatch + (int64_t)tilingData->promptAttentionBaseParams.preTokens) && (attentionMaskType != 4)?
                                     (int64_t)s2InCurrentBatch + (int64_t)tilingData->promptAttentionBaseParams.preTokens :
-                                        actualSeqLengthPerBatch;
+                                    actualSeqLengthPerBatch;
         }
     } else {
         this->tailParams->preTokensPerBatch = (int64_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatch - actualKVPrefixLen + actualSeqLengthPerBatch;

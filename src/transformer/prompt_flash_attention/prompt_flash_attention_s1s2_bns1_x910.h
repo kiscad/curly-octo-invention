@@ -1253,18 +1253,25 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreBa
     int64_t actualSeqLengthsIdx = this->isActualLenDimsNull ? this->tilingData->promptAttentionBaseParams.seqSize : this->actualSeqLengthsGm.GetValue(sIdx);
 
     PFAComputeParam *&params = this->tailParams;
+    if constexpr (PFAT::enablePrefix) {
+        this->actualKVPrefixLen = this->tilingData->promptAttentionBaseParams.isActualSharedPrefixLenNull ?
+            this->tilingData->promptAttentionBaseParams.prefixSeqInnerSize : this->actualSharedPrefixLenGm.GetValue(0);
+    } else {
+        this->actualKVPrefixLen = 0;
+    }
     if (this->attentionMaskType == 4) {
         this->GetSparseParam(&preTokens, &nextTokens, sIdx, params);
         actualSeqLengthsIdx = ((int64_t)actualSeqLengthsIdx >
-                               (int64_t)this->tilingData->promptAttentionBaseParams.seqInnerSize +
+                               (int64_t)this->tilingData->promptAttentionBaseParams.seqInnerSize + this->actualKVPrefixLen +
                                (int64_t)preTokens) ?
-                            this->tilingData->promptAttentionBaseParams.seqInnerSize + preTokens :
+                            this->tilingData->promptAttentionBaseParams.seqInnerSize + this->actualKVPrefixLen + preTokens :
                             actualSeqLengthsIdx;  // 该分核不会传actualseqlenkv, 不用改seqInnerSize
     } else {
         actualSeqLengthsIdx = (this->attentionMaskType == 0 && (int64_t)actualSeqLengthsIdx >
-                            (int64_t)this->tilingData->promptAttentionBaseParams.seqInnerSize +
+                            (int64_t)this->tilingData->promptAttentionBaseParams.seqInnerSize + this->actualKVPrefixLen +
                             (int64_t)this->tilingData->promptAttentionBaseParams.preTokens) ?
-                            (int64_t)this->tilingData->promptAttentionBaseParams.seqInnerSize + (int64_t)this->tilingData->promptAttentionBaseParams.preTokens :
+                            (int64_t)this->tilingData->promptAttentionBaseParams.seqInnerSize + this->actualKVPrefixLen + 
+                            (int64_t)this->tilingData->promptAttentionBaseParams.preTokens :
                             actualSeqLengthsIdx;
     }
 
@@ -1273,12 +1280,6 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreBa
                               this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize;
     int64_t sNumMulHeadNum = this->tilingData->promptAttentionBaseParams.headNumSize * sNum;
     int64_t totalTilingN = sNumMulHeadNum * sOuterBlockNum;
-    if constexpr (PFAT::enablePrefix) {
-        this->actualKVPrefixLen = this->tilingData->promptAttentionBaseParams.isActualSharedPrefixLenNull ?
-            this->tilingData->promptAttentionBaseParams.prefixSeqInnerSize : this->actualSharedPrefixLenGm.GetValue(0);
-    } else {
-        this->actualKVPrefixLen = 0;
-    }
 
     for (int64_t tilingIdx = coreIdx; tilingIdx < totalTilingN; tilingIdx += (blockNum - (tilingIdx % blockNum)) * 2 - 1) {
         int64_t sIdxMulbatchNOffset = tilingIdx % sNumMulHeadNum;
