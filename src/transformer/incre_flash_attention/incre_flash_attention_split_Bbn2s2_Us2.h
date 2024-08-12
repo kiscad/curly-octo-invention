@@ -2216,7 +2216,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::FlashDecode
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ComputeLogSumExpAndCopyToGm(
     LocalTensor<T>& softmaxSumUb, LocalTensor<T>& softmaxMaxUb) {
-  LocalTensor<T> lseUb = tmpBuff3.Get<T>(gSize * FP32_ONE_BLOCK_SIZE);
+  LocalTensor<T> lseUb = outputQue2.AllocTensor<T>();
   Log(lseUb, softmaxSumUb, gSize * FP32_ONE_BLOCK_SIZE);
   pipe_barrier(PIPE_V);
   Add(lseUb, lseUb, softmaxMaxUb, gSize * FP32_ONE_BLOCK_SIZE);
@@ -2231,10 +2231,13 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ComputeLogS
     }
   }
 
-  SYNC_BEFORE_DATACOPY();
+  outputQue2.EnQue(lseUb);
+  outputQue2.DeQue<T>();
+
   DataCopy(logSumExpGm[bIdx * kvHeadNum * splitKVNum * gSize * FP32_ONE_BLOCK_SIZE +
                        n2Idx * splitKVNum * gSize * FP32_ONE_BLOCK_SIZE + s2Idx * gSize * FP32_ONE_BLOCK_SIZE],
            lseUb, gSize * FP32_ONE_BLOCK_SIZE);
+  outputQue2.FreeTensor(lseUb);
 }
 
 template <typename IFAT>
@@ -2477,11 +2480,16 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2FDDataC
   dataCopyParams.blockLen = actualColumnCount * sizeof(T);
   dataCopyParams.srcStride = (columnCount - actualColumnCount) / (BYTE_BLOCK / sizeof(T));
   dataCopyParams.dstStride = 0;
-  SYNC_BEFORE_DATACOPY();
+
+  LocalTensor<T> tmp = outputQue1.AllocTensor<T>();
+  DataCopy(tmp, attenOutUb, columnCount * dealRowCount);
+  outputQue1.EnQue(tmp);
+  outputQue1.DeQue<T>();
 
   size_t base = (bIdx * qHeadNum * headDim + n2Idx * gSize * headDim) * splitKVNum;
-  DataCopyPad(accumOutGm[base + s2Idx * gSize * actualColumnCount + startRow * actualColumnCount], attenOutUb,
+  DataCopyPad(accumOutGm[base + s2Idx * gSize * actualColumnCount + startRow * actualColumnCount], tmp,
               dataCopyParams);
+  outputQue1.FreeTensor(tmp);
 }
 
 template <typename IFAT>
@@ -3655,7 +3663,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SysPrefixAt
   dataCopyParams.blockLen = headDim * sizeof(OUT_T);
   dataCopyParams.srcStride = ((headDimAlign - headDim) * sizeof(OUT_T)) / BYTE_BLOCK;
   dataCopyParams.dstStride = 0;
-  DataCopyPad(dst, attenOut, dataCopyParams);
+  DataCopyPad(dst[startRow * headDim], attenOut, dataCopyParams);
   outputQue1.FreeTensor(attenOut);
 }
 

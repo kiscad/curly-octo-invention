@@ -2031,7 +2031,7 @@ bool IFATiling::FillTilingBmm() {
   }
   // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
   if (inputLayout_ == IfaLayout::BSH_BSND) {
-    bmm1.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, seqSize_, bmm1OrgKa, headDim_ * numKvHeads_);
+    bmm1.SetOrgShape(M, seqSize_, bmm1OrgKa, headDim_ * numKvHeads_);
   } else {
     bmm1.SetOrgShape(M, seqSize_, bmm1OrgKa, headDim_);
   }
@@ -2041,11 +2041,18 @@ bool IFATiling::FillTilingBmm() {
   if (pageAttentionFlag_) {
     AdjustPABmm1Tiling(bmm1BaseN);
   }
-  // 向下对齐保证M*N不超过L0C，且由于bmm1BaseN有最大限制，L0C_SIZE / sizeof(float) / bmm1BaseN不会小于16
-  uint32_t bmm1MaxBaseM = Align(static_cast<uint32_t>(L0C_SIZE / sizeof(float) / bmm1BaseN) - 16U, 16U);
 
-  OPS_ERR_IF((bmm1.SetFixSplit(std::min(Align(M, 16U), bmm1MaxBaseM), bmm1BaseN) == -1),
-             OPS_LOG_E(context_->opName, "bmm1 SetFixSplit fail"), return false);
+  if (!isSysPrefixTiling_) {
+    // 向下对齐保证M*N不超过L0C，且由于bmm1BaseN有最大限制，L0C_SIZE / sizeof(float) / bmm1BaseN不会小于16
+    uint32_t bmm1MaxBaseM = Align(static_cast<uint32_t>(L0C_SIZE / sizeof(float) / bmm1BaseN) - 16U, 16U);
+    OPS_ERR_IF((bmm1.SetFixSplit(std::min(Align(M, 16U), bmm1MaxBaseM), bmm1BaseN) == -1),
+              OPS_LOG_E(context_->opName, "bmm1 SetFixSplit fail"), return false);
+  } else {
+    // prefix 模式下A矩阵较大，可能超过L0A，使用默认值-1，由matmul计算baseM
+    OPS_ERR_IF((bmm1.SetFixSplit(-1, bmm1BaseN) == -1),
+              OPS_LOG_E(context_->opName, "bmm1 SetFixSplit fail"), return false);
+  }
+
   OPS_ERR_IF((bmm1.SetTraverse(matmul_tiling::MatrixTraverse::FIRSTN) == -1),
              OPS_LOG_E(context_->opName, "bmm1 SetTraverse fail"), return false);
 
@@ -2065,7 +2072,7 @@ bool IFATiling::FillTilingBmm() {
   bmm2.SetShape(M, headDim_, sInnerSize_);
   // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
   if (inputLayout_ == IfaLayout::BSH_BSND) {
-    bmm2.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, headDim_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
+    bmm2.SetOrgShape(M, headDim_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
   } else {
     bmm2.SetOrgShape(M, headDim_, sInnerSizeAlign_, seqSize_);
   }
