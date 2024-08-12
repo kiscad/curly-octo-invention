@@ -370,7 +370,8 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext* context)
     OPS_ERR_IF((tempQ == nullptr),
                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Query input is null pointer!"),
                     return ge::GRAPH_FAILED);
-    OPS_ERR_IF((tempQ->GetStorageShape().GetShapeSize() == 0),
+    OPS_ERR_IF((tempQ->GetStorageShape().GetShapeSize() == 0) &&
+                    (tempOut->GetStorageShape().GetShapeSize() != 0),
                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Query input is empty!"),
                     return ge::GRAPH_FAILED);
     OPS_ERR_IF((tempQ->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
