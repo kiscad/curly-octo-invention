@@ -126,6 +126,7 @@ private:
     uint32_t s2Ratio{0};
     uint32_t mmRatio{0};
     bool needSplitD{false};
+    bool needSetFixSplit{false};
     uint32_t attenMaskCompressMode{0};
     int64_t attenMaskS1Size{0};
     int64_t attenMaskS2Size{0};

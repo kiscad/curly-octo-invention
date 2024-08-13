@@ -590,7 +590,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::GetBaseShapeInfo() {
                return ge::GRAPH_FAILED);
 
     if (strcmp(inputLayout, "SBH") == 0) {
-        OPS_LOG_D("inputLayout == SBH queryShape");
+        OPS_LOG_D(context_, "inputLayout == SBH queryShape");
         fBaseParams.layoutType = INPUT_FORMAT_S2BN2GD;
         fBaseParams.b = queryShape->GetStorageShape().GetDim(DIM_1);
         fBaseParams.g =
@@ -603,7 +603,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::GetBaseShapeInfo() {
         fBaseParams.d = queryShape->GetStorageShape().GetDim(DIM_2) / headNum; // H=N*D
         fBaseParams.s2 = keyShape->GetStorageShape().GetDim(DIM_0);
     } else if (strcmp(inputLayout, "BSH") == 0) {
-        OPS_LOG_D("inputLayout == BSH queryShape");
+        OPS_LOG_D(context_, "inputLayout == BSH queryShape");
         fBaseParams.layoutType = INPUT_FORMAT_BS2N2GD;
         fBaseParams.b = queryShape->GetStorageShape().GetDim(DIM_0);
         fBaseParams.g =
@@ -616,7 +616,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::GetBaseShapeInfo() {
         fBaseParams.d = queryShape->GetStorageShape().GetDim(DIM_2) / headNum; // H=N*D
         fBaseParams.s2 = keyShape->GetStorageShape().GetDim(DIM_1);
     } else if (strcmp(inputLayout, "BNSD") == 0) {
-        OPS_LOG_D("inputLayout == BNSD queryShape");
+        OPS_LOG_D(context_, "inputLayout == BNSD queryShape");
         fBaseParams.layoutType = INPUT_FORMAT_BN2GS2D;
         fBaseParams.b = queryShape->GetStorageShape().GetDim(DIM_0);
         fBaseParams.n2 = keyShape->GetStorageShape().GetDim(DIM_1);
@@ -632,7 +632,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::GetBaseShapeInfo() {
                   queryShape->GetStorageShape().GetDim(DIM_0), queryShape->GetStorageShape().GetDim(DIM_1),
                   queryShape->GetStorageShape().GetDim(DIM_2), queryShape->GetStorageShape().GetDim(DIM_3));
     } else if (strcmp(inputLayout, "TND") == 0) {
-        OPS_LOG_D("inputLayout == TND");
+        OPS_LOG_D(context_, "inputLayout == TND");
         fBaseParams.layoutType = INPUT_FORMAT_TND;
 
         auto actualSeqQlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
@@ -677,7 +677,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::GetBaseShapeInfo() {
             queryShape->GetStorageShape().GetDim(DIM_1) / keyShape->GetStorageShape().GetDim(DIM_1);
         fBaseParams.d = queryShape->GetStorageShape().GetDim(DIM_2);
     } else if (strcmp(inputLayout, "BSND") == 0) {
-        OPS_LOG_D("inputLayout == BSND queryShape");
+        OPS_LOG_D(context_, "inputLayout == BSND queryShape");
         fBaseParams.layoutType = INPUT_FORMAT_BS2N2GD;
         fBaseParams.b = queryShape->GetStorageShape().GetDim(DIM_0);
         fBaseParams.n2 = keyShape->GetStorageShape().GetDim(DIM_2);

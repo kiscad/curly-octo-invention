@@ -40,6 +40,7 @@ constexpr uint32_t BITNUM = 8;
 constexpr int64_t GM_ALIGN = 512;
 constexpr uint32_t MAX_STRIDE_LIMIT = 65535;
 constexpr uint32_t MM_RATIO_4 = 4;
+constexpr uint32_t MM_RATIO_8 = 8;
 constexpr uint32_t PSE_ALIBI_S1_SIZE = 1024;
 constexpr uint32_t PSE_ALIBI_S2_LIMIT_SIZE = 1024;
 constexpr uint32_t PSE_DIM_NUM_1 = 1;
@@ -49,6 +50,9 @@ constexpr uint32_t VEC_REPEAT_LIMIT = 255;
 constexpr uint32_t BAND_MODE = 3;
 constexpr uint32_t POST_COEX_NODE = 3;
 constexpr uint32_t BUFFER_NUM = 1;
+constexpr int64_t S_LEN_512 = 512;
+constexpr int64_t S_LEN_1024 = 1024;
+
 const char* templateNameBn2 = "FlashAttentionScoreGradTilingS1s2Bn2";
 const std::vector<gert::Shape> MODULE1_TEMPLATE_SUPPORTED_SHAPE = {
     // 5d shape [B, N,S1,S2,D]
@@ -729,6 +733,19 @@ void FlashAttentionScoreGradTilingS1s2Bn2::NMDStrategy()
         tmpData_.b * tmpData_.n2 * tmpData_.d > MAX_STRIDE_LIMIT) {
         return;
     }
+
+    // D>64时，调整S2满配比及mm基本块
+    if (td_.opInfo.get_D() > BASE_LEN_64) {
+        if (td_.opInfo.get_S2() < S_LEN_512) {
+            // 减少S1方向循环次数，调大mm基本块
+            baseMmm = std::min(BASE_LEN_256, AlignData(static_cast<uint32_t>(td_.opInfo.get_S1()), FRACTAL_NUM));
+            baseNmm = std::min(BASE_LEN_128, AlignData(static_cast<uint32_t>(td_.opInfo.get_S2()), FRACTAL_NUM));
+            needSetFixSplit = true;
+        } else if (td_.opInfo.get_S2() < S_LEN_1024) {
+            mmRatio = MM_RATIO_8; // S2方向满配比，减少S2方向数据重复搬运
+        }
+    }
+
     // 优先S2方向配比，S2方向不够时，S1方向配比，但保证S1和S2方向的配比不超过MM_RATIO
     s1Ratio = 1;
     s2Ratio = CeilCommon(td_.opInfo.get_S2(), baseNmm);
@@ -1304,13 +1321,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
         tmpData_.pseAlibiBaseS2 = PSE_ALIBI_S2_LIMIT_SIZE;
         int64_t s2Tail = td_.opInfo.get_S2() % PSE_ALIBI_S2_LIMIT_SIZE;
         if (s2Tail != 0) {
-            tmpData_.pseAlibiBaseS1 = std::min(static_cast<int64_t>(baseMmm),
+            tmpData_.pseAlibiBaseS1 = std::min(static_cast<int64_t>(BASE_LEN_128),
                                                UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
         } else {
-            tmpData_.pseAlibiBaseS1 = std::min(static_cast<int64_t>(baseMmm),
+            tmpData_.pseAlibiBaseS1 = std::min(static_cast<int64_t>(BASE_LEN_128),
                                                UB_BASIC_LIMIT_SIZE / tmpData_.pseAlibiBaseS2);
         }
-        tmpData_.pseAlibiBaseS1 = std::max(tmpData_.pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / baseMmm);
+        tmpData_.pseAlibiBaseS1 = std::max(tmpData_.pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / BASE_LEN_128);
         int64_t pseAlibiBytes = AlignUp(tmpData_.pseAlibiBaseS2 * tmpData_.pseAlibiBaseS1 * 2, GM_ALIGN) *
                                 td_.opInfo.get_usedCoreNum();
         workspaces[0] += pseAlibiBytes;
@@ -1804,6 +1821,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm4TilingData(uint32_t
     mm4.SetShape(singleN, td_.opInfo.get_D(), singleM);
     mm4.SetOrgShape(m, n, ka, kb);
     mm4.SetBias(false);
+    if (needSetFixSplit) {
+        int64_t s2Align = (td_.opInfo.get_S2() + FRACTAL_NUM - 1) / FRACTAL_NUM * FRACTAL_NUM;
+        int64_t baseM = std::min(BASE_LEN_256, static_cast<uint32_t>(s2Align));
+        mm4.SetFixSplit(baseM, -1, -1);
+    }
     mm4.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize);
     OPS_ERR_IF((mm4.GetTiling(td_.mm4TilingData) != 0),
                 OPS_LOG_W(context_, "FlashAttentionScoreGradTilingS1s2Bn2 mm4 GetTiling Failed."),
