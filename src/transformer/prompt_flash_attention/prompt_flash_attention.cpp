@@ -199,9 +199,6 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
         } else if (TILING_KEY_IS(1000000000002001612)) {
             // BNSD layout HighPrecision 
             INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_IBSHARE_NORM>);
-        } else if (TILING_KEY_IS(1000000000102001612)) {
-            // Prefix BNSD layout HighPrecision 
-            INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_IBSHARE_NORM, true>);
         } else if (TILING_KEY_IS(1000000000000101012)) {
             // no anti-quant path for CVDIFF-BSH, half in half out
             if (maskByteNum == FLOAT16BYTENUM) {
@@ -251,8 +248,6 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_NORM, true>);
         } else if (TILING_KEY_IS(1000000000002001012)) {
             INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_IBSHARE_NORM>);
-        } else if (TILING_KEY_IS(1000000000102001012)) {  // enable prefix
-            INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_IBSHARE_NORM, true>);
         } else if (TILING_KEY_IS(1000000800000001012)) {
             // anti-quant path for CVDIFF-BNSD, half in half out
             INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t>);

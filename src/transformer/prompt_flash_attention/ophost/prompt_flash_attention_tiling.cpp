@@ -572,7 +572,7 @@ bool PromptFlashAttentionTiling::EnableSplitSeqOneN(PromptFlashAttentionTilingDa
 
     GetPreNextTokensLeftUp(tilingData, actualSeqLength, actualSeqLengthKV, preTokensLeftUp, nextTokensLeftUp);
 
-    if (enableMatmulNorm && !enableLeftPadding && !enableRingAttention && (b == 1) && ((n == 12) || (n == 40)) &&  // 12 : headNumSize, 40 : headNumSize
+    if (enableMatmulNorm && !isKVHasPrefix && !enableLeftPadding && !enableRingAttention && (b == 1) && ((n == 12) || (n == 40)) &&  // 12 : headNumSize, 40 : headNumSize
         (baseParams->get_isActualSeqLengthsNull() == 1) && (baseParams->get_isActualSeqLengthsKVNull() == 1) &&
         (baseParams->get_isKvContinuous() == 1) && (actualSeqLength == actualSeqLengthKV) && (actualSeqLength >= seq16K) &&
         (actualSeqLength % 256 == 0) && (baseParams->get_sparseMode() == SPARSE_MODE_BAND) &&
@@ -2186,14 +2186,17 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
         uint32_t prefixKeyDim = contextKeyParams.keySharedPrefix->GetStorageShape().GetDimNum();
         uint32_t prefixValueDim = contextKeyParams.valueSharedPrefix->GetStorageShape().GetDimNum();
-        OPS_ERR_IF(((prefixKeyDim != keyShape->GetStorageShape().GetDimNum()) || (prefixKeyDim != prefixValueDim)),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix dim num is invalid, key_shared_prefix dim:%u, value_shared_prefix dim:%u!", prefixKeyDim, prefixValueDim),
+        uint32_t KVDim = keyShape->GetStorageShape().GetDimNum();
+        OPS_ERR_IF(((prefixKeyDim != KVDim) || (prefixKeyDim != prefixValueDim)),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "dim num of key_shared_prefix and value_shared_prefix should be same with KV,\
+                    but key_shared_prefix dim(%u), value_shared_prefix dim(%u), KV dim(%u)!", prefixKeyDim, prefixValueDim, KVDim),
                     return ge::GRAPH_FAILED);
         for (uint32_t i = 0; i < prefixKeyDim; i++) {
             uint32_t tmpPrefixKeyDim = contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(i);
             uint32_t tmpPrefixValueDim = contextKeyParams.valueSharedPrefix->GetStorageShape().GetDim(i);
             OPS_ERR_IF(((tmpPrefixKeyDim != tmpPrefixValueDim) || (tmpPrefixKeyDim == 0)),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid prefix dim, key_shared_prefix[%u]:%u, value_shared_prefix[%u]:%u!", i, tmpPrefixKeyDim, i, tmpPrefixValueDim),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of key_shared_prefix should be same with value_shared_prefix,\
+                        but key_shared_prefix[%u]:%u, value_shared_prefix[%u]:%u!", i, tmpPrefixKeyDim, i, tmpPrefixValueDim),
                         return ge::GRAPH_FAILED);
         }
     }
@@ -2398,14 +2401,19 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     uint32_t actualSharedPrefixLen = 0U;
-    if (isKVHasPrefix && contextKeyParams.actualSharedPrefixLen != nullptr) {
-        OPS_ERR_IF(((contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetShapeSize() != 1) ||
-                    (contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetDimNum() != 1)),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen input is invalid!"),
+    if (isKVHasPrefix && contextKeyParams.actualSharedPrefixLen != nullptr &&
+        (contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetShapeSize() > 0)) {
+        uint32_t prefixDimNum = contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetDimNum();
+        OPS_ERR_IF((prefixDimNum != 1),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen dim num(%u) should be 1!", prefixDimNum),
+                    return ge::GRAPH_FAILED);
+        uint32_t prefixShapeSize = contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetShapeSize();
+        OPS_ERR_IF((prefixShapeSize != 1),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen length(%u) should be 1!", prefixShapeSize),
                     return ge::GRAPH_FAILED);
         actualSharedPrefixLen = static_cast<uint32_t>(contextKeyParams.actualSharedPrefixLen->GetData<int64_t>()[0]);
         OPS_ERR_IF((actualSharedPrefixLen > prefixSeqInnerSize),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen[%u] should be smaller than prefixSeqInnerSize[%u]!", actualSharedPrefixLen, prefixSeqInnerSize),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen(%u) must be in range[0, %u]!", actualSharedPrefixLen, prefixSeqInnerSize),
                     return ge::GRAPH_FAILED);
         tilingData.promptAttentionBaseParams.set_isActualSharedPrefixLenNull(0);
     } else {
@@ -2416,15 +2424,15 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     if (isKVHasPrefix) {
         OPS_ERR_IF((bPreifx != 1),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix batch %u only support 1!", bPreifx),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix batch num(%u) only support 1!", bPreifx),
                     return ge::GRAPH_FAILED);
         if (inputLayout == InputLayout::BSH) {
             OPS_ERR_IF((hPreifx != h / tilingData.promptAttentionBaseParams.get_headNumRatio()),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix H:%u shoueld be same wath KV!", hPreifx),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix H(%u) should be same with KV H(%u)!", hPreifx, h / tilingData.promptAttentionBaseParams.get_headNumRatio()),
                         return ge::GRAPH_FAILED);
         } else {
             OPS_ERR_IF((nPreifx != (*n) / tilingData.promptAttentionBaseParams.get_headNumRatio()) || (dPreifx != h / (*n)),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix N:%u and D:%u shoueld be same with KV!", nPreifx, dPreifx),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix N(%u) and D(%u) should be same with KV N(%u) and D(%u)!", nPreifx, dPreifx, (*n) / tilingData.promptAttentionBaseParams.get_headNumRatio(), h / (*n)),
                         return ge::GRAPH_FAILED);
         }
     }
