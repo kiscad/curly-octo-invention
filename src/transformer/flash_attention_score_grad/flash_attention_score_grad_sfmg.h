@@ -99,8 +99,8 @@ FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LAYOUT>::Init(
     s1 = TilingData->s1s2BNGS1S2BaseParams.s1;
     s2 = TilingData->s1s2BNGS1S2BaseParams.s2;
     d = TilingData->s1s2BNGS1S2BaseParams.d;
-    int64_t blockNum = BLOCK_BYTE_SIZE / sizeof(T1);
-    dAlign = (d + blockNum - 1) / blockNum * blockNum;
+    int64_t blockNums = BLOCK_BYTE_SIZE / sizeof(T1);
+    dAlign = (d + blockNums - 1) / blockNums * blockNums;
     actual_seq_qlen_addr = actual_seq_qlen;
 
     if constexpr(INPUT_LAYOUT == TND) {
@@ -212,15 +212,15 @@ __aicore__ inline void FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LA
 {
     pipe_barrier(PIPE_ALL); // 去掉pre和sfmg之间的SyncALL，这里需要增加pipeALL
 
-    uint32_t usedCoreNum = TilingData->preSfmgTilingData.usedCoreNum;
-    if (cBlockIdx < usedCoreNum) {
+    uint32_t usedCoreNums = TilingData->preSfmgTilingData.usedCoreNum;
+    if (cBlockIdx < usedCoreNums) {
         LocalTensor<uint8_t> tempBuf = tmpBuf.Get<uint8_t>();
         LocalTensor<T2> sfmgClc1 = cast1Buf.Get<T2>();
         LocalTensor<T2> sfmgClc2 = cast2Buf.Get<T2>();
 
         int64_t singleCoreLoopTimes = TilingData->preSfmgTilingData.normalCoreLoopTimes;
         int64_t singleCoreLastLoopNBurstNum = TilingData->preSfmgTilingData.normalCoreLastLoopNBurstNum; // 普通单核最后一次loop处理多少个D
-        if (cBlockIdx == usedCoreNum - 1) {
+        if (cBlockIdx == usedCoreNums - 1) {
             singleCoreLoopTimes = TilingData->preSfmgTilingData.tailCoreLoopTimes;
             singleCoreLastLoopNBurstNum = TilingData->preSfmgTilingData.tailCoreLastLoopNBurstNum;
         }
@@ -239,6 +239,8 @@ __aicore__ inline void FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LA
             if (i == 0) {
                 input1Buf = input1Que.AllocTensor<T1>();
                 input2Buf = input2Que.AllocTensor<T1>();
+                InitIndex((startIdx + i * TilingData->preSfmgTilingData.singleLoopNBurstNum) * d,
+                           curS, actual_seq_qlen_addr);
                 CopyInSfmg(nBurst, curS, actual_seq_qlen_addr);
             }
 
@@ -262,6 +264,8 @@ __aicore__ inline void FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LA
                 int64_t nextNBurst = i == singleCoreLoopTimes - 2 ? singleCoreLastLoopNBurstNum : nBurst;
                 input1Buf = input1Que.AllocTensor<T1>();
                 input2Buf = input2Que.AllocTensor<T1>();
+                InitIndex((startIdx + (i + 1) * TilingData->preSfmgTilingData.singleLoopNBurstNum) * d,
+                           curS, actual_seq_qlen_addr);
                 CopyInSfmg(nextNBurst, curS, actual_seq_qlen_addr);
             }
 
