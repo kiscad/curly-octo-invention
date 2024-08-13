@@ -152,13 +152,13 @@ for (int offsetM = 0; offsetM < cubeTiling.baseM; offsetM += baseM) {
 | 场景                       | 输入 | 输出 | double buffer | temp buffer | 高阶api temp | baseM*baseN示例 | 总份数* ubCalcSize |
 | -------------------------- | ---- | ---- | ------------- | ----------- | ------------ | --------------- | ------------------ |
 | 高精度                     | 4    | 2    | 1             | 4           | 8            | 32*256=8kb      | 18*8kb=144kb       |
-| 高性能                     | 2    | 2    | 1             | 0           | 4            | 64*256=16kb     | 8*16kb=160kb       |
+| 高性能                     | 2    | 2    | 1             | 0           | 4            | 64*256=16kb     | 8*16kb=128kb       |
 | 量化输出float16            | 2    | 1    | 1             | 2           | 4            | 64*256=16kb     | 9*16kb=144kb       |
-| 量化输出bfloat16           | 4    | 2    | 1             | 6           | 8            | 64*256=16kb     | 20*16kb=144kb      |
+| 量化输出bfloat16           | 4    | 2    | 1             | 6           | 8            | 64*256=16kb     | 20*8kb=160kb      |
 | 伪量化float16激活函数      | 2    | 2    | 2             | 0           | 4            | 32*256=8kb      | 13*8kb=104kb       |
-| 伪量化float16 cast weight  | 1    | 2    | 2             | 0           | 0            | 同上            | 同上               |
+| 伪量化float16 cast weight  | 1    | 2    | 2             | 0           | 0            | 同上            | scale按一份计入上一行总份数 |
 | 伪量化bfloat16激活函数     | 4    | 2    | 2             | 4           | 6            | 32*256=8kb      | 23*8kb=184kb       |
-| 伪量化bfloat16 cast weight | 1    | 2    | 2             | 0           | 6            | 同上            | 同上               |
+| 伪量化bfloat16 cast weight | 1    | 2    | 2             | 0           | 6            | 同上            | scale按一份计入上一行总份数 |
 
 说明：
 
@@ -166,7 +166,8 @@ for (int offsetM = 0; offsetM < cubeTiling.baseM; offsetM += baseM) {
 2. temp buffer为FFN算子处理过程中要用到的UB临时空间，如激活函数(float32)->Cast(bfloat16)，激活函数的输出是在UB临时空间上；
 3. 高级api temp指给高级api预留的临时空间，高阶api除了输入输出，其计算过程中也需要占用除此之外的UB buffer，一般预留2倍输入大小；
 4. 为简化不同场景的计算逻辑和性能的稳定，ubCalcSize按8kb对齐；
-5. 以UB大小192kb为例，最后两列给出ubCalcSize的最大取值和最终UB buffer的总占用大小。
+5. 以UB大小192kb为例，最后两列给出ubCalcSize的最大取值和最终UB buffer的总占用大小；
+6. 伪量化场景内存分配额外考虑scale占用一份。
 
 # 4 流水并行
 

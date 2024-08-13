@@ -488,9 +488,9 @@ ge::graphStatus FFNTiling::FFNGetQuantScale(const gert::TilingContext *context, 
         if (quantScaleShape != nullptr) {
             uint32_t quantScaleDimNum = quantScaleShape->GetStorageShape().GetDimNum();
             uint32_t scaleShape0 = quantScaleShape->GetStorageShape().GetDim(0);
-            if (tokensArrTensor == nullptr && scaleShape0 == n1) { // quant scale shape为(N)
+            if (tokensArrTensor == nullptr && scaleShape0 == n1) { // quant scale shape is (N)
                 isSmooth = true;
-            } else if (tokensArrTensor != nullptr && quantScaleDimNum == DIMS_2) { // quant scale shape为(E,N)
+            } else if (tokensArrTensor != nullptr && quantScaleDimNum == DIMS_2) { // quant scale shape is(E,N)
                 isSmooth = true;
             }
         } else {
