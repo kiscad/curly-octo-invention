@@ -2273,12 +2273,12 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     if (inputType == ge::DT_INT8) {
         OPS_ERR_IF((deqScale1Shape == nullptr) || (quantScale1Shape == nullptr) || (deqScale2Shape == nullptr),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "dequant scale or fisrt quant scale is nullptr when input type is int8."),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "dequant scale or first quant scale is nullptr when input type is int8."),
                     return ge::GRAPH_FAILED);
         OPS_ERR_IF((deqScale1Shape != nullptr && deqScale1Shape->GetStorageShape().GetShapeSize() == 0) ||
                         (quantScale1Shape != nullptr && quantScale1Shape->GetStorageShape().GetShapeSize() == 0) ||
                         (deqScale2Shape != nullptr && deqScale2Shape->GetStorageShape().GetShapeSize() == 0),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "dequant scale or fisrt quant scale is empty tensor when input type is int8."),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "dequant scale or first quant scale is empty tensor when input type is int8."),
                     return ge::GRAPH_FAILED);
     }
 
