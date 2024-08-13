@@ -199,7 +199,7 @@ void PromptFlashAttentionTiling::UpdateTilingKeyFlag(ContextParamsForPFATiling& 
     if ((queryDtype == ge::DT_FLOAT16) && (kvDtype == ge::DT_INT8)) {
         binaryFlag += 8;    // 4bit flag位，最左侧表示是否进行反量化操作，对应值2**3 = 8，剩下3bit预留
     }
-    tilingKey += (binaryFlag * 100000000000);
+    tilingKey += (binaryFlag * 100000000000); // 若进行了反量化则加8*100000000000
     return;
 }
 
@@ -240,7 +240,7 @@ size_t PromptFlashAttentionTiling::GetPFAWorkSpaceSize(PromptFlashAttentionTilin
             if (enableKvAntiquant) {
                 int32_t KvAntiquantSize = tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize() * \
                                  tilingData.promptAttentionBaseParams.get_alignedHeadSize();
-                workspaceSize += coreNum * dataTypeSize * KvAntiquantSize * 2;  // key value
+                workspaceSize += coreNum * dataTypeSize * KvAntiquantSize * 2;  // key value，2用来保证对齐
             }
             if (enablePA) {
                 workspaceSize += coreNum * 2 * 2 * 64;  // 2 bmm, db, 保证每个结构体64B对齐，dcci cacheline需要
@@ -290,14 +290,14 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
 
     // 针对CV分离模板的KV cache反量化，当前只处理CV分离模板里Q是FP16的情况。
     if ((inputDataType == ge::DT_FLOAT16 || inputDataType == ge::DT_BF16) && (tilingMod == TilingMod::CVDIFF)) {
-        tilingKey = 1012;   // 已经在CV分离分支，+1000；走new_tiling，+10；不区分tail/notail，+2
+        tilingKey = 1012;   // 1012：已经在CV分离分支，+1000；走new_tiling，+10；不区分tail/notail，+2
         tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // fp16高精度模式，视作一种type 600
         tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0; // 100: bf16
-        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0;
+        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0;  // 输出为bf16时加10000
         tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0;  // 20000: outputDataType == ge::DT_INT8的情况
-        tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;
+        tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;  // inputLayout为BSH、SH或BSND时加100000
         tilingKey += (enableMatmulNorm ? 1000000 : 0);      // 1000000: enableMatmulNorm的情况
-        tilingKey += (enableMatmulNorm && enableSplitSeqOneN ? 1000000 : 0);
+        tilingKey += (enableMatmulNorm && enableSplitSeqOneN ? 1000000 : 0); // 同时满足enableSplitSeqOneN再加1000000
         UpdateTilingKeyFlag(contextKeyParams, tilingKey);   // 判断是否进行反量化，并结合其余预留bit位生成二进制数，取其十进制表达数
     }
 
@@ -575,7 +575,7 @@ bool PromptFlashAttentionTiling::EnableSplitSeqOneN(PromptFlashAttentionTilingDa
     if (enableMatmulNorm && !isKVHasPrefix && !enableLeftPadding && !enableRingAttention && (b == 1) && ((n == 12) || (n == 40)) &&  // 12 : headNumSize, 40 : headNumSize
         (baseParams->get_isActualSeqLengthsNull() == 1) && (baseParams->get_isActualSeqLengthsKVNull() == 1) &&
         (baseParams->get_isKvContinuous() == 1) && (actualSeqLength == actualSeqLengthKV) && (actualSeqLength >= seq16K) &&
-        (actualSeqLength % 256 == 0) && (baseParams->get_sparseMode() == SPARSE_MODE_BAND) &&
+        (actualSeqLength % 256 == 0) && (baseParams->get_sparseMode() == SPARSE_MODE_BAND) &&  // actualSeqLength整除256时
         ((preTokensLeftUp == seq16K) || (preTokensLeftUp == seq32K)) && (nextTokensLeftUp == 0)) {
         enableSplitSeqOneN = true;
     }
@@ -654,7 +654,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
 bool PromptFlashAttentionTiling::EnableMTE2BmmPipe(PromptFlashAttentionTilingData& tilingData,
                                                    matmul_tiling::MatmulApiTiling& bmm, TCubeTiling& bmmTilingData,
                                                    uint32_t sOuterFactor, uint32_t sInnerFactor) {
-    if (tilingData.promptAttentionBaseParams.get_seqSize() > 16) { // 小艺投机推理
+    if (tilingData.promptAttentionBaseParams.get_seqSize() > 16) { // size大于16时进行小艺投机推理
         return true;
     }
     uint32_t baseK = 32U;
@@ -1019,7 +1019,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
 uint32_t PromptFlashAttentionTiling::CalculateL1SizeUsed(PromptFlashAttentionTilingData& tilingData, const uint32_t typeByteSize)
 {
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-        return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize() * 3); // 需要两块tscm buf给a1、b1 or b1、b2
+        return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize() * 3); // 3：额外需要两块tscm buf给a1、b1 or b1、b2
     }
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND910B) {
         return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize());
@@ -2985,8 +2985,8 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTiling(uint32_t hDivN, uint3
     }
     minFactor = rectangleQueue.front();
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-        minFactor = std::min(minFactor, (tilingData.promptAttentionBaseParams.get_seqSize() + 16 - 1) / 16 * 16);
-        rectangleFactor = std::min(rectangleFactor, (tilingData.promptAttentionBaseParams.get_seqInnerSize() + 16 - 1) / 16 * 16);
+        minFactor = std::min(minFactor, (tilingData.promptAttentionBaseParams.get_seqSize() + 16 - 1) / 16 * 16); // 向上取整到16的整数倍
+        rectangleFactor = std::min(rectangleFactor, (tilingData.promptAttentionBaseParams.get_seqInnerSize() + 16 - 1) / 16 * 16); // 向上取整到16的整数倍
     }
 
     while (true) {
@@ -3070,7 +3070,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionComputeCVDiffParams(PromptF
         do {
             srcShape = Shape({sKvAntiquantFactor, tilingData.promptAttentionBaseParams.get_alignedHeadSize()});
             GetAscendAntiQuantMaxMinTmpSize(srcShape, scaleShape, false, ge::DT_INT8, inputType, kvAntiquantApiSizeMax, kvAntiquantApiSize);
-            ubSizeRemain = ubSizeRemainTmp - kvAntiquantApiSize - tilingData.promptAttentionBaseParams.get_alignedHeadSize() * 2 * FLOAT16SIZE - // scale offset fp16
+            ubSizeRemain = ubSizeRemainTmp - kvAntiquantApiSize - tilingData.promptAttentionBaseParams.get_alignedHeadSize() * 2 * FLOAT16SIZE - // scale offset fp16，headSize的2倍乘fp16的size
                 (sKvAntiquantFactor * tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE) * 1);   // 输入输出
             if (ubSizeRemain < 0) {
                 sKvAntiquantFactor -= 1;
@@ -3319,19 +3319,19 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
         if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 200) {            // D: [200, ...)
             minFactor = 64;    // 64: 调整基本块Souter的大小到64
             rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
-            softmaxSOuterFactor = 8;
+            softmaxSOuterFactor = 8;  // 8：调整softmaxSOuter为8
         } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 128) {     // D: [128, 200)
-            minFactor = 128;
+            minFactor = 128;          // 128：调整基本块Souter的大小到128
             rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
-            softmaxSOuterFactor = 8;
+            softmaxSOuterFactor = 8;  // 8：调整softmaxSOuter为8
         } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 32) {      // D: [32, 128)
-            minFactor = 128;
+            minFactor = 128;          // 128：调整基本块Souter的大小到128
             rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
-            softmaxSOuterFactor = 16;
+            softmaxSOuterFactor = 16; // 16：调整softmaxSOuter为16
         } else {                                                                            // D: (0, 32)
-            minFactor = 128;
+            minFactor = 128;          // 128：调整基本块Souter的大小到128
             rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
-            softmaxSOuterFactor = 32;
+            softmaxSOuterFactor = 32; // 32：调整softmaxSOuter为32
         }
     }
     if (enablePA) {
