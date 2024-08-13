@@ -243,6 +243,11 @@ static aclnnStatus analysisAxis(const aclTensor *query, const aclTensor *key, co
         }
     }
 
+    if (shapeInfo.axes.d > 512) { // 512: D is limited at 512
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "D should <= 512, but D = %ld.", shapeInfo.axes.d);
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+
     OP_LOGD("Analysis axis success. "
             "The axis result: [B]: %ld, [n1]: %ld, [n2]: %ld, [s1]: %ld, [s2]: %ld, [d]: %ld",
             shapeInfo.axes.b, shapeInfo.axes.n1, shapeInfo.axes.n2, shapeInfo.axes.s1, shapeInfo.axes.s2,
