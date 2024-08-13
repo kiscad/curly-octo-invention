@@ -173,11 +173,11 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
                     OPS_LOG_E("FusedInferAttentionScore", "N is not the same across batch and Key Value under tensorlist mode!");
                     return ge::GRAPH_FAILED;
                 }
-                if ((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(3) != standardD) || (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(3) != standardD)) {
+                if ((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(3) != standardD) || (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(3) != standardD)) {    // 3: 获取第三维
                     OPS_LOG_E("FusedInferAttentionScore", "D is not the same across batch and Key Value under tensorlist mode!");
                     return ge::GRAPH_FAILED;
                 }
-                if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(2) != contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(2)) {
+                if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(2) != contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(2)) {         // 2: 获取第二维
                     OPS_LOG_E("FusedInferAttentionScore", "S from Key and Value does NOT equal but they should!");
                     return ge::GRAPH_FAILED;
                 }
@@ -185,7 +185,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
                     contextKeyParams.emptyTensor = 1;
                 }
                 cumulativeKeyS += contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(2);
-                cumulativeValueS += contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(2);
+                cumulativeValueS += contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(2);   // 2: 获取第二维
                 contextKeyParams.maxKVs = std::max(contextKeyParams.maxKVs, uint32_t(contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(2)));
             }
         } else {                                                  // check N and D, respectively, are the same across batches and KVs under BSND
@@ -202,7 +202,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
                     OPS_LOG_E("FusedInferAttentionScore", "N is not the same across batch and Key Value under tensorlist mode!");
                     return ge::GRAPH_FAILED;
                 }
-                if ((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(3) != standardD) || (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(3) != standardD)) {
+                if ((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(3) != standardD) || (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(3) != standardD)) {     // 3: 获取第三维
                     OPS_LOG_E("FusedInferAttentionScore", "D is not the same across batch and Key Value under tensorlist mode!");
                     return ge::GRAPH_FAILED;
                 }
@@ -406,7 +406,7 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext* context)
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 3!"),
                     return ge::GRAPH_FAILED);
-        tempD = tempQ->GetStorageShape().GetDim(2);
+        tempD = tempQ->GetStorageShape().GetDim(2);   // 2: 获取第二维
         OPS_ERR_IF((tempQ->GetStorageShape() != tempOut->GetStorageShape()),
                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is NSD and Query shape size[%ld, %ld, %ld] does NOT match Attention Out shape size[%ld, %ld, %ld]!",
                     tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(2),

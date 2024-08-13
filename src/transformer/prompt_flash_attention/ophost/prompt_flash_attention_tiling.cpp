@@ -294,9 +294,9 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
         tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // fp16高精度模式，视作一种type 600
         tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0; // 100: bf16
         tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0;
-        tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0;
+        tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0;  // 20000: outputDataType == ge::DT_INT8的情况
         tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;
-        tilingKey += (enableMatmulNorm ? 1000000 : 0);
+        tilingKey += (enableMatmulNorm ? 1000000 : 0);      // 1000000: enableMatmulNorm的情况
         tilingKey += (enableMatmulNorm && enableSplitSeqOneN ? 1000000 : 0);
         UpdateTilingKeyFlag(contextKeyParams, tilingKey);   // 判断是否进行反量化，并结合其余预留bit位生成二进制数，取其十进制表达数
     }
@@ -390,7 +390,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitOutputSplit(uint64_t to
     uint32_t singleCoreSize = (totalSize + curCoreNum - 1) / (curCoreNum); // 向上取整, coreNum获取时已校验非0
 
     if (outputType == ge::DT_INT8) {
-        singleCoreSize = (singleCoreSize + 1) / 2 * 2;        // int8场景，初始化填0时按照half类型填，要求每个核分到的点数必须是偶数
+        singleCoreSize = (singleCoreSize + 1) / 2 * 2;        // 2：int8场景，初始化填0时按照half类型填，要求每个核分到的点数必须是偶数
     }
 
     initParams->set_singleCoreSize(singleCoreSize);
@@ -1086,7 +1086,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckArgsLegal(PromptFlashA
                     tilingData.promptAttentionTensorSizeRect.get_mmResUbSize() +
                     tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() * 2 + // 2:2 mm2 ub
                     SOFTMAX_BUFFER_NUM * tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize()) *
-                    typeByteSize - tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize() * 4 - queueBufferSize * maskTypeSize * 2;
+                    typeByteSize - tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize() * 4 - queueBufferSize * maskTypeSize * 2;    // 4: 将获取的softmaxExpSize乘4
         tilingData.promptAttentionTensorSizeRect.set_tmpSoftMaxV2Size((ubSizeRemain + apiTmpSize) / UB_ALIGN * UB_ALIGN);
         tilingData.promptAttentionTensorSizeRect.set_mm1TmpUbSize(mm1bufSize.ubSize);
         tilingData.promptAttentionTensorSizeRect.set_mm2TmpUbSize(mm2bufSize.ubSize);
@@ -2623,7 +2623,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     if ((inputLayout == InputLayout::BSND) || (inputLayout == InputLayout::BSH)) {
                         actualSeqLengthsKV[i] = contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(1);
                     } else {
-                        actualSeqLengthsKV[i] = contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(2);
+                        actualSeqLengthsKV[i] = contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(2);   // 2：获取第二维
                     }
                 }
             } else {
@@ -2742,7 +2742,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     if ((curShortSocName == platform_ascendc::SocVersion::ASCEND310P )&& softmaxDataTypeNZ_ == FLOAT16SIZE) {
-        sparseModeVal = 99; // 310p临时用sparse字段表示是否走近似计算方案
+        sparseModeVal = 99; // 99：310p临时用sparse字段表示是否走近似计算方案
     }
     tilingData.promptAttentionBaseParams.set_dimNumOfseq(lenDims);
     tilingData.promptAttentionBaseParams.set_scaleValue(*scaleValue);
@@ -3309,20 +3309,20 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ||
         (inputType == ge::DT_BF16)) {      // 高精度模式或bf16生效时，起始tiling块做调整
         if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 200) {            // D: [200, ...)
-            minFactor = 64;
-            rectangleFactor = 512;
+            minFactor = 64;    // 64: 调整基本块Souter的大小到64
+            rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
             softmaxSOuterFactor = 8;
         } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 128) {     // D: [128, 200)
             minFactor = 128;
-            rectangleFactor = 512;
+            rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
             softmaxSOuterFactor = 8;
         } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 32) {      // D: [32, 128)
             minFactor = 128;
-            rectangleFactor = 512;
+            rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
             softmaxSOuterFactor = 16;
         } else {                                                                            // D: (0, 32)
             minFactor = 128;
-            rectangleFactor = 512;
+            rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
             softmaxSOuterFactor = 32;
         }
     }
