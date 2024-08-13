@@ -228,7 +228,6 @@ __aicore__ inline void FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LA
         int64_t startIdx = cBlockIdx * TilingData->preSfmgTilingData.normalCoreNBurstNums;
         int64_t nBurst = TilingData->preSfmgTilingData.singleLoopNBurstNum;
         int64_t curS = s1;
-        InitIndex(startIdx * d, curS, actual_seq_qlen_addr);
 
         for (int64_t i = 0; i < singleCoreLoopTimes; i++) {
             if (i == singleCoreLoopTimes - 1) {
