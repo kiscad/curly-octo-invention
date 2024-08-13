@@ -857,9 +857,11 @@ public:
                                 td_.opInfo.get_sKVAlign();
         uint64_t allNumMulGm = td_.opInfo.get_b() * td_.opInfo.get_n() * td_.opInfo.get_g() * td_.opInfo.get_sQ() *
                                td_.opInfo.get_sKVAlign();
-        td_.opInfo.set_dropGmWorkspaceLen(CeilCommon(allNumDropGm * FP16_BYTES_NUM, WORKSPACE_ALIGN_SIZE) *
+
+        // CV并行实现，需要申请双倍的bmm345的输入空间
+        td_.opInfo.set_dropGmWorkspaceLen(2 * CeilCommon(allNumDropGm * FP16_BYTES_NUM, WORKSPACE_ALIGN_SIZE) *
                                           WORKSPACE_ALIGN_SIZE);
-        td_.opInfo.set_mulGmWorkspaceLen(CeilCommon(allNumMulGm * FP16_BYTES_NUM, WORKSPACE_ALIGN_SIZE) *
+        td_.opInfo.set_mulGmWorkspaceLen(2 * CeilCommon(allNumMulGm * FP16_BYTES_NUM, WORKSPACE_ALIGN_SIZE) *
                                          WORKSPACE_ALIGN_SIZE);
 
         return ge::GRAPH_SUCCESS;

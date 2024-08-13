@@ -156,6 +156,12 @@ protected:
     int64_t mBlockIdx;
     int64_t bInNGSq;
 
+    int64_t pingPongDropOffset;
+    int64_t pingPongMulOffset;
+    uint32_t pingpongIdx = 1;
+    uint32_t lastPingpongIdx = 0;
+    uint32_t lastBCvInner = 0;
+
     DropMaskInfo dropMaskInfo = {0};
 
     constexpr static uint32_t ADDR_ALIGN_SIZE = 512;
@@ -167,13 +173,13 @@ protected:
 
     __aicore__ inline void FrontCompute(const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset,
                                         const int64_t &dropMaskOffset, const int64_t &bCvMmOffset,
-                                        const int64_t &bCvIndex);
+                                        const int64_t &bCvIndex, const int64_t &currentBatchRange);
 
     __aicore__ inline void ReCompute(const int64_t &batchSqCLoopOffset, const int64_t &batchSkvCLoopOffset,
                                      const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset,
                                      const int64_t &attenMaskOffset, const int64_t &dropMaskOffset,
                                      const int64_t &batchSoftmaxInputOffset, const int64_t &bCvMmOffset,
-                                     const int64_t &bCvIndex, const bool isCvTail);
+                                     const int64_t &bCvIndex, const bool isCvTail, const int64_t &currentBatchRange);
 
     __aicore__ inline void ClcSub(LocalTensor<T2> &frontResInner, LocalTensor<T2> &dpResInner,
                                   LocalTensor<T2> &sftFrontResInner);
@@ -196,18 +202,20 @@ protected:
                                       LocalTensor<float> &maxInner, LocalTensor<float> &sumInner);
 
     __aicore__ inline void ClcMm31(const GlobalTensor<T2> &tensorC, const GlobalTensor<T1> &tensorA,
-                                   const GlobalTensor<T1> &tensorB);
+                                   const GlobalTensor<T1> &tensorB, const uint32_t &currBCvInner, const bool &isSync);
 
     /* matmul 32 和 matmul31的区别在于输入TensorA是需要做Transpose的，且输出需要做G轴的reduce. */
     __aicore__ inline void ClcMm32(const GlobalTensor<T2> &tensorC, const GlobalTensor<T1> &tensorA,
-                                   const GlobalTensor<T1> &tensorB);
+                                   const GlobalTensor<T1> &tensorB, const uint32_t &currBCvInner, const bool &isSync);
 
     __aicore__ inline void ClcMm4(const GlobalTensor<T1> &tensorC, const GlobalTensor<T1> &tensorA,
-                                  const GlobalTensor<T1> &tensorB);
+                                  const GlobalTensor<T1> &tensorB, const uint32_t &currBCvInner, const bool &isSync);
 
     __aicore__ inline void Copy2Workspace(const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset,
                                           LocalTensor<T2> &mulResInner, LocalTensor<T2> &dvDropResInner,
                                           const int64_t &bCvMmOffset);
+    __aicore__ inline void ResetGm4Dkdv(const uint32_t &inputLayoutTmp, const int64_t &currBatchSkvLoopOffset,
+                                        const uint32_t &currBCvInner);
 };
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout>
@@ -285,6 +293,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
     dkWorkspaceLen = ordTilingData_->opInfo.dkWorkspaceLen;
     dropGmWorkspaceLen = ordTilingData_->opInfo.dropGmWorkspaceLen;
     mulGmWorkspaceLen = ordTilingData_->opInfo.mulGmWorkspaceLen;
+
+    pingPongDropOffset = dropGmWorkspaceLen / 2 / sizeof(T1);
+    pingPongMulOffset = mulGmWorkspaceLen / 2 / sizeof(T1);
+
     innerTmpBufSize = ordTilingData_->singleCoreParams.innerTmpBufSize;
     vecQueIn1Size = ordTilingData_->singleCoreParams.vecQueIn1Size;
 
@@ -535,7 +547,7 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout>
 __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>::FrontCompute(
     const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset, const int64_t &dropMaskOffset,
-    const int64_t &bCvMmOffset, const int64_t &bCvIndex)
+    const int64_t &bCvMmOffset, const int64_t &bCvIndex, const int64_t &currentBatchRange)
 {
     uint32_t sftFrontResSize = bInNGSq * BLOCK_SIZE / sizeof(T2);
     LocalTensor<T2> sftFrontResInner = softmaxGradQue.AllocTensor<T2>();
@@ -658,12 +670,12 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
     if (bCvIndex == 0) {
         if (inputLayout == 1 || inputLayout == 2) {
             mm1.WaitIterateBatch();
-        } else {
+        } else if (currentBatchRange < 2) {
             // BSH只能同步
+            // bmm1
             mm1.SetTail(sQ, sKV, d);
             mm1.SetTensorA(this->dxGm[batchSqLoopOffset]);
             mm1.SetTensorB(this->valueGm[batchSkvLoopOffset], true);
-            // BSH
             for (uint32_t i = 0; i < bCvInner; i++) {
                 mm1.SetTensorA(this->dxGm[batchSqLoopOffset + i * n * g * sQ * d]);
                 mm1.SetTensorB(this->valueGm[batchSkvLoopOffset + i * n * sKV * d], true);
@@ -719,20 +731,29 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout>
 __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>::ClcMm31(
-    const GlobalTensor<T2> &tensorC, const GlobalTensor<T1> &tensorA, const GlobalTensor<T1> &tensorB)
+    const GlobalTensor<T2> &tensorC, const GlobalTensor<T1> &tensorA, const GlobalTensor<T1> &tensorB,
+    const uint32_t &currBCvInner, const bool &isSync)
 {
     mm31.SetTensorA(tensorA, false);
     mm31.SetTensorB(tensorB, false);
 
     if (inputLayout == 1 || inputLayout == 2) {
         // SBH, BNSD
-        mm31.template IterateBatch<true>(tensorC, bCvInner * n * g, bCvInner * n, false);
+        if (isSync) {
+          mm31.template IterateBatch<true>(tensorC, currBCvInner * n * g, currBCvInner * n, false);
+        } else {
+          mm31.template IterateBatch<false>(tensorC, currBCvInner * n * g, currBCvInner * n, false);
+        }
     } else {
         // BSH
-        for (uint32_t i = 0; i < bCvInner; i++) {
+        for (uint32_t i = 0; i < currBCvInner; i++) {
             mm31.SetTensorA(tensorA[i * n * g * sQ * sKV]);
             mm31.SetTensorB(tensorB[i * n * sKV * d], false);
-            mm31.template IterateBatch<true>(tensorC[i * n * g * sQ * d], n * g, n, false);
+            if (isSync) {
+              mm31.template IterateBatch<true>(tensorC[i * n * g * sQ * d], n * g, n, false);
+            } else {
+              mm31.template IterateBatch<false>(tensorC[i * n * g * sQ * d], n * g, n, false);
+            }
         }
     }
     mm31.End();
@@ -740,20 +761,29 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout>
 __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>::ClcMm32(
-    const GlobalTensor<T2> &tensorC, const GlobalTensor<T1> &tensorA, const GlobalTensor<T1> &tensorB)
+    const GlobalTensor<T2> &tensorC, const GlobalTensor<T1> &tensorA, const GlobalTensor<T1> &tensorB,
+    const uint32_t &currBCvInner, const bool &isSync)
 {
     mm32.SetTensorA(tensorA, true);
     mm32.SetTensorB(tensorB, false);
 
     if (inputLayout == 1 || inputLayout == 2) {
         // SBH, BNSD
-        mm32.template IterateBatch<true>(tensorC, bCvInner * n * g, bCvInner * n * g, false);
+        if (isSync) {
+          mm32.template IterateBatch<true>(tensorC, currBCvInner * n * g, currBCvInner * n * g, false);
+        } else {
+          mm32.template IterateBatch<false>(tensorC, currBCvInner * n * g, currBCvInner * n * g, false);
+        }
     } else {
         // BSH
-        for (uint32_t i = 0; i < bCvInner; i++) {
+        for (uint32_t i = 0; i < currBCvInner; i++) {
             mm32.SetTensorA(tensorA[i * n * g * sQ * sKV], true);
             mm32.SetTensorB(tensorB[i * n * g * sQ * d], false);
-            mm32.template IterateBatch<true>(tensorC[i * n * sKV * d], n * g, n * g, false);
+            if (isSync) {
+              mm32.template IterateBatch<true>(tensorC[i * n * sKV * d], n * g, n * g, false);
+            } else {
+              mm32.template IterateBatch<false>(tensorC[i * n * sKV * d], n * g, n * g, false);
+            }
         }
     }
     mm32.End();
@@ -762,19 +792,29 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout>
 __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>::ClcMm4(const GlobalTensor<T1> &tensorC,
                                                                                         const GlobalTensor<T1> &tensorA,
-                                                                                        const GlobalTensor<T1> &tensorB)
+                                                                                        const GlobalTensor<T1> &tensorB,
+                                                                                        const uint32_t &currBCvInner,
+                                                                                        const bool &isSync)
 {
     mm4.SetTensorA(tensorA, true);
     mm4.SetTensorB(tensorB, false);
     if (inputLayout == 1 || inputLayout == 2) {
         // SBH, BNSD
-        mm4.template IterateBatch<true>(tensorC, bCvInner * n * g, bCvInner * n * g, false);
+        if (isSync) {
+          mm4.template IterateBatch<true>(tensorC, currBCvInner * n * g, currBCvInner * n * g, false);
+        } else {
+          mm4.template IterateBatch<false>(tensorC, currBCvInner * n * g, currBCvInner * n * g, false);
+        }
     } else {
         // BSH
-        for (uint32_t i = 0; i < bCvInner; i++) {
+        for (uint32_t i = 0; i < currBCvInner; i++) {
             mm4.SetTensorA(tensorA[i * n * g * sQ * sKV], true);
             mm4.SetTensorB(tensorB[i * n * g * sQ * d], false);
-            mm4.template IterateBatch<true>(tensorC[i * n * sKV * d], n * g, n * g, false);
+            if (isSync) {
+              mm4.template IterateBatch<true>(tensorC[i * n * sKV * d], n * g, n * g, false);
+            } else {
+              mm4.template IterateBatch<false>(tensorC[i * n * sKV * d], n * g, n * g, false);
+            }
         }
     }
     mm4.End();
@@ -798,7 +838,7 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
     vecOutQue1.EnQue(castedMulResPad);
     vecOutQue1.DeQue<T1>();
 
-    DataCopyPad(mulWorkspaceGm[bCvMmOffset], castedMulResPad, intriParams);
+    DataCopyPad(mulWorkspaceGm[pingpongIdx * pingPongMulOffset + bCvMmOffset], castedMulResPad, intriParams);
     vecOutQue1.FreeTensor(castedMulResPad);
 
     LocalTensor<T1> castedDvDropResPad = vecOutQue1.AllocTensor<T1>();
@@ -807,7 +847,7 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
     vecOutQue1.EnQue(castedDvDropResPad);
     vecOutQue1.DeQue<T1>();
 
-    DataCopyPad(dropWorkspaceGm[bCvMmOffset], castedDvDropResPad, intriParams);
+    DataCopyPad(dropWorkspaceGm[pingpongIdx * pingPongDropOffset + bCvMmOffset], castedDvDropResPad, intriParams);
 
     vecOutQue1.FreeTensor(castedDvDropResPad);
 }
@@ -817,7 +857,8 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layou
 __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>::ReCompute(
     const int64_t &batchSqCLoopOffset, const int64_t &batchSkvCLoopOffset, const int64_t &batchSqLoopOffset,
     const int64_t &batchSkvLoopOffset, const int64_t &attenMaskOffset, const int64_t &dropMaskOffset,
-    const int64_t &batchReduceOffset, const int64_t &bCvMmOffset, const int64_t &bCvIndex, const bool isCvTail)
+    const int64_t &batchReduceOffset, const int64_t &bCvMmOffset, const int64_t &bCvIndex, const bool isCvTail,
+    const int64_t &currentBatchRange)
 {
     LocalTensor<T2> subResInner = vecClc1.AllocTensor<T2>();
     LocalTensor<T2> &mulResInner = subResInner;
@@ -844,14 +885,15 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
     if (bCvIndex == 0) {
         if (inputLayout == 1 || inputLayout == 2) {
             mm1.WaitIterateBatch();
-        } else {
+        } else if (currentBatchRange < 2) {
             // BSH 只支持同步
+            // bmm2
             mm1.SetTail(sQ, sKV, d);
-            mm1.SetTensorA(this->queryGm[batchSqCLoopOffset]);
-            mm1.SetTensorB(this->keyGm[batchSkvCLoopOffset], true);
+            mm1.SetTensorA(this->queryGm[batchSqLoopOffset]);
+            mm1.SetTensorB(this->keyGm[batchSkvLoopOffset], true);
             for (uint32_t i = 0; i < bCvInner; i++) {
-                mm1.SetTensorA(this->queryGm[batchSqCLoopOffset + i * n * g * sQ * d]);
-                mm1.SetTensorB(this->keyGm[batchSkvCLoopOffset + i * n * sKV * d], true);
+                mm1.SetTensorA(this->queryGm[batchSqLoopOffset + i * n * g * sQ * d]);
+                mm1.SetTensorB(this->keyGm[batchSkvLoopOffset + i * n * sKV * d], true);
                 mm1.template IterateBatch<true>(matmulResultBuffer2[i * n * g * sQ * sKV], n * g, n, false);
             }
         }
@@ -956,28 +998,26 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
     Copy2Workspace(batchSqLoopOffset, batchSkvLoopOffset, mulResInner, dvDropResInner, bCvMmOffset);
     vecClc1.FreeTensor(mulResInner);
     vecClc2.FreeTensor(dvDropResInner);
-
-    if (isCvTail) {
-        // 清除GM，否则pta连跑有问题
-        if (inputLayout == 1) {
-            // SBH
-            for (int64_t i = 0; i < sKV; i++) {
-                int64_t offset = batchSkvCLoopOffset + i * b * n * 1 * d;
-                int64_t num = bCvInner * n * 1 * d;
-                InitOutput<T2>(dkWorkspaceGm[offset], num, 0);
-                InitOutput<T1>(dvGm[offset], num, 0);
-            }
-        } else {
-            int64_t num = bCvInner * n * 1 * sKV * d;
-            InitOutput<T2>(dkWorkspaceGm[batchSkvCLoopOffset], num, 0);
-            InitOutput<T1>(dvGm[batchSkvCLoopOffset], num, 0);
-        }
-        ClcMm31(dqWorkspaceGm[batchSqCLoopOffset], mulWorkspaceGm, keyGm[batchSkvCLoopOffset]);
-        ClcMm32(dkWorkspaceGm[batchSkvCLoopOffset], mulWorkspaceGm, queryGm[batchSqCLoopOffset]);
-        ClcMm4(dvGm[batchSkvCLoopOffset], dropWorkspaceGm, dxGm[batchSqCLoopOffset]);
-    }
 }
 
+template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout>
+__aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>::ResetGm4Dkdv(
+    const uint32_t &inputLayoutTmp, const int64_t &currBatchSkvLoopOffset, const uint32_t &currBCvInner) {
+    // 清除GM，否则pta连跑有问题
+    if (inputLayoutTmp == 1) {
+        // SBH
+        for (int64_t i = 0; i < sKV; i++) {
+            int64_t offset = currBatchSkvLoopOffset + i * b * n * 1 * d;
+            int64_t num = currBCvInner * n * 1 * d;
+            InitOutput<T2>(dkWorkspaceGm[offset], num, 0);
+            InitOutput<T1>(dvGm[offset], num, 0);
+        }
+    } else {
+        int64_t num = currBCvInner * n * 1 * sKV * d;
+        InitOutput<T2>(dkWorkspaceGm[currBatchSkvLoopOffset], num, 0);
+        InitOutput<T1>(dvGm[currBatchSkvLoopOffset], num, 0);
+    }
+}
 
 // T1 INPUT_T, T2 CALC_T
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout>
@@ -988,11 +1028,15 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
         return;
     }
 
+    int64_t lastBatchSqLoopOffset = 0;
+    int64_t lastBatchSkvLoopOffset = 0;
+
     int64_t batchOffset = mBlockIdx * singleCoreBatchRange;
     int64_t currentBatchRange =
         singleCoreBatchRange < (bOut - batchOffset) ? singleCoreBatchRange : (bOut - batchOffset);
 
     for (int64_t batchIdx = 0; batchIdx < currentBatchRange; batchIdx++) {
+        pingpongIdx = 1 - pingpongIdx;
         int64_t bIdx = batchOffset + batchIdx;
         int64_t bCvSqOffset = 0;
         int64_t bCvSkvOffset = 0;
@@ -1053,6 +1097,56 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
         bCvInner = bCvInner < (b - bIdx * bCvInner) ? bCvInner : (b - bIdx * bCvInner);
         uint32_t bCvLoop = (bCvInner + bIn - 1) / bIn;
 
+        // 发射本轮bmm12
+        if (inputLayout == 1 || inputLayout == 2) {
+            // SBH, BNSD
+            mm1.SetTensorA(this->dxGm[batchSqLoopOffset]);
+            mm1.SetTensorB(this->valueGm[batchSkvLoopOffset], true);
+            mm1.template IterateBatch<false, true>(matmulResultBuffer1, bCvInner * n * g, bCvInner * n, false);
+
+            mm1.SetTensorA(this->queryGm[batchSqLoopOffset]);
+            mm1.SetTensorB(this->keyGm[batchSkvLoopOffset], true);
+            mm1.template IterateBatch<false, true>(matmulResultBuffer2, bCvInner * n * g, bCvInner * n, false);
+        } else if (currentBatchRange > 1) {
+            // 当循环大于1时，cv并行才可以显现效果，如果循环次数为1，保持原来的bmm12计算位置
+            // BSH只能同步
+            // bmm1
+            mm1.SetTail(sQ, sKV, d);
+            mm1.SetTensorA(this->dxGm[batchSqLoopOffset]);
+            mm1.SetTensorB(this->valueGm[batchSkvLoopOffset], true);
+            for (uint32_t i = 0; i < bCvInner; i++) {
+                mm1.SetTensorA(this->dxGm[batchSqLoopOffset + i * n * g * sQ * d]);
+                mm1.SetTensorB(this->valueGm[batchSkvLoopOffset + i * n * sKV * d], true);
+                mm1.template IterateBatch<true>(matmulResultBuffer1[i * n * g * sQ * sKV], n * g, n, false);
+            }
+            // BSH 只支持同步
+            // bmm2
+            mm1.SetTail(sQ, sKV, d);
+            mm1.SetTensorA(this->queryGm[batchSqLoopOffset]);
+            mm1.SetTensorB(this->keyGm[batchSkvLoopOffset], true);
+            for (uint32_t i = 0; i < bCvInner; i++) {
+                mm1.SetTensorA(this->queryGm[batchSqLoopOffset + i * n * g * sQ * d]);
+                mm1.SetTensorB(this->keyGm[batchSkvLoopOffset + i * n * sKV * d], true);
+                mm1.template IterateBatch<true>(matmulResultBuffer2[i * n * g * sQ * sKV], n * g, n, false);
+            }
+        }
+        mm1.End();
+
+        // 发射上一轮bmm345(第一轮不做bmm345)
+        if (batchIdx > 0) {
+          // 清除GM，否则pta连跑有问题
+          ResetGm4Dkdv(inputLayout, lastBatchSkvLoopOffset, lastBCvInner);
+
+          // 异步
+          ClcMm31(dqWorkspaceGm[lastBatchSqLoopOffset], mulWorkspaceGm[lastPingpongIdx * pingPongMulOffset],
+                  keyGm[lastBatchSkvLoopOffset], lastBCvInner, false);
+          ClcMm32(dkWorkspaceGm[lastBatchSkvLoopOffset], mulWorkspaceGm[lastPingpongIdx * pingPongMulOffset],
+                  queryGm[lastBatchSqLoopOffset], lastBCvInner, false);
+          ClcMm4(dvGm[lastBatchSkvLoopOffset], dropWorkspaceGm[lastPingpongIdx * pingPongDropOffset],
+                 dxGm[lastBatchSqLoopOffset], lastBCvInner, false);
+        }
+
+        // 发射本轮 vec
         for (uint32_t bCvIndex = 0; bCvIndex < bCvLoop; bCvIndex++) {
             if (inputLayout == 1) { // SBH即SBND
                 bCvSqOffset = bCvIndex * bIn * n * g * d;
@@ -1129,24 +1223,33 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout>:
                 dropMaskInfo.s2TotalSize = sKV;
             }
 
-            if (bCvIndex == 0 && (inputLayout == 1 || inputLayout == 2)) {
-                // SBH, BNSD
-                mm1.SetTensorA(this->dxGm[batchSqLoopOffset]);
-                mm1.SetTensorB(this->valueGm[batchSkvLoopOffset], true);
-                mm1.template IterateBatch<false, true>(matmulResultBuffer1, bCvInner * n * g, bCvInner * n, false);
-
-                mm1.SetTensorA(this->queryGm[batchSqLoopOffset]);
-                mm1.SetTensorB(this->keyGm[batchSkvLoopOffset], true);
-                mm1.template IterateBatch<false, true>(matmulResultBuffer2, bCvInner * n * g, bCvInner * n, false);
-            }
-
             FrontCompute(batchSqLoopOffset + bCvSqOffset, batchSkvLoopOffset + bCvSkvOffset,
-                         dropMaskOffset + bCvDropMaskOffset, bCvMmOffset, bCvIndex);
+                         dropMaskOffset + bCvDropMaskOffset, bCvMmOffset, bCvIndex, currentBatchRange);
             ReCompute(batchSqLoopOffset, batchSkvLoopOffset, batchSqLoopOffset + bCvSqOffset,
                       batchSkvLoopOffset + bCvSkvOffset, attenMaskOffset + bCvAttenMaskOffset,
                       dropMaskOffset + bCvDropMaskOffset, batchSoftmaxInputOffset + bCvSoftmaxInputOffset, bCvMmOffset,
-                      bCvIndex, isCvTail);
+                      bCvIndex, isCvTail, currentBatchRange);
         }
+
+        // 最后一个循环 直接发射本轮bmm345
+        if (batchIdx + 1 >= currentBatchRange) {
+          // 清除GM，否则pta连跑有问题
+          ResetGm4Dkdv(inputLayout, batchSkvLoopOffset, bCvInner);
+
+          ClcMm31(dqWorkspaceGm[batchSqLoopOffset], mulWorkspaceGm[pingpongIdx * pingPongMulOffset],
+                  keyGm[batchSkvLoopOffset], bCvInner, true);
+          ClcMm32(dkWorkspaceGm[batchSkvLoopOffset], mulWorkspaceGm[pingpongIdx * pingPongMulOffset],
+                  queryGm[batchSqLoopOffset], bCvInner, true);
+          ClcMm4(dvGm[batchSkvLoopOffset], dropWorkspaceGm[pingpongIdx * pingPongDropOffset],
+                 dxGm[batchSqLoopOffset], bCvInner, true);
+        }
+
+        // 备份本轮bmm345地址
+        lastBCvInner = bCvInner;
+        lastBatchSqLoopOffset = batchSqLoopOffset;
+        lastBatchSkvLoopOffset = batchSkvLoopOffset;
+        lastPingpongIdx = pingpongIdx;
+
     }
     SyncAll();
 }
