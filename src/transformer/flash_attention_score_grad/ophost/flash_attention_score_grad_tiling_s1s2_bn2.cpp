@@ -741,7 +741,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::NMDStrategy()
             baseMmm = std::min(BASE_LEN_256, AlignData(static_cast<uint32_t>(td_.opInfo.get_S1()), FRACTAL_NUM));
             baseNmm = std::min(BASE_LEN_128, AlignData(static_cast<uint32_t>(td_.opInfo.get_S2()), FRACTAL_NUM));
             needSetFixSplit = true;
-        } else if (td_.opInfo.get_S2() < S_LEN_1024) {
+        } else if (td_.opInfo.get_S2() > S_LEN_512 && td_.opInfo.get_S2() < S_LEN_1024) {
             mmRatio = MM_RATIO_8; // S2方向满配比，减少S2方向数据重复搬运
         }
     }
