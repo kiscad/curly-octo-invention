@@ -1331,8 +1331,8 @@ ge::graphStatus IFATiling::ProcessBlockTable() {
   totalBlockNum_ = context_->kCache[0]->GetStorageShape().GetDim(0);
   OPS_ERR_IF(maxActualseq_ > blockSize_ * maxBlockNumPerBatch_,
              OPS_LOG_E(context_->opName,
-                       "Invalid actual seq length for PA, max actual seq length(%d) "
-                       "is larger than blocksize(%d) * max block num per batch(%d)",
+                       "Invalid actual seq length for PA, max actual seq length(%u) "
+                       "is larger than blocksize(%u) * max block num per batch(%u)",
                        maxActualseq_, blockSize_, maxBlockNumPerBatch_),
              return ge::GRAPH_FAILED);
   return ge::GRAPH_SUCCESS;
