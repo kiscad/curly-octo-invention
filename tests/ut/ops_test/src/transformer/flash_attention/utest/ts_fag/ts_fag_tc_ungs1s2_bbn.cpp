@@ -29,7 +29,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
 
     FagCase("Fag_Ungs1s2Bbn_Case_001_BNSD", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000023199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -47,7 +47,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Ungs1s2Bbn_Case_001_SBH", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000013199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -65,7 +65,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Ungs1s2Bbn_Case_001", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000003199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -83,7 +83,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Ungs1s2Bbn_Case_001_AttenMask_1", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000003199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -101,7 +101,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Ungs1s2Bbn_Case_001_AttenMask_2", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000003199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -119,7 +119,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Ungs1s2Bbn_Case_001_Pse_1", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000003199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -230,7 +230,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ,
     FagCase("Fag_Ungs1s2Bbn_Case_kernel_001", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000003199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -248,7 +248,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Ungs1s2Bbn_Case_kernel_001_SBH", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000013199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -266,7 +266,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Ungs1s2Bbn_Case_kernel_001_SBH", true,                        /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000000023199UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
