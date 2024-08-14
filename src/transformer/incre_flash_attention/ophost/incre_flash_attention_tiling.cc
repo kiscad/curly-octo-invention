@@ -800,7 +800,7 @@ ge::graphStatus IFATiling::ProcessAttenMask() {
 
   ge::DataType attenMaskType = context_->attenMask.desc->GetDataType();
   if (attenMaskType != ge::DT_BOOL && attenMaskType != ge::DT_INT8 && attenMaskType != ge::DT_UINT8) {
-    OPS_LOG_E(context_->opName, "not support atten mask type %d, only support bool, int8 and uint8.\n", attenMaskType);
+    OPS_LOG_E(context_->opName, "not support atten_mask type %d, only support bool, int8 and uint8.\n", attenMaskType);
     return ge::GRAPH_FAILED;
   }
 
@@ -824,7 +824,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen() {
     // pa场景必须带actual_seq_lens；第1次tiling调用时(isWorkspace为true) actualSeqLengths会被强制置None，需要跳过校验
     OPS_LOG_D(context_->opName, "isWorkspace: %d", isWorkspace_);
     if (pageAttentionFlag_ && (!isWorkspace_)) {
-      OPS_LOG_E(context_->opName, "actual_seq_lengths must exist in pageAttention scene");
+      OPS_LOG_E(context_->opName, "actual_seq_lengths is null, but actual_seq_lengths must exist in pageAttention scene");
       return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
@@ -835,8 +835,9 @@ ge::graphStatus IFATiling::ProcessActualSeqLen() {
   if (actualLenDims_ == 0) {
     // pa场景必须带actual_seq_lens
     if (pageAttentionFlag_) {
-      OPS_LOG_E(context_->opName, "size of actual_seq_lengths can not be zero in pageAttention scene");
-      return ge::GRAPH_FAILED;
+        OPS_LOG_E(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
+                  actualLenDims_);
+        return ge::GRAPH_FAILED;
     }
     maxActualseq_ = sMax_;
     return ge::GRAPH_SUCCESS;
@@ -854,8 +855,8 @@ ge::graphStatus IFATiling::ProcessActualSeqLen() {
     uint32_t loop = ((actualLenDims_ == 1) && (kvListSeqLens_.size() == 1)) ? 1 : batchSize_;
     for (uint32_t i = 0; i < loop; i++) {
       int64_t actLen = (actualLenDims_ == 1) ? actualLenData[0] : actualLenData[i];
-      OPS_ERR_IF(actLen < 0,  //actulSeqLengths必须大于0
-               OPS_LOG_E(context_->opName, "actulSeqLengths must be greater than or equal to 0."),
+      OPS_ERR_IF(actLen < 0,  //actualSeqLengths必须大于0
+               OPS_LOG_E(context_->opName, "the value of actual_seq_lengths[%u] must be greater than or equal to 0, but it is %ld", i, actLen),
                return ge::GRAPH_FAILED);
       if (!pageAttentionFlag_) {
         uint32_t seqSize = (kvListSeqLens_.size() == 1) ? kvListSeqLens_[0] : kvListSeqLens_[i];
@@ -884,13 +885,13 @@ ge::graphStatus IFATiling::ProcessQuant1() {
 
   if (inputQType_ == ge::DT_INT8) {
     OPS_ERR_IF(dqtScale1 == nullptr,
-               OPS_LOG_E(context_->opName, "input type is int8, but dqtScale1 is null"),
+               OPS_LOG_E(context_->opName, "when input type is int8, dqtScale1 should not be  null"),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(qtScale1 == nullptr,
-               OPS_LOG_E(context_->opName, "input type is int8, but qtScale1 is null"),
+               OPS_LOG_E(context_->opName, "when input type is int8, qtScale1 should not be null"),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(dqtScale2 == nullptr,
-               OPS_LOG_E(context_->opName, "input type is int8, but dqtScale2 is null"),
+               OPS_LOG_E(context_->opName, "when input type is int8, dqtScale2 should not be null"),
                return ge::GRAPH_FAILED);
 
     if (dqtScale1->GetShapeSize() != 1 || qtScale1->GetShapeSize() != 1 || dqtScale2->GetShapeSize() != 1) {
@@ -903,13 +904,13 @@ ge::graphStatus IFATiling::ProcessQuant1() {
 
   if (inputQType_ != ge::DT_INT8) {
     OPS_ERR_IF(dqtScale1 != nullptr,
-               OPS_LOG_E(context_->opName, "input type is not int8, but dqtScale1 exist"),
+               OPS_LOG_E(context_->opName, "when input type is not int8, dqtScale1 should be null"),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(qtScale1 != nullptr,
-               OPS_LOG_E(context_->opName, "input type is not int8, but qtScale1 exist"),
+               OPS_LOG_E(context_->opName, "when input type is not int8, qtScale1 should be null"),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(dqtScale2 != nullptr,
-               OPS_LOG_E(context_->opName, "input type is not int8, but dqtScale2 exist"),
+               OPS_LOG_E(context_->opName, "when input type is not int8, dqtScale2 should be null"),
                return ge::GRAPH_FAILED);
   }
 
@@ -977,8 +978,9 @@ ge::graphStatus IFATiling::ProcessQuant2Dtype() {
                OPS_LOG_E(context_->opName, "Desc of quantScale2 input tensor is null."),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(context_->quantScale2.desc->GetDataType() != ge::DT_BF16 &&
-               context_->quantScale2.desc->GetDataType() != ge::DT_FLOAT,
-               OPS_LOG_E(context_->opName, "quantScale2 type should be bf16 or fp32"),
+                   context_->quantScale2.desc->GetDataType() != ge::DT_FLOAT,
+               OPS_LOG_E(context_->opName, "quantScale2 type(%d) should be bf16 or fp32",
+                         context_->quantScale2.desc->GetDataType()),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(context_->quantOffset2.desc != nullptr &&
                context_->quantScale2.desc->GetDataType() != context_->quantOffset2.desc->GetDataType(),
@@ -1026,7 +1028,6 @@ ge::graphStatus IFATiling::ProcessQuant2() {
     } else {
       OPS_LOG_D(context_->opName, "quant scale2 is a tensor.");
       if (CheckQuant2Shape(qtScale2->GetStorageShape()) != ge::GRAPH_SUCCESS) {
-        OPS_LOG_E(context_->opName, "check quant scale2 shape failed");
         return ge::GRAPH_FAILED;
       }
       isOutQuantPerChnOut_ = true;
@@ -1104,7 +1105,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
 
   if(inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD){
     OPS_ERR_IF((layOutStr != "BNSD" && layOutStr != "BSND"),
-          OPS_LOG_E(context_->opName, "The layout does not match the dim of antiquant, When per_channel mode."),
+          OPS_LOG_E(context_->opName, "The layout(%s) does not match the dim of antiquant, When per_channel mode.", layOutStr.c_str()),
           return ge::GRAPH_FAILED);
     OPS_ERR_IF(!validOffsetShape, OPS_LOG_E(context_->opName,
           "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. Expect [%u, %u, 1, %u] "
@@ -1113,7 +1114,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
           antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_), return ge::GRAPH_FAILED);
   }else if(inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND){
     OPS_ERR_IF((layOutStr != "BSND"),
-          OPS_LOG_E(context_->opName, "The layout does not match the dim of antiquant, When per_channel mode."),
+          OPS_LOG_E(context_->opName, "The layout(%s) does not match the dim of antiquant, When per_channel mode.", layOutStr.c_str()),
           return ge::GRAPH_FAILED);
     OPS_ERR_IF(!validOffsetShape, OPS_LOG_E(context_->opName,
           "The shape of antiquant parameter[%ld, %ld, %ld] is not the expected. "
@@ -1122,7 +1123,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
           antiquantNum_, numKvHeads_, headDim_), return ge::GRAPH_FAILED);
   }else if(inputParaShape.GetDimNum() == DIM_BH){
     OPS_ERR_IF((layOutStr != "BSH"),
-          OPS_LOG_E(context_->opName, "The layout does not match the dim of antiquant, When per_channel mode."),
+          OPS_LOG_E(context_->opName, "The layout(%s) does not match the dim of antiquant, When per_channel mode.", layOutStr.c_str()),
           return ge::GRAPH_FAILED);
     OPS_ERR_IF(!validOffsetShape, OPS_LOG_E(context_->opName,
           "The shape of antiquant parameter[%ld, %ld] is not the expected. "
@@ -1152,7 +1153,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantParaShapeLegal(const gert::Shape& inp
            inputParaShape.GetDimNum() == DIM_BH){ //per-channel
     return CheckKVAntiQuantPerChannel(inputParaShape);
   }else{
-    OPS_LOG_E(context_->opName, "The layout does not match the dim of antiquant, When per_channel mode.");
+    OPS_LOG_E(context_->opName, "The layout[%lu] does not match the dim of antiquant, When per_channel mode.",inputParaShape.GetDimNum());
     return ge::GRAPH_FAILED;
   }
   return ge::GRAPH_SUCCESS;
@@ -1406,31 +1407,31 @@ ge::graphStatus IFATiling::ProcessSharedPrefix() {
 
   OPS_ERR_IF(keyShape.GetDimNum() != context_->query.shape->GetStorageShape().GetDimNum(),
              OPS_LOG_E(context_->opName,
-                      "tensor shape dim of key_shared_prefix is not compatable with query"),
+                      "tensor shape dim of key_shared_prefix[%lu] is not compatable with query", keyShape.GetDimNum()),
              return ge::GRAPH_FAILED);
 
   OPS_ERR_IF(keyShape.GetDim(0) != 1,
-             OPS_LOG_E(context_->opName, "batch of key_shared_prefix must be 1"),
+             OPS_LOG_E(context_->opName, "batch of key_shared_prefix[%ld] must be 1", keyShape.GetDim(0)),
              return ge::GRAPH_FAILED);
 
   if (inputLayout_ == IfaLayout::BSH_BSND) {
     sMaxPrefix_ = keyShape.GetDim(1);  // 1:BSH的S维
     OPS_ERR_IF(keyShape.GetDimNum() == 3 && keyShape.GetDim(2) != numKvHeads_ * headDim_,
-               OPS_LOG_E(context_->opName, "H of key_shared_prefix is not equal to H of key"),
+               OPS_LOG_E(context_->opName, "H of key_shared_prefix[%lu] is not equal to H of key", keyShape.GetDimNum()),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(keyShape.GetDimNum() == 4 && keyShape.GetDim(2) != numKvHeads_,
-               OPS_LOG_E(context_->opName, "N of key_shared_prefix is not equal to N of key"),
+               OPS_LOG_E(context_->opName, "N of key_shared_prefix[%lu] is not equal to N of key", keyShape.GetDimNum()),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(keyShape.GetDimNum() == 4 && keyShape.GetDim(3) != headDim_,
-               OPS_LOG_E(context_->opName, "D of key_shared_prefix is not equal to D of key"),
+               OPS_LOG_E(context_->opName, "D of key_shared_prefix[%lu] is not equal to D of key", keyShape.GetDimNum()),
                return ge::GRAPH_FAILED);
   } else {
     sMaxPrefix_ = keyShape.GetDim(2);  // 2:BNSD的S维
     OPS_ERR_IF(keyShape.GetDim(1) != numKvHeads_,
-               OPS_LOG_E(context_->opName, "N of key_shared_prefix is not equal to N of key"),
+               OPS_LOG_E(context_->opName, "N of key_shared_prefix[%ld] is not equal to N of key", keyShape.GetDim(1)),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(keyShape.GetDim(3) != headDim_,
-               OPS_LOG_E(context_->opName, "D of key_shared_prefix is not equal to D of key"),
+               OPS_LOG_E(context_->opName, "D of key_shared_prefix[%ld] is not equal to D of key", keyShape.GetDim(3)),
                return ge::GRAPH_FAILED);
   }
 
@@ -1473,7 +1474,7 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
   auto actulLenShape = context_->actualSharedPrefixLen.tensor->GetStorageShape();
 
   OPS_ERR_IF((actulLenShape.GetDimNum() != 1 || actulLenShape.GetDim(0) != 1),
-             OPS_LOG_E(context_->opName, "actual shared prefix shape must [1]"),
+             OPS_LOG_E(context_->opName, "actual shared prefix shape[%lu] must be 1", actulLenShape.GetDimNum()),
              return ge::GRAPH_FAILED);
 
   actualLenDimsPrefix_ = 1;
