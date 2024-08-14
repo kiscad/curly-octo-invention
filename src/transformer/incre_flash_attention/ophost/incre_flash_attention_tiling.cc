@@ -1516,8 +1516,7 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen() {
 }
 
 bool IFATiling::IsFlashDecode() const {
-  // headDim_ > 1 规避D=1时走flash decode精度问题
-  if ((pageAttentionFlag_ || (headDim_ == 1)) && socVersion_ == IfaSocVersion::SOC_ASCEND_910B) {
+  if (pageAttentionFlag_ && socVersion_ == IfaSocVersion::SOC_ASCEND_910B) {
     return false;
   }
 
@@ -1853,7 +1852,7 @@ ge::graphStatus IFATiling::CalcWorkSpace() {
   }
   if (splitKVFlag_) {
     auto accumOutSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_;
-    auto logSumExpSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);
+    auto logSumExpSize = 2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);
     workspaceSize_ += (accumOutSize + logSumExpSize) * blockTypeSize_;
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
       workspaceSize_ += static_cast<size_t>(coreNum_) * 32;  // 每个核SyncAll软同步需要32Byte记录状态
@@ -1927,7 +1926,8 @@ void IFATiling::FillTilingSplitKV() {
   tilingData_->splitKVParams.set_s2(kvSplitPart_);
   tilingData_->splitKVParams.set_sInnerLoopSize((maxActualseq_ + (kvSplitPart_ - 1)) / kvSplitPart_);
   tilingData_->splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_);
-  tilingData_->splitKVParams.set_logSumExpSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_));
+  tilingData_->splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *
+                                               (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
   if (!splitKVFlag_) {
     tilingData_->splitKVParams.set_s2(0);
   }
@@ -2247,7 +2247,7 @@ ge::graphStatus IFATiling::FillSysPrefixTiling() {
 ge::graphStatus IFATiling::CalcSysPrefixWorkSpace() {
   size_t size0 = workspaceSize_;
   size_t outSize = batchSizeQ_ * numHeads_ * headDimAlign_ * blockTypeSize_;
-  size_t lseSize = 2 * batchSizeQ_ * numHeads_ * BYTE_BLOCK;
+  size_t lseSize = 4 * batchSizeQ_ * numHeads_ * BYTE_BLOCK;
 
   CalcWorkSpace();
 
