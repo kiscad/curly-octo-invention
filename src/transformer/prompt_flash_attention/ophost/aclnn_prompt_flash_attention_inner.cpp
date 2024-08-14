@@ -58,7 +58,7 @@ struct AxesInfo {
 
 enum class InputLayout { SH, BSH, NSD, BNSD, BSND, BNSD_BSND, NONE, };
 
-std::unordered_map<DataType, string> StrDataTypePfa = {
+static std::unordered_map<DataType, string> StrDataTypePfa = {
     {DataType::DT_FLOAT, "DT_FLOAT"},
     {DataType::DT_FLOAT16, "DT_FLOAT16"},
     {DataType::DT_INT8, "DT_INT8"},
