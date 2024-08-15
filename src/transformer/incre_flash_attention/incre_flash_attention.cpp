@@ -68,8 +68,8 @@ using namespace AscendC;
   if constexpr (!need_cube) {                                                                       \
     return;                                                                                         \
   }                                                                                                 \
-  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingData, bmm1TilingData, bmm1TilingDataVar, tiling); \
-  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingData, bmm2TilingData, bmm2TilingDataVar, tiling); \
+  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase.bmm1TilingData, bmm1TilingDataVar, tiling); \
+  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase.bmm2TilingData, bmm2TilingDataVar, tiling); \
   const IncreFlashAttentionTilingData* __restrict tiling_data = nullptr;                            \
   const TCubeTiling* __restrict bmm1tiling = &bmm1TilingDataVar;                                    \
   const TCubeTiling* __restrict bmm2tiling = &bmm2TilingDataVar;
@@ -96,7 +96,7 @@ using namespace AscendC;
   if constexpr (!need_cube) {                                                                       \
     return;                                                                                         \
   }                                                                                                 \
-  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingData, bmm1TilingData, bmm1TilingDataVar, tiling); \
+  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase.bmm1TilingData, bmm1TilingDataVar, tiling); \
   const IncreFlashAttentionTilingData* __restrict tiling_data = nullptr;                            \
   const TCubeTiling* __restrict bmm1tiling = &bmm1TilingDataVar;
 
@@ -104,15 +104,15 @@ using namespace AscendC;
   if constexpr (!need_cube) {                                                                       \
     return;                                                                                         \
   }                                                                                                 \
-  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingData, bmm2TilingData, bmm2TilingDataVar, tiling); \
+  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase.bmm2TilingData, bmm2TilingDataVar, tiling); \
   const IncreFlashAttentionTilingData* __restrict tiling_data = nullptr;                            \
   const TCubeTiling* __restrict bmm2tiling = &bmm2TilingDataVar;
 #else
 #define COPY_TILING_DATA(tiling, need_cube)                                           \
-  GET_TILING_DATA_WITH_STRUCT(IncreFlashAttentionTilingData, tiling_data_in, tiling); \
+  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase, tiling_data_in, tiling); \
   const IncreFlashAttentionTilingData* __restrict tiling_data = &tiling_data_in;      \
-  const TCubeTiling* __restrict bmm1tiling = &(tiling_data->bmm1TilingData);          \
-  const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingData);
+  const TCubeTiling* __restrict bmm1tiling = nullptr;          \
+  const TCubeTiling* __restrict bmm2tiling = nullptr;
 
 #define COPY_TILING_DATA_PREFIX(tiling, need_cube)                                      \
   GET_TILING_DATA_WITH_STRUCT(IncreFlashAttentionTilingDataV2, tiling_data_in, tiling); \
@@ -123,7 +123,7 @@ using namespace AscendC;
   const TCubeTiling* __restrict bmm2tilingPrefix = nullptr;
 
 #define COPY_TILING_DATA_NO_CUBE(tiling)                                              \
-  GET_TILING_DATA_WITH_STRUCT(IncreFlashAttentionTilingData, tiling_data_in, tiling); \
+  GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase, tiling_data_in, tiling); \
   const IncreFlashAttentionTilingData* __restrict tiling_data = &tiling_data_in;
 
 #define COPY_BMM1_TILING_DATA(tiling, need_cube) COPY_TILING_DATA(tiling, need_cube)
