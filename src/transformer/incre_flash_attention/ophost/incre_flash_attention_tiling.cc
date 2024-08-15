@@ -376,7 +376,7 @@ void IFATiling::UpdatePerfMode() {
   }
 }
 
-ge::graphStatus IFATiling::CheckInputFormatAndLimits() {
+ge::graphStatus IFATiling::CheckInputParameterFormat() {
   auto qFormat = context_->query.desc->GetOriginFormat();
   auto kFormat = context_->key.desc->GetOriginFormat();
   auto vFormat = context_->value.desc->GetOriginFormat();
@@ -390,6 +390,77 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits() {
   OPS_ERR_IF((vFormat != ge::FORMAT_ND && vFormat != ge::FORMAT_NCHW && vFormat != ge::FORMAT_NHWC),
              OPS_LOG_E(context_->opName, "Value format should be ND/NCHW/NHWC"),
              return ge::GRAPH_FAILED);
+  if(context_->attenMask.desc != nullptr){
+    auto mFormat = context_->attenMask.desc->GetOriginFormat();
+    OPS_ERR_IF((mFormat != ge::FORMAT_ND && mFormat != ge::FORMAT_NCHW && mFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "atten_mask format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  if(context_->kvPaddingSize.desc != nullptr){
+    auto kvPaddingFormat = context_->kvPaddingSize.desc->GetOriginFormat();
+    OPS_ERR_IF((kvPaddingFormat != ge::FORMAT_ND && kvPaddingFormat != ge::FORMAT_NCHW && kvPaddingFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "padding_size format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  if(context_->keySharedPrefix.desc != nullptr){
+    auto kPrefixFormat = context_->keySharedPrefix.desc->GetOriginFormat();
+    OPS_ERR_IF((kPrefixFormat != ge::FORMAT_ND && kPrefixFormat != ge::FORMAT_NCHW && kPrefixFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "k_prefix format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  if(context_->valueSharedPrefix.desc != nullptr){
+    auto vPrefixFormat = context_->valueSharedPrefix.desc->GetOriginFormat();
+    OPS_ERR_IF((vPrefixFormat != ge::FORMAT_ND && vPrefixFormat != ge::FORMAT_NCHW && vPrefixFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "v_prefix format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckInputAntiquantFormat() {
+  if(context_->antiquantScale.desc != nullptr){
+    auto aScaleFormat = context_->antiquantScale.desc->GetOriginFormat();
+    OPS_ERR_IF((aScaleFormat != ge::FORMAT_ND && aScaleFormat != ge::FORMAT_NCHW && aScaleFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "antiquantScale format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  if(context_->antiquantOffset.desc != nullptr){
+    auto aOffsetFormat = context_->antiquantOffset.desc->GetOriginFormat();
+    OPS_ERR_IF((aOffsetFormat != ge::FORMAT_ND && aOffsetFormat != ge::FORMAT_NCHW && aOffsetFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "antiquantOffset format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  if(context_->keyAntiquantScale.desc != nullptr){
+  auto kScaleFormat = context_->keyAntiquantScale.desc->GetOriginFormat();
+    OPS_ERR_IF((kScaleFormat != ge::FORMAT_ND && kScaleFormat != ge::FORMAT_NCHW && kScaleFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "keyAntiquantScale format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  if(context_->keyAntiquantOffset.desc != nullptr){
+  auto kOffsetFormat = context_->keyAntiquantOffset.desc->GetOriginFormat();
+    OPS_ERR_IF((kOffsetFormat != ge::FORMAT_ND && kOffsetFormat != ge::FORMAT_NCHW && kOffsetFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "keyAntiquantOffset format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  if(context_->valueAntiquantScale.desc != nullptr){
+  auto vScaleFormat = context_->valueAntiquantScale.desc->GetOriginFormat();
+    OPS_ERR_IF((vScaleFormat != ge::FORMAT_ND && vScaleFormat != ge::FORMAT_NCHW && vScaleFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "valueAntiquantScale format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  if(context_->valueAntiquantOffset.desc != nullptr){
+  auto vOffsetFormat = context_->valueAntiquantOffset.desc->GetOriginFormat();
+    OPS_ERR_IF((vOffsetFormat != ge::FORMAT_ND && vOffsetFormat != ge::FORMAT_NCHW && vOffsetFormat != ge::FORMAT_NHWC),
+             OPS_LOG_E(context_->opName, "valueAntiquantOffset format should be ND/NCHW/NHWC"),
+             return ge::GRAPH_FAILED);
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckInputFormatAndLimits() {  
+  if(CheckInputParameterFormat() != ge::GRAPH_SUCCESS || CheckInputAntiquantFormat() != ge::GRAPH_SUCCESS) {
+      return ge::GRAPH_FAILED;
+  }
   OPS_ERR_IF((nNumOfQInOneGroup_ > 64),
              OPS_LOG_E(context_->opName, "numHeads_ / numKvHeads_ = %u, cannot be greater than 64",
                                          nNumOfQInOneGroup_),
@@ -2349,6 +2420,7 @@ ge::graphStatus IFATiling::ConvertContext(gert::TilingContext& context, IncreFla
   ifaContext.antiquantOffset.desc = context.GetOptionalInputDesc(ANTIQUANT_OFFSET_INPUT_INDEX);
   ifaContext.blockTable.tensor = context.GetOptionalInputTensor(BLOCK_TABLE_INPUT_INDEX);
   ifaContext.kvPaddingSize.tensor = context.GetOptionalInputTensor(KV_PADDING_SIZE_INPUT_INDEX);
+  ifaContext.kvPaddingSize.desc = context.GetOptionalInputDesc(KV_PADDING_SIZE_INPUT_INDEX);
 
   auto attrs = context.GetAttrs();
   OPS_ERR_IF(attrs == nullptr, OPS_LOG_E(context.GetNodeName(), "attrs got from ge is nullptr"),

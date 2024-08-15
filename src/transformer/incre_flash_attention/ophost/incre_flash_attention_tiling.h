@@ -397,6 +397,8 @@ class IFATiling {
                                       const gert::CompileTimeTensorDesc* antiquantOffsetDesc);
   ge::graphStatus CheckSupportKVLeftPadding();
   ge::graphStatus CheckInputFormatAndLimits();
+  ge::graphStatus CheckInputParameterFormat();
+  ge::graphStatus CheckInputAntiquantFormat();
   bool CalcUbBmm();
   bool CalcUbSoftMax();
   bool CalcUbAttenMask();
