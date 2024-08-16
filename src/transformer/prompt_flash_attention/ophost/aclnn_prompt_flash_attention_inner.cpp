@@ -273,7 +273,7 @@ static void SetShapeInfoForNSD(FaShapeInfo &shapeInfo) {
     }
 }
 
-static aclnnStatus analysisInputShapeInfo(const aclTensor *query, const aclTensor *key, const aclTensor *value,
+static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTensor *key, const aclTensor *value,
                                           char *inputLayout, int64_t headNum, FaShapeInfo &shapeInfo,
                                           const aclTensor *attentionOut)
 {
@@ -335,7 +335,7 @@ static inline const aclTensor *GeneratePaddings(int32_t dimNum, int32_t padNum, 
     return padTensor;
 }
 
-static aclnnStatus contiguousInput(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
+static aclnnStatus ContiguousInput(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
                                    const aclTensor *&pseShift, const aclTensor *&attenMask,
                                    aclOpExecutor *executor)
 {
@@ -372,7 +372,7 @@ static aclnnStatus reShapeMiddle(const aclTensor *&query, const aclTensor *&key,
     return ACLNN_SUCCESS;
 }
 
-static aclnnStatus preprocessQKVInput(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
+static aclnnStatus PreprocessQKVInput(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
                                       const aclTensor *&quantScale2, const aclTensor *&quantOffset2,
                                       const struct FaShapeInfo &shapeInfo, aclOpExecutor *executor)
 {
@@ -457,7 +457,7 @@ static aclnnStatus preprocessQKVInput(const aclTensor *&query, const aclTensor *
     return ACLNN_SUCCESS;
 }
 
-static aclnnStatus postProcessOutput(const aclTensor *&l0AttentionOutOut, const aclTensor *attentionOutOut,
+static aclnnStatus PostProcessOutput(const aclTensor *&l0AttentionOutOut, const aclTensor *attentionOutOut,
                                      struct FaShapeInfo &shapeInfo, aclOpExecutor *executor)
 {
     if (shapeInfo.needPad) {
@@ -519,11 +519,12 @@ static bool CheckNotNull(const aclTensor* query, const aclTensor* key, const acl
 }
 
 static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, const aclTensor* value,
-                                const aclTensor* attenMask, const aclTensor* attentionOut) {
-    DataType queryDataType = query->GetDataType();
-    DataType keyDataType = key->GetDataType();
-    DataType valueDataType = value->GetDataType();
-    DataType outputDataType = attentionOut->GetDataType();
+                                const aclTensor *pseShift, const aclTensor* attenMask,
+                                const aclTensor* attentionOut) {
+    const DataType queryDataType = query->GetDataType();
+    const DataType keyDataType = key->GetDataType();
+    const DataType valueDataType = value->GetDataType();
+    const DataType outputDataType = attentionOut->GetDataType();
 
     // 当前 PFA支持场景，q k v datatype需要一致
     if ((queryDataType != keyDataType) || (queryDataType != valueDataType)) {
@@ -531,6 +532,28 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
             "The combination of [queryDataType]: %s, [keyDataType]: %s, [valueDataType]: %s is not supported by PFA.",
             StrDataTypePfa[queryDataType].c_str(), StrDataTypePfa[keyDataType].c_str(), StrDataTypePfa[valueDataType].c_str());
         return false;
+    }
+    // map for dataType, {q/k/v, pseShift}
+    static const unordered_map<DataType, DataType> qkvAndPseTypeRangeMap = {
+        {DataType::DT_FLOAT16, DataType::DT_FLOAT16},
+        {DataType::DT_BF16, DataType::DT_BF16},
+        {DataType::DT_INT8, DataType::DT_FLOAT16}
+    };
+    // check dataType of q/k/v
+    if (qkvAndPseTypeRangeMap.find(queryDataType) == qkvAndPseTypeRangeMap.end()) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "query/value/key dataType(%s) is invalid, valid range is {%s, %s, %s}",
+            StrDataTypePfa[queryDataType].c_str(), StrDataTypePfa[DataType::DT_FLOAT16].c_str(),
+            StrDataTypePfa[DataType::DT_BF16].c_str(), StrDataTypePfa[DataType::DT_INT8].c_str());
+        return false;
+    }
+    if (pseShift != nullptr) {
+        const DataType pseDataType = pseShift->GetDataType(); // check dataType combination of q and pseShift
+        if (pseDataType != qkvAndPseTypeRangeMap.at(queryDataType)) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "pseShift dataType(%s) is invalid, should be %s when q/k/v is %s",
+                StrDataTypePfa[pseDataType].c_str(), StrDataTypePfa[qkvAndPseTypeRangeMap.at(queryDataType)].c_str(),
+                StrDataTypePfa[queryDataType].c_str());
+            return false;
+        }
     }
 
     // 当前仅在量化相关场景（int8进/fp16出 或 fp16进/int8出）时输入输出dtype不同
@@ -548,7 +571,16 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
 
     // int8量化场景，不支持 fp16类型 atten mask 
     if (attenMask != nullptr) {
-        DataType attenMaskDataType = attenMask->GetDataType();
+        const std::set<DataType> validMaskType = {DataType::DT_FLOAT16, DataType::DT_INT8,
+            DataType::DT_UINT8, DataType::DT_BOOL};
+        const DataType attenMaskDataType = attenMask->GetDataType();
+        if (validMaskType.find(attenMaskDataType) == validMaskType.end()) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "attenMask dataType(%s) is invalid, should be in range {%s, %s, %s, %s}",
+                StrDataTypePfa[attenMaskDataType].c_str(), StrDataTypePfa[DataType::DT_FLOAT16].c_str(),
+                StrDataTypePfa[DataType::DT_INT8].c_str(), StrDataTypePfa[DataType::DT_UINT8].c_str(),
+                StrDataTypePfa[DataType::DT_BOOL].c_str());
+            return false;
+        }
         if ((queryDataType == DataType::DT_INT8) && (attenMaskDataType == DataType::DT_FLOAT16)) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Please check Tensor datatype. "
                 "When input tensor datatype is %s, attenMaskDataType can not be %s.",
@@ -602,17 +634,17 @@ aclnnStatus aclnnInnerPromptFlashAttentionGetWorkspaceSize(
         return ACLNN_SUCCESS;
     }
 
-    CHECK_RET(CheckTensorDataType(query, key, value, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(CheckTensorDataType(query, key, value, pseShift, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);
 
     FaShapeInfo shapeInfo;
-    CHECK_RET(analysisInputShapeInfo(query, key, value, inputLayout, numHeads, shapeInfo, attentionOut) ==
+    CHECK_RET(AnalysisInputShapeInfo(query, key, value, inputLayout, numHeads, shapeInfo, attentionOut) ==
               ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-    CHECK_RET(contiguousInput(query, key, value, pseShift, attenMask, l0Executor) == ACLNN_SUCCESS,
+    CHECK_RET(ContiguousInput(query, key, value, pseShift, attenMask, l0Executor) == ACLNN_SUCCESS,
               ACLNN_ERR_INNER_NULLPTR);
 
-    CHECK_RET(preprocessQKVInput(query, key, value, quantScale2, quantOffset2, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(PreprocessQKVInput(query, key, value, quantScale2, quantOffset2, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     auto l0AttentionOutOut = l0op::PromptFlashAttention(query, key, value, pseShift, attenMask,
                                                         actualSeqLengths, actualSeqLengthsKv,
@@ -622,7 +654,7 @@ aclnnStatus aclnnInnerPromptFlashAttentionGetWorkspaceSize(
                                                         numKeyValueHeads, sparseMode, innerPrecise,
                                                         attentionOut, l0Executor);
     CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(postProcessOutput(l0AttentionOutOut, attentionOut, shapeInfo, l0Executor) == ACLNN_SUCCESS,
+    CHECK_RET(PostProcessOutput(l0AttentionOutOut, attentionOut, shapeInfo, l0Executor) == ACLNN_SUCCESS,
               ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(CheckResultOutShapePfa(l0AttentionOutOut, attentionOut), ACLNN_ERR_PARAM_INVALID);
     auto viewCopyResult = l0op::ViewCopy(l0AttentionOutOut, attentionOut, l0Executor);
