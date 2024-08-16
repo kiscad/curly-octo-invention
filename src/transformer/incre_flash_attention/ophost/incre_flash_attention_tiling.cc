@@ -1230,56 +1230,22 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerToken(const gert::Shape &inputPara
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape &inputParaShape)
-{
-    std::string layOutStr = context_->layOut;
-    gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
-    gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
-    gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
-    gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
-    bool validOffsetShape = (inputParaShape == expectParamShapeBNSD) || (inputParaShape == expectParamShapeBSNDType1) ||
-                            (inputParaShape == expectParamShapeBSNDType2) || (inputParaShape == expectParamShapeBH);
+ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputParaShape) {
+  std::string layOutStr = context_->layOut;
+  gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
+  gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
+  gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
+  gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
+  bool validOffsetShape = (inputParaShape == expectParamShapeBNSD) || (inputParaShape == expectParamShapeBSNDType1) ||
+                          (inputParaShape == expectParamShapeBSNDType2) || (inputParaShape == expectParamShapeBH);
 
-    if (inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD) {
-        OPS_ERR_IF((layOutStr != "BNSD" && layOutStr != "BSND"),
-                   OPS_LOG_E(context_->opName,
-                             "The layout(%s) does not match the dim of antiquant, When per_channel mode.",
-                             layOutStr.c_str()),
-                   return ge::GRAPH_FAILED);
-        OPS_ERR_IF(
-            !validOffsetShape,
-            OPS_LOG_E(context_->opName,
-                      "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. Expect [%u, %u, 1, %u] "
-                      "when input_layout is BNSD, Expect [%u, 1, %u, %u] when input_layout is BSND.",
-                      inputParaShape.GetDim(BNSD_B_IDX), inputParaShape.GetDim(BNSD_N_IDX),
-                      inputParaShape.GetDim(BNSD_S_IDX), inputParaShape.GetDim(BNSD_D_IDX), antiquantNum_, numKvHeads_,
-                      headDim_, antiquantNum_, numKvHeads_, headDim_),
-            return ge::GRAPH_FAILED);
-    } else if (inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND) {
-        OPS_ERR_IF((layOutStr != "BSND"),
-                   OPS_LOG_E(context_->opName,
-                             "The layout(%s) does not match the dim of antiquant, When per_channel mode.",layOutStr.c_str()),
-                   return ge::GRAPH_FAILED);
-        OPS_ERR_IF(!validOffsetShape,
-                   OPS_LOG_E(context_->opName,
-                             "The shape of antiquant parameter[%ld, %ld, %ld] is not the expected. "
-                             "Expect[%u, %u, %u] when input_layout is BSND.",
-                             inputParaShape.GetDim(BSND_B_IDX), inputParaShape.GetDim(BSND_S_IDX),
-                             inputParaShape.GetDim(BSND_N_IDX), antiquantNum_, numKvHeads_, headDim_),
-                   return ge::GRAPH_FAILED);
-    } else if (inputParaShape.GetDimNum() == DIM_BH) {
-        OPS_ERR_IF((layOutStr != "BSH"),
-                   OPS_LOG_E(context_->opName,
-                             "The layout(%s) does not match the dim of antiquant, When per_channel mode.",layOutStr.c_str()),
-                   return ge::GRAPH_FAILED);
-        OPS_ERR_IF(!validOffsetShape,
-                   OPS_LOG_E(context_->opName,
-                             "The shape of antiquant parameter[%ld, %ld] is not the expected. "
-                             "Expect[%u, %u] when input_layout is BSH.",
-                             inputParaShape.GetDim(BH_B_IDX), inputParaShape.GetDim(BH_H_IDX), antiquantNum_,numKvHeads_ * headDim_),
-                   return ge::GRAPH_FAILED);
-    }
-    return ge::GRAPH_SUCCESS;
+  OPS_ERR_IF(!validOffsetShape,
+    OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. "
+      "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BNSD_B_IDX),
+      inputParaShape.GetDim(BNSD_N_IDX), inputParaShape.GetDim(BNSD_S_IDX), inputParaShape.GetDim(BNSD_D_IDX),
+      antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
+      return ge::GRAPH_FAILED);
+  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus IFATiling::CheckKVAntiQuantParaShapeLegal(const gert::Shape &inputParaShape)

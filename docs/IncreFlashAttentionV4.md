@@ -142,7 +142,7 @@
     -   与attenMask参数一起使能时，需要保证attenMask含义正确，即能够正确的对无效数据进行隐藏。否则将引入精度问题。
 -   antiquantScale和antiquantOffset参数约束：
     - 支持per-channel、per-tensor两种模式：
-      - per-channel模式：两个参数BNSD场景下shape为\(2, N, 1, D\)，BSND场景下shape为\(2, N, D\)，BSH场景下shape为\(2, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同。
+      - per-channel模式：两个参数的shape可支持\(2, N, 1, D\)，\(2, N, D\)，\(2, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同。
       - per-tensor模式：两个参数的shape均为(2)，数据类型和query数据类型相同。
 ## 调用示例（以Atlas A2 训练系列产品器为例）
 

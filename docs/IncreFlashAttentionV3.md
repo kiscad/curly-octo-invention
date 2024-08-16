@@ -136,7 +136,7 @@
       - 使能伪量化 per-token模式：输入参数 antiquantScale和antiquantOffset 的shape均为\(2, B, S\)
 -   antiquantScale和antiquantOffset参数约束：
     - 支持per-channel、per-tensor两种模式：
-      - per-channel模式：两个参数BNSD场景下shape为\(2, N, 1, D\)，BSND场景下shape为\(2, N, D\)，BSH场景下shape为\(2, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同。
+      - per-channel模式：两个参数的shape可支持\(2, N, 1, D\)，\(2, N, D\)，\(2, H\)，N为numKeyValueHeads。参数数据类型和query数据类型相同。
       - per-tensor模式：两个参数的shape均为(2)，数据类型和query数据类型相同。
 ## 调用示例（以Atlas A2 训练系列产品为例）
 
