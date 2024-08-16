@@ -84,8 +84,8 @@ static constexpr size_t MIN_DIM = 3;
 
 bool CheckIsNeedPad(const FagInShapeInfo &fagShape)
 {
-    if ((fagShape.dDim == HEAD_DIM_72 || fagShape.dDim == HEAD_DIM_88) && fagShape.s1Dim < SEQ_LEN_1024 &&
-         fagShape.s2Dim < SEQ_LEN_1024 &&  fagShape.inputLayoutStr != "BNSD" && fagShape.inputLayoutStr != "TND" &&
+    if ((fagShape.dDim == HEAD_DIM_72 || fagShape.dDim == HEAD_DIM_88) && fagShape.s1Dim <= SEQ_LEN_1024 &&
+         fagShape.s2Dim <= SEQ_LEN_1024 &&  fagShape.inputLayoutStr != "BNSD" && fagShape.inputLayoutStr != "TND" &&
          fagShape.n1Dim == fagShape.n2Dim && fagShape.needTranspose == false) {
         return false;
     }

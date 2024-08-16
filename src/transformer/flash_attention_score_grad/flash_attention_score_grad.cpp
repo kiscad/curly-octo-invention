@@ -840,7 +840,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // For BSNGD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000000000000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000010000134UL)) {
@@ -849,7 +849,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000110000134UL)) {
@@ -858,7 +858,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001010000134UL)) {
@@ -867,7 +867,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010010000134UL)) {
@@ -876,7 +876,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001110000134UL)) {
@@ -885,7 +885,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010110000134UL)) {
@@ -894,7 +894,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011010000134UL)) {
@@ -903,7 +903,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011110000134UL)) {
@@ -913,7 +913,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // For SBNGD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000000000010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000010010134UL)) {
@@ -921,7 +921,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000001010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000011010134UL)) {
@@ -930,7 +930,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000110010134UL)) {
@@ -938,7 +938,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000101010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000111010134UL)) {
@@ -947,7 +947,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001010010134UL)) {
@@ -955,7 +955,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001001010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001011010134UL)) {
@@ -964,7 +964,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010010010134UL)) {
@@ -972,7 +972,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010001010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010011010134UL)) {
@@ -981,7 +981,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001110010134UL)) {
@@ -989,7 +989,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001101010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001111010134UL)) {
@@ -998,7 +998,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010110010134UL)) {
@@ -1006,7 +1006,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010101010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010111010134UL)) {
@@ -1015,7 +1015,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011010010134UL)) {
@@ -1023,7 +1023,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011001010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011011010134UL)) {
@@ -1032,7 +1032,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011110010134UL)) {
@@ -1040,7 +1040,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011101010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011111010134UL)) {
@@ -1050,7 +1050,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // For BNGSD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000000000020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000010020134UL)) {
@@ -1059,7 +1059,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000110020134UL)) {
@@ -1068,7 +1068,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001010020134UL)) {
@@ -1077,7 +1077,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010010020134UL)) {
@@ -1086,7 +1086,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001110020134UL)) {
@@ -1095,7 +1095,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010110020134UL)) {
@@ -1104,7 +1104,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011010020134UL)) {
@@ -1113,7 +1113,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011110020134UL)) {
@@ -1122,49 +1122,49 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // for TND
     } else if (TILING_KEY_IS(10000000000000030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          TND, MM_ND_OUT_NOALIGN);
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          TND, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          TND, MM_ND_OUT_NOALIGN);
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          TND, MM_ND_OUT_NOALIGN);
         return;
         // For mm345 out
         // For BSNGD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000100000000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100010000134UL)) {
@@ -1173,7 +1173,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000100100000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100110000134UL)) {
@@ -1182,7 +1182,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000101000000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101010000134UL)) {
@@ -1191,7 +1191,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000110000000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110010000134UL)) {
@@ -1200,7 +1200,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000101100000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101110000134UL)) {
@@ -1209,7 +1209,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000110100000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110110000134UL)) {
@@ -1218,7 +1218,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000111000000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111010000134UL)) {
@@ -1227,7 +1227,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000111100000134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111110000134UL)) {
@@ -1237,7 +1237,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // For SBNGD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000100000010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100010010134UL)) {
@@ -1245,7 +1245,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100001010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100011010134UL)) {
@@ -1254,7 +1254,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000100100010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100110010134UL)) {
@@ -1262,7 +1262,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100101010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100111010134UL)) {
@@ -1271,7 +1271,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000101000010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101010010134UL)) {
@@ -1279,7 +1279,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101001010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101011010134UL)) {
@@ -1288,7 +1288,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000110000010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110010010134UL)) {
@@ -1296,7 +1296,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110001010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110011010134UL)) {
@@ -1305,7 +1305,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000101100010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101110010134UL)) {
@@ -1313,7 +1313,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101101010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101111010134UL)) {
@@ -1322,7 +1322,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000110100010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110110010134UL)) {
@@ -1330,7 +1330,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110101010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110111010134UL)) {
@@ -1339,7 +1339,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000111000010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111010010134UL)) {
@@ -1347,7 +1347,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111001010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111011010134UL)) {
@@ -1356,7 +1356,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000111100010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111110010134UL)) {
@@ -1364,7 +1364,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111101010134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111111010134UL)) {
@@ -1374,7 +1374,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // For BNGSD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000100000020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100010020134UL)) {
@@ -1383,7 +1383,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000100100020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100110020134UL)) {
@@ -1392,7 +1392,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000101000020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101010020134UL)) {
@@ -1401,7 +1401,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000110000020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110010020134UL)) {
@@ -1410,7 +1410,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000101100020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101110020134UL)) {
@@ -1419,7 +1419,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000110100020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110110020134UL)) {
@@ -1428,7 +1428,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000111000020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111010020134UL)) {
@@ -1437,7 +1437,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000111100020134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111110020134UL)) {
@@ -1446,42 +1446,42 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // for TND
     } else if (TILING_KEY_IS(10000000100000030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, TND, MM_NZ_OUT_FORMAT);
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000100100030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                                     INPUT_NONE, TND, MM_NZ_OUT_FORMAT);
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000101000030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                                     INPUT_NONE, TND, MM_NZ_OUT_FORMAT);
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000110000030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE, INPUT_EXIST,
                                          TND, MM_NZ_OUT_FORMAT);
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000101100030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                                     INPUT_NONE, TND, MM_NZ_OUT_FORMAT);
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000110100030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          TND, MM_NZ_OUT_FORMAT);
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000111000030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST, INPUT_EXIST,
                                          TND, MM_NZ_OUT_FORMAT);
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000111100030134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(half, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST, INPUT_EXIST,
                                          TND, MM_NZ_OUT_FORMAT);
         return;
         // -----------------------1.2 end---------------------------------
@@ -2135,7 +2135,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // -----------------------1.2 start-------------------------------
         // For BSNGD
     } else if (TILING_KEY_IS(10000000000000002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000010002134UL)) {
@@ -2144,7 +2144,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000110002134UL)) {
@@ -2153,7 +2153,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001010002134UL)) {
@@ -2162,7 +2162,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010010002134UL)) {
@@ -2171,7 +2171,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001110002134UL)) {
@@ -2180,7 +2180,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010110002134UL)) {
@@ -2189,7 +2189,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011010002134UL)) {
@@ -2198,7 +2198,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011110002134UL)) {
@@ -2207,7 +2207,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // For SBNGD
     } else if (TILING_KEY_IS(10000000000000012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000010012134UL)) {
@@ -2215,7 +2215,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000001012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000011012134UL)) {
@@ -2224,7 +2224,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000110012134UL)) {
@@ -2232,7 +2232,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000101012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000111012134UL)) {
@@ -2241,7 +2241,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001010012134UL)) {
@@ -2249,7 +2249,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001001012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001011012134UL)) {
@@ -2258,7 +2258,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010010012134UL)) {
@@ -2266,7 +2266,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010001012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010011012134UL)) {
@@ -2275,7 +2275,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001110012134UL)) {
@@ -2283,7 +2283,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001101012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001111012134UL)) {
@@ -2292,7 +2292,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010110012134UL)) {
@@ -2300,7 +2300,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010101012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010111012134UL)) {
@@ -2309,7 +2309,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011010012134UL)) {
@@ -2317,7 +2317,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011001012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011011012134UL)) {
@@ -2326,7 +2326,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011110012134UL)) {
@@ -2334,7 +2334,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011101012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011111012134UL)) {
@@ -2344,7 +2344,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // For BNGSD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000000000022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000010022134UL)) {
@@ -2353,7 +2353,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000000110022134UL)) {
@@ -2362,7 +2362,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001010022134UL)) {
@@ -2371,7 +2371,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010010022134UL)) {
@@ -2380,7 +2380,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000001110022134UL)) {
@@ -2389,7 +2389,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000010110022134UL)) {
@@ -2398,7 +2398,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011010022134UL)) {
@@ -2407,7 +2407,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000011110022134UL)) {
@@ -2416,49 +2416,49 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // for TND
     } else if (TILING_KEY_IS(10000000000000032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, TND, MM_ND_OUT_FORMAT);
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, TND, MM_ND_OUT_FORMAT);
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, TND, MM_ND_OUT_FORMAT);
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, TND, MM_ND_OUT_FORMAT);
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, TND, MM_ND_OUT_FORMAT);
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, TND, MM_ND_OUT_FORMAT);
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, TND, MM_ND_OUT_FORMAT);
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, TND, MM_ND_OUT_FORMAT);
         return;
        // for mm345 NZ out
         // -----------------------1.2 start-------------------------------
         // For BSNGD
     } else if (TILING_KEY_IS(10000000100000002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100010002134UL)) {
@@ -2467,7 +2467,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000100100002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100110002134UL)) {
@@ -2476,7 +2476,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000101000002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101010002134UL)) {
@@ -2485,7 +2485,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000110000002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110010002134UL)) {
@@ -2494,7 +2494,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000101100002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101110002134UL)) {
@@ -2503,7 +2503,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000110100002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110110002134UL)) {
@@ -2512,7 +2512,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000111000002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111010002134UL)) {
@@ -2521,7 +2521,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000111100002134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, BSNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111110002134UL)) {
@@ -2530,7 +2530,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // For SBNGD
     } else if (TILING_KEY_IS(10000000100000012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100010012134UL)) {
@@ -2538,7 +2538,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100001012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100011012134UL)) {
@@ -2547,7 +2547,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000100100012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100110012134UL)) {
@@ -2555,7 +2555,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100101012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100111012134UL)) {
@@ -2564,7 +2564,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000101000012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101010012134UL)) {
@@ -2572,7 +2572,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101001012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101011012134UL)) {
@@ -2581,7 +2581,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000110000012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110010012134UL)) {
@@ -2589,7 +2589,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110001012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110011012134UL)) {
@@ -2598,7 +2598,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000101100012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101110012134UL)) {
@@ -2606,7 +2606,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101101012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101111012134UL)) {
@@ -2615,7 +2615,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000110100012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110110012134UL)) {
@@ -2623,7 +2623,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110101012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110111012134UL)) {
@@ -2632,7 +2632,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000111000012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111010012134UL)) {
@@ -2640,7 +2640,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111001012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111011012134UL)) {
@@ -2649,7 +2649,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000111100012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111110012134UL)) {
@@ -2657,7 +2657,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111101012134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111111012134UL)) {
@@ -2667,7 +2667,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // For BNGSD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000100000022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100010022134UL)) {
@@ -2676,7 +2676,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000100100022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000100110022134UL)) {
@@ -2685,7 +2685,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000101000022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101010022134UL)) {
@@ -2694,7 +2694,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000110000022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110010022134UL)) {
@@ -2703,7 +2703,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000101100022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000101110022134UL)) {
@@ -2712,7 +2712,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000110100022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000110110022134UL)) {
@@ -2721,7 +2721,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000111000022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111010022134UL)) {
@@ -2730,7 +2730,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000111100022134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, BNGSD, MM_NZ_OUT_FORMAT);
         return;
     } else if (TILING_KEY_IS(10000000111110022134UL)) {
@@ -2739,42 +2739,42 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
         // for TND
     } else if (TILING_KEY_IS(10000000100000032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, TND, MM_NZ_OUT_FORMAT);
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000100100032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, TND, MM_NZ_OUT_FORMAT);
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000101000032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, TND, MM_NZ_OUT_FORMAT);
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000110000032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, TND, MM_NZ_OUT_FORMAT);
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000101100032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, TND, MM_NZ_OUT_FORMAT);
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000110100032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, TND, MM_NZ_OUT_FORMAT);
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000111000032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, TND, MM_NZ_OUT_FORMAT);
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000111100032134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, TND, MM_NZ_OUT_FORMAT);
         return;
         // -----------------------1.2 end---------------------------------
@@ -2987,291 +2987,291 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // -----------------------1.2 start-------------------------------
         // For BSNGD
     } else if (TILING_KEY_IS(10000000000000001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000001001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000101001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001001001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010001001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_NOALIGN);
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001101001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, BSNGD, MM_ND_OUT_NOALIGN);
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010101001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011001001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_NOALIGN);
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011101001134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, BSNGD, MM_ND_OUT_NOALIGN);
         return;
         // For SBNGD
     } else if (TILING_KEY_IS(10000000000000011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000001011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000101011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001001011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010001011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_NOALIGN);
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001101011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, SBNGD, MM_ND_OUT_NOALIGN);
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010101011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011001011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_NOALIGN);
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011101011134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, SBNGD, MM_ND_OUT_NOALIGN);
         return;
         // For BNGSD
         // pse atten_mask dropout 均不存在
     } else if (TILING_KEY_IS(10000000000000021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000001021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000101021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001001021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010001021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001101021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010101021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011001021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011101021134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // for TND
     } else if (TILING_KEY_IS(10000000000000031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000001031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
         // pse单独存在
     } else if (TILING_KEY_IS(10000000000100031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000000101031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_NONE, INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask单独存在
     } else if (TILING_KEY_IS(10000000001000031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001001031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE,
                                                     INPUT_EXIST, INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
         // dropout单独存在
     } else if (TILING_KEY_IS(10000000010000031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, TND, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010001031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_NONE,
                                          INPUT_EXIST, TND, MM_ND_OUT_NOALIGN);
         return;
         // pse atten_mask存在
     } else if (TILING_KEY_IS(10000000001100031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000001101031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROPOUT_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST,
                                                     INPUT_EXIST, INPUT_NONE, TND, MM_ND_OUT_NOALIGN);
         return;
         // pse dropout存在
     } else if (TILING_KEY_IS(10000000010100031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, TND, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000010101031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, TND, MM_ND_OUT_NOALIGN);
         return;
         // atten_mask dropout存在
     } else if (TILING_KEY_IS(10000000011000031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, TND, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011001031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_NONE, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_NONE, INPUT_EXIST,
                                          INPUT_EXIST, TND, MM_ND_OUT_NOALIGN);
         return;
         // 均存在
     } else if (TILING_KEY_IS(10000000011100031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, TND, MM_ND_OUT_NOALIGN);
         return;
     } else if (TILING_KEY_IS(10000000011101031134UL)) {
-        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_FORMAT, INPUT_EXIST, INPUT_EXIST,
+        INVOKE_FAG_GENERAL_S1S2_BN2_IMPL(float, MM_CFG_EXCEED, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_EXIST,
                                          INPUT_EXIST, TND, MM_ND_OUT_NOALIGN);
         return;
         // -----------------------1.2 end---------------------------------
