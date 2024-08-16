@@ -83,7 +83,7 @@ struct FusedInferAttentionScoreCompileInfo {
     platform_ascendc::SocVersion socShortName;
 };
 BEGIN_TILING_DATA_DEF(FusedInferAttentionScoreTilingData)
-  TILING_DATA_FIELD_DEF(uint32_t, placeHolder);
+TILING_DATA_FIELD_DEF(uint32_t, placeHolder);
 END_TILING_DATA_DEF;
 // Test purposes - using old key
 REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore, IncreFlashAttentionTilingDataV2)
@@ -199,9 +199,9 @@ REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_1000000000100021217, PromptF
 REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_1000000000100001212, PromptFlashAttentionTilingData)
 REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_1000000000100001217, PromptFlashAttentionTilingData)
 extern "C" {
-ge::graphStatus DeviceDoOpTilingIncreFlashAttention(gert::TilingContext* context);
-ge::graphStatus DeviceDoOpTilingFusedInferAttentionScore(gert::TilingContext* context);
+ge::graphStatus DeviceDoOpTilingIncreFlashAttention(gert::TilingContext *context);
+ge::graphStatus DeviceDoOpTilingFusedInferAttentionScore(gert::TilingContext *context);
 }
-ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext* context);
+ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context);
 } // namespace optiling
-#endif  // AIR_CXX_RUNTIME_V2_OP_IMPL_FUSEDINFERATTENTIONSCORE_H_
+#endif // AIR_CXX_RUNTIME_V2_OP_IMPL_FUSEDINFERATTENTIONSCORE_H_

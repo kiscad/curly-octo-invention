@@ -25,17 +25,17 @@ using AscendC::GlobalTensor;
 using AscendC::LocalTensor;
 using AscendC::SetFlag;
 using AscendC::ShapeInfo;
+using AscendC::SoftmaxConfig;
 using AscendC::WaitFlag;
 using matmul::Matmul;
 using matmul::MatmulType;
-using AscendC::SoftmaxConfig;
 
-#define SYNC_BEFORE_DATACOPY()                                                                     \
-  do {                                                                                             \
-    event_t eventIDVToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3)); \
-    SetFlag<HardEvent::V_MTE3>(eventIDVToMTE3);                                                    \
-    WaitFlag<HardEvent::V_MTE3>(eventIDVToMTE3);                                                   \
-  } while (0)
+#define SYNC_BEFORE_DATACOPY()                                                                                         \
+    do {                                                                                                               \
+        event_t eventIDVToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));                 \
+        SetFlag<HardEvent::V_MTE3>(eventIDVToMTE3);                                                                    \
+        WaitFlag<HardEvent::V_MTE3>(eventIDVToMTE3);                                                                   \
+    } while (0)
 #define FLT_MAX 3.402823466e+38F
 
 constexpr MatmulConfig CFG_NORM_EXCEED = GetNormalConfig(true);
@@ -112,42 +112,26 @@ constexpr MatmulConfig CFG_MDL_EXCEED_INIT{false,
                                            IterateMode::ITERATE_MODE_ALL};
 
 // CFG_MDL_EXCEED_INIT_CALLBACK: enable MDL, intrinsicsCheck and Init, enable CALLBACK, enable unitflag
-constexpr MatmulConfig CFG_MDL_EXCEED_INIT_CALLBACK{false,
-                                            false,
-                                            true,
-                                            0,
-                                            0,
-                                            0,
-                                            true,
-                                            false,
-                                            false,
-                                            false,
-                                            false,
-                                            0,
-                                            0,
-                                            0,
-                                            0,
-                                            0,
-                                            0,
-                                            0,
-                                            true, // enable unitflag
-                                            false,
-                                            false,
-                                            false,
-                                            false,
-                                            false,
-                                            BatchMode::NONE,
-                                            false,
-                                            false,
-                                            true,
-                                            false,
-                                            true,
-                                            false,
-                                            true,
-                                            IterateMode::ITERATE_MODE_ALL,
-                                            false};
+constexpr MatmulConfig CFG_MDL_EXCEED_INIT_CALLBACK{false, false,
+                                                    true,  0,
+                                                    0,     0,
+                                                    true,  false,
+                                                    false, false,
+                                                    false, 0,
+                                                    0,     0,
+                                                    0,     0,
+                                                    0,     0,
+                                                    true, // enable unitflag
+                                                    false, false,
+                                                    false, false,
+                                                    false, BatchMode::NONE,
+                                                    false, false,
+                                                    true,  false,
+                                                    true,  false,
+                                                    true,  IterateMode::ITERATE_MODE_ALL,
+                                                    false};
 
-constexpr SoftmaxConfig IFA_SOFTMAX_FLASHV2_CFG = { false }; // 将isCheckTiling设置为false
+constexpr SoftmaxConfig IFA_SOFTMAX_FLASHV2_CFG = {false}; // 将isCheckTiling设置为false
 
 constexpr uint32_t DEFAULT_SYNCALL_NEED_SIZE = 8;
 constexpr float FLOAT_ZERO = 0;
@@ -176,21 +160,26 @@ constexpr uint32_t IFA_MAX_REPEAT_TIMES = 256;
 #define FP16_ONE_REPEATE_SIZE 128
 #define FP32_ONE_REPEATE_SIZE 64
 
-enum class LAYOUT { BSH = 0, SBH, BNSD, BSND };
+enum class LAYOUT {
+    BSH = 0,
+    SBH,
+    BNSD,
+    BSND
+};
 
 template <typename Q_T, typename KV_T, typename OUT_T, typename ORIGIN_T, const bool PAGE_ATTENTION = false,
           const bool FLASH_DECODE = false, LAYOUT LAYOUT_T = LAYOUT::BSH, const bool PER_TOKEN = false,
           const bool SHARED_PREFIX = false, typename... Args>
 struct IFAType {
-  using queryType = Q_T;
-  using kvType = KV_T;
-  using outputType = OUT_T;
-  using orginalType = ORIGIN_T;
-  static constexpr bool pageAttention = PAGE_ATTENTION;
-  static constexpr bool flashDecode = FLASH_DECODE;
-  static constexpr LAYOUT layout = LAYOUT_T;
-  static constexpr bool perToken = PER_TOKEN;
-  static constexpr bool sharedPrefix = SHARED_PREFIX;
+    using queryType = Q_T;
+    using kvType = KV_T;
+    using outputType = OUT_T;
+    using orginalType = ORIGIN_T;
+    static constexpr bool pageAttention = PAGE_ATTENTION;
+    static constexpr bool flashDecode = FLASH_DECODE;
+    static constexpr LAYOUT layout = LAYOUT_T;
+    static constexpr bool perToken = PER_TOKEN;
+    static constexpr bool sharedPrefix = SHARED_PREFIX;
 };
 
-#endif  // IFA_PUBLIC_DEFINE_H
+#endif // IFA_PUBLIC_DEFINE_H

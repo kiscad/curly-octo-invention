@@ -19,28 +19,29 @@
 #include "../incre_flash_attention/incre_flash_attention.cpp"
 #include "../prompt_flash_attention/prompt_flash_attention.cpp"
 
-extern "C" __global__ __aicore__ void fused_infer_attention_score(__gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value,
-                                                             __gm__ uint8_t* pse_shift, __gm__ uint8_t* attenMask,
-                                                             __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV,
-                                                             __gm__ uint8_t* deq_scale1, __gm__ uint8_t* quant_scale1,
-                                                             __gm__ uint8_t* deq_scale2, __gm__ uint8_t* quant_scale2,
-                                                             __gm__ uint8_t* quant_offset2, __gm__ uint8_t* antiquantScale,
-                                                             __gm__ uint8_t* antiquantOffset, __gm__ uint8_t* blocktable,
-                                                             __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
-                                                             __gm__ uint8_t* keyAntiquantScale, __gm__ uint8_t* keyAntiquantOffset,
-                                                             __gm__ uint8_t* valueAntiquantScale, __gm__ uint8_t* valueAntiquantOffset,
-                                                             __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
-                                                             __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
-                                                             __gm__ uint8_t* tiling) {
-  // judge ifa or pfa by range of tilingKey
-  if(TILING_KEY_VAR >= 1000000000000000000) {
-    prompt_flash_attention_FIAS(query, key, value, pse_shift, attenMask, actualSeqLengths, actualSeqLengthsKV, deq_scale1, quant_scale1,
-      deq_scale2, quant_scale2, quant_offset2, antiquantScale, antiquantOffset, blocktable, queryPaddingSize, kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, workspace, tiling);
-  } else {
-    incre_flash_attention_FIAS(query, key, value, pse_shift, attenMask, actualSeqLengthsKV, deq_scale1, quant_scale1, deq_scale2,
-                          quant_scale2, quant_offset2, antiquantScale, antiquantOffset, blocktable, kvPaddingSize,
-                          keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset,
-                          keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen,
-                          attentionOut, softmaxLse, workspace, tiling);
-  }
+extern "C" __global__ __aicore__ void fused_infer_attention_score(
+    __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse_shift,
+    __gm__ uint8_t *attenMask, __gm__ uint8_t *actualSeqLengths, __gm__ uint8_t *actualSeqLengthsKV,
+    __gm__ uint8_t *deq_scale1, __gm__ uint8_t *quant_scale1, __gm__ uint8_t *deq_scale2, __gm__ uint8_t *quant_scale2,
+    __gm__ uint8_t *quant_offset2, __gm__ uint8_t *antiquantScale, __gm__ uint8_t *antiquantOffset,
+    __gm__ uint8_t *blocktable, __gm__ uint8_t *queryPaddingSize, __gm__ uint8_t *kvPaddingSize,
+    __gm__ uint8_t *keyAntiquantScale, __gm__ uint8_t *keyAntiquantOffset, __gm__ uint8_t *valueAntiquantScale,
+    __gm__ uint8_t *valueAntiquantOffset, __gm__ uint8_t *keySharedPrefix, __gm__ uint8_t *valueSharedPrefix,
+    __gm__ uint8_t *actualSharedPrefixLen, __gm__ uint8_t *attentionOut, __gm__ uint8_t *softmaxLse,
+    __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
+{
+    // judge ifa or pfa by range of tilingKey
+    if (TILING_KEY_VAR >= 1000000000000000000) {
+        prompt_flash_attention_FIAS(query, key, value, pse_shift, attenMask, actualSeqLengths, actualSeqLengthsKV,
+                                    deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, antiquantScale,
+                                    antiquantOffset, blocktable, queryPaddingSize, kvPaddingSize, keySharedPrefix,
+                                    valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, workspace,
+                                    tiling);
+    } else {
+        incre_flash_attention_FIAS(query, key, value, pse_shift, attenMask, actualSeqLengthsKV, deq_scale1,
+                                   quant_scale1, deq_scale2, quant_scale2, quant_offset2, antiquantScale,
+                                   antiquantOffset, blocktable, kvPaddingSize, keyAntiquantScale, keyAntiquantOffset,
+                                   valueAntiquantScale, valueAntiquantOffset, keySharedPrefix, valueSharedPrefix,
+                                   actualSharedPrefixLen, attentionOut, softmaxLse, workspace, tiling);
+    }
 }
