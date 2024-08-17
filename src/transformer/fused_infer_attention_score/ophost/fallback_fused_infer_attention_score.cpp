@@ -164,7 +164,7 @@ graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     int64_t keyAntiquantMode = *get_keyAntiquantMode;
     int64_t valueAntiquantMode = *get_valueAntiquantMode;
 
-    if (innerPrecise < 0 || innerPrecise > 3) { // innerPrecise = 2,3对应行无效的高精度和高性能
+    if (innerPrecise < 0 || innerPrecise > 3) { // innerPrecise=2,3 corresponds to rows with invalid high precision and high performance
         OPS_LOG_E("aclnnfallback", "invalid innerPrecise(%ld). Only support 0~3 now.", innerPrecise);
         return GRAPH_FAILED;
     }

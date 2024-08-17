@@ -17,7 +17,7 @@ extern "C" {
 #endif
 
 /**
- * @brief aclnnFusedInferAttentionScoreV2的第一段接口，根据具体的计算流程，计算workspace大小。
+ * @brief The first interface of aclnnFusedInferAttentionScoreV2 calculates the workspace size based on the specific calculation process.
  * @domain aclnn_ops_infer
  */
 __attribute__((visibility("default"))) aclnnStatus aclnnFusedInferAttentionScoreV2GetWorkspaceSize(
@@ -37,7 +37,7 @@ __attribute__((visibility("default"))) aclnnStatus aclnnFusedInferAttentionScore
     const aclTensor *attentionOut, const aclTensor *softmaxLse, uint64_t *workspaceSize, aclOpExecutor **executor);
 
 /**
- * @brief aclnnFusedInferAttentionScoreV2的第二段接口，用于执行计算。
+ * @brief The second interface of aclnnFusedInferAttentionScoreV2 is used to perform calculations.
  */
 __attribute__((visibility("default"))) aclnnStatus aclnnFusedInferAttentionScoreV2(void *workspace,
                                                                                    uint64_t workspaceSize,
