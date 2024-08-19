@@ -1963,6 +1963,13 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
         sInnerSize_ = sInnerSize[idx];
     }
 
+    // PA特性泛化场景，blockSize_可能为112等值，无法被sInnerSize_整除，当step*base跨block时，搬运处理复杂，通过向下对齐避免
+    if (pageAttentionFlag_ && blockSize_ != 0) {
+        if (sInnerSize_ % blockSize_ != 0) {
+            sInnerSize_ = (sInnerSize_ / blockSize_) * blockSize_;
+        }
+    }
+
     sInnerLoopTimes_ = (seqSize + sInnerSize_ - 1) / sInnerSize_;
     sInnerSizeTail_ = seqSize - (sInnerLoopTimes_ - 1) * sInnerSize_;
     if (sInnerSize_ > seqSize) {

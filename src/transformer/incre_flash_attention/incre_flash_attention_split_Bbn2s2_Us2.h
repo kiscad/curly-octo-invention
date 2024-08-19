@@ -187,14 +187,15 @@ public:
 
             uint32_t baseRowOffsetInSingle = col * bmm1BaseN; // 当前base起始点在single中偏移
             uint32_t baseColOffsetInSingle = row * allTilingData.bmm1TilingData.baseK;
-            uint32_t baseRowOffsetInBlock =
-                baseRowOffsetInSingle % kvCacheBlockSize; // 处理大包搬运时baseN < blocksize的情况
+            // 处理大包搬运时baseN < blocksize的情况，且需要考虑多组col共用某个block
+            uint32_t baseRowOffsetInBlock = (baseRowOffsetInSingle + copyFinishRowCnt) % kvCacheBlockSize;
 
             uint32_t blockElementCnt = 32 / sizeof(KV_T);
-            uint32_t alignedUseN = ((useN - 1 + 16) / 16) * 16; // 16:16元素对齐
+            // 大包模式，非尾块情况下useN = stepN * baseN，尾块情况下补齐 dstNzC0Stride 时需要16元素对齐
+            uint32_t alignBlockSize = 16;
+            uint32_t alignedUseN = ((useN - 1 + alignBlockSize) / alignBlockSize) * alignBlockSize;
 
             if (bmm1BaseN == kvCacheBlockSize) { // bmm1BaseN = kvCacheBlockSize时不需要考虑k方向step，一次拷贝效率更高
-                // 大包模式，非尾块情况下useN = stepN * baseN，尾块情况下可能小于 baseN
                 CopyND2NZ(dst[copyFinishRowCnt * blockElementCnt], src[srcOffset], 0, 0, currentCopyRowCnt, useK,
                           bmm1Kb, 1, 0, 0, false, alignedUseN);
             } else {
@@ -230,6 +231,9 @@ public:
         uint32_t kvHeadNum = allTilingData.baseParams.kvHeadNum;
         uint32_t bmm2BaseK = allTilingData.bmm2TilingData.baseK;
         uint32_t bmm2N = allTilingData.bmm2TilingData.N;
+        uint32_t bmm2StepK = allTilingData.bmm2TilingData.stepKb;
+        uint32_t bmm2BaseN = allTilingData.bmm2TilingData.baseN;
+        uint32_t bmm2StepN = allTilingData.bmm2TilingData.stepN;
 
         GlobalTensor<uint32_t> bmm2LocalInfo;
         bmm2LocalInfo.SetGlobalBuffer((__gm__ uint32_t *)dataPtr, 8);
@@ -276,6 +280,10 @@ public:
 
             uint64_t srcOffset = (uint64_t)blockId * kvCacheBlockSize * kvHeadNum * headSize + // 整个 blocksize 偏移
                                  bmm2N2Offset; // 多n，n方向上偏移
+            // MDL模板， bmm2 D方向可能有多个step，srcOffset需要考虑D内偏移
+            if (useN < bmm2BaseN * bmm2StepN) {
+                srcOffset += col * bmm2BaseN * bmm2StepN;
+            }
 
             uint32_t baseRowOffsetInSingle = row * allTilingData.bmm2TilingData.baseK;
             uint32_t baseColOffsetInSingle = col * allTilingData.bmm2TilingData.baseN;
