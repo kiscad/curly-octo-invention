@@ -16,6 +16,7 @@
 #include "ffn_tiling.h"
 
 #include <algorithm>
+#include <climits>
 #include <register/op_impl_registry.h>
 
 #include "tiling/data_copy_transpose_tiling.h"
@@ -328,7 +329,7 @@ private:
     bool isTilingDataValid = false;
 
     ActiveType GetActiveType(const gert::TilingContext *context, const char *activeType) const;
-    ge::graphStatus GetBs(const gert::StorageShape *xShape);
+    ge::graphStatus GetBs(const gert::TilingContext *context, const gert::StorageShape *xShape);
     void CalMM2Single(uint32_t baseM2, uint32_t baseN2);
     void AdjustMM2MNLoops(const uint32_t align, uint32_t &m2Loops, uint32_t &n2Loops);
     void PrintFFNTiling(const gert::TilingContext *context, bool debugLevel);
@@ -394,9 +395,9 @@ ActiveType FFNTiling::GetActiveType(const gert::TilingContext *context, const ch
     return ActiveType::INVALID_TYPE;
 }
 
-ge::graphStatus FFNTiling::GetBs(const gert::StorageShape *xShape)
+ge::graphStatus FFNTiling::GetBs(const gert::TilingContext *context, const gert::StorageShape *xShape)
 {
-    uint64_t tempBs;
+    int64_t tempBs;
     if (is310P) {
         tempBs = xShape->GetStorageShape().GetDim(1) * xShape->GetStorageShape().GetDim(DIMS_2);
     } else {
@@ -406,9 +407,14 @@ ge::graphStatus FFNTiling::GetBs(const gert::StorageShape *xShape)
             tempBs *= xShape->GetStorageShape().GetDim(i);
         }
     }
-    if (tempBs < MAX_UINT32) {
-        bs = tempBs;
-    }
+    OPS_ERR_IF(xDataTypeSize == 0, OPS_REPORT_VECTOR_INNER_ERR(context, "get x dtype size is 0"),
+               return ge::GRAPH_FAILED);
+    int32_t numInOneBlk = BLOCK_SIZE_FFN / xDataTypeSize;
+    int32_t maxBs = INT_MAX / numInOneBlk * numInOneBlk;
+    OPS_ERR_IF(tempBs > maxBs,
+               OPS_REPORT_VECTOR_INNER_ERR(context, "32Byte-aligned M dim cannot be greater than INT32_MAX"),
+               return ge::GRAPH_FAILED);
+    bs = static_cast<uint64_t>(tempBs);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -531,7 +537,8 @@ ge::graphStatus FFNTiling::GetInputShape(const gert::TilingContext *context)
     tilingData.ffnBaseParams.set_tokensIndexFlag(tokensIndexFlag);
 
     // high-dimension input fuses m-axis
-    GetBs(xShape);
+    OPS_ERR_IF(GetBs(context, xShape) != ge::GRAPH_SUCCESS,
+               OPS_REPORT_VECTOR_INNER_ERR(context, "Get M dim value failed"), return ge::GRAPH_FAILED);
     k1 = xShape->GetStorageShape().GetDim(xShape->GetStorageShape().GetDimNum() - 1);
     auto tokensArrTensor = context->GetOptionalInputTensor(TOKENS_ARR_INDEX);
     if (tokensArrTensor) {
