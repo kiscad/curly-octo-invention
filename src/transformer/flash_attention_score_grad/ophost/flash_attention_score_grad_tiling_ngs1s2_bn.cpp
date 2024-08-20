@@ -523,7 +523,7 @@ public:
          * 要取dAlign和sKVAlign的较大值作为size 注意: 在前面的计算中已经保证了这里最大的vecClc Size不会超过36K。 */
         int64_t vecClc1Size = nInTimesG * sQ * td_.opInfo.get_vecCalcDTypeSize();
         int64_t dAlignSize = dAlign * td_.opInfo.get_inputDTypeSize();
-        // s 大于4时，mmNz才有收益
+        // s 大于等于4时，mmNz才有收益
         bool mmPreIsNZOut = td_.opInfo.get_sQ() >= 4 ? true : false;
         if (td_.opInfo.get_inputDType() == static_cast<uint32_t>(ge::DT_BF16) ||
             basicParams.precisionMode == HIGH_PRECISION) {

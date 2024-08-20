@@ -517,9 +517,10 @@ public:
             return false;
         }
 
-        auto mmPreIsNZOut = 1;
+        // s大于等于4性能才有收益
+        bool mmPreIsNZOut = td_.opInfo.get_sQ() >= 4 ? true : false;
         // 如果是nz，对于s2每一个分形需要多8个数据
-        if(mmPreIsNZOut) {
+        if (mmPreIsNZOut) {
             vecClc1Size += bIn * td_.opInfo.get_n() * td_.opInfo.get_g() * sKVAlign / 16 * 32;
         }
         td_.singleCoreParams.set_innerTmpBufSize(vecClc1Size);
