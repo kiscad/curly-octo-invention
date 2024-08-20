@@ -1213,6 +1213,10 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerHead(const gert::Shape &inputParaS
                    OPS_LOG_E(context_->opName, "The 2nd dim of antiquant should be %u instead of the current %ld",
                              numKvHeads_, inputParaShape.GetDim(1)),
                              return ge::GRAPH_FAILED);
+        OPS_ERR_IF((inputParaShape.GetDim(2) < seqSize_),
+                   OPS_LOG_E(context_->opName, "The 3rd dim of antiquant should bigger than or equal to %u instead of the current %ld",
+                             seqSize_, inputParaShape.GetDim(2)), // 2 : BGS S index is 2
+                             return ge::GRAPH_FAILED);
         return ge::GRAPH_SUCCESS;
     } else { // per-tensor head
         gert::Shape expectParamShape = gert::Shape({numKvHeads_});

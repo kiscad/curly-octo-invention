@@ -1548,7 +1548,6 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiqua
     LocalTensor<ANTIQ_PARAMS_T> dstUb = inputQue1.AllocTensor<ANTIQ_PARAMS_T>();
     DataCopy(dstUb, srcGm[offset], columnCount);
     inputQue1.template EnQue(dstUb);
-    return;
 }
 
 template <typename IFAT>
