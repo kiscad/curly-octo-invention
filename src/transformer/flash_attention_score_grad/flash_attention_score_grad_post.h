@@ -408,12 +408,14 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     pipe_barrier(PIPE_ALL);
 
     // init v
-    InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr);
-    for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
-        uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
-        NZVecClc(dvWorkSpaceGm, dvGm, dataSize, actual_seq_kvlen_addr, 1, s2, false);
+    if constexpr (CAST_DV) {
+        InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr);
+        for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
+            uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
+            NZVecClc(dvWorkSpaceGm, dvGm, dataSize, actual_seq_kvlen_addr, 1, s2, false);
+        }
+        pipe_barrier(PIPE_ALL);
     }
-    pipe_barrier(PIPE_ALL);
 }
 
 template <typename OUT_TYPE, typename TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,

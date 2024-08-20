@@ -77,6 +77,7 @@ struct TempParamsUngs1s2Bb {
     int64_t attenMaskS2Size = 0;
     int64_t b;
     int64_t n;
+    int64_t sQ;
     int64_t d;
 };
 
@@ -102,23 +103,24 @@ public:
         uint64_t normalTilingKey = 0;
         uint64_t specMMTilingKey = 0;
         uint64_t tilingKey = 0;
-
+        auto dtype = DtypeEnum::FLOAT16;
         if (basicParams.dataType == static_cast<uint32_t>(ge::DT_FLOAT16)) {
-            normalTilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, DtypeEnum::FLOAT16_PRECISION,
-                                            basicParams.layout, SparseEnum::NONE);
-            specMMTilingKey = GET_B_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, DtypeEnum::FLOAT16_PRECISION,
-                                              basicParams.layout, SparseEnum::NONE, MatmulConfig::NORMAL_CONFIG);
+            dtype = DtypeEnum::FLOAT16_PRECISION;
         } else if (basicParams.dataType == static_cast<uint32_t>(ge::DT_BF16)) {
-            normalTilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, DtypeEnum::BFLOAT16,
-                                            basicParams.layout, SparseEnum::NONE);
-            specMMTilingKey = GET_B_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, DtypeEnum::BFLOAT16,
-                                              basicParams.layout, SparseEnum::NONE, MatmulConfig::NORMAL_CONFIG);
+            dtype = DtypeEnum::BFLOAT16;
         } else {
-            normalTilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, DtypeEnum::FLOAT32,
-                                            basicParams.layout, SparseEnum::NONE);
-            specMMTilingKey = GET_B_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, DtypeEnum::FLOAT32,
-                                              basicParams.layout, SparseEnum::NONE, MatmulConfig::NORMAL_CONFIG);
+            dtype = DtypeEnum::FLOAT32;
         }
+
+        auto mmPreIsNZOut = basicParams.sQ >= 4 ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+        auto mmNextIsNZOut = (basicParams.sQ >= 4 && basicParams.layout == static_cast<uint32_t>(InputLayout::BNSD))
+                             ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+        auto unique = OptionEnum::DISABLE;
+
+        normalTilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, dtype,
+                                        basicParams.layout, SparseEnum::NONE, unique, mmPreIsNZOut, mmNextIsNZOut);
+        specMMTilingKey = GET_B_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, dtype,
+                                          basicParams.layout, SparseEnum::NONE, MatmulConfig::NORMAL_CONFIG, mmPreIsNZOut, mmNextIsNZOut);
 
         tilingKey = normalTilingKey;
         if (basicParams.layout == static_cast<uint32_t>(InputLayout::SBH) &&
@@ -366,6 +368,7 @@ public:
         }
         basicParams.b = td_.opInfo.get_b();
         basicParams.n = td_.opInfo.get_n() * td_.opInfo.get_g();
+        basicParams.sQ = td_.opInfo.get_sQ();
         basicParams.d = td_.opInfo.get_d();
 
         auto ret = CheckDtypeValid(context_);
@@ -512,6 +515,12 @@ public:
                       "Ungs1s2Bb bmm TensorA+B size:%ld out of range L1 size:%ld!", largest + secondLargest,
                       L1_BYTE_SIZE);
             return false;
+        }
+
+        auto mmPreIsNZOut = 1;
+        // 如果是nz，对于s2每一个分形需要多8个数据
+        if(mmPreIsNZOut) {
+            vecClc1Size += bIn * td_.opInfo.get_n() * td_.opInfo.get_g() * sKVAlign / 16 * 32;
         }
         td_.singleCoreParams.set_innerTmpBufSize(vecClc1Size);
         td_.singleCoreParams.set_vecQueIn1Size(vecInQue1Size);
@@ -731,21 +740,39 @@ public:
     ge::graphStatus DoMulsTiling()
     {
         OPS_LOG_D(context_, "Do muls tiling begin.");
+        int64_t dAlign = (td_.opInfo.get_d() + 15) / 16 * 16;
         int64_t allNumQuery =
-            td_.opInfo.get_b() * td_.opInfo.get_n() * td_.opInfo.get_g() * td_.opInfo.get_sQ() * td_.opInfo.get_d();
-        int64_t allNumKv = td_.opInfo.get_b() * td_.opInfo.get_n() * td_.opInfo.get_sKV() * td_.opInfo.get_d();
+            td_.opInfo.get_b() * td_.opInfo.get_n() * td_.opInfo.get_g() * td_.opInfo.get_sQ() * dAlign;
+        int64_t allNumKv = td_.opInfo.get_b() * td_.opInfo.get_n() * td_.opInfo.get_sKV() * dAlign;
 
         uint32_t usedCoreNum = td_.splitCoreParams.get_usedCoreNum();
         if (usedCoreNum == 0) {
             return ge::GRAPH_PARAM_INVALID;
         }
-
-        uint32_t postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
-        uint32_t qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM;
+        constexpr uint32_t POST_NZ_COEX_NODE = 5;
+        constexpr uint32_t BLOCK_SIZE = 32;
+        constexpr uint32_t POST_NZ_RESERVED_N = 1;
+ 
+        bool mmNextIsNZOut = (td_.opInfo.get_sQ() >= 4
+                              && td_.opInfo.get_inputLayout() == static_cast<uint32_t>(InputLayout::BNSD))
+                              ? true : false;
+        uint32_t postUbBaseSize = 0;
+        uint32_t qPostBaseNum = 0;
+        int64_t nzReservedSize = 0;
+        if (!mmNextIsNZOut) {
+            postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
+            qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM;
+        } else {
+            int64_t curPostCoexNode = POST_NZ_COEX_NODE;
+            nzReservedSize = dAlign / 16 * BLOCK_SIZE * POST_NZ_RESERVED_N; // 16为一个单元长度
+            postUbBaseSize = (aicoreParams_.ubSize - nzReservedSize) / curPostCoexNode / BUFFER_NUM /
+                                 BASE_LEN_256 * BASE_LEN_256;
+            qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM / dAlign * td_.opInfo.get_d();
+        }
         OPS_ERR_IF(qPostBaseNum == 0,
                    OPS_LOG_W(context_, "qPostBaseNum is 0."),
                    return ge::GRAPH_PARAM_INVALID);
-        int64_t qPostBlockTotal = allNumQuery;
+        int64_t qPostBlockTotal = allNumQuery / dAlign * td_.opInfo.get_d();
         int64_t qSizeAlign =
             (qPostBlockTotal + BASE_LEN_256 - 1) / WORKSPACE_ALIGN_SIZE * WORKSPACE_ALIGN_SIZE * FP16_BYTES_NUM;
         int64_t qPostTailNumTmp = qPostBlockTotal % qPostBaseNum;
@@ -753,11 +780,11 @@ public:
         int64_t qPostBlockOuterTotal = (qPostBlockTotal + qPostBaseNum - 1) / qPostBaseNum;
         int64_t qPostBlockFactor = (qPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
 
-        int64_t kvPostBaseNum = postUbBaseSize / FP16_BYTES_NUM;
+        int64_t kvPostBaseNum = qPostBaseNum;
         OPS_ERR_IF(kvPostBaseNum == 0,
                    OPS_LOG_W(context_, "kvPostBaseNum is 0."),
                    return ge::GRAPH_PARAM_INVALID);
-        int64_t kvPostBlockTotal = allNumKv;
+        int64_t kvPostBlockTotal = allNumKv / dAlign * td_.opInfo.get_d();;
         int64_t kvSizeAlign = (kvPostBlockTotal + WORKSPACE_ALIGN_SIZE - 1) / WORKSPACE_ALIGN_SIZE *
                               WORKSPACE_ALIGN_SIZE * FP16_BYTES_NUM;
         int64_t kvPostTailNumTmp = kvPostBlockTotal % kvPostBaseNum;
@@ -779,7 +806,14 @@ public:
         td_.postTilingData.set_kvPostBaseNum(kvPostBaseNum);
         td_.postTilingData.set_kvPostTailNum(kvPostTailNum);
         td_.postTilingData.set_kvSizeAlign(kvSizeAlign);
-        td_.postTilingData.set_nzReservedSize(0);
+        td_.postTilingData.set_nzReservedSize(nzReservedSize);
+
+        td_.postTilingData.set_b(td_.opInfo.get_b());
+        td_.postTilingData.set_n2(td_.opInfo.get_n());
+        td_.postTilingData.set_g(td_.opInfo.get_g());
+        td_.postTilingData.set_s1(td_.opInfo.get_sQ());
+        td_.postTilingData.set_s2(td_.opInfo.get_sKV());
+        td_.postTilingData.set_d(td_.opInfo.get_d());
 
         int64_t allNumDropGm = td_.opInfo.get_b() * td_.opInfo.get_n() * td_.opInfo.get_g() * td_.opInfo.get_sQ() *
                                td_.opInfo.get_sKVAlign();
