@@ -2445,10 +2445,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     OPS_ERR_IF((b != bKV) && (contextKeyParams.isKvContinuous == 1) && (!enablePA) && (contextKeyParams.fromTilingSink == 0),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "query batch must be equal to key/value batch, query batch = %u , key/value batch = %u .", b, bKV),
                     return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF((b > BLIMIT || (b > 128 && (inputLayout == InputLayout::SH))),
+    OPS_ERR_IF((b > BLIMIT),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "batch size = %u, more than 65536 or more than 128(when layout is SH) or less than 0, is error.", b),
+                    "batch size(%u) should not be larger than %u!", b, BLIMIT),
+                    return ge::GRAPH_FAILED);
+    OPS_ERR_IF((b > 128 && (inputLayout == InputLayout::SH)),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                    "batch size(%u) should not be larger than 128 when input layout is SH!", b),
                     return ge::GRAPH_FAILED);
     OPS_ERR_IF((curShortSocName == platform_ascendc::SocVersion::ASCEND310P && b > 128U),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
