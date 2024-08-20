@@ -364,7 +364,7 @@ public:
 private:
     ge::graphStatus GetNpuInfo();
     ge::graphStatus PreProcess();
-    ge::graphStatus ProcessBaseTensors();
+    ge::graphStatus ProcessBaseInputs();
     ge::graphStatus ProcessOptionalTensors();
     ge::graphStatus ProcessPseShift();
     ge::graphStatus ProcessAttenMask();
@@ -384,6 +384,9 @@ private:
     void UpdatePerfMode();
 
     ge::graphStatus InitInOutMode();
+    ge::graphStatus CheckBaseInputsNull();
+    ge::graphStatus InputAttrsPreProcess();
+    ge::graphStatus QKVPreProcess();
     ge::graphStatus KvShapePostProcess();
     ge::graphStatus CheckKVShape();
     ge::graphStatus CheckQKOutShape();
@@ -394,6 +397,7 @@ private:
     ge::graphStatus CheckUbSpace();
     ge::graphStatus CheckPABlockSize();
     ge::graphStatus SetL2CacheFlag();
+    ge::graphStatus SetQuantFlag();
 
     ge::graphStatus CheckQuant2Shape(const gert::Shape &inputParaShape);
     ge::graphStatus ProcessQuant2Dtype();
@@ -407,8 +411,8 @@ private:
                                         const gert::CompileTimeTensorDesc *antiquantOffsetDesc);
     ge::graphStatus CheckSupportKVLeftPadding();
     ge::graphStatus CheckInputFormatAndLimits();
-  ge::graphStatus CheckInputParameterFormat();
-  ge::graphStatus CheckInputAntiquantFormat();
+    ge::graphStatus CheckInputParameterFormat();
+    ge::graphStatus CheckInputAntiquantFormat();
     bool CalcUbBmm();
     bool CalcUbSoftMax();
     bool CalcUbAttenMask();

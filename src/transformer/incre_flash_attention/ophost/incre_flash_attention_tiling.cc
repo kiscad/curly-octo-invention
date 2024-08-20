@@ -94,7 +94,7 @@ ge::graphStatus IFATiling::GetNpuInfo()
 
 ge::graphStatus IFATiling::PreProcess()
 {
-    if (ProcessBaseTensors()) {
+    if (ProcessBaseInputs()) {
         return ge::GRAPH_FAILED;
     }
     bool ret = CheckIfRollBack();
@@ -194,14 +194,12 @@ ge::graphStatus IFATiling::CheckPABlockSize()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus IFATiling::ProcessBaseTensors()
-{
+ge::graphStatus IFATiling::CheckBaseInputsNull() {
+    // Check base input tensors
     OPS_ERR_IF(context_->query.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor Q is nullptr"),
                return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(context_->query.shape->GetStorageShape().GetShapeSize() == 0,
                OPS_LOG_E(context_->opName, "Tensor q is empty cause shapesize is 0."), return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(context_->query.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor Q is nullptr"),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(context_->key.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor K is nullptr"),
@@ -217,36 +215,31 @@ ge::graphStatus IFATiling::ProcessBaseTensors()
     OPS_ERR_IF(context_->attenOut.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor O is nullptr"),
                return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(context_->key.desc->GetDataType() != context_->value.desc->GetDataType(),
-               OPS_LOG_E(context_->opName, "datatype of KV is different"), return ge::GRAPH_FAILED);
-
-    batchSizeQ_ = batchSize_ = context_->query.shape->GetStorageShape().GetDim(0);
-
+    // Check base input attrs
     OPS_ERR_IF(context_->numHeads == nullptr, OPS_LOG_E(context_->opName, "attr numHeads is nullptr"),
                return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(context_->scaleValue == nullptr, OPS_LOG_E(context_->opName, "attr scaleValue is nullptr"),
                return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(context_->kvHeadNums == nullptr, OPS_LOG_E(context_->opName, "attr kvHeadNums is nullptr"),
                return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(context_->layOut == nullptr, OPS_LOG_E(context_->opName, "attr layOut is nullptr"),
                return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(context_->blockSize == nullptr, OPS_LOG_E(context_->opName, "attr blockSize is nullptr"),
                return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
 
-    const uint32_t *innerPrecisePtr = context_->innerPrecise;
-    innerPrecise_ = innerPrecisePtr ? *innerPrecisePtr : IFA_HIGH_PERFORMANCE; // 910B默认高性能
-    OPS_ERR_IF(((innerPrecise_ != IFA_HIGH_PERFORMANCE) && (innerPrecise_ != IFA_HIGH_PRECISION)),
-               OPS_LOG_E(context_->opName, "precision mode[%u] should be 0 or 1", innerPrecise_),
-               return ge::GRAPH_FAILED); // 当前只支持高精度0和高性能1
-    OPS_LOG_D(context_->opName, "innerPrecise is %u", innerPrecise_);
+ge::graphStatus IFATiling::QKVPreProcess() {
+    OPS_ERR_IF(context_->key.desc->GetDataType() != context_->value.desc->GetDataType(),
+               OPS_LOG_E(context_->opName, "datatype of KV is different"), return ge::GRAPH_FAILED);
+    batchSizeQ_ = batchSize_ = context_->query.shape->GetStorageShape().GetDim(0);
+    inputQType_ = context_->query.desc->GetDataType();
+    inputKvType_ = context_->key.desc->GetDataType();
+    outputType_ = context_->attenOut.desc->GetDataType();
 
     numHeads_ = *context_->numHeads;
-    scaleValue_ = *context_->scaleValue;
     numKvHeads_ = *context_->kvHeadNums;
+    scaleValue_ = *context_->scaleValue;
     blockSize_ = *context_->blockSize;
 
     OPS_ERR_IF(numHeads_ == 0, OPS_LOG_E(context_->opName, "numHeads is zero"), return ge::GRAPH_FAILED);
@@ -257,28 +250,7 @@ ge::graphStatus IFATiling::ProcessBaseTensors()
                OPS_LOG_E(context_->opName, "Attr num_key_value_heads is invalid, n: %u, kvHeadNum: %u", numHeads_,
                          numKvHeads_),
                return ge::GRAPH_FAILED);
-
-    inputQType_ = context_->query.desc->GetDataType();
-    inputKvType_ = context_->key.desc->GetDataType();
-    outputType_ = context_->attenOut.desc->GetDataType();
-    blockTypeSize_ = sizeof(float); // 默认按照float计算
     nNumOfQInOneGroup_ = numHeads_ / numKvHeads_;
-
-    inputKvType_ = context_->key.desc->GetDataType();
-    pageAttentionFlag_ = context_->blockTable.tensor != nullptr;
-
-    if (!pageAttentionFlag_) {
-        uint32_t kvBatch = context_->key.shape->GetStorageShape().GetDim(0);
-        batchContinuousFlag_ = (batchSize_ == kvBatch);
-    } else {
-        OPS_ERR_IF(context_->blockTable.tensor->GetStorageShape().GetShapeSize() == 0,
-                   OPS_LOG_E(context_->opName, "check blockTable shape failed, blockTable shapeSize is zero."),
-                   return ge::GRAPH_FAILED);
-    }
-
-    if (context_->softmaxLseFlag != nullptr) {
-        softmaxLseFlag_ = *context_->softmaxLseFlag;
-    }
 
     std::string layout(context_->layOut);
     uint32_t sOfQuery = 0;
@@ -305,16 +277,36 @@ ge::graphStatus IFATiling::ProcessBaseTensors()
 
     OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, " S of Query:%u is invalid, it should be 1", sOfQuery),
                return ge::GRAPH_FAILED);
-    if (KvShapePostProcess() != ge::GRAPH_SUCCESS) {
-        return ge::GRAPH_FAILED;
-    }
-    if (!pageAttentionFlag_ && CheckQKOutShape() != ge::GRAPH_SUCCESS) {
-        return ge::GRAPH_FAILED; // page_attention don't check this place
-    }
-    if (SetL2CacheFlag() != ge::GRAPH_SUCCESS) {
-        return ge::GRAPH_FAILED;
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::InputAttrsPreProcess() {
+    const uint32_t *innerPrecisePtr = context_->innerPrecise;
+    innerPrecise_ = innerPrecisePtr ? *innerPrecisePtr : IFA_HIGH_PERFORMANCE; // 910B默认高性能
+    OPS_ERR_IF(((innerPrecise_ != IFA_HIGH_PERFORMANCE) && (innerPrecise_ != IFA_HIGH_PRECISION)),
+               OPS_LOG_E(context_->opName, "precision mode[%u] should be 0 or 1", innerPrecise_),
+               return ge::GRAPH_FAILED); // 当前只支持高精度0和高性能1
+    OPS_LOG_D(context_->opName, "innerPrecise is %u", innerPrecise_);
+
+    blockTypeSize_ = sizeof(float); // 默认按照float计算
+    pageAttentionFlag_ = context_->blockTable.tensor != nullptr;
+
+    if (!pageAttentionFlag_) {
+        uint32_t kvBatch = context_->key.shape->GetStorageShape().GetDim(0);
+        batchContinuousFlag_ = (batchSize_ == kvBatch);
+    } else {
+        OPS_ERR_IF(context_->blockTable.tensor->GetStorageShape().GetShapeSize() == 0,
+                   OPS_LOG_E(context_->opName, "check blockTable shape failed, blockTable shapeSize is zero."),
+                   return ge::GRAPH_FAILED);
     }
 
+    if (context_->softmaxLseFlag != nullptr) {
+        softmaxLseFlag_ = *context_->softmaxLseFlag;
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::SetQuantFlag() {
     antiQuantFlag_ = (inputQType_ != inputKvType_) && (inputKvType_ == ge::DT_INT8);
     if (antiQuantFlag_) {
         if (innerPrecise_ == IFA_HIGH_PRECISION) {
@@ -324,11 +316,19 @@ ge::graphStatus IFATiling::ProcessBaseTensors()
         }
     }
     quantFlag_ = (inputQType_ == ge::DT_INT8) && (inputKvType_ == ge::DT_INT8);
-    if (CheckInputFormatAndLimits() != ge::GRAPH_SUCCESS) {
-        return ge::GRAPH_FAILED;
-    }
+    return ge::GRAPH_SUCCESS;
+}
 
-    return InitInOutMode();
+ge::graphStatus IFATiling::ProcessBaseInputs()
+{
+    if ((CheckBaseInputsNull() != ge::GRAPH_SUCCESS) || (QKVPreProcess() != ge::GRAPH_SUCCESS) ||
+        (InputAttrsPreProcess() != ge::GRAPH_SUCCESS) || (KvShapePostProcess() != ge::GRAPH_SUCCESS) ||
+        (CheckQKOutShape() != ge::GRAPH_SUCCESS) || (CheckInputFormatAndLimits() != ge::GRAPH_SUCCESS) ||
+        (SetL2CacheFlag() != ge::GRAPH_SUCCESS) || (SetQuantFlag() != ge::GRAPH_SUCCESS) ||
+        (InitInOutMode() != ge::GRAPH_SUCCESS)) {
+            return ge::GRAPH_FAILED;
+        }
+    return ge::GRAPH_SUCCESS;
 }
 
 bool IFATiling::EnableAllVec()
@@ -577,6 +577,9 @@ ge::graphStatus IFATiling::CheckKVShape()
 
 ge::graphStatus IFATiling::CheckQKOutShape()
 {
+    if (pageAttentionFlag_) { // page_attention don't check this place
+        return ge::GRAPH_SUCCESS;
+    }
     // queryShape (b, 1, h)
     const gert::StorageShape *queryShape = context_->query.shape;
     const gert::StorageShape *keyShape = context_->kCache[0];
@@ -787,14 +790,14 @@ ge::graphStatus IFATiling::InitInOutMode()
     } else if (inputQType_ == ge::DT_FLOAT && outputType_ == ge::DT_FLOAT) {
         inOutMode_ = TilingInOutMode::FP32_FP32;
     } else {
-        OPS_LOG_E(context_->opName, "intput type %d with output type %d is not currently supported.", inputQType_,
+        OPS_LOG_E(context_->opName, "input dtype %d with output dtype %d is not currently supported.", inputQType_,
                   outputType_);
         return ge::GRAPH_FAILED;
     }
     if ((socVersion_ == IfaSocVersion::SOC_ASCEND_310P) && (inOutMode_ != TilingInOutMode::FP16_FP16)) {
         OPS_LOG_E(context_->opName,
-                  "intput type float16 with output type float16 is currently supported when 310P, but "
-                  "current intput type is %d and output type is %d",
+                  "input dtype float16 with output dtype float16 is currently supported when 310P, but "
+                  "current input dtype is %d and output dtype is %d",
                   inputQType_, outputType_);
         return ge::GRAPH_FAILED;
     }
