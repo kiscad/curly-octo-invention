@@ -684,7 +684,7 @@ aclnnStatus CheckOptionalParams(FFNParams &ffnParams)
         OP_CHECK_DTYPE_NOT_MATCH(ffnParams.y, op::DataType::DT_BF16, return ACLNN_ERR_PARAM_INVALID);
         if (w1Dtype == DataType::DT_BF16) {
             CHECK_COND(ffnParams.innerPrecise == HIGH_PRECISION, ACLNN_ERR_PARAM_INVALID,
-                       "FFN bfloat16 is only support high precison now!");
+                       "FFN bfloat16 is only support high precision now!");
             return CheckHighPrecisionBF16(ffnParams); // HIGH_PRECISION_BF16
         } else if (w1Dtype == DataType::DT_INT8 || w1Dtype == DataType::DT_INT4) {
             return CheckAntiQuant(ffnParams, {DataType::DT_BF16}, {DataType::DT_FLOAT}); // ANTIQUANT_BF16_W8+W4

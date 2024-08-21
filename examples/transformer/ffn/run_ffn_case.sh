@@ -19,14 +19,14 @@ echo "=========================================== Run $test_case ===============
 echo "=========================================== Generate input data ======================================"
 python3 ${CURRENT_DIR}/ffn_generate_data.py $test_case
 
-echo "=========================================== Excute $test_case sample start ===================="
+echo "=========================================== Execute $test_case sample start ===================="
 # execute test program
 ${test_program} $test_case
 if [ $? -ne 0 ];then
-    echo "Error: Excute ${test_program} failed."
+    echo "Error: Execute ${test_program} failed."
     exit 1
 fi
-echo "=========================================== Excute $test_case sample end ======================"
+echo "=========================================== Execute $test_case sample end ======================"
 
 python3 ${CURRENT_DIR}/ffn_print_result.py $test_case
 
