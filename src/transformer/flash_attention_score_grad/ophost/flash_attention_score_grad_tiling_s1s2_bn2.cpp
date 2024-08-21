@@ -50,6 +50,7 @@ constexpr uint32_t VEC_REPEAT_LIMIT = 255;
 constexpr uint32_t BAND_MODE = 3;
 constexpr uint32_t POST_COEX_NODE = 3;
 constexpr uint32_t BUFFER_NUM = 1;
+constexpr int64_t S_LEN_64 = 64;
 constexpr int64_t S_LEN_512 = 512;
 constexpr int64_t S_LEN_1024 = 1024;
 
@@ -128,7 +129,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2::GetTilingKey() const
     }
 
     auto mm345IsNZOut = tmpData_.queryType != ge::DT_FLOAT && !isTnd && (tmpData_.d == 72 || tmpData_.d == 80 ||
-        tmpData_.d == 88 || tmpData_.d == 96) ? OptionEnum::ENABLE : OptionEnum::DISABLE; //mm345NZ出 72, 80, 88, 96
+        tmpData_.d == 88 || tmpData_.d == 96) && tmpData_.s2 >= S_LEN_64 ? OptionEnum::ENABLE : OptionEnum::DISABLE; //mm345NZ出 72, 80, 88, 96
     tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::N2, inDtype, layout, SparseEnum::ALL, mmConfig,
                 mmOutFormat, tmpData_.pse_cfg, tmpData_.atten_mask_cfg, tmpData_.drop_out_cfg, mm345IsNZOut);
 
@@ -1119,7 +1120,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     constexpr uint32_t POST_NZ_RESERVED_N = 1;
     auto mm345IsNZOut = tmpData_.queryType != ge::DT_FLOAT &&
         td_.opInfo.get_layout() != static_cast<uint32_t>(InputLayout::TND) && (tmpData_.d == 72 || tmpData_.d == 80 ||
-        tmpData_.d == 88 || tmpData_.d == 96); //mm345NZ出 72, 80, 88, 96
+        tmpData_.d == 88 || tmpData_.d == 96) && td_.opInfo.get_S2() >= S_LEN_64; //mm345NZ出 72, 80, 88, 96
     uint32_t postUbBaseSize = 0;
     uint32_t qPostBaseNum = 0;
     int64_t nzReservedSize = 0;
