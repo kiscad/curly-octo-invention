@@ -147,6 +147,7 @@ struct PFAComputeParam {
     int64_t nextTokensPerBatch = 0;
     int64_t actualSeqLengthPerBatch = 0;
     int64_t actualSeqLengthKVPerBatch = 0;
+    bool fakeMsg = false;
 };
 constexpr int32_t PFA_PARAMS_QUEUE_CAPBABILITY = 4;
 constexpr uint32_t SPARSE_ATTENTION_MASK_SIZE = 2048;

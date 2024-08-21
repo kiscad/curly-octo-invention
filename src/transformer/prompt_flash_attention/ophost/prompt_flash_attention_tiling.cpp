@@ -296,8 +296,8 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
         tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0;  // 输出为bf16时加10000
         tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0;  // 20000: outputDataType == ge::DT_INT8的情况
         tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;  // inputLayout为BSH、SH或BSND时加100000
-        tilingKey += (enableMatmulNorm ? 1000000 : 0);      // 1000000: enableMatmulNorm的情况
-        tilingKey += (enableMatmulNorm && enableSplitSeqOneN ? 1000000 : 0); // 同时满足enableSplitSeqOneN再加1000000
+        tilingKey += (!enableSplitSeqOneN && enableMatmulNorm ? 1000000 : 0);  // 只使能matmul tiling优化，不使能l1reuse，加1000000，与下面的2000000的情况互斥
+        tilingKey += (enableSplitSeqOneN ? 2000000 : 0);    // l1reuse默认开启matmul tiling优化，加2000000，与上面1000000的情况互斥
         UpdateTilingKeyFlag(contextKeyParams, tilingKey);   // 判断是否进行反量化，并结合其余预留bit位生成二进制数，取其十进制表达数
     }
 
@@ -556,14 +556,14 @@ void PromptFlashAttentionTiling::GetPreNextTokensLeftUp(PromptFlashAttentionTili
     }
 }
 
-bool PromptFlashAttentionTiling::EnableSplitSeqOneN(PromptFlashAttentionTilingData& tilingData, const ContextParamsForPFATiling& contextKeyParams) {
+bool PromptFlashAttentionTiling::EnableSplitSeqOneN(PromptFlashAttentionTilingData& tilingData, const ContextParamsForPFATiling& contextKeyParams, uint32_t hDivN) {
     PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
     uint32_t actualSeqLength = baseParams->get_seqSize();
     uint32_t actualSeqLengthKV = baseParams->get_seqInnerSize();
     uint32_t b = baseParams->get_dimNumOfseq();
     uint32_t n = baseParams->get_headNumSize();
+    const int64_t seq8K = 8 * 1024;
     const int64_t seq16K = 16 * 1024;
-    const int64_t seq32K = 32 * 1024;
     int64_t preTokensLeftUp = 0;
     int64_t nextTokensLeftUp = 0;
 
@@ -571,12 +571,13 @@ bool PromptFlashAttentionTiling::EnableSplitSeqOneN(PromptFlashAttentionTilingDa
     bool enableRingAttention = (contextKeyParams.isSoftMaxLseEnable == true);
 
     GetPreNextTokensLeftUp(tilingData, actualSeqLength, actualSeqLengthKV, preTokensLeftUp, nextTokensLeftUp);
-
-    if (enableMatmulNorm && !isKVHasPrefix && !enableLeftPadding && !enableRingAttention && (b == 1) && ((n == 12) || (n == 40)) &&  // 12 : headNumSize, 40 : headNumSize
+    bool baseCond = (hDivN == MATMUL_NORM_MIN_HEADSIZE) && (inputType == ge::DT_FLOAT16) && (contextKeyParams.kDataType == ge::DT_FLOAT16) &&
+                    (outputType == ge::DT_FLOAT16) && (usePseShift == 0) && (inputLayout == InputLayout::BNSD);
+    bool seqMode0 = (baseParams->get_sparseMode() == SPARSE_MODE_BAND) && (contextKeyParams.maskDataType == ge::DT_BOOL) && (nextTokensLeftUp == 0) && actualSeqLength >= seq16K && (b * n >= 12);
+    bool seqMode1 = (baseParams->get_sparseMode() == SPARSE_MODE_NO_MASK && contextKeyParams.attentionMask == nullptr) && actualSeqLength >= seq8K;
+    if (baseCond && !isKVHasPrefix && !enableLeftPadding && !enableRingAttention && (seqMode0 || seqMode1) &&
         (baseParams->get_isActualSeqLengthsNull() == 1) && (baseParams->get_isActualSeqLengthsKVNull() == 1) &&
-        (baseParams->get_isKvContinuous() == 1) && (actualSeqLength == actualSeqLengthKV) && (actualSeqLength >= seq16K) &&
-        (actualSeqLength % 256 == 0) && (baseParams->get_sparseMode() == SPARSE_MODE_BAND) &&  // actualSeqLength整除256时
-        ((preTokensLeftUp == seq16K) || (preTokensLeftUp == seq32K)) && (nextTokensLeftUp == 0)) {
+        (contextKeyParams.isKvContinuous == 1) && (actualSeqLength == actualSeqLengthKV)) {
         enableSplitSeqOneN = true;
     }
 
@@ -609,7 +610,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
 
     int64_t innerBlockNums = (actualSeqLengthKV + sOuterSize - 1) / sOuterSize;
     int64_t innerBlockFirstRowNums = (nextTokensLeftUp < static_cast<int32_t>(actualSeqLengthKV)) ?
-                                     ((nextTokensLeftUp + sOuterSize - 1) / sOuterSize - 1) : innerBlockNums;
+                                     ((nextTokensLeftUp + sOuterSize - 1) / sOuterSize + 1) : innerBlockNums;
     int64_t innerBlockRightUpFirstRowNums = innerBlockNums - innerBlockFirstRowNums;
     int64_t rightUpBlockNums = (innerBlockRightUpFirstRowNums + 1) * innerBlockRightUpFirstRowNums / 2;
 
@@ -804,7 +805,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
 
     ret = bmm1.GetTiling(bmm1TilingData);
     if (autoBaseMNK) {
-        if (enableMatmulNorm) {
+        if (enableMatmulNorm || enableSplitSeqOneN) {
             uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
             uint32_t baseN = std::min(uint32_t(128), sInnerFactor);
             uint32_t baseK = 128U;
@@ -937,7 +938,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm2(PromptFlashAttent
     }
 
     if (autoBaseMNK) {
-        if (enableMatmulNorm) {
+        if (enableMatmulNorm || enableSplitSeqOneN) {
             uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
             uint32_t baseN = std::min(uint32_t(128), tilingData.promptAttentionBaseParams.get_headSize());
             uint32_t baseK = 128U;
@@ -2828,6 +2829,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
               inputLayout, innerPrecise, *scaleValue, *preTokens, *nextTokens);
     // 推理出tiling模式 是否D轴切分，是否S2全载，是否CV分离，是否使用matmul norm模板
     InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
+    EnableSplitSeqOneN(tilingData, contextKeyParams, hDivN);
 
     uint32_t sOuterFactor;
     uint32_t sInnerFactor;
@@ -2877,7 +2879,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     tilingData.promptAttentionBaseParams.set_isSoftMaxLseEnable(contextKeyParams.isSoftMaxLseEnable);
 
     // compute tilingdata
-    if (EnableSplitSeqOneN(tilingData, contextKeyParams) && (tilingMod == TilingMod::CVDIFF)) {
+    if (enableSplitSeqOneN && (tilingMod == TilingMod::CVDIFF)) {
         PromptFlashAttentionSplitSeqOneN(tilingData, coreNum, false);
     } else {
         if (useNewTiling) {

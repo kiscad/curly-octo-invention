@@ -225,20 +225,19 @@ protected:
         SetFlag<HardEvent::MTE3_MTE2>(bmmWaitAntiEvt);
         WaitFlag<HardEvent::MTE3_MTE2>(bmmWaitAntiEvt);
     }
-    __aicore__ inline void Bmm1ComputeIterate(int64_t qOffset, int64_t kOffset, const uint32_t BIdx, const uint32_t NIdx,
-        const uint32_t sInnerOffsetDataSize, int32_t singleCoreM, int32_t singleCoreN, int32_t unalignSingleCoreN, int pingpong, int taskBatch, bool isPrefixInnerIter) {
-       if (this->mm1SingleCoreNPrev != singleCoreN) {
+    __aicore__ inline void Bmm1ComputeIterate(PFAComputeParam *params) {
+       if (this->mm1SingleCoreNPrev != params->mm1SingleCoreN) {
             // 减少SetOrgShape调用次数，可以减少cv通信次数
             this->mm.SetOrgShape(this->tilingData->bmm1TilingDataRect.M, this->tilingData->bmm1TilingDataRect.N,
                                  this->tilingData->bmm1TilingDataRect.Ka, this->tilingData->bmm1TilingDataRect.Kb,
-                                 singleCoreN);
-            this->mm1SingleCoreNPrev = singleCoreN;
+                                 params->mm1SingleCoreN);
+            this->mm1SingleCoreNPrev = params->mm1SingleCoreN;
         }
         if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
             this->bmm1LocalInfo = this->PABmm1UB.template Get<uint32_t>();
-            this->bmm1LocalInfo.SetValue(0, BIdx);
-            this->bmm1LocalInfo.SetValue(1, NIdx / this->tilingData->promptAttentionBaseParams.headNumRatio);
-            this->bmm1LocalInfo.SetValue(2, sInnerOffsetDataSize);  // 2: Sinner的偏移
+            this->bmm1LocalInfo.SetValue(0, params->taskBatch);
+            this->bmm1LocalInfo.SetValue(1, params->batchNOffset / this->tilingData->promptAttentionBaseParams.headNumRatio);
+            this->bmm1LocalInfo.SetValue(2, params->sInnerOffsetDataSize);  // 2: Sinner的偏移
             this->bmm1LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<uint64_t>(this->currentKey)>>32) & 0x00000000ffffffff));  // 3: key指针的高位  32: 移动的位数
             this->bmm1LocalInfo.SetValue(4, (uint32_t)(reinterpret_cast<uint64_t>(this->currentKey)));  // 4: key指针的低位
             this->bmm1LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<uint64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: blocktable指针的高位  32: 移动的位数
@@ -248,20 +247,20 @@ protected:
             SetFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
             WaitFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
 
-            DataCopy(this->bmm1CBDataGm[pingpong], this->bmm1LocalInfo, 8);  // 8: 对齐
+            DataCopy(this->bmm1CBDataGm[params->gmPingpong], this->bmm1LocalInfo, 8);  // 8: 对齐
 
             event_t eventIDMTE3ToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_S));
             SetFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
             WaitFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
 
-            this->mm.SetSelfDefineData(reinterpret_cast<uint64_t>(this->bmm1CBDataPtr[pingpong]));
+            this->mm.SetSelfDefineData(reinterpret_cast<uint64_t>(this->bmm1CBDataPtr[params->gmPingpong]));
        }
-        this->mm.SetTail(singleCoreM, unalignSingleCoreN);
-        this->mm.SetTensorA(this->queryGm[qOffset]);
+        this->mm.SetTail(params->singleProcessSOuterSize, params->singleProcessSInnerBmmTail);
+        this->mm.SetTensorA(this->queryGm[params->tensorAOffset]);
 
         if (this->isKvContinuous == 0) {
             ListTensorDesc keyListDesc((__gm__ void*)this->key_ptr);
-            __gm__ uint8_t* tempKeyGm = (__gm__ uint8_t*)keyListDesc.GetDataPtr<__gm__ uint8_t>(taskBatch);
+            __gm__ uint8_t* tempKeyGm = (__gm__ uint8_t*)keyListDesc.GetDataPtr<__gm__ uint8_t>(params->taskBatch);
             this->keyGm.SetGlobalBuffer((__gm__ KV_T*)tempKeyGm);
         }
 
@@ -270,13 +269,13 @@ protected:
         } else if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
             this->mm.SetTensorB(this->keyGm, true);
         } else if constexpr (PFAT::enablePrefix) {
-            if (isPrefixInnerIter) {
-                this->mm.SetTensorB(this->keySharedPrefixGm[kOffset], true);
+            if (params->isPrefixInnerIter) {
+                this->mm.SetTensorB(this->keySharedPrefixGm[params->tensorBOffset], true);
             } else {
-                this->mm.SetTensorB(this->keyGm[kOffset], true);
+                this->mm.SetTensorB(this->keyGm[params->tensorBOffset], true);
             }
         } else {
-            this->mm.SetTensorB(this->keyGm[kOffset], true);
+            this->mm.SetTensorB(this->keyGm[params->tensorBOffset], true);
         }
 
         // quant:
@@ -284,7 +283,7 @@ protected:
             this->mm.SetQuantScalar(this->dequantScale1);
         }
 
-        this->mm.template IterateAll<false>(this->bmm1ResGmDb[pingpong], false, false, true);
+        this->mm.template IterateAll<false>(this->bmm1ResGmDb[params->gmPingpong], false, false, true, params->fakeMsg);
     }
 
     __aicore__ inline void Bmm1GmResCopyInUb(LocalTensor<computeType> &mmResUb, int64_t gmOffset,
@@ -340,6 +339,9 @@ protected:
     }
 
     __aicore__ inline void Res1VecCompute(PFAComputeParam *params) {
+        if (params->fakeMsg) {
+            return;
+        }
         int64_t mm1ResGmOffset = 0;
         int64_t nextMm1ResGmOffset = 0;
         int64_t attenMaskOffset = params->attenMaskOffset;
@@ -575,7 +577,7 @@ protected:
             this->bmm2.SetQuantScalar(this->dequantScale2);
         }
 
-        this->bmm2.template IterateAll<false>(this->bmm2ResGmDb[params->gmPingpong], false, false, true);
+        this->bmm2.template IterateAll<false>(this->bmm2ResGmDb[params->gmPingpong], false, false, true, params->fakeMsg);
     }
 
     __aicore__ inline LocalTensor<computeType> AllocBmm2UbRes(PFAComputeParam *params, bool useTbuf, uint32_t& resShapeSize) {
@@ -625,6 +627,7 @@ protected:
         dst->nextTokensPerBatch = src->nextTokensPerBatch;
         dst->actualSeqLengthPerBatch = src->actualSeqLengthPerBatch;
         dst->actualSeqLengthKVPerBatch = src->actualSeqLengthKVPerBatch;
+        dst->fakeMsg = src->fakeMsg;
         if constexpr (PFAT::enablePrefix) {
             dst->singleProcessSInnerPrefixSizeTail = src->singleProcessSInnerPrefixSizeTail;
             dst->maskInnerPrefixTailAlign = src->maskInnerPrefixTailAlign;
@@ -772,7 +775,9 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::PseOrMaskCopyIn(u
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyIn() {
     PFAComputeParam *params = this->headParams;
-
+    if (params->fakeMsg) {
+        return;
+    }
     this->softmaxSouterStepLen = this->softmaxFlashTilingData.srcM;
     // 优化尾块，softmax循环次数
     if (this->softmaxFlashTilingData.srcK != params->singleProcessSInnerSizeNow) {
@@ -850,31 +855,41 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1ResDoVecBmm2C
             this->Bmm2Antiquant(params);
         }
         this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);
-    } else if (params->isSecondInnerIter) {                      
-        bmm2ResUb = AllocBmm2UbRes(this->headParams, true, resShapeSize);    // 第二次不需要做加法，用Tbuf
-        this->bmm2.WaitIterateAll();
-        DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // 处理上次循环的bmm2结果，所以是^1
-        SetFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
-        WaitFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
-        if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
-            this->Bmm2Antiquant(params);
+    } else if (params->isSecondInnerIter) {
+        if (this->preHeadParams->fakeMsg) {
+            this->bmm2.WaitIterateAll();
+            this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);
+        } else {                     
+            bmm2ResUb = AllocBmm2UbRes(this->headParams, true, resShapeSize);    // 第二次不需要做加法，用Tbuf
+            this->bmm2.WaitIterateAll();
+            DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // 处理上次循环的bmm2结果，所以是^1
+            SetFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
+            WaitFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
+            if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
+                this->Bmm2Antiquant(params);
+            }
+            this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);    // 触发当前循环的bmm2计算，使用headParams
+            this->UpdateVmul(this->softmaxExpUb);
         }
-        this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);    // 触发当前循环的bmm2计算，使用headParams
-        this->UpdateVmul(this->softmaxExpUb);
     } else {
-        bmm2ResUb = AllocBmm2UbRes(this->headParams, false, resShapeSize);
-        this->bmm2.WaitIterateAll();
-        DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // 处理上次循环的bmm2结果，所以是^1
-        this->tempBmm2Queue.template EnQue<computeType>(bmm2ResUb);
-        bmm2ResUb = this->tempBmm2Queue.template DeQue<computeType>();
-        this->Bmm2UpdateAdd(bmm2ResUb);
-        this->tempBmm2Queue.FreeTensor(bmm2ResUb);
-        pipe_barrier(PIPE_V);
-        if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
-            this->Bmm2Antiquant(params);
+         if (this->preHeadParams->fakeMsg) {
+            this->bmm2.WaitIterateAll();
+            this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);
+        } else {
+            bmm2ResUb = AllocBmm2UbRes(this->headParams, false, resShapeSize);
+            this->bmm2.WaitIterateAll();
+            DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // 处理上次循环的bmm2结果，所以是^1
+            this->tempBmm2Queue.template EnQue<computeType>(bmm2ResUb);
+            bmm2ResUb = this->tempBmm2Queue.template DeQue<computeType>();
+            this->Bmm2UpdateAdd(bmm2ResUb);
+            this->tempBmm2Queue.FreeTensor(bmm2ResUb);
+            pipe_barrier(PIPE_V);
+            if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
+                this->Bmm2Antiquant(params);
+            }
+            this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);    // 触发当前循环的bmm2计算，使用headParams
+            this->UpdateVmul(this->softmaxExpUb);
         }
-        this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);    // 触发当前循环的bmm2计算，使用headParams
-        this->UpdateVmul(this->softmaxExpUb);
     }
 
     if (params->isLastInnerIter) {
@@ -1090,9 +1105,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSI
         if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
             this->Bmm1Antiquant(params);
         }
-        this->Bmm1ComputeIterate(params->tensorAOffset, params->tensorBOffset, params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize,
-            params->singleProcessSOuterSize, params->mm1SingleCoreN, params->singleProcessSInnerBmmTail, params->gmPingpong,
-            params->taskBatch, params->isPrefixInnerIter);
+        this->Bmm1ComputeIterate(params);
     }
     this->mm.WaitIterateAll();
 
@@ -1103,9 +1116,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSI
         if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
             this->Bmm1Antiquant(nextParams);
         }
-        this->Bmm1ComputeIterate(nextParams->tensorAOffset, nextParams->tensorBOffset, nextParams->taskBatch, nextParams->batchNOffset, nextParams->sInnerOffsetDataSize,
-            nextParams->singleProcessSOuterSize, nextParams->mm1SingleCoreN, nextParams->singleProcessSInnerBmmTail, nextParams->gmPingpong,
-            nextParams->taskBatch, nextParams->isPrefixInnerIter);
+        this->Bmm1ComputeIterate(nextParams);
     }
 
     Bmm1ResDoVecBmm2Compute();
@@ -1424,15 +1435,23 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSp
             int outerLoopStart = this->tilingData->promptAttentionSeqParams.coreSeqPosStart[sOutPolicyIdx];
             int outerLoopEnd = this->tilingData->promptAttentionSeqParams.coreSeqPosEnd[sOutPolicyIdx];
             for (uint32_t sOuterLoopIdxByCube = outerLoopStart; sOuterLoopIdxByCube < outerLoopEnd; sOuterLoopIdxByCube++) {
-                uint32_t sOuterLoopIdx = (coreIdx % 2 == 0) ? (sOuterLoopIdxByCube * 2) : (sOuterLoopIdxByCube * 2 + 1);
-                if (sOuterLoopIdxByCube == sOuterBlockNum - 1) {     // TODO: 尾块场景需要考虑优化方案
-                    params->singleProcessSOuterSize = this->singleProcessSOuterSizeTail;
+                uint32_t singleProcessSOuterSizeByCube = this->singleProcessSOuterSizeWhole * 2;  // 2 : cube的sOuterSize
+                uint32_t sOuterOffsetByCube = sOuterLoopIdxByCube * singleProcessSOuterSizeByCube;
+                if (unlikely(sOuterLoopIdxByCube == sOuterBlockNum - 1)) {
+                    uint32_t singleProcessSOuterSizeTailByCube = (params->actualSeqLengthPerBatch % singleProcessSOuterSizeByCube != 0) ?
+                                                                  params->actualSeqLengthPerBatch % singleProcessSOuterSizeByCube : singleProcessSOuterSizeByCube;
+                    uint32_t singleProcessSOuterSizeTailV0 = (singleProcessSOuterSizeTailByCube + 1) / 2;
+                    uint32_t singleProcessSOuterSizeTailV1 = singleProcessSOuterSizeTailByCube - singleProcessSOuterSizeTailV0;
+                    params->singleProcessSOuterSize = (coreIdx % 2 == 0) ? singleProcessSOuterSizeTailV0 : singleProcessSOuterSizeTailV1;
+                    params->fakeMsg = (coreIdx % 2 == 0) ? false : (singleProcessSOuterSizeTailV1 == 0);
+                    params->sOuterOffset = sOuterOffsetByCube + ((coreIdx % 2 == 0) ? 0 : singleProcessSOuterSizeTailV0);
                 } else {
                     params->singleProcessSOuterSize = this->singleProcessSOuterSizeWhole;
+                    params->sOuterOffset = sOuterOffsetByCube + ((coreIdx % 2 == 0) ? 0 : this->singleProcessSOuterSizeWhole);
+                    params->fakeMsg = false;
                 }
-                params->sOuterOffset = sOuterLoopIdx * this->singleProcessSOuterSizeWhole;
-                int64_t sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - preTokens, 0, params->actualSeqLengthKVPerBatch);
-                int64_t sInnerLastToken = ClipSInnerToken(params->sOuterOffset + nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch);
+                int64_t sInnerFirstToken = ClipSInnerToken(sOuterOffsetByCube - preTokens, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
+                int64_t sInnerLastToken = ClipSInnerToken(sOuterOffsetByCube + nextTokens + singleProcessSOuterSizeByCube, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
                 if (sInnerLastToken <= sInnerFirstToken) {
                     continue;
                 }
@@ -1447,6 +1466,11 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSp
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ProcessLastSouterLoopFinalRes() {
     if (this->copyOutPrevIter) {
+        if (this->preHeadParams->fakeMsg) {
+            this->bmm2.WaitIterateAll();
+            this->copyOutPrevIter = false;
+            return;
+        }
         LocalTensor<float> softmaxSumTmp = this->softmaxExpUb_.template Get<float>(this->softmaxSumSize);
         LocalTensor<computeType> bmm2ResPreUb = this->tempBmm2Ub.template Get<computeType>(this->bmm2ResUbSize);
         LocalTensor<computeType>& FinalResUb = bmm2ResPreUb;
