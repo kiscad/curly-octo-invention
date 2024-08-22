@@ -2184,20 +2184,27 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         OPS_ERR_IF(((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when system prefix is used, leftpadding is not supported!"),
                     return ge::GRAPH_FAILED);
+        OPS_ERR_IF((contextKeyParams.inputDataType == ge::DT_INT8) && (contextKeyParams.kDataType == ge::DT_INT8),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when system prefix is used, query and key/value should not both be int8!"),
+                    return ge::GRAPH_FAILED);
 
         uint32_t prefixKeyDim = contextKeyParams.keySharedPrefix->GetStorageShape().GetDimNum();
         uint32_t prefixValueDim = contextKeyParams.valueSharedPrefix->GetStorageShape().GetDimNum();
         uint32_t KVDim = keyShape->GetStorageShape().GetDimNum();
         OPS_ERR_IF(((prefixKeyDim != KVDim) || (prefixKeyDim != prefixValueDim)),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "dim num of key_shared_prefix and value_shared_prefix should be same with KV,\
-                    but key_shared_prefix dim(%u), value_shared_prefix dim(%u), KV dim(%u)!", prefixKeyDim, prefixValueDim, KVDim),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "dim num of key_shared_prefix and value_shared_prefix should be same with KV, "
+                    "but key_shared_prefix dim(%u), value_shared_prefix dim(%u), KV dim(%u)!", prefixKeyDim, prefixValueDim, KVDim),
                     return ge::GRAPH_FAILED);
         for (uint32_t i = 0; i < prefixKeyDim; i++) {
             uint32_t tmpPrefixKeyDim = contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(i);
             uint32_t tmpPrefixValueDim = contextKeyParams.valueSharedPrefix->GetStorageShape().GetDim(i);
-            OPS_ERR_IF(((tmpPrefixKeyDim != tmpPrefixValueDim) || (tmpPrefixKeyDim == 0)),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of key_shared_prefix should be same with value_shared_prefix,\
-                        but key_shared_prefix[%u]:%u, value_shared_prefix[%u]:%u!", i, tmpPrefixKeyDim, i, tmpPrefixValueDim),
+            OPS_ERR_IF(((tmpPrefixKeyDim == 0) || (tmpPrefixValueDim == 0)),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "key_shared_prefix and value_shared_prefix not support empty tensor, "
+                        "but key_shared_prefix[%u]:%u, value_shared_prefix[%u]:%u!", i, tmpPrefixKeyDim, i, tmpPrefixValueDim),
+                        return ge::GRAPH_FAILED);
+            OPS_ERR_IF(((tmpPrefixKeyDim != tmpPrefixValueDim)),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of key_shared_prefix should be same with value_shared_prefix, "
+                        "but key_shared_prefix[%u]:%u, value_shared_prefix[%u]:%u!", i, tmpPrefixKeyDim, i, tmpPrefixValueDim),
                         return ge::GRAPH_FAILED);
         }
     }
