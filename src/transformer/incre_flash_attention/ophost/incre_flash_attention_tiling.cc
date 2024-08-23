@@ -1561,6 +1561,33 @@ ge::graphStatus IFATiling::ProcessSharedPrefix()
         return ge::GRAPH_SUCCESS;
     }
 
+    if (SharedPrefixCheckBasic() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+
+    auto keyShape = context_->keySharedPrefix.tensor->GetStorageShape();
+    auto valueShape = context_->valueSharedPrefix.tensor->GetStorageShape();
+    if (SharedPrefixCheckShapes(keyShape, valueShape) != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+
+    if (inputLayout_ == IfaLayout::BSH_BSND) {
+        sMaxPrefix_ = keyShape.GetDim(1); // 1:BSH的S维
+    } else {
+        sMaxPrefix_ = keyShape.GetDim(2); // 2:BNSD的S维
+    }
+
+    if (keyShape.GetShapeSize() == 0) { // 兼容空tensor场景
+        sMaxPrefix_ = 0;
+    }
+
+    sysPrefixFlag_ = true;
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::SharedPrefixCheckBasic()
+{
     OPS_ERR_IF(context_->keySharedPrefix.tensor == nullptr,
                OPS_LOG_E(context_->opName, "tensor  of key_shared_prefix is null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF(context_->keySharedPrefix.desc == nullptr,
@@ -1569,20 +1596,29 @@ ge::graphStatus IFATiling::ProcessSharedPrefix()
                OPS_LOG_E(context_->opName, "tensor of value_shared_prefix is null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF(context_->valueSharedPrefix.desc == nullptr,
                OPS_LOG_E(context_->opName, "desc  of value_shared_prefix is null."), return ge::GRAPH_FAILED);
-
-    auto keyShape = context_->keySharedPrefix.tensor->GetStorageShape();
-    auto valueShape = context_->valueSharedPrefix.tensor->GetStorageShape();
-
-    OPS_ERR_IF(!ShapeEqual(keyShape, valueShape),
-               OPS_LOG_E(context_->opName, "tensor shape of key_shared_prefix and value_shared_prefix not equal."),
-               return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(context_->keySharedPrefix.desc->GetDataType() != inputKvType_,
                OPS_LOG_E(context_->opName, "type of key_shared_prefix not equal to type of KV"),
                return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(context_->valueSharedPrefix.desc->GetDataType() != inputKvType_,
                OPS_LOG_E(context_->opName, "type of value_shared_prefix not equal to type of KV"),
+               return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(pageAttentionFlag_, OPS_LOG_E(context_->opName, "shared prefix with page attention is not supported"),
+               return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(kvPaddingSizeFlag_, OPS_LOG_E(context_->opName, "shared prefix with kv padding is not supported"),
+               return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(socVersion_ == IfaSocVersion::SOC_ASCEND_310P,
+               OPS_LOG_E(context_->opName, "shared prefix is not supported on 310p"), return ge::GRAPH_FAILED);
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::SharedPrefixCheckShapes(const gert::Shape &keyShape, const gert::Shape &valueShape)
+{
+    OPS_ERR_IF(!ShapeEqual(keyShape, valueShape),
+               OPS_LOG_E(context_->opName, "tensor shape of key_shared_prefix and value_shared_prefix not equal."),
                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(keyShape.GetDimNum() != context_->query.shape->GetStorageShape().GetDimNum(),
@@ -1595,7 +1631,6 @@ ge::graphStatus IFATiling::ProcessSharedPrefix()
                return ge::GRAPH_FAILED);
 
     if (inputLayout_ == IfaLayout::BSH_BSND) {
-        sMaxPrefix_ = keyShape.GetDim(1); // 1:BSH的S维
         OPS_ERR_IF(
             keyShape.GetDimNum() == 3 && keyShape.GetDim(2) != numKvHeads_ * headDim_,
             OPS_LOG_E(context_->opName, "H of key_shared_prefix[%lu] is not equal to H of key", keyShape.GetDimNum()),
@@ -1609,7 +1644,6 @@ ge::graphStatus IFATiling::ProcessSharedPrefix()
             OPS_LOG_E(context_->opName, "D of key_shared_prefix[%lu] is not equal to D of key", keyShape.GetDimNum()),
             return ge::GRAPH_FAILED);
     } else {
-        sMaxPrefix_ = keyShape.GetDim(2); // 2:BNSD的S维
         OPS_ERR_IF(
             keyShape.GetDim(1) != numKvHeads_,
             OPS_LOG_E(context_->opName, "N of key_shared_prefix[%ld] is not equal to N of key", keyShape.GetDim(1)),
@@ -1619,21 +1653,6 @@ ge::graphStatus IFATiling::ProcessSharedPrefix()
             OPS_LOG_E(context_->opName, "D of key_shared_prefix[%ld] is not equal to D of key", keyShape.GetDim(3)),
             return ge::GRAPH_FAILED);
     }
-
-    OPS_ERR_IF(pageAttentionFlag_, OPS_LOG_E(context_->opName, "shared prefix with page attention is not supported"),
-               return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(kvPaddingSizeFlag_, OPS_LOG_E(context_->opName, "shared prefix with kv padding is not supported"),
-               return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(socVersion_ == IfaSocVersion::SOC_ASCEND_310P,
-               OPS_LOG_E(context_->opName, "shared prefix is not supported on 310p"), return ge::GRAPH_FAILED);
-
-    if (keyShape.GetShapeSize() == 0) { // 兼容空tensor场景
-        sMaxPrefix_ = 0;
-    }
-
-    sysPrefixFlag_ = true;
 
     return ge::GRAPH_SUCCESS;
 }

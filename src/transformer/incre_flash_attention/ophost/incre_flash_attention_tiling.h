@@ -393,6 +393,8 @@ private:
     ge::graphStatus CheckKeyShapeTensor(const gert::Shape &aShape);
     ge::graphStatus ZeroTensorProcess();
     ge::graphStatus SharedPrefixTiling();
+    ge::graphStatus SharedPrefixCheckBasic();
+    ge::graphStatus SharedPrefixCheckShapes(const gert::Shape &keyShape, const gert::Shape &valueShape);
 
     ge::graphStatus CheckUbSpace();
     ge::graphStatus CheckPABlockSize();
