@@ -79,14 +79,15 @@ static constexpr int64_t MAX_LAYOUT_SIZE = 5;
 static constexpr int64_t PSE_TYPE_V1 = 1; // add and mul
 static const int64_t HEAD_DIM_72 = 72;
 static const int64_t HEAD_DIM_88 = 88;
-static const int64_t SEQ_LEN_1024 = 1024;
+static const int64_t SEQ_LEN_4096 = 4096;
 static constexpr size_t MIN_DIM = 3;
 
 bool CheckIsNeedPad(const FagInShapeInfo &fagShape)
 {
-    if ((fagShape.dDim == HEAD_DIM_72 || fagShape.dDim == HEAD_DIM_88) && fagShape.s1Dim <= SEQ_LEN_1024 &&
-         fagShape.s2Dim <= SEQ_LEN_1024 &&  fagShape.inputLayoutStr != "BNSD" && fagShape.inputLayoutStr != "TND" &&
+    if ((fagShape.dDim == HEAD_DIM_72 || fagShape.dDim == HEAD_DIM_88) && fagShape.s1Dim <= SEQ_LEN_4096 &&
+         fagShape.s2Dim <= SEQ_LEN_4096 &&  fagShape.inputLayoutStr != "BNSD" && fagShape.inputLayoutStr != "TND" &&
          fagShape.n1Dim == fagShape.n2Dim && fagShape.needTranspose == false) {
+        OP_LOGD("Scenarios that do not require pad processing");
         return false;
     }
     return true;
