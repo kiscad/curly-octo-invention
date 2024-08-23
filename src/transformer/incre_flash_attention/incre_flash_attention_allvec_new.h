@@ -744,8 +744,10 @@ __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::Init(
     }
     if (tilingData->baseParams.l2CacheOffFlag) {
         // 关闭K、V的L2 Cache
+#ifndef ASCENDC_OOM
         keyGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         valueGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+#endif
     }
 
     // GM for pse
@@ -945,8 +947,10 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
         valueGm.SetGlobalBuffer((__gm__ KV_T *)value);
         if (tilingData->baseParams.l2CacheOffFlag) {
             // 关闭K、V的L2 Cache
+#ifndef ASCENDC_OOM
             keyGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
             valueGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+#endif
         }
     }
     // 更新actualSingleProcessSInnerSize，防止尾块值，影响第二次loop
@@ -1078,7 +1082,26 @@ __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::AttenMaskCopyIn(
     LocalTensor<bool> maskUb = inputQue2.AllocTensor<bool>();
     attenMaskSizeAlign = Align(actualColumnCount, 32U);
     maskUb.SetSize(dealRowCount * attenMaskSizeAlign);
+#if (__CCE_AICORE__ > 200)
+    if (actualColumnCount % 32 == 0) {
+        DataCopy(maskUb, attenMaskBoolGm[offset], attenMaskSizeAlign);
+    } else {
+        uint32_t typeElementSize = BYTE_BLOCK / sizeof(bool);
+        DataCopyExtParams intriParams;
+        intriParams.blockCount = 1;
+        intriParams.blockLen = actualColumnCount * sizeof(bool);
+        intriParams.dstStride = (attenMaskSizeAlign - actualColumnCount) / typeElementSize;
+        intriParams.srcStride = 0;
+        DataCopyPadExtParams<bool> padParams;
+        padParams.leftPadding = 0;
+        padParams.rightPadding = (attenMaskSizeAlign - actualColumnCount) % typeElementSize;
+        padParams.paddingValue = 0;
+        padParams.isPad = true;
+        DataCopyPad(maskUb, attenMaskBoolGm[offset], intriParams, padParams);
+    }
+#else
     DataCopy(maskUb, attenMaskBoolGm[offset], attenMaskSizeAlign);
+#endif
     inputQue2.template EnQue(maskUb);
 }
 
@@ -1897,10 +1920,35 @@ __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::PseShiftCopyIn(u
     pseMaskSizeAlign = Align(actualColumnCount, 16U); // 16: align to 32bytes
     uint32_t computeSize = rowCount * pseMaskSizeAlign;
     pseShiftUb.SetSize(computeSize);
+#if (__CCE_AICORE__ > 200)
+    if (actualColumnCount % 16 == 0) {
+        for (uint32_t i = 0; i < rowCount; ++i) {
+            DataCopy(pseShiftUb[i * pseMaskSizeAlign],
+                     pseShiftGm[pseShiftOffset + startRow * pseShiftS + i * pseShiftS], pseMaskSizeAlign);
+        }
+    } else {
+        uint32_t typeElementSize = BYTE_BLOCK / sizeof(pseShiftType);
+        DataCopyExtParams intriParams;
+        intriParams.blockCount = 1;
+        intriParams.blockLen = actualColumnCount * sizeof(pseShiftType);
+        intriParams.dstStride = (pseMaskSizeAlign - actualColumnCount) / typeElementSize;
+        intriParams.srcStride = 0;
+        DataCopyPadExtParams<pseShiftType> padParams;
+        padParams.leftPadding = 0;
+        padParams.rightPadding = (pseMaskSizeAlign - actualColumnCount) % typeElementSize;
+        padParams.paddingValue = 0;
+        padParams.isPad = true;
+        for (uint32_t i = 0; i < rowCount; ++i) {
+            DataCopyPad(pseShiftUb[i * pseMaskSizeAlign],
+                        pseShiftGm[pseShiftOffset + startRow * pseShiftS + i * pseShiftS], intriParams, padParams);
+        }
+    }
+#else
     for (uint32_t i = 0; i < rowCount; ++i) {
         DataCopy(pseShiftUb[i * pseMaskSizeAlign], pseShiftGm[pseShiftOffset + startRow * pseShiftS + i * pseShiftS],
                  pseMaskSizeAlign);
     }
+#endif
     inputQue2.EnQue(pseShiftUb);
 }
 
