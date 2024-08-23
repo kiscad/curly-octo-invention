@@ -108,9 +108,9 @@ protected:
                                      __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
                                      const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void WaitBmm1Result();
-    template<typename T2, const MatmulConfig &MM_CFG>
+    template <typename T2, const MatmulConfig &MM_CFG>
     __aicore__ inline void WaitBmm2Result(matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2);
-    template<typename T2, const MatmulConfig &MM_CFG>
+    template <typename T2, const MatmulConfig &MM_CFG>
     __aicore__ inline void IterateBmm2(SplitS1dExtraInfo &extraInfo, bool needUpdateShape, int64_t bmm2SingleM,
                                        matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2);
     __aicore__ inline void SetExtraInfo(SplitS1dExtraInfo &extraInfo, int64_t taskId, int64_t s2LoopCount,
@@ -1788,7 +1788,7 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, bool isBasicBlock, CubeFormat bmm1Format, TPosition bmm2Source, CubeFormat bmm2SourceFormat,
           bool enableL1Reuse>
-template<typename T2, const MatmulConfig &MM_CFG>
+template <typename T2, const MatmulConfig &MM_CFG>
 __aicore__ inline void
 FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
                             bmm2Source, bmm2SourceFormat, enableL1Reuse>::WaitBmm2Result(
@@ -1801,7 +1801,7 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, bool isBasicBlock, CubeFormat bmm1Format, TPosition bmm2Source, CubeFormat bmm2SourceFormat,
           bool enableL1Reuse>
-template<typename T2, const MatmulConfig &MM_CFG>
+template <typename T2, const MatmulConfig &MM_CFG>
 __aicore__ inline void
 FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
                             bmm2Source, bmm2SourceFormat, enableL1Reuse>::IterateBmm2(SplitS1dExtraInfo &extraInfo,
