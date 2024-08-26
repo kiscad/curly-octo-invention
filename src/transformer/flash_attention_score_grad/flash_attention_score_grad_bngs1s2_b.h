@@ -186,8 +186,7 @@ protected:
     // for nz
     constexpr static int64_t C0_SIZE = 16;
     constexpr static int64_t VEC_REPEAT = 8;
-    constexpr static uint32_t cal_block_num = 32 / sizeof(T2);
-    constexpr static uint32_t input_block_num = 32 / sizeof(T1);
+    constexpr static uint32_t CAL_BLOCK_NUM = 32 / sizeof(T2);
 
     __aicore__ inline void FrontCompute(const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset,
                                         const int64_t &dropMaskOffset, const int64_t &bCvMmOffset,
@@ -237,9 +236,9 @@ protected:
     __aicore__ inline void ResetGm4Dkdv(const uint32_t &inputLayoutTmp, const int64_t &currBatchSkvLoopOffset,
                                         const uint32_t &currBCvInner, const int64_t &mmNzDkvOffset);
     __aicore__ inline void NZCopyIn(int64_t mmOffset, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr,
-                                    uint32_t sQ, uint32_t sKVAlign);
-    __aicore__ inline void NZ2ND(LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor, uint32_t sQ,
-                                 uint32_t sKVAlign, int64_t srcBatchOffset, int64_t dstBatchOffset);
+                                    int64_t sQ, int64_t sKVAlign);
+    __aicore__ inline void NZ2ND(LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor, int64_t sQ,
+                                 int64_t sKVAlign, int64_t srcBatchOffset, int64_t dstBatchOffset);
 };
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout,
@@ -907,11 +906,11 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layou
           const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
 __aicore__ inline void
 FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::NZCopyIn(
-    int64_t mmOffset, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr, uint32_t sQ, uint32_t sKVAlign)
+    int64_t mmOffset, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr, int64_t sQ, int64_t sKVAlign)
 {
     DataCopyParams intriParams;
     intriParams.blockCount = sKVAlign / C0_SIZE;
-    intriParams.blockLen = sQ * C0_SIZE / cal_block_num;
+    intriParams.blockLen = sQ * C0_SIZE / CAL_BLOCK_NUM;
     intriParams.srcStride = 0;
     intriParams.dstStride = 1;
     DataCopy(mmTensorCurr, mmWspGm[mmOffset], intriParams);
@@ -920,31 +919,30 @@ FlashAttentionScoreGradUngs1s2Bb<T1, T2, MM_CFG, layout, MMPre_OUT_FORMAT, MMNex
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, LayoutMode layout,
           const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
 __aicore__ inline void FlashAttentionScoreGradUngs1s2Bb<
-    T1, T2, MM_CFG, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::NZ2ND(
-    LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor, uint32_t sQ,
-    uint32_t sKVAlign, int64_t srcBatchOffset, int64_t dstBatchOffset)
+    T1, T2, MM_CFG, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::NZ2ND(LocalTensor<T2> &mmTensorCurr,
+    LocalTensor<T2> &tmpTensor, int64_t sQ, int64_t sKVAlign, int64_t srcBatchOffset, int64_t dstBatchOffset)
 {
     CopyRepeatParams nz2ndParams;
-    nz2ndParams.srcStride = sQ * C0_SIZE / cal_block_num + 1;
-    nz2ndParams.dstStride = C0_SIZE / cal_block_num;
-    nz2ndParams.srcRepeatSize = C0_SIZE / cal_block_num;
-    nz2ndParams.dstRepeatSize = sKVAlign / cal_block_num;
+    nz2ndParams.srcStride = sQ * C0_SIZE / CAL_BLOCK_NUM + 1;
+    nz2ndParams.dstStride = C0_SIZE / CAL_BLOCK_NUM;
+    nz2ndParams.srcRepeatSize = C0_SIZE / CAL_BLOCK_NUM;
+    nz2ndParams.dstRepeatSize = sKVAlign / CAL_BLOCK_NUM;
 
-    uint16_t c0_repeat = C0_SIZE / cal_block_num;
-    uint16_t c1_repeat = sKVAlign / C0_SIZE / VEC_REPEAT;
-    uint16_t c1_remain = sKVAlign / C0_SIZE % VEC_REPEAT;
-    uint16_t n_repeat = sQ;
-    for (uint16_t i = 0; i < c0_repeat; ++i) {
-        for (uint16_t j = 0; j < c1_repeat; ++j) {
-            Copy(mmTensorCurr[dstBatchOffset + i * cal_block_num + j * VEC_REPEAT * C0_SIZE],
-                 tmpTensor[srcBatchOffset + i * cal_block_num + j * VEC_REPEAT * (sQ * C0_SIZE + cal_block_num)],
-                 VEC_REPEAT * cal_block_num, n_repeat, nz2ndParams);
+    uint16_t c0Repeat = C0_SIZE / CAL_BLOCK_NUM;
+    uint16_t c1Repeat = sKVAlign / C0_SIZE / VEC_REPEAT;
+    uint16_t c1Remain = sKVAlign / C0_SIZE % VEC_REPEAT;
+    uint16_t nRepeat = sQ;
+    for (uint16_t i = 0; i < c0Repeat; ++i) {
+        for (uint16_t j = 0; j < c1Repeat; ++j) {
+            Copy(mmTensorCurr[dstBatchOffset + i * CAL_BLOCK_NUM + j * VEC_REPEAT * C0_SIZE],
+                 tmpTensor[srcBatchOffset + i * CAL_BLOCK_NUM + j * VEC_REPEAT * (sQ * C0_SIZE + CAL_BLOCK_NUM)],
+                 VEC_REPEAT * CAL_BLOCK_NUM, nRepeat, nz2ndParams);
         }
-        if (c1_remain > 0) {
-            Copy(mmTensorCurr[dstBatchOffset + i * cal_block_num + c1_repeat * VEC_REPEAT * C0_SIZE],
-                 tmpTensor[srcBatchOffset + i * cal_block_num
-                           + c1_repeat * VEC_REPEAT * (sQ * C0_SIZE + cal_block_num)],
-                 VEC_REPEAT * c1_remain, n_repeat, nz2ndParams);
+        if (c1Remain > 0) {
+            Copy(mmTensorCurr[dstBatchOffset + i * CAL_BLOCK_NUM + c1Repeat * VEC_REPEAT * C0_SIZE],
+                 tmpTensor[srcBatchOffset + i * CAL_BLOCK_NUM
+                           + c1Repeat * VEC_REPEAT * (sQ * C0_SIZE + CAL_BLOCK_NUM)],
+                 VEC_REPEAT * c1Remain, nRepeat, nz2ndParams);
         }
     }
     pipe_barrier(PIPE_V);
@@ -1332,14 +1330,14 @@ __aicore__ inline void
                 ClcMm32(dkWorkspaceGm[lastMmNzDkvOffset], mulWorkspaceGm[lastPingpongIdx * pingPongMulOffset],
                         queryGm[lastBatchSqLoopOffset], lastBCvInner, false);
             } else {
-              // 异步
+                // 异步
                 ClcMm31(dqWorkspaceGm[lastBatchSqLoopOffset], mulWorkspaceGm[lastPingpongIdx * pingPongMulOffset],
                         keyGm[lastBatchSkvLoopOffset], lastBCvInner, false);
                 ClcMm32(dkWorkspaceGm[lastBatchSkvLoopOffset], mulWorkspaceGm[lastPingpongIdx * pingPongMulOffset],
                         queryGm[lastBatchSqLoopOffset], lastBCvInner, false);
             }
             ClcMm4(dvGm[lastBatchSkvLoopOffset], dropWorkspaceGm[lastPingpongIdx * pingPongDropOffset],
-                 dxGm[lastBatchSqLoopOffset], lastBCvInner, false);
+                   dxGm[lastBatchSqLoopOffset], lastBCvInner, false);
         }
 
         // 发射本轮 vec
@@ -1445,7 +1443,7 @@ __aicore__ inline void
                         queryGm[batchSqLoopOffset], bCvInner, true);
             }
             ClcMm4(dvGm[batchSkvLoopOffset], dropWorkspaceGm[pingpongIdx * pingPongDropOffset],
-                    dxGm[batchSqLoopOffset], bCvInner, true);
+                   dxGm[batchSqLoopOffset], bCvInner, true);
         }
         // 备份本轮bmm345地址
         lastBCvInner = bCvInner;

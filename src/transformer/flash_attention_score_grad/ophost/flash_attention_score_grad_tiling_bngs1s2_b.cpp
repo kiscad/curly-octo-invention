@@ -34,6 +34,12 @@ constexpr int64_t FP16_BYTES_NUM = 2;
 constexpr int64_t FP16_BLOCK_ELES = 16;
 constexpr int64_t FP32_BLOCK_ELES = 8;
 constexpr int64_t BLOCK_BYTE = 32;
+constexpr int64_t C0_SIZE = 16;
+constexpr int64_t VEC_REPEAT = 8;
+constexpr int64_t NZ_S_MIN = 4;
+constexpr uint32_t POST_NZ_COEX_NODE = 5;
+constexpr uint32_t BLOCK_SIZE = 32;
+constexpr uint32_t POST_NZ_RESERVED_N = 1;
 constexpr int64_t PER_SUB_RANGE = 8;
 constexpr int64_t CV_RATIO = 2;
 constexpr int64_t BEST_BASIC_BLOCK_SIZE = 64 * 128 * 4;
@@ -75,6 +81,8 @@ struct TempParamsUngs1s2Bb {
     uint32_t attenMaskCompressMode;
     int64_t attenMaskS1Size = 0;
     int64_t attenMaskS2Size = 0;
+    bool mmPreIsNZOut;
+    bool mmNextIsNZOut;
     int64_t b;
     int64_t n;
     int64_t sQ;
@@ -112,9 +120,8 @@ public:
             dtype = DtypeEnum::FLOAT32;
         }
 
-        auto mmPreIsNZOut = basicParams.sQ >= 4 ? OptionEnum::ENABLE : OptionEnum::DISABLE;
-        auto mmNextIsNZOut = (basicParams.sQ >= 4 && basicParams.layout == static_cast<uint32_t>(InputLayout::BNSD))
-                             ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+        auto mmPreIsNZOut = basicParams.mmPreIsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+        auto mmNextIsNZOut = basicParams.mmNextIsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
         auto unique = OptionEnum::DISABLE;
 
         normalTilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, dtype,
@@ -518,10 +525,11 @@ public:
         }
 
         // s大于等于4性能才有收益
-        bool mmPreIsNZOut = td_.opInfo.get_sQ() >= 4 ? true : false;
+        basicParams.mmPreIsNZOut = td_.opInfo.get_sQ() >= 4 ? true : false;
         // 如果是nz，对于s2每一个分形需要多8个数据
-        if (mmPreIsNZOut) {
-            vecClc1Size += bIn * td_.opInfo.get_n() * td_.opInfo.get_g() * sKVAlign / 16 * 32;
+        if (basicParams.mmPreIsNZOut) {
+            vecClc1Size += bIn * td_.opInfo.get_n() * td_.opInfo.get_g()
+                           * sKVAlign / C0_SIZE * VEC_REPEAT * sizeof(float);
         }
         td_.singleCoreParams.set_innerTmpBufSize(vecClc1Size);
         td_.singleCoreParams.set_vecQueIn1Size(vecInQue1Size);
@@ -750,22 +758,19 @@ public:
         if (usedCoreNum == 0) {
             return ge::GRAPH_PARAM_INVALID;
         }
-        constexpr uint32_t POST_NZ_COEX_NODE = 5;
-        constexpr uint32_t BLOCK_SIZE = 32;
-        constexpr uint32_t POST_NZ_RESERVED_N = 1;
  
-        bool mmNextIsNZOut = (td_.opInfo.get_sQ() >= 4
+        basicParams.mmNextIsNZOut = (td_.opInfo.get_sQ() >= NZ_S_MIN
                               && td_.opInfo.get_inputLayout() == static_cast<uint32_t>(InputLayout::BNSD))
                               ? true : false;
         uint32_t postUbBaseSize = 0;
         uint32_t qPostBaseNum = 0;
-        int64_t nzReservedSize = 0;
-        if (!mmNextIsNZOut) {
+        uint32_t nzReservedSize = 0;
+        if (!basicParams.mmNextIsNZOut) {
             postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
             qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM;
         } else {
             int64_t curPostCoexNode = POST_NZ_COEX_NODE;
-            nzReservedSize = dAlign / 16 * BLOCK_SIZE * POST_NZ_RESERVED_N; // 16为一个单元长度
+            nzReservedSize = dAlign / C0_SIZE * BLOCK_SIZE * POST_NZ_RESERVED_N;
             postUbBaseSize = (aicoreParams_.ubSize - nzReservedSize) / curPostCoexNode / BUFFER_NUM /
                                  BASE_LEN_256 * BASE_LEN_256;
             qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM / dAlign * td_.opInfo.get_d();
