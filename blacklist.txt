@@ -43,7 +43,6 @@ src/transformer/prompt_flash_attention/ophost/prompt_flash_attention_def.cpp
 src/transformer/prompt_flash_attention/ophost/prompt_flash_attention.h
 src/transformer/prompt_flash_attention/ophost/prompt_flash_attention_proto.cpp
 src/transformer/prompt_flash_attention/ophost/prompt_flash_attention_base_aclnn.cpp
-src/transformer/prompt_flash_attention/ophost/prompt_flash_attention_tiling.cpp
 src/transformer/prompt_flash_attention/ophost/prompt_flash_attention_tiling.h
 src/transformer/prompt_flash_attention/ophost/prompt_flash_attention_tiling_register.cc
 src/transformer/prompt_flash_attention/prompt_flash_attention.cpp
