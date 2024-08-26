@@ -2409,8 +2409,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     uint32_t actualSharedPrefixLen = 0U;
-    if (isKVHasPrefix && contextKeyParams.actualSharedPrefixLen != nullptr &&
-        (contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetShapeSize() > 0)) {
+    if ((isKVHasPrefix) && (contextKeyParams.actualSharedPrefixLen != nullptr) &&
+        (contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetShapeSize() > 0) && (contextKeyParams.fromTilingSink == 0U)) {
         uint32_t prefixDimNum = contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetDimNum();
         OPS_ERR_IF((prefixDimNum != 1),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen dim num(%u) should be 1!", prefixDimNum),
@@ -2418,6 +2418,9 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         uint32_t prefixShapeSize = contextKeyParams.actualSharedPrefixLen->GetStorageShape().GetShapeSize();
         OPS_ERR_IF((prefixShapeSize != 1),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSharedPrefixLen length(%u) should be 1!", prefixShapeSize),
+                    return ge::GRAPH_FAILED);
+        OPS_ERR_IF((contextKeyParams.actualSharedPrefixLen->GetData<int64_t>() == nullptr),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "input actualSharedPrefixLen GetData is nullptr!"),
                     return ge::GRAPH_FAILED);
         actualSharedPrefixLen = static_cast<uint32_t>(contextKeyParams.actualSharedPrefixLen->GetData<int64_t>()[0]);
         OPS_ERR_IF((actualSharedPrefixLen > prefixSeqInnerSize),
