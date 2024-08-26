@@ -91,7 +91,7 @@ int ReadBinFileNNop(std::string &filePath, void *buffer, size_t bufferSize)
 
     file.seekg(0, file.end);
     uint64_t binFileBufferLen = file.tellg();
-    CHECK_RET(binFileBufferLen > 0, std::cout << "File size is 0.\n"; file.close(); return -1);
+    CHECK_RET(binFileBufferLen == bufferSize, LOG_PRINT("Check file size failed.\n"); file.close(); return -1);
 
     file.seekg(0, file.beg);
     file.read(static_cast<char *>(buffer), binFileBufferLen);
@@ -124,10 +124,10 @@ int CreateAclTensor(const std::vector<T> &hostData, const std::vector<int64_t> &
     return 0;
 }
 
-int CreateAclTensor(std::string &filePath, const std::vector<int64_t> &shape, int typeSize, void **deviceAddr,
-                    aclDataType dataType, aclTensor **tensor)
+int CreateAclTensor(std::string &filePath, const std::vector<int64_t> &shape, void **deviceAddr, aclDataType dataType,
+                    aclTensor **tensor)
 {
-    auto size = GetShapeSize(shape) * typeSize;
+    auto size = GetShapeSize(shape) * aclDataTypeSize(dataType);
     // 调用aclrtMalloc申请device侧内存
     auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);

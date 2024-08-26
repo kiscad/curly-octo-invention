@@ -26,12 +26,11 @@ using namespace ffn_example;
 
 int main(int argc, char **argv)
 {
-    if (argv == nullptr || argc < 2) { // 2: exeFile and test_case
+    if (argv == nullptr || argc < 2) { // 2: exeFile and testCase
         LOG_PRINT("Number of nput parameter error, except >= 2 but got %d inputs.\n", argc);
         return 0;
     }
-    std::string test_case(argv[1]);
-    bool no_expert = test_case.find("no_expert") != std::string::npos;
+    std::string testCase(argv[1]);
     // 1. （固定写法）device/context/stream初始化，参考AscendCL对外接口列表
     // 根据自己的实际device填写deviceId
     int32_t deviceId = 0;
@@ -51,42 +50,57 @@ int main(int argc, char **argv)
     std::vector<int64_t> weight1Shape = {expertNum, h, n};
     std::vector<int64_t> weight2Shape = {expertNum, n, h};
     std::vector<int64_t> bias1Shape = {expertNum, n};
+    std::vector<int64_t> antiquant1Shape = {expertNum, n};
+    std::vector<int64_t> antiquant2Shape = {expertNum, h};
     std::vector<int64_t> yShape = {bs, h};
     std::vector<int64_t> expertToken{16, 32, 48, 64};
     std::vector<int16_t> yData(bs * h, 0);
-    if (no_expert) {
-        weight1Shape = {h, n};
-        weight2Shape = {n, h};
-        bias1Shape = {n};
-    }
 
     const char *activation = "relu";
     int64_t innerPrecise = 1;
     bool tokensIndexFlag = true;
     FFNParams params;
     FFNDevAddr addrs;
-    if (!no_expert) {
-        params.expertTokens = aclCreateIntArray(expertToken.data(), expertToken.size());
-    }
+    params.expertTokens = aclCreateIntArray(expertToken.data(), expertToken.size());
 
     uint64_t workspaceSize = 0;
 
     std::string exeFile(argv[0]);
     std::string currentPath = std::string(exeFile.substr(0, exeFile.rfind('/')) + "/");
-    std::string xFilePath = currentPath + "x.bin";
-    ret = CreateAclTensor(xFilePath, xShape, 2, &addrs.x, aclDataType::ACL_FLOAT16, &params.x);
+    std::string xFilePath = currentPath + testCase + "_x.bin";
+    ret = CreateAclTensor(xFilePath, xShape, &addrs.x, aclDataType::ACL_FLOAT16, &params.x);
     CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
 
-    std::string wegiht1FilePath = currentPath + "weight1.bin";
-    ret = CreateAclTensor(wegiht1FilePath, weight1Shape, 2, &addrs.weight1, aclDataType::ACL_FLOAT16, &params.weight1);
+    std::string wegiht1FilePath = currentPath + testCase + "_weight1.bin";
+    ret = CreateAclTensor(wegiht1FilePath, weight1Shape, &addrs.weight1, aclDataType::ACL_INT8, &params.weight1);
     CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
 
-    std::string weight2FilePath = currentPath + "weight2.bin";
-    ret = CreateAclTensor(weight2FilePath, weight2Shape, 2, &addrs.weight2, aclDataType::ACL_FLOAT16, &params.weight2);
+    std::string weight2FilePath = currentPath + testCase + "_weight2.bin";
+    ret = CreateAclTensor(weight2FilePath, weight2Shape, &addrs.weight2, aclDataType::ACL_INT8, &params.weight2);
     CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
 
-    std::string bias1FilePath = currentPath + "bias1.bin";
-    ret = CreateAclTensor(bias1FilePath, bias1Shape, 2, &addrs.bias1, aclDataType::ACL_FLOAT16, &params.bias1);
+    std::string bias1FilePath = currentPath + testCase + "_bias1.bin";
+    ret = CreateAclTensor(bias1FilePath, bias1Shape, &addrs.bias1, aclDataType::ACL_FLOAT16, &params.bias1);
+    CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
+
+    std::string antiquantScale1FilePath = currentPath + testCase + "_antiquant_scale1.bin";
+    ret = CreateAclTensor(antiquantScale1FilePath, antiquant1Shape, &addrs.antiquantScale1, aclDataType::ACL_FLOAT16,
+                          &params.antiquantScale1);
+    CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
+
+    std::string antiquantScale2FilePath = currentPath + testCase + "_antiquant_scale2.bin";
+    ret = CreateAclTensor(antiquantScale2FilePath, antiquant2Shape, &addrs.antiquantScale2, aclDataType::ACL_FLOAT16,
+                          &params.antiquantScale2);
+    CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
+
+    std::string antiquantOffset1FilePath = currentPath + testCase + "_antiquant_offset1.bin";
+    ret = CreateAclTensor(antiquantOffset1FilePath, antiquant1Shape, &addrs.antiquantOffset1, aclDataType::ACL_FLOAT16,
+                          &params.antiquantOffset1);
+    CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
+
+    std::string antiquantOffset2FilePath = currentPath + testCase + "_antiquant_offset2.bin";
+    ret = CreateAclTensor(antiquantOffset2FilePath, antiquant2Shape, &addrs.antiquantOffset2, aclDataType::ACL_FLOAT16,
+                          &params.antiquantOffset2);
     CHECK_RET(ret == ACL_SUCCESS, FreeResource(params, addrs, deviceId, &context, &stream); return ret);
 
     ret = CreateAclTensor(yData, yShape, &addrs.y, aclDataType::ACL_FLOAT16, &params.y);
@@ -120,7 +134,7 @@ int main(int argc, char **argv)
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret);
               FreeResource(params, addrs, deviceId, &context, &stream); return ret);
 
-    std::string outFile = test_case + ".bin";
+    std::string outFile = testCase + "_y.bin";
     SaveOutResult<float>(outFile, yShape, &addrs.y);
 
     // 6. 释放aclTensor，需要根据具体API的接口定义修改; 释放device资源
