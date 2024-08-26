@@ -468,8 +468,8 @@ protected:
     // for workspace pingpong
     const uint32_t dbWorkspaceRatio = 1;
 
-    __gm__ uint8_t *key_ptr = nullptr;
-    __gm__ uint8_t *value_ptr = nullptr;
+    __gm__ uint8_t *keyPtr = nullptr;
+    __gm__ uint8_t *valuePtr = nullptr;
 
     __gm__ uint8_t *key_ = nullptr;
     __gm__ uint8_t *value_ = nullptr;
@@ -525,7 +525,7 @@ protected:
     uint64_t attenMaskCoreOffset = 0ULL;
     uint64_t antiqKeyParamCoreOffsetPerToken = 0ULL;
     uint64_t antiqParamOffsetPerToken = 0ULL;
-    uint64_t attentMaskSize = 0ULL;
+    uint64_t attenMaskSize = 0ULL;
     uint64_t antiqSeqSize = 0ULL;
 
     // splitKV
@@ -765,10 +765,10 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     antiquantPerTensorFlag = tilingData->baseParams.antiquantPerTensorFlag;
     antiquantPerHeadFlag = (tilingData->baseParams.antiquantPerHeadFlag == 1);
 
-    headDimAlign = Align(headDim, BYTE_BLOCK); // 32个数字对齐
+    headDimAlign = Align(headDim, BYTE_BLOCK); 
 
     attenMaskFlag = (tilingData->baseParams.attenMaskFlag != 0) ? true : false;
-    attentMaskSize = tilingData->baseParams.attenMaskSize;
+    attenMaskSize = tilingData->baseParams.attenMaskSize;
     selectWithByteMaskTmpMinSize = tilingData->baseParams.selectWithByteMaskTmpMinSize;
 
     antiqSeqSize = tilingData->baseParams.antiqSeqSize;
@@ -815,8 +815,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     pipe->InitBuffer(softmaxMaxBuff, BUFFER_SIZE_BYTE_2K);                               // 2K
     pipe->InitBuffer(softmaxExpBuff, BUFFER_SIZE_BYTE_2K);                               // 2K
     pipe->InitBuffer(softmaxSumBuff, BUFFER_SIZE_BYTE_2K);                               // 2K
-    pipe->InitBuffer(bmm1PageAttentionDataBuff, 64);                                     // 64
-    pipe->InitBuffer(bmm2PageAttentionDataBuff, 64);                                     // 64
+    pipe->InitBuffer(bmm1PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);                                     // 64
+    pipe->InitBuffer(bmm2PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);                                     // 64
 }
 
 template <typename IFAT>
@@ -923,12 +923,11 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 
         curActSeqLenIsZero = true;
         return;
-    } else {
-        curActSeqLenIsZero = false;
-    }
+    } 
+    curActSeqLenIsZero = false;
 
-    int32_t remainSinnerSize = curActualSeqLen;
-    int32_t computeSinnerSize = curActualSeqLen;
+    int32_t remainSinnerSize = (int32_t)curActualSeqLen;
+    int32_t computeSinnerSize = (int32_t)curActualSeqLen;
     if (flashDecodeFlag) {
         remainSinnerSize = (int32_t)curActualSeqLen - sInnerLoopSize * s2Idx;
         computeSinnerSize = remainSinnerSize >= sInnerLoopSize ? sInnerLoopSize : remainSinnerSize;
@@ -954,7 +953,7 @@ __aicore__ inline uint64_t IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SeqLenF
 {
     uint64_t dimInfo[4]; // this mem is used to set shapeinfo, BSH(3) or BNSD(4)
     AscendC::TensorDesc<__gm__ uint8_t> keyTensorDesc;
-    ListTensorDesc keyListTensorDesc((__gm__ void *)key_ptr);
+    ListTensorDesc keyListTensorDesc((__gm__ void *)keyPtr);
     keyTensorDesc.SetShapeAddr(&dimInfo[0]);
     keyListTensorDesc.GetDesc(keyTensorDesc, bIndex);
     if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
@@ -966,14 +965,10 @@ __aicore__ inline uint64_t IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SeqLenF
 
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalculateSUnitSize()
 {
-    switch (LAYOUT_T) {
-        case LAYOUT::BSH:
-        case LAYOUT::BSND:
-            sUnitSize = kvHeadNum * headDim;
-            break;
-        case LAYOUT::BNSD:
-            sUnitSize = headDim;
-            break;
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+      sUnitSize = kvHeadNum * headDim;
+    } else {
+      sUnitSize = headDim;
     }
     return;
 }
@@ -1051,8 +1046,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Init(
     }
 
     pipe = tPipe;
-    key_ptr = key;
-    value_ptr = value;
+    keyPtr = key;
+    valuePtr = value;
     blocktablePtr = blockTable;
 
     // PA 新增，一次性tiling信息配置
@@ -1062,8 +1057,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Init(
     }
 
     if (!isPrefix) {
-        ListTensorDesc keyListTensorDesc((__gm__ void *)key_ptr);
-        ListTensorDesc valueListTensorDesc((__gm__ void *)value_ptr);
+        ListTensorDesc keyListTensorDesc((__gm__ void *)keyPtr);
+        ListTensorDesc valueListTensorDesc((__gm__ void *)valuePtr);
         key_ = (__gm__ uint8_t *)keyListTensorDesc.GetDataPtr<__gm__ uint8_t>(0);
         value_ = (__gm__ uint8_t *)valueListTensorDesc.GetDataPtr<__gm__ uint8_t>(0);
 
@@ -1111,20 +1106,20 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Init(
     uint64_t offset = 0;
     mm1ResGm.SetGlobalBuffer(
         (__gm__ MM_OUT_T *)(workspace + offset + tmpBlockIdx * mmResUbSize * dbWorkspaceRatio * sizeof(MM_OUT_T)));
-    offset = offset + GetBlockNum() * GetTaskRation() * mmResUbSize * dbWorkspaceRatio * sizeof(MM_OUT_T);
+    offset += GetBlockNum() * GetTaskRation() * mmResUbSize * dbWorkspaceRatio * sizeof(MM_OUT_T);
     vec1ResGm.SetGlobalBuffer(
         (__gm__ KV_T *)(workspace + offset + tmpBlockIdx * mmResUbSize * dbWorkspaceRatio * sizeof(KV_T)));
-    offset = offset + GetBlockNum() * GetTaskRation() * mmResUbSize * dbWorkspaceRatio * sizeof(KV_T);
+    offset += GetBlockNum() * GetTaskRation() * mmResUbSize * dbWorkspaceRatio * sizeof(KV_T);
     mm2ResGm.SetGlobalBuffer(
         (__gm__ MM_OUT_T *)(workspace + offset + tmpBlockIdx * bmm2ResUbSize * dbWorkspaceRatio * sizeof(MM_OUT_T)));
-    offset = offset + GetBlockNum() * GetTaskRation() * bmm2ResUbSize * dbWorkspaceRatio * sizeof(MM_OUT_T);
+    offset += GetBlockNum() * GetTaskRation() * bmm2ResUbSize * dbWorkspaceRatio * sizeof(MM_OUT_T);
     vec2ResGm.SetGlobalBuffer(
         (__gm__ T *)(workspace + offset + tmpBlockIdx * bmm2ResUbSize * dbWorkspaceRatio * sizeof(T)));
-    offset = offset + GetBlockNum() * GetTaskRation() * bmm2ResUbSize * dbWorkspaceRatio * sizeof(T);
+    offset += GetBlockNum() * GetTaskRation() * bmm2ResUbSize * dbWorkspaceRatio * sizeof(T);
     if constexpr (ANTIQUANT) {
         queryPreProcessResGm.SetGlobalBuffer(
             (__gm__ KV_T *)(workspace + offset + tmpBlockIdx * bmm2ResUbSize * dbWorkspaceRatio * sizeof(KV_T)));
-        offset = offset + GetBlockNum() * GetTaskRation() * bmm2ResUbSize * dbWorkspaceRatio * sizeof(KV_T);
+        offset += GetBlockNum() * GetTaskRation() * bmm2ResUbSize * dbWorkspaceRatio * sizeof(KV_T);
     }
 
     // GM for pse
@@ -1311,43 +1306,33 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcBN2OffsetAndParams()
 {
-    switch (LAYOUT_T) {
-        case LAYOUT::BSH:
-        case LAYOUT::BSND:
-            // B,1,N2,G,D
-            tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
-            // B,S2,N2,D
-            tensorBCoreOffset =
-                bIdx * kvSeqSize * kvHeadNum * headDim + n2Idx * headDim + kvPaddingBeginOffset * kvHeadNum * headDim;
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+      // B,1,N2,G,D
+      tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
+      // B,S2,N2,D
+      tensorBCoreOffset = bIdx * kvSeqSize * kvHeadNum * headDim + n2Idx * headDim + kvPaddingBeginOffset * kvHeadNum * headDim;
 
-            if (!batchContinuous) {
-                tensorBCoreOffset = n2Idx * headDim;
-            }
+      if (!batchContinuous) {
+          tensorBCoreOffset = n2Idx * headDim;
+      }
 
-            if (flashDecodeFlag) {
-                tensorBCoreOffset += s2Idx * sInnerLoopSize * kvHeadNum * headDim;
-            }
+      if (flashDecodeFlag) {
+          tensorBCoreOffset += s2Idx * sInnerLoopSize * kvHeadNum * headDim;
+      }
+    } else {
+      tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
+      // B,N2,S2,D
+      tensorBCoreOffset = bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
 
-            break;
-        case LAYOUT::BNSD:
-            // B,N2,G,1,D
-            tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
-            // B,N2,S2,D
-            tensorBCoreOffset =
-                bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
-
-            if (!batchContinuous) {
-                uint64_t seqSize = SeqLenFromTensorList(bIdx);
-                tensorBCoreOffset = n2Idx * seqSize * headDim;
-            }
-
-            if (flashDecodeFlag) {
-                tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
-            }
-
-            break;
+      if (!batchContinuous) {
+          uint64_t seqSize = SeqLenFromTensorList(bIdx);
+          tensorBCoreOffset = n2Idx * seqSize * headDim;
+      }
+      if (flashDecodeFlag) {
+          tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
+      }
     }
-    attenMaskCoreOffset = bIdx * attentMaskSize + kvPaddingBeginOffset;
+    attenMaskCoreOffset = bIdx * attenMaskSize + kvPaddingBeginOffset;
     if (flashDecodeFlag) {
         attenMaskCoreOffset += s2Idx * sInnerLoopSize;
     }
@@ -1371,8 +1356,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     // out quant
     perChannelQuantOffset = n2Idx * headDim * gSize;
     if (!batchContinuous) {
-        ListTensorDesc keyListTensorDesc((__gm__ void *)key_ptr);
-        ListTensorDesc valueListTensorDesc((__gm__ void *)value_ptr);
+        ListTensorDesc keyListTensorDesc((__gm__ void *)keyPtr);
+        ListTensorDesc valueListTensorDesc((__gm__ void *)valuePtr);
         __gm__ uint8_t *key = (__gm__ uint8_t *)keyListTensorDesc.GetDataPtr<__gm__ uint8_t>(bIdx);
         __gm__ uint8_t *value = (__gm__ uint8_t *)valueListTensorDesc.GetDataPtr<__gm__ uint8_t>(bIdx);
 
@@ -1408,22 +1393,17 @@ __aicore__ inline void
 IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcSInnerOffsetAndParams(const uint32_t sInnerLoopIdx)
 {
     uint64_t sInnerOffsetDataSize = sInnerLoopIdx * singleProcessSInnerSize;
-    switch (LAYOUT_T) {
-        case LAYOUT::BSH:
-        case LAYOUT::BSND:
-            // B,Si,N2,D
-            tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * kvHeadNum * headDim;
-            break;
-        case LAYOUT::BNSD:
-            // B,N2,Si,D
-            tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * headDim;
-            break;
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+      // B,Si,N2,D
+      tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * kvHeadNum * headDim;
+    } else {
+      tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * headDim;
     }
     attenOutOffset = tensorACoreOffset;
     valueOffset = tensorBOffset;
     attenMaskOffset = attenMaskCoreOffset + sInnerOffsetDataSize;
     antiqParamOffsetPerToken = antiqKeyParamCoreOffsetPerToken + sInnerOffsetDataSize;
-    if (SHARED_PREFIX) {
+    if constexpr (SHARED_PREFIX) {
         if (!calcSysPrefixFlag) {
             attenMaskOffset += sysPrefixLen;
             antiqParamOffsetPerToken += sysPrefixLen;
@@ -1439,7 +1419,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcSInnerOffsetAndParams(const ui
     // pse offset
     if (pseShiftFlag) {
         pseShiftOffset = pseShiftCoreOffset + sInnerOffsetDataSize;
-        if (SHARED_PREFIX) {
+        if constexpr (SHARED_PREFIX) {
             if (!calcSysPrefixFlag)
                 pseShiftOffset += sysPrefixLen;
         }
@@ -1485,7 +1465,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::UpdateOffse
     uint64_t sInnerOffsetDataSize = sInnerLoopIdx * singleProcessSInnerSize;
     attenOutOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
 
-    attenMaskCoreOffset = bIdx * attentMaskSize; // 前缀不用考虑左kvpadding
+    attenMaskCoreOffset = bIdx * attenMaskSize; // 前缀不用考虑左kvpadding
     if (flashDecodeFlag) {
         attenMaskCoreOffset += s2Idx * sInnerLoopSize;
     }
@@ -2574,7 +2554,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SoftmaxFlas
     uint32_t columnCount, uint32_t actualColumnCount)
 {
     uint32_t baseOffset = startRow * BLOCK_ELEMENT_NUM;
-    SoftMaxShapeInfo srcShape = {dealRowCount, columnCount, dealRowCount, actualColumnCount};
+    SoftMaxShapeInfo srcShape {dealRowCount, columnCount, dealRowCount, actualColumnCount};
     SoftMaxTiling newTiling =
         SoftMaxFlashV2TilingFunc(srcShape, sizeof(T), sizeof(T), softmaxTmpUb.GetSize(), true, false);
     SoftmaxFlashV2<T, true, true, false, false, IFA_SOFTMAX_FLASHV2_CFG>(
@@ -2709,16 +2689,13 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealBmm1ResBaseBlock(const uint32_
             batchBase = bIdx * gSize * columnCount;
         }
     }
-
-    {
-        LocalTensor<MM_OUT_T> tmpMmResUb = inputQue1.AllocTensor<MM_OUT_T>();
-        DataCopy(tmpMmResUb, mm1ResGm[batchBase + startRow * columnCount], computeSize);
-        inputQue1.EnQue(tmpMmResUb);
-        inputQue1.DeQue<MM_OUT_T>();
-        DataCopy(mmResUb, tmpMmResUb, computeSize);
-        inputQue1.FreeTensor(tmpMmResUb);
-        pipe_barrier(PIPE_V);
-    }
+    LocalTensor<MM_OUT_T> tmpMmResUb = inputQue1.AllocTensor<MM_OUT_T>();
+    DataCopy(tmpMmResUb, mm1ResGm[batchBase + startRow * columnCount], computeSize);
+    inputQue1.EnQue(tmpMmResUb);
+    inputQue1.DeQue<MM_OUT_T>();
+    DataCopy(mmResUb, tmpMmResUb, computeSize);
+    inputQue1.FreeTensor(tmpMmResUb);
+    pipe_barrier(PIPE_V);
 
     ElewiseCompute(mmResUb, tmpBuff2, startRow, dealRowCount, columnCount, actualColumnCount);
 
@@ -3075,7 +3052,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ProcessVec1
             if constexpr (ANTIQUANT_PER_CHANNEL) {
                 DealAntiqBmm1ResBaseBlock(sInnerLoopIdx, i * gSplitSize, dealSize, actualSingleProcessSInnerSizeAlign,
                                           actualSingleProcessSInnerSize);
-            } else if (ANTIQUANT_PER_TOKEN) {
+            } else if constexpr (ANTIQUANT_PER_TOKEN) {
                 DealAntiqBmm1ResBaseBlockPerToken(sInnerLoopIdx, i * gSplitSize, dealSize,
                                                   actualSingleProcessSInnerSizeAlign, actualSingleProcessSInnerSize);
             }
@@ -3555,19 +3532,13 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
         if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
             mm1Sp.SetOrgShape(M, tilingData->baseParams.seqSize, orgKa, kvHeadNum * headDim,
                               actualSingleProcessSInnerSizeAlign);
-        } else {
-            mm1Sp.SetOrgShape(M, tilingData->baseParams.seqSize, orgKa, headDim, actualSingleProcessSInnerSizeAlign);
-        }
-
-        // mm2 setOrgShape
-        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
             mm2Sp.SetOrgShape(M, kvHeadNum * headDim, actualSingleProcessSInnerSizeAlign,
                               tilingData->baseParams.seqSize, headDimAlign);
         } else {
+            mm1Sp.SetOrgShape(M, tilingData->baseParams.seqSize, orgKa, headDim, actualSingleProcessSInnerSizeAlign);
             mm2Sp.SetOrgShape(M, headDim, actualSingleProcessSInnerSizeAlign, tilingData->baseParams.seqSize,
                               headDimAlign);
         }
-
         // 更新curSingleProcessSInnerSizeAlign，为了下一次判断是否进行setOrgShape使用
         curSingleProcessSInnerSizeAlign = actualSingleProcessSInnerSizeAlign;
     }
@@ -3624,7 +3595,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
             if constexpr (ANTIQUANT) {
                 if constexpr (ANTIQUANT_PER_CHANNEL) {
                     QueryPreProcess();
-                } else if (ANTIQUANT_PER_TOKEN) {
+                } else if constexpr (ANTIQUANT_PER_TOKEN) {
                     QueryPreProcessPerToken();
                 }
             } else if constexpr (SHARED_PREFIX) {
@@ -3635,14 +3606,12 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
             // 3、涉及souter的地方，需要注意GQA
             for (uint32_t sInnerLoopIdx = 0; sInnerLoopIdx < sInnerLoopTimes; sInnerLoopIdx++) {
                 // 计算s2方向的offset
-                // TODO: flash-decode: S2开多核时，需要考虑S2开多核后的offset的计算
                 CalcSInnerOffsetAndParams(sInnerLoopIdx);
 
                 SInnerLoopFunc(bn2Idx, sInnerLoopIdx);
             }
         }
     }
-
     if constexpr (FLASH_DECODE) {
         if (flashDecodeFlag) {
             // 多核同步

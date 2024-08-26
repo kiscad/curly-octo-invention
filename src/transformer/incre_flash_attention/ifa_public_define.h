@@ -145,6 +145,7 @@ constexpr uint32_t BUFFER_SIZE_BYTE_4K = 4096;
 constexpr uint32_t BUFFER_SIZE_BYTE_8K = 8192;
 constexpr uint32_t BUFFER_SIZE_BYTE_16K = 16384;
 constexpr uint32_t BUFFER_SIZE_BYTE_32K = 32768;
+constexpr uint32_t BUFFER_SIZE_BYTE_64B = 64;
 
 constexpr uint32_t MAX_UINT16 = 65535;
 constexpr uint64_t BYTE_BLOCK = 32UL;
