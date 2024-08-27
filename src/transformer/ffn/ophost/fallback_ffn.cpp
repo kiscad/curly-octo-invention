@@ -39,7 +39,8 @@ constexpr size_t kffnInputantiquantOffset1 = 12;
 constexpr size_t kffnInputantiquantOffset2 = 13;
 constexpr size_t kffnOutput = 0;
 
-inline aclTensor *GeTensor2AclTensor(const gert::Tensor *geTensor, bool enableTranspose = false, bool enableNZ = false)
+inline static aclTensor *GeTensor2AclTensor(const gert::Tensor *geTensor, bool enableTranspose = false,
+                                            bool enableNZ = false)
 {
     if (geTensor == nullptr) {
         return nullptr;
@@ -97,7 +98,7 @@ inline aclTensor *GeTensor2AclTensor(const gert::Tensor *geTensor, bool enableTr
     return out;
 }
 
-graphStatus FFNExecuteFunc(OpExecuteContext *host_api_ctx)
+static graphStatus FFNExecuteFunc(OpExecuteContext *host_api_ctx)
 {
     OPS_ERR_IF(host_api_ctx == nullptr, OPS_LOG_E("aclnnfallback", "host_api_ctx is null"), return GRAPH_FAILED);
 
@@ -149,7 +150,8 @@ graphStatus FFNExecuteFunc(OpExecuteContext *host_api_ctx)
                                   scale_ge, offset_ge, deq_scale1_ge, deq_scale2_ge, antiquant_scale1_ge,
                                   antiquant_scale2_ge, antiquant_offset1_ge, antiquant_offset2_ge, activation_type_ge,
                                   *inner_pricise_ge, *tokens_index_flag_ge, output_acl);
-    OPS_ERR_IF((api_ret != GRAPH_SUCCESS), OPS_LOG_E("aclnnfallback", "api_ret faild:%u", api_ret), return GRAPH_FAILED);
+    OPS_ERR_IF((api_ret != GRAPH_SUCCESS), OPS_LOG_E("aclnnfallback", "api_ret faild:%u", api_ret),
+               return GRAPH_FAILED);
 
     return GRAPH_SUCCESS;
 }

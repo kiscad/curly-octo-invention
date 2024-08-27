@@ -161,8 +161,8 @@ static bool CheckDtypeValidForFFNOp(const aclTensor *x, const aclTensor *weight1
     return true;
 }
 
-bool CheckBiasDimNum(const aclTensor *weight, const aclTensor *expertTokens, const aclTensor *bias,
-                     const char *biasName)
+static bool CheckBiasDimNum(const aclTensor *weight, const aclTensor *expertTokens, const aclTensor *bias,
+                            const char *biasName)
 {
     bool hasExperts = (expertTokens != nullptr);
     size_t weightSize = hasExperts ? DIM_NUM_THREE : DIM_NUM_TWO;
@@ -230,7 +230,7 @@ static bool GluShapeCheck(size_t weight1NDimValue, size_t weight2kDimValue)
     return true;
 }
 
-aclnnStatus CheckFmapWeightShape(const FFNParams &ffnParams)
+static aclnnStatus CheckFmapWeightShape(const FFNParams &ffnParams)
 {
     auto xDimNum = ffnParams.x->GetViewShape().GetDimNum();
     auto xKdimIndex = xDimNum - 1; // 1 represents the last dimension of x
@@ -285,7 +285,7 @@ aclnnStatus CheckFmapWeightShape(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus IsAntiQuantEmpty(const FFNParams &ffnParams)
+static aclnnStatus IsAntiQuantEmpty(const FFNParams &ffnParams)
 {
     CHECK_RET(ffnParams.antiquantScale1 == nullptr, ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(ffnParams.antiquantScale2 == nullptr, ACLNN_ERR_PARAM_INVALID);
@@ -294,7 +294,7 @@ aclnnStatus IsAntiQuantEmpty(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus IsQuantEmpty(const FFNParams &ffnParams)
+static aclnnStatus IsQuantEmpty(const FFNParams &ffnParams)
 {
     CHECK_RET(ffnParams.scale == nullptr, ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(ffnParams.offset == nullptr, ACLNN_ERR_PARAM_INVALID);
@@ -303,7 +303,7 @@ aclnnStatus IsQuantEmpty(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckBiasDtype(const FFNParams &ffnParams, const DtypeCheck &biasSupportList)
+static aclnnStatus CheckBiasDtype(const FFNParams &ffnParams, const DtypeCheck &biasSupportList)
 {
     if (ffnParams.bias1 != nullptr) {
         OP_CHECK_DTYPE_NOT_SUPPORT(ffnParams.bias1, biasSupportList, return ACLNN_ERR_PARAM_INVALID);
@@ -314,7 +314,7 @@ aclnnStatus CheckBiasDtype(const FFNParams &ffnParams, const DtypeCheck &biasSup
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckQuantScaleAndOffset(const FFNParams &ffnParams, bool hasExperts, size_t weightNDimIdx)
+static aclnnStatus CheckQuantScaleAndOffset(const FFNParams &ffnParams, bool hasExperts, size_t weightNDimIdx)
 {
     // 校验scale是否smooth 和 有无专家时scale和offset参数的维度数量和维度大小是否正确
     auto scaleDimNum = ffnParams.scale->GetViewShape().GetDimNum();
@@ -359,7 +359,7 @@ aclnnStatus CheckQuantScaleAndOffset(const FFNParams &ffnParams, bool hasExperts
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckQuantDimNumAndShape(const FFNParams &ffnParams)
+static aclnnStatus CheckQuantDimNumAndShape(const FFNParams &ffnParams)
 {
     // 校验deq参数在有无专家场景下维度是否正确
     bool hasExperts = (ffnParams.expertTokens != nullptr);
@@ -406,7 +406,7 @@ aclnnStatus CheckQuantDimNumAndShape(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckQuant(const FFNParams &ffnParams)
+static aclnnStatus CheckQuant(const FFNParams &ffnParams)
 {
     // 校验量化参数非空
     OP_CHECK_NULL(ffnParams.scale, return ACLNN_ERR_PARAM_INVALID);
@@ -434,7 +434,7 @@ aclnnStatus CheckQuant(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckHighPrecisionBF16(const FFNParams &ffnParams)
+static aclnnStatus CheckHighPrecisionBF16(const FFNParams &ffnParams)
 {
     OP_CHECK_DTYPE_NOT_SAME(ffnParams.weight1, ffnParams.weight2, return ACLNN_ERR_PARAM_INVALID);
     CHECK_COND(IsQuantEmpty(ffnParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
@@ -448,7 +448,7 @@ aclnnStatus CheckHighPrecisionBF16(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckHighPrecisionFP16(const FFNParams &ffnParams)
+static aclnnStatus CheckHighPrecisionFP16(const FFNParams &ffnParams)
 {
     OP_CHECK_DTYPE_NOT_MATCH(ffnParams.weight1, op::DataType::DT_FLOAT16, return ACLNN_ERR_PARAM_INVALID);
     OP_CHECK_DTYPE_NOT_SAME(ffnParams.weight1, ffnParams.weight2, return ACLNN_ERR_PARAM_INVALID);
@@ -464,7 +464,7 @@ aclnnStatus CheckHighPrecisionFP16(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckAntiQuantDimNum(const FFNParams &ffnParams)
+static aclnnStatus CheckAntiQuantDimNum(const FFNParams &ffnParams)
 {
     // 校验伪量化参数在有无专家场景下维度是否正确
     bool hasExperts = (ffnParams.expertTokens != nullptr);
@@ -507,7 +507,7 @@ aclnnStatus CheckAntiQuantDimNum(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckAntiQuantW4Shape(const FFNParams &ffnParams, const size_t weightNDimIdx)
+static aclnnStatus CheckAntiQuantW4Shape(const FFNParams &ffnParams, const size_t weightNDimIdx)
 {
     DataType w1Dtype = ffnParams.weight1->GetDataType();
     if (w1Dtype == DataType::DT_INT4) {
@@ -524,7 +524,7 @@ aclnnStatus CheckAntiQuantW4Shape(const FFNParams &ffnParams, const size_t weigh
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckAntiQuantShapeE(const FFNParams &ffnParams)
+static aclnnStatus CheckAntiQuantShapeE(const FFNParams &ffnParams)
 {
     if (ffnParams.expertTokens != nullptr) {
         int64_t antiquantScale1EDimValue = ffnParams.antiquantScale1->GetViewShape().GetDim(0);
@@ -548,7 +548,7 @@ aclnnStatus CheckAntiQuantShapeE(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckAntiQuantShape(const FFNParams &ffnParams)
+static aclnnStatus CheckAntiQuantShape(const FFNParams &ffnParams)
 {
     // 校验伪量化参数最后一维是否和weight最后一维一致
     size_t antiquantParamSize = ffnParams.antiquantScale1->GetViewShape().GetDimNum();
@@ -581,7 +581,7 @@ aclnnStatus CheckAntiQuantShape(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckAntiQuantPergroup(const FFNParams &ffnParams)
+static aclnnStatus CheckAntiQuantPergroup(const FFNParams &ffnParams)
 {
     bool hasExperts = (ffnParams.expertTokens != nullptr);
     size_t antiquantParamSize = ffnParams.antiquantScale1->GetViewShape().GetDimNum();
@@ -614,7 +614,8 @@ aclnnStatus CheckAntiQuantPergroup(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckAntiQuant(const FFNParams &ffnParams, const DtypeCheck &supportList, const DtypeCheck &biasSupportList)
+static aclnnStatus CheckAntiQuant(const FFNParams &ffnParams, const DtypeCheck &supportList,
+                                  const DtypeCheck &biasSupportList)
 {
     // 校验伪量化参数非空
     OP_CHECK_NULL(ffnParams.antiquantScale1, return ACLNN_ERR_PARAM_INVALID);
@@ -639,7 +640,7 @@ aclnnStatus CheckAntiQuant(const FFNParams &ffnParams, const DtypeCheck &support
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckGlu(const FFNParams &ffnParams)
+static aclnnStatus CheckGlu(const FFNParams &ffnParams)
 {
     CHECK_RET(CheckDtypeValidForFFNOp(ffnParams.x, ffnParams.weight1, ffnParams.weight2), ACLNN_ERR_PARAM_INVALID);
     CHECK_COND(ffnParams.innerPrecise == HIGH_PERFORMANCE, ACLNN_ERR_PARAM_INVALID,
@@ -651,7 +652,7 @@ aclnnStatus CheckGlu(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckHighPerformance(const FFNParams &ffnParams)
+static aclnnStatus CheckHighPerformance(const FFNParams &ffnParams)
 {
     OP_CHECK_DTYPE_NOT_MATCH(ffnParams.weight1, op::DataType::DT_FLOAT16, return ACLNN_ERR_PARAM_INVALID);
     OP_CHECK_DTYPE_NOT_SAME(ffnParams.weight1, ffnParams.weight2, return ACLNN_ERR_PARAM_INVALID);
@@ -664,7 +665,7 @@ aclnnStatus CheckHighPerformance(const FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckOptionalParams(FFNParams &ffnParams)
+static aclnnStatus CheckOptionalParams(FFNParams &ffnParams)
 {
     DataType xDtype = ffnParams.x->GetDataType();
     DataType w1Dtype = ffnParams.weight1->GetDataType();
@@ -778,8 +779,8 @@ inline static aclnnStatus CheckParam(FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus InputsContiguousAndTransFormat(const aclTensor *tensor, const aclTensor *&reformatedTensor,
-                                           const std::string &tensorName, aclOpExecutor *executor)
+static aclnnStatus InputsContiguousAndTransFormat(const aclTensor *tensor, const aclTensor *&reformatedTensor,
+                                                  const std::string &tensorName, aclOpExecutor *executor)
 {
     if (tensor == nullptr) {
         return ACLNN_SUCCESS;
@@ -803,8 +804,8 @@ aclnnStatus InputsContiguousAndTransFormat(const aclTensor *tensor, const aclTen
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus OutputransFormat(const FFNParams &ffnParams, const aclTensor *tensor, const aclTensor *&reformatedTensor,
-                             aclOpExecutor *executor)
+static aclnnStatus OutputransFormat(const FFNParams &ffnParams, const aclTensor *tensor,
+                                    const aclTensor *&reformatedTensor, aclOpExecutor *executor)
 {
     // 剩余场景为tensor为y的场景
     op::Format requiredFormat = ffnParams.y->GetStorageFormat();
@@ -813,7 +814,7 @@ aclnnStatus OutputransFormat(const FFNParams &ffnParams, const aclTensor *tensor
     return ACLNN_SUCCESS;
 }
 
-int64_t GetBatchSizeX(const aclTensor *x)
+static int64_t GetBatchSizeX(const aclTensor *x)
 {
     int64_t bs = 1;
     size_t xDimNum = x->GetViewShape().GetDimNum();
@@ -823,7 +824,7 @@ int64_t GetBatchSizeX(const aclTensor *x)
     return bs;
 }
 
-aclnnStatus CheckExpertTokens(FFNParams &ffnParams)
+static aclnnStatus CheckExpertTokens(FFNParams &ffnParams)
 {
     size_t numExperts = ffnParams.expertTokensArr->Size();
     int64_t bs = GetBatchSizeX(ffnParams.x);
@@ -860,7 +861,7 @@ aclnnStatus CheckExpertTokens(FFNParams &ffnParams)
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus ConvertExpertTokensAndCheckParams(FFNParams &ffnParams, aclOpExecutor *executor)
+static aclnnStatus ConvertExpertTokensAndCheckParams(FFNParams &ffnParams, aclOpExecutor *executor)
 {
     if (ffnParams.expertTokens != nullptr && ffnParams.expertTokens->GetViewShape().GetDim(0) == 0) {
         ffnParams.expertTokens = nullptr;
@@ -878,8 +879,8 @@ aclnnStatus ConvertExpertTokensAndCheckParams(FFNParams &ffnParams, aclOpExecuto
     return ret;
 }
 
-aclnnStatus GetFFNResultByL0Api(FFNParams &ffnParams, const char *activation, uint64_t *workspaceSize,
-                                aclOpExecutor **executor)
+static aclnnStatus GetFFNResultByL0Api(FFNParams &ffnParams, const char *activation, uint64_t *workspaceSize,
+                                       aclOpExecutor **executor)
 {
     // 固定写法，创建OpExecutor
     auto uniqueExecutor = CREATE_EXECUTOR();
@@ -945,7 +946,7 @@ aclnnStatus GetFFNResultByL0Api(FFNParams &ffnParams, const char *activation, ui
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus TransDataTypeDeqscale(FFNParams &ffnParams)
+static aclnnStatus TransDataTypeDeqscale(FFNParams &ffnParams)
 {
     auto deqScale1 = const_cast<aclTensor *>(ffnParams.deqScale1);
     auto deqScale2 = const_cast<aclTensor *>(ffnParams.deqScale2);

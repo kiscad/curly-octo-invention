@@ -150,19 +150,19 @@ constexpr int32_t HIGH_PRECISION = 0;
 constexpr int32_t HIGH_PERFORMANCE = 1;
 constexpr uint32_t MAX_EXPERT_PARALLELISM = 10;
 
-inline uint32_t SixteenAlign(uint32_t a)
+inline static uint32_t SixteenAlign(uint32_t a)
 {
     // 16向下对齐
     return a & INVERSE_FIFTEEN;
 }
 
-inline uint32_t SixteenAlignUp(uint32_t a)
+inline static uint32_t SixteenAlignUp(uint32_t a)
 {
     // 16向上对齐
     return (a + FIFTEEN) & INVERSE_FIFTEEN;
 }
 
-inline uint32_t Ceil(uint32_t a, uint32_t b)
+inline static uint32_t Ceil(uint32_t a, uint32_t b)
 {
     if (b == 0) {
         return a;
@@ -170,7 +170,7 @@ inline uint32_t Ceil(uint32_t a, uint32_t b)
     return (a + b - 1) / b;
 }
 
-bool IsPrivateFormat(ge::Format format)
+static bool IsPrivateFormat(ge::Format format)
 {
     if (format == ge::FORMAT_NC1HWC0 || format == ge::FORMAT_FRACTAL_Z || format == ge::FORMAT_NDC1HWC0 ||
         format == ge::FORMAT_FRACTAL_Z_3D || format == ge::FORMAT_FRACTAL_NZ || format == ge::FORMAT_NC1HWC0_C04) {
@@ -238,8 +238,7 @@ protected:
     ge::graphStatus FFNSetMM2Tiling(const gert::TilingContext *context, const matmul_tiling::PlatformInfo &platInfo,
                                     matmul_tiling::DataType matmulDtype);
     ge::graphStatus FFNSetUbDivideBlk();
-    ge::graphStatus FFNCalUbSize(uint32_t baseN, uint32_t divideBlkNum, uint32_t ioBlkNum, uint32_t ubBlockAlign,
-                                 uint32_t &baseM);
+    ge::graphStatus FFNCalUbSize(uint32_t baseN, uint32_t divideBlkNum, uint32_t ioBlkNum, uint32_t &baseM);
     inline ge::graphStatus N1EqualZeroWithBias2(uint64_t ubSize);
     ge::graphStatus TilingCalcAndSetting(const gert::TilingContext *context,
                                          const matmul_tiling::PlatformInfo &platInfo,
@@ -850,8 +849,7 @@ ge::graphStatus FFNTiling::FFNSetUbDivideBlk()
     return ge::GRAPH_FAILED;
 }
 
-ge::graphStatus FFNTiling::FFNCalUbSize(uint32_t baseN, uint32_t divideBlkNum, uint32_t ioBlkNum, uint32_t ubBlockAlign,
-                                        uint32_t &baseM)
+ge::graphStatus FFNTiling::FFNCalUbSize(uint32_t baseN, uint32_t divideBlkNum, uint32_t ioBlkNum, uint32_t &baseM)
 {
     if (divideBlkNum == 0 || baseN == 0 || ubBlockAlign == 0) {
         return ge::GRAPH_FAILED;
@@ -897,7 +895,7 @@ ge::graphStatus FFNTiling::CalMM1BaseM(const gert::TilingContext *context, const
     if (baseN == 0) {
         return ge::GRAPH_FAILED;
     }
-    OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, ubBlockAlign, baseM) != ge::GRAPH_SUCCESS,
+    OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, baseM) != ge::GRAPH_SUCCESS,
                OPS_REPORT_VECTOR_INNER_ERR(context, "calculate ub failed."), return ge::GRAPH_FAILED);
 
     uint32_t maxBaseM = std::min<uint32_t>(SixteenAlign(maxTokens), MAX_BASEM);
@@ -1072,7 +1070,7 @@ ge::graphStatus FFNTiling::CalMM1TilingBaseMNK(const gert::TilingContext *contex
     // 基于ub内存计算baseM(vector)
     uint32_t baseM = mm1VaildUbBytes / (baseN * xDataTypeSize);
     if (FFNSetUbDivideBlk() == ge::GRAPH_SUCCESS) {
-        OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, ubBlockAlign, baseM) != ge::GRAPH_SUCCESS,
+        OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, baseM) != ge::GRAPH_SUCCESS,
                    OPS_REPORT_VECTOR_INNER_ERR(context, "calculate ub failed."), return ge::GRAPH_FAILED);
     }
     baseM = SixteenAlign(baseM);
@@ -1403,7 +1401,7 @@ ge::graphStatus FFNTiling::FFNGluCalMM1Tiling(uint64_t ubSize, uint64_t l0CSize)
         baseM1_ = baseM * aicAIVFactor;
         baseN1_ = baseN;
         // 是否可以填满L0C
-        uint32_t maxBaseM = l0CSize / (baseN1_ * FP32_DATATYPE_SIZE);
+        maxBaseM = l0CSize / (baseN1_ * FP32_DATATYPE_SIZE);
         if (baseN1_ == BEST_BASEN && maxBaseM < maxTokens) {
             baseM1_ = maxBaseM;
         }
@@ -1461,7 +1459,6 @@ ge::graphStatus FFNTiling::FFNGluSetMM1Tiling(gert::TilingContext *context, uint
 ge::graphStatus FFNTiling::FFNGluCalMM2Tiling(uint64_t l0CSize)
 {
     baseN2_ = GLU_BASEN;
-    auto n2 = tilingData.ffnBaseParams.get_n2();
     while (n2 < baseN2_) {
         baseN2_ = baseN2_ >> 1;
     }
@@ -1611,7 +1608,6 @@ inline ge::graphStatus FFNTiling::N1EqualZeroWithBias2(uint64_t ubSize)
 
 ge::graphStatus FFNTiling::FFNSingleCoreTiling(const gert::TilingContext *context, uint64_t ubSize)
 {
-    uint32_t n1 = tilingData.ffnBaseParams.get_n1();
     if (n1 == 0) {
         auto bias2 = context->GetOptionalInputDesc(BIAS2_INDEX);
         if (bias2 != NULL) {
@@ -1646,7 +1642,7 @@ ge::graphStatus FFNTiling::FFNSingleCoreTiling(const gert::TilingContext *contex
     uint32_t maxBaseM = mm1VaildUbBytes / (baseN * xDataTypeSize);
     uint32_t baseM = MAX_BASE_BLOCK / baseN;
     if (FFNSetUbDivideBlk() == ge::GRAPH_SUCCESS) {
-        OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, ubBlockAlign, baseM) != ge::GRAPH_SUCCESS,
+        OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, baseM) != ge::GRAPH_SUCCESS,
                    OPS_REPORT_VECTOR_INNER_ERR(context, "antiquant calculate ub failed."), return ge::GRAPH_FAILED);
     }
     while (baseM > maxBaseM || maxTokens < baseM) {
@@ -1933,7 +1929,6 @@ ge::graphStatus FFNTiling::FFNSetTilingData(gert::TilingContext *context)
 {
     uint64_t key = SelectTilingKey();
     FFNSetTilingKey(context, key);
-    uint32_t expertNum = tilingData.ffnBaseParams.get_expertNum();
     size_t *workspaces = context->GetWorkspaceSizes(1);
     uint32_t aicNum = tilingData.ffnBaseParams.get_coreNum();
     uint32_t mm1TilingBaseN = tilingData.mm1TilingData.get_baseN();
