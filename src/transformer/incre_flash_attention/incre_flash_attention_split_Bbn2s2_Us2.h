@@ -346,7 +346,6 @@ protected:
 
     // atten mask
     GlobalTensor<bool> attenMaskBoolGm;
-    GlobalTensor<half> attenMaskHalfGm;
 
     // PSE
     GlobalTensor<pseShiftType> pseShiftGm;
@@ -792,31 +791,31 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::InitBuffers()
 {
     // queue
-    pipe->InitBuffer(inputQue1, 1, BUFFER_SIZE_BYTE_32K);  // 32K, inQue
-    pipe->InitBuffer(inputQue2, 1, BUFFER_SIZE_BYTE_16K);  // 16K, inQue
-    pipe->InitBuffer(outputQue1, 1, BUFFER_SIZE_BYTE_32K); // 32K, outQue
-    pipe->InitBuffer(outputQue2, 1, BUFFER_SIZE_BYTE_8K);  // 8K, outQue
+    pipe->InitBuffer(inputQue1, 1, BUFFER_SIZE_BYTE_32K);  
+    pipe->InitBuffer(inputQue2, 1, BUFFER_SIZE_BYTE_16K);  
+    pipe->InitBuffer(outputQue1, 1, BUFFER_SIZE_BYTE_32K); 
+    pipe->InitBuffer(outputQue2, 1, BUFFER_SIZE_BYTE_8K); 
 
     // tmpBuff
-    pipe->InitBuffer(tmpBuff1, BUFFER_SIZE_BYTE_32K); // 32K, tmpBuff
-    pipe->InitBuffer(tmpBuff2, BUFFER_SIZE_BYTE_32K); // 32K, tmpBuff
-    pipe->InitBuffer(tmpBuff3, BUFFER_SIZE_BYTE_2K);  // 2K, tmpBuff
+    pipe->InitBuffer(tmpBuff1, BUFFER_SIZE_BYTE_32K); 
+    pipe->InitBuffer(tmpBuff2, BUFFER_SIZE_BYTE_32K);
+    pipe->InitBuffer(tmpBuff3, BUFFER_SIZE_BYTE_2K);  
 
     // 常驻buffer
-    pipe->InitBuffer(antiqScaleBuff, BUFFER_SIZE_BYTE_4K);  // 4K
-    pipe->InitBuffer(antiqOffsetBuff, BUFFER_SIZE_BYTE_4K); // 4K
+    pipe->InitBuffer(antiqScaleBuff, BUFFER_SIZE_BYTE_4K);  
+    pipe->InitBuffer(antiqOffsetBuff, BUFFER_SIZE_BYTE_4K); 
     // 预留空间2K = 64 * 32，支持 gSize = 64
     // brcb 操作每次操作8*32字节输出，startRow接近64时，
     // 输出最多可能超出2k空间7*32字节， 这里预留256B防止越界
-    pipe->InitBuffer(qAmaxBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);            // 2K + 256
-    pipe->InitBuffer(softmaxResAmaxBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);   // 2K + 256
-    pipe->InitBuffer(qRowSumBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);          // 2K + 256
-    pipe->InitBuffer(softmaxResRowSumBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B); // 2K + 256
-    pipe->InitBuffer(softmaxMaxBuff, BUFFER_SIZE_BYTE_2K);                               // 2K
-    pipe->InitBuffer(softmaxExpBuff, BUFFER_SIZE_BYTE_2K);                               // 2K
-    pipe->InitBuffer(softmaxSumBuff, BUFFER_SIZE_BYTE_2K);                               // 2K
-    pipe->InitBuffer(bmm1PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);                                     // 64
-    pipe->InitBuffer(bmm2PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);                                     // 64
+    pipe->InitBuffer(qAmaxBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);            
+    pipe->InitBuffer(softmaxResAmaxBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);  
+    pipe->InitBuffer(qRowSumBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);         
+    pipe->InitBuffer(softmaxResRowSumBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B); 
+    pipe->InitBuffer(softmaxMaxBuff, BUFFER_SIZE_BYTE_2K);                               
+    pipe->InitBuffer(softmaxExpBuff, BUFFER_SIZE_BYTE_2K);                              
+    pipe->InitBuffer(softmaxSumBuff, BUFFER_SIZE_BYTE_2K);                              
+    pipe->InitBuffer(bmm1PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);                                   
+    pipe->InitBuffer(bmm2PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);                                    
 }
 
 template <typename IFAT>
@@ -3499,20 +3498,14 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
         if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || PAGE_ATTENTION) {
             mm.SetOrgShape(msdIterNum * gSize, tilingData->baseParams.seqSize, orgKa, kvHeadNum * headDim,
                            actualSingleProcessSInnerSizeAlign);
+            bmm2.SetOrgShape(msdIterNum * gSize, kvHeadNum * headDim, actualSingleProcessSInnerSizeAlign,
+                             tilingData->baseParams.seqSize, headDimAlign);        
         } else {
             mm.SetOrgShape(msdIterNum * gSize, tilingData->baseParams.seqSize, orgKa, headDim,
                            actualSingleProcessSInnerSizeAlign);
-        }
-
-        // mm2 setOrgShape
-        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || PAGE_ATTENTION) {
-            bmm2.SetOrgShape(msdIterNum * gSize, kvHeadNum * headDim, actualSingleProcessSInnerSizeAlign,
-                             tilingData->baseParams.seqSize, headDimAlign);
-        } else {
             bmm2.SetOrgShape(msdIterNum * gSize, headDim, actualSingleProcessSInnerSizeAlign,
                              tilingData->baseParams.seqSize, headDimAlign);
         }
-
         // 更新curSingleProcessSInnerSizeAlign，为了下一次判断是否进行setOrgShape使用
         curSingleProcessSInnerSizeAlign = actualSingleProcessSInnerSizeAlign;
     }
