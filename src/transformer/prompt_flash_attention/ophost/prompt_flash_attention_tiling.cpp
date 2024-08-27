@@ -169,8 +169,8 @@ ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, ContextP
     contextKeyParams.innerPrecisePtr = attrs->GetAttrPointer<int64_t>(ATTR_INNER_PRECISE);
     contextKeyParams.headsNumber = attrs->GetAttrPointer<int32_t>(ATTR_N_INDEX);
     contextKeyParams.sparseMode = attrs->GetAttrPointer<int32_t>(ATTR_SPARSE_MODE);
-    contextKeyParams.preToken = attrs->GetAttrPointer<int32_t>(ATTR_PRE_TOKEN_INDEX);
-    contextKeyParams.nextToken = attrs->GetAttrPointer<int32_t>(ATTR_NEXT_TOKEN_INDEX);
+    contextKeyParams.preToken = attrs->GetAttrPointer<int64_t>(ATTR_PRE_TOKEN_INDEX);
+    contextKeyParams.nextToken = attrs->GetAttrPointer<int64_t>(ATTR_NEXT_TOKEN_INDEX);
     contextKeyParams.scaleValue = attrs->GetAttrPointer<float>(ATTR_SCALE_INDEX);
     contextKeyParams.layout = attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX);
     contextKeyParams.numKeyValueHeads = attrs->GetAttrPointer<int32_t>(ATTR_NUM_KV_HEADS_INDEX);
@@ -2292,8 +2292,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     const int32_t* n = contextKeyParams.headsNumber; // q的num_heads
     const int32_t* sparseMode = contextKeyParams.sparseMode;
-    const int32_t* nextTokens = contextKeyParams.nextToken;
-    const int32_t* preTokens = contextKeyParams.preToken;
+    const int64_t* nextTokens = contextKeyParams.nextToken;
+    const int64_t* preTokens = contextKeyParams.preToken;
     const float* scaleValue = contextKeyParams.scaleValue;
     const int32_t* blockSize = contextKeyParams.blockSize;
 
@@ -2348,7 +2348,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                         OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "attention mask must be NULL，when Qs,Kvs is unAlign or Qs is not equal to Kvs, Qs = %u, Kvs = %u", s, seqInnerSize),
                         return ge::GRAPH_FAILED);
         OPS_ERR_IF(((*preTokens < static_cast<int32_t>(s)) || (*nextTokens < static_cast<int32_t>(seqInnerSize) && *nextTokens != 0)),
-                        OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "pretokens should lager than Qs, nexttokens should be 0 or larger than Kvs, Qs = %u, Kvs = %u, preTokens = %d, nextTokens = %d", s, seqInnerSize, *preTokens, *nextTokens),
+                        OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "pretokens should lager than Qs, nexttokens should be 0 or larger than Kvs, Qs = %u, Kvs = %u, preTokens = %ld, nextTokens = %ld", s, seqInnerSize, *preTokens, *nextTokens),
                         return ge::GRAPH_FAILED);
     } else {
         if (inputLayout == InputLayout::BNSD || inputLayout == InputLayout::NSD) {
@@ -2515,8 +2515,18 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
             tilingData.promptAttentionBaseParams.set_useMask(0); // for sparse check rule 5
         }
     }
-    sparsePreTokens = *preTokens;
-    sparseNextTokens = *nextTokens;
+
+    if (*preTokens > SPARSE_MODE_INT_MAX) {
+        sparsePreTokens = static_cast<int32_t>(SPARSE_MODE_INT_MAX);
+    } else {
+        sparsePreTokens = static_cast<int32_t>(*preTokens);
+    }
+
+    if (*nextTokens > SPARSE_MODE_INT_MAX) {
+        sparseNextTokens = static_cast<int32_t>(SPARSE_MODE_INT_MAX);
+    } else {
+        sparseNextTokens = static_cast<int32_t>(*nextTokens);
+    }
 
     uint32_t attenMaskBatch = 1U;
     bool isBandMode = false;
@@ -2543,7 +2553,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 isBandMode = true;
                 OPS_ERR_IF(*preTokens < 0 && *nextTokens < 0,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "preTokens and nextTokens must not be negative number in band mode, preTokens = %d , nextTokens = %d .", *preTokens, *nextTokens),
+                    "preTokens and nextTokens must not be negative number in band mode, preTokens = %ld , nextTokens = %ld .", *preTokens, *nextTokens),
 		            return ge::GRAPH_FAILED);
             }
             OPS_LOG_I(contextKeyParams.opName, "sparseMode is %d", *sparseMode);
@@ -2680,7 +2690,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 ((preTokensPerbatch + actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen - actualSeqLengths[i] < 0) || (nextTokensPerbatch < 0))),
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                 "When sparse mode = %d, output dtype is int8, quantOffset2 is not null or empty tensor, "
-                "preTokens = %d and nextTokens = %d, some rows of the matrix do not participate in the calculation, "
+                "preTokens = %ld and nextTokens = %ld, some rows of the matrix do not participate in the calculation, "
                 "the accuracy of the final result will be incorrect. Please see the documentation for more details.",
                 sparseModeVal, *preTokens, *nextTokens),
                 return ge::GRAPH_FAILED);
@@ -2781,8 +2791,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     tilingData.promptAttentionBaseParams.set_headNumSize(*n);
     tilingData.promptAttentionBaseParams.set_batchSize(lenDims);
 
-    tilingData.promptAttentionBaseParams.set_preTokens(static_cast<uint32_t>(sparsePreTokens));
-    tilingData.promptAttentionBaseParams.set_nextTokens(static_cast<uint32_t>(sparseNextTokens));
+    tilingData.promptAttentionBaseParams.set_preTokens(sparsePreTokens);
+    tilingData.promptAttentionBaseParams.set_nextTokens(sparseNextTokens);
     tilingData.promptAttentionBaseParams.set_sparseMode(static_cast<uint32_t>(sparseModeVal));
     tilingData.promptAttentionBaseParams.set_isLayoutSH(isLayoutSH);
     tilingData.promptAttentionBaseParams.set_isActualSeqLengthsNull(isActualSeqLengthsNull);
@@ -2835,7 +2845,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
               b, bKV, *n, *numKeyValueHeads, s, tmpS2, h, hDivN, tilingData.promptAttentionBaseParams.get_headNumRatio());
     OPS_LOG_I(contextKeyParams.opName,
               "inputLayout is %d, innerPrecise is %lu, "
-              "scaleValue is %f, preTokens is %d, nextTokens is %d",
+              "scaleValue is %f, preTokens is %ld, nextTokens is %ld",
               inputLayout, innerPrecise, *scaleValue, *preTokens, *nextTokens);
     // 推理出tiling模式 是否D轴切分，是否S2全载，是否CV分离，是否使用matmul norm模板
     InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
