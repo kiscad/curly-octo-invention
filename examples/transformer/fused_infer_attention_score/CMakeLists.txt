@@ -28,7 +28,51 @@ add_execute_example(
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
+add_executable(test_fused_infer_attention_score_v2_left_padding
+        test_fused_infer_attention_score_v2_left_padding.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_left_padding
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+
+add_executable(test_fused_infer_attention_score_v2_page_attention
+        test_fused_infer_attention_score_v2_page_attention.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_page_attention
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+
+add_executable(test_fused_infer_attention_score_v2_system_prefix
+        test_fused_infer_attention_score_v2_system_prefix.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_system_prefix
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+
+add_executable(test_fused_infer_attention_score_v2_tensorlist
+        test_fused_infer_attention_score_v2_tensorlist.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_tensorlist
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+
 install(TARGETS test_fused_infer_attention_score test_fused_infer_attention_score_v2
+        test_fused_infer_attention_score_v2_left_padding
+        test_fused_infer_attention_score_v2_page_attention
+        test_fused_infer_attention_score_v2_system_prefix
+        test_fused_infer_attention_score_v2_tensorlist
         LIBRARY DESTINATION lib
         ARCHIVE DESTINATION lib
         RUNTIME DESTINATION bin
@@ -40,5 +84,17 @@ target_link_libraries(test_fused_infer_attention_score PRIVATE
     -lc_sec
 )
 target_link_libraries(test_fused_infer_attention_score_v2 PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_left_padding PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_page_attention PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_system_prefix PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_tensorlist PRIVATE
     -lc_sec
 )
