@@ -139,8 +139,8 @@ graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     auto attrs = host_api_ctx->GetAttrs();
     const uint32_t *get_num_heads = attrs->GetAttrPointer<uint32_t>(ATTR_N_INDEX);
     const float *scaleValue = attrs->GetAttrPointer<float>(ATTR_SCALE_INDEX);
-    const int64_t *get_pre_tokens = attrs->GetAttrPointer<int64_t>(ATTR_PRE_TOKEN_INDEX);
-    const int64_t *get_next_tokens = attrs->GetAttrPointer<int64_t>(ATTR_NEXT_TOKEN_INDEX);
+    const uint32_t *get_pre_tokens = attrs->GetAttrPointer<uint32_t>(ATTR_PRE_TOKEN_INDEX);
+    const uint32_t *get_next_tokens = attrs->GetAttrPointer<uint32_t>(ATTR_NEXT_TOKEN_INDEX);
     const char *layout = attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX);
     const uint32_t *get_kvHeadNum = attrs->GetAttrPointer<uint32_t>(ATTR_NUM_KV_HEADS_INDEX);
     const uint32_t *get_sparseMode = attrs->GetAttrPointer<uint32_t>(ATTR_SPARSE_MODE_INDEX);
