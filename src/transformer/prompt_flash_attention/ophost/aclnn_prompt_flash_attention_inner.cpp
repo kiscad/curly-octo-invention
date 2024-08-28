@@ -597,7 +597,7 @@ static inline bool CheckResultOutShapePfa(const aclTensor *inferOut, const aclTe
     auto const &yShape = out->GetViewShape();
     if(xShape != yShape) {
         if(!(xShape.GetShapeSize() == 1 && yShape.GetShapeSize() == 1)) {
-            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Out tensor's shape[%s] is not equal with inferOut shape[%s].",
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Out tensor's shape[%s] is not equal with Expect Out tensor's shape[%s], Please check the Out tensor's shape.",
                 op::ToString(out->GetViewShape()).GetString(), op::ToString(inferOut->GetViewShape()).GetString());
             return false;
         }
