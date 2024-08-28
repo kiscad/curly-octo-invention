@@ -583,7 +583,7 @@ protected:
     __aicore__ inline void CopyAntiquantParamsPerToken(GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset,
                                                        uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void CopyAntiquantParamsPerTokenHead(GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset,
-                                                           uint32_t columnCount, uint32_t actualColumnCount);
+                                                           uint32_t columnCount);
     __aicore__ inline void CopyAntiqQuery(LocalTensor<T> &queryCastUb, uint64_t qOffset, uint32_t dealRowCount,
                                           uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void VecMulMat(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
@@ -1546,7 +1546,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiqua
 
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiquantParamsPerTokenHead(
-    GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t columnCount, uint32_t actualColumnCount) {
+    GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t columnCount) {
     LocalTensor<ANTIQ_PARAMS_T> dstUb = inputQue1.AllocTensor<ANTIQ_PARAMS_T>();
     DataCopy(dstUb, srcGm[offset], columnCount);
     inputQue1.template EnQue(dstUb);
@@ -1557,7 +1557,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiqua
     GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t columnCount, uint32_t actualColumnCount)
 {
     if (antiquantPerHeadFlag) {
-        return CopyAntiquantParamsPerTokenHead(srcGm, offset, columnCount, actualColumnCount);
+        CopyAntiquantParamsPerTokenHead(srcGm, offset, columnCount);
+        return;
     }
     uint32_t paramsTypeElementSize = BYTE_BLOCK / sizeof(ANTIQ_PARAMS_T);
     DataCopyExtParams copyInParams;
@@ -1672,9 +1673,9 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowMax(Loca
                                                                             uint32_t dealRowCount, uint32_t columnCount,
                                                                             uint32_t actualColumnCount)
 {
-    uint32_t dtype_mask = REPEAT_ELEMENT_NUM;
-    uint32_t blockCount = actualColumnCount / dtype_mask;
-    uint32_t remain = actualColumnCount % dtype_mask;
+    uint32_t dtypeMask = REPEAT_ELEMENT_NUM;
+    uint32_t blockCount = actualColumnCount / dtypeMask;
+    uint32_t remain = actualColumnCount % dtypeMask;
 
     BinaryRepeatParams repeatParamsMax;
     repeatParamsMax.src0BlkStride = 1;
@@ -1684,20 +1685,20 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowMax(Loca
     repeatParamsMax.src1RepStride = columnCount / BLOCK_ELEMENT_NUM;
     repeatParamsMax.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
     if (blockCount > 0 && remain > 0) {
-        Max(srcUb, srcUb, srcUb[blockCount * dtype_mask], remain, dealRowCount, repeatParamsMax);
+        Max(srcUb, srcUb, srcUb[blockCount * dtypeMask], remain, dealRowCount, repeatParamsMax);
         pipe_barrier(PIPE_V);
     }
 
     for (uint32_t loopCount = blockCount / 2; loopCount > 0; loopCount = blockCount / 2) {
         blockCount = (blockCount + 1) / 2;
         for (uint32_t j = 0; j < loopCount; j++) {
-            Max(srcUb[j * dtype_mask], srcUb[j * dtype_mask], srcUb[(j + blockCount) * dtype_mask], dtype_mask,
+            Max(srcUb[j * dtypeMask], srcUb[j * dtypeMask], srcUb[(j + blockCount) * dtypeMask], dtypeMask,
                 dealRowCount, repeatParamsMax);
         }
         pipe_barrier(PIPE_V);
     }
 
-    WholeReduceMax(aMaxDstUb, srcUb, (actualColumnCount < dtype_mask) ? actualColumnCount : dtype_mask, dealRowCount, 1,
+    WholeReduceMax(aMaxDstUb, srcUb, (actualColumnCount < dtypeMask) ? actualColumnCount : dtypeMask, dealRowCount, 1,
                    1, columnCount / BLOCK_ELEMENT_NUM, ReduceOrder::ORDER_ONLY_VALUE);
 }
 
@@ -1723,9 +1724,9 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowDivs(LocalTensor<T> dstUb, Loca
 {
     // dstUb = src0Ub / src1Ub, divs by row, 每行的元素除以相同的元素
     // dstUb:[dealRowCount, columnCount] src0Ub:[dealRowCount, columnCount] src1Ub:[1, BLOCK_ELEMENT_NUM]
-    uint32_t dtype_mask = REPEAT_ELEMENT_NUM;
-    uint32_t dLoop = actualColumnCount / dtype_mask;
-    uint32_t dRemain = actualColumnCount % dtype_mask;
+    uint32_t dtypeMask = REPEAT_ELEMENT_NUM;
+    uint32_t dLoop = actualColumnCount / dtypeMask;
+    uint32_t dRemain = actualColumnCount % dtypeMask;
 
     BinaryRepeatParams repeatParamsDiv;
     repeatParamsDiv.src0BlkStride = 1;
@@ -1735,10 +1736,10 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowDivs(LocalTensor<T> dstUb, Loca
     repeatParamsDiv.src1RepStride = 1;
     repeatParamsDiv.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
     for (uint32_t i = 0; i < dLoop; i++) {
-        Div(dstUb[i * dtype_mask], src0Ub[i * dtype_mask], src1Ub, dtype_mask, dealRowCount, repeatParamsDiv);
+        Div(dstUb[i * dtypeMask], src0Ub[i * dtypeMask], src1Ub, dtypeMask, dealRowCount, repeatParamsDiv);
     }
     if (dRemain > 0) {
-        Div(dstUb[dLoop * dtype_mask], src0Ub[dLoop * dtype_mask], src1Ub, dRemain, dealRowCount, repeatParamsDiv);
+        Div(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub, dRemain, dealRowCount, repeatParamsDiv);
     }
 }
 
@@ -1749,15 +1750,12 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::AntiquantAIterExpand(GlobalTensor<
                                                                    bool isFirst, uint64_t outOffset)
 {
     if (!isFirst) {
-        // sub
         Sub(tmpA1, tmpA1, tmpA2, calcSize);
         pipe_barrier(PIPE_V);
-        // muls 128
         Muls(tmpA1, tmpA1, antiquantExpandCoeff, calcSize);
         pipe_barrier(PIPE_V);
     }
 
-    // castFloor-fp32
     Cast(tmpA2, tmpA1, RoundMode::CAST_ROUND, calcSize);
     pipe_barrier(PIPE_V);
 
@@ -1812,11 +1810,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::AntiquantSo
     uint32_t step = gSize * columnCount;
     uint32_t baseOffset = startRow * columnCount;
     uint32_t calcSize = dealRowCount * columnCount;
-    /**softmaxRes的预处理
-     * Amax=1.001
-     * A1=floor(128/Amax * A)
-     * A2=floor(128*(128/Amax * A - A1))
-     */
+    
     Muls(srcUb, srcUb, antiqCoeff1, calcSize);
     pipe_barrier(PIPE_V);
 
@@ -1829,9 +1823,6 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealQueryPreProcessBaseBlock(
     uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
 {
-    uint32_t baseOffset = startRow * columnCount;
-    uint32_t copySize = dealRowCount * columnCount;
-
     uint64_t qOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
     qOffset += startRow * actualColumnCount;
 
@@ -1851,7 +1842,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealQueryPr
         pipe_barrier(PIPE_V);
         RowSum(tmpRowSumUb, tmpRowSumUb, dealRowCount, columnCount, actualColumnCount);
         pipe_barrier(PIPE_V);
-        Brcb(qRowSumUb[startRow * BLOCK_ELEMENT_NUM], tmpRowSumUb, (dealRowCount + 7) / 8, {1, 8});
+        Brcb(qRowSumUb[startRow * BLOCK_ELEMENT_NUM], tmpRowSumUb, (dealRowCount + 7) / 8,
+             {1, 8}); // fill eight data blocks in the result tensor with eight data blocks in the input tensor
         pipe_barrier(PIPE_V);
     }
 
@@ -1872,7 +1864,6 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealQueryPr
     uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
 {
     uint32_t baseOffset = startRow * BLOCK_ELEMENT_NUM;
-    uint32_t copySize = dealRowCount * columnCount;
 
     uint64_t qOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
     qOffset += startRow * actualColumnCount;
@@ -2163,18 +2154,18 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ReduceFinalRes(LocalTensor<T> &dst
     repeatParams.src0BlkStride = 0;
     repeatParams.src1RepStride = headDimAlign / FP32_ONE_BLOCK_SIZE;
     repeatParams.dstRepStride = headDimAlign / FP32_ONE_BLOCK_SIZE;
-    int32_t dtype_mask = 256 / sizeof(float);
-    int32_t mul_loop = headDimAlign / dtype_mask;
-    int32_t mul_remain = headDimAlign % dtype_mask;
+    int32_t dtypeMask = 256 / sizeof(float);
+    int32_t mulLoop = headDimAlign / dtypeMask;
+    int32_t mulRemain = headDimAlign % dtypeMask;
 
     // 第一次，mul结果直接放到dst里
     CopyAccumOutIn(0, startRow, dealRowCount);
     LocalTensor<T> accumOutLocal = inputQue1.DeQue<T>();
-    for (int i = 0; i < mul_loop; i++) {
-        Mul(dst[i * dtype_mask], lseLocal, accumOutLocal[i * dtype_mask], dtype_mask, dealRowCount, repeatParams);
+    for (int i = 0; i < mulLoop; i++) {
+        Mul(dst[i * dtypeMask], lseLocal, accumOutLocal[i * dtypeMask], dtypeMask, dealRowCount, repeatParams);
     }
-    if (mul_remain > 0) {
-        Mul(dst[mul_loop * dtype_mask], lseLocal, accumOutLocal[mul_loop * dtype_mask], mul_remain, dealRowCount,
+    if (mulRemain > 0) {
+        Mul(dst[mulLoop * dtypeMask], lseLocal, accumOutLocal[mulLoop * dtypeMask], mulRemain, dealRowCount,
             repeatParams);
     }
     pipe_barrier(PIPE_V);
@@ -2183,13 +2174,13 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ReduceFinalRes(LocalTensor<T> &dst
     for (uint32_t j = 1; j < actualCombineLoopSize; ++j) {
         CopyAccumOutIn(j, startRow, dealRowCount);
         LocalTensor<T> accumOutLocal = inputQue1.DeQue<T>();
-        for (int i = 0; i < mul_loop; i++) {
-            Mul(accumOutLocal[i * dtype_mask], lseLocal[j * dealRowCount * FP32_ONE_BLOCK_SIZE],
-                accumOutLocal[i * dtype_mask], dtype_mask, dealRowCount, repeatParams);
+        for (int i = 0; i < mulLoop; i++) {
+            Mul(accumOutLocal[i * dtypeMask], lseLocal[j * dealRowCount * FP32_ONE_BLOCK_SIZE],
+                accumOutLocal[i * dtypeMask], dtypeMask, dealRowCount, repeatParams);
         }
-        if (mul_remain > 0) {
-            Mul(accumOutLocal[mul_loop * dtype_mask], lseLocal[j * dealRowCount * FP32_ONE_BLOCK_SIZE],
-                accumOutLocal[mul_loop * dtype_mask], mul_remain, dealRowCount, repeatParams);
+        if (mulRemain > 0) {
+            Mul(accumOutLocal[mulLoop * dtypeMask], lseLocal[j * dealRowCount * FP32_ONE_BLOCK_SIZE],
+                accumOutLocal[mulLoop * dtypeMask], mulRemain, dealRowCount, repeatParams);
         }
         pipe_barrier(PIPE_V);
         Add(dst, dst, accumOutLocal, dealRowCount * headDimAlign);
@@ -2766,9 +2757,9 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowMuls(LocalTensor<T> dstUb, Loca
 {
     // dstUb = src0Ub * src1Ub, muls by row, 每行的元素乘以相同的元素
     // dstUb:[dealRowCount, columnCount] src0Ub:[dealRowCount, columnCount] src1Ub:[dealRowCount, BLOCK_ELEMENT_NUM]
-    uint32_t dtype_mask = REPEAT_ELEMENT_NUM;
-    uint32_t dLoop = actualColumnCount / dtype_mask;
-    uint32_t dRemain = actualColumnCount % dtype_mask;
+    uint32_t dtypeMask = REPEAT_ELEMENT_NUM;
+    uint32_t dLoop = actualColumnCount / dtypeMask;
+    uint32_t dRemain = actualColumnCount % dtypeMask;
 
     BinaryRepeatParams repeatParams;
     repeatParams.src0BlkStride = 1;
@@ -2782,9 +2773,9 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowMuls(LocalTensor<T> dstUb, Loca
     if (columnRepeatCount <= dealRowCount) {
         uint32_t offset = 0;
         for (uint32_t i = 0; i < dLoop; i++) {
-            // offset = i * dtype_mask
-            Mul(dstUb[offset], src0Ub[offset], src1Ub, dtype_mask, dealRowCount, repeatParams);
-            offset += dtype_mask;
+            // offset = i * dtypeMask
+            Mul(dstUb[offset], src0Ub[offset], src1Ub, dtypeMask, dealRowCount, repeatParams);
+            offset += dtypeMask;
         }
     } else {
         BinaryRepeatParams columnRepeatParams;
@@ -2795,13 +2786,13 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowMuls(LocalTensor<T> dstUb, Loca
         columnRepeatParams.src1RepStride = 0;
         columnRepeatParams.dstRepStride = 8;
         for (uint32_t i = 0; i < dealRowCount; i++) {
-            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * BLOCK_ELEMENT_NUM], dtype_mask,
+            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * BLOCK_ELEMENT_NUM], dtypeMask,
                 columnRepeatCount, columnRepeatParams);
         }
     }
 
     if (dRemain > 0) {
-        Mul(dstUb[dLoop * dtype_mask], src0Ub[dLoop * dtype_mask], src1Ub, dRemain, dealRowCount, repeatParams);
+        Mul(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub, dRemain, dealRowCount, repeatParams);
     }
 }
 
@@ -2811,9 +2802,9 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowSum(Loca
                                                                             uint32_t columnCount,
                                                                             uint32_t actualColumnCount)
 {
-    uint32_t dtype_mask = 256 / sizeof(T);
-    uint32_t blockCount = actualColumnCount / dtype_mask;
-    uint32_t remain = actualColumnCount % dtype_mask;
+    uint32_t dtypeMask = 256 / sizeof(T);
+    uint32_t blockCount = actualColumnCount / dtypeMask;
+    uint32_t remain = actualColumnCount % dtypeMask;
 
     BinaryRepeatParams repeatParamsMax;
     repeatParamsMax.src0BlkStride = 1;
@@ -2823,20 +2814,20 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::RowSum(Loca
     repeatParamsMax.src1RepStride = columnCount / (BYTE_BLOCK / sizeof(T));
     repeatParamsMax.dstRepStride = columnCount / (BYTE_BLOCK / sizeof(T));
     if (blockCount > 0 && remain > 0) {
-        Add(srcUb, srcUb, srcUb[blockCount * dtype_mask], remain, dealRowCount, repeatParamsMax);
+        Add(srcUb, srcUb, srcUb[blockCount * dtypeMask], remain, dealRowCount, repeatParamsMax);
         pipe_barrier(PIPE_V);
     }
 
     for (uint32_t loopCount = blockCount / 2; loopCount > 0; loopCount = blockCount / 2) {
         blockCount = (blockCount + 1) / 2;
         for (uint32_t j = 0; j < loopCount; j++) {
-            Add(srcUb[j * dtype_mask], srcUb[j * dtype_mask], srcUb[(j + blockCount) * dtype_mask], dtype_mask,
+            Add(srcUb[j * dtypeMask], srcUb[j * dtypeMask], srcUb[(j + blockCount) * dtypeMask], dtypeMask,
                 dealRowCount, repeatParamsMax);
         }
         pipe_barrier(PIPE_V);
     }
 
-    WholeReduceSum(aMaxDstUb, srcUb, (actualColumnCount < dtype_mask) ? actualColumnCount : dtype_mask, dealRowCount, 1,
+    WholeReduceSum(aMaxDstUb, srcUb, (actualColumnCount < dtypeMask) ? actualColumnCount : dtypeMask, dealRowCount, 1,
                    1, columnCount / (BYTE_BLOCK / sizeof(T)));
 }
 
@@ -2881,9 +2872,9 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
     LocalTensor<T> aMax = aMaxBmm1Ub[startRow * BLOCK_ELEMENT_NUM];
     uint32_t baseOffset = startRow * BLOCK_ELEMENT_NUM;
     AntiquantMatmulResCombine(mmResUb, mm1ResGm, startRow, dealRowCount, columnCount, actualColumnCount);
-    uint32_t dtype_mask = REPEAT_ELEMENT_NUM;
-    int32_t mul_loop = actualColumnCount / dtype_mask;
-    int32_t mul_remain = actualColumnCount % dtype_mask;
+    uint32_t dtypeMask = REPEAT_ELEMENT_NUM;
+    int32_t mulLoop = actualColumnCount / dtypeMask;
+    int32_t mulRemain = actualColumnCount % dtypeMask;
     BinaryRepeatParams repeatParams;
 
     if (antiqOffsetExistFlag) {
@@ -2900,12 +2891,12 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
         repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
         repeatParams.dstBlkStride = 1;
         pipe_barrier(PIPE_V);
-        for (int i = 0; i < mul_loop; i++) {
-            Mul(tmpOffset[i * dtype_mask], aRowSum, antiqOffsetPerTokenUb[i * dtype_mask], dtype_mask, dealRowCount,
+        for (int i = 0; i < mulLoop; i++) {
+            Mul(tmpOffset[i * dtypeMask], aRowSum, antiqOffsetPerTokenUb[i * dtypeMask], dtypeMask, dealRowCount,
                 repeatParams);
         }
-        if (mul_remain > 0) {
-            Mul(tmpOffset[mul_loop * dtype_mask], aRowSum, antiqOffsetPerTokenUb[mul_loop * dtype_mask], mul_remain,
+        if (mulRemain > 0) {
+            Mul(tmpOffset[mulLoop * dtypeMask], aRowSum, antiqOffsetPerTokenUb[mulLoop * dtypeMask], mulRemain,
                 dealRowCount, repeatParams);
         }
         inputQue1.FreeTensor(antiqOffsetPerTokenUb);
@@ -2918,12 +2909,12 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
         repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
         repeatParams.dstBlkStride = 1;
         pipe_barrier(PIPE_V);
-        for (int j = 0; j < mul_loop; j++) {
-            FusedMulAdd(mmResUb[j * dtype_mask], aMax, tmpOffset[j * dtype_mask], dtype_mask, dealRowCount,
+        for (int j = 0; j < mulLoop; j++) {
+            FusedMulAdd(mmResUb[j * dtypeMask], aMax, tmpOffset[j * dtypeMask], dtypeMask, dealRowCount,
                         repeatParams);
         }
-        if (mul_remain > 0) {
-            FusedMulAdd(mmResUb[mul_loop * dtype_mask], aMax, tmpOffset[mul_loop * dtype_mask], mul_remain,
+        if (mulRemain > 0) {
+            FusedMulAdd(mmResUb[mulLoop * dtypeMask], aMax, tmpOffset[mulLoop * dtypeMask], mulRemain,
                         dealRowCount, repeatParams);
         }
         pipe_barrier(PIPE_V);
@@ -2936,11 +2927,11 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
         repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
         repeatParams.dstBlkStride = 1;
         pipe_barrier(PIPE_V);
-        for (int i = 0; i < mul_loop; i++) {
-            Mul(mmResUb[i * dtype_mask], aMax, mmResUb[i * dtype_mask], dtype_mask, dealRowCount, repeatParams);
+        for (int i = 0; i < mulLoop; i++) {
+            Mul(mmResUb[i * dtypeMask], aMax, mmResUb[i * dtypeMask], dtypeMask, dealRowCount, repeatParams);
         }
-        if (mul_remain > 0) {
-            Mul(mmResUb[mul_loop * dtype_mask], aMax, mmResUb[mul_loop * dtype_mask], mul_remain, dealRowCount,
+        if (mulRemain > 0) {
+            Mul(mmResUb[mulLoop * dtypeMask], aMax, mmResUb[mulLoop * dtypeMask], mulRemain, dealRowCount,
                 repeatParams);
         }
     }
@@ -3336,9 +3327,9 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
 
     uint32_t baseOffset = startRow * BLOCK_ELEMENT_NUM;
     LocalTensor<T> aRowMax = aMaxBmm2Ub[baseOffset];
-    uint32_t dtype_mask = REPEAT_ELEMENT_NUM;
-    int32_t mul_loop = actualColumnCount / dtype_mask;
-    int32_t mul_remain = actualColumnCount % dtype_mask;
+    uint32_t dtypeMask = REPEAT_ELEMENT_NUM;
+    int32_t mulLoop = actualColumnCount / dtypeMask;
+    int32_t mulRemain = actualColumnCount % dtypeMask;
     BinaryRepeatParams repeatParams;
     if (antiqOffsetExistFlag) {
         LocalTensor<T> aRowSum = softmaxScaleResRowSumUb[baseOffset];
@@ -3350,11 +3341,11 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
         repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
         repeatParams.dstBlkStride = 1;
         pipe_barrier(PIPE_V);
-        for (int j = 0; j < mul_loop; j++) {
-            FusedMulAdd(bmm2ResUb[j * dtype_mask], aRowMax, aRowSum, dtype_mask, dealRowCount, repeatParams);
+        for (int j = 0; j < mulLoop; j++) {
+            FusedMulAdd(bmm2ResUb[j * dtypeMask], aRowMax, aRowSum, dtypeMask, dealRowCount, repeatParams);
         }
-        if (mul_remain > 0) {
-            FusedMulAdd(bmm2ResUb[mul_loop * dtype_mask], aRowMax, aRowSum, mul_remain, dealRowCount, repeatParams);
+        if (mulRemain > 0) {
+            FusedMulAdd(bmm2ResUb[mulLoop * dtypeMask], aRowMax, aRowSum, mulRemain, dealRowCount, repeatParams);
         }
     } else {
         repeatParams.src0RepStride = 1;
@@ -3364,11 +3355,11 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
         repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
         repeatParams.dstBlkStride = 1;
         pipe_barrier(PIPE_V);
-        for (int i = 0; i < mul_loop; i++) {
-            Mul(bmm2ResUb[i * dtype_mask], aRowMax, bmm2ResUb[i * dtype_mask], dtype_mask, dealRowCount, repeatParams);
+        for (int i = 0; i < mulLoop; i++) {
+            Mul(bmm2ResUb[i * dtypeMask], aRowMax, bmm2ResUb[i * dtypeMask], dtypeMask, dealRowCount, repeatParams);
         }
-        if (mul_remain > 0) {
-            Mul(bmm2ResUb[mul_loop * dtype_mask], aRowMax, bmm2ResUb[mul_loop * dtype_mask], mul_remain, dealRowCount,
+        if (mulRemain > 0) {
+            Mul(bmm2ResUb[mulLoop * dtypeMask], aRowMax, bmm2ResUb[mulLoop * dtypeMask], mulRemain, dealRowCount,
                 repeatParams);
         }
     }
