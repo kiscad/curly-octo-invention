@@ -34,7 +34,7 @@ target_compile_options(intf_pub
             -Wnon-virtual-dtor -Wshift-overflow=2 -Wshift-count-overflow
             -Wwrite-strings -Wmissing-format-attribute -Wformat-nonliteral
             -Wdelete-non-virtual-dtor -Wduplicated-cond
-            -Wtrampolines -Wsized-deallocation -Wlogical-op -Wsuggest-attribute=format -Wnested-externs
+            -Wtrampolines -Wsized-deallocation -Wlogical-op -Wsuggest-attribute=format
             -Wduplicated-branches
             -Wmissing-include-dirs -Wformat-signedness
             -Wreturn-local-addr -Wextra
@@ -56,6 +56,7 @@ target_compile_options(intf_pub
             -Wno-error=missing-field-initializers
             -Wno-error=redundant-decls
             -Wno-error=unused-variable
+            $<$<COMPILE_LANGUAGE:C>:-Wnested-externs>
             $<$<CONFIG:Debug>:-g>
             $<IF:$<VERSION_GREATER:${CMAKE_C_COMPILER_VERSION},4.8.5>,-fstack-protector-strong,-fstack-protector-all>
 )
