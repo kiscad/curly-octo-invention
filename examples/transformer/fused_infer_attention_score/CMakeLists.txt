@@ -27,9 +27,8 @@ add_execute_example(
         TEST_CASE fia_case_v2
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
-
 add_executable(test_fused_infer_attention_score_v2_left_padding
-        test_fused_infer_attention_score_v2_left_padding.cpp
+test_fused_infer_attention_score_v2_left_padding.cpp
 )
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_left_padding
@@ -37,9 +36,8 @@ add_execute_example(
         TEST_CASE fia_case_v2
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
-
 add_executable(test_fused_infer_attention_score_v2_page_attention
-        test_fused_infer_attention_score_v2_page_attention.cpp
+test_fused_infer_attention_score_v2_page_attention.cpp
 )
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_page_attention
@@ -47,9 +45,8 @@ add_execute_example(
         TEST_CASE fia_case_v2
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
-
 add_executable(test_fused_infer_attention_score_v2_system_prefix
-        test_fused_infer_attention_score_v2_system_prefix.cpp
+test_fused_infer_attention_score_v2_system_prefix.cpp
 )
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_system_prefix
@@ -57,9 +54,8 @@ add_execute_example(
         TEST_CASE fia_case_v2
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
-
 add_executable(test_fused_infer_attention_score_v2_tensorlist
-        test_fused_infer_attention_score_v2_tensorlist.cpp
+test_fused_infer_attention_score_v2_tensorlist.cpp
 )
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_tensorlist
@@ -67,12 +63,68 @@ add_execute_example(
         TEST_CASE fia_case_v2
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
+add_executable(test_fused_infer_attention_score_v2_ifa_antiquant
+test_fused_infer_attention_score_v2_ifa_antiquant.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_ifa_antiquant
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2_ifa_antiquant
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+add_executable(test_fused_infer_attention_score_v2_ifa_leftpad
+test_fused_infer_attention_score_v2_ifa_leftpad.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_ifa_leftpad
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2_ifa_leftpad
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+add_executable(test_fused_infer_attention_score_v2_ifa_Lse
+test_fused_infer_attention_score_v2_ifa_Lse.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_ifa_Lse
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2_ifa_Lse
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+add_executable(test_fused_infer_attention_score_v2_ifa_PA
+test_fused_infer_attention_score_v2_ifa_PA.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_ifa_PA
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2_ifa_PA
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+add_executable(test_fused_infer_attention_score_v2_ifa_postquant
+test_fused_infer_attention_score_v2_ifa_postquant.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_ifa_postquant
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2_ifa_postquant
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+add_executable(test_fused_infer_attention_score_v2_ifa_system_prefix
+test_fused_infer_attention_score_v2_ifa_system_prefix.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_ifa_system_prefix
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2_ifa_system_prefix
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+
 
 install(TARGETS test_fused_infer_attention_score test_fused_infer_attention_score_v2
-        test_fused_infer_attention_score_v2_left_padding
-        test_fused_infer_attention_score_v2_page_attention
-        test_fused_infer_attention_score_v2_system_prefix
-        test_fused_infer_attention_score_v2_tensorlist
+test_fused_infer_attention_score_v2_left_padding test_fused_infer_attention_score_v2_page_attention
+test_fused_infer_attention_score_v2_system_prefix test_fused_infer_attention_score_v2_tensorlist
+test_fused_infer_attention_score_v2_ifa_antiquant test_fused_infer_attention_score_v2_ifa_leftpad
+test_fused_infer_attention_score_v2_ifa_Lse test_fused_infer_attention_score_v2_ifa_PA
+test_fused_infer_attention_score_v2_ifa_postquant test_fused_infer_attention_score_v2_ifa_system_prefix
         LIBRARY DESTINATION lib
         ARCHIVE DESTINATION lib
         RUNTIME DESTINATION bin
@@ -96,5 +148,23 @@ target_link_libraries(test_fused_infer_attention_score_v2_system_prefix PRIVATE
     -lc_sec
 )
 target_link_libraries(test_fused_infer_attention_score_v2_tensorlist PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_ifa_antiquant PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_ifa_leftpad PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_ifa_Lse PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_ifa_PA PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_ifa_postquant PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_ifa_system_prefix PRIVATE
     -lc_sec
 )
