@@ -730,7 +730,7 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Us1s2Bbn2_Case_033", true,                         /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -748,13 +748,13 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Us1s2Bbn2_Case_034", true,                         /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(2, 25, 1, 15, 15, 72,                           /* B, N2, G, S1, S2, D */
-                    ge::DataType::DT_FLOAT16, LayoutType::BSND,       /* Dtype, Layout */
-                    0.08838f, 0.8f, 2048, 2048,                     /* Scale, KeepProb, PreTokens, NxtTokens */
+                    ge::DataType::DT_FLOAT16, LayoutType::BSND,     /* Dtype, Layout */
+                    0.08838f, 0.8f, 2048, 0,                        /* Scale, KeepProb, PreTokens, NxtTokens */
                     1, 0,                                           /* InnerPrecise, SparseMode */
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */

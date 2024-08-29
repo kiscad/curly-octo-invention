@@ -189,13 +189,13 @@ protected:
                                        const int64_t org_m);
     __aicore__ inline void SendMatmulDV(const uint32_t real_n, const uint32_t align_n, const uint32_t s1_inner,
                                         const int64_t a_in_addr, const int64_t b_in_addr, const int64_t out_addr,
-                                        const bool is_sync);
+                                        const bool is_sync, const uint8_t kvAtomic);
     __aicore__ inline void SendMatmulDQ(const uint32_t real_n, const uint32_t align_n, const uint32_t s1_inner,
                                         const int64_t a_in_addr, const int64_t b_in_addr, const int64_t out_addr,
-                                        const bool is_sync);
+                                        const bool is_sync, const uint8_t qAtomic);
     __aicore__ inline void SendMatmulDK(const uint32_t real_n, const uint32_t align_n, const uint32_t s1_inner,
                                         const int64_t a_in_addr, const int64_t b_in_addr, const int64_t out_addr,
-                                        const bool is_sync);
+                                        const bool is_sync, const uint8_t kvAtomic);
     __aicore__ inline void MTE2_ATMask(LocalTensor<uint8_t> &attenMaskTensor, int64_t &attenMaskOffset,
                                        PingPongEmitInsn &insn);
     __aicore__ inline void MTE2_SFT(LocalTensor<T2> &sumTensor, LocalTensor<T2> &maxTensor, int64_t &sumMaxOffset,
@@ -232,8 +232,8 @@ protected:
                                             PingPongEmitInsn &insn);
     __aicore__ inline void AssureUsefulDataBySingleN();
 
-    __aicore__ inline void S2Ratio();
-    __aicore__ inline void S1Ratio(int64_t s2_o_o);
+    __aicore__ inline void S2Ratio(const int64_t gIdx);
+    __aicore__ inline void S1Ratio(int64_t s2_o_o, const int64_t gIdx);
     __aicore__ inline bool CalcUsefulDataByS2();
     __aicore__ inline void VectorByCS1(int64_t mm1Addr, int64_t mm2Addr, int64_t mm3Addr, int64_t mm4Addr);
     __aicore__ inline void VectorByS1S2(int64_t mm1Addr, int64_t mm2Addr, int64_t mm3Addr, int64_t mm4Addr);
@@ -432,6 +432,9 @@ protected:
     int64_t s1_addr_nzout{0};
     int64_t s2_addr_nzout{0};
     // 记录前一次变量
+    uint32_t lastGIdx{0};
+    uint32_t lastS1OO{0};
+    uint32_t lastS2OO{0};
     uint32_t lastProcessM{0};
     uint32_t lastRealProcessN{0};
     uint32_t b16LastRealAlignProcessN{0};
@@ -568,7 +571,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 
     InitCastWorkspace(workspace);
 
-    AtomicClean();
+    if (isSparse == 1) {
+        AtomicClean();
+    }
 
     InitUB(pipe_in);
 
@@ -1003,7 +1008,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
                                LAYOUT, MM2_OUT_FORMAT>::SendMatmulDV(const uint32_t real_n, const uint32_t align_n,
                                                      const uint32_t s1_inner, const int64_t a_in_addr,
                                                      const int64_t b_in_addr, const int64_t out_addr,
-                                                     const bool is_sync)
+                                                     const bool is_sync, const uint8_t kvAtomic)
 {
     /*
     BNGSD:
@@ -1049,33 +1054,20 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         }
     }
 
-    bool careWrite = false;
-    if constexpr (LAYOUT == BNGSD) {
-        careWrite = (out_addr + align_n * dimD) * sizeof(T2) > dvWorkspaceLen;
-    } else if constexpr (LAYOUT == BSNGD || LAYOUT == TND) {
-        careWrite = (out_addr + align_n * dimN2 * dimD) * sizeof(T2) > dvWorkspaceLen;
-    } else {
-        careWrite = (out_addr + align_n * dimB * dimN2 * dimD) * sizeof(T2) > dvWorkspaceLen;
-    }
-
-    if constexpr (IsSameType<T1, float>::value) {
-        mm4.SetTail(real_n, -1, s1_inner);
-    } else {
-        mm4.SetTail(careWrite ? real_n : align_n, -1, s1_inner);
-    }
+    mm4.SetTail(real_n, -1, s1_inner);
     mm4.SetTensorA(mm4InputWorkspaceGm[a_in_addr], true);
     mm4.SetTensorB(dyGm[b_in_addr]);
     if (is_sync) {
         if constexpr (!IsSameType<T1, float>::value) {
-            mm4.template IterateAll<true>(dvWorkspaceGm[out_addr], true);
+            mm4.template IterateAll<true>(dvWorkspaceGm[out_addr], kvAtomic);
         } else {
-            mm4.template IterateAll<true>(dvGm[out_addr], true);
+            mm4.template IterateAll<true>(dvGm[out_addr], kvAtomic);
         }
     } else {
         if constexpr (!IsSameType<T1, float>::value) {
-            mm4.template IterateAll<false>(dvWorkspaceGm[out_addr], true);
+            mm4.template IterateAll<false>(dvWorkspaceGm[out_addr], kvAtomic);
         } else {
-            mm4.template IterateAll<false>(dvGm[out_addr], true);
+            mm4.template IterateAll<false>(dvGm[out_addr], kvAtomic);
         }
     }
     mm4.End();
@@ -1089,7 +1081,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
                                LAYOUT, MM2_OUT_FORMAT>::SendMatmulDQ(const uint32_t real_n, const uint32_t align_n,
                                                      const uint32_t s1_inner, const int64_t a_in_addr,
                                                      const int64_t b_in_addr, const int64_t out_addr,
-                                                     const bool is_sync)
+                                                     const bool is_sync, const uint8_t qAtomic)
 {
     /*
     BSH:
@@ -1146,9 +1138,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     mm3_1.SetTensorA(mm3InputWorkspaceGm[a_in_addr]);
     mm3_1.SetTensorB(keyGm[b_in_addr]);
     if (is_sync) {
-        mm3_1.template IterateAll<true>(dqWorkspaceGm[out_addr], true);
+        mm3_1.template IterateAll<true>(dqWorkspaceGm[out_addr], qAtomic);
     } else {
-        mm3_1.template IterateAll<false>(dqWorkspaceGm[out_addr], true);
+        mm3_1.template IterateAll<false>(dqWorkspaceGm[out_addr], qAtomic);
     }
     mm3_1.End();
 }
@@ -1161,14 +1153,14 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
                                LAYOUT, MM2_OUT_FORMAT>::SendMatmulDK(const uint32_t real_n, const uint32_t align_n,
                                                      const uint32_t s1_inner, const int64_t a_in_addr,
                                                      const int64_t b_in_addr, const int64_t out_addr,
-                                                     const bool is_sync)
+                                                     const bool is_sync, const uint8_t kvAtomic)
 {
     mm4.SetTensorA(mm3InputWorkspaceGm[a_in_addr], true);
     mm4.SetTensorB(queryGm[b_in_addr]);
     if (is_sync) {
-        mm4.template IterateAll<true>(dkWorkspaceGm[out_addr], true);
+        mm4.template IterateAll<true>(dkWorkspaceGm[out_addr], kvAtomic);
     } else {
-        mm4.template IterateAll<false>(dkWorkspaceGm[out_addr], true);
+        mm4.template IterateAll<false>(dkWorkspaceGm[out_addr], kvAtomic);
     }
     mm4.End();
 }
@@ -2901,9 +2893,10 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat
           const CubeFormat MM2_OUT_FORMAT>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG, LAYOUT,
-    MM2_OUT_FORMAT>::S1Ratio(
-    int64_t s2_o_o)
+    MM2_OUT_FORMAT>::S1Ratio(int64_t s2_o_o, const int64_t gIdx)
 {
+    uint8_t kvAtomic = 1;
+    uint8_t qAtomic = 1;
     // For S2 To S1
     rp.processM = vec.singleM;
     lp.s1OuterInnerNum = (rp.processM + vec.baseM - 1) / vec.baseM;
@@ -2962,12 +2955,14 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 
         // 发射上一轮 mm3 mm4
         if (currentLoop > 0) {
+            kvAtomic = lastGIdx == 0 && lastS1OO == 0 ? 0 : 1; // first GS1, no atomic for kv
+            qAtomic = lastS2OO == 0 ? 0 : 1; // first S2, no atomic for q
             SendMatmulDV(lastRealProcessN, b16LastRealAlignProcessN, lastProcessM, lastMM4InputWorkspaceAddr,
-                         last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, false);
+                         last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, false, kvAtomic);
             SendMatmulDQ(lastRealProcessN, b16LastRealAlignProcessN, lastProcessM, lastMM3InputWorkspaceAddr,
-                         last_mm3_4_tensor_1_s2_addr, last_mm3_4_out_g_s1_addr, false);
+                         last_mm3_4_tensor_1_s2_addr, last_mm3_4_out_g_s1_addr, false, qAtomic);
             SendMatmulDK(lastRealProcessN, b16LastRealAlignProcessN, lastProcessM, lastMM3InputWorkspaceAddr,
-                         last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, false);
+                         last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, false, kvAtomic);
         }
 
         // 发射本轮 vec
@@ -2987,18 +2982,23 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         lastRealProcessN = realProcessN;
         b16LastRealAlignProcessN = b16AlignProcessN;
         lastProcessM = rp.processM;
+        lastS1OO = s1_o_o;
+        lastS2OO = s2_o_o;
+        lastGIdx = gIdx;
         currentLoop++; // 记录生效的绝对次数
     }
 
     // 当前核的最后一次
     bool is_last = isLastBN && isLastG && isLastSingleM && isLastSingleN && (lastProcessM > 0);
     if (is_last) {
+        kvAtomic = lastGIdx == 0 && lastS1OO == 0 ? 0 : 1; // first GS1, no atomic for kv
+        qAtomic = lastS2OO == 0 ? 0 : 1; // first S2, no atomic for q
         SendMatmulDV(realProcessN, b16AlignProcessN, lastProcessM, mm4InputWorkspaceAddr, mm3_4_tensor_g_s1_addr,
-                     mm3_4_out_1_s2_addr, true);
+                     mm3_4_out_1_s2_addr, true, kvAtomic);
         SendMatmulDQ(realProcessN, b16AlignProcessN, lastProcessM, mm3InputWorkspaceAddr, mm3_4_tensor_1_s2_addr,
-                     mm3_4_out_g_s1_addr, true);
+                     mm3_4_out_g_s1_addr, true, qAtomic);
         SendMatmulDK(realProcessN, b16AlignProcessN, lastProcessM, mm3InputWorkspaceAddr, mm3_4_tensor_g_s1_addr,
-                     mm3_4_out_1_s2_addr, true);
+                     mm3_4_out_1_s2_addr, true, kvAtomic);
     }
 }
 
@@ -3007,7 +3007,7 @@ template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat
           const CubeFormat MM2_OUT_FORMAT>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG, LAYOUT,
-    MM2_OUT_FORMAT>::S2Ratio()
+    MM2_OUT_FORMAT>::S2Ratio(const int64_t gIdx)
 {
     // Process S2 firstly
     rp.processN = vec.singleN;
@@ -3018,7 +3018,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             rp.processN = vec.singleNTail;
             lp.s2OuterInnerNum = (rp.processN + vec.baseN - 1) / vec.baseN;
         }
-        S1Ratio(s2_o_o);
+        S1Ratio(s2_o_o, gIdx);
     }
 }
 
@@ -3102,7 +3102,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             for (int64_t gi = 0; gi < dimG; gi++) {
                 gIndex = gi;
                 isLastG = gi == dimG - 1 ? true : false;
-                S2Ratio();
+                S2Ratio(gi);
             }
         }
     }
