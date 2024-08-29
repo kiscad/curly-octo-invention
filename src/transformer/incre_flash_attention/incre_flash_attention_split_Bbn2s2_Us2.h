@@ -3657,8 +3657,9 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     size_t lseSize = 2 * gSize * FP32_ONE_BLOCK_SIZE;
     size_t bn2 = bIdx * kvHeadNum + n2Idx;
 
-    LocalTensor<T> lseSum;
-    CopyDataInByQueue2(lseSum, lseSumGm[bn2 * lseSize], lseSize);
+    // InQueue2 is used by bf16 PostQuant, antiqScale ub is not used now, reuse it
+    LocalTensor<T> lseSum = antiqScaleBuff.Get<T>(BUFFER_SIZE_BYTE_4K);
+    CopyGmToFixedUb(lseSum, lseSumGm[bn2 * lseSize], lseSize);
     LocalTensor<T> lseMax;
     CopyDataInByQueue1(lseMax, lseMaxGm[bn2 * lseSize], lseSize);
 
@@ -3681,8 +3682,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
         SysPrefixAttenReduce(attenRes, atten1, atten2, lseScale, i * gSplitSize, rows);
         SysPrefixAttenOutput(attenOutGm, attenRes, i * gSplitSize, rows);
     }
-
-    inputQue2.FreeTensor(lseSum);
 }
 
 template <typename IFAT>
