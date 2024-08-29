@@ -79,7 +79,7 @@ int CreateAclTensor(const std::vector<T>& hostData, const std::vector<int64_t>& 
 int main() {
   // 1. (Fixed writing method)  device/stream initialization. Refer to AscendCL's list of external interfaces.
   // Fill in the deviceId based on your actual device.
-  int32_t deviceId = 2;
+  int32_t deviceId = 0;
   aclrtStream stream;
   auto ret = Init(deviceId, &stream);
   CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
@@ -190,12 +190,14 @@ int main() {
   aclDestroyTensor(valueTensor);
   aclDestroyTensor(attenTensor);
   aclDestroyTensor(outTensor);
+  aclDestroyTensor(kvPaddingSizeTensor);
   aclDestroyIntArray(actualSeqLengths);
   aclrtFree(queryDeviceAddr);
   aclrtFree(keyDeviceAddr);
   aclrtFree(valueDeviceAddr);
   aclrtFree(attenDeviceAddr);
   aclrtFree(outDeviceAddr);
+  aclrtFree(kvPaddingSizeDeviceAddr);
   if (workspaceSize > 0) {
     aclrtFree(workspaceAddr);
   }
