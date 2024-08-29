@@ -76,8 +76,8 @@ graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
   auto attrs = host_api_ctx->GetAttrs();
   const uint32_t* get_num_heads = attrs->GetAttrPointer<uint32_t>(0);
   const float* scaleValue = attrs->GetAttrPointer<float>(1);
-  const uint32_t* get_pre_tokens = attrs->GetAttrPointer<uint32_t>(2);
-  const uint32_t* get_next_tokens = attrs->GetAttrPointer<uint32_t>(3);
+  const int64_t* get_pre_tokens = attrs->GetAttrPointer<int64_t>(2);
+  const int64_t* get_next_tokens = attrs->GetAttrPointer<int64_t>(3);
   const char* layout = attrs->GetAttrPointer<char>(4);
   const uint32_t* get_kvHeadNum = attrs->GetAttrPointer<uint32_t>(5);
   const uint32_t* get_sparseMode = attrs->GetAttrPointer<uint32_t>(6);

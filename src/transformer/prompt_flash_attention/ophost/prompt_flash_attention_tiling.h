@@ -96,8 +96,8 @@ struct ContextParamsForPFATiling
     const int64_t* innerPrecisePtr;
     const int32_t* headsNumber;
     const int32_t* sparseMode;
-    const int32_t* preToken;
-    const int32_t* nextToken;
+    const int64_t* preToken;
+    const int64_t* nextToken;
     const float* scaleValue;
     const int32_t* blockSize;
     const char* layout;
