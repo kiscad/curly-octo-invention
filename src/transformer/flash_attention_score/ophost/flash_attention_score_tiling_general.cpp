@@ -63,7 +63,9 @@ const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
 constexpr int64_t cof[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
 const int64_t BMM1_BASICBLOCK_M_128 = 128L;
 const int64_t BMM1_BASICBLOCK_N_256 = 256L;
+const int64_t BMM1_BASICBLOCK_N_128 = 128L;
 const int64_t BMM1_BASICBLOCK_K_64 = 64L;
+const int64_t BMM1_BASICBLOCK_K_128 = 128L;
 const int64_t S2_NZTOND_SIZE_64 = 64L;
 const int64_t SPACE_NUM_2 = 2L;
 const int64_t SPACE_NUM_3 = 3L;
@@ -2811,6 +2813,11 @@ protected:
         if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
             return false;
         }
+        if (dSize > BMM1_BASICBLOCK_K_64 && dSize <= BMM1_BASICBLOCK_K_128 && inputDtypeBytes != DATA_TYPE_FP32) {
+            int64_t baseM = std::min(tmpS1BasicBlock, AlignUp(s1Size, FRACTAL_NUM));
+            bmm1.SetFixSplit(baseM, BMM1_BASICBLOCK_N_128, dSize);
+        }
+         
         if (IsSpecialShape()) {
             if (bmm1.SetFixSplit(BMM1_BASICBLOCK_M_128, BMM1_BASICBLOCK_N_256, BMM1_BASICBLOCK_K_64) != 0) {
                 return false;
