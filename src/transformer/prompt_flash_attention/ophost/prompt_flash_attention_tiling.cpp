@@ -2662,14 +2662,14 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 actualSeqLengthsKV[i] = static_cast<uint32_t>(tempDataKV->GetData<int64_t>()[i]);
                 if (actualSeqLengthsKV[i] != tmpS2) {
                     needInit = 1;
-                    OPS_ERR_IF(isDefaultMode && sparsePreTokens < 0 && \
-                        (sparsePreTokens * (-1) >= ((int32_t)actualSeqLengthsKV[i] + (int32_t)actualSharedPrefixLen)),
+                }
+            }
+            OPS_ERR_IF(isDefaultMode && sparsePreTokens < 0 && \
+                        (sparsePreTokens * (-1) >= (actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen)),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "preToken absolute value should be smaller than actual length of k and v "
                         "(actual length of k and v + length of prefix when enable prefix), preToken = %d, actual length of k and v = %ld, actual prefix len = %u.",
                         sparsePreTokens, actualSeqLengthsKV[i], actualSharedPrefixLen),
                         return ge::GRAPH_FAILED);
-                }
-            }
             if (sparseModeVal == SPARSE_MODE_RIGHT_DOWN) {
                 preTokensPerbatch = SPARSE_MODE_INT_MAX;
                 nextTokensPerbatch = actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen - actualSeqLengths[i];
