@@ -60,7 +60,7 @@ constexpr uint32_t SUM_S1S2 = 2;
 constexpr uint32_t SUM_ALL = 3;
 constexpr uint32_t LENGTH_IDX = 2;
 constexpr uint32_t BASIC_BLOCK_MULTIPLE = 15;
-constexpr uint32_t POST_NZ_COEX_NODE = 5;
+constexpr uint32_t POST_NZ_COEX_NODE = 10;
 constexpr uint32_t POST_COEX_NODE = 3;
 constexpr uint32_t BUFFER_NUM = 1;
 constexpr uint32_t POST_NZ_RESERVED_N = 4;
@@ -2015,7 +2015,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoPostTiling()
     int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
     int64_t curPostCoexNode = fBaseParams.mm2IsNZOut ? POST_NZ_COEX_NODE : POST_COEX_NODE;
     int64_t nzReservedSize = fBaseParams.mm2IsNZOut ? dAlign / C0_SIZE * BLOCK_SIZE * POST_NZ_RESERVED_N : 0;
-    int64_t postUbBaseSize = (fBaseParams.ubSize - nzReservedSize) / curPostCoexNode / BUFFER_NUM /
+    int64_t postUbBaseSize = (fBaseParams.ubSize - 2 * nzReservedSize) / curPostCoexNode / BUFFER_NUM /  // 开DB预留2份nzReservedSize
                              WORKSPACE_NUM_ALIGN * WORKSPACE_NUM_ALIGN;
 
     int64_t qPostBaseNum =

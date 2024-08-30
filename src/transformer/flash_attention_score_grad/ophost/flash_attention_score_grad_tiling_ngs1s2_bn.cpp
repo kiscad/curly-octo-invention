@@ -34,7 +34,7 @@ constexpr int64_t PER_SUB_RANGE = 8;
 constexpr int64_t C0_SIZE = 16;
 constexpr int64_t VEC_REPEAT = 8;
 constexpr int64_t NZ_S_MIN = 4;
-constexpr uint32_t POST_NZ_COEX_NODE = 5;
+constexpr uint32_t POST_NZ_COEX_NODE = 10;
 constexpr uint32_t BLOCK_SIZE = 32;
 constexpr uint32_t POST_NZ_RESERVED_N = 1;
 constexpr uint32_t MM_MAX_STRIDE_LIMIT = 65535;
@@ -826,7 +826,7 @@ public:
         } else {
             int64_t curPostCoexNode = POST_NZ_COEX_NODE;
             nzReservedSize = dAlign / C0_SIZE * BLOCK_SIZE * POST_NZ_RESERVED_N; // 16为一个单元长度
-            postUbBaseSize = (aicoreParams_.ubSize - nzReservedSize) / curPostCoexNode / BUFFER_NUM /
+            postUbBaseSize = (aicoreParams_.ubSize - 2 * nzReservedSize) / curPostCoexNode / BUFFER_NUM / // 开DB预留2份nzReservedSize
                                  BASE_LEN_256 * BASE_LEN_256;
             qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM / dAlign * td_.opInfo.get_d();
         }

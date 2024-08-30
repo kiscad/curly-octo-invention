@@ -37,7 +37,7 @@ constexpr int64_t BLOCK_BYTE = 32;
 constexpr int64_t C0_SIZE = 16;
 constexpr int64_t VEC_REPEAT = 8;
 constexpr int64_t NZ_S_MIN = 4;
-constexpr uint32_t POST_NZ_COEX_NODE = 5;
+constexpr uint32_t POST_NZ_COEX_NODE = 10;
 constexpr uint32_t BLOCK_SIZE = 32;
 constexpr uint32_t POST_NZ_RESERVED_N = 1;
 constexpr int64_t PER_SUB_RANGE = 8;
@@ -758,7 +758,7 @@ public:
         if (usedCoreNum == 0) {
             return ge::GRAPH_PARAM_INVALID;
         }
- 
+
         basicParams.mmNextIsNZOut = (td_.opInfo.get_sQ() >= NZ_S_MIN
                               && td_.opInfo.get_inputLayout() == static_cast<uint32_t>(InputLayout::BNSD))
                               ? true : false;
@@ -771,7 +771,7 @@ public:
         } else {
             int64_t curPostCoexNode = POST_NZ_COEX_NODE;
             nzReservedSize = dAlign / C0_SIZE * BLOCK_SIZE * POST_NZ_RESERVED_N;
-            postUbBaseSize = (aicoreParams_.ubSize - nzReservedSize) / curPostCoexNode / BUFFER_NUM /
+            postUbBaseSize = (aicoreParams_.ubSize - 2 * nzReservedSize) / curPostCoexNode / BUFFER_NUM /  // 开DB预留2份nzReservedSize
                                  BASE_LEN_256 * BASE_LEN_256;
             qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM / dAlign * td_.opInfo.get_d();
         }

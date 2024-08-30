@@ -1019,23 +1019,23 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
       For B, n = D, k = S1
       For C, m = S2, n = D
     */
-    uint32_t s1_size = dimS1;
+    int64_t s1Size = dimS1;
     if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
-        s1_size = alignProcessM;
+        s1Size = alignProcessM;
     }
     if (mmDVScalar != align_n) {
         mmDVScalar = align_n;
         if constexpr (LAYOUT == BNGSD) {
-            mm4.SetOrgShape(align_n, dimD, s1_size, dimS1);
+            mm4.SetOrgShape(align_n, dimD, s1Size, dimS1);
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
                 mm4.SetSelfDefineData(dimS2);
             }
         } else if constexpr (LAYOUT == BSNGD) {
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-                mm4.SetOrgShape(align_n, dimD * dimN2 * dimG, s1_size, dimS1, dimD);
+                mm4.SetOrgShape(align_n, dimD * dimN2 * dimG, s1Size, dimS1, dimD);
                 mm4.SetSelfDefineData(dimS2);
             } else {
-                mm4.SetOrgShape(align_n, dimD * dimN2 * dimG, s1_size, dimS1, dimD * dimN2);
+                mm4.SetOrgShape(align_n, dimD * dimN2 * dimG, s1Size, dimS1, dimD * dimN2);
             }
         } else if constexpr (LAYOUT == TND) {
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
@@ -1046,10 +1046,10 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             }
         } else {
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-                mm4.SetOrgShape(align_n, dimD * dimN2 * dimG * dimB, s1_size, dimS1, dimD);
+                mm4.SetOrgShape(align_n, dimD * dimN2 * dimG * dimB, s1Size, dimS1, dimD);
                 mm4.SetSelfDefineData(dimS2);
             } else {
-                mm4.SetOrgShape(align_n, dimD * dimN2 * dimG * dimB, s1_size, dimS1, dimD * dimN2 * dimB);
+                mm4.SetOrgShape(align_n, dimD * dimN2 * dimG * dimB, s1Size, dimS1, dimD * dimN2 * dimB);
             }
         }
     }
@@ -1092,9 +1092,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
       For B, n = N2 * D, k = S2
       For C, m = S1, n = N1 * D
     */
-    uint32_t s1_size = dimS1;
+    int64_t s1Size = dimS1;
     if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
-        s1_size = alignProcessM;
+        s1Size = alignProcessM;
     }
     if (mmDQScalar != align_n) {
         mmDQScalar = align_n;
@@ -1102,12 +1102,12 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             mm3_1.SetSelfDefineData(dimS1);
         }
         if constexpr (LAYOUT == BNGSD) {
-            mm3_1.SetOrgShape(s1_size, dimD, align_n, align_n);
+            mm3_1.SetOrgShape(s1Size, dimD, align_n, align_n);
         } else if constexpr (LAYOUT == BSNGD) {
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-                mm3_1.SetOrgShape(s1_size, dimD * dimN2, align_n, align_n, dimD);
+                mm3_1.SetOrgShape(s1Size, dimD * dimN2, align_n, align_n, dimD);
             } else {
-                mm3_1.SetOrgShape(s1_size, dimD * dimN2, align_n, align_n, dimD * dimN2 * dimG);
+                mm3_1.SetOrgShape(s1Size, dimD * dimN2, align_n, align_n, dimD * dimN2 * dimG);
             }
 
         } else if constexpr (LAYOUT == TND) {
@@ -1118,9 +1118,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             }
         } else {
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-                mm3_1.SetOrgShape(s1_size, dimD * dimN2 * dimB, align_n, align_n, dimD);
+                mm3_1.SetOrgShape(s1Size, dimD * dimN2 * dimB, align_n, align_n, dimD);
             } else {
-                mm3_1.SetOrgShape(s1_size, dimD * dimN2 * dimB, align_n, align_n, dimD * dimN2 * dimG * dimB);
+                mm3_1.SetOrgShape(s1Size, dimD * dimN2 * dimB, align_n, align_n, dimD * dimN2 * dimG * dimB);
             }
         }
     }

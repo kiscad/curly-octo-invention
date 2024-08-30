@@ -1115,7 +1115,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     }
     uint32_t typeSize = tmpData_.queryType == ge::DT_FLOAT ? B32 : B16;
     uint32_t usedCoreNum = td_.opInfo.get_castUsedCoreNum();
-    constexpr uint32_t POST_NZ_COEX_NODE = 5;
+    constexpr uint32_t POST_NZ_COEX_NODE = 10;
     constexpr uint32_t BLOCK_SIZE = 32;
     constexpr uint32_t POST_NZ_RESERVED_N = 1;
     auto mm345IsNZOut = tmpData_.queryType != ge::DT_FLOAT &&
@@ -1130,7 +1130,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     } else {
         int64_t curPostCoexNode = POST_NZ_COEX_NODE;
         nzReservedSize = dAlign / 16 * BLOCK_SIZE * POST_NZ_RESERVED_N; // 16为一个单元长度
-        postUbBaseSize = (aicoreParams_.ubSize - nzReservedSize) / curPostCoexNode / BUFFER_NUM /
+        postUbBaseSize = (aicoreParams_.ubSize - 2 * nzReservedSize) / curPostCoexNode / BUFFER_NUM / // 开DB预留2份nzReservedSize
                              BASE_LEN_256 * BASE_LEN_256;
         qPostBaseNum = postUbBaseSize / typeSize / dAlign * td_.opInfo.get_D();
     }
