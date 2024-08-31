@@ -2418,17 +2418,11 @@ protected:
         size_t *workspaces = context_->GetWorkspaceSizes(1);
         int64_t bmm1Size = 0;
         int64_t bmm1AlignBytes = 0;
-        int64_t stage1AlignBytes = 0;
         int64_t s2SizeAlign16 = CeilDivision(s2Size, 16L) * 16L;
         bmm1Size = CeilDivision(coreParams.get_s1BaseSize() * s2SizeAlign16, 256L) * 256L;
         bmm1AlignBytes = bmm1Size * calcTypeSize * 2;
-        if (tilingKeyBmm1Format == CubeFormatEnum::NZ || inputDtypeBytes == DATA_TYPE_FP32) {
-            // 当bmm1输出为NZ格式时，bmm1和stage1的workspace不能复用
-            stage1AlignBytes = bmm1AlignBytes * inputDtypeBytes / DATA_TYPE_FP32;
-        } else {
-            // 当bmm1输出为ND格式时，bmm1和vector stage1用到的workspace是可以复用的。 所以只需要两份fp32的workspace
-            stage1AlignBytes = 0;
-        }
+        // bmm1和stage1的workspace不能复用
+        int64_t stage1AlignBytes = bmm1AlignBytes * inputDtypeBytes / DATA_TYPE_FP32;
 
         /* 计算bmm2需要用的workspace, 大小为CoreNum * s1BaseSize * alignedD (16对齐）,
          * bmm2计算完成后将数据输出在这块workspace上。
@@ -2437,7 +2431,7 @@ protected:
         workspaces[0] = static_cast<size_t>((bmm1AlignBytes + stage1AlignBytes + bmm2AlignBytes) *
                                             tilingData.multiCoreParams.get_coreNum()) +
                         WORK_SPACE_RESERVE_SIZE;
-	if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+	    if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             pseAlibiBaseS2 = alignedS2;
             pseAlibiBaseS1 = std::min(static_cast<int64_t>(coreParams.get_s1BaseSize()),
                                       UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);

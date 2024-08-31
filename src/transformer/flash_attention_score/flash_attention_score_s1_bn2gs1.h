@@ -91,14 +91,23 @@ public:
     matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, GetMmCfg(enableL1Reuse)> bmm1;
 
     // define batchmatmul
-    using a2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T>;
+    using a2TypeND = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T>;
+    using a2Type = MatmulType<TPosition::GM, bmm1Format, INPUT_T>;
     using b2Type = MatmulType<bmm2Source, bmm2SourceFormat, INPUT_T, false, LayoutMode::NONE, enableL1Reuse>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
-    matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, GetMmCfg(enableL1Reuse)> bmm2;
+    using modeTypemm2 = typename AscendC::Conditional<
+          (IsSameType<T, INPUT_T>::value == true),
+          matmul::Matmul<a2TypeND, b2Type, c2Type, bias2Type, GetMmCfg(enableL1Reuse)>,
+          matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, GetMmCfg(enableL1Reuse)>>::type;
+    modeTypemm2 bmm2;
 
     using c2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, float>;
-    matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, GetMmCfg(enableL1Reuse)> bmm2Nz;
+    using modeTypemm2Nz = typename AscendC::Conditional<
+          (IsSameType<T, INPUT_T>::value == true),
+          matmul::Matmul<a2TypeND, b2Type, c2NzType, bias2Type, GetMmCfg(enableL1Reuse)>,
+          matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, GetMmCfg(enableL1Reuse)>>::type;
+    modeTypemm2Nz bmm2Nz;
 
 protected:
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
@@ -108,11 +117,11 @@ protected:
                                      __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
                                      const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void WaitBmm1Result();
-    template <typename T2, const MatmulConfig &MM_CFG>
-    __aicore__ inline void WaitBmm2Result(matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2);
-    template <typename T2, const MatmulConfig &MM_CFG>
-    __aicore__ inline void IterateBmm2(SplitS1dExtraInfo &extraInfo, bool needUpdateShape, int64_t bmm2SingleM,
-                                       matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2);
+    template <typename T2, typename T3, const MatmulConfig &MM_CFG>
+    __aicore__ inline void WaitBmm2Result(matmul::Matmul<T2, b2Type, T3, bias2Type, MM_CFG> &bmm2);
+    template <typename T2, typename T3, const MatmulConfig &MM_CFG>
+    __aicore__ inline void IterateBmm2(SplitS1dExtraInfo &extraInfo,
+                                       matmul::Matmul<T2, b2Type, T3, bias2Type, MM_CFG> &bmm2);
     __aicore__ inline void SetExtraInfo(SplitS1dExtraInfo &extraInfo, int64_t taskId, int64_t s2LoopCount,
                                         int64_t s2LoopLimit, int64_t multiCoreInnerIdx, bool lastNotPair);
     __aicore__ inline void SetTiling(const FlashAttentionScoreGeneralTilingData *__restrict tilingData);
@@ -136,6 +145,8 @@ protected:
     __aicore__ inline int64_t ComputeOffsetForNoCompress(SplitS1dExtraInfo &extraInfo, int64_t loopIdx);
     __aicore__ inline void NzToNd(Nz2NdInfo &nz2NdInfo, const GlobalTensor<T> &bmmResGm,
                                   LocalTensor<T> &tempUb, LocalTensor<T> &bmmResUb);
+    __aicore__ inline void NdToNz(SplitS1dExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
+                                  LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx);
     __aicore__ inline void GetBmm1Result(SplitS1dExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb, int64_t loopIdx);
     __aicore__ inline void ComputeAttenMask(SplitS1dExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb,
                                             const uint8_t maskType);
@@ -263,7 +274,6 @@ protected:
     constexpr static int32_t repeatMaxTimes = 255;
 
     bool dropMaskUnAligned;
-    bool needUpdateShape = false;
     int32_t repeatMaxSize;
 
     // 0级接口的block间隔范围需要满足32B对齐
@@ -348,9 +358,8 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
     int64_t stage1WorkspaceOffset = 0;
     int64_t s2SizeAlign16 = CeilDiv(this->tilingData->inputParams.s2Size, 16) * 16;
     mmNRatioOffset = CeilDiv(s1BaseSize * s2SizeAlign16, 256) * 256 * sizeof(T);
-    if constexpr (bmm1Format == CubeFormat::NZ) {
-        stage1WorkspaceOffset = mmNRatioOffset;
-    }
+    stage1WorkspaceOffset = mmNRatioOffset;
+
     // FP32下的稀疏场景bmm1与stage1的workspace不复用
     if constexpr (IsSameType<INPUT_T, float>::value) {
         stage1WorkspaceOffset = mmNRatioOffset * sizeof(INPUT_T) / 2;
@@ -366,19 +375,10 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
     this->mm1Res[0].SetGlobalBuffer((__gm__ T *)(workspace + totalOffset));
     this->mm1Res[1].SetGlobalBuffer((__gm__ T *)(workspace + totalOffset + mmNRatioOffset));
     // stage1Result， 占用mmNRatioOffset空间
-    if constexpr (bmm1Format == CubeFormat::NZ) {
-        this->stage1Res[0].SetGlobalBuffer((__gm__ INPUT_T *)(workspace + totalOffset + 2 * mmNRatioOffset));
-        this->stage1Res[1].SetGlobalBuffer(
+    this->stage1Res[0].SetGlobalBuffer((__gm__ INPUT_T *)(workspace + totalOffset + 2 * mmNRatioOffset));
+    this->stage1Res[1].SetGlobalBuffer(
             (__gm__ INPUT_T *)(workspace + totalOffset + 2 * mmNRatioOffset + stage1WorkspaceOffset / 2));
-    } else {
-        this->stage1Res[0].SetGlobalBuffer((__gm__ INPUT_T *)(workspace + totalOffset));
-        this->stage1Res[1].SetGlobalBuffer((__gm__ INPUT_T *)(workspace + totalOffset + mmNRatioOffset));
-    }
-    if constexpr (IsSameType<INPUT_T, float>::value) {
-        this->stage1Res[0].SetGlobalBuffer((__gm__ INPUT_T *)(workspace + totalOffset + 2 * mmNRatioOffset));
-        this->stage1Res[1].SetGlobalBuffer(
-            (__gm__ INPUT_T *)(workspace + totalOffset + 2 * mmNRatioOffset + stage1WorkspaceOffset / 2));
-    }
+
     // bmm2Result, 占用s1BaseSize * D的空间
     this->mm2Res[0].SetGlobalBuffer((__gm__ T *)(workspace + totalOffset + mmNRatioOffset * 2 + stage1WorkspaceOffset));
     this->mm2Res[1].SetGlobalBuffer(
@@ -474,8 +474,8 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
     this->pipe->InitBuffer(this->stage1PongBuf, 9216 * sizeof(T)); // i.a 36k
     this->pipe->InitBuffer(this->commonTBuf, 8192 * sizeof(T));    // t.b 32k
 
-    // 8 * 1024 * 2 = 16k，存放vec1 Cast成fp16之后的结果
-    this->pipe->InitBuffer(this->vecOut, 16384);
+    // 8 * 1024 * 2 = 16k，存放vec1 Cast成fp16之后的结果, 支持NdToNz后需要增加2K防止bank冲突
+    this->pipe->InitBuffer(this->vecOut, 18432);
     // 根据UB剩余空间大小，分配sum和max各8k，无ping pong，exp额外占用32B，共16KB + 32B
     this->pipe->InitBuffer(this->softmaxSumBuf, this->softmaxBufSize * this->blockBytes);
     this->pipe->InitBuffer(this->softmaxMaxBuf, this->softmaxBufSize * this->blockBytes);
@@ -978,19 +978,9 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
         if (taskId > 0 && notLast) {
             WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
             if (likely(this->dSizeAlign16 == this->dSize)) {
-                if (extraInfo[(taskId + 2) % 3].taskId == 0 || this->tilingData->inputParams.sparseType > 0) {
-                    needUpdateShape = true;
-                }
-                this->IterateBmm2(extraInfo[(taskId + 2) % 3], needUpdateShape, this->tilingData->inputParams.s1Size,
-                                  this->bmm2);
+                this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
             } else {
-                if (extraInfo[(taskId + 2) % 3].s1RealSize != lastVec2S1RealSize ||
-                    this->tilingData->inputParams.sparseType > 0) {
-                    needUpdateShape = true;
-                    lastVec2S1RealSize = extraInfo[(taskId + 2) % 3].s1RealSize;
-                }
-                this->IterateBmm2(extraInfo[(taskId + 2) % 3], needUpdateShape, extraInfo[(taskId + 2) % 3].s1RealSize,
-                                  this->bmm2Nz);
+                this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2Nz);
             }
         }
 
@@ -1386,14 +1376,22 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
         }
         pipe_barrier(PIPE_V);
         if constexpr (!IsSameType<T, INPUT_T>::value) {
-            LocalTensor<INPUT_T> stage1CastTensor = this->vecOut.template Get<INPUT_T>();
-            Cast(stage1CastTensor, stage1PingTensor, RoundMode::CAST_ROUND,
-                 extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
-            SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-            WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-            DataCopy(this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.s1BaseTimesS2Align16], stage1CastTensor,
+            if constexpr (bmm1Format == CubeFormat::NZ) {
+                LocalTensor<INPUT_T> stage1NzTensor = this->vecOut.template Get<INPUT_T>();
+                LocalTensor<INPUT_T> stage1CastTensor = this->stage1PingBuf.template Get<INPUT_T>();
+                Cast(stage1CastTensor, stage1PingTensor, RoundMode::CAST_ROUND,
                      extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
-            pipe_barrier(PIPE_V);
+                NdToNz(extraInfo, stage1NzTensor, stage1CastTensor, loopIdx);
+            } else {
+                LocalTensor<INPUT_T> stage1CastTensor = this->vecOut.template Get<INPUT_T>();
+                Cast(stage1CastTensor, stage1PingTensor, RoundMode::CAST_ROUND,
+                     extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+                SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+                WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+                DataCopy(this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.s1BaseTimesS2Align16],
+                         stage1CastTensor, extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+                pipe_barrier(PIPE_V);
+            }
         } else {
             SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
             WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
@@ -1598,6 +1596,68 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, bool isBasicBlock, CubeFormat bmm1Format, TPosition bmm2Source, CubeFormat bmm2SourceFormat,
           bool enableL1Reuse>
+__aicore__ inline void FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+        isBasicBlock, bmm1Format, bmm2Source, bmm2SourceFormat, enableL1Reuse>::NdToNz(SplitS1dExtraInfo &extraInfo,
+        LocalTensor<INPUT_T> &nzResUb, LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx)
+{
+    auto nzResUbTmp = nzResUb.template ReinterpretCast<half>();
+    auto vec1ResUbTmp = vec1ResUb.template ReinterpretCast<half>();
+    int64_t s21 = CeilDiv(extraInfo.s2RealSizeAlign16, 16L);
+    int64_t s2InnerLoop = s21 / 8L;
+    int64_t s2InnerRemain = s21 % 8L;
+    int64_t repeatMaxSize16 = this->repeatMaxBytes / sizeof(INPUT_T);
+    CopyRepeatParams repeatParams;
+    repeatParams.srcStride = 1;
+    repeatParams.dstStride = extraInfo.vecS1TailSize + 1; // 防止bank冲突，所以+1
+    repeatParams.srcRepeatSize = extraInfo.s2RealSizeAlign16 / 16;
+    repeatParams.dstRepeatSize = 1;
+    int32_t s1OuterLoop = extraInfo.vecS1TailSize / this->repeatMaxTimes;
+    int32_t s1OuterRemain = extraInfo.vecS1TailSize % this->repeatMaxTimes;
+    int32_t s1OuterBmm1Offset = this->repeatMaxTimes * extraInfo.s2RealSizeAlign16;
+    int32_t s1OuterTempOffset = this->repeatMaxTimes * 16;
+    int64_t vecS1BaseSizeTime16 = extraInfo.vecS1BaseSize * 16;
+    int64_t offsetJ = 8 * extraInfo.vecS1TailSize * 16 + 128;
+    pipe_barrier(PIPE_V);
+    for (int64_t outerIndex = 0; outerIndex < s1OuterLoop; ++ outerIndex) {
+        for (int64_t j = 0; j < s2InnerLoop; ++j) {
+            Copy(nzResUbTmp[outerIndex * s1OuterTempOffset + j * offsetJ],
+                 vec1ResUbTmp[outerIndex * s1OuterBmm1Offset + j * 128],
+                 repeatMaxSize16, this->repeatMaxTimes, repeatParams);
+        }
+        if (s2InnerRemain) {
+            Copy(nzResUbTmp[outerIndex * s1OuterTempOffset + s2InnerLoop * offsetJ],
+                 vec1ResUbTmp[outerIndex * s1OuterBmm1Offset + s2InnerLoop * 128],
+                 s2InnerRemain * 16, this->repeatMaxTimes, repeatParams);
+        }
+    }
+
+    if (s1OuterRemain) {
+        for (int64_t j = 0; j < s2InnerLoop; ++j) {
+            Copy(nzResUbTmp[s1OuterLoop * s1OuterTempOffset + j * offsetJ],
+                 vec1ResUbTmp[s1OuterLoop * s1OuterBmm1Offset + j * 128],
+                 repeatMaxSize16, s1OuterRemain, repeatParams);
+        }
+        if (s2InnerRemain) {
+            Copy(nzResUbTmp[s1OuterLoop * s1OuterTempOffset + s2InnerLoop * offsetJ],
+                 vec1ResUbTmp[s1OuterLoop * s1OuterBmm1Offset + s2InnerLoop * 128],
+                 s2InnerRemain * 16, s1OuterRemain, repeatParams);
+        }
+    }
+
+    event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+    SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+    WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+    DataCopyParams dataCopyParams;
+    dataCopyParams.blockCount = s21;
+    dataCopyParams.blockLen = extraInfo.vecS1TailSize;
+    dataCopyParams.srcStride = 1;
+    dataCopyParams.dstStride = this->Align(extraInfo.s1RealSize) - extraInfo.vecS1TailSize;
+    DataCopy(this->stage1Res[extraInfo.taskIdMod2][loopIdx * vecS1BaseSizeTime16], nzResUb, dataCopyParams);
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, TPosition bmm2Source, CubeFormat bmm2SourceFormat,
+          bool enableL1Reuse>
 __aicore__ inline void
 FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
                             bmm2Source, bmm2SourceFormat, enableL1Reuse>::GetBmm1Result(SplitS1dExtraInfo &extraInfo,
@@ -1788,11 +1848,11 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, bool isBasicBlock, CubeFormat bmm1Format, TPosition bmm2Source, CubeFormat bmm2SourceFormat,
           bool enableL1Reuse>
-template <typename T2, const MatmulConfig &MM_CFG>
+template <typename T2, typename T3, const MatmulConfig &MM_CFG>
 __aicore__ inline void
 FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
                             bmm2Source, bmm2SourceFormat, enableL1Reuse>::WaitBmm2Result(
-                                                            matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2)
+                                                            matmul::Matmul<T2, b2Type, T3, bias2Type, MM_CFG> &bmm2)
 {
     bmm2.WaitIterateAll();
     bmm2.End();
@@ -1801,12 +1861,11 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, bool isBasicBlock, CubeFormat bmm1Format, TPosition bmm2Source, CubeFormat bmm2SourceFormat,
           bool enableL1Reuse>
-template <typename T2, const MatmulConfig &MM_CFG>
+template <typename T2, typename T3, const MatmulConfig &MM_CFG>
 __aicore__ inline void
 FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
                             bmm2Source, bmm2SourceFormat, enableL1Reuse>::IterateBmm2(SplitS1dExtraInfo &extraInfo,
-                            bool needUpdateShape, int64_t bmm2SingleM,
-                            matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2)
+                            matmul::Matmul<T2, b2Type, T3, bias2Type, MM_CFG> &bmm2)
 {
     int64_t bOffset = 0;
     int64_t n2Offset = 0;
@@ -1829,8 +1888,9 @@ FlashAttentionScoreS1Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INP
         s2Offset = extraInfo.s2StartIdx * dSize;
     }
     int64_t vCoreOffset = bOffset + n2Offset + s2Offset;
-    if (needUpdateShape) {
-        bmm2.SetOrgShape(bmm2SingleM, mm2Kb, extraInfo.s2RealSizeAlign16, mm2Kb, dSize);
+    if (extraInfo.s1RealSize != lastVec2S1RealSize || this->tilingData->inputParams.sparseType > 0) {
+        bmm2.SetOrgShape(extraInfo.s1RealSize, mm2Kb, extraInfo.s2RealSizeAlign16, mm2Kb, dSize);
+        lastVec2S1RealSize = extraInfo.s1RealSize;
     }
     bmm2.SetTensorA(this->stage1Res[extraInfo.taskIdMod2]);
 
