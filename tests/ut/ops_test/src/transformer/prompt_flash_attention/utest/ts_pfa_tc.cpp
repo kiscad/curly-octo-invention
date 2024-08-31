@@ -673,3 +673,59 @@ TEST_F(Ts_Pfa_Ascend910B2, case_attenmask_fp16)
     cs.pseShift = Tensor("pseShift", {cs.mParam.b, cs.mParam.n, 1, cs.mParam.s}, "B_1_N_S", cs.mParam.qDataType,
     ge::FORMAT_ND); ASSERT_TRUE(cs.Init()); ASSERT_TRUE(cs.Run());
 }
+
+TEST_F(Ts_Pfa_Ascend310P3, prompt_flash_attention_tiling_8)
+{
+    PfaCase cs;
+    cs.mParam.b = 1;
+    cs.mParam.n = 40;
+    cs.mParam.s = 1000;
+    cs.mParam.d = 128;
+    cs.mParam.layout = "SH";
+    cs.mParam.kvDataType = ge::DT_INT8;
+    cs.mParam.outDataType = ge::DT_INT8;
+    cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
+    cs.mParam.actualSeqLength = {1000};
+    cs.mParam.numHeads = 40;
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "SH", cs.mParam.qDataType, ge::FORMAT_ND);
+    cs.key = Tensor("key", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
+    cs.value = Tensor("value", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
+    cs.attentionOut =
+        Tensor("attentionOut", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "SH", cs.mParam.outDataType, ge::FORMAT_ND);
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_9)
+{
+    PfaCase cs;
+    cs.mParam.b = 1;
+    cs.mParam.n = 40;
+    cs.mParam.s = 1000;
+    cs.mParam.d = 128;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
+    cs.mParam.actualSeqLength = {1000};
+    cs.mParam.numHeads = 40;
+    cs.mOpInfo.mExp.mSuccess = false;
+    ASSERT_TRUE(cs.Init());
+    cs.attenMask = Tensor("attenMask", {2, 40, 1, 1000}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_10)
+{
+    PfaCase cs;
+    cs.mParam.b = 1;
+    cs.mParam.n = 40;
+    cs.mParam.s = 1000;
+    cs.mParam.d = 32; // 32: D: [32, 128)对齐范围的临界值
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 40;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, cs.mParam.s, cs.mParam.d}, "BNSD", cs.mParam.qDataType,
+    ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}

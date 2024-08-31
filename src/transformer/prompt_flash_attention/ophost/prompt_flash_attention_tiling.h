@@ -117,7 +117,7 @@ struct ContextParamsForPFATiling
     uint32_t isBSNDOut;
     const bool *softmaxLseFlag;
     bool isSoftMaxLseEnable;
-    uint32_t fromTilingSink;    // 表明是否是“从tiling下沉中计算workspace的步骤进入”的flag
+    uint32_t fromTilingSink;    // Flag indicating whether it is the step to enter the workspace calculation from tiling sinking
 };
 
 BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
@@ -176,7 +176,7 @@ END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionBaseParamsOp, PromptAttentionBaseParams)
 
 BEGIN_TILING_DATA_DEF(PromptAttentionSeqParams)
-  // 临时复用
+  // Temporary reuse
   TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, CoreHeadNumTail);       // coreNStart
   TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, actualS1);              // coreNEnd
   TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, actualCoreNums);        // coreSidStart
@@ -383,14 +383,14 @@ protected:
         uint32_t pseShiftS1 = 0;
         uint32_t pseShiftS2 = 0;
         uint32_t usePseShift = 0;
-        uint32_t tmpS2 = 0;  // PA场景下无S2轴，用改变量归一PA和非PA场景的S2长度
+        uint32_t tmpS2 = 0;  // In the PA scenario, there is no S2 axis. Use the change amount to normalize the S2 length in both PA and non PA scenarios
         int32_t blockTableDim2 = 1;
         int32_t PABlockNumSum = 1;
         uint32_t maskTypeByteNum;
         uint32_t maxQuerySeq = 0;
         int64_t apiTmpSize = 1;
         uint32_t softmaxDataTypeNZ_ = FLOAT32SIZE;
-        uint32_t softmaxDataTypeSize = FLOAT32SIZE; // bf16通过fp32来进行计算
+        uint32_t softmaxDataTypeSize = FLOAT32SIZE; // BF16 calculates through FP32
         platform_ascendc::SocVersion curShortSocName;
         uint32_t dataTypeSize_ = 4;
         uint32_t layoutType = 0;
@@ -398,7 +398,7 @@ protected:
         platform_ascendc::PlatformAscendC ascendcPlatform;
         TilingMod tilingMod = TilingMod::CVSAME;
         uint32_t splitD = 0;
-        uint32_t splitS2 = 1; // 在D轴切分时才可能为0
+        uint32_t splitS2 = 1; // It can only be 0 when the D axis is split
         uint64_t innerPrecise = HIGH_PERFORMANCE;
         size_t defaultSysWorkspaceSize;
         matmul_tiling::PlatformInfo ascendPlatformInfo;

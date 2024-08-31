@@ -333,7 +333,7 @@ __aicore__ inline void PromptFlashAttentionBNSTillingNSNoTail<T, U, FORMAT, O, M
     }
     int sNum = this->tilingData->promptAttentionBaseParams.dimNumOfseq;
 
-    // 临时复用
+    // Temporary reuse
     // CoreHeadNumTail to coreNStart
     // actualS1 to coreNEnd
     // actualCoreNums to coreSidStart

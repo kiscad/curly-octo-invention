@@ -37,7 +37,7 @@ using namespace ge;
 using namespace AscendC;
 using namespace matmul_tiling;
 namespace optiling {
-constexpr uint32_t BYTE_BLOCK = 32; // datacopy的block块大小，datacopy按block块粒度搬移数据
+constexpr uint32_t BYTE_BLOCK = 32; // The block size of datacopy, which moves data at the block granularity
 constexpr uint32_t SOFTMAX_BUFFER_NUM = 3;
 
 constexpr uint32_t NUM_2 = 2;
@@ -84,7 +84,7 @@ constexpr uint32_t PSE_SHIFT_DIM = 4;
 constexpr uint32_t ATTENTION_MASK_DIM2 = 2;
 constexpr uint32_t ATTENTION_MASK_DIM3 = 3;
 constexpr uint32_t ATTENTION_MASK_DIM4 = 4;
-constexpr int32_t BLOCK_SIZE_BASE = 128;  // 当前需要是128倍数，同时为了防止跨block搬运，mm base也设置为128
+constexpr int32_t BLOCK_SIZE_BASE = 128;  // The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128
 constexpr int32_t BLOCK_SIZE_MAX = 512;
 
 constexpr uint32_t CVDIFF_S2_THRESHOLDS = 1;
@@ -92,9 +92,9 @@ constexpr uint32_t CVDIFF_SMALL_QS_THRESHOLDS = 16;
 constexpr uint32_t CVDIFF_MM1RES_UB_SIZE = 16384; // 128 * 128
 constexpr uint32_t CVDIFF_SOUTER_FACTOR_DEFAULT = 128;
 constexpr uint32_t CVDIFF_SMALL_KV_THRESHOLDS = 1024;
-constexpr uint32_t CVDIFF_SINNER_FACTOR_SMALL_KVS = 512;   // kv_s <= 512 场景sinner切块大小
-constexpr uint32_t CVDIFF_SINNER_FACTOR_DEFAULT = 1024;    // cv分离一般场景sinner切块大小
-constexpr uint32_t CVDIFF_SINNER_FACTOR_SMALL_QS = 2048;   // q_s <= 16 场景sinner切块大小
+constexpr uint32_t CVDIFF_SINNER_FACTOR_SMALL_KVS = 512;   // kv_s <= 512 scene sinner slice size
+constexpr uint32_t CVDIFF_SINNER_FACTOR_DEFAULT = 1024;    // CV separation general scene sinner slice size
+constexpr uint32_t CVDIFF_SINNER_FACTOR_SMALL_QS = 2048;   // q_s <= 16 scene sinner slice size
 
 constexpr uint32_t SPLIT_DOUBLE_UB = 2;
 constexpr uint32_t DSPLIT_THRESHOLDS_512 = 512;
@@ -108,9 +108,9 @@ constexpr uint32_t MATMUL_NORM_MIN_SEQ = 128;
 constexpr uint32_t MATMUL_NORM_MIN_HEADSIZE = 128;
 
 constexpr uint32_t BLIMIT = 65536;
-constexpr uint32_t NLIMIT = 256;  // n不大于256
-constexpr uint32_t SLIMIT = 20971520;  // s、kvs不大于20M
-constexpr uint32_t DLIMIT = 512; // D不大于512
+constexpr uint32_t NLIMIT = 256;  // n <= 256
+constexpr uint32_t SLIMIT = 20971520;  // s、kvs <= 20M
+constexpr uint32_t DLIMIT = 512; // D <= 512
 
 uint32_t promptGcd(uint32_t a, uint32_t b)
 {
@@ -197,9 +197,9 @@ void PromptFlashAttentionTiling::UpdateTilingKeyFlag(ContextParamsForPFATiling& 
     auto queryDtype = contextKeyParams.inputDataType;
     auto kvDtype = contextKeyParams.kDataType;
     if ((queryDtype == ge::DT_FLOAT16) && (kvDtype == ge::DT_INT8)) {
-        binaryFlag += 8;    // 4bit flag位，最左侧表示是否进行反量化操作，对应值2**3 = 8，剩下3bit预留
+        binaryFlag += 8;    // 4bit flag bit, the leftmost side indicates whether to perform inverse quantization operation, with a corresponding value of 2**3 = 8, and the remaining 3bit is reserved
     }
-    tilingKey += (binaryFlag * 100000000000); // 若进行了反量化则加8*100000000000
+    tilingKey += (binaryFlag * 100000000000); // If inverse quantization is performed, tilingKey should increase by 8*100000000000
     return;
 }
 
@@ -240,10 +240,10 @@ size_t PromptFlashAttentionTiling::GetPFAWorkSpaceSize(PromptFlashAttentionTilin
             if (enableKvAntiquant) {
                 int32_t KvAntiquantSize = tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize() * \
                                  tilingData.promptAttentionBaseParams.get_alignedHeadSize();
-                workspaceSize += coreNum * dataTypeSize * KvAntiquantSize * 2;  // key value，2用来保证对齐
+                workspaceSize += coreNum * dataTypeSize * KvAntiquantSize * 2;  // key value, 2 is used to ensure alignment
             }
             if (enablePA) {
-                workspaceSize += coreNum * 2 * 2 * 64;  // 2 bmm, db, 保证每个结构体64B对齐，dcci cacheline需要
+                workspaceSize += coreNum * 2 * 2 * 64;  // 2 bmm, db, ensure alignment of each structure 64B, dcci cacheline needs to
             }
         } else {
             if ((splitS2 == 1) && (splitD == 1)) {
@@ -274,38 +274,38 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
         return ge::GRAPH_SUCCESS;
     }
     tilingKey = 0U;
-    // 非 cv diff模板时，有tail需要加1
+    // if not in CV diff template,when there is a tail block, tilingKey should increase by 1
     tilingKey += (tilingMod == TilingMod::CVDIFF) || (isSOuterNoTail && isSInnerNoTail && isDNoTail) ? 0U : 1U;
-    tilingKey += inputDataType == ge::DT_BF16 ? 100U : 0U; // 输入qkv为BF16 加100
-    tilingKey += inputDataType == ge::DT_INT8 ? 200U : 0U; // 输入qkv为INT8 加200
-    tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U; // 1002：CV分离模板加1000；且不区分 tail/no tail，统一加2
-    tilingKey += outputDataType == ge::DT_INT8 ? 20000U : 0U; // 输出output为INT8 加20000
+    tilingKey += inputDataType == ge::DT_BF16 ? 100U : 0U; // When the input qkv is BF16, add 100
+    tilingKey += inputDataType == ge::DT_INT8 ? 200U : 0U; // When the input qkv is INT8, add 200
+    tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U; // 1002: Add 1000 when using CV diff; Without distinguishing between tail and no tail, add 2 uniformly
+    tilingKey += outputDataType == ge::DT_INT8 ? 20000U : 0U; // When output is INT8, add 20000
 
     if (!useNewTiling) {
-        return ge::GRAPH_SUCCESS; // 老模板不考虑NSD区别 只有0、1、100、101
+        return ge::GRAPH_SUCCESS; // The old template does not consider NSD differences, only 0, 1, 100, 101
     }
 
-    tilingKey += 10U; // 新模板10、11、15、16、110、111、115、116
+    tilingKey += 10U; // New Template 10、11、15、16、110、111、115、116
     tilingKey += (inputLayout == InputLayout::BNSD) || (inputLayout == InputLayout::NSD) ? 5U : 0U;
 
-    // 针对CV分离模板的KV cache反量化，当前只处理CV分离模板里Q是FP16的情况。
+    // The KV cache inverse quantization for CV diff currently only handles the case where Q in the CV separation template is FP16.
     if ((inputDataType == ge::DT_FLOAT16 || inputDataType == ge::DT_BF16) && (tilingMod == TilingMod::CVDIFF)) {
-        tilingKey = 1012;   // 1012：已经在CV分离分支，+1000；走new_tiling，+10；不区分tail/notail，+2
-        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // fp16高精度模式，视作一种type 600
+        tilingKey = 1012;   // 1012：CV diff, +1000; new_tiling, +10; not distinguishing between tail and total，+2
+        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // fp16 high precision mode, regarded as a type 600
         tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0; // 100: bf16
-        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0;  // 输出为bf16时加10000
-        tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0;  // 20000: outputDataType == ge::DT_INT8的情况
-        tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;  // inputLayout为BSH、SH或BSND时加100000
-        tilingKey += (!enableSplitSeqOneN && enableMatmulNorm ? 1000000 : 0);  // 只使能matmul tiling优化，不使能l1reuse，加1000000，与下面的2000000的情况互斥
-        tilingKey += (enableSplitSeqOneN ? 2000000 : 0);    // l1reuse默认开启matmul tiling优化，加2000000，与上面1000000的情况互斥
-        UpdateTilingKeyFlag(contextKeyParams, tilingKey);   // 判断是否进行反量化，并结合其余预留bit位生成二进制数，取其十进制表达数
+        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0;  // When the output dtype is bf16, tilingKey should increase by 10000
+        tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0;  // 20000: The situation of outputDataType == ge::DT_INT8
+        tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;  // When the inputLayout is BSH, SH or BSND, plus 100000
+        tilingKey += (!enableSplitSeqOneN && enableMatmulNorm ? 1000000 : 0);  // Only enable matmul tiling optimization, do not enable l1reuse, add 1000000, mutually exclusive with the following situation of 2000000
+        tilingKey += (enableSplitSeqOneN ? 2000000 : 0);    // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above
+        UpdateTilingKeyFlag(contextKeyParams, tilingKey);   // Determine whether to perform inverse quantization and generate a binary number by combining it with the remaining reserved bits, and take its decimal representation
     }
 
     if (enablePA) {
-        tilingKey += 10000000;  // 10000000: PA场景
+        tilingKey += 10000000;  // 10000000: the situation of PA
     }
     if (isKVHasPrefix) {
-        tilingKey += 100000000;  // 100000000 prefix场景
+        tilingKey += 100000000;  // 100000000: the situation of prefix
     }
     return ge::GRAPH_SUCCESS;
 }
@@ -348,11 +348,11 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextP
             isSInnerNoTail = false;
         }
 
-        // 两种策略 1。gcd均分核心   2。舍弃部分核心
+        // Two strategies 1. gcd average core 2. Abandoning some core components
         uint32_t headNumSize = baseParams->get_headNumSize();
         uint32_t n1 = promptGcd(curCoreNum, headNumSize);
         if (headNumSize / n1 > sOuterBlockNums[i]) {
-            //舍弃部分核心 or N维度分核
+            // Abandoning some cores or N-dimensional partitioning
             if (headNumSize > curCoreNum) {
                 singleCoreHeadNumSize[i] = headNumSize / curCoreNum;
                 CoreHeadNumTail[i] = headNumSize % curCoreNum;
@@ -364,7 +364,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextP
                 actualS1[i] = curCoreNum / headNumSize;
                 actualCoreNums[i] = actualS1[i] * headNumSize;
             }
-        } else { //gcd均分核心
+        } else { // gcd average core
             uint32_t s1 = (curCoreNum / n1);
             singleCoreHeadNumSize[i] = (headNumSize / n1);
             CoreHeadNumTail[i] = 0;
@@ -387,10 +387,10 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitOutputSplit(uint64_t to
 {
     PromptAttentionInitOutputParams *initParams = &tilingData.promptAttentionInitOutputParams;
 
-    uint32_t singleCoreSize = (totalSize + curCoreNum - 1) / (curCoreNum); // 向上取整, coreNum获取时已校验非0
+    uint32_t singleCoreSize = (totalSize + curCoreNum - 1) / (curCoreNum); // Upward rounding, coreNum has been verified to be non-zero when obtained
 
     if (outputType == ge::DT_INT8) {
-        singleCoreSize = (singleCoreSize + 1) / 2 * 2;        // 2：int8场景，初始化填0时按照half类型填，要求每个核分到的点数必须是偶数
+        singleCoreSize = (singleCoreSize + 1) / 2 * 2;        // 2：In the int8 scenario, when initializing, fill in 0 according to the half type, requiring that the number of points allocated to each kernel must be even
     }
 
     initParams->set_singleCoreSize(singleCoreSize);
@@ -420,8 +420,8 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     std::vector<uint32_t> sInnerLoopTimes(static_cast<size_t>(arrayLen), 0U);
     std::vector<uint32_t> sOuterBlockNums(static_cast<size_t>(arrayLen), 0U);
 
-    // tiling结构体元素, 长度需要大于等于TILING_DATA_FIELD_DEF_ARR指定的长度
-    // tiling结构体定义指定长度为50, 则vector定义需比较与curCoreNum的大小, 取较大值
+    // The tiling structure element needs to have a length greater than or equal to the length specified by TILING_DATA_FIELD_DEF_ARR
+    // If the tiling structure definition specifies a length of 50, the vector definition needs to compare its size with curCoreNum and take the larger value
     const size_t tilingElementArrayLen = (static_cast<size_t>(curCoreNum) > 50UL) ? \
         static_cast<size_t>(curCoreNum) : 50UL;
     std::vector<uint32_t> coreSposEnd(tilingElementArrayLen, 0U);
@@ -475,7 +475,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
 
     float coreWightTarget = (float(totalBlockWight * baseParams->get_headNumSize()) / float(curCoreNum));
 
-    // 临时算法 待优化
+    // The temporary algorithm needs to be optimized.
     int curWight = 0;
     int curCore = 0;
     coreSposStart[curCore] = 0;
@@ -525,7 +525,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     coreSidEnd[curCore] = arrayLen;
     coreSposEnd[curCore] = sOuterBlockNums[arrayLen-1];
 
-    // 临时复用
+    // Temporary reuse
     seqParams->set_CoreHeadNumTail(coreNidStart.data());
     seqParams->set_actualS1(coreNidEnd.data());
     seqParams->set_actualCoreNums(coreSidStart.data());
@@ -597,9 +597,9 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
     GetPreNextTokensLeftUp(tilingData, actualSeqLength, actualSeqLengthKV, preTokensLeftUp, nextTokensLeftUp);
 
     uint32_t sOuterSize = singleCoreParams->get_singleProcessSOuterSize();
-    if (!isVectorCore) {        // 以cube为视角时，sOuter*2去分核，每个cube核内，2个vector核拿到的仍然是sOuter
-        sOuterSize = sOuterSize * 2;  // 2 : sOuter*2去分核
-        curCoreNum = curCoreNum / 2;  // 2 : 每个cube核内，2个vector核拿到的仍然是sOuter
+    if (!isVectorCore) {        // When viewed from the perspective of a cube, sOuter * 2 is used for kernel partitioning, and within each cube kernel, 2 vector kernels still receive sOuter
+        sOuterSize = sOuterSize * 2;  // 2 : sOuter * 2 is used for kernel partitioning
+        curCoreNum = curCoreNum / 2;  // 2 : within each cube kernel, 2 vector kernels still receive sOuter
     }
 
     int64_t outerBlockNums = (actualSeqLength + sOuterSize - 1) / sOuterSize;
@@ -641,13 +641,13 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
         sInnerIndexEnd = std::min(innerBlockNums, sInnerIndexEnd + 1);
     }
 
-    // 核没有分配满的情况
+    // The situation where the nuclear allocation is not full
     coreSOuterIndexEnd[coreIndex] = outerBlockNums;
     seqParams->set_coreSeqPosStart(coreSOuterIndexStart);
     seqParams->set_coreSeqPosEnd(coreSOuterIndexEnd);
     uint32_t actualCoreNums = coreIndex + 1;
     if (!isVectorCore) {
-        actualCoreNums = actualCoreNums * 2;  // 2 : 分核
+        actualCoreNums = actualCoreNums * 2;  // 2 : Split core
     }
     singleCoreParams->set_actualCoreNums(actualCoreNums);
 }
@@ -655,7 +655,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
 bool PromptFlashAttentionTiling::EnableMTE2BmmPipe(PromptFlashAttentionTilingData& tilingData,
                                                    matmul_tiling::MatmulApiTiling& bmm, TCubeTiling& bmmTilingData,
                                                    uint32_t sOuterFactor, uint32_t sInnerFactor) {
-    if (tilingData.promptAttentionBaseParams.get_seqSize() > 16) { // size大于16时进行小艺投机推理
+    if (tilingData.promptAttentionBaseParams.get_seqSize() > 16) { // When the size is greater than 16, use xiaoe speculative inference
         return true;
     }
     uint32_t baseK = 32U;
@@ -773,7 +773,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
                              strideQ, tilingData.promptAttentionBaseParams.get_headSize());
         }
     } else if ((inputLayout == InputLayout::BNSD) || (inputLayout == InputLayout::NSD)) {
-        if (enablePA && PAlayoutType == 1) {  // PA左矩阵为BNSD，右矩阵为BSH
+        if (enablePA && PAlayoutType == 1) {  // The left matrix of PA is BNSD, and the right matrix is BSH
             bmm1.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(),
                      tilingData.promptAttentionBaseParams.get_seqInnerSize(),
                      tilingData.promptAttentionBaseParams.get_headSize(), strideK);
@@ -825,7 +825,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
         }
     }
 
-    OPS_ERR_IF(ret != 0, // GetTiling失败
+    OPS_ERR_IF(ret != 0, // GetTiling fail
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "bmm1 GetTiling failed, l1SizeRemain = %ld, l0CSize = %ld, sOuterFactor = %u, sInnerFactor = %u, autoBaseMNK = %d, ret = %d!",
                     l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor, autoBaseMNK, ret),
                     return false);
@@ -835,12 +835,12 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
     bmm1TilingData.set_shareL0CSize(l0CSize);
     if (curShortSocName != platform_ascendc::SocVersion::ASCEND310P) {
         bmm1TilingData.set_shareUbSize(0);
-        EnableBmmDoubleBuffer(bmm1TilingData); // 开启bmm1计算的double buffer，bmm1的mte2能bound
+        EnableBmmDoubleBuffer(bmm1TilingData); // Open the double buffer for BMM1 calculation, and BMM1's MTE2 can be bound
     }
 
-    bool res = EnableMTE2BmmPipe(tilingData, bmm1, bmm1TilingData, sOuterFactor, sInnerFactor); // 开启MTE2 Matmul 流水pipe
+    bool res = EnableMTE2BmmPipe(tilingData, bmm1, bmm1TilingData, sOuterFactor, sInnerFactor); // Open MTE2 Matmul pipeline
 
-    OPS_ERR_IF(res == false,      // EnableMTE2BmmPipe执行失败
+    OPS_ERR_IF(res == false,      // EnableMTE2BmmPipe fail
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "EnableMTE2BmmPipe failed!"),
                     return false);
 
@@ -916,7 +916,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm2(PromptFlashAttent
                                  tilingData.promptAttentionBaseParams.get_seqInnerSize());
             }
         } else if ((inputLayout == InputLayout::BNSD) || (inputLayout == InputLayout::NSD)) {
-            if (enablePA && PAlayoutType == 1) {  // PA左矩阵为BNSD，右矩阵为BSH
+            if (enablePA && PAlayoutType == 1) {  // The left matrix of PA is BNSD, and the right matrix is BSH
                 bmm2.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(), strideV,
                             tilingData.promptAttentionBaseParams.get_seqInnerSize());
             } else {
@@ -975,8 +975,8 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
     PromptAttentionSingleCoreTensorSize& tensorSize,
     uint32_t sOuterFactor, uint32_t sInnerFactor) {
     if (tilingData.promptAttentionBaseParams.get_useMask() == 0U && usePseShift == 0U) {
-        // 在没有配置attentionMask且没有pse的场景中，可以节省掉attentionMask的UB内存
-        // 但是需要预留2分BYTE_BLOCK(32BYTE)的UB内存用于Bmm2UpdateDiv
+        // In scenarios where attentionMask is not configured and there is no pse, UB memory for attentionMask can be saved
+        // But 2 BYTE_BLOCK (32BYTE) UB memory needs to be reserved for Bmm2UpdateDiv
         tensorSize.set_attenMaskUbSize(sOuterFactor * BYTE_BLOCK * NUM_2 / softmaxDataTypeSize);
     } else {
         tensorSize.set_attenMaskUbSize(sOuterFactor * sInnerFactor);
@@ -1001,7 +1001,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
     } else {
         tensorSize.set_spmTmpSize(tensorSize.get_bmm2ResUbSize());
     }
-    // 310P需要tscm buf
+    // 310P needs tscm buf
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
         tensorSize.set_scmTmpSize(tilingData.promptAttentionBaseParams.get_headSize() * std::max(sOuterFactor, sInnerFactor));
         tensorSize.set_softmaxMaxSize(sOuterFactor * (BYTE_BLOCK / softmaxDataTypeNZ_));
@@ -1020,7 +1020,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
 uint32_t PromptFlashAttentionTiling::CalculateL1SizeUsed(PromptFlashAttentionTilingData& tilingData, const uint32_t typeByteSize)
 {
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-        return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize() * 3); // 3：额外需要两块tscm buf给a1、b1 or b1、b2
+        return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize() * 3); // 3：Two additional tscm bufs are needed for a1, b1 or b1, b2
     }
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND910B) {
         return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize());
@@ -1069,7 +1069,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckArgsLegal(PromptFlashA
 
     uint32_t pseShiftCastSize = 0U;
     if ((usePseShift == 1) && (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || pseShiftElemType == ge::DT_BF16)) {
-        pseShiftCastSize = FLOAT32SIZE;   // 在高精度生效或者bf16情况，pse需要做cast，申请ub
+        pseShiftCastSize = FLOAT32SIZE;   // In the case of high-precision effectiveness or BF16, PSE needs to do a cast and apply for UB
     }
 
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
@@ -1087,7 +1087,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckArgsLegal(PromptFlashA
                     tilingData.promptAttentionTensorSizeRect.get_mmResUbSize() +
                     tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() * 2 + // 2:2 mm2 ub
                     SOFTMAX_BUFFER_NUM * tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize()) *
-                    typeByteSize - tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize() * 4 - queueBufferSize * maskTypeSize * 2;    // 4: 将获取的softmaxExpSize乘4
+                    typeByteSize - tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize() * 4 - queueBufferSize * maskTypeSize * 2;    // 4: Multiply the obtained softmaxExpSize by 4, 2: Multiply maskTypeSize by 2
         tilingData.promptAttentionTensorSizeRect.set_tmpSoftMaxV2Size((ubSizeRemain + apiTmpSize) / UB_ALIGN * UB_ALIGN);
         tilingData.promptAttentionTensorSizeRect.set_mm1TmpUbSize(mm1bufSize.ubSize);
         tilingData.promptAttentionTensorSizeRect.set_mm2TmpUbSize(mm2bufSize.ubSize);
@@ -1189,7 +1189,7 @@ ge::graphStatus PromptFlashAttentionTiling::SetInputLayout(const char* layout){
         inputLayout = InputLayout::BSND;
     } else if (layoutStr == "BNSD") {
         inputLayout = InputLayout::BNSD;
-    } else if (layoutStr == "BNSD_BSND") { // BNSD_BSND 复用 BNSD 流程
+    } else if (layoutStr == "BNSD_BSND") { // Reuse BNSD process for BNSD_BSND
         inputLayout = InputLayout::BNSD;
     } else {
         return ge::GRAPH_FAILED;
@@ -1201,7 +1201,7 @@ ge::graphStatus PromptFlashAttentionTiling::SetInputLayout(const char* layout){
 bool PromptFlashAttentionTiling::CheckInputDimAndHeadNum(ContextParamsForPFATiling& contextKeyParams, const uint32_t nQAttr, const uint32_t nKVAttr) {
     uint32_t nQ = nQAttr;
     uint32_t nKV = nKVAttr;
-    if (nKVAttr == 0U) { // 检测到默认值，即客户未传入
+    if (nKVAttr == 0U) { // Detected default value, meaning the customer did not pass in
         nKV = nQAttr;
     }
 
@@ -1236,7 +1236,7 @@ bool PromptFlashAttentionTiling::CheckInputDimAndHeadNum(ContextParamsForPFATili
         }
     }
 
-    OPS_ERR_IF(nQ > 256U,  // head最大限制到256
+    OPS_ERR_IF(nQ > 256U,  // The maximum limit for head is 256
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) should not be more than 256!", nQ),
                     return false);
 
@@ -1267,7 +1267,7 @@ bool PromptFlashAttentionTiling::SetTilingHeadNumRatio(ContextParamsForPFATiling
         return false;
     }
 
-    if (nKV == 0) { // 检测到默认值，即客户未传入
+    if (nKV == 0) { // Detected default value, meaning the customer did not pass in
         tilingData.promptAttentionBaseParams.set_headNumRatio(1);
         return true;
     }
@@ -1276,7 +1276,7 @@ bool PromptFlashAttentionTiling::SetTilingHeadNumRatio(ContextParamsForPFATiling
         OPS_LOG_E(contextKeyParams.opName, "numHeads(%d) must be divisible by numKeyValueHeads(%d)!", nQ, nKV);
         return false;
     } else {
-        if (nQ / nKV > 64) { // G不能大于64
+        if (nQ / nKV > 64) { // G cannot be greater than 64
             OPS_LOG_E(contextKeyParams.opName, "numHeads / numKeyValueHeads = %d, cannot be larger than 64", nQ / nKV);
             return false;
         }
@@ -1311,7 +1311,7 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
     int64_t actualSeqQSum = 0;
     int64_t actualSeqTmp = 0;
 
-    // SH格式单独校验
+    // SH format verification separately
     if (inLayout == InputLayout::SH) {
         if (inputActualSeqQ) {
             for (uint32_t i = LOOP_BEGIN_NUM; i < b; ++i) {
@@ -1397,13 +1397,13 @@ bool PromptFlashAttentionTiling::CheckPseShiftTypeAndShape(ContextParamsForPFATi
                     "q type is int8, but pse shift type is not fp16, pse shift type = %ld", (int64_t)pseShiftElemType),
                     return false);
 
-    // 暂不支持D超大
+    // Currently does not support D super large size
      OPS_ERR_IF((n == 0),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "num head is zero"),
                     return false);
 
-    // pse 为空，则不需要做pse的动作
+    // If PSE is empty, there is no need to perform PSE actions
     if (((pseShiftShape != nullptr) && (pseShiftShape->GetStorageShape().GetShapeSize() == 0)) ||
         (pseShiftShape == nullptr)) {
             usePseShift = 0;
@@ -1424,9 +1424,9 @@ bool PromptFlashAttentionTiling::CheckPseShiftTypeAndShape(ContextParamsForPFATi
                     return false);
 
     pseShiftBatch = pseShiftShape->GetStorageShape().GetDim(0);
-    uint32_t pseShiftN = pseShiftShape->GetStorageShape().GetDim(1);  // 1: N的维度
-    pseShiftS1 = pseShiftShape->GetStorageShape().GetDim(2);          // 2: S1的维度
-    pseShiftS2 = pseShiftShape->GetStorageShape().GetDim(3);          // 3: S2的维度
+    uint32_t pseShiftN = pseShiftShape->GetStorageShape().GetDim(1);  // 1: Dimension of N
+    pseShiftS1 = pseShiftShape->GetStorageShape().GetDim(2);          // 2: Dimension of S1
+    pseShiftS2 = pseShiftShape->GetStorageShape().GetDim(3);          // 3: Dimension of S2
     OPS_ERR_IF(((pseShiftBatch != 1 && pseShiftBatch != b) || (pseShiftN != n) ||
                     (pseShiftS1 < s1) || (pseShiftS2 < s2)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -1454,8 +1454,8 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
                     return false);
     int32_t blockTableDim1 = (int32_t)(blockTableShape->GetStorageShape().GetDim(0));
     blockTableDim2 = (int32_t)(blockTableShape->GetStorageShape().GetDim(1));
-    // 可能blockTableDim2 > maxBlockNumPerBatch，kernel侧在blockTable中索引block id时，应该以blockTableDim2作为第二维
-    // 但用于mask S2轴的校验，应该仍然用 maxBlockNumPerBatch * tempBlockSize 作为校验基准
+    // When blockTableDim2>maxBlockNumPerBatch, the kernel should use blockTableDim2 as the second dimension when indexing block id in blockTable
+    // But for the verification of mask S2 axis, maxBlockNumPerBatch * tempBlockSize should still be used as the verification benchmark
 
     if (contextKeyParams.fromTilingSink != 0) {
         tmpS2 = blockTableDim2 * (*blockSize); // tiling下沉场景，需要计算workspace，此时以blockTableDim2 * blockSize作为S2
@@ -1518,9 +1518,9 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
         OPS_ERR_IF(((tempBlockSize != *blockSize) || (tempH * headNumRatio != h)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "the dim of key [%d, %d, %d] is wrong, which should be [>=%d, %d, %d] when PA enable", keyDim1,
-                    keyDim2, keyDim3, blockNumValid, *blockSize, h / headNumRatio),  // headNumRatio 赋值时已保证不会为0
+                    keyDim2, keyDim3, blockNumValid, *blockSize, h / headNumRatio),  // When assigning headNumRatio, it is guaranteed that it will not be 0
                     return false);
-        // pa场景BSH输入, 要求KV矩阵的h不超过65535, 前面已校验K/V的dim和dim3相等, 所以这里只校验K矩阵
+        // In the BSH input of the PA scenario, it is required that the h of the KV matrix does not exceed 65535. The dim and dim3 of the K/V have already been verified to be equal, so only the K matrix is verified here
         OPS_ERR_IF(keyDim3 > 65535,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "layout of key/value is BSH, the h of key/value %d should not > 65535 when PA enable",
@@ -1589,7 +1589,7 @@ bool PromptFlashAttentionTiling::CheckAttenMaskShape(ContextParamsForPFATiling& 
     if (contextKeyParams.fromTilingSink != 0) {
         return true;
     }
-    // attention mask 空Tensor场景，不需要根据 sparse mode 值校验 attention mask shape
+    // Attention mask empty Tensor scene, no need to verify attention mask shape based on sparse mode value
     if (((attenMaskShape != nullptr) && (attenMaskShape->GetStorageShape().GetShapeSize() == 0)) ||
         (attenMaskShape == nullptr)) {
         return true;
@@ -1614,7 +1614,7 @@ bool PromptFlashAttentionTiling::CheckAttenMaskShape(ContextParamsForPFATiling& 
     } else if (attenMaskDim == ATTENTION_MASK_DIM3) {
         attenMaskBatch = attenMaskShape->GetStorageShape().GetDim(0);
         attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(1);
-        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(2);  // dim 为 3 时，第 2 维是 S2
+        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(2);  // 2: When dim is 3, the second dimension is S2
         if ((sparseMode == nullptr) || (sparseMode != nullptr && *sparseMode == SPARSE_MODE_NO_MASK) ||
             (sparseMode != nullptr && *sparseMode == SPARSE_MODE_ALL_MASK)) {
             checkShapeRet = (attenMaskS1 >= sQ) && (attenMaskS2 >= sK) &&
@@ -1629,8 +1629,8 @@ bool PromptFlashAttentionTiling::CheckAttenMaskShape(ContextParamsForPFATiling& 
         uint32_t attenMaskN = 1U;
         attenMaskBatch = attenMaskShape->GetStorageShape().GetDim(0);
         attenMaskN = attenMaskShape->GetStorageShape().GetDim(1);
-        attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(2);  // dim 为 4 时，第 2 维是 S1
-        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(3);  // dim 为 4 时，第 3 维是 S2
+        attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(2);  // 2: When dim is 4, the second dimension is S1
+        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(3);  // 3: When dim is 4, the third dimension is S2
         if ((sparseMode == nullptr) || (sparseMode != nullptr && *sparseMode == SPARSE_MODE_NO_MASK) ||
             (sparseMode != nullptr && *sparseMode == SPARSE_MODE_ALL_MASK)) {
             checkShapeRet = (attenMaskS1 >= sQ) && (attenMaskS2 >= sK) &&
@@ -1740,7 +1740,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
     uint32_t quantD = 0;
 
     if (outputType == ge::DT_INT8) {
-        // 基础校验：quantScale2必须输入且非空tensor
+        // Basic verification: quantScale2 must be inputted and not an empty tensor
         OPS_ERR_IF(quantScale2Shape == nullptr,
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale is nullptr when output type is int8."),
                 return ge::GRAPH_FAILED);
@@ -1750,7 +1750,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "quant_scale2 is empty tensor when output type is int8."),
                 return ge::GRAPH_FAILED);
 
-        // 交叉特性校验：后quant per-channel暂不支持左padding、ring attention、D非32B对齐
+        // Cross characteristic verification: The After Quant per-channel does not currently support left padding, ring attention, and D non 32B alignment
         if (quantScale2ShapeSize != 1) {
             OPS_ERR_IF((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant per-channel do not support left padding."),
@@ -1763,7 +1763,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
                     return ge::GRAPH_FAILED);
         }
 
-        // dtype校验
+        // dtype verification
         OPS_ERR_IF((quantScale2Type != ge::DT_BF16) && (quantScale2Type != ge::DT_FLOAT),
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale dtype(%d) only support bf16 and fp32.", quantScale2Type),
                 return ge::GRAPH_FAILED);
@@ -1774,7 +1774,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale and offset support bf16 only if input dtype(%d) is bf16.", inputType),
                 return ge::GRAPH_FAILED);
 
-        // shape校验
+        // shape verification
         if (quantOffset2Shape != nullptr) {
             quantOffset2ShapeSize = quantOffset2Shape->GetStorageShape().GetShapeSize();
             OPS_ERR_IF(quantScale2ShapeSize != quantOffset2ShapeSize,
@@ -1798,8 +1798,8 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustBasicBlock(PromptFlashAttentio
     uint32_t sOuterBlockNum = (maxQuerySeq + sOuterFactor - 1U) / sOuterFactor;
     if ((coreNum % headNumSize == 0) && (sCoreNum > 1) && (sOuterBlockNum % sCoreNum == 0) &&
         sOuterBlockNum / sCoreNum == 1) {
-      // n方向全部开核; s方向开多核且每个核处理仅处理一个Souter，此时，Souter切分成两块，供负载均衡优化使用。
-      // 为了保证基本块是typeByteNum的整数倍
+      // Open all core in the n direction; Multiple cores are opened in the s direction and each core only processes one Souter. At this point, the Souter is divided into two blocks for load balancing optimization.
+      // To ensure that the basic block is an integer multiple of typeByteNum
       sOuterFactor = (sOuterFactor / 2 + typeByteNum - 1) / typeByteNum * typeByteNum;  // split outer: 2
     }
     return ge::GRAPH_SUCCESS;
@@ -1963,7 +1963,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     uint64_t l1Size;
     uint64_t ubSize;
     auto compileInfoPtr = contextKeyParams.compileInfoPtr;
-    contextKeyParamsPtr = &contextKeyParams;        // 后续整改，将contextKeyParams写成类的成员变量
+    contextKeyParamsPtr = &contextKeyParams;        // Follow up rectification, write contextKeyParams as a member variable of the class
 
     OPS_ERR_IF(compileInfoPtr == nullptr,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "compileInfoPtr is null"),
@@ -2025,35 +2025,35 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     const int64_t* innerPrecisePtr = contextKeyParams.innerPrecisePtr;
 
-    innerPrecise = innerPrecisePtr ? *innerPrecisePtr : HIGH_PERFORMANCE; // 910B默认高性能, 310P的高性能指的是高精度(不走近似计算)
+    innerPrecise = innerPrecisePtr ? *innerPrecisePtr : HIGH_PERFORMANCE; // 910B defaults to high performance, while 310P's high performance refers to high accuracy (without using approximate calculations)
 
-    if (innerPrecise >= 4) { //0 : 复数无效 4 : 大于等于4无效 0,1,2,3是innerPrecise有效值
+    if (innerPrecise >= 4) { // 0: Invalid plural number; 4: Invalid if greater than or equal to 4; 0,1,2,3 are effective values for innerPrecise
         OPS_LOG_W(contextKeyParams.opName, "innerPrecise [%d] should be 0,1,2,3, please check.", innerPrecise);
     }
-    // 判断innerPrecise的bit1位，是否需要行无效修正
+    // Determine if the bit1 bit of innerPrecise requires invalid correction
     if ((innerPrecise >> 1) & 1) {
         tilingData.promptAttentionBaseParams.set_isRowInvalid(1U);
     } else {
         tilingData.promptAttentionBaseParams.set_isRowInvalid(0U);
     }
-    // 判断innerPrecise的bit0位，高性能或高精度模式
+    // Determine the bit0 bit of innerPrecise, high-performance or high-precision mode
     innerPrecise = ((innerPrecise >> 0) & 1) ? HIGH_PERFORMANCE : HIGH_PRECISION;
     OPS_ERR_IF(((innerPrecise != HIGH_PERFORMANCE) && (innerPrecise != HIGH_PRECISION)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "precision mode[%lu] should be 0 or 1", innerPrecise),
-                    return ge::GRAPH_FAILED); // 当前只支持高精度0和高性能1
+                    return ge::GRAPH_FAILED); // Currently only supports high-precision 0 and high-performance 1
     if (inputType != ge::DT_FLOAT16) {
         OPS_LOG_W(contextKeyParams.opName,
             "innerPrecise will not take effect when input type is %d!", inputType);
     }
 
-    // fp16 pse强制走高精度模式
+    // fp16 pse is forced to enter high-precision mode
     if ((contextKeyParams.pseShift != nullptr) && (inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PERFORMANCE)) {
         innerPrecise = HIGH_PRECISION;
         OPS_LOG_W(contextKeyParams.opName, "when the input is fp16, the mode is forcibly switched to high-precision!");
     }
 
-    // blockTable非空即认为是PA场景
+    // blockTable is considered a PA scenario if it is not empty
     if (contextKeyParams.blockTable != nullptr) {
         enablePA = true;
         OPS_ERR_IF(contextKeyParams.blockSize == nullptr,
@@ -2068,7 +2068,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     "not support 310P when blockTable is not null"),
                     return ge::GRAPH_FAILED);
 
-        OPS_ERR_IF(contextKeyParams.isKvContinuous == 0,  // 与左padding互斥的拦截已在FIA中实现
+        OPS_ERR_IF(contextKeyParams.isKvContinuous == 0,  // The interception that is mutually exclusive with the left padding has been implemented in FIA
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "not support tensorlist when blockTable is not null"),
                     return ge::GRAPH_FAILED);
@@ -2084,7 +2084,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
     if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PERFORMANCE)) ||
         (inputType == ge::DT_INT8)) {
-        softmaxDataTypeSize = FLOAT16SIZE; // 默认为fp32的size
+        softmaxDataTypeSize = FLOAT16SIZE; // The default size is fp32
     }
 
     uint32_t maskElemSize = dataTypeSize;
@@ -2099,30 +2099,30 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         else if (maskDataType == ge::DT_BOOL) {
             maskElemSize = BOOLSIZE;
         }
-        else if (maskDataType == ge::DT_INT8) { // 适配静态图模式，bool型 attentionmask 被转为int8
+        else if (maskDataType == ge::DT_INT8) { // Adapt to static graph mode, bool type attentionmask is converted to int8
             maskElemSize = INT8SIZE;
         }
         else if (maskDataType == ge::DT_UINT8) {
             maskElemSize = UINT8SIZE;
         }
-        // fp32 mask type 不支持
+        // fp32 mask type does not support
         OPS_ERR_IF(maskDataType == ge::DT_FLOAT,
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                         "maskType[%d] should not be float[%d]", maskDataType, ge::DT_FLOAT),
                         return ge::GRAPH_FAILED);
-        // 当fp16高精度模式时，mask类型只支持bool或int8
+        // When in fp16 high-precision mode, the mask type only supports bool or int8
         OPS_ERR_IF(((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) &&
                         (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                         "maskType[%d] should be bool, int8 or uint8 when precision mode", maskDataType),
                         return ge::GRAPH_FAILED);
-        // 当bf16时，mask类型只支持bool或int8
+        // When bf16, the mask type only supports bool or int8
         OPS_ERR_IF((inputType == ge::DT_BF16) &&
                         (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                         "maskType[%d] should be bool, int8 or uint8 when input type is bfloat16", maskDataType),
                         return ge::GRAPH_FAILED);
-        // fp16 mask type 不支持行无效修正
+        // fp16 mask type does not support invalid line correction
         OPS_ERR_IF((maskDataType == ge::DT_FLOAT16 && tilingData.promptAttentionBaseParams.get_isRowInvalid()),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                         "maskType[%d] should not be float16[%d] when innerPrecise = 2 or 3", maskDataType, ge::DT_FLOAT16),
@@ -2174,7 +2174,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when system prefix is used, key_shared_prefix and value_shared_prefix are required!"),
                 return ge::GRAPH_FAILED);
     if (isKVHasPrefix) {
-        // prefix不支持tensorlist、PA、左padding
+        // The prefix does not support tensorlist, PA, or left padding
         OPS_ERR_IF((contextKeyParams.isKvContinuous == 0),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when tensorlist is used, system prefix is not supported!"),
                     return ge::GRAPH_FAILED);
@@ -2220,7 +2220,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     tilingData.promptAttentionBaseParams.set_maskKVsSize(maskKVsSize);
     tilingData.promptAttentionBaseParams.set_maskQsSize(maskQsSize);
 
-    // 内部log打印，此处无需打印，下同
+    // Internal log printing, no need to print here, same below
     if (CheckNonEmptyShapeExceptions(contextKeyParams, queryShape, "query")) {
         return ge::GRAPH_FAILED;
     }
@@ -2233,7 +2233,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     if (CheckNonEmptyShapeExceptions(contextKeyParams, outShape, "out")) {
         return ge::GRAPH_FAILED;
     }
-    // 可选输入可以为空
+    // Optional input can be empty
     OPS_ERR_IF((pseShiftShape != nullptr) &&
                     (pseShiftShape->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -2256,7 +2256,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid input layout:%s.", contextKeyParams.layout),
                 return ge::GRAPH_FAILED);
 
-    // 入图场景可能有out为空tensor的情况出现，这里out为空对size 0处理，相当于什么都没做直接返回
+    // In the scene of entering the image, there may be a situation where out is an empty tensor. Here, out is empty and size 0 is processed, which is equivalent to doing nothing and returning directly
     if ((keyShape->GetStorageShape().GetShapeSize() == 0) || (valueShape->GetStorageShape().GetShapeSize() == 0) ||
         (outShape->GetStorageShape().GetShapeSize() == 0) || (contextKeyParams.emptyTensor == 1)) {
         tilingKey = EMPTY_KV_TILING_KEY;
@@ -2269,7 +2269,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         blockDimToBeSet = ascendcPlatform.CalcTschBlockDim(coreNum, aicNum, coreNum);
 
         size_t* workspace = contextKeyParams.workspaceSize;
-        const size_t sysWorkspaceSize = 16 * 1024 * 1024;  // workspace至少需要这么多
+        const size_t sysWorkspaceSize = 16 * 1024 * 1024;  // workspace needs at least this much
         workspace[0] = sysWorkspaceSize;
         return ge::GRAPH_SUCCESS;
     }
@@ -2290,7 +2290,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     return ge::GRAPH_FAILED);
     }
 
-    const int32_t* n = contextKeyParams.headsNumber; // q的num_heads
+    const int32_t* n = contextKeyParams.headsNumber; // the num_heads of q
     const int32_t* sparseMode = contextKeyParams.sparseMode;
     const int64_t* nextTokens = contextKeyParams.nextToken;
     const int64_t* preTokens = contextKeyParams.preToken;
@@ -2300,7 +2300,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     int32_t sparsePreTokens;
     int32_t sparseNextTokens;
     int32_t sparseModeVal = 0;
-    // KV一致性检查
+    // KV consistency check
     OPS_ERR_IF(CheckKeyValueParamsConsistency(contextKeyParams) != ge::GRAPH_SUCCESS,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "key value consistency check failed!"),
@@ -2448,11 +2448,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         }
     }
 
-    if (((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND) || (inputLayout == InputLayout::SH)) && (h > 65535)) {  // 搬入stride不能超过65535
+    if (((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND) || (inputLayout == InputLayout::SH)) && (h > 65535)) {  // Moving into stride cannot exceed 65535
         OPS_LOG_W(contextKeyParams.opName, "h(%u) is larger than 65535, which may cause precision problem! Please use BNSD or BNSD_BSND instead.", h);
     }
 
-    // PA场景没有B轴，不校验
+    // PA scene does not have B-axis, no verification
     OPS_ERR_IF((b != bKV) && (contextKeyParams.isKvContinuous == 1) && (!enablePA) && (contextKeyParams.fromTilingSink == 0),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "query batch must be equal to key/value batch, query batch = %u , key/value batch = %u .", b, bKV),
                     return ge::GRAPH_FAILED);
@@ -2474,12 +2474,12 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "SH format not support q kv diff, length of q = %u , length of kv = %u.", s, seqInnerSize),
                     return ge::GRAPH_FAILED);
 
-    // actualLenDims & actualLenDimsKV 维度和长度检查
+    // actualLenDims & actualLenDimsKV dimension and length checks
     if (!CheckActualSeqLength(contextKeyParams, b, s, seqInnerSize, tempData, tempDataKV, inputLayout)) {
         return ge::GRAPH_FAILED;
     }
 
-    if (enablePA) {  // PA场景对mask的shape进行校验时，以maxBlockNumPerBatch * tempBlockSize作为tmpS2
+    if (enablePA) {  // When verifying the shape of the mask in PA scenarios, use maxBlockNumPerBatch * tempBlockSize as tmpS2
         if (!CheckPATypeAndShape(contextKeyParams, tempDataKV, (int32_t)b, (int32_t)(*n), (int32_t)h, (int32_t)tilingData.promptAttentionBaseParams.get_headNumRatio())) {
             return ge::GRAPH_FAILED;
         }
@@ -2491,7 +2491,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     if (!CheckAttenMaskShape(contextKeyParams, sparseMode, attenMaskShape, s, tmpS2 + actualSharedPrefixLen, b)) {
         return ge::GRAPH_FAILED;
     }
-    // 防护pse的数据类型和shape
+    // Data types and shape for protecting pse
     if (contextKeyParams.pseShift != nullptr) {
         usePseShift = 1;
         if (!CheckPseShiftTypeAndShape(contextKeyParams, pseShiftShape, b, *n, s, tmpS2)) {
@@ -2541,7 +2541,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 sparsePreTokens = SPARSE_MODE_INT_MAX;
                 sparseNextTokens = 0;
                 sparseModeVal = *sparseMode;
-            } else if (*sparseMode == SPARSE_MODE_RIGHT_DOWN) { // right down 的tokens计算在kernel侧
+            } else if (*sparseMode == SPARSE_MODE_RIGHT_DOWN) { // Right down tokens are calculated on the kernel side
                 sparsePreTokens = SPARSE_MODE_INT_MAX;
                 sparseModeVal = *sparseMode;
             } else if (*sparseMode == SPARSE_MODE_ALL_MASK) {
@@ -2569,7 +2569,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     return ge::GRAPH_FAILED);
 
         auto maskDataType = contextKeyParams.maskDataType;
-        // 当sparse = 2、3、4时，mask类型只支持bool、int8、uint8
+        // When sparse=2, 3, 4, the mask type only supports bool, int8, uint8
         OPS_ERR_IF((*sparseMode != SPARSE_MODE_ALL_MASK) && (maskDataType != ge::DT_BOOL) &&
                         (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -2577,7 +2577,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                         return ge::GRAPH_FAILED);
     }
     if ((sparseMode != nullptr) && (*sparseMode == SPARSE_MODE_NO_MASK)) {
-        // sparse mode，需要对 attention mask 空tensor 的2种场景做相同处理
+        // sparse mode, We need to apply the same processing to two scenarios where the attention mask is empty tensor
         if (((attenMaskShape != nullptr) && (attenMaskShape->GetStorageShape().GetShapeSize() == 0))
             || (attenMaskShape == nullptr)) {
             sparsePreTokens = SPARSE_MODE_INT_MAX;
@@ -2587,7 +2587,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     if (isDefaultMode && ((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr))) {
-        // sparse mode = 0 且有左padding的场景，对 attention mask 部分全算
+        // For scenes with sparse mode=0 and left padding, the attention mask part is fully calculated
         sparsePreTokens = SPARSE_MODE_INT_MAX;
         sparseNextTokens = SPARSE_MODE_INT_MAX;
     }
@@ -2611,7 +2611,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     "preToken absolute value should be smaller than length of k and v (length of k and v + length of prefix when enable prefix)."),
                     return ge::GRAPH_FAILED);
 
-    size_t lenDims = b; // 当前actual_seq_length数组长度等于b
+    size_t lenDims = b; // The current length of the actual_seq_length array is equal to b
     uint32_t isLayoutSH = (inputLayout == InputLayout::SH) ? 1U : 0U;
 
     std::vector<int64_t> actualSeqLengths(lenDims);
@@ -2648,14 +2648,14 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 }
                 middleActualSeqLengths += actualSeqLengths[i];
             }
-            if ((actualLenDimsKV == 0) || (tempDataKV == nullptr) || (tempDataKV->GetData<int64_t>() == nullptr)) {       // 用户没输入act_seq_kv
+            if ((actualLenDimsKV == 0) || (tempDataKV == nullptr) || (tempDataKV->GetData<int64_t>() == nullptr)) {       // The user did not input act_seq_kv
                 if (contextKeyParams.isKvContinuous == 1){
                     actualSeqLengthsKV[i] = tmpS2;
                 } else {
                     if ((inputLayout == InputLayout::BSND) || (inputLayout == InputLayout::BSH)) {
                         actualSeqLengthsKV[i] = contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(1);
                     } else {
-                        actualSeqLengthsKV[i] = contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(2);   // 2：获取第二维
+                        actualSeqLengthsKV[i] = contextKeyParams.kTensorList[i]->GetStorageShape().GetDim(2);   // 2: Obtain the second dimension
                     }
                 }
             } else {
@@ -2722,13 +2722,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     uint32_t hDivN = h / *n; // d = h / n
-    // 拦截高精度模式目前不支持shape
-    const uint32_t precisionBlockEleCut = BYTE_BLOCK / FLOAT16SIZE; // 高精度目前只支持FP16，按32/2=16对齐
+    // Intercepting high-precision mode currently does not support shape
+    const uint32_t precisionBlockEleCut = BYTE_BLOCK / FLOAT16SIZE; // High precision currently only supports FP16, aligned at 32/2=16
     OPS_ERR_IF((hDivN > DLIMIT),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "d should <= 512, but d = %u. When layout is BNSD, "
                     "d is query shape in dim 3, and layout is BSH, d = h / n", hDivN),
-                    return ge::GRAPH_FAILED); // 高精度和高性能的d均不能大于512
+                    return ge::GRAPH_FAILED); // Both high-precision and high-performance d cannot exceed 512
     if ((s > SLIMIT) || (tmpS2 > SLIMIT)) {
         OPS_LOG_W(contextKeyParams.opName,
                    "seq should <= 20M, qs = %u, kvs = %u", s, tmpS2);
@@ -2742,7 +2742,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     (hDivN % precisionBlockEleCut) != 0),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "d should be align when high precision, d = %u", hDivN),
-                    return ge::GRAPH_FAILED); // d到这里会被pad，无法获取原始值，故不打印
+                    return ge::GRAPH_FAILED); // d will be padded here and the original value cannot be obtained, so it will not be printed
     if ((inputType == ge::DT_FLOAT16) && (outputType == ge::DT_INT8)) {
         OPS_ERR_IF((inputLayout == InputLayout::SH),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -2755,13 +2755,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                         return ge::GRAPH_FAILED);
     }
 
-    // 后quant参数检查
+    // Rear Quant parameter check
     OPS_ERR_IF(CheckPostQuantParams(contextKeyParams, h, *n) != ge::GRAPH_SUCCESS,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "post quant params check failed!"),
                     return ge::GRAPH_FAILED);
 
-    // Perchannel判定待适配，先保持现有逻辑
+    // Perchannel judgment to be adapted, first maintain the existing logic
     tilingData.promptAttentionBaseParams.set_isQuant2Perchannel(0);
     tilingData.promptAttentionBaseParams.set_isQuant2BF16(0);
     if (outputType == ge::DT_INT8) {
@@ -2774,7 +2774,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     if ((curShortSocName == platform_ascendc::SocVersion::ASCEND310P )&& softmaxDataTypeNZ_ == FLOAT16SIZE) {
-        sparseModeVal = 99; // 99：310p临时用sparse字段表示是否走近似计算方案
+        sparseModeVal = 99; // 99: 310p temporarily uses the sparse field to indicate whether to adopt an approximate calculation scheme
     }
     tilingData.promptAttentionBaseParams.set_dimNumOfseq(lenDims);
     tilingData.promptAttentionBaseParams.set_scaleValue(*scaleValue);
@@ -2802,7 +2802,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     uint32_t originHeadSize = tilingData.promptAttentionBaseParams.get_headSize();
     uint32_t blockElementCnt = BYTE_BLOCK / dataTypeSize;
-    if (originHeadSize % blockElementCnt != 0) { // 判断D是否为32B对齐，以fp16类型，元素个数为16
+    if (originHeadSize % blockElementCnt != 0) { // Determine if D is aligned with 32B, using fp16 type with 16 elements
         tilingData.promptAttentionBaseParams.set_alignedHeadSize(((
             originHeadSize + blockElementCnt - 1) / blockElementCnt) * blockElementCnt);
         isDNoTail = false;
@@ -2810,14 +2810,14 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         tilingData.promptAttentionBaseParams.set_alignedHeadSize(originHeadSize);
     }
 
-    // 检查kv antiquant参数 - scale和offset的shape
+    // Check the kv antiquant parameters - shape of scale and offset
     uint32_t nKV = *n / tilingData.promptAttentionBaseParams.get_headNumRatio();
     uint32_t hKV = h / tilingData.promptAttentionBaseParams.get_headNumRatio();
     if (enableKvAntiquant && !CheckAntiquantParamsShape(contextKeyParams, antiquantScaleShape, antiquantOffsetShape, nKV, hDivN, hKV, tilingData)) {
         return ge::GRAPH_FAILED;
     }
 
-    // 判断是否进 new tiling
+    // Determine whether to enter new tiling
     bool useNewTiling = true;
     bool useBalanceTiling = true;
     bool noInputActualSeqKV = contextKeyParams.fromTilingSink == 0 ? ((actualLenDimsKV == 0) || (tempDataKV == nullptr) || (tempDataKV->GetData<int64_t>() == nullptr)) : true;
@@ -2830,10 +2830,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         useNewTiling = false;
     }
     if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || (enablePA)) {
-        useNewTiling = true; // 高精度模式不走老模板
+        useNewTiling = true; // High precision mode does not follow the old template
     }
 
-    // 目前只针对bs=1的场景，待优化
+    // Currently only applicable to scenarios where bs=1, awaiting optimization
     if ((needInit == 1) || (lenDims != 1)) {
         useBalanceTiling = false;
     }
@@ -2847,7 +2847,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
               "inputLayout is %d, innerPrecise is %lu, "
               "scaleValue is %f, preTokens is %ld, nextTokens is %ld",
               inputLayout, innerPrecise, *scaleValue, *preTokens, *nextTokens);
-    // 推理出tiling模式 是否D轴切分，是否S2全载，是否CV分离，是否使用matmul norm模板
+    // Infer whether the tiling mode is D-axis split, S2 full load, CV diff, and whether to use the matmul norm template
     InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
     EnableSplitSeqOneN(tilingData, contextKeyParams, hDivN);
 
@@ -2856,7 +2856,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     uint32_t softmaxSInnerFactor;
     uint32_t softmaxSOuterFactor;
 
-    // 当前不会出现D拆分场景, 分块时默认splitD=0
+    // Currently, there will be no D splitting scenario, and splitD=0 is default when splitting
     if (tilingMod == TilingMod::CVSAME) {
         OPS_ERR_IF(lenDims > 128,
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -2947,7 +2947,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 void PromptFlashAttentionTiling::InferTilingMod(const ContextParamsForPFATiling& contextKeyParams, const std::vector<int64_t>& actualSeqLengths, const std::vector<int64_t>& actualSeqLengthsKV,
                                                 uint32_t actualSeqArrayLen, uint32_t hDivN, uint32_t seqInnerSize, int32_t sparseModeVal)
 {
-    if (hDivN > DSPLIT_THRESHOLDS_512) {   // D切分阈值 // S1S2D切分fp16和int8类型
+    if (hDivN > DSPLIT_THRESHOLDS_512) {   // D segmentation threshold // S1S2D splits into fp16 and int8 types
         splitD = 1;
     }
 
@@ -2960,7 +2960,7 @@ void PromptFlashAttentionTiling::InferTilingMod(const ContextParamsForPFATiling&
         tilingMod = TilingMod::CVDIFF;
     }
 
-    // 判断是否使用norm模板
+    // Determine whether to use the norm template
     if (curShortSocName != platform_ascendc::SocVersion::ASCEND310P) {
         int64_t minActualSeqLengths = INT64_MAX;
         int64_t minActualSeqLengthsKV = INT64_MAX;
@@ -2971,7 +2971,7 @@ void PromptFlashAttentionTiling::InferTilingMod(const ContextParamsForPFATiling&
         if (minActualSeqLengths >= MATMUL_NORM_MIN_SEQ && minActualSeqLengthsKV >= MATMUL_NORM_MIN_SEQ && hDivN == MATMUL_NORM_MIN_HEADSIZE &&
             inputType == ge::DT_FLOAT16 && contextKeyParams.kDataType == ge::DT_FLOAT16 &&
             contextKeyParams.maskDataType == ge::DT_BOOL && outputType == ge::DT_FLOAT16 && usePseShift == 0 &&
-            inputLayout == InputLayout::BNSD && sparseModeVal == SPARSE_MODE_BAND && (!enablePA)) {     // 当前仅针对X1场景开放matmul norm模板
+            inputLayout == InputLayout::BNSD && sparseModeVal == SPARSE_MODE_BAND && (!enablePA)) {     // Currently, only the matmul norm template is open for the X1 scenario
             enableMatmulNorm = true;
         }
     }
@@ -2982,23 +2982,23 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTiling(uint32_t hDivN, uint3
                                                            uint32_t maskElemSize, uint32_t& sOuterFactor,
                                                            uint32_t& sInnerFactor, PromptFlashAttentionTilingData& tilingData)
 {
-    // D不切分，S2固定切成128大小，S1调整大小做切分
+    // D is not split, S2 is fixed and cut into 128 sizes, S1 adjusts the size for splitting
     uint32_t minFactor = 128U;  // Souter
     uint32_t rectangleFactor = 128U; // Sinner
     uint32_t seqFactorThreshold = 128U;
     uint32_t dSplitFactor = hDivN;
-    // 310P涉及nz2nd转换 当前不能随意提升基本块大小
+    // 310P involves nz2nd conversion, and currently cannot arbitrarily increase the basic block size
     if (curShortSocName != platform_ascendc::SocVersion::ASCEND310P) {
         const uint32_t littleDLimit = 64;
         if ((tilingData.promptAttentionBaseParams.get_useMask() == 0) && (hDivN <= littleDLimit)) {
-            // 如果没有配置attentionMask， 可以节省attentionMask的UB空间用于softmax计算
-            // 此场景中，在d比较小的情况下，可以调整基本块Sinner的大小到256，提升计算性能
+            // If attentionMask is not configured, it can save UB space for softmax calculation
+            // In this scenario, when d is relatively small, the size of the basic block Sinner can be adjusted to 256 to improve computational performance
             rectangleFactor = 256;
         }
-        // 策略 当分核心不够时 对 souter 初始值减半，最低到32
+        // Strategy: When there are not enough sub cores, halve the initial value of the souter to a minimum of 32
         while (n * middleActualSeqLengths / seqFactorThreshold <= coreNum) {
             seqFactorThreshold = seqFactorThreshold / 2;  // div 2
-            if (seqFactorThreshold <= 32) { // 最低到32
+            if (seqFactorThreshold <= 32) { // Minimum to 32
                 break;
             }
         }
@@ -3010,8 +3010,8 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTiling(uint32_t hDivN, uint3
     }
     minFactor = rectangleQueue.front();
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-        minFactor = std::min(minFactor, (tilingData.promptAttentionBaseParams.get_seqSize() + 16 - 1) / 16 * 16); // 向上取整到16的整数倍
-        rectangleFactor = std::min(rectangleFactor, (tilingData.promptAttentionBaseParams.get_seqInnerSize() + 16 - 1) / 16 * 16); // 向上取整到16的整数倍
+        minFactor = std::min(minFactor, (tilingData.promptAttentionBaseParams.get_seqSize() + 16 - 1) / 16 * 16); // Round up to an integer multiple of 16
+        rectangleFactor = std::min(rectangleFactor, (tilingData.promptAttentionBaseParams.get_seqInnerSize() + 16 - 1) / 16 * 16); // Round up to an integer multiple of 16
     }
 
     while (true) {
@@ -3095,8 +3095,8 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionComputeCVDiffParams(PromptF
         do {
             srcShape = Shape({sKvAntiquantFactor, tilingData.promptAttentionBaseParams.get_alignedHeadSize()});
             GetAscendAntiQuantMaxMinTmpSize(srcShape, scaleShape, false, ge::DT_INT8, inputType, kvAntiquantApiSizeMax, kvAntiquantApiSize);
-            ubSizeRemain = ubSizeRemainTmp - kvAntiquantApiSize - tilingData.promptAttentionBaseParams.get_alignedHeadSize() * 2 * FLOAT16SIZE - // scale offset fp16，headSize的2倍乘fp16的size
-                (sKvAntiquantFactor * tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE) * 1);   // 输入输出
+            ubSizeRemain = ubSizeRemainTmp - kvAntiquantApiSize - tilingData.promptAttentionBaseParams.get_alignedHeadSize() * 2 * FLOAT16SIZE - // scale offset fp16, 2 is used for alignment 
+                (sKvAntiquantFactor * tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE) * 1);   // Input/output
             if (ubSizeRemain < 0) {
                 sKvAntiquantFactor -= 1;
             }
@@ -3128,13 +3128,13 @@ bool PromptFlashAttentionTiling::FindOptimalTilingSouter(PromptFlashAttentionTil
     uint32_t& sOuterFactor, uint32_t &sInnerFactor, uint32_t &softmaxSOuterFactor,
     int64_t ubSize, uint32_t typeByteSize, uint32_t maskTypeSize)
 {
-    // 此函数为固定Sinner为1024或kvs，减少Souter来使ub够用,当前只有Int8使用
+    // This function has a fixed Sinner of 1024 or kvs, reducing Souter to make ub sufficient. Currently, only Int8 is using it
     auto tmpShape = Shape({softmaxSOuterFactor, sInnerFactor});
     int64_t softmaxTmpSize = 0;
     int64_t softmaxFlashTmpSize = 0;
     int64_t queueBufferSize = 0;
 
-    // 临时方案，先用int32_t类型的Tmp变量计算，后续做优化，将入参改为int32_t类型
+    // Temporary solution, first calculate using the Tmp variable of type int32_t, and then optimize by changing the input parameter to type int32_t
     int32_t sOuterFactorTmp = (int32_t)sOuterFactor;
     int32_t sInnerFactorTmp = (int32_t)sInnerFactor;
     int32_t softmaxSOuterFactorTmp = (int32_t)softmaxSOuterFactor;
@@ -3146,7 +3146,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingSouter(PromptFlashAttentionTil
 
     uint32_t pseShiftCastSize = 0U;
     if (usePseShift == 1 && (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || pseShiftElemType == ge::DT_BF16)) {
-        pseShiftCastSize = FLOAT32SIZE;   // 在高精度生效或者bf16情况，pse需要做cast，申请ub
+        pseShiftCastSize = FLOAT32SIZE;   // In the case of high-precision effectiveness or bf16, pse needs to do a cast and apply for ub
     }
 
     uint32_t kvAntiquantApiSizeMax = 0U;
@@ -3154,9 +3154,9 @@ bool PromptFlashAttentionTiling::FindOptimalTilingSouter(PromptFlashAttentionTil
     auto srcShape = Shape({1, tilingData.promptAttentionBaseParams.get_alignedHeadSize()});
     auto scaleShape = Shape({1, tilingData.promptAttentionBaseParams.get_alignedHeadSize()});
     GetAscendAntiQuantMaxMinTmpSize(srcShape, scaleShape, false, ge::DT_INT8, inputType, kvAntiquantApiSizeMax, kvAntiquantApiSize);
-    // 最小antiquant ub: api + scale offset + 输入输出每次只处理一行
+    // Minimum antiquant ub: api + scale offset + input/output only processes one line at a time
     int64_t minAntiquantUbSizeNeed = kvAntiquantApiSize + tilingData.promptAttentionBaseParams.get_alignedHeadSize() * 2 * FLOAT16SIZE + // scale offset fp16
-                tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE); // 输入int8 输出fp16
+                tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE); // Input int8 and output fp16
 
     ubSizeRemain = 0;
     while (ubSizeRemain <= 0 && sOuterFactorTmp > 0) {
@@ -3188,7 +3188,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingSouter(PromptFlashAttentionTil
         int64_t maskBmm2ShareSize = std::max(int64_t(queueBufferSize * pseMaskMaxSize),
             int64_t(tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() * typeByteSize));
         ubSizeRemain = ubSize - apiTmpSize - (tilingData.promptAttentionTensorSizeRect.get_mmResUbSize() * NUM_2 + // 2:2 mm ub
-                    tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() +       // bmm2ResPrev常驻UB
+                    tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() +       // bmm2ResPrev resident in UB
                     SOFTMAX_BUFFER_NUM * tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize()) *
                     typeByteSize - maskBmm2ShareSize - tilingData.promptAttentionTensorSizeRect.get_selectSpaceUbSize() -
                     pseShiftBufferSize * pseShiftCastSize;
@@ -3217,7 +3217,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
     int64_t softmaxFlashTmpSize = 0;
     int64_t queueBufferSize = 0;
 
-    // 临时方案，先用int32_t类型的Tmp变量计算，后续做优化，将入参改为int32_t类型
+    // Temporary solution, first calculate using the Tmp variable of type int32_t, and then optimize by changing the input parameter to type int32_t
     int32_t sOuterFactorTmp = (int32_t)sOuterFactor;
     int32_t sInnerFactorTmp = (int32_t)sInnerFactor;
     int32_t softmaxSOuterFactorTmp = (int32_t)softmaxSOuterFactor;
@@ -3230,7 +3230,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
 
     uint32_t pseShiftCastSize = 0U;
     if ((usePseShift == 1) && (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || pseShiftElemType == ge::DT_BF16)) {
-        pseShiftCastSize = FLOAT32SIZE;   // 在高精度生效或者bf16情况，pse需要做cast，申请ub
+        pseShiftCastSize = FLOAT32SIZE;   // In the case of high-precision effectiveness or bf16, pse needs to do a cast and apply for ub
     }
     if (enablePA) {
         sInnerFactorStep = tilingData.promptAttentionBaseParams.get_blockSize();
@@ -3240,7 +3240,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
     auto srcShape = Shape({1, tilingData.promptAttentionBaseParams.get_alignedHeadSize()});
     auto scaleShape = Shape({1, tilingData.promptAttentionBaseParams.get_alignedHeadSize()});
     GetAscendAntiQuantMaxMinTmpSize(srcShape, scaleShape, false, ge::DT_INT8, inputType, kvAntiquantApiSizeMax, kvAntiquantApiSize);
-    // 最小antiquant ub: api + scale offset + 输入输出每次只处理一行
+    // Minimum antiquant ub: api + scale offset + input/output only processes one line at a time
     int64_t minAntiquantUbSizeNeed = kvAntiquantApiSize + tilingData.promptAttentionBaseParams.get_alignedHeadSize() * 2 * FLOAT16SIZE + // scale offset fp16
                 tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE); // 输入int8 输出fp16
 
@@ -3249,13 +3249,13 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
     if (tilingData.promptAttentionBaseParams.get_isQuant2Perchannel() == 1) {
         uint32_t floatSize = 4;
         uint32_t bf16Size = 2;
-        postQuantUbSize = 2 * floatSize * tilingData.promptAttentionBaseParams.get_headSize();     // 2 为 scale2 和 offset2
+        postQuantUbSize = 2 * floatSize * tilingData.promptAttentionBaseParams.get_headSize();     // 2: scale2, offset2
         if (tilingData.promptAttentionBaseParams.get_isQuant2BF16() == 1) {
-            postQuantUbSize += 2 * bf16Size * tilingData.promptAttentionBaseParams.get_headSize(); // 2 为 scale2 和 offset2
+            postQuantUbSize += 2 * bf16Size * tilingData.promptAttentionBaseParams.get_headSize(); // 2: scale2, offset2
         }
     }
 
-    // AscendQuant预留ub空间
+    // AscendQuant reserves ub space
     auto postQuantSrcShape = Shape({sOuterFactor, tilingData.promptAttentionBaseParams.get_alignedHeadSize()});
     uint32_t bmm2ResTypeSize = (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || (inputType == ge::DT_BF16)) ? FLOAT32SIZE : FLOAT16SIZE;
     uint32_t postQuantApiSizeMax = 0U;
@@ -3298,7 +3298,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
             int64_t maskBmm2ShareSize = std::max(int64_t(queueBufferSize * pseMaskMaxSize),
                 int64_t(tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() * typeByteSize));
             ubSizeRemain = ubSize - apiTmpSize - (tilingData.promptAttentionTensorSizeRect.get_mmResUbSize() * NUM_2 + // 2:2 mm ub
-                        tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() +       // bmm2ResPrev常驻UB
+                        tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() +       // bmm2ResPrev resident in UB
                         SOFTMAX_BUFFER_NUM * tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize()) *
                         typeByteSize - maskBmm2ShareSize - tilingData.promptAttentionTensorSizeRect.get_selectSpaceUbSize() -
                         pseShiftBufferSize * pseShiftCastSize - postQuantUbSize - postQuantApiSizeMin;
@@ -3328,8 +3328,8 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     uint32_t maskElemSize, uint32_t& sOuterFactor, uint32_t& sInnerFactor, uint32_t& softmaxSOuterFactor,
     PromptFlashAttentionTilingData& tilingData)
 {
-    // 新softmax tiling策略，mm1 mm2 统一big tiling（如: mm1=256x512, mm2=256xhead_size), softmax根据ub空间横向切big tiling成多次long tiling计算（如：softmax=32x512）
-    // softmax根据ub空间横向切big tiling成多次long tiling计算（如：softmax=32x512）
+    // New softmax tiling strategy, unified big tiling for mm1 mm2 (e.g. mm1=256x512, mm2=256xhead_size), softmax calculates multiple long tiling based on the UB space by horizontally cutting the big tiling into multiple long tiling (e.g. softmax=32x512)
+    // Softmax calculates multiple long tiling based on the UB space by horizontally slicing big tiling (e.g. softmax=32x512)
     uint32_t minFactor = CVDIFF_SOUTER_FACTOR_DEFAULT;
     uint32_t rectangleFactor = CVDIFF_SINNER_FACTOR_DEFAULT;
     const uint32_t softmaxUbSize = CVDIFF_MM1RES_UB_SIZE;
@@ -3340,44 +3340,44 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     softmaxSOuterFactor = softmaxUbSize / rectangleFactor;
 
     if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ||
-        (inputType == ge::DT_BF16)) {      // 高精度模式或bf16生效时，起始tiling块做调整
+        (inputType == ge::DT_BF16)) {      // When high-precision mode or BF16 takes effect, adjust the starting tiling block
         if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 200) {            // D: [200, ...)
-            minFactor = 64;    // 64: 调整基本块Souter的大小到64
-            rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
-            softmaxSOuterFactor = 8;  // 8：调整softmaxSOuter为8
+            minFactor = 64;           // 64: Adjust the size of the basic block Souter to 64
+            rectangleFactor = 512;    // 512: Adjust the size of the basic block Sinner to 512
+            softmaxSOuterFactor = 8;  // 8: Adjust softmaxSOuter to 8
         } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 128) {     // D: [128, 200)
-            minFactor = 128;          // 128：调整基本块Souter的大小到128
-            rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
-            softmaxSOuterFactor = 8;  // 8：调整softmaxSOuter为8
+            minFactor = 128;          // 128: Adjust the size of the basic block Souter to 128
+            rectangleFactor = 512;    // 512: Adjust the size of the basic block Sinner to 512
+            softmaxSOuterFactor = 8;  // 8: Adjust softmaxSOuter to 8
         } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 32) {      // D: [32, 128)
-            minFactor = 128;          // 128：调整基本块Souter的大小到128
-            rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
-            softmaxSOuterFactor = 16; // 16：调整softmaxSOuter为16
+            minFactor = 128;          // 128: Adjust the size of the basic block Souter to 128
+            rectangleFactor = 512;    // 512: Adjust the size of the basic block Sinner to 512
+            softmaxSOuterFactor = 16; // 16: Adjust softmaxSOuter to 16
         } else {                                                                            // D: (0, 32)
-            minFactor = 128;          // 128：调整基本块Souter的大小到128
-            rectangleFactor = 512;    // 512: 调整基本块Sinner的大小到512
-            softmaxSOuterFactor = 32; // 32：调整softmaxSOuter为32
+            minFactor = 128;          // 128: Adjust the size of the basic block Souter to 128
+            rectangleFactor = 512;    // 512: Adjust the size of the basic block Sinner to 512
+            softmaxSOuterFactor = 32; // 32: Adjust softmaxSOuter to 32
         }
     }
     if (enablePA) {
-        minFactor = 64;  // PA场景，Souter从64开始切，尽量保证Sinner不切，从而让Single是blockSize倍数
+        minFactor = 64;  // In the PA scenario, Souter starts cutting from 64 and tries to ensure that Sinner does not cut, so that Single is a multiple of blockSize
     }
-    if (tilingData.promptAttentionBaseParams.get_seqSize() <= CVDIFF_SMALL_QS_THRESHOLDS) { // 最小基本块大小
-        minFactor = CVDIFF_SMALL_QS_THRESHOLDS; // 调小S1，避免mm1 多余计算
+    if (tilingData.promptAttentionBaseParams.get_seqSize() <= CVDIFF_SMALL_QS_THRESHOLDS) { // Minimum basic block size
+        minFactor = CVDIFF_SMALL_QS_THRESHOLDS; // Reduce S1 to avoid unnecessary calculation of mm1
         if ((tilingData.promptAttentionBaseParams.get_seqInnerSize() > CVDIFF_SINNER_FACTOR_SMALL_QS)
-            && (tilingData.promptAttentionBaseParams.get_useMask() == 0)) { //只有在没有mask的场景可以设置为2048
-            rectangleFactor = CVDIFF_SINNER_FACTOR_SMALL_QS; // 调大S2，提高softmax 吞吐量
+            && (tilingData.promptAttentionBaseParams.get_useMask() == 0)) { // Only in scenes without masks can it be set to 2048
+            rectangleFactor = CVDIFF_SINNER_FACTOR_SMALL_QS; // Increase S2 to improve softmax throughput
         }
         softmaxSOuterFactor = softmaxUbSize / rectangleFactor;
 
-        // 调小 softmaxouter，减小至真实 souter
+        // Reduce softmaxouter to the true souter
         if ( tilingData.promptAttentionBaseParams.get_seqSize() < softmaxSOuterFactor) {
             softmaxSOuterFactor = tilingData.promptAttentionBaseParams.get_seqSize();
         }
     }
 
     if (enableKvAntiquant) {
-        uint32_t sInnerMax = 1024 * 256 / tilingData.promptAttentionBaseParams.get_alignedHeadSize();   // workspace增加不大于50M
+        uint32_t sInnerMax = 1024 * 256 / tilingData.promptAttentionBaseParams.get_alignedHeadSize();   // The increase in workspace should not exceed 50M
         sInnerMax = (sInnerMax + THIRTY_ONE) / UB_ALIGN * UB_ALIGN;
         rectangleFactor = rectangleFactor > sInnerMax ? sInnerMax : rectangleFactor;
         softmaxSOuterFactor = softmaxUbSize / rectangleFactor;

@@ -77,7 +77,7 @@ __aicore__ inline void PromptFlashAttentionBNSTillingNSWithBNSDNoTailKVNZ<T, U, 
     this->b1Local_ = this->b1Buf_.template Get<mmOutputType>();
     this->b2Local_ = this->b2Buf_.template Get<mmOutputType>();
     if (this->isOuterLoopStart_) {
-        // L1驻留 SetTensorA获取L1即可
+        // L1 Residency SetTensorA to Obtain L1
         this->CopyND2NZOnTheFly(this->b1Local_, this->keyGm[this->tensorBCoreOffset], this->singleProcessSInnerSize, 
             this->tilingData->promptAttentionBaseParams.headSize, this->tilingData->promptAttentionBaseParams.headSize, true);      
     }
@@ -155,7 +155,7 @@ __aicore__ inline void PromptFlashAttentionBNSTillingNSWithBNSDNoTailKVNZ<T, U, 
     }
     int sNum = this->tilingData->promptAttentionBaseParams.dimNumOfseq;
 
-    // 临时复用
+    // Temporary reuse
     // CoreHeadNumTail to coreNStart
     // actualS1 to coreNEnd
     // actualCoreNums to coreSidStart

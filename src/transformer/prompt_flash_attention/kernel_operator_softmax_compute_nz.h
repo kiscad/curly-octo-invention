@@ -88,7 +88,7 @@ __aicore__ inline void ReduceSumLastNZImplPFA(const LocalTensor<half>& dst, cons
     }
 
     SetVectorMask<half, MaskMode::COUNTER>(0, reduceParam.srcM * 16);    // 16: FLOAT_NUM_PER_BLK
-    BlockReduceSum<half, false>(dst, dst, reduceParam.srcM / 8, MASK_PLACEHOLDER, 1, 1, 8);     // 8: 8个元素对齐
+    BlockReduceSum<half, false>(dst, dst, reduceParam.srcM / 8, MASK_PLACEHOLDER, 1, 1, 8);     // 8: Align 8 elements
     SetMaskNorm();
     ResetMask();
 

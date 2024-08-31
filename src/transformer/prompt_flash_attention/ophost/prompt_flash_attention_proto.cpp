@@ -40,7 +40,7 @@ ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext* context)
   if (inputLayout == "BNSD_BSND") {
     *attentionOutShape = *query_shape;
     attentionOutShape->SetDim(0, query_shape->GetDim(0));
-    attentionOutShape->SetDim(1, query_shape->GetDim(2));       // 2: 获取第二维
+    attentionOutShape->SetDim(1, query_shape->GetDim(2));       // 2: Obtain the second dimension
     attentionOutShape->SetDim(2, query_shape->GetDim(1));       // 2: DIM_NUM_2
     attentionOutShape->SetDim(3, query_shape->GetDim(3));       // 3: DIM_NUM_3
   } else {

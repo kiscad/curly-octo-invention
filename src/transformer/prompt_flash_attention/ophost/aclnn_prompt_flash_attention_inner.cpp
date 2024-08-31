@@ -151,9 +151,9 @@ static aclnnStatus analysisAxis(const aclTensor *query, const aclTensor *key, co
     Shape kShape = key->GetViewShape();
     shapeInfo.dimNum = qShape.GetDimNum();
 
-    // 记录轴的长度 b, n2, g, s1, s2, d
-    // H1等于N1*D, H2等于N2*D
-    // N1等于g*N2
+    // Record the length of the axis b, n2, g, s1, s2, d
+    // H1 = N1*D, H2 = N2*D
+    // N1 = g*N2
     shapeInfo.axes.n1 = headNum;
 
     if (strlen(inputLayout) != 0) {
@@ -289,7 +289,7 @@ static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTenso
         return ACLNN_SUCCESS;
     }
 
-    // 根据dtype计算D补齐时，考虑输入q, k, v和输出，只要有int8类型，均按32元素对齐
+    // When D padding is calculated based on dtype, the input q, k, v, and output format need to be considered. As long as there is the int8 type, the elements are aligned by 32.
     DataType queryDataType = query->GetDataType();
     DataType keyDataType = key->GetDataType();
     DataType valueDataType = value->GetDataType();
@@ -321,7 +321,7 @@ static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTenso
 
 static inline const aclTensor *GeneratePaddings(int32_t dimNum, int32_t padNum, aclOpExecutor *executor)
 {
-    // 2代表每根轴的前后都可以补0
+    // 2 represents that 0 can be added to the front and back of each axis
     FVector<int64_t> padVec(dimNum * 2, 0);
     padVec[padVec.size() - 1] = padNum;
 
@@ -526,7 +526,7 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
     const DataType valueDataType = value->GetDataType();
     const DataType outputDataType = attentionOut->GetDataType();
 
-    // 当前 PFA支持场景，q k v datatype需要一致
+    // In the current PFA scenario, the datatypes of q, k, and v must be the same.
     if ((queryDataType != keyDataType) || (queryDataType != valueDataType)) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Please check input Tensor datatype. "
             "The combination of [queryDataType]: %s, [keyDataType]: %s, [valueDataType]: %s is not supported by PFA.",
@@ -556,7 +556,7 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
         }
     }
 
-    // 当前仅在量化相关场景（int8进/fp16出 或 fp16进/int8出）时输入输出dtype不同
+    // Currently, only the input and output dtype are different when quantifying related scenarios (int8_in/fp16_out or fp16_in/int8_out)
     if (queryDataType != outputDataType) {
         bool isQuant = ((queryDataType == DataType::DT_INT8 && outputDataType == DataType::DT_FLOAT16) || 
         (queryDataType == DataType::DT_FLOAT16 && outputDataType == DataType::DT_INT8) ||
@@ -569,7 +569,7 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
         }
     }
 
-    // int8量化场景，不支持 fp16类型 atten mask 
+    // Int8 quantization scene, does not support fp16 type atten mask
     if (attenMask != nullptr) {
         const std::set<DataType> validMaskType = {DataType::DT_FLOAT16, DataType::DT_INT8,
             DataType::DT_UINT8, DataType::DT_BOOL};
@@ -623,11 +623,11 @@ aclnnStatus aclnnInnerPromptFlashAttentionGetWorkspaceSize(
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
-    // 检查必选输入指针是否为空
+    // Check if the required input pointer is empty
     CHECK_RET(CheckNotNull(query, key, value, inputLayout, attentionOut), ACLNN_ERR_PARAM_NULLPTR);
 
-    // b, n1, s1 为0时，不进行任何处理
-    // n2, s2, d 为0时，直接调用l0接口处理
+    // When b, n1, s1 = 0, no processing is performed
+    // When n2, s2, d = 0, directly call the l0 interface for processing
     if (attentionOut->IsEmpty()) {
         *workspaceSize = 0;
         uniqueExecutor.ReleaseTo(executor);
@@ -669,7 +669,7 @@ aclnnStatus aclnnInnerPromptFlashAttention(void *workspace, uint64_t workspaceSi
                                            const aclrtStream stream)
 {
     L2_DFX_PHASE_2(aclnnInnerPromptFlashAttention);
-    // 固定写法，调用框架能力，完成计算
+    // Fixed format. The calculation is completed by calling the framework capability.
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 

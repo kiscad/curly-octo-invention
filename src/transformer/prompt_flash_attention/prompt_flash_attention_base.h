@@ -62,7 +62,7 @@ struct PromptFlashAttentionTypeTraits<half, Mode::HighPrecision>
     using mmOutputType = float;
     using softmaxType = float;
     using pseShiftType = half;
-    using pseShiftCastType = float;  // pseShiftCastType只有在高精度和bf16的情况下为fp32
+    using pseShiftCastType = float;  // pseShiftCastType is only fp32 in the case of high precision and bf16
 };
 
 template<>
@@ -73,7 +73,7 @@ struct PromptFlashAttentionTypeTraits<bfloat16_t>
     using mmOutputType = float;
     using softmaxType = float;
     using pseShiftType = bfloat16_t;
-    using pseShiftCastType = float;  // pseShiftCastType只有在高精度和bf16的情况下为fp32
+    using pseShiftCastType = float;  // pseShiftCastType is only fp32 in the case of high precision and bf16
 };
 #endif
 
@@ -597,10 +597,10 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::ElewiseComp
             LocalTensor<uint8_t> selectSpace = selectSpaceUb.Get<uint8_t>(selectSpaceUbSize);
             mmOutputType scalar;
             if constexpr (IsSameType<mmOutputType, float>::value) {
-                uint32_t tmp = 0xFF7FFFFF;  // float最小值
+                uint32_t tmp = 0xFF7FFFFF;  // Minimum of float
                 scalar = *((float *)&tmp);
             } else {
-                uint16_t tmp = 0xFBFF;   // pf16最小值
+                uint16_t tmp = 0xFBFF;   // Minimum of FP16
                 scalar = *((half *)&tmp);
             }
             SelectWithBytesMaskShapeInfo selectWithBytesMaskShapeInfo;
@@ -782,7 +782,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::Bmm2Compute
                   (IsSameType<mmInputType, half>::value &&
                   IsSameType<mmOutputType, float>::value)) {
         pipe_barrier(PIPE_V);
-        LocalTensor<mmInputType> tmpBmm2ResCastTensor; // 原地Cast
+        LocalTensor<mmInputType> tmpBmm2ResCastTensor; // Cast in situ
         tmpBmm2ResCastTensor = bmm2ResL1.template ReinterpretCast<mmInputType>();
         tmpBmm2ResCastTensor.SetSize(bmm2ResL1.GetSize());
         Cast(tmpBmm2ResCastTensor, bmm2ResL1, RoundMode::CAST_ROUND, bmm2ResL1.GetSize());
@@ -1010,7 +1010,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
         outputQuantRes = bmm2ResUb.template ReinterpretCast<int8_t>();
         outputQuantRes.SetSize(bmm2ResUb.GetSize());
         QuantCompute(outputQuantRes, bmm2ResUb, quantScale2, quantOffset2, bmm2ResUbSize);
-        // 量化vecor计算和datacopy间插同步保证时序
+        // Quantifying vector computation and interpolating synchronization between datacopy to ensure timing
         event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
         SetFlag<HardEvent::V_MTE3>(enQueEvtID);
         WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
@@ -1057,7 +1057,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
     if constexpr (IsSameType<O, bfloat16_t>::value ||
                   (IsSameType<O, half>::value &&
                   IsSameType<mmOutputType, float>::value)) {
-        LocalTensor<O> tmpBmm2ResCastTensor; // 原地Cast
+        LocalTensor<O> tmpBmm2ResCastTensor; // Cast in situ
         tmpBmm2ResCastTensor = bmm2ResUb.template ReinterpretCast<O>();
         tmpBmm2ResCastTensor.SetSize(bmm2ResUb.GetSize());
         pipe_barrier(PIPE_V);
@@ -1104,7 +1104,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
         outputQuantRes = bmm2ResUb.template ReinterpretCast<int8_t>();
         outputQuantRes.SetSize(bmm2ResUb.GetSize());
         QuantCompute(outputQuantRes, bmm2ResUb, quantScale2, quantOffset2, bmm2ResUbSize);
-        // 量化vecor计算和datacopy间插同步保证时序
+        // Insert synchronization between quantization calculation and datacopy to ensure accurate timing.
         event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
         SetFlag<HardEvent::V_MTE3>(enQueEvtID);
         WaitFlag<HardEvent::V_MTE3>(enQueEvtID);

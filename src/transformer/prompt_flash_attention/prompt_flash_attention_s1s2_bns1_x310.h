@@ -108,7 +108,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeEachCoreSI
         }
         outerSize = this->isOuterTail_ ? this->singleProcessSOuterSizeTail : this->singleProcessSOuterSize;
         this->fetchOuterSize_ = outerSize; // fetch outersize
-        // L1驻留 SetTensorA获取L1即可
+        // L1 residency SetTensorA to Obtain L1
         this->CopyND2NZOnTheFly(this->a1Local_, this->queryGm[this->tensorACoreOffset], outerSize, 
             this->tilingData->promptAttentionBaseParams.headSize, this->queryStride, true);
         
@@ -155,7 +155,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeEachCoreSI
         event_t eventID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
         SetFlag<HardEvent::V_MTE3>(eventID);
         WaitFlag<HardEvent::V_MTE3>(eventID);
-        // 将valueGM copy到L1
+        // Copy valueGM to L1
         this->c1Local_ = this->c1Buf_.template Get<mmOutputType>();
         this->CopyND2NZOnTheFly(this->c1Local_, this->valueGm[this->valueOffset], innerSize, 
             this->tilingData->promptAttentionBaseParams.headSize, this->keyValueStride, true);
@@ -225,7 +225,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeEachCore(u
     }
     int sNum = this->tilingData->promptAttentionBaseParams.dimNumOfseq;
 
-    // 临时复用
+    // Temporary reuse
     // CoreHeadNumTail to coreNStart
     // actualS1 to coreNEnd
     // actualCoreNums to coreSidStart

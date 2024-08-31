@@ -52,5 +52,5 @@ ge::graphStatus TilingPrepareForPromptFlashAttention(gert::TilingParseContext* c
 IMPL_OP_OPTILING(PromptFlashAttention)
     .TilingInputsDataDependency({ACTUAL_SEQ_Q_INDEX_PFA, ACTUAL_SEQ_KV_INDEX_PFA})
     .Tiling(TilingPromptFlashAttention)
-    .TilingParse<PromptFlashAttentionCompileInfo>(TilingPrepareForPromptFlashAttention); // 向框架注册入口函数
+    .TilingParse<PromptFlashAttentionCompileInfo>(TilingPrepareForPromptFlashAttention); // Register entrance functions to the framework
 }  // namespace optiling

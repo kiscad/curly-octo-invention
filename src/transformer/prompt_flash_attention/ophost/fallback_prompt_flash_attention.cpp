@@ -91,7 +91,7 @@ graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
   int64_t sparseMode = *get_sparseMode;
   int64_t innerPrecise = *get_innerPrecise;
 
-  if (innerPrecise < 0 || innerPrecise > 3) {   // innerPrecise = 2,3对应行无效的高精度和高性能
+  if (innerPrecise < 0 || innerPrecise > 3) {   // innerPrecise=2,3 corresponds to high-precision mode with invalid rows.
     OPS_LOG_E("aclnnfallback", "invalid innerPrecise(%ld). Only support 0~3 now.", innerPrecise);
     return GRAPH_FAILED;
   }

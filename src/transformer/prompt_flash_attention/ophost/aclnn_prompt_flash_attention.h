@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 /**
- * @brief aclnnPromptFlashAttention的第一段接口，根据具体的计算流程，计算workspace大小。
+ * @brief The first interface of aclnnPromptFlashAttention is used to calculate the workspace size based on the specific calculation process.
  * @domain aclnn_math
 */
 __attribute__ ((visibility("default"))) aclnnStatus aclnnPromptFlashAttentionGetWorkspaceSize(
@@ -39,7 +39,7 @@ __attribute__ ((visibility("default"))) aclnnStatus aclnnPromptFlashAttentionGet
     aclOpExecutor **executor);
 
 /**
- * @brief aclnnPromptFlashAttention的第二段接口，用于执行计算。
+ * @brief The second interface of aclnnPromptFlashAttention is used to perform calculations.
 */
 __attribute__ ((visibility("default"))) aclnnStatus aclnnPromptFlashAttention(
     void *workspace,
