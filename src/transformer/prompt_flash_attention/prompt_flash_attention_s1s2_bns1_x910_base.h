@@ -141,8 +141,8 @@ struct PFAComputeParam {
     int64_t SoftMaxOffset;
     int taskBatch;
 
-    bool sparseBandSelect0;         // 标志位，sparse band模式，select选0是否要做
-    bool sparseBandSelect1;         // 标志位，sparse band模式，select选1是否要做
+    bool sparseBandSelect0;         // Sign position，sparse band mode，select 0 to determine whether to perform this operation
+    bool sparseBandSelect1;         // Sign position，sparse band mode，select 1 to determine whether to perform this operation
     int64_t preTokensPerBatch = 0;
     int64_t nextTokensPerBatch = 0;
     int64_t actualSeqLengthPerBatch = 0;
@@ -152,7 +152,7 @@ struct PFAComputeParam {
 constexpr int32_t PFA_PARAMS_QUEUE_CAPBABILITY = 4;
 constexpr uint32_t SPARSE_ATTENTION_MASK_SIZE = 2048;
 constexpr event_t NULL_EVENT = static_cast<event_t>(INVALID_TEVENTID);
-constexpr uint32_t MAX_SUBSOUTER_NUM = 64; // Souter最大为512，softmax按照8切块，不超过64块
+constexpr uint32_t MAX_SUBSOUTER_NUM = 64; // Souter maximum is 512，softmax cut into 8 blocks, not exceeding 64.
 
 template <typename PFAT>
 class PromptFlashAttentionS1s2Bns1X910Base {
@@ -183,7 +183,7 @@ public:
     template <class SRC_T>
     static __aicore__ void CopyND2NZ(const LocalTensor<SRC_T>& dst, const GlobalTensor<SRC_T>& src, const int row, const int col, const int height,
                                     const int width, const int gCol, const int ndNum = 1, const int srcNdMatrixStride = 0,
-                                    const int dstNzMatrixStride = 1, const bool kAlignToC0Size = false) {  // 参数取值范围最小为1
+                                    const int dstNzMatrixStride = 1, const bool kAlignToC0Size = false) {  // The minimum range of parameter values is 1.
         int64_t srcOffset = (int64_t)row * (int64_t)gCol + (int64_t)col;
         int32_t alignNum = 16;
         Nd2NzParams nd2nzParams;
@@ -209,7 +209,7 @@ public:
                                       const uint64_t tilingPtr, const uint64_t dataPtr)
     {
         GlobalTensor<uint32_t> bmm1LocalInfo;
-        bmm1LocalInfo.SetGlobalBuffer((__gm__ uint32_t *)dataPtr, 8);  // 对齐到8个
+        bmm1LocalInfo.SetGlobalBuffer((__gm__ uint32_t *)dataPtr, 8);  // Align to 8
 
         uint32_t bmm1BIdx = bmm1LocalInfo.GetValue(0);
         uint32_t bmm1NIdx = bmm1LocalInfo.GetValue(1);
@@ -221,9 +221,9 @@ public:
         uint64_t bmm1TensorBAddr = (static_cast<uint64_t>(bmm1TensorBAddr_high) << 32) | static_cast<uint64_t>(bmm1TensorBAddr_low);
         uint64_t bmm1BlockTableAddr = (static_cast<uint64_t>(bmm1BlockTableAddr_high) << 32) | static_cast<uint64_t>(bmm1BlockTableAddr_low);
 
-        // 其他场景用V侧设置的tilingptr里的tiling结果
+        // In other scenarios, the tiling result in the tilingptr configured on the V side is used.
         __gm__ PromptFlashAttentionTilingData* tilingDataPtr = reinterpret_cast<__gm__ PromptFlashAttentionTilingData*>(tilingPtr);
-        // 静态编译时直接用栈上固定的 TilingData
+        // Directly using fixed TilingData on the stack during static compilation.
         PromptFlashAttentionTilingData allTilingData;
 
         uint32_t blockTableDim2;
@@ -261,9 +261,9 @@ public:
             Kb = allTilingData.bmm1TilingDataRect.Kb;
         }
 
-        // bmm1 row方向对应K轴、D轴；col方向对应N轴、S2轴
-        uint32_t s2BaseOffset = col * baseN;  // S2方向当前useN块在single块中的偏移
-        uint32_t s2AllOffset = s2SingleOffset + s2BaseOffset;  // S2方向总偏移
+        // bmm1 row direction corresponds to the k axis and D axis; col direction corresponds to the N axis and S2 axis.
+        uint32_t s2BaseOffset = col * baseN;  // The offset of the current useN block in the single block in the S2 direction.
+        uint32_t s2AllOffset = s2SingleOffset + s2BaseOffset;  // S2 direction total offset
         uint32_t copyFinishRowCnt = 0;
         uint64_t blockTableIdx = 0;
         uint64_t offsetInBlock = 0;
@@ -280,14 +280,14 @@ public:
         colElementCnt = 32 / sizeof(T);
         int32_t alignUseN = (useN + colElementCnt - 1) / colElementCnt * colElementCnt;
 
-        while (copyFinishRowCnt < useN) {  // 1. useN <= blockSize 拷blockSize的一部分 2. useN > blockSize 一个回调多次拷贝 3. 尾块
-            blockTableIdx = s2AllOffset / blockSize;  // block table上的索引  s2AllOffset / blockSize
-            offsetInBlock = s2AllOffset % blockSize;  // 最后一个block上的偏移
+        while (copyFinishRowCnt < useN) {  // 1. useN <= blockSize : copy part of the blockSize 2. useN > blockSize: Multiple copies of a callback 3. Tail block
+            blockTableIdx = s2AllOffset / blockSize;  // Index on the block table,  s2AllOffset / blockSize
+            offsetInBlock = s2AllOffset % blockSize;  // Offset on the last block
 
             blockRowOffsetInSingle = blockTableIdx * blockSize - s2SingleOffset;
             blockId = *(reinterpret_cast<__gm__ int32_t*>(bmm1BlockTableAddr) + bmm1BIdx * blockTableDim2 + blockTableIdx);
             copyRowCnt = blockSize - offsetInBlock;
-            if (copyFinishRowCnt + copyRowCnt > useN) {  // 拷贝的比需要拷贝的多
+            if (copyFinishRowCnt + copyRowCnt > useN) {  // Copy more than needed
                 copyRowCnt = useN - copyFinishRowCnt;
             }
 
@@ -297,11 +297,11 @@ public:
                 curOffset = blockId * blockSize * kvHeadNum * kvD + bmm1NIdx * blockSize * kvD;
             }
 
-            GlobalTensor<T> src;  // 伪量化场景也是反量化到fp16存入GM
+            GlobalTensor<T> src;  // Pseudo quantization scenarios are also dequantized for fp16, and storage to GM.
             src.SetGlobalBuffer((__gm__ T *)bmm1TensorBAddr, PABlockNumSum * blockSize * kvHeadNum * kvD);
             LocalTensor<T> dst = bMatrix.template ReinterpretCast<T>();
 
-            baseRowOffsetInSingle = col * baseN;  // 当前base起始点在single中偏移
+            baseRowOffsetInSingle = col * baseN;  // The offset of the current base starting point in single.
             baseColOffsetInSingle = row * baseK;
 
             if (blockRowOffsetInSingle > baseRowOffsetInSingle) {
@@ -318,7 +318,7 @@ public:
                 CopyND2NZ(dst[0], src[curOffset], baseRowOffsetInSingle, baseColOffsetInSingle, copyRowCnt, useK, Kb);
             }
 
-            // 更新循环变量
+            // Update loop variables
             copyFinishRowCnt += copyRowCnt;
             s2AllOffset += copyRowCnt;
         }
@@ -328,7 +328,7 @@ public:
                                       const uint64_t tilingPtr, const uint64_t dataPtr)
     {
         GlobalTensor<uint32_t> bmm2LocalInfo;
-        bmm2LocalInfo.SetGlobalBuffer((__gm__ uint32_t*)dataPtr, 8);  // 对齐到8个
+        bmm2LocalInfo.SetGlobalBuffer((__gm__ uint32_t*)dataPtr, 8);  // Align to 8
 
         uint32_t bmm2BIdx = bmm2LocalInfo.GetValue(0);
         uint32_t bmm2NIdx = bmm2LocalInfo.GetValue(1);
@@ -340,7 +340,7 @@ public:
         uint64_t bmm2TensorBAddr = (static_cast<uint64_t>(bmm2TensorBAddr_high) << 32) | static_cast<uint64_t>(bmm2TensorBAddr_low);
         uint64_t bmm2BlockTableAddr = (static_cast<uint64_t>(bmm2BlockTableAddr_high) << 32) | static_cast<uint64_t>(bmm2BlockTableAddr_low);
 
-        // 其他场景用V侧设置的tilingptr里的tiling结果
+        // In other scenarios, the tiling result in the tilingptr configured on the V side is used.
         __gm__ PromptFlashAttentionTilingData* tilingDataPtr = reinterpret_cast<__gm__ PromptFlashAttentionTilingData*>(tilingPtr);
         PromptFlashAttentionTilingData allTilingData;
 
@@ -379,7 +379,7 @@ public:
             baseN = allTilingData.bmm2TilingDataRect.baseN;
             N = allTilingData.bmm2TilingDataRect.N;
         }
-        // bmm2 row方向对应K轴、S2轴；col方向对应N轴、D轴
+        // bmm2 row direction corresponds to the k axis and S2 axis; col direction corresponds to the N axis and D axis.
         uint32_t s2BaseOffset = row * baseK;
         uint32_t s2AllOffset = s2SingleOffset + s2BaseOffset;
         uint32_t kvHeadNum = headNumSize / headNumRatio;
@@ -439,7 +439,7 @@ public:
                            baseColOffsetInSingle, copyRowCnt, useN, N, 1, 0, 1, true);
             }
 
-            // 更新循环变量
+            // Update loop variables
             copyFinishRowCnt += copyRowCnt;
             s2AllOffset += copyRowCnt;
         }
@@ -451,7 +451,7 @@ public:
     using c1Type = MatmulType<TPosition::GM, CubeFormat::ND_ALIGN, mmOutputType>;
     using PACBmm1 = typename AscendC::Conditional<PFAT::MM_TYPE == MatMulType::MM_PA,
                                                   Matmul<a1Type, b1Type, c1Type, bias1Type, PFAT::mmCFG, matmul::MatmulCallBackFunc<nullptr, nullptr, bmm1CopyB1>>,
-                                                  Matmul<a1Type, b1Type, c1Type, bias1Type, PFAT::mmCFG>>::type;  // PA暂时不用大包搬运
+                                                  Matmul<a1Type, b1Type, c1Type, bias1Type, PFAT::mmCFG>>::type;  // PA doesn't need to carry in large packages temporarily.
     PACBmm1 mm;
     // define batchmatmul
     using a2Type = MatmulType<TPosition::GM, CubeFormat::ND, T, false>;
@@ -460,7 +460,7 @@ public:
     using c2Type = MatmulType<TPosition::GM, CubeFormat::ND, mmOutputType>;
     using PACBmm2 = typename AscendC::Conditional<PFAT::MM_TYPE == MatMulType::MM_PA,
                                                   Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::mmCFG, matmul::MatmulCallBackFunc<nullptr, nullptr, bmm2CopyB1>>,
-                                                  Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::mmCFG>>::type;  // PA暂时不用大包搬运
+                                                  Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::mmCFG>>::type;  // PA doesn't need to carry in large packages temporarily.
     PACBmm2 bmm2;
 
 protected:
@@ -695,10 +695,10 @@ protected:
         dataCopyParams.dstStride = 0;
 
         LocalTensor<float> lseUb = this->softmaxExpUb_.template Get<float>(this->softmaxMaxSize);
-        Log(lseUb, softmaxSumUb, souterSize * 8); // 8 :softmax的第二维
+        Log(lseUb, softmaxSumUb, souterSize * 8); // 8 : second dimension of softmax
         pipe_barrier(PIPE_V);
 
-        Add(lseUb, lseUb, softmaxMaxUb, souterSize * 8); // 8 :softmax的第二维
+        Add(lseUb, lseUb, softmaxMaxUb, souterSize * 8); // 8 : second dimension of softmax
         pipe_barrier(PIPE_V);
         
         if(this->isSoftmaxLseNeedUpdate){
@@ -717,7 +717,7 @@ protected:
         WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
         
         // lse datacopy
-        DataCopyPad(softmaxLseGm[this->headParams->SoftMaxOffset], lseUb, dataCopyParams); // 8 :softmax的第二维
+        DataCopyPad(softmaxLseGm[this->headParams->SoftMaxOffset], lseUb, dataCopyParams); // 8 : second dimension of softmax
         event_t enQueEvtID0 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
         SetFlag<HardEvent::MTE3_V>(enQueEvtID0);
         WaitFlag<HardEvent::MTE3_V>(enQueEvtID0);
@@ -765,9 +765,9 @@ protected:
             outputQuantRes = bmm2ResUb.template ReinterpretCast<int8_t>();
             outputQuantRes.SetSize(bmm2ResUb.GetSize());
             if (isQuant2PerChn) {                                         // per-channel
-                if (isQuant2BF16) {                                       // scale2和offset2为bf16，此时qkv也为bf16，bmm2输出fp32，scale2和offset2需要做cast到fp32
+                if (isQuant2BF16) {                                       // scale2 and offset2 is bf16，now qkv is also bf16，bmm2 output is fp32，scale2 and offset2 need to cast to FP32.
                     PostQuant2PerChannelBF16(bmm2ResUb, outputQuantRes);
-                } else {                                                  // scale2和offset2为fp32，高性能下需要cast到fp16，高精度/bf16下直接做quant
+                } else {                                                  // scale2 and offset2 is fp32. High performance requires casting to fp16，high-precision/bf16 directly do quant.
                     PostQuant2PerChannelFP32(bmm2ResUb, outputQuantRes);
                 }
             } else {
@@ -792,7 +792,7 @@ protected:
                                    CopyTransposeType::TRANSPOSE_ND_UB_GM, transposeParams,
                                    transposeTilingData22, multiSeqOffset);
         } else {
-            // copyOut 前同步计算
+            // Before copyOut, synchronous calculation.
             SetFlag<HardEvent::V_MTE3>(attenOutCopyOut);
             WaitFlag<HardEvent::V_MTE3>(attenOutCopyOut);
             DataCopyTranspose2<O> (attentionOutGm, bmm2ResUb[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
@@ -838,9 +838,9 @@ protected:
             outputQuantRes = bmm2ResUb.template ReinterpretCast<int8_t>();
             outputQuantRes.SetSize(bmm2ResUb.GetSize());
             if (isQuant2PerChn) {                                         // per-channel
-                if (isQuant2BF16) {                                       // scale2和offset2为bf16，此时qkv也为bf16，bmm2输出fp32，scale2和offset2需要做cast到fp32
+                if (isQuant2BF16) {                                       // scale2 and offset2 is bf16，now qkv is also bf16，bmm2 output is fp32，scale2 and offset2 need to cast to FP32. 
                     PostQuant2PerChannelBF16(bmm2ResUb, outputQuantRes);
-                } else {                                                  // scale2和offset2为fp32，高性能下需要cast到fp16，高精度/bf16下直接做quant
+                } else {                                                  // scale2 and offset2 is fp32，High performance requires casting to fp16，high-precision/bf16 directly do quant.
                     PostQuant2PerChannelFP32(bmm2ResUb, outputQuantRes);
                 }
             } else {
@@ -863,7 +863,7 @@ protected:
             DataCopy(attentionOutGm[this->preHeadParams->attentionOutOffset + attentionOutTokenOffset],
                      FinalResUb[attentionOutTokenOffset], dataCopyParams);
         } else {
-            // copyOut 前同步计算
+            // Before copyOut, synchronous calculation.
             SetFlag<HardEvent::V_MTE3>(attenOutCopyOut);
             WaitFlag<HardEvent::V_MTE3>(attenOutCopyOut);
             DataCopy(attentionOutGm[this->preHeadParams->attentionOutOffset + attentionOutTokenOffset],
@@ -1000,12 +1000,12 @@ protected:
         if (this->tilingData->promptAttentionBaseParams.isKVHasLeftPadding) {
             seqInnerOffsetSize = ((int64_t)sIdx * (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize + kvLeftPaddingSize) * (int64_t)MultiHeadKV;
         } else if (this->isKvContinuous == 1) {
-            // 这是从KV的GM 到 每一个batch的开始地址 所需要的偏移量，即每一个batch需要偏移前面一整个batch的长度
+            // This is the offset required from the GM of KV to the starting address of each batch. Each batch needs to be offset by the length of the entire previous batch.
             seqInnerOffsetSize =
                 tilingData->promptAttentionBaseParams.seqSize == tilingData->promptAttentionBaseParams.seqInnerSize ?
                 seqListOffsetSize / headNumRatio : (int64_t)sIdx * (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize * (int64_t)MultiHeadKV;
         } else {
-            //KV tensorlist场景下，我们能直接将KV的GM设置成当前batch的开始地址，所以偏移量总是0
+            // In the KV Tensorist scenario, we can directly set the GM of KV to the start address of the current batch, so the offset is always 0.
             seqInnerOffsetSize = 0;
         }
         tensorBCoreOffset = (int64_t)seqInnerOffsetSize +
@@ -1120,10 +1120,10 @@ protected:
             computeType scalar;
             if constexpr (PFAT::calcMode == Mode::HighPrecision ||
                 IsSameType<T, bfloat16_t>::value) {
-                uint32_t tmp = 0xFF7FFFFF;  // fp32最小值
+                uint32_t tmp = 0xFF7FFFFF;  // minimum value of fp32
                 scalar = *((float*)&tmp);
             } else {
-                uint32_t tmp = 0xFBFF;  // fp16最小值
+                uint32_t tmp = 0xFBFF;  // minimum value of fp16
                 scalar = *((half*)&tmp);
             }
             SelectWithBytesMaskShapeInfo selectWithBytesMaskShapeInfo;
@@ -1153,10 +1153,10 @@ protected:
             computeType scalar;
             if constexpr (PFAT::calcMode == Mode::HighPrecision ||
                 IsSameType<T, bfloat16_t>::value) {
-                uint32_t tmp = 0xFF7FFFFF;  // fp32最小值
+                uint32_t tmp = 0xFF7FFFFF;  // minimum value of fp32
                 scalar = *((float*)&tmp);
             } else {
-                uint32_t tmp = 0xFBFF;  // fp16最小值
+                uint32_t tmp = 0xFBFF;  // minimum value of fp16
                 scalar = *((half*)&tmp);
             }
             SelectWithBytesMaskShapeInfo selectWithBytesMaskShapeInfo;
@@ -1351,39 +1351,39 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitQuant(__g
     isQuant2BF16 = tilingData->promptAttentionBaseParams.isQuant2BF16 == 0 ? false : true;
     isQuantOffset2Exist = offset2 == nullptr ? false : true;
 
-    // per-tensor是否要支持scale2和offset输入bf16，当前的修改把这个功能删掉了，有功能回退
+    // Whether the per-tensor supports scale2 and offset input BF16? The current modification has removed this feature and now has a rollback function.
     perChannelQuantUBSize = this->tilingData->promptAttentionBaseParams.headSize;
     if (scale2 != nullptr) {
-        if (isQuant2PerChn) {       // per-channel, scale2为tensor
-            if (isQuant2BF16) {     // scale2类型为bf16
+        if (isQuant2PerChn) {       // scale2 is tensor in per-channel mode
+            if (isQuant2BF16) {     // scale2 type is bf16
                 quantScale2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(scale2));
                 pipe->InitBuffer(quantScale2BF16Ub, perChannelQuantUBSize * sizeof(bfloat16_t));
                 pipe->InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
-            } else {                // scale2类型为fp32
+            } else {                // scale2 type is fp32
                 quantScale2FP32Gm.SetGlobalBuffer((__gm__ float*)(scale2));
                 pipe->InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
             }
-        } else {                    // per-tensor, scale2为scalar
-            if (isQuant2BF16) {     // scale2类型为bf16
+        } else {                    // scale2 is scalarin per-tensor mode
+            if (isQuant2BF16) {     // scale2 type is bf16
                 quantScale2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(scale2));
                 quantScale2 = ToFloat(quantScale2BF16Gm.GetValue(0));
-            } else {                // scale2类型为fp32
+            } else {                // scale2 type is fp32
                 quantScale2 = *(reinterpret_cast<__gm__ float*>(scale2));
             }
         }
     }
 
     if (offset2 != nullptr) {
-        if (isQuant2PerChn) {       // per-channel, offset2为tensor
-            if (isQuant2BF16) {     // offset2类型为bf16
+        if (isQuant2PerChn) {       // offset2 is tensor in per-channel mode
+            if (isQuant2BF16) {     // offset2 type is bf16
                 quantOffset2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(offset2));
                 pipe->InitBuffer(quantOffset2BF16Ub, perChannelQuantUBSize * sizeof(bfloat16_t));
                 pipe->InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
-            } else {                // offset2类型为fp32
+            } else {                // offset2 type is fp32
                 quantOffset2FP32Gm.SetGlobalBuffer((__gm__ float*)(offset2));
                 pipe->InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
             }
-        } else {                    // per-tensor, offset2为scalar
+        } else {                    // offset2 is scalar in per-tensor mode
             if (isQuant2BF16) {
                 quantOffset2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(offset2));
                 quantOffset2 = ToFloat(quantOffset2BF16Gm.GetValue(0));
@@ -1435,7 +1435,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
     key_ptr = key;
     value_ptr = value;
 
-    // 针对小 B*N 进行跳核优化
+    // For small B*N perform skip core optimization
     if (tilingData->promptAttentionSingleCoreParams.actualCoreNums <= (GetBlockNum() * GetTaskRation() / 2 + 1)) {
         if (tmp_block_idx & 0x1) {
             tmp_block_idx = (tmp_block_idx + GetBlockNum() * GetTaskRation()) / 2;
@@ -1534,10 +1534,10 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
         pipe->InitBuffer(selectSpaceUb, tilingData->promptAttentionTensorSizeRect.selectSpaceUbSize);
     }
     if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
-        pipe->InitBuffer(PABmm1UB, 64);  // dcci刷新64B
-        pipe->InitBuffer(PABmm2UB, 64);  // dcci刷新64B
+        pipe->InitBuffer(PABmm1UB, 64);  // dcci refresh 64B
+        pipe->InitBuffer(PABmm2UB, 64);  // dcci refresh 64B
     }
-    // 使用队列预取参数，每次计算外在tail入队一个新的计算参数，计算时使用队列head的参数，计算后出队head
+    // Use queue prefetching parameters. Enqueue a new calculation parameter each time when calculating the outer tail. The head parameter of the queue is used for calculation. After the calculation, the queue head is dequeued.
     tailId = 0;
     headId = 0;
     queSize = 0;

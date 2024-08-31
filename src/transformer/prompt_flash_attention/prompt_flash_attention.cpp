@@ -78,11 +78,11 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
 {
     TPipe tPipe; // not zero
     /*
-    拆解TilingData 数据；
+    Disassemble TilingData；
     **/
 
 #ifdef __DAV_C220_CUBE__
-    // cube核只获取cube tiling数据，减少tiling Data的拷贝
+    // cube core only retrieves cube tiling data, reduce tiling Data copy.
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm1TilingDataRect, bmm1TilingData, tiling);
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm2TilingDataRect, bmm2TilingData, tiling);
     const TCubeTiling* __restrict bmm1tiling = &bmm1TilingData;
