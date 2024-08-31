@@ -87,7 +87,7 @@ __aicore__ inline void DataCopyPad2D(const GlobalTensor<T> dst, const LocalTenso
     DataCopyExtParams params;
     params.blockCount = dim1;
     params.blockLen = dim0 * sizeof(T);
-    params.srcStride = matmul::CeilDiv((srcFullDim0 - dim0) * sizeof(T), static_cast<uint64_t>(ONE_BLK_SIZE));
+    params.srcStride = (srcFullDim0 - dim0) * sizeof(T) / static_cast<uint32_t>(ONE_BLK_SIZE);
     params.dstStride = (dstFullDim0 - dim0) * sizeof(T);
     DataCopyPad(dst, src, params);
 }
@@ -1188,7 +1188,7 @@ FFNAntiQuantMSD<xT, wT, mm1Type, mm2Type, c1T, yT, biasT>::ComputeExpertMM2(Tili
             MM2Compute(curCubeSingleCoreN, cubeOffsetN, tilingParams2, mm2ExpertParallInfo, curIterCount);
         }
         curV2BaseM2 = v2BaseM;
-        curV2BaseN2 = v2BaseN;
+        curV2BaseN2 = curCubeSingleCoreN;
         // MM2 cube计算结束，开始对cube计算结果进行后处理
         CubeResultPostProcess(tilingParams2, mm2ExpertParallInfo, curIterCount, v2BaseM, i);
         curIterCount += 1;

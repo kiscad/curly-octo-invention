@@ -124,12 +124,13 @@ static ActiveType GetActiveType(const char *activeType)
     return ActiveType::INVALID_TYPE;
 }
 
-static aclnnStatus CheckNotNull(const FFNParams &ffnParams)
+static aclnnStatus CheckNotNull(const aclTensor *x, const aclTensor *weight1, const aclTensor *weight2,
+                                const aclTensor *y)
 {
-    CHECK_COND(ffnParams.x != nullptr, ACLNN_ERR_PARAM_NULLPTR, "x must not be nullptr.");
-    CHECK_COND(ffnParams.weight1 != nullptr, ACLNN_ERR_PARAM_NULLPTR, "weight1 must not be nullptr.");
-    CHECK_COND(ffnParams.weight2 != nullptr, ACLNN_ERR_PARAM_NULLPTR, "weight2 must not be nullptr.");
-    CHECK_COND(ffnParams.y != nullptr, ACLNN_ERR_PARAM_NULLPTR, "y must not be nullptr.");
+    CHECK_COND(x != nullptr, ACLNN_ERR_PARAM_NULLPTR, "x must not be nullptr.");
+    CHECK_COND(weight1 != nullptr, ACLNN_ERR_PARAM_NULLPTR, "weight1 must not be nullptr.");
+    CHECK_COND(weight2 != nullptr, ACLNN_ERR_PARAM_NULLPTR, "weight2 must not be nullptr.");
+    CHECK_COND(y != nullptr, ACLNN_ERR_PARAM_NULLPTR, "y must not be nullptr.");
     return ACLNN_SUCCESS;
 }
 
@@ -753,7 +754,6 @@ static aclnnStatus CheckFormat(const FFNParams &ffnParams)
 
 inline static aclnnStatus CheckParam(FFNParams &ffnParams)
 {
-    CHECK_COND(CheckNotNull(ffnParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR, "one of required inputs is nullptr.");
     CHECK_COND(CheckFormat(ffnParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "invalid format.");
     CHECK_RET(CheckY(ffnParams), ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(CheckFmapWeightShape(ffnParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
@@ -987,6 +987,8 @@ aclnnStatus aclnnFFNGetWorkspaceSize(const aclTensor *x, const aclTensor *weight
                "the activation type %s is not supported by ffn operator, please select right activation according to "
                "the document",
                activation);
+    CHECK_COND(CheckNotNull(x, weight1, weight2, y) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR,
+               "one of required inputs for aclnnFFNGetWorkspaceSize is nullptr.");
     FFNParams ffnParams{x,
                         weight1,
                         weight2,
@@ -1042,6 +1044,8 @@ aclnnStatus aclnnFFNV2GetWorkspaceSize(const aclTensor *x, const aclTensor *weig
                "the activation type %s is not supported by ffn operator, please select right activation according to "
                "the document",
                activation);
+    CHECK_COND(CheckNotNull(x, weight1, weight2, y) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR,
+               "one of required inputs for aclnnFFNV2GetWorkspaceSize is nullptr.");
     FFNParams ffnParams{x,
                         weight1,
                         weight2,
@@ -1096,6 +1100,8 @@ aclnnStatus aclnnFFNV3GetWorkspaceSize(
                "the activation type %s is not supported by ffn operator, please select right activation according to "
                "the document",
                activation);
+    CHECK_COND(CheckNotNull(x, weight1, weight2, y) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR,
+               "one of required inputs for aclnnFFNV3GetWorkspaceSize is nullptr.");
     FFNParams ffnParams{x,
                         weight1,
                         weight2,
