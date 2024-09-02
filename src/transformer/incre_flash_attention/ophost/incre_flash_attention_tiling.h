@@ -59,6 +59,7 @@ TILING_DATA_FIELD_DEF(uint32_t, msdIterNum)
 TILING_DATA_FIELD_DEF(uint32_t, l2CacheOffFlag)
 TILING_DATA_FIELD_DEF(uint32_t, antiquantPerTensorFlag)
 TILING_DATA_FIELD_DEF(uint32_t, antiquantPerHeadFlag)
+TILING_DATA_FIELD_DEF(uint32_t, antiquantParamsInPagedAttentionFlag)
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskFlag)
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskSize)
 TILING_DATA_FIELD_DEF(uint32_t, softmaxLseFlag)
@@ -297,6 +298,11 @@ constexpr uint32_t DIM_BSH = 3;
 constexpr uint32_t DIM_PER_TOKEN_KvSplit = 2;
 constexpr uint32_t DIM_PER_TOKEN = 3;
 constexpr uint32_t PER_TOKEN_MODE = 1;
+constexpr uint32_t DEQUANT_PER_CHANNEL_MODE = 0;
+constexpr uint32_t DEQUANT_PER_TOKEN_MODE = 1;
+constexpr uint32_t DEQUANT_PER_TENSOR_HEAD_MODE = 2;
+constexpr uint32_t DEQUANT_PER_TOKEN_HEAD_MODE = 3;
+constexpr uint32_t DEQUANT_PER_TOKEN_PA_MODE = 4;
 constexpr uint32_t DIM_PER_CHANNEL_BNSD = 4;
 constexpr uint32_t DIM_PER_CHANNEL_BSND = 3;
 constexpr uint32_t DIM_PER_CHANNEL_BSH = 2;
@@ -403,8 +409,11 @@ private:
 
     ge::graphStatus CheckQuant2Shape(const gert::Shape &inputParaShape);
     ge::graphStatus ProcessQuant2Dtype();
+    ge::graphStatus CheckKVAntiQuantMode();
     ge::graphStatus CheckKVAntiQuantPerToken(const gert::Shape &inputParaShape);
     ge::graphStatus CheckKVAntiQuantPerHead(const gert::Shape &inputParaShape);
+    ge::graphStatus CheckKVAntiQuantParamsInPagedAttention();
+    ge::graphStatus CheckKVAntiQuantParamsShapeInPagedAttention(const gert::Shape &inputParaShape);
     ge::graphStatus CheckKVAntiQuantPerChannel(const gert::Shape &inputParaShape);
     ge::graphStatus CheckKVAntiQuantParaShapeLegal(const gert::Shape &inputParaShape);
     ge::graphStatus CheckAntiQuantParam(const gert::Tensor *antiquantScaleTensor,
@@ -482,6 +491,7 @@ private:
     uint32_t antiquantMode_ = 0;
     uint32_t antiquantPerTensorFlag_ = 0;
     uint32_t antiquantPerHeadFlag_ = 0;
+    uint32_t antiquantParamsInPagedAttentionFlag_ = 0;
     uint32_t antiquantNum_ = 2;
 
     uint32_t headDim_ = 0;

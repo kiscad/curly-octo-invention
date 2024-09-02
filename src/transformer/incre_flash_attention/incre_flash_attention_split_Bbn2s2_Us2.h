@@ -457,6 +457,7 @@ protected:
     bool antiqOffsetExistFlag = false;
     uint32_t msdIterNum = 0U;
     bool antiquantPerHeadFlag = false;
+    bool antiquantParamsInPagedAttentionFlag = false;
     uint32_t antiquantPerTensorFlag = 0U;
     uint64_t sUnitSize = 0;
 
@@ -584,6 +585,8 @@ protected:
                                                        uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void CopyAntiquantParamsPerTokenHead(GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset,
                                                            uint32_t columnCount);
+    __aicore__ inline void CopyAntiquantParamsPerTokenParamsPagedAttention(GlobalTensor<ANTIQ_PARAMS_T> srcGm,
+                                                           uint64_t offset, uint32_t actualColumnCount);
     __aicore__ inline void CopyAntiqQuery(LocalTensor<T> &queryCastUb, uint64_t qOffset, uint32_t dealRowCount,
                                           uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void VecMulMat(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
@@ -763,6 +766,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     msdIterNum = tilingData->baseParams.msdIterNum;
     antiquantPerTensorFlag = tilingData->baseParams.antiquantPerTensorFlag;
     antiquantPerHeadFlag = (tilingData->baseParams.antiquantPerHeadFlag == 1);
+    antiquantParamsInPagedAttentionFlag = (tilingData->baseParams.antiquantParamsInPagedAttentionFlag == 1);
 
     headDimAlign = Align(headDim, BYTE_BLOCK); 
 
@@ -1552,12 +1556,68 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiqua
     inputQue1.template EnQue(dstUb);
 }
 
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiquantParamsPerTokenParamsPagedAttention(
+    GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t actualColumnCount)
+{
+    uint64_t kvCacheBlockSize = tilingData->baseParams.blockSize;
+    uint32_t maxBlockNumPerBatch = tilingData->baseParams.maxBlockNumPerBatch;
+    uint32_t paramsTypeElementSize = BYTE_BLOCK / sizeof(ANTIQ_PARAMS_T);
+    __gm__ int32_t *blockTableGmAddr = reinterpret_cast<__gm__ int32_t *>(blocktablePtr);
+
+    DataCopyExtParams copyInParams;
+    DataCopyPadExtParams<ANTIQ_PARAMS_T> copyInPadParams;
+    copyInParams.blockCount = 1;
+    copyInParams.srcStride = 0;
+    copyInParams.dstStride = 0;
+
+    copyInPadParams.isPad = true;
+    copyInPadParams.leftPadding = 0;
+    copyInPadParams.paddingValue = 0;
+
+    uint64_t allBlockBaseIndex = bIdx * maxBlockNumPerBatch;
+    uint64_t dstOffset = 0;
+    uint32_t copyFinishElmeCnt = 0;
+    uint64_t curSeqIdx = offset - bIdx * kvSeqSize;
+    LocalTensor<ANTIQ_PARAMS_T> paramsUb = inputQue1.AllocTensor<ANTIQ_PARAMS_T>();
+
+    while (copyFinishElmeCnt < actualColumnCount) {
+        uint64_t blockIdOffset = curSeqIdx / kvCacheBlockSize;
+        uint64_t reaminElemCnt = curSeqIdx % kvCacheBlockSize;
+        uint32_t blockId = *(blockTableGmAddr + allBlockBaseIndex + blockIdOffset);
+        uint32_t copyElemCnt = kvCacheBlockSize - reaminElemCnt;
+        if (copyFinishElmeCnt + copyElemCnt > actualColumnCount) {
+            copyElemCnt = actualColumnCount - copyFinishElmeCnt;
+        }
+        uint32_t copyElemCntAilgin = Align(copyElemCnt, paramsTypeElementSize);
+
+        copyInPadParams.rightPadding = copyElemCntAilgin - copyElemCntAilgin;
+        copyInParams.blockLen = copyElemCnt * sizeof(ANTIQ_PARAMS_T);
+        uint64_t srcOffst = blockId * kvCacheBlockSize + reaminElemCnt;
+        // 此处需注意paramsUb偏移量的合法性（UB地址需要32Byte对齐）
+        // 在 (blockSize % sInnerSize) * sizeof(ANTIQ_PARAMS_T)不是32对齐时，可能出现非法偏移
+        // 当前blockSize为16对齐，sInnerSize为1024对齐，ANTIQ_PARAMS_T为FP32，不会出现非法偏移
+        // 后续上述三个元素限制有改动时，需要小心此处
+        DataCopyPad(paramsUb[dstOffset], srcGm[srcOffst], copyInParams, copyInPadParams);
+
+        dstOffset += copyElemCnt;
+        copyFinishElmeCnt += copyElemCnt;
+        curSeqIdx += copyElemCnt;
+    }
+    inputQue1.template EnQue(paramsUb);
+}
+
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiquantParamsPerToken(
     GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t columnCount, uint32_t actualColumnCount)
 {
     if (antiquantPerHeadFlag) {
         CopyAntiquantParamsPerTokenHead(srcGm, offset, columnCount);
+        return;
+    }
+    if (antiquantParamsInPagedAttentionFlag) {
+        CopyAntiquantParamsPerTokenParamsPagedAttention(srcGm, offset, actualColumnCount);
         return;
     }
     uint32_t paramsTypeElementSize = BYTE_BLOCK / sizeof(ANTIQ_PARAMS_T);
