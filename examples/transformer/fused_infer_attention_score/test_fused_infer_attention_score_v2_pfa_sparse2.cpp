@@ -90,7 +90,7 @@ int main() {
   std::vector<int64_t> keyShape = {2, 1, 2047, 128}; // BNSD
   std::vector<int64_t> valueShape = {2, 1, 2047, 128}; // BNSD
   std::vector<int64_t> attenShape = {2048, 2048}; // S1 S2
-  std::vector<int64_t> outShape = {2, 1023, 4, 128}; // BNSD
+  std::vector<int64_t> outShape = {2, 1023, 4, 128}; // BSND
   std::vector<int64_t> deqScale1Shape = {1};
   std::vector<int64_t> quantScale1Shape = {1};
   std::vector<int64_t> deqScale2Shape = {1};

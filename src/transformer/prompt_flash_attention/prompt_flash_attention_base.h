@@ -928,7 +928,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
         } else {
             DataCopyParams intriParams;
             intriParams.blockCount = 1;
-            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // 此处应该是非对齐
+            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be non aligned
             intriParams.srcStride = 0;
             intriParams.dstStride = 0;
             int startAddr = multiSeqOffset + transposeParams.nIndex * transposeTilingData22.dstShapeHN +
@@ -964,7 +964,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
         } else {
             DataCopyParams intriParams;
             intriParams.blockCount = 1;
-            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // 此处应该是非对齐
+            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be non aligned
             intriParams.srcStride = 0;
             intriParams.dstStride = 0;
 
@@ -1046,7 +1046,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
                      bmm2ResUb[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize], dataCopyParams);
         } else {
             dataCopyParams.blockCount = this->singleProcessSOuterSize - preTokensOffset;
-            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // 此处应该是非对齐
+            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be non aligned
             dataCopyParams.srcStride = 0;
             dataCopyParams.dstStride = 0;
             DataCopyPad(attentionOutGm[attentionOutOffset],
@@ -1091,7 +1091,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
             WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
 
             dataCopyParams.blockCount = this->singleProcessSOuterSize;
-            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // 此处应该是非对齐
+            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be non aligned
             dataCopyParams.srcStride = 0;
             dataCopyParams.dstStride = 0;
             DataCopyPad(attentionOutGm[attentionOutOffset],
