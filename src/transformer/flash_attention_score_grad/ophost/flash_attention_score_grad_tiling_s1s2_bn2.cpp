@@ -71,10 +71,8 @@ enum KernelBranch {
 
 bool FlashAttentionScoreGradTilingS1s2Bn2::IsCapable()
 {
-    int64_t nNums = td_.opInfo.get_B() * td_.opInfo.get_N2();
-    if (nNums < static_cast<int64_t>(aicoreParams_.blockDim)) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradTilingS1s2Bn2 not support this case: nNums: %ld < coreNums: %lu",
-                  nNums, aicoreParams_.blockDim);
+    if (td_.opInfo.get_S1() >= 1024 || td_.opInfo.get_S2() >= 1024) {
+        OPS_LOG_I(context_, "maxS1 or maxS2 is less than 1024, FlashAttentionScoreGradTilingS1s2Bn2 not support.");
         return false;
     }
     return true;
@@ -83,10 +81,24 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::IsCapable()
 bool FlashAttentionScoreGradTilingDeterministic::IsCapable()
 {
     OPS_LOG_D(context_, "Get deterministic flag is %d", context_->GetDeterministic());
-    if (context_->GetDeterministic() == 1) {
+    if (context_->GetDeterministic() != 1) {
+        return false;
+    }
+
+    // 支持fp32 确定性计算，走该模板
+    OPS_ERR_IF(context_->GetInputDesc(QUERY) == nullptr,
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "InputDesc of query is nullptr."),
+               return false);
+    if (context_->GetInputDesc(QUERY)->GetDataType() == ge::DT_FLOAT) {
         return true;
     }
-    return false;
+
+    if (td_.opInfo.get_S1() >= 1024 || td_.opInfo.get_S2() >= 1024) {
+        OPS_LOG_I(context_, "maxS1 or maxS2 is less than 1024, FlashAttentionScoreGradTilingS1s2Bn2 not support.");
+        return false;
+    }
+
+    return true;
 }
 
 uint64_t FlashAttentionScoreGradTilingS1s2Bn2::GetTilingKey() const

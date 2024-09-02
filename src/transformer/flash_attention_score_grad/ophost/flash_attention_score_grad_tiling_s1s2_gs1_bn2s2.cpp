@@ -2023,5 +2023,5 @@ void FlashAttentionScoreGradTilingS1s2Gs1Bn2s2::DoPreSfmgTiling()
                                    tilingData.softmaxGradTilingData, true);
 }
 
-REGISTER_TILING_TEMPLATE("FlashAttentionScoreGrad", FlashAttentionScoreGradTilingS1s2Gs1Bn2s2, 900);
+// 取消tiling注册 REGISTER_TILING_TEMPLATE("FlashAttentionScoreGrad", FlashAttentionScoreGradTilingS1s2Gs1Bn2s2, 900);
 } // namespace optiling

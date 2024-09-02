@@ -94,11 +94,10 @@ FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LAYOUT>::Init(
     pipe->InitBuffer(out1Que, 1, TilingData->preSfmgTilingData.outputBufferLen);
     pipe->InitBuffer(tmpBuf, TilingData->preSfmgTilingData.tempBufferLen); // 40K - outputBufferLen
 
-    b = TilingData->s1s2BNGS1S2BaseParams.b;
-    n1 = TilingData->s1s2BNGS1S2BaseParams.n2 * TilingData->s1s2BNGS1S2BaseParams.g;
-    s1 = TilingData->s1s2BNGS1S2BaseParams.s1;
-    s2 = TilingData->s1s2BNGS1S2BaseParams.s2;
-    d = TilingData->s1s2BNGS1S2BaseParams.d;
+    b = TilingData->preSfmgTilingData.b;
+    n1 = TilingData->preSfmgTilingData.n2 * TilingData->preSfmgTilingData.g;
+    s1 = TilingData->preSfmgTilingData.s1;
+    d = TilingData->preSfmgTilingData.d;
     int64_t blockNums = BLOCK_BYTE_SIZE / sizeof(T1);
     dAlign = (d + blockNums - 1) / blockNums * blockNums;
     actual_seq_qlen_addr = actual_seq_qlen;

@@ -415,7 +415,7 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_seqlen_dim_long)
 {
     auto cur = FagCase("Fag_UnpaddedAttention_Case_000", true,                 /* CaseName, Enable */
                        "",                                                     /* DebugInfo */
-                       OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                       OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                         /* RunTiling, RunKernel */
                               ExpectInfo(true,                                 /* ExpectSuccess */
                                          10000000000101033434UL,               /* ExpectTilingKey */
                                          ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
