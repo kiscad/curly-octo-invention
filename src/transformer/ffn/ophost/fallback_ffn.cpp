@@ -63,7 +63,7 @@ inline static aclTensor *GeTensor2AclTensor(const gert::Tensor *geTensor, bool e
     for (size_t i = 0; i < gert_shape.GetDimNum(); ++i) {
         shape.push_back(gert_shape.GetDim(i));
     }
-    // 计算连续tensor的strides
+    // calculate tensor strides
     std::vector<int64_t> strides(shape.size(), 1);
     for (int64_t i = shape.size() - 2; i >= 0; i--) {
         strides[i] = shape[i + 1] * strides[i + 1];
@@ -75,15 +75,13 @@ inline static aclTensor *GeTensor2AclTensor(const gert::Tensor *geTensor, bool e
         viewShape.push_back(origin_shape.GetDim(i));
     }
 
-    // 对于transpose后的tensor对后两维度进行strides, viewShape转换
+    // when tensor is transposed, last two dims in strides and viewShape should swap
     if (enableTranspose) {
-        // dimM 为倒数第二维， dimN 为倒数第一维度
         auto dimM = shape.size() - 2;
         auto dimN = shape.size() - 1;
         auto swap = strides[dimN];
         strides[dimN] = strides[dimM];
         strides[dimM] = swap;
-        // 修改viewShape
         viewShape[dimN] = shape[dimM];
         viewShape[dimM] = shape[dimN];
     }

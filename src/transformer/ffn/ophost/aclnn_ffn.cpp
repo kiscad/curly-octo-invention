@@ -255,7 +255,7 @@ static aclnnStatus CheckFmapWeightShape(const FFNParams &ffnParams)
                "kDimValue of weight1 "
                "%ld and weight2 %ld should both be equal to or less than 65535",
                weight1kDimValue, weight2kDimValue);
-    // 校验weight1, weight2维度
+
     CHECK_COND(weight1DimNum == weightSize, ACLNN_ERR_PARAM_INVALID,
                "weight1 DimNum dim should be (3: has experts, 2: no experts), but got %zu", weight1DimNum);
     CHECK_COND(weight2DimNum == weightSize, ACLNN_ERR_PARAM_INVALID,
@@ -269,7 +269,7 @@ static aclnnStatus CheckFmapWeightShape(const FFNParams &ffnParams)
         CHECK_COND(GluShapeCheck(weight1NDimValue, weight2kDimValue), ACLNN_ERR_PARAM_INVALID, "GluShapeCheck failed.");
         return ACLNN_SUCCESS;
     }
-    // 校验weight1, weight2中，k1=n2, n1=k2
+    // check n1=k2, n2=k1
     CHECK_COND(weight1kDimValue == weight2NDimValue, ACLNN_ERR_PARAM_INVALID,
                "weight1 KDimValue[%ld] is not equal to weight2 NDimValue[%ld]", weight1kDimValue, weight2NDimValue);
     CHECK_COND(weight1NDimValue == weight2kDimValue, ACLNN_ERR_PARAM_INVALID,
@@ -362,7 +362,7 @@ static aclnnStatus CheckQuantScaleAndOffset(const FFNParams &ffnParams, bool has
 
 static aclnnStatus CheckQuantDimNumAndShape(const FFNParams &ffnParams)
 {
-    // 校验deq参数在有无专家场景下维度是否正确
+    // check deqScale dim num
     bool hasExperts = (ffnParams.expertTokens != nullptr);
     size_t dequantParamSize = hasExperts ? DIM_NUM_TWO : DIM_NUM_ONE;
     auto dequantScale1DimNum = ffnParams.deqScale1->GetViewShape().GetDimNum();
@@ -376,7 +376,7 @@ static aclnnStatus CheckQuantDimNumAndShape(const FFNParams &ffnParams)
     auto offsetDimNum = ffnParams.offset->GetViewShape().GetDimNum();
     CHECK_COND(offsetDimNum == 1, ACLNN_ERR_PARAM_INVALID, "offset DimNum should be 1, but offset DimNum is %zu",
                offsetDimNum);
-    // 校验deq参数最后一维是否和weight最后一维一致
+    // check deqScale last dim is equal to the corresponding weight 
     size_t weightSize = hasExperts ? DIM_NUM_THREE : DIM_NUM_TWO;
     size_t weightNDimIdx = weightSize - 1;
     size_t dequantParamNDimIdx = dequantParamSize - 1;
@@ -392,7 +392,7 @@ static aclnnStatus CheckQuantDimNumAndShape(const FFNParams &ffnParams)
                dequantScale2NDimValue);
     CHECK_COND(CheckQuantScaleAndOffset(ffnParams, hasExperts, weightNDimIdx) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "Detected quant scale and offset params dim num or shape or dtype is not right!");
-    // 校验有专家时deq参数的第一维是否和专家数一致
+
     if (hasExperts) {
         int64_t dequantScale1EDimValue = ffnParams.deqScale1->GetViewShape().GetDim(0);
         int64_t dequantScale2EDimValue = ffnParams.deqScale2->GetViewShape().GetDim(0);
@@ -409,7 +409,7 @@ static aclnnStatus CheckQuantDimNumAndShape(const FFNParams &ffnParams)
 
 static aclnnStatus CheckQuant(const FFNParams &ffnParams)
 {
-    // 校验量化参数非空
+    // check quant params is not nullptr
     OP_CHECK_NULL(ffnParams.scale, return ACLNN_ERR_PARAM_INVALID);
     OP_CHECK_NULL(ffnParams.offset, return ACLNN_ERR_PARAM_INVALID);
     OP_CHECK_NULL(ffnParams.deqScale1, return ACLNN_ERR_PARAM_INVALID);
@@ -467,7 +467,7 @@ static aclnnStatus CheckHighPrecisionFP16(const FFNParams &ffnParams)
 
 static aclnnStatus CheckAntiQuantDimNum(const FFNParams &ffnParams)
 {
-    // 校验伪量化参数在有无专家场景下维度是否正确
+    // check dims of antiquant params
     bool hasExperts = (ffnParams.expertTokens != nullptr);
     // per group num = 1
     size_t antiquantParamSize = hasExperts ? DIM_NUM_TWO : DIM_NUM_ONE;
@@ -551,7 +551,7 @@ static aclnnStatus CheckAntiQuantShapeE(const FFNParams &ffnParams)
 
 static aclnnStatus CheckAntiQuantShape(const FFNParams &ffnParams)
 {
-    // 校验伪量化参数最后一维是否和weight最后一维一致
+    // check last dim of antiquant params is equal to the corresponding weight 
     size_t antiquantParamSize = ffnParams.antiquantScale1->GetViewShape().GetDimNum();
     size_t weightSize = ffnParams.expertTokens != nullptr ? DIM_NUM_THREE : DIM_NUM_TWO;
     size_t weightNDimIdx = weightSize - 1;
@@ -618,7 +618,7 @@ static aclnnStatus CheckAntiQuantPergroup(const FFNParams &ffnParams)
 static aclnnStatus CheckAntiQuant(const FFNParams &ffnParams, const DtypeCheck &supportList,
                                   const DtypeCheck &biasSupportList)
 {
-    // 校验伪量化参数非空
+    // check antiquant params is not nullptr
     OP_CHECK_NULL(ffnParams.antiquantScale1, return ACLNN_ERR_PARAM_INVALID);
     OP_CHECK_NULL(ffnParams.antiquantScale2, return ACLNN_ERR_PARAM_INVALID);
     OP_CHECK_NULL(ffnParams.antiquantOffset1, return ACLNN_ERR_PARAM_INVALID);
@@ -791,7 +791,7 @@ static aclnnStatus InputsContiguousAndTransFormat(const aclTensor *tensor, const
         CHECK_COND(reformatedTensor != nullptr, ACLNN_ERR_INNER_NULLPTR, "%s Contiguous failed.", tensorName.c_str());
 
         bool is310P = GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P;
-        // 910B不需要转NZ，直接return
+        // only in 310P, tensor should be transdata to NZ format
         if (!is310P) {
             return ACLNN_SUCCESS;
         }
@@ -807,7 +807,6 @@ static aclnnStatus InputsContiguousAndTransFormat(const aclTensor *tensor, const
 static aclnnStatus OutputransFormat(const FFNParams &ffnParams, const aclTensor *tensor,
                                     const aclTensor *&reformatedTensor, aclOpExecutor *executor)
 {
-    // 剩余场景为tensor为y的场景
     op::Format requiredFormat = ffnParams.y->GetStorageFormat();
     reformatedTensor = l0op::TransData(tensor, requiredFormat, 1, executor);
     CHECK_COND(reformatedTensor != nullptr, ACLNN_ERR_INNER_NULLPTR, "y TransData failed.");
@@ -882,11 +881,11 @@ static aclnnStatus ConvertExpertTokensAndCheckParams(FFNParams &ffnParams, aclOp
 static aclnnStatus GetFFNResultByL0Api(FFNParams &ffnParams, const char *activation, uint64_t *workspaceSize,
                                        aclOpExecutor **executor)
 {
-    // 固定写法，创建OpExecutor
+    // create OpExecutor
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
-    // 固定写法，参数检查
+    // check params
     aclnnStatus ret = ConvertExpertTokensAndCheckParams(ffnParams, uniqueExecutor.get());
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
@@ -924,7 +923,7 @@ static aclnnStatus GetFFNResultByL0Api(FFNParams &ffnParams, const char *activat
                                               uniqueExecutor.get()) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "Convert antiquantScale2 to contiguous tensor faled.");
 
-    // 调用l0算子FFN进行计算
+    // call l0 interface
     DataType yDtype = ffnParams.y->GetDataType();
     auto ffnResult =
         l0op::FFN(reformatedX, reformatedWeight1, reformatedWeight2, ffnParams.expertTokens, ffnParams.bias1,
@@ -936,11 +935,11 @@ static aclnnStatus GetFFNResultByL0Api(FFNParams &ffnParams, const char *activat
     ret = OutputransFormat(ffnParams, ffnResult, reformatedFFNResult, uniqueExecutor.get());
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
-    // 如果出参out是非连续Tensor，需要把计算完的连续Tensor转非连续
+    // convert output tensor to contiguous tensor
     auto viewCopyResult = l0op::ViewCopy(reformatedFFNResult, ffnParams.y, uniqueExecutor.get());
     CHECK_RET(viewCopyResult != nullptr, ACLNN_ERR_INNER_NULLPTR);
 
-    // 固定写法，获取计算过程中需要使用的workspace大小
+    // get workspace size
     *workspaceSize = uniqueExecutor->GetWorkspaceSize();
     uniqueExecutor.ReleaseTo(executor);
     return ACLNN_SUCCESS;
