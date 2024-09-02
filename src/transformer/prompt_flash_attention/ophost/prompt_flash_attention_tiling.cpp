@@ -1900,10 +1900,10 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
     OPS_ERR_IF(queryShape == nullptr,
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "queryShape is null."),
                return ge::GRAPH_FAILED);
-    uint32_t b;
-    uint32_t n;
-    uint32_t s;
-    uint32_t d;
+    uint32_t b = 0;
+    uint32_t n = 0;
+    uint32_t s = 0;
+    uint32_t d = 0;
     uint32_t h = 0;
     if ((inputLayout == InputLayout::BNSD) || (inputLayout == InputLayout::NSD)) {
         if (queryShape->GetStorageShape().GetDimNum() == 3) { // dim num: 3
