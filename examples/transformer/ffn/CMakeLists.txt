@@ -9,32 +9,36 @@
 
 
 if (_SocName MATCHES ascend910b*)
-        add_executable(test_ffn_v2
+        add_executable(ffn_v2_antiquant
                 test_ffn_v2.cpp
         )
-
-        add_executable(test_ffn_v3
-                test_ffn_v3.cpp
-        )
         add_execute_example(
-                TARGET_NAME test_ffn_v2
+                TARGET_NAME ffn_v2_antiquant
                 SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
                 TEST_CASE ffn_v2_antiquant
                 ACLNN_FUNC "aclnnFFNV2"
         )
+
+        add_executable(ffn_v3_quant_token_index_flag
+                test_ffn_v3_quant.cpp
+        )
         add_execute_example(
-                TARGET_NAME test_ffn_v3
+                TARGET_NAME ffn_v3_quant_token_index_flag
                 SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
                 TEST_CASE ffn_v3_quant_token_index_flag
                 ACLNN_FUNC "aclnnFFNV3"
         )
+
+        add_executable(ffn_v3_float16_high_precision
+                test_ffn_v3.cpp
+        )
         add_execute_example(
-                TARGET_NAME test_ffn_v3
+                TARGET_NAME ffn_v3_float16_high_precision
                 SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_ffn_case.sh
                 TEST_CASE ffn_v3_float16_high_precision
                 ACLNN_FUNC "aclnnFFNV3"
         )
-        install(TARGETS test_ffn_v2 test_ffn_v3
+        install(TARGETS ffn_v2_antiquant ffn_v3_quant_token_index_flag ffn_v3_float16_high_precision
                 LIBRARY DESTINATION lib
                 ARCHIVE DESTINATION lib
                 RUNTIME DESTINATION bin

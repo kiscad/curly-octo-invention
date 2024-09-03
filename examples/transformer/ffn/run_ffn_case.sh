@@ -11,7 +11,7 @@ set -e
 
 CURRENT_DIR=$(dirname $(readlink -f ${BASH_SOURCE[0]}))
 
-# 根据cmake传进来的算子名参数 区分Case
+# Parse parameters given by cmake
 case_name=$1
 test_program=$2
 test_case=$3
@@ -21,7 +21,7 @@ echo "=========================================== Generate input data ==========
 python3 ${CURRENT_DIR}/ffn_generate_data.py $test_case
 
 echo "=========================================== Execute $test_case sample start ===================="
-# execute test program
+# Execute test program
 ${test_program} $test_case
 if [ $? -ne 0 ];then
     echo "Error: Execute ${test_program} failed."
