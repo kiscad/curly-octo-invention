@@ -1918,6 +1918,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
 
     s1VecSize = baseMN / s2VecSizeAlign;
     s1VecSize = s1VecSize < s1CvExtend ? s1VecSize : s1CvExtend;
+    s1VecSize = s1VecSize > 128 ? 128 : s1VecSize;
     s1VecLoop = (s1CvExtend + s1VecSize - 1) / s1VecSize;
 
     dropMaskInfo.splitS1BaseSize = s1VecSize;

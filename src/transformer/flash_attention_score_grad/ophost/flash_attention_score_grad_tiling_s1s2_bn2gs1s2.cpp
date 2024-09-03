@@ -89,6 +89,12 @@ constexpr uint32_t ASCENDC_API_TEMP_BUFFER = 32 * 1024 + 1024; // ND2ND NEED ANO
 constexpr uint32_t API_BOOL_ALIGN = 32;                        // ASCEND API ATTENMASK OR DROPOUT LAST DIM ALIGN
 constexpr uint32_t SYNC_GLOBAL_WORKSPACE_SIZE = 16 * 1024;
 constexpr uint32_t ADDR_ALIGN_SIZE = 512;
+constexpr int64_t TND_CV_MIN_S1_AVG_2K = 2048;
+constexpr int64_t TND_CV_MAX_S2_AVG_256 = 256;
+constexpr int64_t TND_S2_AVG_128 = 128;
+constexpr int64_t TND_S2_AVG_70 = 70;
+constexpr int64_t TND_S2_AVG_80 = 80;
+constexpr int64_t TND_S2_CV_128 = 128;
 const char* templateNameS1S2 = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2";
 
 bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::IsCapable()
@@ -641,8 +647,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
         }
         const size_t seqQShapeSize = actualSeqQlenTensor->GetShapeSize();
         const size_t kvSeqShapeSize = actualSeqKvlenTensor->GetShapeSize();
-        OPS_ERR_IF((seqQShapeSize != kvSeqShapeSize),
-            OPS_REPORT_VECTOR_INNER_ERR(context_, "actualSeqQlenTensor shapeSize is not equal actualSeqKvlenTensor"),
+        // b不能等于0
+        OPS_ERR_IF((seqQShapeSize != kvSeqShapeSize || seqQShapeSize < 1),
+            OPS_REPORT_VECTOR_INNER_ERR(context_, "seqQShapeSize shapeSize is not equal kvSeqShapeSize or is 0."),
             return ge::GRAPH_FAILED);
 
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
@@ -921,6 +928,24 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSplit()
             }
         }
     }
+
+    // b不等于0，前面已做判断
+    int64_t s2Avg = (fBaseParams.t2 + fBaseParams.b - 1) / fBaseParams.b;
+    int64_t s1Avg = (fBaseParams.t1 + fBaseParams.b - 1) / fBaseParams.b;
+    // TND 下按照S2大小进行调整CV配比，改变Cube基本块大小
+    if (fBaseParams.layoutType == INPUT_FROAMT_TND && (s1Avg >= TND_CV_MIN_S1_AVG_2K)
+        && (s2Avg <= TND_CV_MAX_S2_AVG_256)) {
+        if (s2Avg < TND_S2_AVG_70 || (s2Avg >= TND_S2_AVG_80 && s2Avg <= TND_S2_AVG_128)) {
+            // (512 : 128)
+            fBaseParams.s1CvRatio = CV_RATIO_4;
+            fBaseParams.s2CvRatio = CV_RATIO_2;
+        } else {
+          // (512 : 256)
+          fBaseParams.s1CvRatio = CV_RATIO_4;
+          fBaseParams.s2CvRatio = CV_RATIO_4;
+        }
+    }
+
     std::tuple<uint32_t, uint32_t, uint32_t> bestSplitRes = FuzzyForBestSplit();
     uint32_t s1Inner = std::get<0>(bestSplitRes);
     uint32_t s1CvInner = s1Inner * fBaseParams.s1CvRatio;
@@ -1153,15 +1178,21 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     mm1.SetShape(fBaseParams.s1Inner * fBaseParams.s1CvRatio, fBaseParams.s2Inner * fBaseParams.s2CvRatio,
                  fBaseParams.d);
     mm1.SetBias(false);
+
     if (fBaseParams.cvS2Inner > 128) {                       // 128 for perf when s2 cv ratio
         if (fBaseParams.d > 64) {                            // 64 for d
-            mm1.SetFixSplit(fBaseParams.s1CvInner, 128, -1); // 128 for baseN
+            uint32_t minBaseM = static_cast<uint32_t>(std::min(static_cast<int64_t>(fBaseParams.s1CvInner),
+                static_cast<int64_t>(256)));
+            mm1.SetFixSplit(minBaseM, 128, -1); // 128 for baseN
         } else {
-            mm1.SetFixSplit(fBaseParams.s1CvInner, 256, -1); // 256 for baseN
+            uint32_t minBaseM = static_cast<uint32_t>(std::min(static_cast<int64_t>(fBaseParams.s1CvInner),
+                static_cast<int64_t>(128)));
+            mm1.SetFixSplit(minBaseM, 256, -1); // 256 for baseN
         }
     } else {
         mm1.SetFixSplit(-1, -1, -1);
     }
+
     OPS_ERR_IF(mm1.GetTiling(tilingData.mm1TilingData) != 0,
               OPS_REPORT_VECTOR_INNER_ERR(context_, "matmul1 tilingData get fail."),
               return ge::GRAPH_FAILED);
@@ -1189,7 +1220,15 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     mm2.SetShape(fBaseParams.s2Inner * fBaseParams.s2CvRatio, fBaseParams.d,
                  fBaseParams.s1Inner * fBaseParams.s1CvRatio);
     mm2.SetBias(false);
-    mm2.SetFixSplit(-1, -1, -1);
+
+    if (fBaseParams.mm2IsNZOut && fBaseParams.layoutType == INPUT_FROAMT_TND) {
+      int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+      uint32_t minBaseN = static_cast<uint32_t>(std::min(dAlign, static_cast<int64_t>(256)));
+      mm2.SetFixSplit(-1, minBaseN, -1);
+    } else {
+      mm2.SetFixSplit(-1, -1, -1);
+    }
+
     OPS_ERR_IF(mm2.GetTiling(tilingData.mm2TilingData) != 0,
               OPS_REPORT_VECTOR_INNER_ERR(context_, "matmul2 tilingData get fail."),
               return ge::GRAPH_FAILED);
