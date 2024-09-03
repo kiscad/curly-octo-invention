@@ -95,6 +95,7 @@ constexpr int64_t TND_S2_AVG_128 = 128;
 constexpr int64_t TND_S2_AVG_70 = 70;
 constexpr int64_t TND_S2_AVG_80 = 80;
 constexpr int64_t TND_S2_CV_128 = 128;
+constexpr int64_t TND_D_128 = 128;
 const char* templateNameS1S2 = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2";
 
 bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::IsCapable()
@@ -934,15 +935,15 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSplit()
     int64_t s1Avg = (fBaseParams.t1 + fBaseParams.b - 1) / fBaseParams.b;
     // TND 下按照S2大小进行调整CV配比，改变Cube基本块大小
     if (fBaseParams.layoutType == INPUT_FROAMT_TND && (s1Avg >= TND_CV_MIN_S1_AVG_2K)
-        && (s2Avg <= TND_CV_MAX_S2_AVG_256)) {
+        && (s2Avg <= TND_CV_MAX_S2_AVG_256) && (fBaseParams.queryType != ge::DT_FLOAT) && (fBaseParams.d <= TND_D_128)) {
         if (s2Avg < TND_S2_AVG_70 || (s2Avg >= TND_S2_AVG_80 && s2Avg <= TND_S2_AVG_128)) {
             // (512 : 128)
             fBaseParams.s1CvRatio = CV_RATIO_4;
             fBaseParams.s2CvRatio = CV_RATIO_2;
         } else {
-          // (512 : 256)
-          fBaseParams.s1CvRatio = CV_RATIO_4;
-          fBaseParams.s2CvRatio = CV_RATIO_4;
+            // (512 : 256)
+            fBaseParams.s1CvRatio = CV_RATIO_4;
+            fBaseParams.s2CvRatio = CV_RATIO_4;
         }
     }
 
