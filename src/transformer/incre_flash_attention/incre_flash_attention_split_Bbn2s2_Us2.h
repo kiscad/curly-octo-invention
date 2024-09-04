@@ -121,9 +121,10 @@ public:
                                       int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
     {
         // 回调函数，当前有2种方式获取 TilingData：
-        // (1) 路径3，在线编译，此时 tilingDataPtr 为空，但IncreFlashAttentionTilingData结构体中各成员默认值即为tiling结果
+        // (1) 路径3，在线编译，此时 tilingDataPtr 为空，但IncreFlashAttentionTilingDataV2结构体中各成员默认值即为tiling结果
         // (2) 其它场景，tilingDataPtr 非空，从其指向的GM内存中获取 tiling data，但tilingDataPtr 需要在vector侧配置给cube
-        IncreFlashAttentionTilingData allTilingData;
+        IncreFlashAttentionTilingDataV2 allTilingDataV2;
+        IncreFlashAttentionTilingData allTilingData = allTilingDataV2.tilingBase;
         IncreFlashAttentionTilingData *tilingDataPtr = reinterpret_cast<IncreFlashAttentionTilingData *>(tilingPtr);
         if (tilingDataPtr != nullptr) {
             allTilingData = *tilingDataPtr;
@@ -219,9 +220,10 @@ public:
                                       int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
     {
         // 回调函数，当前有2种方式获取 TilingData：
-        // (1) 路径3，在线编译，此时 tilingDataPtr 为空，但IncreFlashAttentionTilingData结构体中各成员默认值即为tiling结果
+        // (1) 路径3，在线编译，此时 tilingDataPtr 为空，但IncreFlashAttentionTilingDataV2结构体中各成员默认值即为tiling结果
         // (2) 其它场景，tilingDataPtr 非空，从其指向的GM内存中获取 tiling data，但tilingDataPtr 需要在vector侧配置给cube
-        IncreFlashAttentionTilingData allTilingData;
+        IncreFlashAttentionTilingDataV2 allTilingDataV2;
+        IncreFlashAttentionTilingData allTilingData = allTilingDataV2.tilingBase;
         IncreFlashAttentionTilingData *tilingDataPtr = reinterpret_cast<IncreFlashAttentionTilingData *>(tilingPtr);
         if (tilingDataPtr != nullptr) {
             allTilingData = *tilingDataPtr;
