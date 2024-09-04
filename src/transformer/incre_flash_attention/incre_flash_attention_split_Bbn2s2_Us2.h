@@ -120,9 +120,10 @@ public:
     static __aicore__ void bmm1CopyB1(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row, int col,
                                       int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
     {
-        // 在线静态编译时直接用栈上固定的 TilingData
+        // 回调函数，当前有2种方式获取 TilingData：
+        // (1) 路径3，在线编译，此时 tilingDataPtr 为空，但IncreFlashAttentionTilingData结构体中各成员默认值即为tiling结果
+        // (2) 其它场景，tilingDataPtr 非空，从其指向的GM内存中获取 tiling data，但tilingDataPtr 需要在vector侧配置给cube
         IncreFlashAttentionTilingData allTilingData;
-        // 其它场景用V侧设置的tilingptr里tiling结果
         IncreFlashAttentionTilingData *tilingDataPtr = reinterpret_cast<IncreFlashAttentionTilingData *>(tilingPtr);
         if (tilingDataPtr != nullptr) {
             allTilingData = *tilingDataPtr;
@@ -217,9 +218,10 @@ public:
     static __aicore__ void bmm2CopyB1(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row, int col,
                                       int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
     {
-        // 在线静态编译（图模式路径3）时直接用栈上固定的 TilingData
+        // 回调函数，当前有2种方式获取 TilingData：
+        // (1) 路径3，在线编译，此时 tilingDataPtr 为空，但IncreFlashAttentionTilingData结构体中各成员默认值即为tiling结果
+        // (2) 其它场景，tilingDataPtr 非空，从其指向的GM内存中获取 tiling data，但tilingDataPtr 需要在vector侧配置给cube
         IncreFlashAttentionTilingData allTilingData;
-        // 其它场景用V侧设置的tilingptr里tiling结果
         IncreFlashAttentionTilingData *tilingDataPtr = reinterpret_cast<IncreFlashAttentionTilingData *>(tilingPtr);
         if (tilingDataPtr != nullptr) {
             allTilingData = *tilingDataPtr;
@@ -281,8 +283,8 @@ public:
 
             uint64_t srcOffset = (uint64_t)blockId * kvCacheBlockSize * kvHeadNum * headSize + // 整个 blocksize 偏移
                                  bmm2N2Offset; // 多n，n方向上偏移
-            // MDL模板， bmm2 D方向可能有多个step，srcOffset需要考虑D内偏移
-            if (useN < bmm2BaseN * bmm2StepN) {
+            // MDL模板， bmm2 D方向可能有多个step，因此尾块的srcOffset需要考虑D方向偏移，D方向尾块标志：useN < headSize
+            if (useN < headSize) {
                 srcOffset += col * bmm2BaseN * bmm2StepN;
             }
 
