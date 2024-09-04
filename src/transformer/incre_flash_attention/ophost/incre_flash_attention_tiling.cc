@@ -131,6 +131,7 @@ ge::graphStatus IFATiling::SetL2CacheFlag()
             break;
         case ge::DT_INT8:
         case ge::DT_UINT8:
+        case ge::DT_INT4:
             kvTypeSize = NUM_BYTES_INT8;
             break;
         default:
@@ -273,8 +274,17 @@ ge::graphStatus IFATiling::QKVPreProcess() {
         OPS_LOG_E(context_->opName, "Only support input_layout(BSH, BNSD, BSND), actually is %s", layout.c_str());
         return ge::GRAPH_FAILED;
     }
-    headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
-
+    if (inputKvType_ == ge::DT_INT4 && headDim_ % BYTE_BLOCK != 0) {
+        OPS_LOG_E(context_->opName, "Number of heads must be a multiple of %u, current dim of D is %u.", BYTE_BLOCK,
+                  headDim_);
+        return ge::GRAPH_FAILED;
+    }
+    if (inputKvType_ == ge::DT_INT4) {
+        headDimAlign_ = Align(headDim_, 64U); // 元素个数按照基本块大小对齐
+    } else {
+        headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
+    }
+    
     OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, " S of Query:%u is invalid, it should be 1", sOfQuery),
                return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
@@ -295,6 +305,10 @@ ge::graphStatus IFATiling::InputAttrsPreProcess() {
         uint32_t kvBatch = context_->key.shape->GetStorageShape().GetDim(0);
         batchContinuousFlag_ = (batchSize_ == kvBatch);
     } else {
+        OPS_ERR_IF(inputKvType_ == ge::DT_INT4,
+                   OPS_LOG_E(context_->opName,
+                             "IFA don't support PageAttenion if the KV Inputtype is INT4 or INT32 currently."),
+                   return ge::GRAPH_FAILED);
         OPS_ERR_IF(context_->blockTable.tensor->GetStorageShape().GetShapeSize() == 0,
                    OPS_LOG_E(context_->opName, "check blockTable shape failed, blockTable shapeSize is zero."),
                    return ge::GRAPH_FAILED);
@@ -307,12 +321,12 @@ ge::graphStatus IFATiling::InputAttrsPreProcess() {
 }
 
 ge::graphStatus IFATiling::SetQuantFlag() {
-    antiQuantFlag_ = (inputQType_ != inputKvType_) && (inputKvType_ == ge::DT_INT8);
+    antiQuantFlag_ = (inputQType_ != inputKvType_) && (inputKvType_ == ge::DT_INT8 || inputKvType_ == ge::DT_INT4);
     if (antiQuantFlag_) {
         if (innerPrecise_ == IFA_HIGH_PRECISION) {
-            msdIterNum_ = HIGH_PRECISION_ITER_NUM;
+            msdIterNum_ = inputKvType_ == ge::DT_INT4 ? KVINT4_ITER_NUM : HIGH_PRECISION_ITER_NUM;
         } else {
-            msdIterNum_ = ITER_NUM;
+            msdIterNum_ = inputKvType_ == ge::DT_INT4 ? KVINT4_ITER_NUM : ITER_NUM;
         }
     }
     quantFlag_ = (inputQType_ == ge::DT_INT8) && (inputKvType_ == ge::DT_INT8);
@@ -473,12 +487,12 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits() {
     OPS_ERR_IF((inputQType_ == ge::DT_INT8 && inputKvType_ == ge::DT_INT8),
                OPS_LOG_E(context_->opName, "IFA not support qkv datatype all int8."), return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(((inputQType_ == ge::DT_FLOAT16) && (inputKvType_ != ge::DT_FLOAT16 && inputKvType_ != ge::DT_INT8)),
-               OPS_LOG_E(context_->opName, "when input Q type is fp16, KV type should be fp16 or int8"),
+    OPS_ERR_IF(((inputQType_ == ge::DT_FLOAT16) && (inputKvType_ != ge::DT_FLOAT16 && inputKvType_ != ge::DT_INT8 && inputKvType_ != ge::DT_INT4)),
+               OPS_LOG_E(context_->opName, "when input Q type is fp16, KV type should be fp16 or int8 or int4"),
                return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(((inputQType_ == ge::DT_BF16) && (inputKvType_ != ge::DT_BF16 && inputKvType_ != ge::DT_INT8)),
-               OPS_LOG_E(context_->opName, "when input Q type is bf16, KV type should be bf16 or int8"),
+    OPS_ERR_IF(((inputQType_ == ge::DT_BF16) && (inputKvType_ != ge::DT_BF16 && inputKvType_ != ge::DT_INT8 && inputKvType_ != ge::DT_INT4)),
+               OPS_LOG_E(context_->opName, "when input Q type is bf16, KV type should be bf16 or int8 or int4"),
                return ge::GRAPH_FAILED);
 
     if (pageAttentionFlag_) {
@@ -605,7 +619,7 @@ ge::graphStatus IFATiling::CheckQKOutShape()
                              "When input layout is BSH, the 3rd dimOfQ/numHeads not equal the 3rd dimOfK/numKvHeads, "
                              "dimOfQ/numHeads: %ld, dimOfK/numKvHeads: %ld",
                              queryShape->GetStorageShape().GetDim(2) / numHeads_,
-                             keyShape->GetStorageShape().GetDim(2) / numHeads_),
+                             keyShape->GetStorageShape().GetDim(2) / numKvHeads_),
                    return ge::GRAPH_FAILED);
     } else {
         OPS_ERR_IF(
@@ -1116,6 +1130,10 @@ ge::graphStatus IFATiling::ProcessQuant2Dtype()
         OPS_ERR_IF(inputQType_ != ge::DT_BF16 && context_->quantScale2.desc->GetDataType() == ge::DT_BF16,
                    OPS_LOG_E(context_->opName, "quantScale2 and quantOffset2 support bf16 when inputQ type is bf16"),
                    return ge::GRAPH_FAILED);
+        OPS_ERR_IF(
+            inputKvType_ == ge::DT_INT4 && context_->quantScale2.tensor != nullptr,
+            OPS_LOG_E(context_->opName, "PostQuant is not supported if Input Kv Dtype is INT4 or INT32 currently."),
+            return ge::GRAPH_FAILED);
         if (context_->quantScale2.desc->GetDataType() == ge::DT_BF16) {
             isOutQuantTypeBf16_ = true;
         }
@@ -1216,7 +1234,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerHead(const gert::Shape &inputParaS
         OPS_ERR_IF((inputParaShape.GetDim(2) < seqSize_),
                    OPS_LOG_E(context_->opName, "The 3rd dim of antiquant should bigger than or equal to %u instead of the current %ld",
                              seqSize_, inputParaShape.GetDim(2)), // 2 : BGS S index is 2
-                             return ge::GRAPH_FAILED);
+                   return ge::GRAPH_FAILED);
         return ge::GRAPH_SUCCESS;
     } else { // per-tensor head
         gert::Shape expectParamShape = gert::Shape({numKvHeads_});
@@ -1609,6 +1627,10 @@ ge::graphStatus IFATiling::ProcessKVPaddingSize()
 
 ge::graphStatus IFATiling::CheckSupportKVLeftPadding()
 {
+    if (inputKvType_ == ge::DT_INT4) {
+        OPS_LOG_E(context_->opName, "When input Kv Dtypes is INT4 or INT32, KvLeftPadding is not supported currently.");
+        return ge::GRAPH_FAILED;
+    }
     if (!batchContinuousFlag_ || !actualSeqLenFlag_ || pageAttentionFlag_) {
         OPS_LOG_D(context_->opName, "KVLeftPadding illegal condition:  \
       pagedAttention scene: %d, not isBatchContinues: %d, actualSeqLen not exist: %d.",
@@ -2029,6 +2051,9 @@ ge::graphStatus IFATiling::SplitBNS()
 
     usedCoreNum_ = bn * kvSplitPart_;
     uint32_t computeSeqSize = (seqSize_ + (kvSplitPart_ - 1)) / kvSplitPart_;
+    if (inputKvType_ == ge::DT_INT4) {
+        computeSeqSize = Align(computeSeqSize, 2U);
+    }
     CalcInnerSize(computeSeqSize);
     return ge::GRAPH_SUCCESS;
 }
@@ -2070,7 +2095,13 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
     if (sInnerSize_ > seqSize) {
         sInnerSize_ = seqSize;
     }
-    sInnerSizeAlign_ = Align(sInnerSize_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
+    if (inputKvType_ == ge::DT_INT4) {
+        sInnerSize_ = Align(sInnerSize_, 2U);
+        sInnerSizeTail_ = seqSize - (sInnerLoopTimes_ - 1) * sInnerSize_;
+        sInnerSizeAlign_ = Align(sInnerSize_, 64U); // 元素个数按照基本块大小对齐
+    } else {
+        sInnerSizeAlign_ = Align(sInnerSize_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
+    }
 
     CheckUbSpace();
     return ge::GRAPH_SUCCESS;
@@ -2127,21 +2158,23 @@ ge::graphStatus IFATiling::CalcWorkSpace()
     uint32_t vec2ResElemSize = 4;       // 4:fp32
     uint32_t qPreProcResElemSize = 0;   // 普通场景不涉及Q预处理
     uint32_t mmPACallBackDataSize = 64; // 64: matmul回调信息需要7个uint32值，dcci cacheline需要64B对齐
+    float kvDtypeRatio = 1.0;
     if (antiQuantFlag_) {
         mmResElemSize = 4;       // 4:int32
         vec1ResElemSize = 1;     // int
         bmm2ResElemSize = 4;     // 4:int32
         vec2ResElemSize = 4;     // 4:float
         qPreProcResElemSize = 1; // int
+        kvDtypeRatio = inputKvType_ == ge::DT_INT4 ? 0.5 : 1.0; // 0.5:int4 1.0:elseType
     }
 
     workspaceSize_ = libapiSize_;
     if (perfMode_ != IfaPerfMode::BMM_ALL_BY_VEC) {
         workspaceSize_ += mmResUbSize_ * coreNum_ * mmResElemSize;
-        workspaceSize_ += mmResUbSize_ * coreNum_ * vec1ResElemSize;
+        workspaceSize_ += (size_t)((float)(mmResUbSize_ * coreNum_ * vec1ResElemSize) * kvDtypeRatio);
         workspaceSize_ += bmm2ResUbSize_ * coreNum_ * bmm2ResElemSize;
         workspaceSize_ += bmm2ResUbSize_ * coreNum_ * vec2ResElemSize;
-        workspaceSize_ += bmm2ResUbSize_ * coreNum_ * qPreProcResElemSize;
+        workspaceSize_ += (size_t)((float)(bmm2ResUbSize_ * coreNum_ * qPreProcResElemSize) * kvDtypeRatio);
     }
     if (splitKVFlag_) {
         auto accumOutSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_;
@@ -2222,7 +2255,11 @@ void IFATiling::FillTilingBaseParams()
 void IFATiling::FillTilingSplitKV()
 {
     tilingData_->splitKVParams.set_s2(kvSplitPart_);
-    tilingData_->splitKVParams.set_sInnerLoopSize((maxActualseq_ + (kvSplitPart_ - 1)) / kvSplitPart_);
+    uint32_t sInnerLoopSize_ = (maxActualseq_ + (kvSplitPart_ - 1)) / kvSplitPart_;
+    if (inputKvType_ == ge::DT_INT4) {
+        sInnerLoopSize_ = Align(sInnerLoopSize_, 2U);
+    }
+    tilingData_->splitKVParams.set_sInnerLoopSize(sInnerLoopSize_);
     tilingData_->splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_);
     tilingData_->splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *
                                                  (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
@@ -2409,6 +2446,7 @@ bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmTy
     } typeTrans[] = {{ge::DT_FLOAT16, matmul_tiling::DataType::DT_FLOAT16},
                      {ge::DT_BF16, matmul_tiling::DataType::DT_BF16},
                      {ge::DT_INT8, matmul_tiling::DataType::DT_INT8},
+                     {ge::DT_INT4, matmul_tiling::DataType::DT_INT4},
                      {ge::DT_FLOAT, matmul_tiling::DataType::DT_FLOAT}};
 
     for (uint32_t i = 0; i < sizeof(typeTrans) / sizeof(typeTrans[0]); i++) {
@@ -2468,6 +2506,9 @@ ge::graphStatus IFATiling::GenTilingKey()
             break;
         case ge::DT_INT8:
             inputKvVal = 3U;
+            break;
+        case ge::DT_INT4:
+            inputKvVal = 4U;
             break;
         default:
             OPS_LOG_E(context_->opName, "not support inputKvType%d", inputKvType_);

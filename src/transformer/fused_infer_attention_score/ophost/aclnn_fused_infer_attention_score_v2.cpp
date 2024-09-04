@@ -12,11 +12,26 @@
 #include "graph/types.h"
 #include "aclnn_fused_infer_attention_score_v2.h"
 
+#include "opdev/make_op_executor.h"
+#include "opdev/op_dfx.h"
+#include "opdev/op_executor.h"
+#include "opdev/tensor_view_utils.h"
+#include "opdev/op_def.h"
+#include "opdev/op_log.h"
+#include "opdev/shape_utils.h"
+#include "opdev/common_types.h"
+#include "opdev/data_type_utils.h"
+#include "opdev/format_utils.h"
+
+using namespace op;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 namespace {
+const uint64_t INT4_NUMS_IN_INT32 = 8;
+
 extern aclnnStatus aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
     const aclTensor *query, const aclTensorList *key, const aclTensorList *value, const aclTensor *pseShift,
     const aclTensor *attenMask, const aclIntArray *actualSeqLengths, const aclIntArray *actualSeqLengthsKv,
@@ -32,6 +47,83 @@ extern aclnnStatus aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
 
 extern aclnnStatus aclnnInnerFusedInferAttentionScore(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
                                                       const aclrtStream stream);
+
+void TensorPreProcess(const aclTensorList *key, const aclTensorList *value, const aclTensorList *&tensorListKey,
+                      const aclTensorList *&tensorListValue)
+{
+    if (tensorListKey == nullptr) {
+        OP_LOGD("TensorListKey is nullptr,TensorPreProcess exit.");
+        return;
+    }
+    if (tensorListValue == nullptr) {
+        OP_LOGD("tensorListValue is nullptr,TensorPreProcess exit..");
+        return;
+    }
+    if ((*tensorListKey)[0]->GetDataType() != DataType::DT_INT32) {
+        OP_LOGD("The conversion of kv's from OriginalShape is completed.");
+        return;
+    }
+    if ((*tensorListValue)[0]->GetDataType() != DataType::DT_INT32) {
+        OP_LOGD("The conversion of kv's from OriginalShape is completed.");
+        return;
+    }
+    auto tempKey = const_cast<aclTensorList *>(tensorListKey);
+    for (uint64_t i = 0; i < tempKey->Size(); i++) {
+        op::Shape viewShape = (*tempKey)[i]->GetViewShape();
+        auto viewShapeDim = viewShape.GetDimNum();
+        viewShape[viewShapeDim - 1] = viewShape[viewShapeDim - 1] * INT4_NUMS_IN_INT32;
+        (*tempKey)[i]->SetViewShape(viewShape);
+        (*tempKey)[i]->SetDataType(DataType::DT_INT4);
+    }
+
+    auto tempValue = const_cast<aclTensorList *>(tensorListValue);
+    for (uint64_t i = 0; i < tempValue->Size(); i++) {
+        op::Shape viewShape = (*tempValue)[i]->GetViewShape();
+        auto viewShapeDim = viewShape.GetDimNum();
+        viewShape[viewShapeDim - 1] = viewShape[viewShapeDim - 1] * INT4_NUMS_IN_INT32;
+        (*tempValue)[i]->SetViewShape(viewShape);
+        (*tempValue)[i]->SetDataType(DataType::DT_INT4);
+    }
+
+    OP_LOGD("The conversion of kv from int32 to int4 is completed.");
+}
+
+void PrefixTensorPreProcess(const aclTensor *keyPrefix, const aclTensor *valuePrefix, const aclTensor *&tensorKey,
+                            const aclTensor *&tensorValue)
+{
+    if (tensorKey == nullptr) {
+        OP_LOGD("TensorListKey is nullptr,TensorPreProcess exit.");
+        return;
+    }
+    if (tensorValue == nullptr) {
+        OP_LOGD("tensorListValue is nullptr,TensorPreProcess exit..");
+        return;
+    }
+    if (tensorKey->GetDataType() != DataType::DT_INT32) {
+        OP_LOGD("The conversion of kvPrefix's from OriginalShape is completed.");
+        return;
+    }
+    if (tensorValue->GetDataType() != DataType::DT_INT32) {
+        OP_LOGD("The conversion of kvPrefix's from OriginalShape is completed.");
+        return;
+    }
+    auto tempKey = const_cast<aclTensor *>(tensorKey);
+    op::Shape viewKeyShape = tempKey->GetViewShape();
+    auto viewKeyShapeDim = viewKeyShape.GetDimNum();
+    viewKeyShape[viewKeyShapeDim - 1] = viewKeyShape[viewKeyShapeDim - 1] * INT4_NUMS_IN_INT32;
+    tempKey->SetViewShape(viewKeyShape);
+    tempKey->SetDataType(DataType::DT_INT4);
+
+    auto tempValue = const_cast<aclTensor *>(tensorValue);
+    op::Shape viewValueShape = tempValue->GetViewShape();
+    auto viewValueShapeDim = viewValueShape.GetDimNum();
+    viewValueShape[viewValueShapeDim - 1] = viewValueShape[viewValueShapeDim - 1] * INT4_NUMS_IN_INT32;
+    tempValue->SetViewShape(viewValueShape);
+    tempValue->SetDataType(DataType::DT_INT4);
+
+    OP_LOGD("The conversion of kvPrefix from int32 to int4 is completed.");
+}
+
 
 aclnnStatus aclnnFusedInferAttentionScoreV2GetWorkspaceSize(
     const aclTensor *query, const aclTensorList *key, const aclTensorList *value, const aclTensor *pseShiftOptional,
@@ -49,6 +141,15 @@ aclnnStatus aclnnFusedInferAttentionScoreV2GetWorkspaceSize(
     int64_t blockSize, int64_t antiquantMode, bool softmaxLseFlag, int64_t keyAntiquantMode, int64_t valueAntiquantMode,
     const aclTensor *attentionOut, const aclTensor *softmaxLse, uint64_t *workspaceSize, aclOpExecutor **executor)
 {
+    const aclTensorList *tensorListKey = key;
+    const aclTensorList *tensorListValue = value;
+    TensorPreProcess(key, value, tensorListKey, tensorListValue);
+
+    const aclTensor *tensorKeySharedPrefixOptional = keySharedPrefixOptional;
+    const aclTensor *tensorValueSharedPrefixOptional = valueSharedPrefixOptional;
+    PrefixTensorPreProcess(keySharedPrefixOptional, valueSharedPrefixOptional, tensorKeySharedPrefixOptional,
+                           tensorValueSharedPrefixOptional);
+
     const aclTensor *placeHolder = nullptr;
     const aclTensor *tempTensor = nullptr;
     if (softmaxLseFlag == false) {
@@ -61,14 +162,14 @@ aclnnStatus aclnnFusedInferAttentionScoreV2GetWorkspaceSize(
         placeHolder = softmaxLse;
     }
     aclnnStatus ret = aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
-        query, key, value, pseShiftOptional, attenMaskOptional, actualSeqLengthsOptional, actualSeqLengthsKvOptional,
-        deqScale1Optional, quantScale1Optional, deqScale2Optional, quantScale2Optional, quantOffset2Optional,
-        antiquantScaleOptional, antiquantOffsetOptional, blockTableOptional, queryPaddingSizeOptional,
-        kvPaddingSizeOptional, keyAntiquantScaleOptional, keyAntiquantOffsetOptional, valueAntiquantScaleOptional,
-        valueAntiquantOffsetOptional, keySharedPrefixOptional, valueSharedPrefixOptional, actualSharedPrefixLenOptional,
-        numHeads, scaleValue, preTokens, nextTokens, inputLayout, numKeyValueHeads, sparseMode, innerPrecise, blockSize,
-        antiquantMode, softmaxLseFlag, keyAntiquantMode, valueAntiquantMode, attentionOut, placeHolder, workspaceSize,
-        executor);
+        query, tensorListKey, tensorListValue, pseShiftOptional, attenMaskOptional, actualSeqLengthsOptional,
+        actualSeqLengthsKvOptional, deqScale1Optional, quantScale1Optional, deqScale2Optional, quantScale2Optional,
+        quantOffset2Optional, antiquantScaleOptional, antiquantOffsetOptional, blockTableOptional,
+        queryPaddingSizeOptional, kvPaddingSizeOptional, keyAntiquantScaleOptional, keyAntiquantOffsetOptional,
+        valueAntiquantScaleOptional, valueAntiquantOffsetOptional, tensorKeySharedPrefixOptional,
+        tensorValueSharedPrefixOptional, actualSharedPrefixLenOptional, numHeads, scaleValue, preTokens, nextTokens,
+        inputLayout, numKeyValueHeads, sparseMode, innerPrecise, blockSize, antiquantMode, softmaxLseFlag,
+        keyAntiquantMode, valueAntiquantMode, attentionOut, placeHolder, workspaceSize, executor);
     if (softmaxLseFlag == false) {
         aclDestroyTensor(tempTensor);
     }

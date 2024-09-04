@@ -288,6 +288,46 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     } else if (TILING_KEY_IS(20000000000000000)) {
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, false,
                                           LAYOUT::BNSD, false, true);
+    } else if (TILING_KEY_IS(10000000000000400)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
+                                   LAYOUT::BNSD);
+    } else if (TILING_KEY_IS(12000000000000400)) {
+        KERNEL_TASK_TYPE(12000000000000400, KERNEL_TYPE_MIX_AIC_1_1);
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
+                                   LAYOUT::BNSD);
+    } else if (TILING_KEY_IS(10000000000100400)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
+                                   LAYOUT::BNSD);
+    } else if (TILING_KEY_IS(10000000000000401)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
+                                   LAYOUT::BSH);
+    } else if (TILING_KEY_IS(12000000000000401)) {
+        KERNEL_TASK_TYPE(12000000000000401, KERNEL_TYPE_MIX_AIC_1_1);
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
+                                   LAYOUT::BSH);
+    } else if (TILING_KEY_IS(10000000000100401)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
+                                   LAYOUT::BSH);
+    } else if (TILING_KEY_IS(10000000000400400)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
+                                   LAYOUT::BNSD, true);
+    } else if (TILING_KEY_IS(12000000000400400)) {
+        KERNEL_TASK_TYPE(12000000000400400, KERNEL_TYPE_MIX_AIC_1_1);
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
+                                   LAYOUT::BNSD, true);
+    } else if (TILING_KEY_IS(10000000000500400)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
+                                   LAYOUT::BNSD, true);
+    } else if (TILING_KEY_IS(10000000000400401)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
+                                   LAYOUT::BSH, true);
+    } else if (TILING_KEY_IS(12000000000400401)) {
+        KERNEL_TASK_TYPE(12000000000400401, KERNEL_TYPE_MIX_AIC_1_1);
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
+                                   LAYOUT::BSH, true);
+    } else if (TILING_KEY_IS(10000000000500401)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
+                                   LAYOUT::BSH, true);
     } else if (TILING_KEY_IS(20000000000100000)) {
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, true,
                                           LAYOUT::BNSD, false, true);
@@ -321,6 +361,30 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     } else if (TILING_KEY_IS(20000000000500301)) {
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                           LAYOUT::BSH, true, true);
+    } else if (TILING_KEY_IS(20000000000000400)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
+                                          false, LAYOUT::BNSD, false, true);
+    } else if (TILING_KEY_IS(20000000000100400)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
+                                          true, LAYOUT::BNSD, false, true);
+    } else if (TILING_KEY_IS(20000000000000401)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
+                                          false, LAYOUT::BSH, false, true);
+    } else if (TILING_KEY_IS(20000000000100401)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
+                                          true, LAYOUT::BSH, false, true);
+    } else if (TILING_KEY_IS(20000000000400400)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
+                                          false, LAYOUT::BNSD, true, true);
+    } else if (TILING_KEY_IS(20000000000500400)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
+                                          true, LAYOUT::BNSD, true, true);
+    } else if (TILING_KEY_IS(20000000000400401)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
+                                          false, LAYOUT::BSH, true, true);
+    } else if (TILING_KEY_IS(20000000000500401)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
+                                          true, LAYOUT::BSH, true, true);
 #else
     } else if (TILING_KEY_IS(11000000000000300)) { // kvDeq
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, false, false,
@@ -643,6 +707,46 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     } else if (TILING_KEY_IS(10000000000722321)) {
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, true, LAYOUT::BSH, true);
+    } else if (TILING_KEY_IS(10000000000022420)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, false, LAYOUT::BNSD);
+    } else if (TILING_KEY_IS(12000000000022420)) {
+        KERNEL_TASK_TYPE(12000000000022420, KERNEL_TYPE_MIX_AIC_1_1);
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, false, LAYOUT::BNSD);
+    } else if (TILING_KEY_IS(10000000000122420)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, true, LAYOUT::BNSD);
+    } else if (TILING_KEY_IS(10000000000022421)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, false, LAYOUT::BSH);
+    } else if (TILING_KEY_IS(12000000000022421)) {
+        KERNEL_TASK_TYPE(12000000000022421, KERNEL_TYPE_MIX_AIC_1_1);
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, false, LAYOUT::BSH);
+    } else if (TILING_KEY_IS(10000000000122421)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, true, LAYOUT::BSH);
+    } else if (TILING_KEY_IS(10000000000422420)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, false, LAYOUT::BNSD, true);
+    } else if (TILING_KEY_IS(12000000000422420)) {
+        KERNEL_TASK_TYPE(12000000000422420, KERNEL_TYPE_MIX_AIC_1_1);
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, false, LAYOUT::BNSD, true);
+    } else if (TILING_KEY_IS(10000000000522420)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, true, LAYOUT::BNSD, true);
+    } else if (TILING_KEY_IS(10000000000422421)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, false, LAYOUT::BSH, true);
+    } else if (TILING_KEY_IS(12000000000422421)) {
+        KERNEL_TASK_TYPE(12000000000422421, KERNEL_TYPE_MIX_AIC_1_1);
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, false, LAYOUT::BSH, true);
+    } else if (TILING_KEY_IS(10000000000522421)) {
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
+                                   false, true, LAYOUT::BSH, true);
     } else if (TILING_KEY_IS(20000000000022220)) {
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, false, true);
@@ -678,6 +782,30 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
                                           bfloat16_t, false, false, LAYOUT::BSH, true, true);
     } else if (TILING_KEY_IS(20000000000522321)) {
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
+                                          bfloat16_t, false, true, LAYOUT::BSH, true, true);
+    } else if (TILING_KEY_IS(20000000000022420)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
+                                          bfloat16_t, false, false, LAYOUT::BNSD, false, true);
+    } else if (TILING_KEY_IS(20000000000122420)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
+                                          bfloat16_t, false, true, LAYOUT::BNSD, false, true);
+    } else if (TILING_KEY_IS(20000000000022421)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
+                                          bfloat16_t, false, false, LAYOUT::BSH, false, true);
+    } else if (TILING_KEY_IS(20000000000122421)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
+                                          bfloat16_t, false, true, LAYOUT::BSH, false, true);
+    } else if (TILING_KEY_IS(20000000000422420)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
+                                          bfloat16_t, false, false, LAYOUT::BNSD, true, true);
+    } else if (TILING_KEY_IS(20000000000522420)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
+                                          bfloat16_t, false, true, LAYOUT::BNSD, true, true);
+    } else if (TILING_KEY_IS(20000000000422421)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
+                                          bfloat16_t, false, false, LAYOUT::BSH, true, true);
+    } else if (TILING_KEY_IS(20000000000522421)) {
+        INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, true, true);
     }
 
