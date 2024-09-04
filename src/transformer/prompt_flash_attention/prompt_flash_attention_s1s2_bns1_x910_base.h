@@ -979,6 +979,21 @@ protected:
       return lseOffset;
     }
 
+    __aicore__ inline void CalPrefixCoreOffset(PFAComputeParam* params) {
+        if constexpr (PFAT::enablePrefix) {
+            if (PFAT::layout == PFALayout::BNSD) {
+                this->tensorBPrefixCoreOffset = (int64_t)params->batchNOffset / (int64_t)this->headNumRatio * (int64_t)this->tilingData->promptAttentionBaseParams.headSize *
+                    (int64_t)this->tilingData->promptAttentionBaseParams.prefixSeqInnerSize;
+            } else {
+                this->tensorBPrefixCoreOffset = (int64_t)this->tailParams->batchNOffset / (int64_t)this->headNumRatio * (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
+            }
+            this->valuePrefixCoreOffset = this->tensorBPrefixCoreOffset;
+        } else {
+            this->tensorBPrefixCoreOffset = 0;
+            this->valuePrefixCoreOffset = 0;
+        }
+    }
+
     TEMPLATE_LAYOUT
    __aicore__ inline TYPENAME_BSH_VOID LoopSOuterOffsetInit(int64_t seqListOffsetSize, int sIdx) {
         CalPseShiftOffset(sIdx);
@@ -1003,7 +1018,7 @@ protected:
             // This is the offset required from the GM of KV to the starting address of each batch. Each batch needs to be offset by the length of the entire previous batch.
             seqInnerOffsetSize =
                 tilingData->promptAttentionBaseParams.seqSize == tilingData->promptAttentionBaseParams.seqInnerSize ?
-                seqListOffsetSize / headNumRatio : (int64_t)sIdx * (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize * (int64_t)MultiHeadKV;
+                (seqListOffsetSize - (queryLeftpaddingSize * (int64_t)MultiHeadQ)) / headNumRatio : (int64_t)sIdx * (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize * (int64_t)MultiHeadKV;
         } else {
             // In the KV Tensorist scenario, we can directly set the GM of KV to the start address of the current batch, so the offset is always 0.
             seqInnerOffsetSize = 0;
@@ -1051,7 +1066,7 @@ protected:
         } else if (this->isKvContinuous == 1) {
             seqInnerOffsetSize =
                 tilingData->promptAttentionBaseParams.seqSize == tilingData->promptAttentionBaseParams.seqInnerSize ?
-                (int64_t)seqListOffsetSize / (int64_t)headNumRatio : (int64_t)sIdx * (int64_t)head_stride_kv *
+                (seqListOffsetSize - (queryLeftpaddingSize * (int64_t)seq_stride)) / (int64_t)headNumRatio : (int64_t)sIdx * (int64_t)head_stride_kv *
                 (int64_t)tilingData->promptAttentionBaseParams.headNumSize / (int64_t)headNumRatio;
         } else {
             seqInnerOffsetSize = 0;

@@ -1164,19 +1164,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCore(u
 
     for (uint32_t loopNIdx = nLoopStart; loopNIdx < nLoopEnd; loopNIdx++) {
         params->batchNOffset = loopNIdx;
-        // artial batch of prefix is 1
-        if constexpr (PFAT::enablePrefix) {
-            if (PFAT::layout == PFALayout::BNSD) {
-                this->tensorBPrefixCoreOffset = (int64_t)params->batchNOffset / (int64_t)this->headNumRatio * (int64_t)this->tilingData->promptAttentionBaseParams.headSize *
-                    (int64_t)this->tilingData->promptAttentionBaseParams.prefixSeqInnerSize;
-            } else {
-                this->tensorBPrefixCoreOffset = (int64_t)this->tailParams->batchNOffset / (int64_t)this->headNumRatio * (int64_t)this->tilingData->promptAttentionBaseParams.headSize;
-            }
-            this->valuePrefixCoreOffset = this->tensorBPrefixCoreOffset;
-        } else {
-            this->tensorBPrefixCoreOffset = 0;
-            this->valuePrefixCoreOffset = 0;
-        }
+        this->CalPrefixCoreOffset(params);
         if (loopNIdx != nLoopEnd - 1) {
             tmpSLoopEnd = sNum;
         } else {
@@ -1296,6 +1284,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreBa
         int64_t sIdxMulbatchNOffset = tilingIdx % sNumMulHeadNum;
         sIdx = sIdxMulbatchNOffset % sNum;
         params->batchNOffset = sIdxMulbatchNOffset / sNum;
+        this->CalPrefixCoreOffset(params);
         int64_t sOuterLoopIdx = sOuterBlockNum - 1 - (tilingIdx / sNumMulHeadNum);
         this->GetSingleCoreParam(sIdx);
         this->GetSparseParam(&preTokens, &nextTokens, sIdx, params);
