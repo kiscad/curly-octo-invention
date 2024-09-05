@@ -93,20 +93,20 @@ using namespace ffn_example;
 int main(int argc, char **argv)
 {
     if (argv == nullptr || argc < 2) { // 2: Input num, exeFile and testCase.
-        LOG_PRINT("Number of nput parameter error, except >= 2 but got %d inputs.\n", argc);
+        LOG_PRINT("Number of input parameter error, except >= 2 but got %d inputs.\n", argc);
         return 0;
     }
     std::string exeFile(argv[0]);
     std::string currentPath = std::string(exeFile.substr(0, exeFile.rfind('/')) + "/");
     std::string testCase(argv[1]);
-    // 1. Init device/context/stream，refer to AscendCL inferfaces docs for details.
+    // 1. Init device/context/stream，refer to AscendCL interfaces docs for details.
     int32_t deviceId = 0;
     aclrtContext context;
     aclrtStream stream;
     auto ret = Init(deviceId, &context, &stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
 
-    // 2. Create intput and output for ffn aclnn api.
+    // 2. Create input and output for ffn aclnn api.
     const char *activation = "relu";
     int64_t innerPrecise = 1;
     bool tokensIndexFlag = true;
@@ -145,6 +145,7 @@ int main(int argc, char **argv)
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret);
               FreeResource(params, addrs, deviceId, &context, &stream); return ret);
 
+    // 5. Copy output from device to host and then save to file
     std::string outFile = testCase + "_y.bin";
     SaveOutResult<float>(outFile, yShape, &addrs.y);
 
