@@ -89,6 +89,8 @@ constexpr uint32_t ASCENDC_API_TEMP_BUFFER = 32 * 1024 + 1024; // ND2ND NEED ANO
 constexpr uint32_t API_BOOL_ALIGN = 32;                        // ASCEND API ATTENMASK OR DROPOUT LAST DIM ALIGN
 constexpr uint32_t SYNC_GLOBAL_WORKSPACE_SIZE = 16 * 1024;
 constexpr uint32_t ADDR_ALIGN_SIZE = 512;
+constexpr uint32_t FIX_BASEMN_128 = 128;
+constexpr uint32_t FIX_BASEMN_256 = 256;
 constexpr int64_t TND_CV_MIN_S1_AVG_2K = 2048;
 constexpr int64_t TND_CV_MAX_S2_AVG_256 = 256;
 constexpr int64_t TND_S2_AVG_128 = 128;
@@ -1182,13 +1184,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
 
     if (fBaseParams.cvS2Inner > 128) {                       // 128 for perf when s2 cv ratio
         if (fBaseParams.d > 64) {                            // 64 for d
-            uint32_t minBaseM = static_cast<uint32_t>(std::min(static_cast<int64_t>(fBaseParams.s1CvInner),
-                static_cast<int64_t>(256)));
-            mm1.SetFixSplit(minBaseM, 128, -1); // 128 for baseN
+            uint32_t minBaseM = std::min(fBaseParams.s1CvInner, FIX_BASEMN_256);
+            mm1.SetFixSplit(minBaseM, FIX_BASEMN_128, -1); // 128 for baseN
         } else {
-            uint32_t minBaseM = static_cast<uint32_t>(std::min(static_cast<int64_t>(fBaseParams.s1CvInner),
-                static_cast<int64_t>(128)));
-            mm1.SetFixSplit(minBaseM, 256, -1); // 256 for baseN
+            uint32_t minBaseM = std::min(fBaseParams.s1CvInner, FIX_BASEMN_128);
+            mm1.SetFixSplit(minBaseM, FIX_BASEMN_256, -1); // 256 for baseN
         }
     } else {
         mm1.SetFixSplit(-1, -1, -1);
@@ -1223,11 +1223,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     mm2.SetBias(false);
 
     if (fBaseParams.mm2IsNZOut && fBaseParams.layoutType == INPUT_FROAMT_TND) {
-      int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
-      uint32_t minBaseN = static_cast<uint32_t>(std::min(dAlign, static_cast<int64_t>(256)));
-      mm2.SetFixSplit(-1, minBaseN, -1);
+        int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+        uint32_t minBaseN = std::min(static_cast<uint32_t>(dAlign), FIX_BASEMN_256);
+        mm2.SetFixSplit(-1, minBaseN, -1);
     } else {
-      mm2.SetFixSplit(-1, -1, -1);
+        mm2.SetFixSplit(-1, -1, -1);
     }
 
     OPS_ERR_IF(mm2.GetTiling(tilingData.mm2TilingData) != 0,
