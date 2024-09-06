@@ -79,8 +79,8 @@ public:
     using KV_T = typename IFAT::kvType;
     using OUT_T = typename IFAT::outputType;
     using ORIGIN_T = typename IFAT::orginalType;
-    static constexpr bool PAGE_ATTENTION = IFAT::pageAttention;
     static constexpr bool KV_CONTINUOUS = IFAT::kvContinuous;
+    static constexpr bool PAGE_ATTENTION = IFAT::pageAttention;
     static constexpr bool FLASH_DECODE = IFAT::flashDecode;
     static constexpr LAYOUT LAYOUT_T = IFAT::layout;
     static constexpr bool PER_TOKEN = IFAT::perToken;
@@ -634,14 +634,10 @@ __aicore__ inline uint64_t IncreFlashAttentionAttenAllVecNew<IFAT>::SeqLenFromTe
 
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::CalculateSUnitSize()
 {
-    switch (LAYOUT_T) {
-        case LAYOUT::BSH:
-        case LAYOUT::BSND:
-            sUnitSize = kvHeadNum * headDim;
-            break;
-        case LAYOUT::BNSD:
-            sUnitSize = headDim;
-            break;
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+        sUnitSize = headDim * kvHeadNum;
+    } else {
+        sUnitSize = headDim;
     }
     return;
 }
@@ -878,41 +874,35 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
 
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::CalcBN2OffsetAndParams()
 {
-    switch (LAYOUT_T) {
-        case LAYOUT::BSH:
-        case LAYOUT::BSND:
-            // B,1,N2,G,D
-            tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
-            // B,S2,N2,D
-            tensorBCoreOffset =
-                bIdx * kvSeqSize * kvHeadNum * headDim + n2Idx * headDim + kvPaddingBeginOffset * kvHeadNum * headDim;
+    if constexpr (LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::BSH) {
+        // B,1,N2,G,D
+        tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
+        // B,S2,N2,D
+        tensorBCoreOffset =
+            bIdx * kvSeqSize * kvHeadNum * headDim + n2Idx * headDim + kvPaddingBeginOffset * kvHeadNum * headDim;
 
-            if (!batchContinuous) {
-                tensorBCoreOffset = n2Idx * headDim;
-            }
+        if (!batchContinuous) {
+            tensorBCoreOffset = n2Idx * headDim;
+        }
 
-            if constexpr (FLASH_DECODE) {
-                tensorBCoreOffset += s2Idx * sInnerLoopSize * kvHeadNum * headDim;
-            }
+        if constexpr (FLASH_DECODE) {
+            tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim * kvHeadNum;
+        }
+    } else {
+        // B,N2,G,1,D
+        tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
+        // B,N2,S2,D
+        tensorBCoreOffset =
+            bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
 
-            break;
-        case LAYOUT::BNSD:
-            // B,N2,G,1,D
-            tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
-            // B,N2,S2,D
-            tensorBCoreOffset =
-                bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
+        if (!batchContinuous) {
+            uint64_t seqSize = SeqLenFromTensorList(bIdx);
+            tensorBCoreOffset = n2Idx * seqSize * headDim;
+        }
 
-            if (!batchContinuous) {
-                uint64_t seqSize = SeqLenFromTensorList(bIdx);
-                tensorBCoreOffset = n2Idx * seqSize * headDim;
-            }
-
-            if constexpr (FLASH_DECODE) {
-                tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
-            }
-
-            break;
+        if constexpr (FLASH_DECODE) {
+            tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
+        }
     }
     blockTableBaseOffset = bIdx * maxBlockNumPerBatch;
     s2BatchBaseOffset = kvPaddingBeginOffset; // 需确认PA是否从左padding起始位置开始分片
@@ -948,8 +938,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
         if (tilingData->baseParams.l2CacheOffFlag) {
             // 关闭K、V的L2 Cache
 #ifndef ASCENDC_OOM
-            keyGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
             valueGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+            keyGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
 #endif
         }
     }
@@ -961,7 +951,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
 
     if (pseShiftFlag) {
         if (pseShiftB == 1) {
-            pseShiftCoreOffset = n2Idx * gSize * pseShiftS;
+            pseShiftCoreOffset = n2Idx * pseShiftS * gSize;
         } else {
             pseShiftCoreOffset = bIdx * qHeadNum * pseShiftS + n2Idx * gSize * pseShiftS;
         }
@@ -976,19 +966,15 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::CalcSInnerOffsetAndParams(const uint32_t sInnerLoopIdx)
 {
     uint64_t sInnerOffsetDataSize = sInnerLoopIdx * singleProcessSInnerSize;
-    switch (LAYOUT_T) {
-        case LAYOUT::BSH:
-        case LAYOUT::BSND:
-            // B,Si,N2,D
-            tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * kvHeadNum * headDim;
-            break;
-        case LAYOUT::BNSD:
-            // B,N2,Si,D
-            tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * headDim;
-            break;
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+        // B,Si,N2,D
+        tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * kvHeadNum * headDim;
+    } else {
+        tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * headDim;
     }
-    attenOutOffset = tensorACoreOffset;
     valueOffset = tensorBOffset;
+    attenOutOffset = tensorACoreOffset;
+
     attenMaskOffset = attenMaskCoreOffset + sInnerOffsetDataSize;
     s2BatchOffset = s2BatchBaseOffset + sInnerOffsetDataSize;
     antiqKeyParamOffsetPerToken = antiqKeyParamCoreOffsetPerToken + sInnerOffsetDataSize;
