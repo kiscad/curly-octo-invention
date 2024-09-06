@@ -2562,6 +2562,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2Compute
     if constexpr (KVINT4) {
         if (actualSingleProcessSInnerSize % 2 == 1) {
             bmm2.SetTail(msdIterNum * gSize, headDim, actualSingleProcessSInnerSize + 1);
+        } else {
+            bmm2.SetTail(msdIterNum * gSize, headDim, actualSingleProcessSInnerSize);
         }
     } else {
         bmm2.SetTail(msdIterNum * gSize, headDim, actualSingleProcessSInnerSize);
@@ -2582,6 +2584,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SysPrefixBm
     if constexpr (KVINT4) {
         if (actualSingleProcessSInnerSize % 2 == 1) {
             mm2Sp.SetTail(M, headDim, actualSingleProcessSInnerSize + 1);
+        } else {
+            mm2Sp.SetTail(M, headDim, actualSingleProcessSInnerSize);
         }
     } else {
         mm2Sp.SetTail(M, headDim, actualSingleProcessSInnerSize);
