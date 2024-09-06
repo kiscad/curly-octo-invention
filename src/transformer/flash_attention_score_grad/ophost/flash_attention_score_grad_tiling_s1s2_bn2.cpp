@@ -53,6 +53,7 @@ constexpr uint32_t BUFFER_NUM = 1;
 constexpr int64_t S_LEN_64 = 64;
 constexpr int64_t S_LEN_512 = 512;
 constexpr int64_t S_LEN_1024 = 1024;
+constexpr int64_t FP16_BLOCK_NUMS = 16;
 
 const char* templateNameBn2 = "FlashAttentionScoreGradTilingS1s2Bn2";
 const std::vector<gert::Shape> MODULE1_TEMPLATE_SUPPORTED_SHAPE = {
@@ -140,10 +141,9 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2::GetTilingKey() const
         mmOutFormat = CubeFormatEnum::ND;
     }
 
-    auto mm345IsNZOut = tmpData_.queryType != ge::DT_FLOAT && !isTnd && (tmpData_.d == 72 || tmpData_.d == 80 ||
-        tmpData_.d == 88 || tmpData_.d == 96) && tmpData_.s2 >= S_LEN_64 ? OptionEnum::ENABLE : OptionEnum::DISABLE; //mm345NZ出 72, 80, 88, 96
+    auto mm345NZOut = tmpData_.isMM345NZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::N2, inDtype, layout, SparseEnum::ALL, mmConfig,
-                mmOutFormat, tmpData_.pse_cfg, tmpData_.atten_mask_cfg, tmpData_.drop_out_cfg, mm345IsNZOut);
+                mmOutFormat, tmpData_.pse_cfg, tmpData_.atten_mask_cfg, tmpData_.drop_out_cfg, mm345NZOut);
 
     OPS_LOG_I(context_, "FAGTiling S1s2Bn2 DoTiling success, tilingkey is %lu.", tilingKey);
     return tilingKey;
@@ -1130,13 +1130,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     constexpr uint32_t POST_NZ_COEX_NODE = 10;
     constexpr uint32_t BLOCK_SIZE = 32;
     constexpr uint32_t POST_NZ_RESERVED_N = 1;
-    auto mm345IsNZOut = tmpData_.queryType != ge::DT_FLOAT &&
-        td_.opInfo.get_layout() != static_cast<uint32_t>(InputLayout::TND) && (tmpData_.d == 72 || tmpData_.d == 80 ||
-        tmpData_.d == 88 || tmpData_.d == 96) && td_.opInfo.get_S2() >= S_LEN_64; //mm345NZ出 72, 80, 88, 96
+    tmpData_.isMM345NZOut = tmpData_.queryType != ge::DT_FLOAT &&
+        td_.opInfo.get_layout() != static_cast<uint32_t>(InputLayout::TND) &&
+        (tmpData_.d == 72 || tmpData_.d == 80 ||  tmpData_.d == 88 || tmpData_.d == 96); //mm345NZ出 72, 80, 88, 96
     uint32_t postUbBaseSize = 0;
     uint32_t qPostBaseNum = 0;
     int64_t nzReservedSize = 0;
-    if (!mm345IsNZOut) {
+    if (!tmpData_.isMM345NZOut) {
         postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
         qPostBaseNum = postUbBaseSize / typeSize;
     } else {
@@ -1835,11 +1835,20 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm4TilingData(uint32_t
     mm4.SetShape(singleN, td_.opInfo.get_D(), singleM);
     mm4.SetOrgShape(m, n, ka, kb);
     mm4.SetBias(false);
+
+    int64_t minBaseN = -1;
+    if (tmpData_.isMM345NZOut) {
+        int64_t dAlign = (td_.opInfo.get_D() + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+        minBaseN = std::min(BASE_LEN_256, static_cast<uint32_t>(dAlign));
+        mm4.SetFixSplit(-1, minBaseN, -1);
+    }
+
     if (needSetFixSplit) {
         int64_t s2Align = (td_.opInfo.get_S2() + FRACTAL_NUM - 1) / FRACTAL_NUM * FRACTAL_NUM;
         int64_t baseM = std::min(BASE_LEN_256, static_cast<uint32_t>(s2Align));
-        mm4.SetFixSplit(baseM, -1, -1);
+        mm4.SetFixSplit(baseM, minBaseN, -1);
     }
+
     mm4.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize);
     OPS_ERR_IF((mm4.GetTiling(td_.mm4TilingData) != 0),
                 OPS_LOG_W(context_, "FlashAttentionScoreGradTilingS1s2Bn2 mm4 GetTiling Failed."),

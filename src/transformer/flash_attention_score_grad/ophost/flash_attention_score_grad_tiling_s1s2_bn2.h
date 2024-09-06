@@ -54,6 +54,7 @@ struct TempParamsS1s2Bn2 {
     PseConfig pse_cfg = PseConfig::NO_PSE;
     AttenMaskConfig atten_mask_cfg = AttenMaskConfig::NO_ATTEN_MASK;
     DropOutConfig drop_out_cfg = DropOutConfig::NO_DROP_OUT;
+    bool isMM345NZOut = false;
 };
 
 class FlashAttentionScoreGradTilingS1s2Bn2 : public TilingBaseClass {
