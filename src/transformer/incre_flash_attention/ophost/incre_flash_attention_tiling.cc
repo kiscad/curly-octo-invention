@@ -161,9 +161,8 @@ ge::graphStatus IFATiling::SetL2CacheFlag()
     if (kvSize * kvTypeSize * 2 >= l2CacheSize * 1.2) {
         OPS_LOG_D(context_->opName, "L2 cache off");
         l2CacheOffFlag_ = 1;
-    } else {
-        l2CacheOffFlag_ = 0;
     }
+
     OPS_LOG_D(context_->opName, "l2CacheOffFlag_:%u, kvSize:%llu, kvTypeSize:%u, l2CacheSize:%u", l2CacheOffFlag_,
               kvSize, kvTypeSize, l2CacheSize);
     return ge::GRAPH_SUCCESS;
@@ -2460,11 +2459,7 @@ bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmTy
 
 ge::graphStatus IFATiling::GenTilingKey()
 {
-    uint8_t layoutVal = 0;
-    uint8_t inputQVal = 0;
-    uint8_t inputKvVal = 0;
-    uint8_t outputVal = 0;
-    uint8_t originVal = 0;
+    uint8_t layoutVal{0}, inputQVal{0}, inputKvVal{0}, outputVal{0}, originVal{0};
     uint8_t splitKvVal = kvSplit_ > 0 ? 1 : 0;
     uint8_t paVal = pageAttentionFlag_ == true ? 1 * 2 : 0;
     uint8_t antiquantModeVal = antiquantMode_ == 1 ? 1 * 4 : 0;
