@@ -146,8 +146,8 @@ int main() {
   int64_t numHeads=2; // N
   int64_t numKeyValueHeads = numHeads;
   double scaleValue= 1 / sqrt(16); // 1/sqrt(d)
-  int64_t preTokens = 65535;
-  int64_t nextTokens = 65535;
+  int64_t preTokens = 2147483647;  
+  int64_t nextTokens = 2147483647;  
   std::string sLayerOut = "BNSD";
   int64_t sparseMode = 0;
   int64_t innerPrecise = 1;
