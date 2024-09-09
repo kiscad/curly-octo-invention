@@ -38,10 +38,10 @@ constexpr uint32_t ATTEN_MASK_DIM_LENGTH_4 = 4;
 constexpr uint32_t PSE_DIM_NUM_1 = 1;
 constexpr uint32_t PSE_DIM_NUM_2 = 2;
 
-constexpr uint32_t INPUT_FROAMT_BN2GS2D = 0; // BNSD
-constexpr uint32_t INPUT_FROAMT_S2BN2GD = 1; // SBH
-constexpr uint32_t INPUT_FROAMT_BS2N2GD = 2; // BSH  BSND
-constexpr uint32_t INPUT_FROAMT_TND = 3;     // TND
+constexpr uint32_t INPUT_FORMAT_BN2GS2D = 0; // BNSD
+constexpr uint32_t INPUT_FORMAT_S2BN2GD = 1; // SBH
+constexpr uint32_t INPUT_FORMAT_BS2N2GD = 2; // BSH  BSND
+constexpr uint32_t INPUT_FORMAT_TND = 3;     // TND
 
 constexpr uint32_t CORE_INIT_NUM = 40;
 constexpr uint32_t MATMUL_SIZE = 8 * 1024;
@@ -50,7 +50,7 @@ constexpr uint32_t INPUT_ALIGN = 16;
 constexpr uint32_t WORKSPACE_NUM_ALIGN = 256;
 constexpr int64_t GM_ALIGN = 512;
 
-constexpr uint32_t SOFT_MAX_PERF = 64;
+constexpr uint32_t SOFTMAX_PERF = 64;
 
 constexpr uint32_t TOTAL_BLOCK_DIMENSION = 2;
 constexpr uint32_t CALCULATED_BLOCK_DIMENSION = 4;
@@ -116,23 +116,22 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetTilingKey() const
     } else {
         dtypeValue = DtypeEnum::FLOAT16_PRECISION;
     }
-    auto unpackValue = fBaseParams.layoutType == INPUT_FROAMT_TND ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto attenMaskCfg = fBaseParams.attenMaskOptional == EMPTY_TENSOR ? OptionEnum::DISABLE : OptionEnum::ENABLE;
     LayoutEnum inputLayout = LayoutEnum::BSND;
-    if (fBaseParams.layoutType == INPUT_FROAMT_BN2GS2D) {        // 0
+    if (fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D) {        // 0
         inputLayout = LayoutEnum::BNSD;                          // 2
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_S2BN2GD) { // 1
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_S2BN2GD) { // 1
         inputLayout = LayoutEnum::SBND;                          // 1
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_BS2N2GD) { // 2
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_BS2N2GD) { // 2
         inputLayout = LayoutEnum::BSND;                          // 0
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_TND) {     // 3
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_TND) {     // 3
         inputLayout = LayoutEnum::TND;                           // 3
     }
 
     auto pseValue = fBaseParams.pseOptional == NORMAL_TENSOR ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto dropValue = fBaseParams.keepProb < 1 ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto mm1IsNZOut =
-        fBaseParams.mm1IsNZOut && unpackValue != OptionEnum::ENABLE ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+        fBaseParams.mm1IsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto mm2IsNZOut = fBaseParams.mm2IsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     uint64_t tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::S2, dtypeValue, inputLayout,
                                        SparseEnum::ALL, dropValue, pseValue, attenMaskCfg, mm1IsNZOut, mm2IsNZOut);
@@ -262,7 +261,7 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetSparseParams()
         }
     }
 
-    if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
+    if (fBaseParams.layoutType == INPUT_FORMAT_TND) {
         OPS_LOG_D(context_, "in the TND scenario,isSparse is true by default");
         return true;
     }
@@ -462,7 +461,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::CheckAttenMaskShape()
     // check atten_mask shape when enable atten_mask_compress
     if (fBaseParams.attenMaskCompressMode == 0) {
         bool invalid = fBaseParams.attenMaskOptional != EMPTY_TENSOR &&
-                       fBaseParams.layoutType != INPUT_FROAMT_TND &&
+                       fBaseParams.layoutType != INPUT_FORMAT_TND &&
                        (fBaseParams.attenMaskS1Size != fBaseParams.s1 ||
                         fBaseParams.attenMaskS2Size != fBaseParams.s2);
         if (invalid) {
@@ -509,7 +508,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessSparseModeInfo
         }
     }
 
-    if ((fBaseParams.layoutType != INPUT_FROAMT_TND) &&
+    if ((fBaseParams.layoutType != INPUT_FORMAT_TND) &&
         (fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND || fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL)) {
         OPS_LOG_E(context_, " layout %u not support sparsemode %u", fBaseParams.layoutType, fBaseParams.sparseMode);
         return ge::GRAPH_FAILED;
@@ -590,7 +589,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
 
     if (strcmp(inputLayout, "SBH") == 0) {
         OPS_LOG_D(context_, "inputLayout == SBH queryShape");
-        fBaseParams.layoutType = INPUT_FROAMT_S2BN2GD;
+        fBaseParams.layoutType = INPUT_FORMAT_S2BN2GD;
         fBaseParams.b = queryShape->GetStorageShape().GetDim(DIM_1);
         OPS_ERR_IF(keyShape->GetStorageShape().GetDim(DIM_2) == 0,
                   OPS_REPORT_VECTOR_INNER_ERR(context_, "dim N2 is 0."),
@@ -606,7 +605,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
         fBaseParams.s2 = keyShape->GetStorageShape().GetDim(DIM_0);
     } else if (strcmp(inputLayout, "BSH") == 0) {
         OPS_LOG_D(context_, "inputLayout == BSH queryShape");
-        fBaseParams.layoutType = INPUT_FROAMT_BS2N2GD;
+        fBaseParams.layoutType = INPUT_FORMAT_BS2N2GD;
         fBaseParams.b = queryShape->GetStorageShape().GetDim(DIM_0);
         OPS_ERR_IF(keyShape->GetStorageShape().GetDim(DIM_2) == 0,
                   OPS_REPORT_VECTOR_INNER_ERR(context_, "dim N2 is 0."),
@@ -622,7 +621,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
         fBaseParams.s2 = keyShape->GetStorageShape().GetDim(DIM_1);
     } else if (strcmp(inputLayout, "BNSD") == 0) {
         OPS_LOG_D(context_, "inputLayout == BNSD queryShape");
-        fBaseParams.layoutType = INPUT_FROAMT_BN2GS2D;
+        fBaseParams.layoutType = INPUT_FORMAT_BN2GS2D;
         fBaseParams.b = queryShape->GetStorageShape().GetDim(DIM_0);
         fBaseParams.n2 = keyShape->GetStorageShape().GetDim(DIM_1);
         OPS_ERR_IF(keyShape->GetStorageShape().GetDim(DIM_1) == 0,
@@ -641,7 +640,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
                   queryShape->GetStorageShape().GetDim(DIM_2), queryShape->GetStorageShape().GetDim(DIM_3));
     } else if (strcmp(inputLayout, "TND") == 0) {
         OPS_LOG_D(context_, "inputLayout is TND");
-        fBaseParams.layoutType = INPUT_FROAMT_TND;
+        fBaseParams.layoutType = INPUT_FORMAT_TND;
         auto actualSeqQlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
         auto actualSeqKvlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_KV_LEN);
         if (actualSeqQlenTensor == nullptr || actualSeqKvlenTensor == nullptr) {
@@ -690,7 +689,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
     } else if (strcmp(inputLayout, "BSND") == 0) {
         OPS_LOG_D(context_, "inputLayout == BSND queryShape");
         // inputLayout = "BSND"
-        fBaseParams.layoutType = INPUT_FROAMT_BS2N2GD;
+        fBaseParams.layoutType = INPUT_FORMAT_BS2N2GD;
         fBaseParams.b = queryShape->GetStorageShape().GetDim(DIM_0);
         fBaseParams.n2 = keyShape->GetStorageShape().GetDim(DIM_2);
         OPS_ERR_IF(keyShape->GetStorageShape().GetDim(DIM_2) == 0,
@@ -825,7 +824,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
     fBaseParams.mm1IsNZOut = (fBaseParams.s2 % S2_NZ_SIZE != 0 && fBaseParams.s2 < MM12_ND2NZ_SIZE
             && queryType != ge::DT_FLOAT);
     fBaseParams.mm2IsNZOut =  queryType != ge::DT_FLOAT && ((fBaseParams.d == 72) || (fBaseParams.d == 80)
-        || (fBaseParams.d == 88) || (fBaseParams.d == 96)) && (fBaseParams.s1 >= S1_NZ_SIZE);  // d为72, 80, 88, 96时支持NZ输出
+        || (fBaseParams.d == 88) || (fBaseParams.d == 96));  // d为72, 80, 88, 96时支持NZ输出
     fBaseParams.dataBlockNum = BYTE_BLOCK / fBaseParams.dataTypeSize;
     fBaseParams.calBlockNum = BYTE_BLOCK / fBaseParams.calTypeSize;
 
@@ -886,7 +885,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
     OPS_LOG_D(context_, "FAG S1s2Bn2gs1s2 sparse mode = %u, sparse %s.", fBaseParams.sparseMode,
               fBaseParams.isSparse ? "enable" : "disable");
 
-    return fBaseParams.layoutType == INPUT_FROAMT_TND ?
+    return fBaseParams.layoutType == INPUT_FORMAT_TND ?
                CheckTndShapeValid(context_, fBaseParams.t1, fBaseParams.n1, fBaseParams.d) :
                CheckShapeValid(context_, fBaseParams.b, fBaseParams.n1, fBaseParams.s1, fBaseParams.d);
 }
@@ -936,7 +935,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSplit()
     int64_t s2Avg = (fBaseParams.t2 + fBaseParams.b - 1) / fBaseParams.b;
     int64_t s1Avg = (fBaseParams.t1 + fBaseParams.b - 1) / fBaseParams.b;
     // TND 下按照S2大小进行调整CV配比，改变Cube基本块大小
-    if (fBaseParams.layoutType == INPUT_FROAMT_TND && (s1Avg >= TND_CV_MIN_S1_AVG_2K)
+    if (fBaseParams.layoutType == INPUT_FORMAT_TND && (s1Avg >= TND_CV_MIN_S1_AVG_2K)
         && (s2Avg <= TND_CV_MAX_S2_AVG_256) && (fBaseParams.queryType != ge::DT_FLOAT) && (fBaseParams.d <= TND_D_128)) {
         if (s2Avg < TND_S2_AVG_70 || (s2Avg >= TND_S2_AVG_80 && s2Avg <= TND_S2_AVG_128)) {
             // (512 : 128)
@@ -1001,7 +1000,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSplit()
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSparse()
 {
     if (fBaseParams.isSparse) {
-        if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
+        if (fBaseParams.layoutType == INPUT_FORMAT_TND) {
             OPS_ERR_IF((GetSparseUnpadBlockInfo() != ge::GRAPH_SUCCESS),
                       OPS_REPORT_VECTOR_INNER_ERR(context_, "get SparseUnpadBlockInfo fail."),
                       return ge::GRAPH_FAILED);
@@ -1067,7 +1066,7 @@ std::tuple<uint32_t, uint32_t, uint32_t> FlashAttentionScoreGradTilingS1s2Bn2gs1
         left = !left;
     }
 
-    s2Inner = s2Inner > SOFT_MAX_PERF ? s2Inner / SOFT_MAX_PERF * SOFT_MAX_PERF : s2Inner;
+    s2Inner = s2Inner > SOFTMAX_PERF ? s2Inner / SOFTMAX_PERF * SOFTMAX_PERF : s2Inner;
     uint32_t first = s1Inner;
     uint32_t second = s2Inner;
 
@@ -1096,7 +1095,7 @@ std::tuple<uint32_t, uint32_t, uint32_t> FlashAttentionScoreGradTilingS1s2Bn2gs1
         }
     }
 
-    third = third > SOFT_MAX_PERF ? third / SOFT_MAX_PERF * SOFT_MAX_PERF : third;
+    third = third > SOFTMAX_PERF ? third / SOFTMAX_PERF * SOFTMAX_PERF : third;
     return std::tie(std::min(first, 128u), std::min(second, 64u), std::min(third, 64u));
 }
 
@@ -1167,13 +1166,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
         mmS1 = fBaseParams.s1Inner * fBaseParams.s1CvRatio;
     }
     // format left[B, N2, G, S1, D] right[B, N2, 1, S2, D] result[B, N2, G, S1, S2]
-    if (fBaseParams.layoutType == INPUT_FROAMT_BN2GS2D) {
+    if (fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D) {
         mm1.SetOrgShape(mmS1, fBaseParams.s2, fBaseParams.d);
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_S2BN2GD) {
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_S2BN2GD) {
         mm1.SetOrgShape(mmS1, fBaseParams.s2,
                         static_cast<int64_t>(fBaseParams.b) * fBaseParams.n2 * fBaseParams.g * fBaseParams.d,
                         static_cast<int64_t>(fBaseParams.b) * fBaseParams.n2 * fBaseParams.d);
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_BS2N2GD || fBaseParams.layoutType == INPUT_FROAMT_TND) {
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_BS2N2GD || fBaseParams.layoutType == INPUT_FORMAT_TND) {
         mm1.SetOrgShape(mmS1, fBaseParams.s2, static_cast<int64_t>(fBaseParams.n2) * fBaseParams.g * fBaseParams.d,
                         static_cast<int64_t>(fBaseParams.n2) * fBaseParams.d);
     }
@@ -1207,14 +1206,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
                  false);
     auto outFormat = fBaseParams.mm2IsNZOut ? matmul_tiling::CubeFormat::NZ : matmul_tiling::CubeFormat::ND;
     mm2.SetCType(matmul_tiling::TPosition::GM, outFormat, matmul_tiling::DataType::DT_FLOAT);
-    if (fBaseParams.layoutType == INPUT_FROAMT_BN2GS2D) {
+    if (fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D) {
         // M/N/K
         mm2.SetOrgShape(fBaseParams.s2, fBaseParams.d, fBaseParams.s1);
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_S2BN2GD) {
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_S2BN2GD) {
         mm2.SetOrgShape(fBaseParams.s2,
                         static_cast<int64_t>(fBaseParams.b) * fBaseParams.n2 * fBaseParams.g * fBaseParams.d,
                         fBaseParams.s1, fBaseParams.s1);
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_BS2N2GD || fBaseParams.layoutType == INPUT_FROAMT_TND) {
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_BS2N2GD || fBaseParams.layoutType == INPUT_FORMAT_TND) {
         mm2.SetOrgShape(fBaseParams.s2, static_cast<int64_t>(fBaseParams.n2) * fBaseParams.g * fBaseParams.d,
                         fBaseParams.s1, fBaseParams.s1);
     }
@@ -1222,7 +1221,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
                  fBaseParams.s1Inner * fBaseParams.s1CvRatio);
     mm2.SetBias(false);
 
-    if (fBaseParams.mm2IsNZOut && fBaseParams.layoutType == INPUT_FROAMT_TND) {
+    if (fBaseParams.mm2IsNZOut && fBaseParams.layoutType == INPUT_FORMAT_TND) {
         int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
         uint32_t minBaseN = std::min(static_cast<uint32_t>(dAlign), FIX_BASEMN_256);
         mm2.SetFixSplit(-1, minBaseN, -1);
@@ -1242,13 +1241,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     mm3.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputAType,
                  false);
     mm3.SetCType(matmul_tiling::TPosition::GM, outFormat, matmul_tiling::DataType::DT_FLOAT);
-    if (fBaseParams.layoutType == INPUT_FROAMT_BN2GS2D) {
+    if (fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D) {
         // M/N/K
         mm3.SetOrgShape(fBaseParams.s1, fBaseParams.d, fBaseParams.s2);
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_S2BN2GD) {
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_S2BN2GD) {
         mm3.SetOrgShape(fBaseParams.s1, static_cast<int64_t>(fBaseParams.b) * fBaseParams.n2 * fBaseParams.d,
                         fBaseParams.s2, fBaseParams.s2);
-    } else if (fBaseParams.layoutType == INPUT_FROAMT_BS2N2GD || fBaseParams.layoutType == INPUT_FROAMT_TND) {
+    } else if (fBaseParams.layoutType == INPUT_FORMAT_BS2N2GD || fBaseParams.layoutType == INPUT_FORMAT_TND) {
         mm3.SetOrgShape(fBaseParams.s1, fBaseParams.n2 * fBaseParams.d, fBaseParams.s2, fBaseParams.s2);
     }
     mm3.SetShape(fBaseParams.s1Inner * fBaseParams.s1CvRatio, fBaseParams.d,
@@ -1339,7 +1338,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
                                                   UB_BASIC_LIMIT_SIZE / fBaseParams.pseAlibiBaseS2);
         }
         fBaseParams.pseAlibiBaseS1 = std::max(fBaseParams.pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1Inner);
-        if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
+        if (fBaseParams.layoutType == INPUT_FORMAT_TND) {
             if (fBaseParams.s2 > PSE_ALIBI_S2_LIMIT_SIZE) {
                 fBaseParams.pseAlibiBaseS2 = PSE_ALIBI_S2_LIMIT_SIZE;
             } else {
@@ -1467,7 +1466,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessTokensInfo()
 
     // 对pad场景做校正
     // sparse_mode =4 (band)时 或者sparse_mode ==3 (RIGHT_DOWN_CAUSAL) 时，token以右下角为基准，需要校正
-    if (fBaseParams.layoutType != INPUT_FROAMT_TND &&
+    if (fBaseParams.layoutType != INPUT_FORMAT_TND &&
         (fBaseParams.sparseMode == RIGHT_DOWN_CAUSAL || fBaseParams.sparseMode == BAND)) {
         fBaseParams.s1Token = fBaseParams.s1Token + fBaseParams.s1 - fBaseParams.s2;
         fBaseParams.s2Token = fBaseParams.s2Token - fBaseParams.s1 + fBaseParams.s2;
@@ -1489,7 +1488,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessTokensInfo()
     }
 
     // 校验pad场景token是否合法
-    if (fBaseParams.layoutType != INPUT_FROAMT_TND &&
+    if (fBaseParams.layoutType != INPUT_FORMAT_TND &&
         (-fBaseParams.s1Token > fBaseParams.s2 || -fBaseParams.s2Token > fBaseParams.s1 ||
          (fBaseParams.s1Token + fBaseParams.s2Token) < 0)) {
         OPS_LOG_E(context_,
@@ -1500,7 +1499,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessTokensInfo()
     }
 
     // 校验unpad场景token是否合法   0  4  7  8
-    if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
+    if (fBaseParams.layoutType == INPUT_FORMAT_TND) {
         // 7  8
         if (fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND || fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL) {
             int64_t actualS1Len = fBaseParams.actualSeqQlen[fBaseParams.bandIdx];
