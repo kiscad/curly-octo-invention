@@ -327,15 +327,6 @@ protected:
     __aicore__ inline void AttenMaskCopyIn(uint64_t offset, uint32_t dealRowCount, uint32_t actualColumnCount);
 
     __aicore__ inline void CopyAntiquantScale(LocalTensor<T> &castUb, GlobalTensor<Q_T> srcGm, uint64_t offset);
-
-    __aicore__ inline void VecMulMat(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
-                                     uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
-    __aicore__ inline void VecAddMat(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
-                                     uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
-    __aicore__ inline void RowMax(LocalTensor<T> &aMaxDstUb, LocalTensor<T> &srcUb, uint32_t dealRowCount,
-                                  uint32_t columnCount, uint32_t actualColumnCount);
-    __aicore__ inline void RowDivs(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
-                                   uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void QueryPreProcess();
     __aicore__ inline void FlashDecodeCompute();
     __aicore__ inline void ComputeMm1ByVmla(LocalTensor<T> &mmResUb, LocalTensor<Q_T> &aUb, LocalTensor<Q_T> &bUb,
@@ -351,10 +342,6 @@ protected:
                                             uint32_t singleComputeRowCnt);
     __aicore__ inline void Bmm2Compute();
 
-    __aicore__ inline void RowMuls(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
-                                   uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
-    __aicore__ inline void RowSum(LocalTensor<T> &aMaxDstUb, LocalTensor<T> srcUb, uint32_t dealRowCount,
-                                  uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void ColumnSum(LocalTensor<T> srcUb, uint32_t dealRowCount, uint32_t columnCount);
     __aicore__ inline void ProcessVec1(const uint32_t sInnerLoopIdx);
     __aicore__ inline void ProcessVec2(const uint32_t sInnerLoopIdx);
@@ -1098,145 +1085,6 @@ __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::CopyAntiquantSca
 {
 }
 
-template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::VecMulMat(LocalTensor<T> dstUb, LocalTensor<T> src0Ub,
-                                                                          LocalTensor<T> src1Ub, uint32_t dealRowCount,
-                                                                          uint32_t columnCount,
-                                                                          uint32_t actualColumnCount)
-{
-    // dstUb = src0Ub * src1Ub, mul by row
-    // src0Ub:[1, columnCount] src1Ub:[dealRowCount, actualColumnCount]
-    BinaryRepeatParams repeatParams;
-    repeatParams.dstBlkStride = 1;
-    repeatParams.src0BlkStride = 1;
-    repeatParams.src1BlkStride = 1;
-    repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
-    repeatParams.src0RepStride = 0;
-    repeatParams.src1RepStride = columnCount / BLOCK_ELEMENT_NUM;
-    uint32_t mask = REPEAT_ELEMENT_NUM;
-    uint32_t loopCount = actualColumnCount / mask;
-    uint32_t remainCount = actualColumnCount % mask;
-    uint32_t offset = 0;
-    for (int i = 0; i < loopCount; i++) {
-        // offset = i * mask
-        Mul(dstUb[offset], src0Ub[offset], src1Ub[offset], mask, dealRowCount, repeatParams);
-        offset += mask;
-    }
-    if (remainCount > 0) {
-        // offset = loopCount * mask
-        Mul(dstUb[offset], src0Ub[offset], src1Ub[offset], remainCount, dealRowCount, repeatParams);
-    }
-}
-
-template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::VecAddMat(LocalTensor<T> dstUb, LocalTensor<T> src0Ub,
-                                                                          LocalTensor<T> src1Ub, uint32_t dealRowCount,
-                                                                          uint32_t columnCount,
-                                                                          uint32_t actualColumnCount)
-{
-    // dstUb = src0Ub * src1Ub, mul by row
-    // src0Ub:[1, columnCount] src1Ub:[dealRowCount, columnCount]
-    BinaryRepeatParams repeatParams;
-    repeatParams.dstBlkStride = 1;
-    repeatParams.src0BlkStride = 1;
-    repeatParams.src1BlkStride = 1;
-    repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
-    repeatParams.src0RepStride = 0;
-    repeatParams.src1RepStride = columnCount / BLOCK_ELEMENT_NUM;
-    uint32_t mask = REPEAT_ELEMENT_NUM;
-    uint32_t loopCount = actualColumnCount / mask;
-    uint32_t remainCount = actualColumnCount % mask;
-
-    uint64_t offset = 0;
-    for (int i = 0; i < loopCount; i++) {
-        Add(dstUb[offset], src0Ub[offset], src1Ub[offset], mask, dealRowCount, repeatParams);
-        offset += mask;
-    }
-    if (remainCount > 0) {
-        Add(dstUb[offset], src0Ub[offset], src1Ub[offset], remainCount, dealRowCount, repeatParams);
-    }
-}
-
-template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::RowMax(LocalTensor<T> &aMaxDstUb, LocalTensor<T> &srcUb,
-                                                                       uint32_t dealRowCount, uint32_t columnCount,
-                                                                       uint32_t actualColumnCount)
-{
-    uint32_t dtype_mask = REPEAT_ELEMENT_NUM;
-    uint32_t blockCount = actualColumnCount / dtype_mask;
-    uint32_t remain = actualColumnCount % dtype_mask;
-
-    BinaryRepeatParams repeatParamsMax;
-    repeatParamsMax.src0BlkStride = 1;
-    repeatParamsMax.src1BlkStride = 1;
-    repeatParamsMax.dstBlkStride = 1;
-    repeatParamsMax.src0RepStride = columnCount / BLOCK_ELEMENT_NUM;
-    repeatParamsMax.src1RepStride = columnCount / BLOCK_ELEMENT_NUM;
-    repeatParamsMax.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
-    if (blockCount > 0 && remain > 0) {
-        Max(srcUb, srcUb, srcUb[blockCount * dtype_mask], remain, dealRowCount, repeatParamsMax);
-        pipe_barrier(PIPE_V);
-    }
-
-    for (uint32_t loopCount = blockCount / 2; loopCount > 0; loopCount = blockCount / 2) {
-        blockCount = (blockCount + 1) / 2;
-        for (uint32_t j = 0; j < loopCount; j++) {
-            Max(srcUb[j * dtype_mask], srcUb[j * dtype_mask], srcUb[(j + blockCount) * dtype_mask], dtype_mask,
-                dealRowCount, repeatParamsMax);
-        }
-        pipe_barrier(PIPE_V);
-    }
-
-    WholeReduceMax(aMaxDstUb, srcUb, (actualColumnCount < dtype_mask) ? actualColumnCount : dtype_mask, dealRowCount, 1,
-                   1, columnCount / BLOCK_ELEMENT_NUM, ReduceOrder::ORDER_ONLY_VALUE);
-}
-
-template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::RowDivs(LocalTensor<T> dstUb, LocalTensor<T> src0Ub,
-                                                                        LocalTensor<T> src1Ub, uint32_t dealRowCount,
-                                                                        uint32_t columnCount,
-                                                                        uint32_t actualColumnCount)
-{
-    // dstUb = src0Ub / src1Ub, divs by row, 每行的元素除以相同的元素
-    // dstUb:[dealRowCount, columnCount] src0Ub:[dealRowCount, columnCount] src1Ub:[1, BLOCK_ELEMENT_NUM]
-    uint32_t dtype_mask = REPEAT_ELEMENT_NUM;
-    uint32_t dLoop = actualColumnCount / dtype_mask;
-    uint32_t dRemain = actualColumnCount % dtype_mask;
-
-    BinaryRepeatParams repeatParamsDiv;
-    repeatParamsDiv.src0BlkStride = 1;
-    repeatParamsDiv.src1BlkStride = 0;
-    repeatParamsDiv.dstBlkStride = 1;
-    repeatParamsDiv.src0RepStride = columnCount / BLOCK_ELEMENT_NUM;
-    repeatParamsDiv.src1RepStride = 1;
-    repeatParamsDiv.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
-    uint32_t columnRepeatCount = dLoop;
-    if (columnRepeatCount <= dealRowCount) {
-        uint32_t offset = 0;
-        for (uint32_t i = 0; i < dLoop; i++) {
-            Div(dstUb[offset], src0Ub[offset], src1Ub, dtype_mask, dealRowCount, repeatParamsDiv);
-            offset += dtype_mask;
-        }
-    } else {
-        BinaryRepeatParams columnRepeatParams;
-        columnRepeatParams.src0BlkStride = 1;
-        columnRepeatParams.src1BlkStride = 0;
-        columnRepeatParams.dstBlkStride = 1;
-        columnRepeatParams.src0RepStride = 8;
-        columnRepeatParams.src1RepStride = 0;
-        columnRepeatParams.dstRepStride = 8;
-        uint32_t offset = 0;
-        for (uint32_t i = 0; i < dealRowCount; i++) {
-            Div(dstUb[offset], src0Ub[offset], src1Ub[i * BLOCK_ELEMENT_NUM], dtype_mask, columnRepeatCount,
-                columnRepeatParams);
-            offset += columnCount;
-        }
-    }
-    if (dRemain > 0) {
-        Div(dstUb[dLoop * dtype_mask], src0Ub[dLoop * dtype_mask], src1Ub, dRemain, dealRowCount, repeatParamsDiv);
-    }
-}
-
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::QueryPreProcess()
 {
     LocalTensor<Q_T> inputUb = inputQue1.template AllocTensor<Q_T>();
@@ -1936,87 +1784,6 @@ __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::PseShiftCopyIn(u
     }
 #endif
     inputQue2.EnQue(pseShiftUb);
-}
-
-template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::RowMuls(LocalTensor<T> dstUb, LocalTensor<T> src0Ub,
-                                                                        LocalTensor<T> src1Ub, uint32_t dealRowCount,
-                                                                        uint32_t columnCount,
-                                                                        uint32_t actualColumnCount)
-{
-    // dstUb = src0Ub * src1Ub, muls by row, 每行的元素乘以相同的元素
-    // dstUb:[dealRowCount, columnCount] src0Ub:[dealRowCount, columnCount] src1Ub:[dealRowCount, BLOCK_ELEMENT_NUM]
-    uint32_t dtype_mask = REPEAT_ELEMENT_NUM;
-    uint32_t dLoop = actualColumnCount / dtype_mask;
-    uint32_t dRemain = actualColumnCount % dtype_mask;
-
-    BinaryRepeatParams repeatParams;
-    repeatParams.src0BlkStride = 1;
-    repeatParams.src1BlkStride = 0;
-    repeatParams.dstBlkStride = 1;
-    repeatParams.src0RepStride = columnCount / BLOCK_ELEMENT_NUM;
-    repeatParams.src1RepStride = 1;
-    repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
-
-    uint32_t columnRepeatCount = dLoop;
-    if (columnRepeatCount <= dealRowCount) {
-        uint32_t offset = 0;
-        for (uint32_t i = 0; i < dLoop; i++) {
-            // offset = i * dtype_mask
-            Mul(dstUb[offset], src0Ub[offset], src1Ub, dtype_mask, dealRowCount, repeatParams);
-            offset += dtype_mask;
-        }
-    } else {
-        BinaryRepeatParams columnRepeatParams;
-        columnRepeatParams.src0BlkStride = 1;
-        columnRepeatParams.src1BlkStride = 0;
-        columnRepeatParams.dstBlkStride = 1;
-        columnRepeatParams.src0RepStride = 8;
-        columnRepeatParams.src1RepStride = 0;
-        columnRepeatParams.dstRepStride = 8;
-        for (uint32_t i = 0; i < dealRowCount; i++) {
-            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * BLOCK_ELEMENT_NUM], dtype_mask,
-                columnRepeatCount, columnRepeatParams);
-        }
-    }
-
-    if (dRemain > 0) {
-        Mul(dstUb[dLoop * dtype_mask], src0Ub[dLoop * dtype_mask], src1Ub, dRemain, dealRowCount, repeatParams);
-    }
-}
-
-template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::RowSum(LocalTensor<T> &aMaxDstUb, LocalTensor<T> srcUb,
-                                                                       uint32_t dealRowCount, uint32_t columnCount,
-                                                                       uint32_t actualColumnCount)
-{
-    uint32_t dtype_mask = 256 / sizeof(T);
-    uint32_t blockCount = actualColumnCount / dtype_mask;
-    uint32_t remain = actualColumnCount % dtype_mask;
-
-    BinaryRepeatParams repeatParamsMax;
-    repeatParamsMax.src0BlkStride = 1;
-    repeatParamsMax.src1BlkStride = 1;
-    repeatParamsMax.dstBlkStride = 1;
-    repeatParamsMax.src0RepStride = columnCount / (BYTE_BLOCK / sizeof(T));
-    repeatParamsMax.src1RepStride = columnCount / (BYTE_BLOCK / sizeof(T));
-    repeatParamsMax.dstRepStride = columnCount / (BYTE_BLOCK / sizeof(T));
-    if (blockCount > 0 && remain > 0) {
-        Add(srcUb, srcUb, srcUb[blockCount * dtype_mask], remain, dealRowCount, repeatParamsMax);
-        pipe_barrier(PIPE_V);
-    }
-
-    for (uint32_t loopCount = blockCount / 2; loopCount > 0; loopCount = blockCount / 2) {
-        blockCount = (blockCount + 1) / 2;
-        for (uint32_t j = 0; j < loopCount; j++) {
-            Add(srcUb[j * dtype_mask], srcUb[j * dtype_mask], srcUb[(j + blockCount) * dtype_mask], dtype_mask,
-                dealRowCount, repeatParamsMax);
-        }
-        pipe_barrier(PIPE_V);
-    }
-
-    WholeReduceSum(aMaxDstUb, srcUb, (actualColumnCount < dtype_mask) ? actualColumnCount : dtype_mask, dealRowCount, 1,
-                   1, columnCount / (BYTE_BLOCK / sizeof(T)));
 }
 
 template <typename IFAT>
