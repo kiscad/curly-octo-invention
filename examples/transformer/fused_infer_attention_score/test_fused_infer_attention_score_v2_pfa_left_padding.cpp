@@ -71,7 +71,7 @@ int CreateAclTensor(const std::vector<T>& hostData, const std::vector<int64_t>& 
     strides[i] = shape[i + 1] * strides[i + 1];
   }
  
-  // Call the aclCreateTensor interface to create aclSensor.
+  // Call the aclCreateTensor interface to create aclTensor.
   *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
                             shape.data(), shape.size(), *deviceAddr);
   return 0;
@@ -91,8 +91,8 @@ int main() {
   std::vector<int64_t> valueShape = {2, 1, 2047, 128}; // BNSD
   std::vector<int64_t> attenShape = {2048, 2048};
   std::vector<int64_t> outShape = {2, 4, 1023, 128}; // BNSD
-  std::vector<int64_t> antiquantScaleShape = {2, 1, 1, 128}; // BNSD
-  std::vector<int64_t> antiquantOffsetShape = {2, 1, 1, 128}; // BNSD
+  std::vector<int64_t> antiquantScaleShape = {2, 1, 1, 128}; // 2N1D
+  std::vector<int64_t> antiquantOffsetShape = {2, 1, 1, 128}; // 2N1D
   std::vector<int64_t> queryPaddingShape = {1};
   std::vector<int64_t> kvPaddingShape = {1};
   void *queryDeviceAddr = nullptr;

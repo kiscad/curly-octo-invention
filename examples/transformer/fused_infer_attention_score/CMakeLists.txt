@@ -34,7 +34,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_gqa
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_gqa
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_gqa
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
@@ -44,7 +44,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_sparse2
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_sparse2
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_sparse2
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
@@ -54,7 +54,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_pse
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_pse
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_pse
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
@@ -64,7 +64,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_lse
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_lse
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_lse
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
@@ -74,7 +74,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_innerprecise2
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_innerprecise2
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_innerprecise2
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
@@ -84,7 +84,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_left_padding
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_left_padding
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_left_padding
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
@@ -94,7 +94,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_page_attention
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_page_attention
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_page_attention
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
@@ -104,7 +104,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_system_prefix
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_system_prefix
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_system_prefix
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
@@ -114,7 +114,7 @@ add_executable(test_fused_infer_attention_score_v2_pfa_tensorlist
 add_execute_example(
         TARGET_NAME test_fused_infer_attention_score_v2_pfa_tensorlist
         SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
-        TEST_CASE fia_case_v2
+        TEST_CASE fia_case_v2_pfa_tensorlist
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
