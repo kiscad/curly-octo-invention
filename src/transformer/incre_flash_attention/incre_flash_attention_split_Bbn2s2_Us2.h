@@ -2180,7 +2180,11 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyFinalRe
         LocalTensor<OUT_T> tmpBmm2ResCastTensor = outputQue1.AllocTensor<OUT_T>();
         uint32_t shapeArray[] = {(uint32_t)dealRowCount, (uint32_t)headDim};
         tmpBmm2ResCastTensor.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
-        Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_ROUND, dealRowCount * headDimAlign);
+        if constexpr (IsSameType<OUT_T, bfloat16_t>::value){ //bf16 采取四舍六入五成双模式
+            Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_RINT, dealRowCount * headDimAlign);
+        } else {
+            Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_ROUND, dealRowCount * headDimAlign);
+        }
 
         outputQue1.EnQue(tmpBmm2ResCastTensor);
         outputQue1.DeQue<OUT_T>();
@@ -2603,7 +2607,11 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2CastAndCopyOut(LocalTensor<T> 
     } else {
         if constexpr (!POST_QUANT) {
             LocalTensor<OUT_T> tmpBmm2ResCastTensor = outputQue1.AllocTensor<OUT_T>();
-            Cast(tmpBmm2ResCastTensor, bmm2ResUb, AscendC::RoundMode::CAST_ROUND, dealRowCount * columnCount);
+            if constexpr (IsSameType<OUT_T, bfloat16_t>::value){ //bf16 采取四舍六入五成双模式
+                Cast(tmpBmm2ResCastTensor, bmm2ResUb, AscendC::RoundMode::CAST_RINT, dealRowCount * columnCount);
+            } else {
+                Cast(tmpBmm2ResCastTensor, bmm2ResUb, AscendC::RoundMode::CAST_ROUND, dealRowCount * columnCount);
+            }
             outputQue1.EnQue(tmpBmm2ResCastTensor);
             outputQue1.DeQue<OUT_T>();
             Bmm2DataCopyOut(tmpBmm2ResCastTensor, startRow, dealRowCount, columnCount, actualColumnCount);
@@ -3689,7 +3697,11 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SysPrefixAttenOutput(GlobalTensor<
 {
     LocalTensor<OUT_T> attenOut = outputQue1.AllocTensor<OUT_T>();
     if constexpr (!POST_QUANT) {
-        Cast(attenOut, attenRes, AscendC::RoundMode::CAST_ROUND, rows * headDimAlign);
+        if constexpr (IsSameType<OUT_T, bfloat16_t>::value){ //bf16 采取四舍六入五成双模式
+            Cast(attenOut, attenRes, AscendC::RoundMode::CAST_RINT, rows * headDimAlign);
+        } else {
+            Cast(attenOut, attenRes, AscendC::RoundMode::CAST_ROUND, rows * headDimAlign);
+        }
     } else {
         perChannelQuantOffset = n2Idx * headDim * gSize;
         PostQuant(attenRes, attenOut, startRow, rows, headDimAlign, headDim);
