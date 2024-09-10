@@ -182,6 +182,8 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
   TILING_DATA_FIELD_DEF(uint32_t, isLayoutSH);
   TILING_DATA_FIELD_DEF(uint32_t, isActualSeqLengthsNull);
   TILING_DATA_FIELD_DEF(uint32_t, isActualSeqLengthsKVNull);
+  TILING_DATA_FIELD_DEF(uint32_t, actualSeqLengthsSize);
+  TILING_DATA_FIELD_DEF(uint32_t, actualSeqLengthsKVSize);
   TILING_DATA_FIELD_DEF(uint32_t, deqScaleFlag);
   TILING_DATA_FIELD_DEF(uint32_t, deqScale2Flag);
   TILING_DATA_FIELD_DEF(uint32_t, isAntiPerchannel);
@@ -360,7 +362,7 @@ protected:
     void GetMatMulType(matmul_tiling::DataType &mmInputType, matmul_tiling::DataType &mmOutputType);
     ge::graphStatus CheckKeyValueParamsConsistency(const ContextParamsForPFATiling& contextKeyParams);
     bool CheckActualSeqLength(ContextParamsForPFATiling& contextKeyParams, uint32_t b, uint32_t sQ, uint32_t sKV,
-                              const gert::Tensor* actualSeqLenQ, const gert::Tensor* actualSeqLenKV, InputLayout inLayout);
+                              const gert::Tensor* actualSeqLenQ, const gert::Tensor* actualSeqLenKV, InputLayout inLayout, PromptFlashAttentionTilingData& tilingData);
     bool CheckPseShiftTypeAndShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape *pseShiftShape,
                                    uint32_t b, uint32_t n, uint32_t s1, uint32_t s2);
     bool CheckPATypeAndShape(ContextParamsForPFATiling& contextKeyParams, const gert::Tensor* actualSeqLenKV,

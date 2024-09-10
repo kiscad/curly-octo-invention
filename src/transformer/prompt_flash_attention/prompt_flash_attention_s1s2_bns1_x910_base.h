@@ -1029,7 +1029,8 @@ protected:
             return 0;
         }
         int64_t rightPaddingSize = this->queryPaddingSizeGm.GetValue(0) > 0 ? this->queryPaddingSizeGm.GetValue(0) : 0;
-        int64_t leftPaddingSize = this->tilingData->promptAttentionBaseParams.seqSize - this->actualSeqLengthsGm.GetValue(sIdx) - rightPaddingSize;
+        int64_t actSeqLensSize = tilingData->promptAttentionBaseParams.actualSeqLengthsSize == 1 ? this->actualSeqLengthsGm.GetValue(0) : this->actualSeqLengthsGm.GetValue(sIdx);
+        int64_t leftPaddingSize = this->tilingData->promptAttentionBaseParams.seqSize - actSeqLensSize - rightPaddingSize;  // this->actualSeqLengthsGm.GetValue(sIdx)
 
         return leftPaddingSize > 0 ? leftPaddingSize : 0;
     }
@@ -1039,7 +1040,8 @@ protected:
             return 0;
         }
         int64_t rightPaddingSize = this->kvPaddingSizeGm.GetValue(0) > 0 ? this->kvPaddingSizeGm.GetValue(0) : 0;
-        int64_t leftPaddingSize = this->tilingData->promptAttentionBaseParams.seqInnerSize - this->actualSeqLengthsKVGm.GetValue(sIdx) - rightPaddingSize;
+        int64_t actSeqLensKVSize = tilingData->promptAttentionBaseParams.actualSeqLengthsKVSize == 1 ? this->actualSeqLengthsKVGm.GetValue(0) : this->actualSeqLengthsKVGm.GetValue(sIdx);
+        int64_t leftPaddingSize = this->tilingData->promptAttentionBaseParams.seqInnerSize - actSeqLensKVSize - rightPaddingSize;
 
         return leftPaddingSize > 0 ? leftPaddingSize : 0;
     }
@@ -2034,13 +2036,20 @@ template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSingleCoreParam(int sIdx) {
     int64_t actualSeqLengthPerBatch = 0;
     int64_t actualSeqLengthKVPerBatch = 0;
-    actualSeqLengthPerBatch = isActualLenDimsNull ? tilingData->promptAttentionBaseParams.seqSize :
-                              actualSeqLengthsGm.GetValue(sIdx);
-    if (isKvContinuous == 1) {
-        actualSeqLengthKVPerBatch = isActualLenDimsKVNull ? tilingData->promptAttentionBaseParams.seqInnerSize :
-                                    actualSeqLengthsKVGm.GetValue(sIdx);
+    int64_t actualSeqQMin = 1;
+    int64_t actualSeqKVmin = 1;
+    if (isActualLenDimsNull){
+        actualSeqLengthPerBatch = tilingData->promptAttentionBaseParams.seqSize;
     } else {
-        actualSeqLengthKVPerBatch = this->isActualLenDimsKVNull ? s2InCurrentBatch : this->actualSeqLengthsKVGm.GetValue(sIdx);
+        actualSeqLengthPerBatch = (tilingData->promptAttentionBaseParams.actualSeqLengthsSize == actualSeqQMin) ? actualSeqLengthsGm.GetValue(0) :
+                                  actualSeqLengthsGm.GetValue(sIdx);
+    }
+    if (isActualLenDimsKVNull){
+        actualSeqLengthKVPerBatch = (isKvContinuous == 1) ? tilingData->promptAttentionBaseParams.seqInnerSize :
+                                    s2InCurrentBatch;
+    } else {
+        actualSeqLengthKVPerBatch = (tilingData->promptAttentionBaseParams.actualSeqLengthsKVSize == actualSeqKVmin) ? actualSeqLengthsKVGm.GetValue(0) :
+                                    actualSeqLengthsKVGm.GetValue(sIdx);
     }
 
     this->tailParams->singleProcessSInnerSize = tilingData->promptAttentionSingleCoreParams.singleProcessSInnerSize;
@@ -2129,14 +2138,22 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSparsePara
         *nextTokens = params->actualSeqLengthKVPerBatch + actualKVPrefixLen - params->actualSeqLengthPerBatch;
     }
     if (attentionMaskType == 4) {
-        int64_t actualSeqLengthKVPerBatchUser;
-        int64_t actualSeqLengthPerBatchUser = isActualLenDimsNull ? tilingData->promptAttentionBaseParams.seqSize :
-                                              actualSeqLengthsGm.GetValue(sIdx);
-        if (isKvContinuous == 1) {
-            actualSeqLengthKVPerBatchUser = isActualLenDimsKVNull ? tilingData->promptAttentionBaseParams.seqInnerSize :
-                                            actualSeqLengthsKVGm.GetValue(sIdx);
+        int64_t actualSeqLengthPerBatchUser = 0;
+        int64_t actualSeqLengthKVPerBatchUser = 0;
+        int64_t actualSeqQMin = 1;
+        int64_t actualSeqKVmin = 1;
+        if (isActualLenDimsNull){
+            actualSeqLengthPerBatchUser = tilingData->promptAttentionBaseParams.seqSize;
         } else {
-            actualSeqLengthKVPerBatchUser = this->isActualLenDimsKVNull ? s2InCurrentBatch : this->actualSeqLengthsKVGm.GetValue(sIdx);
+            actualSeqLengthPerBatchUser = (tilingData->promptAttentionBaseParams.actualSeqLengthsSize == actualSeqQMin) ? actualSeqLengthsGm.GetValue(0) :
+                                          actualSeqLengthsGm.GetValue(sIdx);
+        }
+        if (isActualLenDimsKVNull){
+            actualSeqLengthKVPerBatchUser = (isKvContinuous == 1) ? tilingData->promptAttentionBaseParams.seqInnerSize :
+                                        s2InCurrentBatch;
+        } else {
+            actualSeqLengthKVPerBatchUser = (tilingData->promptAttentionBaseParams.actualSeqLengthsKVSize == actualSeqKVmin) ? actualSeqLengthsKVGm.GetValue(0) :
+                                            actualSeqLengthsKVGm.GetValue(sIdx);
         }
         *preTokens = (int64_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatchUser - actualKVPrefixLen + actualSeqLengthPerBatchUser;
         *nextTokens = (int64_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatchUser + actualKVPrefixLen - actualSeqLengthPerBatchUser;
