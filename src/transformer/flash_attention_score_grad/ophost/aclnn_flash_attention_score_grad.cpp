@@ -207,6 +207,8 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
         return ACLNN_ERR_PARAM_INVALID;
     }
 
+    fagShape.querySDimStrideSize = 0;
+    fagShape.kvSDimStrideSize = 0;
     if (fagShape.inputLayoutStr == "BSND") { // stride is N * D
         fagShape.querySDimStrideSize = fagShape.n1Dim * fagShape.dDim;
         fagShape.kvSDimStrideSize = fagShape.n2Dim * fagShape.dDim;
@@ -219,12 +221,32 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
     }
 
     fagShape.alignDim = (fagShape.dDim < ALIGN_D_DIM_SIZE) ? SPARE_ALIGN_D_DIM_SIZE : ALIGN_D_DIM_SIZE;
+    auto dDimAlignSize = (fagShape.dDim + fagShape.alignDim - 1) / fagShape.alignDim * fagShape.alignDim;
 
     // 判断是否需要PAD和transpose, 同时判断是否为如下特殊场景 (SBH下，只需要PAD不需要transpose)
     fagShape.needPadDimD =
         (fagShape.dDim % fagShape.alignDim != 0 && queryShape.GetShapeSize() != 0 && kvShape.GetShapeSize() != 0) ?
             true :
             false;
+
+    // 计算是否超过65535时，应该使用对齐以后的D值
+    if (fagShape.needPadDimD) {
+        if (fagShape.inputLayoutStr == "BSND") { // stride is N * D
+            fagShape.querySDimStrideSize = fagShape.n1Dim * dDimAlignSize;
+            fagShape.kvSDimStrideSize = fagShape.n2Dim * dDimAlignSize;
+        } else if (fagShape.inputLayoutStr == "BSH") {           // stride is H
+            fagShape.querySDimStrideSize = fagShape.dDim == 0 ? 0 :
+                (queryShape.GetDim(2) / fagShape.dDim * dDimAlignSize); // 2:dv
+            fagShape.kvSDimStrideSize = fagShape.dDim == 0 ? 0 :
+                (kvShape.GetDim(2) / fagShape.dDim * dDimAlignSize);       // 2:dv
+        } else if (fagShape.inputLayoutStr == "SBH") {           // stride is B * H
+            int64_t queryBHSize = fagShape.s1Dim == 0 ? 0 : (queryDimSize / fagShape.s1Dim);
+            int64_t kvBHSize = fagShape.s2Dim == 0 ? 0 : (kvDimSize / fagShape.s2Dim);
+            fagShape.querySDimStrideSize = fagShape.dDim == 0 ? 0 : (queryBHSize / fagShape.dDim * dDimAlignSize);
+            fagShape.kvSDimStrideSize = fagShape.dDim == 0 ? 0 : (kvBHSize / fagShape.dDim * dDimAlignSize);
+        }
+    }
+
     bool needTranspose =
         queryShape.GetShapeSize() != 0 && kvShape.GetShapeSize() != 0 &&
         (fagShape.inputLayoutStr != "BNSD" && fagShape.inputLayoutStr != "TND" &&
