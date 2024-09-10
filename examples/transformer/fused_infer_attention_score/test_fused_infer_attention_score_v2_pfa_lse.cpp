@@ -118,17 +118,17 @@ int main() {
   std::vector<float> softmaxLseHostData(softmaxLseShapeSize, 1);
  
   // Create query aclTensor.
-  ret = CreateAclTensor(queryHostData, queryShape, &queryDeviceAddr, aclDataType::ACL_FLOAT16, &queryTensor);
+  ret = CreateAclTensor(queryHostData, queryShape, &queryDeviceAddr, aclDataType::ACL_BF16, &queryTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   // Create key aclTensor.
-  ret = CreateAclTensor(keyHostData, keyShape, &keyDeviceAddr, aclDataType::ACL_FLOAT16, &keyTensor);
+  ret = CreateAclTensor(keyHostData, keyShape, &keyDeviceAddr, aclDataType::ACL_BF16, &keyTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   int kvTensorNum = 1;
   aclTensor *tensorsOfKey[kvTensorNum];
   tensorsOfKey[0] = keyTensor;
   auto tensorKeyList = aclCreateTensorList(tensorsOfKey, kvTensorNum);
   // Create value aclTensor.
-  ret = CreateAclTensor(valueHostData, valueShape, &valueDeviceAddr, aclDataType::ACL_FLOAT16, &valueTensor);
+  ret = CreateAclTensor(valueHostData, valueShape, &valueDeviceAddr, aclDataType::ACL_BF16, &valueTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   aclTensor *tensorsOfValue[kvTensorNum];
   tensorsOfValue[0] = valueTensor;
@@ -137,7 +137,7 @@ int main() {
   ret = CreateAclTensor(attenHostData, attenShape, &attenDeviceAddr, aclDataType::ACL_BOOL, &attenTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   // Create out aclTensor.
-  ret = CreateAclTensor(outHostData, outShape, &outDeviceAddr, aclDataType::ACL_FLOAT16, &outTensor);
+  ret = CreateAclTensor(outHostData, outShape, &outDeviceAddr, aclDataType::ACL_BF16, &outTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   // Create softmaxLse aclTensor.
   ret = CreateAclTensor(softmaxLseHostData, softmaxLseShape, &softmaxLseDeviceAddr, aclDataType::ACL_FLOAT, &softmaxLseTensor);
