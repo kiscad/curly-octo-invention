@@ -266,6 +266,7 @@ enum kvCacheLayout : uint32_t {
 };
 
 constexpr uint32_t BYTE_BLOCK = 32;
+constexpr uint32_t KVINT4_BYTE_BLOCK = 64;
 constexpr uint32_t NUM_BYTES_FLOAT = 4;
 constexpr uint32_t NUM_BYTES_FLOAT16 = 2;
 constexpr uint32_t NUM_BYTES_BF16 = 2;

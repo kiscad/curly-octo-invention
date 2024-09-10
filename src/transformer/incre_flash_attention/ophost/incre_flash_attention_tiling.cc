@@ -273,13 +273,13 @@ ge::graphStatus IFATiling::QKVPreProcess() {
         OPS_LOG_E(context_->opName, "Only support input_layout(BSH, BNSD, BSND), actually is %s", layout.c_str());
         return ge::GRAPH_FAILED;
     }
-    if (inputKvType_ == ge::DT_INT4 && headDim_ % BYTE_BLOCK != 0) {
-        OPS_LOG_E(context_->opName, "Number of heads must be a multiple of %u, current dim of D is %u.", BYTE_BLOCK,
+    if (inputKvType_ == ge::DT_INT4 && headDim_ % KVINT4_BYTE_BLOCK != 0) {
+        OPS_LOG_E(context_->opName, "Number of heads must be a multiple of %u, current dim of D is %u.", KVINT4_BYTE_BLOCK,
                   headDim_);
         return ge::GRAPH_FAILED;
     }
     if (inputKvType_ == ge::DT_INT4) {
-        headDimAlign_ = Align(headDim_, 64U); // 元素个数按照基本块大小对齐
+        headDimAlign_ = Align(headDim_, KVINT4_BYTE_BLOCK); // 元素个数按照基本块大小对齐
     } else {
         headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
     }
