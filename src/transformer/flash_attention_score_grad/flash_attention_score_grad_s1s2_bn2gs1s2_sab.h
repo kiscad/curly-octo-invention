@@ -752,11 +752,12 @@ __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         dbParam.s1oIdx = s1oDimIdx + cCubeBlockIdx - startCoreId;
         dbParam.s1CvExtend = (dbParam.s1oIdx == s1Outer - 1) ? s1CvTail : s1CvInner;
         dbParam.s2CvExtend = (dbParam.s2oIdx == s2Outer - 1) ? s2CvTail : s2CvInner;
-        int64_t s2RightIdx = (dbParam.s1oIdx * s1CvInner + dbParam.s1CvExtend + actualCalcS2Token + 7) / 8 * 8;
+        int64_t s2RightIdx = dbParam.s1oIdx * s1CvInner + dbParam.s1CvExtend + actualCalcS2Token;
         s2RightIdx = s2RightIdx > 0 ? s2RightIdx : 0;
         if (sparseMode == 5 || sparseMode == 6) {
             s2RightIdx = s2RightIdx < curPrefixN ? curPrefixN : s2RightIdx;
         }
+        s2RightIdx = (s2RightIdx + 7) / 8 * 8;
         dbParam.s2CvExtend = s2RightIdx > (dbParam.s2oIdx * s2CvInner + dbParam.s2CvExtend) ? dbParam.s2CvExtend :
                              s2RightIdx - dbParam.s2oIdx * s2CvInner;
         dbParam.s2CvExtend = dbParam.s2CvExtend > 0 ? dbParam.s2CvExtend : 0;
@@ -785,6 +786,7 @@ __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
             if (sparseMode == 5 || sparseMode == 6) {  // prefix场景
                 s2RightIdx = s2RightIdx < curPrefixN ? curPrefixN : s2RightIdx;
             }
+            s2RightIdx = (s2RightIdx + 7) / 8 * 8;
             dbParam.s2CvExtendArr[i] = s2RightIdx > (s2oCvDimIdx * s2CvInner + s2CvExtend) ?
                                     s2CvExtend : (s2RightIdx - s2oCvDimIdx * s2CvInner);
             dbParam.kvGroupId[i] = kvGroupId;
