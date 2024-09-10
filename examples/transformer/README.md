@@ -29,6 +29,7 @@
 |   |—— test_fused_infer_attention_score_v2_pfa_pse.cpp              # FIA的PFA分支下pse接口测试用例代码
 |   |—— test_fused_infer_attention_score_v2_pfa_sparse2.cpp          # FIA的PFA分支下sparse=2接口测试用例代码
 |   |—— test_fused_infer_attention_score_v2_pfa_system_prefix.cpp    # FIA的PFA分支下prefix接口测试用例代码
+|   |—— test_fused_infer_attention_score_v2_pfa_msd.cpp              # FIA的PFA分支下msd接口测试用例代码
 |   |—— test_fused_infer_attention_score_v2_pfa_tensorlist.cpp       # FIA的PFA分支下tensorlist接口测试用例代码
 |   |—— test_fused_infer_attention_score_v2.cpp                      # FIAV2接口测试用例代码
 |   |—— test_fused_infer_attention_score.cpp                         # FIAV1接口测试用例代码

@@ -105,6 +105,8 @@ public:
     __aicore__ inline void Process();
     __aicore__ inline void InitQuant(__gm__ uint8_t* deq_scale1, __gm__ uint8_t* scale1, __gm__ uint8_t* deq_scale2,
                                      __gm__ uint8_t* scale2, __gm__ uint8_t* offset2);
+    __aicore__ inline void InitMsd(__gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset, __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset);
+   
     // define datatype
     using mmInputType = typename PromptFlashAttentionTypeTraits<T, M>::mmInputType;
     using mmBiasType = typename PromptFlashAttentionTypeTraits<T, M>::mmBiasType;
@@ -537,6 +539,13 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::InitQuant(_
     if (scale2 != nullptr) { quantScale2 = *(reinterpret_cast<__gm__ float*>(scale2));}
     if (offset2 != nullptr) { quantOffset2 = *(reinterpret_cast<__gm__ float*>(offset2));}
 }
+
+template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
+__aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::InitMsd(__gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset, 
+                                                                             __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset){
+    return;
+}
+   
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
 __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::InitOutputSingleCore()

@@ -36,6 +36,8 @@ constexpr uint32_t BOOLSIZE = 1;
 
 constexpr int HIGH_PRECISION = 0;
 constexpr int HIGH_PERFORMANCE = 1;
+constexpr uint32_t MSD_HIGH_PERFORMANCE_EXPEND_NUM = 2;
+constexpr uint32_t MSD_HIGH_PRECISION_EXPEND_NUM = 3;
 
 const uint32_t MAX_BATCH = 256U;
 struct PromptFlashAttentionCompileInfo {
@@ -70,6 +72,12 @@ struct ContextParamsForPFATiling
     const gert::Tensor* keySharedPrefix;
     const gert::Tensor* valueSharedPrefix;
     const gert::Tensor* actualSharedPrefixLen;
+
+    const gert::Tensor* KeyAntiquantScale;
+    const gert::Tensor* valueAntiquantScale;
+    const gert::Tensor* KeyAntiquantOffset;
+    const gert::Tensor* valueAntiquantOffset;
+
     ge::DataType inputDataType;
     ge::DataType kDataType;
     ge::DataType vDataType;
@@ -93,6 +101,16 @@ struct ContextParamsForPFATiling
     const gert::StorageShape* blockTableShape;
     const gert::StorageShape* outputShape;
     const gert::StorageShape* lseoutputShape;
+
+    const gert::StorageShape* KeyAntiquantScaleShape;
+    const gert::StorageShape* valueAntiquantScaleShape;
+    const gert::StorageShape* KeyAntiquantOffsetShape;
+    const gert::StorageShape* valueAntiquantOffsetShape;
+    ge::DataType KeyAntiquantScaleType;
+    ge::DataType valueAntiquantScaleType;
+    ge::DataType KeyAntiquantOffsetType;
+    ge::DataType valueAntiquantOffsetType;
+
     const int64_t* innerPrecisePtr;
     const int32_t* headsNumber;
     const int32_t* sparseMode;
@@ -118,6 +136,13 @@ struct ContextParamsForPFATiling
     const bool *softmaxLseFlag;
     bool isSoftMaxLseEnable;
     uint32_t fromTilingSink;    // Flag indicating whether it is the step to enter the workspace calculation from tiling sinking
+
+    bool hasKeyAntiquantScale;
+    bool hasValueAntiquantScale;
+    uint32_t isMsd;
+    const int64_t* keyAntiquantMode;
+    const int64_t* valueAntiquantMode;
+    bool hasKeyAntiquantOffset;
 };
 
 BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
@@ -171,6 +196,10 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
   TILING_DATA_FIELD_DEF(uint32_t, isActualSharedPrefixLenNull);
   TILING_DATA_FIELD_DEF(uint32_t, isQHasLeftPadding);
   TILING_DATA_FIELD_DEF(uint32_t, isKVHasLeftPadding);
+  TILING_DATA_FIELD_DEF(int64_t, keyAntiquantMode);
+  TILING_DATA_FIELD_DEF(int64_t, valueAntiquantMode);
+  TILING_DATA_FIELD_DEF(uint32_t, hasKeyAntiquantOffset);
+  TILING_DATA_FIELD_DEF(uint32_t, isMsd);
 
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionBaseParamsOp, PromptAttentionBaseParams)
@@ -218,6 +247,19 @@ BEGIN_TILING_DATA_DEF(PromptAttentionSingleCoreTensorSize)
   TILING_DATA_FIELD_DEF(uint32_t, mm1TmpUbSize);
   TILING_DATA_FIELD_DEF(uint32_t, mm2TmpUbSize);
   TILING_DATA_FIELD_DEF(uint32_t, kvAntiquantUbSize);
+  TILING_DATA_FIELD_DEF(uint32_t, bmm2ResUbMsdSize);
+  TILING_DATA_FIELD_DEF(uint32_t, tempBmm2QueueMsdSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdInQueueSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdQRowSumBuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdAMaxTmpBuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdAMaxResBuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdSoftmaxResAmaxBuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdSoftmaxRowSumScaleBuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdScaleBuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdOffsetBuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdTmpMm1BuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdTmpMm2BuffSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdOutQueueSize);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionSingleCoreTensorSizeOp, PromptAttentionSingleCoreTensorSize)
 
@@ -353,6 +395,8 @@ protected:
                                   const std::vector<int64_t>& actualSeqLengthsKV, size_t lenDims);
     ge::graphStatus GetAndCheckEmptyQueryShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape *queryShape) const;
     void UpdateTilingKeyFlag(ContextParamsForPFATiling& contextKeyParams, uint64_t& tilingKey);
+    int64_t PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize);
+  
     protected:
         ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;
         int64_t ubSizeRemain = 1;
@@ -360,6 +404,7 @@ protected:
         bool isSInnerNoTail = true;
         bool isDNoTail = true;
         bool enableKvAntiquant = false;
+        bool enableMsd = false;
         bool enableQuantBF16 = false;
         bool enableMatmulNorm = false;
         bool enablePA = false;

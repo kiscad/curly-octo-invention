@@ -21,13 +21,18 @@ using namespace matmul;
 template<typename PFAT>
 class PromptFlashAttentionS1s2Bns1X910 : public PromptFlashAttentionS1s2Bns1X910Base<PFAT> {
 public:
+    using FT = float;
     using T = typename PFAT::inputType;
     using KV_T = typename PFAT::kvInputType;
     using U = typename PFAT::maskType;
     using O = typename PFAT::outputType;
+    using mmOutputTypeTmp = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::mmOutputType;
     using computeType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::softmaxType;
     using pseShiftType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::pseShiftType;
     using pseShiftCastType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::pseShiftCastType;
+
+    static constexpr bool MsdOn = (IsSameType<T, bfloat16_t>::value && IsSameType<KV_T, int8_t>::value) and PFAT::msdMode == MsdMode::MSD_ON;
+    using mmOutputType = typename AscendC::Conditional<MsdOn, int32_t, mmOutputTypeTmp>::type;
 
     __aicore__ inline PromptFlashAttentionS1s2Bns1X910() {};
     __aicore__ inline void Process();
@@ -37,10 +42,10 @@ protected:
 
     __aicore__ inline void FreeGlobalResources();
 
-    __aicore__ inline void PseOrMaskCopyIn(uint64_t offset, uint32_t souterSize,
+    __aicore__ inline void PseOrMaskCopyIn(int64_t offset, uint32_t souterSize,
         bool isInnerTail, uint32_t alignSInner, uint32_t unalignSInner, uint32_t padSize, bool isMask);
 
-    __aicore__ inline void SparseBandElewiseCompute(int32_t ubPingpong, uint32_t souterSize, uint64_t attenMaskOffsetPre);
+    __aicore__ inline void SparseBandElewiseCompute(int32_t ubPingpong, uint32_t souterSize, int64_t attenMaskOffsetPre);
 
     __aicore__ inline void Bmm1VecInputCopyIn();
 
@@ -64,6 +69,87 @@ protected:
 
     __aicore__ inline int64_t ClipSInnerToken(int64_t sInnerToken, int64_t minValue, int64_t maxValue);
 
+    __aicore__ inline void MsdRowSum(LocalTensor<FT>& dstUb, LocalTensor<FT> srcUb,
+                                     uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdRowMax(LocalTensor<FT>& aMaxDstUb, LocalTensor<FT>& srcUb,
+                                     uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdAbsRowMax(LocalTensor<FT>& tmpAMaxRes, LocalTensor<FT>& srcUb, LocalTensor<FT> tmpAUb, 
+                                        uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdRowMuls(LocalTensor<FT>& dstUb, LocalTensor<FT>& src0Ub, LocalTensor<FT>& src1Ub, 
+                                      uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdAntiParamsMulByRow(LocalTensor<FT>& dstUb, LocalTensor<FT>& antiParams, LocalTensor<FT>& src1Ub, 
+                                                 uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdFusedMulAddByRow(LocalTensor<FT>& dstLocal, LocalTensor<FT>& src0Local, LocalTensor<FT>& src1Local, 
+                                               uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdMulMaxAddSumByRow(LocalTensor<FT>& dstLocal, LocalTensor<FT>& src0RowMax, LocalTensor<FT>& src1RowSum, 
+                                                uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdVecMulMat(LocalTensor<FT>& dstUb, LocalTensor<FT>& src0Ub, LocalTensor<FT>& src1Ub,
+                                        uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void Bmm1MsdCopyQueryGm2Ub(LocalTensor<FT> &queryUb, int64_t queryOffset,
+                                                 uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdAIterExpand(GlobalTensor<int8_t> dstGm, LocalTensor<FT>& tmpA1, LocalTensor<FT>& tmpA2, 
+                                          uint32_t calcSize, bool isFirst, int64_t outOffset, int gmPingpong);
+
+    __aicore__ inline void MsdMatmulPreProcess(GlobalTensor<KV_T> dstGm, LocalTensor<FT>& msdMaxResUb, LocalTensor<FT>& srcUb, LocalTensor<FT>& tmpAFloorUb,
+                                               uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong);
+
+    __aicore__ inline void Bmm1MsdCalcQueryRowSum(LocalTensor<FT> &queryUb, 
+                                                  uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong);
+
+    __aicore__ inline void Bmm1MsdExpandPertoken(PFAComputeParam *params);
+
+    __aicore__ inline void Bmm1MsdExpand(PFAComputeParam *params);
+
+    __aicore__ inline void MsdMatmulResCombine(LocalTensor<FT> &bmmResUb, GlobalTensor<mmOutputType> srcGm, 
+                                               uint32_t expandLineCnt, uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong);
+
+    __aicore__ inline void MsdCopyAntiquantParamsPerToken(GlobalTensor<FT> srcGm, int64_t offset, 
+                                                          uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void Bmm1MsdSqueezeResMulOffsetKPerToken(PFAComputeParam *params, LocalTensor<FT> &mmResUb, 
+                                                               uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm1MsdSqueezeResMulScaleKPerToken(PFAComputeParam *params, LocalTensor<FT> &mmResUb, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm1MsdSqueezePerToken(PFAComputeParam *params, LocalTensor<FT>& bmm1ResUb, uint32_t startRow, uint32_t dealRowCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm1MsdSqueeze(PFAComputeParam *params, LocalTensor<FT>& bmm1ResUb, uint32_t startRow, uint32_t dealRowCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm2MsdExpandMm1ResMulScaleVPerToken(PFAComputeParam *params, LocalTensor<FT> &mmResUb, 
+                                                                uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm2MsdExpandResPerToken(LocalTensor<FT> &mmResUb, GlobalTensor<KV_T> bmm1ExpandGm,
+                                                    uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm2MsdExpandResMulOffsetVPerToken(PFAComputeParam *params, LocalTensor<FT> &mmResUb,
+                                                              uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm2MsdExpandPertoken(PFAComputeParam *params, LocalTensor<FT> &mmResUb, GlobalTensor<KV_T> bmm1ExpandGm, uint32_t startRow, uint32_t dealRowCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm2MsdExpand(PFAComputeParam *params, LocalTensor<FT> &mmResUb, GlobalTensor<KV_T> bmm1ExpandGm, uint32_t startRow, uint32_t dealRowCount, int ubPingpong, int gmPingpong);
+
+    __aicore__ inline void Bmm2MsdSqueezeResMulMax(LocalTensor<FT> &bmm2ResUb,
+                                                   uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong);
+
+    __aicore__ inline void Bmm2MsdSqueezePertoken(PFAComputeParam *params, LocalTensor<FT>& bmm2ResUb, GlobalTensor<mmOutputType> bmm2ResGmDb, int gmPingpong);
+
+    __aicore__ inline void Bmm2MsdSqueeze(PFAComputeParam *params, LocalTensor<computeType>& bmm2ResUb, GlobalTensor<mmOutputType> bmm2ResGmDb, int gmPingpong);
+
+    __aicore__ inline void CopyAntiquantScale(LocalTensor<FT>& castUb, GlobalTensor<T> srcGm, int64_t offset);
+
+    __aicore__ inline void VecAddMat(LocalTensor<FT> dstUb, LocalTensor<FT> src0Ub, LocalTensor<FT> src1Ub, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
+    __aicore__ inline void MsdSoftmaxResPreProcess(GlobalTensor<KV_T> dstGm, LocalTensor<FT> srcUb, LocalTensor<FT> tmpAFloorUb, uint32_t startRow,
+                                                   uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong);
     __aicore__ inline void Bmm2Antiquant(PFAComputeParam *params) {
         int step = this->tilingData->promptAttentionSingleCoreParams.kvAntiquantSInnerSize;
         int kvAntiquantLoopTimes = (params->singleProcessSInnerBmmTail + step -1) / step;
@@ -228,7 +314,7 @@ protected:
     __aicore__ inline void Bmm1ComputeIterate(PFAComputeParam *params) {
        if (this->mm1SingleCoreNPrev != params->mm1SingleCoreN) {
             // Reduce the number of SetOrgShape calls, can reduce the frequency of CV communication.
-            this->mm.SetOrgShape(this->tilingData->bmm1TilingDataRect.M, this->tilingData->bmm1TilingDataRect.N,
+            this->mm.SetOrgShape(this->tilingData->bmm1TilingDataRect.M * this->msdIterNum, this->tilingData->bmm1TilingDataRect.N,
                                  this->tilingData->bmm1TilingDataRect.Ka, this->tilingData->bmm1TilingDataRect.Kb,
                                  params->mm1SingleCoreN);
             this->mm1SingleCoreNPrev = params->mm1SingleCoreN;
@@ -238,10 +324,10 @@ protected:
             this->bmm1LocalInfo.SetValue(0, params->taskBatch);
             this->bmm1LocalInfo.SetValue(1, params->batchNOffset / this->tilingData->promptAttentionBaseParams.headNumRatio);
             this->bmm1LocalInfo.SetValue(2, params->sInnerOffsetDataSize);  // 2: Sinner deviation
-            this->bmm1LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<uint64_t>(this->currentKey)>>32) & 0x00000000ffffffff));  // 3: The high position of the pointer key.  32: Number of moving digits.
-            this->bmm1LocalInfo.SetValue(4, (uint32_t)(reinterpret_cast<uint64_t>(this->currentKey)));  // 4: The low position of the pointer key.
-            this->bmm1LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<uint64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: The high position of the pointer blocktable.  32: Number of moving digits.
-            this->bmm1LocalInfo.SetValue(6, (uint32_t)(reinterpret_cast<uint64_t>(this->blocktable_ptr)));  // 6: The low position of the pointer blocktable.
+            this->bmm1LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<int64_t>(this->currentKey)>>32) & 0x00000000ffffffff));  // 3: The high position of the pointer key.  32: Number of moving digits.
+            this->bmm1LocalInfo.SetValue(4, (uint32_t)(reinterpret_cast<int64_t>(this->currentKey)));  // 4: The low position of the pointer key.
+            this->bmm1LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<int64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: The high position of the pointer blocktable.  32: Number of moving digits.
+            this->bmm1LocalInfo.SetValue(6, (uint32_t)(reinterpret_cast<int64_t>(this->blocktable_ptr)));  // 6: The low position of the pointer blocktable.
 
             event_t eventIDSToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE3));
             SetFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
@@ -253,10 +339,15 @@ protected:
             SetFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
             WaitFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
 
-            this->mm.SetSelfDefineData(reinterpret_cast<uint64_t>(this->bmm1CBDataPtr[params->gmPingpong]));
-       }
-        this->mm.SetTail(params->singleProcessSOuterSize, params->singleProcessSInnerBmmTail);
-        this->mm.SetTensorA(this->queryGm[params->tensorAOffset]);
+            this->mm.SetSelfDefineData(reinterpret_cast<int64_t>(this->bmm1CBDataPtr[params->gmPingpong]));
+        }
+
+        this->mm.SetTail(params->singleProcessSOuterSize * this->msdIterNum, params->singleProcessSInnerBmmTail);
+        if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+            this->mm.SetTensorA(this->queryMsdExpandGm);
+        } else {
+            this->mm.SetTensorA(this->queryGm[params->tensorAOffset]);
+        }
 
         if (this->isKvContinuous == 0) {
             ListTensorDesc keyListDesc((__gm__ void*)this->key_ptr);
@@ -264,7 +355,7 @@ protected:
             this->keyGm.SetGlobalBuffer((__gm__ KV_T*)tempKeyGm);
         }
 
-        if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
+        if constexpr (PFAT::msdMode != MsdMode::MSD_ON and (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value)) {
             this->mm.SetTensorB(this->keyGmAntiquant, true);
         } else if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
             this->mm.SetTensorB(this->keyGm, true);
@@ -324,6 +415,8 @@ protected:
 
         mmResUb = this->Bmm1Queue.template DeQue<computeType>();
 
+        PFAComputeParam *params = this->headParams;
+
         if constexpr (PFAT::calcMode == Mode::HighPrecision ||
             IsSameType<T, bfloat16_t>::value) {
             // Copy data of type fp16 to global memory of type fp32. Under compact arrangement，the offset needs to be modified.
@@ -346,7 +439,7 @@ protected:
         int64_t nextMm1ResGmOffset = 0;
         int64_t attenMaskOffset = params->attenMaskOffset;
         int64_t attenMaskOffsetPre = params->attenMaskOffsetPre;
-        uint64_t pseShiftOffset = params->pseShiftOffset;
+        int64_t pseShiftOffset = params->pseShiftOffset;
         LocalTensor<float> softmaxMaxUbSub;
         LocalTensor<float> softmaxSumUbSub;
         LocalTensor<computeType> softmaxExpUbSub;
@@ -472,11 +565,15 @@ protected:
 
                 // mm1 result copyIn pre fetch
                 bool flag = (souterOffset != 0);
-                this->Bmm1GmResCopyInUb(this->mmResUb[ubPingpong^1], nextMm1ResGmOffset,
-                    nextSouterSize, params->singleProcessSInnerSizeNow / this->softmaxTypeByteNum,
-                    (params->mm1SingleCoreN - params->singleProcessSInnerSizeNow) / this->softmaxTypeByteNum,
-                    params->gmPingpong, ubPingpong^1, nextSouterSize, params->isInnerTail,
-                    params->singleProcessSInnerSizeNow, params->singleProcessSInnerBmmTail, flag);
+                if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+                    Bmm1MsdSqueeze(params, this->mmResUb[ubPingpong^1], nextSouterOffset, nextSouterSize, ubPingpong^1, params->gmPingpong);
+                } else {
+                    this->Bmm1GmResCopyInUb(this->mmResUb[ubPingpong^1], nextMm1ResGmOffset,
+                        nextSouterSize, params->singleProcessSInnerSizeNow / this->softmaxTypeByteNum,
+                        (params->mm1SingleCoreN - params->singleProcessSInnerSizeNow) / this->softmaxTypeByteNum,
+                        params->gmPingpong, ubPingpong^1, nextSouterSize, params->isInnerTail,
+                        params->singleProcessSInnerSizeNow, params->singleProcessSInnerBmmTail, flag);
+                }
             }
 
             if constexpr (IsSameType<T, int8_t>::value) {
@@ -493,6 +590,8 @@ protected:
                 this->mm1GmUbCopyParam[ubPingpong].srcStride = 0;
                 DataCopy(this->quant1ResGmDb[params->gmPingpong][mm1ResGmOffset], softmaxQuantResUb, this->mm1GmUbCopyParam[ubPingpong]);
                 SetFlag<HardEvent::MTE3_MTE2>(this->bmm1ResCopyOutEvent[ubPingpong]);
+            } else if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value and PFAT::msdMode == MsdMode::MSD_ON) {
+                Bmm2MsdExpand(params, this->mmResUb[ubPingpong], this->bmm1ExpandGm[params->gmPingpong], souterOffset, souterSize, ubPingpong, params->gmPingpong); 
             } else {
                 // softmax res copyOut
                 this->SoftmaxResCopyOut(this->mmResUb[ubPingpong], mm1ResGmOffset, params->gmPingpong, ubPingpong, params->singleProcessSInnerSizeNow);
@@ -507,13 +606,13 @@ protected:
         PFAComputeParam *params = this->headParams;
         if ((this->mm2MStridePrev != params->singleProcessSOuterSize)
             || (this->mm2KaStridePrev != params->mm1SingleCoreN)) {
-             // Reducing the number of SetOrgShape calls can decrease the frequency of CV communication.
-             this->bmm2.SetOrgShape(params->singleProcessSOuterSize,  // M stride for trans a
+              // Reducing the number of SetOrgShape calls can decrease the frequency of CV communication.
+             this->bmm2.SetOrgShape(params->singleProcessSOuterSize * this->msdIterNum,  // M stride for trans a
                  this->tilingData->bmm2TilingDataRect.N,   // N stride for b
                  params->mm1SingleCoreN,  // Ka stride for a
                  this->tilingData->bmm2TilingDataRect.Kb,   // Kb stride for trans b
                  this->tilingData->promptAttentionBaseParams.headSize);  // Kc
-             this->mm2MStridePrev = params->singleProcessSOuterSize;
+             this->mm2MStridePrev = params->singleProcessSOuterSize * this->msdIterNum;
              this->mm2KaStridePrev = params->mm1SingleCoreN;
         }
         if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
@@ -521,10 +620,10 @@ protected:
             this->bmm2LocalInfo.SetValue(0, BIdx);
             this->bmm2LocalInfo.SetValue(1, NIdx / this->tilingData->promptAttentionBaseParams.headNumRatio);
             this->bmm2LocalInfo.SetValue(2, sInnerOffsetDataSize);  // 2: sinner offset
-            this->bmm2LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<uint64_t>(this->currentValue)>>32) & 0x00000000ffffffff));  // 3: The high position of the pointer value.  32: Number of moving digits.
-            this->bmm2LocalInfo.SetValue(4, (uint32_t)(reinterpret_cast<uint64_t>(this->currentValue)));  // 4: The low position of the pointer value.
-            this->bmm2LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<uint64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: The high position of the pointer blocktable.  32: Number of moving digits
-            this->bmm2LocalInfo.SetValue(6, (uint32_t)(reinterpret_cast<uint64_t>(this->blocktable_ptr)));  // 6:  The low position of the pointer blocktable.
+            this->bmm2LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<int64_t>(this->currentValue)>>32) & 0x00000000ffffffff));  // 3: The high position of the pointer value.  32: Number of moving digits.
+            this->bmm2LocalInfo.SetValue(4, (uint32_t)(reinterpret_cast<int64_t>(this->currentValue)));  // 4: The low position of the pointer value.
+            this->bmm2LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<int64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: The high position of the pointer blocktable.  32: Number of moving digits
+            this->bmm2LocalInfo.SetValue(6, (uint32_t)(reinterpret_cast<int64_t>(this->blocktable_ptr)));  // 6:  The low position of the pointer blocktable.
 
             event_t eventIDSToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE3));
             SetFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
@@ -536,20 +635,24 @@ protected:
             SetFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
             WaitFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
 
-            this->bmm2.SetSelfDefineData(reinterpret_cast<uint64_t>(this->bmm2CBDataPtr[params->gmPingpong]));
+            this->bmm2.SetSelfDefineData(reinterpret_cast<int64_t>(this->bmm2CBDataPtr[params->gmPingpong]));
        }
-        this->bmm2.SetTail(params->singleProcessSOuterSize,
+
+        this->bmm2.SetTail(params->singleProcessSOuterSize * this->msdIterNum,
             this->tilingData->promptAttentionBaseParams.headSize, params->singleProcessSInnerBmmTail);
         if constexpr (IsSameType<T, int8_t>::value) {
             this->bmm2.SetTensorA(this->quant1ResGmDb[params->gmPingpong]);
-        } else if constexpr (PFAT::calcMode == Mode::HighPrecision ||
-            IsSameType<T, bfloat16_t>::value) {
+        } else if constexpr (PFAT::msdMode != MsdMode::MSD_ON and (PFAT::calcMode == Mode::HighPrecision ||
+            IsSameType<T, bfloat16_t>::value)) {
             uint64_t gmSize = this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize *
                               this->tilingData->promptAttentionSingleCoreParams.singleProcessSInnerSize;
             GlobalTensor<T> tmpBmm1ResGmDb;
             tmpBmm1ResGmDb.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(this->bmm1ResGmDb[params->gmPingpong].address_), gmSize);
             this->bmm2.SetTensorA(tmpBmm1ResGmDb);
-        } else {
+        } else if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+            this->bmm2.SetTensorA(this->bmm1ExpandGm[params->gmPingpong]);
+        }
+        else {
             this->bmm2.SetTensorA(this->bmm1ResGmDb[params->gmPingpong]);
         }
 
@@ -559,7 +662,7 @@ protected:
             this->valueGm.SetGlobalBuffer((__gm__ KV_T*)tempValueGm);
         }
 
-        if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
+        if constexpr (PFAT::msdMode != MsdMode::MSD_ON and (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value)) {
             this->bmm2.SetTensorB(this->valueGmAntiquant);
         } else if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
             this->bmm2.SetTensorB(this->valueGm);
@@ -637,6 +740,8 @@ protected:
             dst->unalignSInnerPrefix = src->unalignSInnerPrefix;
             dst->isPrefixInnerIter = src->isPrefixInnerIter;
         }
+
+        dst->antiqParamOffsetPerToken = src->antiqParamOffsetPerToken;
     }
 };
 
@@ -675,6 +780,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::FreeGlobalResourc
 
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Process() {
+
     AllocGlobalResources();
 
     if constexpr (PFAT::MM_TYPE == MatMulType::MM_IBSHARE_NORM) {
@@ -706,7 +812,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Process() {
 }
 
 template<typename PFAT>
-__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::PseOrMaskCopyIn(uint64_t offset, uint32_t souterSize,
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::PseOrMaskCopyIn(int64_t offset, uint32_t souterSize,
     bool isInnerTail, uint32_t alignSInner, uint32_t unalignSInner, uint32_t padSize, bool isMask) {
     // Optimize for small Q_S using the actual required Q_S.
     uint32_t neededSouterSize = souterSize;
@@ -779,6 +885,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyI
         return;
     }
     this->softmaxSouterStepLen = this->softmaxFlashTilingData.srcM;
+
     // Optimize the tail block. Number of softmax cycles
     if (this->softmaxFlashTilingData.srcK != params->singleProcessSInnerSizeNow) {
         uint32_t minSoftmaxSouterStepLen = this->softmaxFlashTilingData.srcSize / params->singleProcessSInnerSizeNow / 8 * 8; // 8 alignment
@@ -790,6 +897,11 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyI
         this->softmaxSouterStepLen = ((this->softmaxSouterStepLen > params->singleProcessSOuterSize) ||
         (this->softmaxSouterStepLen == 0)) ?
         params->singleProcessSOuterSize : this->softmaxSouterStepLen;
+    }
+
+    if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+        uint32_t maxSouterSizeTmp = this->tilingData->promptAttentionTensorSizeRect.mmResUbSize / params->singleProcessSInnerSizeNow;
+        this->softmaxSouterStepLen = this->softmaxSouterStepLen > maxSouterSizeTmp ? maxSouterSizeTmp : this->softmaxSouterStepLen;
     }
     uint32_t souterSize = this->softmaxSouterStepLen;
 
@@ -812,15 +924,19 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyI
             params->singleProcessSInnerBmmTail, padSize, true);
     }
 
-    this->Bmm1GmResCopyInUb(this->mmResUb[0], 0,
-        souterSize, params->singleProcessSInnerSizeNow / this->softmaxTypeByteNum,
-        (params->mm1SingleCoreN - params->singleProcessSInnerSizeNow) / this->softmaxTypeByteNum,
-        params->gmPingpong, 0, souterSize, params->isInnerTail, params->singleProcessSInnerSizeNow,
-        params->singleProcessSInnerBmmTail, false);
+    if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+        Bmm1MsdSqueeze(params, this->mmResUb[0], 0, souterSize, 0, params->gmPingpong);
+    } else {
+        this->Bmm1GmResCopyInUb(this->mmResUb[0], 0,
+            souterSize, params->singleProcessSInnerSizeNow / this->softmaxTypeByteNum,
+            (params->mm1SingleCoreN - params->singleProcessSInnerSizeNow) / this->softmaxTypeByteNum,
+            params->gmPingpong, 0, souterSize, params->isInnerTail, params->singleProcessSInnerSizeNow,
+            params->singleProcessSInnerBmmTail, false);
+    }
 }
 
 template<typename PFAT>
-__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SparseBandElewiseCompute(int32_t ubPingpong, uint32_t souterSize, uint64_t attenMaskOffsetPre) {
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SparseBandElewiseCompute(int32_t ubPingpong, uint32_t souterSize, int64_t attenMaskOffsetPre) {
     PFAComputeParam *params = this->headParams;
     if (params->sparseBandSelect0) {    // Select 0 part
         this->template ElewiseCompute<U>(this->mmResUb[ubPingpong], souterSize, params->singleProcessSInnerSizeNow,
@@ -841,6 +957,794 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SparseBandElewise
 }
 
 template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdRowSum(LocalTensor<FT>& dstUb, LocalTensor<FT> srcUb,
+                                                                         uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t dtype_mask = REPEAT_BLOCK_BYTE_PFA / sizeof(FT);
+    uint32_t blockCount = actualColumnCount / dtype_mask;
+    uint32_t remain = actualColumnCount % dtype_mask;
+
+    BinaryRepeatParams repeatParamsMax;
+    repeatParamsMax.src0BlkStride = 1;
+    repeatParamsMax.src1BlkStride = 1;
+    repeatParamsMax.dstBlkStride = 1;
+    repeatParamsMax.src0RepStride = columnCount / (BYTE_BLOCK_PFA / sizeof(FT));
+    repeatParamsMax.src1RepStride = columnCount / (BYTE_BLOCK_PFA / sizeof(FT));
+    repeatParamsMax.dstRepStride = columnCount / (BYTE_BLOCK_PFA / sizeof(FT));
+    if (blockCount > 0 && remain > 0) {
+        Add(srcUb, srcUb, srcUb[blockCount * dtype_mask], remain, dealRowCount, repeatParamsMax);
+        pipe_barrier(PIPE_V);
+    }
+
+    for (uint32_t loopCount = blockCount / 2; loopCount > 0; loopCount = blockCount / 2) {
+        blockCount = (blockCount + 1) / 2;
+        for (uint32_t j = 0; j < loopCount; j++) {
+        Add(srcUb[j * dtype_mask], srcUb[j * dtype_mask], srcUb[(j + blockCount) * dtype_mask], dtype_mask, dealRowCount,
+            repeatParamsMax);
+        }
+        pipe_barrier(PIPE_V);
+    }
+
+    WholeReduceSum(dstUb, srcUb, (actualColumnCount < dtype_mask) ? actualColumnCount : dtype_mask, dealRowCount, 1,
+                    1, columnCount / (BYTE_BLOCK_PFA / sizeof(FT)));
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdRowMax(LocalTensor<FT>& aMaxDstUb, LocalTensor<FT>& srcUb,
+                                                                         uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t dtype_mask = this->MSD_REPEAT_ELEMENT_NUM;
+    uint32_t blockCount = actualColumnCount / dtype_mask;
+    uint32_t remain = actualColumnCount % dtype_mask;
+
+    BinaryRepeatParams repeatParamsMax;
+    repeatParamsMax.src0BlkStride = 1;
+    repeatParamsMax.src1BlkStride = 1;
+    repeatParamsMax.dstBlkStride = 1;
+    repeatParamsMax.src0RepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    repeatParamsMax.src1RepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    repeatParamsMax.dstRepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    if (blockCount > 0 && remain > 0) {
+        Max(srcUb, srcUb, srcUb[blockCount * dtype_mask], remain, dealRowCount, repeatParamsMax);
+        pipe_barrier(PIPE_V);
+    }
+
+    for (uint32_t loopCount = blockCount / 2; loopCount > 0; loopCount = blockCount / 2) {
+        blockCount = (blockCount + 1) / 2;
+        for (uint32_t j = 0; j < loopCount; j++) {
+            Max(srcUb[j * dtype_mask], srcUb[j * dtype_mask], srcUb[(j + blockCount) * dtype_mask], dtype_mask, dealRowCount,
+                repeatParamsMax);
+        }
+        pipe_barrier(PIPE_V);
+    }
+
+    WholeReduceMax(aMaxDstUb, srcUb, (actualColumnCount < dtype_mask) ? actualColumnCount : dtype_mask, dealRowCount, 1,
+                    1, columnCount / this->MSD_BLOCK_ELEMENT_NUM, ReduceOrder::ORDER_ONLY_VALUE);
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdAbsRowMax(LocalTensor<FT>& tmpAMaxRes, LocalTensor<FT>& srcUb, LocalTensor<FT> tmpAUb, 
+                                                                            uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    Abs(tmpAUb, srcUb, dealRowCount * columnCount);
+    pipe_barrier(PIPE_V);
+    LocalTensor<FT> tmpRowMaxUb = this->msdAMaxTmpBuff.template Get<FT>();
+    MsdRowMax(tmpRowMaxUb, tmpAUb, dealRowCount, columnCount, actualColumnCount);
+    pipe_barrier(PIPE_V);
+    Brcb(tmpAMaxRes, tmpRowMaxUb, (dealRowCount + 7) / 8, {1, 8});
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdRowMuls(LocalTensor<FT>& dstUb, LocalTensor<FT>& src0Ub, LocalTensor<FT>& src1Ub, 
+                                                                          uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t dtype_mask = this->MSD_REPEAT_ELEMENT_NUM;
+    uint32_t dLoop = actualColumnCount / dtype_mask;
+    uint32_t dRemain = actualColumnCount % dtype_mask;
+
+#if (defined(MSD_MUL_TYPE_BY_ROW) && (MSD_MUL_TYPE_BY_ROW == 1))
+    BinaryRepeatParams columnRepeatParams;
+    columnRepeatParams.src0BlkStride = 1;
+    columnRepeatParams.src1BlkStride = 0;
+    columnRepeatParams.dstBlkStride = 1;
+    columnRepeatParams.src0RepStride = 8;
+    columnRepeatParams.src1RepStride = 0;
+    columnRepeatParams.dstRepStride = 8;
+    for (uint32_t i = 0; i < dealRowCount; i++) {
+        Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * this->MSD_BLOCK_ELEMENT_NUM], 
+            dtype_mask, dLoop, columnRepeatParams);
+        if (dRemain > 0) {
+            Mul(dstUb[dLoop * dtype_mask + i * columnCount], src0Ub[dLoop * dtype_mask + i * columnCount], src1Ub[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                dRemain, 1, columnRepeatParams);
+        }
+    }
+#else 
+    BinaryRepeatParams repeatParams;
+    repeatParams.src0BlkStride = 1;
+    repeatParams.src1BlkStride = 0;
+    repeatParams.dstBlkStride = 1;
+    repeatParams.src0RepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    repeatParams.src1RepStride = 1;
+    repeatParams.dstRepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+
+    uint32_t columnRepeatCount = dLoop;
+    if (columnRepeatCount <= dealRowCount) {
+        uint32_t offset = 0;
+        for (uint32_t i = 0; i < dLoop; i++) {
+            // offset = i * dtype_mask
+            Mul(dstUb[offset], src0Ub[offset], src1Ub, 
+                dtype_mask, dealRowCount, repeatParams);
+            offset += dtype_mask;
+        }
+    } else {
+        BinaryRepeatParams columnRepeatParams;
+        columnRepeatParams.src0BlkStride = 1;
+        columnRepeatParams.src1BlkStride = 0;
+        columnRepeatParams.dstBlkStride = 1;
+        columnRepeatParams.src0RepStride = 8;
+        columnRepeatParams.src1RepStride = 0;
+        columnRepeatParams.dstRepStride = 8;
+        for (uint32_t i = 0; i < dealRowCount; i++) {
+            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                dtype_mask, columnRepeatCount, columnRepeatParams);
+        }
+    }
+
+    if (dRemain > 0) {
+        Mul(dstUb[dLoop * dtype_mask], src0Ub[dLoop * dtype_mask], src1Ub, 
+            dRemain, dealRowCount, repeatParams);
+    }
+#endif
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdAntiParamsMulByRow(LocalTensor<FT>& dstUb, LocalTensor<FT>& antiParams, LocalTensor<FT>& src1Ub, 
+                                                                                     uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t dtype_mask = this->MSD_REPEAT_ELEMENT_NUM;  
+    uint32_t dLoop = actualColumnCount / dtype_mask;    
+    uint32_t dRemain = actualColumnCount % dtype_mask;   
+
+    BinaryRepeatParams columnRepeatParams;
+#if (defined(MSD_MUL_TYPE_BY_ROW) && (MSD_MUL_TYPE_BY_ROW == 1))
+    columnRepeatParams.src0BlkStride = 1;
+    columnRepeatParams.src1BlkStride = 0;
+    columnRepeatParams.dstBlkStride = 1;
+    columnRepeatParams.src0RepStride = 8;
+    columnRepeatParams.src1RepStride = 0;
+    columnRepeatParams.dstRepStride = 8;
+    for (uint32_t i = 0; i < dealRowCount; i++) {
+        Mul(dstUb[i * columnCount], antiParams, src1Ub[i * this->MSD_BLOCK_ELEMENT_NUM], 
+            dtype_mask, dLoop, columnRepeatParams);
+        if (dRemain > 0) {
+            Mul(dstUb[dLoop * dtype_mask + i * columnCount], antiParams[dLoop * dtype_mask], src1Ub[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                dRemain, 1, columnRepeatParams);
+        }
+    }
+#else
+    columnRepeatParams.src0RepStride = 1;
+    columnRepeatParams.src0BlkStride = 0;
+    columnRepeatParams.src1RepStride = 0;
+    columnRepeatParams.src1BlkStride = 1;
+    columnRepeatParams.dstRepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    columnRepeatParams.dstBlkStride = 1;
+    for (int i = 0; i < dLoop; i++) {
+        Mul(dstUb[i * dtype_mask], src1Ub, antiParams[i * dtype_mask], 
+            dtype_mask, dealRowCount, columnRepeatParams);
+    }
+    if (dRemain > 0) {
+        Mul(dstUb[dLoop * dtype_mask], src1Ub, antiParams[dLoop * dtype_mask], 
+            dRemain, dealRowCount, columnRepeatParams);
+    }
+#endif
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdFusedMulAddByRow(LocalTensor<FT>& dstLocal, LocalTensor<FT>& src0Local, LocalTensor<FT>& src1Local, 
+                                                                                   uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t dtype_mask = this->MSD_REPEAT_ELEMENT_NUM;  
+    uint32_t dLoop = actualColumnCount / dtype_mask;     
+    uint32_t dRemain = actualColumnCount % dtype_mask;   
+
+    BinaryRepeatParams columnRepeatParams;
+#if (defined(MSD_MUL_TYPE_BY_ROW) && (MSD_MUL_TYPE_BY_ROW == 1))   
+    columnRepeatParams.src0BlkStride = 0;
+    columnRepeatParams.src1BlkStride = 1;
+    columnRepeatParams.dstBlkStride = 1;
+    columnRepeatParams.src0RepStride = 0;
+    columnRepeatParams.src1RepStride = 8;
+    columnRepeatParams.dstRepStride = 8;
+
+    for (uint32_t i = 0; i < dealRowCount; i++) {
+        FusedMulAdd(dstLocal[i * columnCount], 
+                    src0Local[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                    src1Local[i * columnCount], 
+                    dtype_mask, dLoop, columnRepeatParams);
+        if (dRemain > 0) {
+            FusedMulAdd(dstLocal[dLoop * dtype_mask + i * columnCount], 
+                        src0Local[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                        src1Local[dLoop * dtype_mask + i * columnCount], 
+                        dRemain, 1, columnRepeatParams);
+        }
+    }
+#else
+    columnRepeatParams.src0RepStride = 1;
+    columnRepeatParams.src0BlkStride = 0;
+    columnRepeatParams.src1RepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    columnRepeatParams.src1BlkStride = 1;
+    columnRepeatParams.dstRepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    columnRepeatParams.dstBlkStride = 1;
+    for (int j = 0; j < dLoop; j++) {
+        FusedMulAdd(dstLocal[j * dtype_mask], src0Local, src1Local[j * dtype_mask], dtype_mask, dealRowCount, columnRepeatParams);
+    }
+    if (dRemain > 0) {
+        FusedMulAdd(dstLocal[dLoop * dtype_mask], src0Local, src1Local[dLoop * dtype_mask], dRemain, dealRowCount, columnRepeatParams);
+    }
+#endif
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdMulMaxAddSumByRow(LocalTensor<FT>& dstLocal, LocalTensor<FT>& src0RowMax, LocalTensor<FT>& src1RowSum, 
+                                                                                    uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t dtype_mask = this->MSD_REPEAT_ELEMENT_NUM;  
+    uint32_t dLoop = actualColumnCount / dtype_mask;     
+    uint32_t dRemain = actualColumnCount % dtype_mask;   
+
+    BinaryRepeatParams columnRepeatParams;
+#if (defined(MSD_MUL_TYPE_BY_ROW) && (MSD_MUL_TYPE_BY_ROW == 1))     
+    columnRepeatParams.src0BlkStride = 0;
+    columnRepeatParams.src1BlkStride = 0;
+    columnRepeatParams.dstBlkStride = 1;
+    columnRepeatParams.src0RepStride = 0;
+    columnRepeatParams.src1RepStride = 0;
+    columnRepeatParams.dstRepStride = 8;
+    for (uint32_t i = 0; i < dealRowCount; i++) {
+        FusedMulAdd(dstLocal[i * columnCount], 
+                    src0RowMax[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                    src1RowSum[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                    dtype_mask, dLoop, columnRepeatParams);
+        if (dRemain > 0) {
+            FusedMulAdd(dstLocal[dLoop * dtype_mask + i * columnCount], 
+                        src0RowMax[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                        src1RowSum[i * this->MSD_BLOCK_ELEMENT_NUM], 
+                        dRemain, 1, columnRepeatParams);
+        }
+    }
+#else
+    columnRepeatParams.src0RepStride = 1;
+    columnRepeatParams.src0BlkStride = 0;
+    columnRepeatParams.src1RepStride = 1;
+    columnRepeatParams.src1BlkStride = 0;
+    columnRepeatParams.dstRepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    columnRepeatParams.dstBlkStride = 1;
+    pipe_barrier(PIPE_V);
+    for (int j = 0; j < dLoop; j++) {
+        FusedMulAdd(dstLocal[j * dtype_mask], src0RowMax, src1RowSum, 
+                    dtype_mask, dealRowCount, columnRepeatParams);
+    }
+    if (dRemain > 0) {
+        FusedMulAdd(dstLocal[dLoop * dtype_mask], src0RowMax, src1RowSum, 
+                    dRemain, dealRowCount, columnRepeatParams);
+    }
+#endif
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdVecMulMat(LocalTensor<FT>& dstUb, LocalTensor<FT>& src0Ub, LocalTensor<FT>& src1Ub,
+                                                                            uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t dtype_mask = this->MSD_REPEAT_ELEMENT_NUM;  
+    uint32_t dLoop = actualColumnCount / dtype_mask;     
+    uint32_t dRemain = actualColumnCount % dtype_mask;   
+    BinaryRepeatParams columnRepeatParams;
+
+#if (defined(MSD_MUL_TYPE_BY_ROW) && (MSD_MUL_TYPE_BY_ROW == 1))
+    columnRepeatParams.src0BlkStride = 1;
+    columnRepeatParams.src1BlkStride = 1;
+    columnRepeatParams.dstBlkStride = 1;
+    columnRepeatParams.src0RepStride = 8;
+    columnRepeatParams.src1RepStride = 8;
+    columnRepeatParams.dstRepStride = 8;
+    for (uint32_t i = 0; i < dealRowCount; i++) {
+        Mul(dstUb[i * columnCount], src0Ub, src1Ub[i * columnCount], 
+            dtype_mask, dLoop, columnRepeatParams);
+        if (dRemain > 0) {
+            Mul(dstUb[dLoop * dtype_mask + i * columnCount], src0Ub[dLoop * dtype_mask], src1Ub[dLoop * dtype_mask + i * columnCount], 
+                dRemain, 1, columnRepeatParams);
+        }
+    }
+#else
+    columnRepeatParams.dstBlkStride = 1;
+    columnRepeatParams.src0BlkStride = 1;
+    columnRepeatParams.src1BlkStride = 1;
+    columnRepeatParams.dstRepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    columnRepeatParams.src0RepStride = 0;
+    columnRepeatParams.src1RepStride = columnCount / this->MSD_BLOCK_ELEMENT_NUM;
+    int64_t offset = 0;
+    for (int i = 0; i < dLoop; i++) {
+        // offset = i * dtype_mask
+        Mul(dstUb[offset], src0Ub[offset], src1Ub[offset], dtype_mask, dealRowCount, columnRepeatParams);
+        offset += dtype_mask;
+    }
+    if (dRemain > 0) {
+        // offset = dLoop * dtype_mask
+        Mul(dstUb[offset], src0Ub[offset], src1Ub[offset], dRemain, dealRowCount, columnRepeatParams);
+    }
+#endif    
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1MsdCopyQueryGm2Ub(LocalTensor<FT> &queryUb, int64_t queryOffset,
+                                                                                     uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t queryCntPerBlk = BYTE_BLOCK_PFA / sizeof(T);
+    DataCopyExtParams copyInParams;
+    DataCopyPadExtParams<T> copyInPadParams;
+    // antiq scale copy in
+    copyInParams.blockCount = dealRowCount;
+    copyInParams.blockLen = actualColumnCount * sizeof(T);
+    if constexpr (PFAT::layout == PFALayout::BNSD) {
+        copyInParams.srcStride = 0;  // BNSD
+    } else {
+        copyInParams.srcStride = (this->tilingData->promptAttentionBaseParams.headNumSize - 1) * actualColumnCount * sizeof(T);    // BSH
+    }
+
+    copyInParams.dstStride = (columnCount - actualColumnCount) / queryCntPerBlk;
+    copyInPadParams.isPad = true;
+    copyInPadParams.leftPadding = 0;
+    copyInPadParams.rightPadding = (columnCount - actualColumnCount) % queryCntPerBlk;
+    copyInPadParams.paddingValue = 0;
+
+    LocalTensor<T> inputUb = this->msdInQueue.template AllocTensor<T>();
+    DataCopyPad(inputUb, this->queryGm[queryOffset], copyInParams, copyInPadParams);
+    this->msdInQueue.template EnQue(inputUb);
+    inputUb = this->msdInQueue.template DeQue<T>();
+    Cast(queryUb, inputUb, RoundMode::CAST_NONE, dealRowCount * columnCount);
+    this->msdInQueue.template FreeTensor(inputUb);
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdAIterExpand(GlobalTensor<int8_t> dstGm, LocalTensor<FT>& tmpA1, LocalTensor<FT>& tmpA2, 
+                                                                              uint32_t calcSize, bool isFirst, int64_t outOffset, int gmPingpong) {
+    if (!isFirst) {
+        // sub
+        Sub(tmpA1, tmpA1, tmpA2, calcSize);
+        pipe_barrier(PIPE_V);
+        // muls 128
+        Muls(tmpA1, tmpA1, this->msdAntiqExpandCoeff, calcSize);
+        pipe_barrier(PIPE_V);
+    }
+
+    // castFloor-fp32
+    Cast(tmpA2, tmpA1, RoundMode::CAST_ROUND, calcSize);
+    pipe_barrier(PIPE_V);
+
+    // cast-fp16
+    LocalTensor<half> aResOutUb = this->msdOutQueue.template AllocTensor<half>();
+    Cast(aResOutUb, tmpA2, RoundMode::CAST_ROUND, calcSize);
+    pipe_barrier(PIPE_V);
+
+    // cast-int8
+    LocalTensor<KV_T> aResOutUbI8 = aResOutUb.template ReinterpretCast<KV_T>();
+    aResOutUbI8.SetSize(aResOutUb.GetSize());
+    Cast(aResOutUbI8, aResOutUb, RoundMode::CAST_ROUND, calcSize);
+    
+    // copyOut Ak
+    this->msdOutQueue.template EnQue(aResOutUbI8);
+    this->msdOutQueue.template DeQue<KV_T>();
+    DataCopy(dstGm[outOffset], aResOutUbI8, calcSize);
+    this->msdOutQueue.FreeTensor(aResOutUbI8);
+}
+
+// 𝑄2=𝑟𝑜𝑢𝑛𝑑((127/𝑄𝑚𝑎𝑥×𝑄 −𝑄1)×254)
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdMatmulPreProcess(GlobalTensor<KV_T> dstGm, LocalTensor<FT>& msdMaxResUb, LocalTensor<FT>& srcUb, LocalTensor<FT>& tmpAFloorUb,
+                                                                                   uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong) {
+    int64_t actualSeqLength = this->isActualLenDimsNull ? this->tilingData->promptAttentionBaseParams.seqSize : this->actualSeqLengthsGm.GetValue(0);
+    uint32_t gSize = actualSeqLength;
+    uint32_t step = gSize * columnCount;
+    int64_t baseOffset = startRow * columnCount;
+    uint32_t calcSize = dealRowCount * columnCount;
+
+    LocalTensor<FT> tmpAMaxRes = msdMaxResUb[startRow * this->MSD_BLOCK_ELEMENT_NUM];
+    MsdAbsRowMax(tmpAMaxRes, srcUb, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
+    pipe_barrier(PIPE_V);
+
+    // 127/Amax*A
+    Duplicate(tmpAFloorUb, this->msdAntiqCoeff1, dealRowCount * this->MSD_BLOCK_ELEMENT_NUM);
+    pipe_barrier(PIPE_V);
+    Div(tmpAFloorUb, tmpAFloorUb, tmpAMaxRes, dealRowCount * this->MSD_BLOCK_ELEMENT_NUM);
+    pipe_barrier(PIPE_V);
+    MsdRowMuls(srcUb, srcUb, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
+    pipe_barrier(PIPE_V);
+
+    for (uint32_t i = 0; i < this->msdIterNum; i++) {
+        MsdAIterExpand(dstGm, srcUb, tmpAFloorUb, calcSize, (i == 0 ? true : false), step * i + baseOffset, gmPingpong);
+    }
+}
+
+// Calc ∑𝐴[𝑗]
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1MsdCalcQueryRowSum(LocalTensor<FT> &queryUb, 
+                                                                                      uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong) {
+    int64_t baseOffset = startRow * this->MSD_BLOCK_ELEMENT_NUM;
+    LocalTensor<FT> rowSumUb = this->msdAMaxTmpBuff.template Get<FT>();
+
+    MsdRowSum(rowSumUb, queryUb, dealRowCount, columnCount, actualColumnCount);
+    pipe_barrier(PIPE_V);
+    
+    Brcb(this->msdRowSumUb[baseOffset], rowSumUb, (dealRowCount + 7) / 8, {1, 8});
+    pipe_barrier(PIPE_V);
+}
+
+// Copy Query 2 Ub, Calc ∑𝐴[𝑗], expend to queryMsdExpandGm
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1MsdExpandPertoken(PFAComputeParam *params) {
+    uint32_t startRow = 0;
+    uint32_t dealRowCount = this->isActualLenDimsNull ? this->tilingData->promptAttentionBaseParams.seqSize : this->actualSeqLengthsGm.GetValue(0); // batch内所有seq的length相同
+    uint32_t columnCount = this->tilingData->promptAttentionBaseParams.alignedHeadSize;
+    uint32_t actualColumnCount = columnCount;
+    
+    // 1. Copy Query 2 Ub
+    int64_t queryOffset = params->tensorAOffset;
+    LocalTensor<FT> queryUb = this->msdTmpMm1Buff.template Get<FT>();
+    LocalTensor<FT> tmpQueryUb = this->msdTmpMm2Buff.template Get<FT>(); 
+    Bmm1MsdCopyQueryGm2Ub(queryUb, queryOffset, dealRowCount, columnCount, actualColumnCount);
+
+    // 2. 𝑆𝑐𝑎𝑙𝑒𝐾×(𝑺+𝑂𝑓𝑓𝑠𝑒𝑡𝐾×∑A[j])
+    if (this->msdIsKOffsetExist) {
+        Adds(tmpQueryUb, queryUb, (FT)0, dealRowCount * columnCount); 
+        pipe_barrier(PIPE_V);
+        Bmm1MsdCalcQueryRowSum(tmpQueryUb, startRow, dealRowCount, columnCount, actualColumnCount, params->gmPingpong);
+    }
+
+    // 3. expand to queryMsdExpandGm
+    MsdMatmulPreProcess(this->queryMsdExpandGm, this->msdMaxBmm1Ub, queryUb, tmpQueryUb, 
+                        startRow, dealRowCount, columnCount, actualColumnCount, params->gmPingpong);
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1MsdExpand(PFAComputeParam *params) {
+    if (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 1) {
+        Bmm1MsdExpandPertoken(params);
+    }
+}
+
+// 𝑆′=(𝑆1+𝑆2×1/254 +S3×1/254^2)×1/127
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdMatmulResCombine(LocalTensor<FT> &bmmResUb, GlobalTensor<mmOutputType> srcGm, 
+                                            uint32_t expandLineCnt, uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong) {
+    uint32_t expandOffset = expandLineCnt * columnCount;              
+    int64_t baseOffset = startRow * columnCount;                     
+    uint32_t copyElementCnt = dealRowCount * columnCount;           
+
+    FT scale = 1;
+    int64_t offset = baseOffset;
+
+    event_t copyEvt1 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+    event_t copyEvt2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+    SetFlag<HardEvent::V_MTE2>(copyEvt1);
+    for (uint32_t i = 0; i < this->msdIterNum; i++) {
+        LocalTensor<mmOutputType> tmpCInt = this->msdTmpMm2Buff.template Get<mmOutputType>();
+        WaitFlag<HardEvent::V_MTE2>(copyEvt1);
+        DataCopy(tmpCInt, srcGm[offset], copyElementCnt);  // offset = i * copyElementCnt + baseOffset
+        SetFlag<HardEvent::MTE2_V>(copyEvt2);
+        WaitFlag<HardEvent::MTE2_V>(copyEvt2);
+
+        if (i == 0) {
+            Cast(bmmResUb, tmpCInt, AscendC::RoundMode::CAST_NONE, copyElementCnt);
+        } else {
+            LocalTensor<FT> tmpCFp = tmpCInt.template ReinterpretCast<FT>();
+            tmpCFp.SetSize(tmpCInt.GetSize());
+            Cast(tmpCFp, tmpCInt, AscendC::RoundMode::CAST_NONE, copyElementCnt);
+            pipe_barrier(PIPE_V);
+            Muls(tmpCFp, tmpCFp, scale, copyElementCnt);
+            pipe_barrier(PIPE_V);
+            Add(bmmResUb, bmmResUb, tmpCFp, copyElementCnt);
+        }
+        pipe_barrier(PIPE_V);
+        SetFlag<HardEvent::V_MTE2>(copyEvt1);
+
+        offset += expandOffset;
+        scale = scale / this->msdAntiqExpandCoeff;
+    }
+    WaitFlag<HardEvent::V_MTE2>(copyEvt1);
+
+    // muls 1/antiqCoeff1
+    Muls(bmmResUb, bmmResUb, this->msdAntiqCoeff2, copyElementCnt);
+    pipe_barrier(PIPE_V);
+}
+
+// Copy antiquant params from GM->Ub
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdCopyAntiquantParamsPerToken(GlobalTensor<FT> srcGm, int64_t offset, 
+                                                                                              uint32_t columnCount, uint32_t actualColumnCount) {
+    uint32_t paramsTypeElementSize = BYTE_BLOCK_PFA / sizeof(FT);
+    DataCopyExtParams copyInParams;
+    DataCopyPadExtParams<FT> copyInPadParams;
+    // antiq scale copy in
+    copyInParams.blockCount = 1;
+    copyInParams.blockLen = actualColumnCount * sizeof(FT);
+    copyInParams.srcStride = 0;
+    copyInParams.dstStride = 0;
+
+    copyInPadParams.isPad = true;
+    copyInPadParams.leftPadding = 0;
+    copyInPadParams.rightPadding = (columnCount - actualColumnCount) % paramsTypeElementSize;
+    copyInPadParams.paddingValue = 0;
+
+    LocalTensor<FT> paramsUb = this->msdInQueue.template AllocTensor<FT>();
+    DataCopyPad(paramsUb, srcGm[offset], copyInParams, copyInPadParams);
+    this->msdInQueue.template EnQue(paramsUb);
+}
+
+// 𝑺=𝑺'×𝑄𝑚𝑎𝑥 + 𝑂𝑓𝑓𝑠𝑒𝑡𝐾×∑Q[𝑗]
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1MsdSqueezeResMulOffsetKPerToken(PFAComputeParam *params, LocalTensor<FT> &mmResUb, 
+                                                                                                   uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong) {
+    LocalTensor<FT> aMax = this->msdMaxBmm1Ub[startRow * this->MSD_BLOCK_ELEMENT_NUM];
+    int64_t baseOffset = startRow * this->MSD_BLOCK_ELEMENT_NUM;
+
+    if (this->msdIsKOffsetExist) {
+        MsdCopyAntiquantParamsPerToken(this->keyAntiquantOffsetGmPerToken, params->antiqParamOffsetPerToken, columnCount, actualColumnCount);
+        LocalTensor<FT> antiqOffsetPerTokenUb = this->msdInQueue.template DeQue<FT>();
+
+        LocalTensor<FT> tmpOffset = this->msdTmpMm2Buff.template Get<FT>();
+        LocalTensor<FT> aRowSum = this->msdRowSumUb[baseOffset];
+
+        // offset * rowsum(A)
+        MsdAntiParamsMulByRow(tmpOffset, antiqOffsetPerTokenUb, aRowSum, dealRowCount, columnCount, actualColumnCount);
+        pipe_barrier(PIPE_V);
+        this->msdInQueue.template FreeTensor(antiqOffsetPerTokenUb);
+
+        // Amax * C + rowsum(A) * offset
+        MsdFusedMulAddByRow(mmResUb, aMax, tmpOffset, dealRowCount, columnCount, actualColumnCount);
+    } else {
+        // Amax * C
+        MsdRowMuls(mmResUb, mmResUb, aMax, dealRowCount, columnCount, actualColumnCount);
+    }
+    pipe_barrier(PIPE_V);
+}
+
+// 𝑚𝑚1𝑅𝑒𝑠=𝑆𝑐𝑎𝑙𝑒𝐾×𝑺
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1MsdSqueezeResMulScaleKPerToken(PFAComputeParam *params, LocalTensor<FT> &mmResUb, 
+                                                                                                  uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong) {
+    MsdCopyAntiquantParamsPerToken(this->keyAntiquantScaleGmPerToken, params->antiqParamOffsetPerToken, columnCount, actualColumnCount);
+    LocalTensor<FT> antiqScalePerTokenUb = this->msdInQueue.template DeQue<FT>();
+    // (Amax * C + rowsum(A) * offset) * scale
+    MsdVecMulMat(mmResUb, antiqScalePerTokenUb, mmResUb, dealRowCount, columnCount, actualColumnCount);
+    pipe_barrier(PIPE_V);
+    this->msdInQueue.template FreeTensor(antiqScalePerTokenUb);
+}
+
+// 𝑚𝑚1𝑅𝑒𝑠 = 𝑆𝑐𝑎𝑙𝑒𝐾×(𝑺 + 𝑂𝑓𝑓𝑠𝑒𝑡𝐾×∑𝐴[𝑗])
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1MsdSqueezePerToken(PFAComputeParam *params, LocalTensor<FT>& bmm1ResUb, uint32_t startRow, uint32_t dealRowCount, int ubPingpong, int gmPingpong) {
+    uint32_t expandLineCnt = params->singleProcessSOuterSize;        
+    uint32_t columnCount = params->singleProcessSInnerSizeNow;      
+    uint32_t actualColumnCount = (params->isInnerTail ? params->singleProcessSInnerBmmTail : params->singleProcessSInnerSizeNow); //params->unalignSInner; //params->singleProcessSInnerBmmTail;
+
+    // 1. 𝑆′=(𝑆1+𝑆2×1/254 +S3×1/254^2)×1/127
+    MsdMatmulResCombine(bmm1ResUb, this->bmm1ResGmDb[params->gmPingpong], expandLineCnt, startRow, dealRowCount, columnCount, actualColumnCount, gmPingpong);
+
+    // 2. 𝑺 = 𝑺'×𝑄𝑚𝑎𝑥 + 𝑂𝑓𝑓𝑠𝑒𝑡𝐾×∑Q[𝑗]
+    Bmm1MsdSqueezeResMulOffsetKPerToken(params, bmm1ResUb, startRow, dealRowCount, columnCount, actualColumnCount, ubPingpong, gmPingpong);
+
+    // 3. 𝑚𝑚1𝑅𝑒𝑠 = 𝑆𝑐𝑎𝑙𝑒𝐾×𝑺
+    Bmm1MsdSqueezeResMulScaleKPerToken(params, bmm1ResUb, dealRowCount, columnCount, actualColumnCount, ubPingpong, gmPingpong);
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1MsdSqueeze(PFAComputeParam *params, LocalTensor<FT>& bmm1ResUb, uint32_t startRow, uint32_t dealRowCount, int ubPingpong, int gmPingpong) {
+    if (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 1){
+        Bmm1MsdSqueezePerToken(params, bmm1ResUb, startRow, dealRowCount, ubPingpong, gmPingpong);
+    }
+    SetFlag<HardEvent::MTE2_V>(this->bmm1ResCopyInEvent[ubPingpong]);
+}
+
+// 𝐴′=𝐴×𝑆𝑐𝑎𝑙𝑒𝑉 
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm2MsdExpandMm1ResMulScaleVPerToken(PFAComputeParam *params, LocalTensor<FT> &mmResUb, 
+                                                                                                    uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong) {
+    MsdCopyAntiquantParamsPerToken(this->valueAntiquantScaleGmPerToken, params->antiqParamOffsetPerToken, columnCount, actualColumnCount);
+    LocalTensor<FT> antiqScalePerTokenUb = this->msdInQueue.template DeQue<FT>();
+    
+    MsdVecMulMat(mmResUb, antiqScalePerTokenUb, mmResUb, dealRowCount, columnCount, actualColumnCount);
+    pipe_barrier(PIPE_V);
+    this->msdInQueue.template FreeTensor(antiqScalePerTokenUb);
+}
+
+// Expend 𝐴′ to vec1ResGm
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm2MsdExpandResPerToken(LocalTensor<FT> &mmResUb, GlobalTensor<KV_T> bmm1ExpandGm,
+                                                                                        uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong) {
+    LocalTensor<FT> tmpAFloorUb = this->msdTmpMm2Buff.template Get<FT>();
+    Adds(tmpAFloorUb, mmResUb, (FT)0, dealRowCount * columnCount); 
+    pipe_barrier(PIPE_V);
+
+    MsdMatmulPreProcess(bmm1ExpandGm, this->msdMaxBmm2Ub[gmPingpong], mmResUb, tmpAFloorUb, 
+                        startRow, dealRowCount, columnCount, actualColumnCount, gmPingpong);
+}
+
+// 𝑃=𝐴′×𝑂𝑓𝑓𝑠𝑒𝑡𝑉; ∑P[𝑗]
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm2MsdExpandResMulOffsetVPerToken(PFAComputeParam *params, LocalTensor<FT> &mmResUb,
+                                                                                                  uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int ubPingpong, int gmPingpong) {
+    if (!this->msdIsVOffsetExist) {
+        return;
+    }
+    
+    int64_t baseOffset = startRow * this->MSD_BLOCK_ELEMENT_NUM;
+    LocalTensor<FT> tmpAFloorUb = this->msdTmpMm2Buff.template Get<FT>();
+    Adds(tmpAFloorUb, mmResUb, (FT)0, dealRowCount * columnCount); 
+    pipe_barrier(PIPE_V);
+
+    // get 𝑂𝑓𝑓𝑠𝑒𝑡𝑉
+    MsdCopyAntiquantParamsPerToken(this->valueAntiquantOffsetGmPerToken, params->antiqParamOffsetPerToken, columnCount, actualColumnCount);
+
+    // tmpAFloorUb = 𝑃 = 𝐴′×𝑂𝑓𝑓𝑠𝑒𝑡𝑉
+    LocalTensor<FT> antiqScalePerTokenUb = this->msdInQueue.template DeQue<FT>();
+
+    MsdVecMulMat(tmpAFloorUb, antiqScalePerTokenUb, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
+    this->msdInQueue.template FreeTensor(antiqScalePerTokenUb);
+    pipe_barrier(PIPE_V);
+
+    // tmpASum = ∑P[𝑗]
+    LocalTensor<FT> tmpASum = this->msdAMaxTmpBuff.template Get<FT>();
+    MsdRowSum(tmpASum, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
+    pipe_barrier(PIPE_V);
+    // brcb 
+    Brcb(this->msdSoftmaxScaleResRowSumUb[gmPingpong][baseOffset], tmpASum, (dealRowCount + 7) / 8, {1, 8});
+    pipe_barrier(PIPE_V);
+}
+
+// 𝐴′=𝐴×𝑆𝑐𝑎𝑙𝑒𝑉; Expand 𝐴′; Calc 𝑃=𝐴′×𝑂𝑓𝑓𝑠𝑒𝑡𝑉
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm2MsdExpandPertoken(PFAComputeParam *params, LocalTensor<FT> &mmResUb, GlobalTensor<KV_T> bmm1ExpandGm, 
+                                                                                     uint32_t startRow, uint32_t dealRowCount, int ubPingpong, int gmPingpong) {
+    uint32_t columnCount = params->singleProcessSInnerSizeNow;       
+    uint32_t actualColumnCount = (params->isInnerTail ? params->singleProcessSInnerBmmTail : params->singleProcessSInnerSizeNow); 
+    // 1. Calc 𝐴′=𝐴×𝑆𝑐𝑎𝑙𝑒𝑉
+    Bmm2MsdExpandMm1ResMulScaleVPerToken(params, mmResUb, dealRowCount, columnCount, actualColumnCount, ubPingpong, gmPingpong);
+
+    // 2. Calc 𝑃=𝐴′×𝑂𝑓𝑓𝑠𝑒𝑡𝑉; ∑P[𝑗]
+    Bmm2MsdExpandResMulOffsetVPerToken(params, mmResUb, startRow, dealRowCount, columnCount, actualColumnCount, ubPingpong, gmPingpong);
+
+    // 3. Expand 𝐴′
+    Bmm2MsdExpandResPerToken(mmResUb, bmm1ExpandGm, startRow, dealRowCount, columnCount, actualColumnCount, ubPingpong, gmPingpong);
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm2MsdExpand(PFAComputeParam *params, LocalTensor<FT> &mmResUb, GlobalTensor<KV_T> bmm1ExpandGm, 
+                                                                             uint32_t startRow, uint32_t dealRowCount, int ubPingpong, int gmPingpong) {
+    if (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 1){
+        Bmm2MsdExpandPertoken(params, mmResUb, bmm1ExpandGm, startRow, dealRowCount, ubPingpong, gmPingpong);
+    }
+}
+
+// 𝑏𝑚𝑚2𝑅𝑒𝑠𝑈𝑏 = 𝑏𝑚𝑚2𝑅𝑒𝑠𝑈𝑏∗𝐴′𝑚𝑎𝑥 + 𝑃
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm2MsdSqueezeResMulMax(LocalTensor<FT> &bmm2ResUb,
+                                                                                       uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong) {
+    int64_t baseOffset = startRow * this->MSD_BLOCK_ELEMENT_NUM;
+    LocalTensor<FT> aRowMax = this->msdMaxBmm2Ub[gmPingpong][baseOffset];
+
+    if (this->msdIsVOffsetExist) {
+        LocalTensor<FT> aRowSum = this->msdSoftmaxScaleResRowSumUb[gmPingpong][baseOffset];
+        MsdMulMaxAddSumByRow(bmm2ResUb, aRowMax, aRowSum, dealRowCount, columnCount, actualColumnCount);
+    } else {
+        MsdRowMuls(bmm2ResUb, bmm2ResUb, aRowMax, dealRowCount, columnCount, actualColumnCount);
+    }
+    pipe_barrier(PIPE_V);
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm2MsdSqueezePertoken(PFAComputeParam *params, LocalTensor<FT>& bmm2ResUb, GlobalTensor<mmOutputType> bmm2ResGmDb, int gmPingpong) {
+    uint32_t startRow = 0;
+    uint32_t dealRowCount = this->isActualLenDimsNull ? this->tilingData->promptAttentionBaseParams.seqSize : this->actualSeqLengthsGm.GetValue(0);
+    uint32_t columnCount = this->tilingData->promptAttentionBaseParams.alignedHeadSize;
+    uint32_t actualColumnCount = columnCount;
+    uint32_t copySize =  dealRowCount * columnCount;
+
+    // 1. combine 𝑏𝑚𝑚2𝑅𝑒𝑠𝑈𝑏   
+    MsdMatmulResCombine(bmm2ResUb, bmm2ResGmDb, params->singleProcessSOuterSize, startRow, dealRowCount, columnCount, actualColumnCount, gmPingpong);
+
+    // 2. Calc  𝑏𝑚𝑚2𝑅𝑒𝑠𝑈𝑏 = 𝑏𝑚𝑚2𝑅𝑒𝑠𝑈𝑏∗𝐴′𝑚𝑎𝑥 + 𝑃
+    Bmm2MsdSqueezeResMulMax(bmm2ResUb, startRow, dealRowCount, columnCount, actualColumnCount, gmPingpong);
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm2MsdSqueeze(PFAComputeParam *params, LocalTensor<computeType>& bmm2ResUb, GlobalTensor<mmOutputType> bmm2ResGmDb, int gmPingpong) {
+
+    if (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 1){
+        Bmm2MsdSqueezePertoken(params, bmm2ResUb, bmm2ResGmDb, gmPingpong);
+    }
+}
+
+template <typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::CopyAntiquantScale(LocalTensor<FT>& castUb,
+                                                                                  GlobalTensor<T> srcGm,
+                                                                                  int64_t offset) {
+    int headDimAlign = this->tilingData->promptAttentionBaseParams.alignedHeadSize;
+    int headDim = this->tilingData->promptAttentionBaseParams.headSize;
+    uint32_t qTypeElementSize = BYTE_BLOCK_PFA / sizeof(T);
+    DataCopyExtParams copyInParams;
+    DataCopyPadExtParams<T> copyInPadParams;
+    // antiq scale copy in
+    copyInParams.blockCount = 1;
+    copyInParams.blockLen = headDim * sizeof(T);
+    copyInParams.srcStride = 0;
+    copyInParams.dstStride = (headDimAlign - headDim) / qTypeElementSize;
+
+    copyInPadParams.isPad = true;
+    copyInPadParams.leftPadding = 0;
+    copyInPadParams.rightPadding = (headDimAlign - headDim) % qTypeElementSize;
+    copyInPadParams.paddingValue = 0;
+
+    LocalTensor<T> inputUb = this->msdInQueue.template AllocTensor<T>();  // using msdInQueue
+    DataCopyPad(inputUb, srcGm[offset], copyInParams, copyInPadParams);
+    this->msdInQueue.template EnQue(inputUb);
+
+    inputUb = this->msdInQueue.template DeQue<T>();
+    Cast(castUb, inputUb, RoundMode::CAST_NONE, headDim);
+    this->msdInQueue.template FreeTensor(inputUb);
+}
+
+template <typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::VecAddMat(
+    LocalTensor<FT> dstUb, LocalTensor<FT> src0Ub, LocalTensor<FT> src1Ub, uint32_t dealRowCount, uint32_t columnCount,
+    uint32_t actualColumnCount) {
+    constexpr uint32_t BLOCK_ELEMENT_NUM = BYTE_BLOCK_PFA / sizeof(FT);
+    constexpr uint32_t REPEAT_ELEMENT_NUM = REPEAT_BLOCK_BYTE_PFA / sizeof(FT);
+
+    BinaryRepeatParams repeatParams;
+    repeatParams.dstBlkStride = 1;
+    repeatParams.src0BlkStride = 1;
+    repeatParams.src1BlkStride = 1;
+    repeatParams.dstRepStride = columnCount / BLOCK_ELEMENT_NUM;
+    repeatParams.src0RepStride = 0;
+    repeatParams.src1RepStride = columnCount / BLOCK_ELEMENT_NUM;
+    uint32_t mask = REPEAT_ELEMENT_NUM;
+    uint32_t loopCount = actualColumnCount / mask;
+    uint32_t remainCount = actualColumnCount % mask;
+
+    uint32_t offset = 0;
+    for (int i = 0; i < loopCount; i++) {
+        Add(dstUb[offset], src0Ub[offset], src1Ub[offset], mask, dealRowCount, repeatParams);
+        offset += mask;
+    }
+    if (remainCount > 0) {
+        Add(dstUb[offset], src0Ub[offset], src1Ub[offset], remainCount, dealRowCount, repeatParams);
+    }
+}
+
+template <typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdSoftmaxResPreProcess(
+    GlobalTensor<KV_T> dstGm, LocalTensor<FT> srcUb, LocalTensor<FT> tmpAFloorUb, uint32_t startRow,
+    uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount, int gmPingpong) {
+        
+    int64_t actualSeqLength = this->isActualLenDimsNull ?
+        this->tilingData->promptAttentionBaseParams.seqSize : this->actualSeqLengthsGm.GetValue(0);
+
+    uint32_t gSize = actualSeqLength;
+    uint32_t step = gSize * columnCount;
+    int64_t baseOffset = startRow * columnCount; 
+    uint32_t calcSize = dealRowCount * columnCount;
+    /**
+     * Amax= 1
+     * A1=round(127/Amax * A)
+     * A2=round(254*(127/Amax * A - A1))
+     * A3=round(254*254*(127/Amax * A - A1 - A2 / 254))
+     */
+    constexpr FT antiqCoeff1 = 127;
+
+    Muls(srcUb, srcUb, antiqCoeff1, calcSize);
+    pipe_barrier(PIPE_V);
+
+    uint32_t msdIterNum = 2;
+    if constexpr (PFAT::calcMode == Mode::HighPrecision) {
+        msdIterNum = 3;
+    }
+    for (uint32_t i = 0; i < msdIterNum; i++) {
+        MsdAIterExpand(dstGm, srcUb, tmpAFloorUb, calcSize, (i == 0 ? true : false), step * i + baseOffset, gmPingpong);
+    }
+}
+
+template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1ResDoVecBmm2Compute() {
     PFAComputeParam *params = this->headParams;
     LocalTensor<computeType> bmm2ResUb;
@@ -848,48 +1752,63 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1ResDoVecBmm2C
 
     // Handling the current loop softmax，using headParams.
     this->Res1VecCompute(params);
-
     if (params->isFirstInnerIter) {
-        ProcessLastSouterLoopFinalRes();    // Process the output of the last task souter loop. All internal calls require the use of preHeadParams.
+        ProcessLastSouterLoopFinalRes();  // Process the output of the last task souter loop. All internal calls require the use of preHeadParams.
         if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
-            this->Bmm2Antiquant(params);
+            if constexpr (PFAT::msdMode == MsdMode::MSD_OFF) {
+                this->Bmm2Antiquant(params);
+            }
         }
         this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);
-    } else if (params->isSecondInnerIter) {
+    } else if (params->isSecondInnerIter) {    
         if (this->preHeadParams->fakeMsg) {
             this->bmm2.WaitIterateAll();
             this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);
-        } else {                     
-            bmm2ResUb = AllocBmm2UbRes(this->headParams, true, resShapeSize);    // The second time doesn't require addition, use Tbuf.
+        }else{                         
+            bmm2ResUb = AllocBmm2UbRes(this->headParams, true, resShapeSize);  // The second time doesn't require addition, use Tbuf.
             this->bmm2.WaitIterateAll();
-            DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // Process the bmm2 result of the last cycle，so it's ^1.
-            SetFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
-            WaitFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
+            if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+                Bmm2MsdSqueeze(params, bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], this->headParams->gmPingpong ^ 1);
+            } else {
+                DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // Process the bmm2 result of the last cycle，so it's ^1.
+                SetFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
+                WaitFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
+            }
+
             if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
-                this->Bmm2Antiquant(params);
+                if constexpr (PFAT::msdMode == MsdMode::MSD_OFF) {
+                    this->Bmm2Antiquant(params);
+                }
             }
             this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);    // Triggering the current loop bmm2 computing，using headParams.
             this->UpdateVmul(this->softmaxExpUb);
-        }
+        } 
     } else {
-         if (this->preHeadParams->fakeMsg) {
+        if (this->preHeadParams->fakeMsg) {
             this->bmm2.WaitIterateAll();
             this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);
-        } else {
+        }else {
             bmm2ResUb = AllocBmm2UbRes(this->headParams, false, resShapeSize);
             this->bmm2.WaitIterateAll();
-            DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // Process the bmm2 result of the last cycle，so it's ^1.
-            this->tempBmm2Queue.template EnQue<computeType>(bmm2ResUb);
-            bmm2ResUb = this->tempBmm2Queue.template DeQue<computeType>();
+            if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+                Bmm2MsdSqueeze(params, bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], this->headParams->gmPingpong ^ 1);
+            } else {
+                DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // Process the bmm2 result of the last cycle，so it's ^1.
+                this->tempBmm2Queue.template EnQue<computeType>(bmm2ResUb);
+                bmm2ResUb = this->tempBmm2Queue.template DeQue<computeType>();
+            }
+
             this->Bmm2UpdateAdd(bmm2ResUb);
             this->tempBmm2Queue.FreeTensor(bmm2ResUb);
             pipe_barrier(PIPE_V);
             if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
-                this->Bmm2Antiquant(params);
+                if constexpr (PFAT::msdMode == MsdMode::MSD_OFF) {
+                    this->Bmm2Antiquant(params);
+                }
             }
-            this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize);    // Triggering the current loop bmm2 computing，using headParams.
+            this->Bmm2ComputeIterate(params->taskBatch, params->batchNOffset, params->sInnerOffsetDataSize); // Triggering the current loop bmm2 computing，using headParams.
             this->UpdateVmul(this->softmaxExpUb);
-        }
+        } 
     }
 
     if (params->isLastInnerIter) {
@@ -1103,10 +2022,15 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSI
     // mm1 compute
     if (this->isGlobalFirstCompute) {
         if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
-            this->Bmm1Antiquant(params);
+            if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+                this->Bmm1MsdExpand(params);
+            } else {
+                this->Bmm1Antiquant(params);
+            }
         }
         this->Bmm1ComputeIterate(params);
     }
+
     this->mm.WaitIterateAll();
 
     Bmm1VecInputCopyIn();
@@ -1114,7 +2038,11 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSI
     if (this->queSize > 0) {
         // Pre fetch the next mm1 calculation.
         if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {
-            this->Bmm1Antiquant(nextParams);
+            if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+                this->Bmm1MsdExpand(nextParams);
+            } else {
+                this->Bmm1Antiquant(nextParams);
+            }
         }
         this->Bmm1ComputeIterate(nextParams);
     }
@@ -1326,15 +2254,21 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::InitEachCoreWorks
     this->mmResUbSize = this->tilingData->promptAttentionTensorSizeRect.mmResUbSize;
     this->bmm2ResUbSize = this->tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize;
 
-    int reuseWorkspaceRatio = 2;
+    constexpr int reuseWorkspaceRatio = 2;
+    int64_t msdExpandsize = 1;
+    if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+        msdExpandsize = this->msdIterNum;
+    }
+
     int64_t mm1ResSize = this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize * \
         this->tilingData->promptAttentionSingleCoreParams.singleProcessSInnerSize;
+    mm1ResSize = mm1ResSize * msdExpandsize;
     int64_t mm2ResSize = this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize * \
-        this->tilingData->promptAttentionBaseParams.headSize;
-    this->bmm1ResGmDb[0].SetGlobalBuffer((__gm__ computeType*)this->workspaceGm[blockNum * this->spmTmpSize +
-        coreIdx * mm1ResSize * reuseWorkspaceRatio].GetPhyAddr());
-    this->bmm1ResGmDb[1].SetGlobalBuffer((__gm__ computeType*)this->workspaceGm[blockNum * this->spmTmpSize +
-        coreIdx * mm1ResSize * reuseWorkspaceRatio + mm1ResSize].GetPhyAddr());
+        this->tilingData->promptAttentionBaseParams.headSize  * msdExpandsize;
+    this->bmm1ResGmDb[0].SetGlobalBuffer((__gm__ mmOutputType*)this->workspaceGm[blockNum * this->spmTmpSize +
+        coreIdx * mm1ResSize  * reuseWorkspaceRatio].GetPhyAddr());
+    this->bmm1ResGmDb[1].SetGlobalBuffer((__gm__ mmOutputType*)this->workspaceGm[blockNum * this->spmTmpSize +
+        coreIdx * mm1ResSize * reuseWorkspaceRatio + mm1ResSize ].GetPhyAddr());
     if constexpr (IsSameType<T, int8_t>::value) {
         this->quant1ResGmDb[0].SetGlobalBuffer((__gm__ int8_t*)this->workspaceGm[blockNum * this->spmTmpSize +
             coreIdx * mm1ResSize * reuseWorkspaceRatio].GetPhyAddr());
@@ -1342,14 +2276,22 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::InitEachCoreWorks
             coreIdx * mm1ResSize * reuseWorkspaceRatio + mm1ResSize].GetPhyAddr());
     }
 
+    if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+        this->bmm1ExpandGm[0].SetGlobalBuffer((__gm__ KV_T*)this->workspaceGm[blockNum * this->spmTmpSize +
+            coreIdx * mm1ResSize * reuseWorkspaceRatio].GetPhyAddr());
+        this->bmm1ExpandGm[1].SetGlobalBuffer((__gm__ KV_T*)this->workspaceGm[blockNum * this->spmTmpSize +
+            coreIdx * mm1ResSize * reuseWorkspaceRatio + mm1ResSize].GetPhyAddr());
+    }
+
     int64_t buff_offset = blockNum * (this->spmTmpSize + mm1ResSize * reuseWorkspaceRatio);
-    this->bmm2ResGmDb[0].SetGlobalBuffer((__gm__ computeType*)this->workspaceGm[buff_offset +
+    this->bmm2ResGmDb[0].SetGlobalBuffer((__gm__ mmOutputType*)this->workspaceGm[buff_offset +
         coreIdx * mm2ResSize * reuseWorkspaceRatio].GetPhyAddr());
-    this->bmm2ResGmDb[1].SetGlobalBuffer((__gm__ computeType*)this->workspaceGm[buff_offset +
+    this->bmm2ResGmDb[1].SetGlobalBuffer((__gm__ mmOutputType*)this->workspaceGm[buff_offset +
         coreIdx * mm2ResSize * reuseWorkspaceRatio + mm2ResSize].GetPhyAddr());
 
     buff_offset += blockNum * mm2ResSize * reuseWorkspaceRatio;
-    if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value) {  // The offset is too large. workspace can be optimized. For details, see the IFA.
+
+    if constexpr (!IsSameType<T, KV_T>::value && IsSameType<KV_T, int8_t>::value && PFAT::msdMode != MsdMode::MSD_ON) {  // The offset is too large. workspace can be optimized. For details, see the IFA.
         GlobalTensor<T> workspaceGmAntiquant;
         // High precision mode, workspace is fp32，but antiquant result is fp16.
         workspaceGmAntiquant.SetGlobalBuffer((__gm__ T*)this->workspaceGm[buff_offset].GetPhyAddr());
@@ -1378,6 +2320,15 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::InitEachCoreWorks
         this->bmm2CBDataPtr[0] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize * reuseWorkspaceRatio].GetPhyAddr();
         this->bmm2CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize * reuseWorkspaceRatio + PAStructSize].GetPhyAddr());
         this->bmm2CBDataPtr[1] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize * reuseWorkspaceRatio + PAStructSize].GetPhyAddr();
+        buff_offset += blockNum * baseCBDataOffset + PAStructSize * reuseWorkspaceRatio + PAStructSize * reuseWorkspaceRatio;
+    }
+    
+    if constexpr ( PFAT::msdMode == MsdMode::MSD_ON) {  
+        GlobalTensor<KV_T> workspaceGmMsd; 
+        workspaceGmMsd.SetGlobalBuffer((__gm__ KV_T*)this->workspaceGm[buff_offset].GetPhyAddr());
+        int32_t MsdtructSize = msdExpandsize * this->tilingData->promptAttentionBaseParams.seqSize * this->tilingData->promptAttentionBaseParams.headSize;  //  dcci cacheline 64B 对齐  16 * 4B = 64B
+        int64_t baseCBDataOffset = coreIdx * MsdtructSize;
+        this->queryMsdExpandGm.SetGlobalBuffer((__gm__ KV_T*)workspaceGmMsd[baseCBDataOffset].GetPhyAddr());
     }
 }
 
@@ -1467,7 +2418,11 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ProcessLastSouter
 
         LocalTensor<computeType> bmm2ResUb = AllocBmm2UbRes(this->preHeadParams, !this->needAdd, resShapeSize);    // When not adding, use Tbuf directly.
         this->bmm2.WaitIterateAll();
-        DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->preHeadParams->gmPingpong], resShapeSize);
+        if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
+            Bmm2MsdSqueeze(this->preHeadParams, bmm2ResUb, this->bmm2ResGmDb[this->preHeadParams->gmPingpong], this->preHeadParams->gmPingpong);
+        } else {
+            DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->preHeadParams->gmPingpong], resShapeSize);
+        }
 
         if (this->needAdd) {
             this->tempBmm2Queue.template EnQue<computeType>(bmm2ResUb);

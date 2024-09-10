@@ -36,6 +36,7 @@
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm, bmm1tiling, op.bmm2, bmm2tiling);                        \
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
                 kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, user, tiling_data, tiling, &tPipe);                                    \
+        op.InitMsd(key_antiquant_scale, key_antiquant_offset,value_antiquant_scale, value_antiquant_offset);                     \
         op.Process();                                                                                                   \
     } while (0)
 #define INVOKE_PFA_INT8_OP_IMPL(templateClass, ...)                                                                     \
@@ -46,6 +47,7 @@
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
                 kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, user, tiling_data, tiling, &tPipe);                                    \
         op.InitQuant(deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2);                                \
+        op.InitMsd(key_antiquant_scale, key_antiquant_offset,value_antiquant_scale, value_antiquant_offset);            \
         op.Process();                                                                                                   \
     } while (0)
 #define INVOKE_PFA_KVANTIQUANT_OP_IMPL(templateClass, ...)                                                              \
@@ -71,7 +73,9 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                                                              __gm__ uint8_t* deq_scale2, __gm__ uint8_t* quant_scale2,
                                                              __gm__ uint8_t* quant_offset2, __gm__ uint8_t* antiquant_scale,
                                                              __gm__ uint8_t* antiquant_offset, __gm__ uint8_t* blocktable, __gm__ uint8_t* queryPaddingSize,
-                                                             __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* keySharedPrefix,
+                                                             __gm__ uint8_t* kvPaddingSize, 
+                                                             __gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset, __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset,
+                                                             __gm__ uint8_t* keySharedPrefix,
                                                              __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                                              __gm__ uint8_t *attentionOut, __gm__ uint8_t *softmaxLse,
                                                              __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
@@ -367,7 +371,24 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
         } else if (TILING_KEY_IS(1000000000100011112)) {  // enable prefix
             // BNSD layout bf16 cvdiff
             INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
-        } else if (TILING_KEY_IS(1000000000000121112)) {
+        } 
+        else if (TILING_KEY_IS(1000000400300111112)) {  // enable prefix, enable MSD
+            // BSH layout bf16 cvdiff
+            INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+        }       
+        else if (TILING_KEY_IS(1000000400300011112)) {  // enable prefix, enable MSD
+            // BNSD layout bf16 cvdiff
+            INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+        } 
+         else if (TILING_KEY_IS(1000000400200111112)) {
+            // BSH layout bf16 cvdiff
+            INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+        }
+         else if (TILING_KEY_IS(1000000400200011112)) {
+            // BNSD layout bf16 cvdiff
+            INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+        }  
+        else if (TILING_KEY_IS(1000000000000121112)) {
             // BSH layout bf16 in int8 out cvdiff
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t>);
         } else if (TILING_KEY_IS(1000000000010121112)) {
@@ -385,7 +406,20 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
         } else if (TILING_KEY_IS(1000000000100021112)) {  // enable prefix
             // BNSD layout bf16 in int8 out cvdiff
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
-        }
+        } else if (TILING_KEY_IS(1000000400300121112)) {  // enable prefix, enable MSD, enable MSD
+            // BSH layout bf16 in int8 out cvdiff
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+        } else if (TILING_KEY_IS(1000000400300021112)) {  // enable prefix, enable MSD
+            // BNSD layout bf16 in int8 out cvdiff
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+        } else if (TILING_KEY_IS(1000000400200121112)) {
+             // BSH layout bf16 in int8 out cvdiff, enable MSD
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+        } else if (TILING_KEY_IS(1000000400200021112)) {
+             // BNSD layout bf16 in int8 out cvdiff, enable MSD
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+        } 
+
     #endif
     #if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_INT8)
         if (TILING_KEY_IS(1000000000000020200)) {
@@ -466,5 +500,5 @@ extern "C" __global__ __aicore__ void prompt_flash_attention(__gm__ uint8_t* que
                                                              __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
 {
     prompt_flash_attention_FIAS(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, deq_scale1, quant_scale1, deq_scale2, quant_scale2,
-                                quant_offset2, nullptr, nullptr, nullptr, nullptr, nullptr,nullptr, nullptr, nullptr, attentionOut, nullptr, workspace, tiling);
+                                quant_offset2, nullptr, nullptr, nullptr, nullptr, nullptr,nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, attentionOut, nullptr, workspace, tiling);
 }

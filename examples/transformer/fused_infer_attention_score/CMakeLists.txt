@@ -108,6 +108,16 @@ add_execute_example(
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
+add_executable(test_fused_infer_attention_score_v2_pfa_msd
+        test_fused_infer_attention_score_v2_pfa_msd.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_pfa_msd
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
+
 add_executable(test_fused_infer_attention_score_v2_pfa_tensorlist
         test_fused_infer_attention_score_v2_pfa_tensorlist.cpp
 )
@@ -195,6 +205,7 @@ install(TARGETS test_fused_infer_attention_score
         test_fused_infer_attention_score_v2_pfa_left_padding
         test_fused_infer_attention_score_v2_pfa_page_attention
         test_fused_infer_attention_score_v2_pfa_system_prefix
+        test_fused_infer_attention_score_v2_pfa_msd
         test_fused_infer_attention_score_v2_pfa_tensorlist
         LIBRARY DESTINATION lib
         ARCHIVE DESTINATION lib
@@ -231,6 +242,9 @@ target_link_libraries(test_fused_infer_attention_score_v2_pfa_page_attention PRI
     -lc_sec
 )
 target_link_libraries(test_fused_infer_attention_score_v2_pfa_system_prefix PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_pfa_msd PRIVATE
     -lc_sec
 )
 target_link_libraries(test_fused_infer_attention_score_v2_pfa_tensorlist PRIVATE

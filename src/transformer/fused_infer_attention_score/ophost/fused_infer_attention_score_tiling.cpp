@@ -94,6 +94,24 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
     contextKeyParams.blockTableShape = context->GetOptionalInputShape(BLOCK_TABLE_INDEX);
     contextKeyParams.outputShape = context->GetOutputShape(ATTENTION_OUT_INDEX);
     contextKeyParams.lseoutputShape = context->GetOutputShape(SOFTMAX_LSE_INDEX);
+
+    contextKeyParams.KeyAntiquantScaleShape = context->GetOptionalInputShape(KEY_ANTIQUANT_SCALE_INDEX);
+    contextKeyParams.valueAntiquantScaleShape = context->GetOptionalInputShape(VALUE_ANTIQUANT_SCALE_INDEX);
+    contextKeyParams.KeyAntiquantOffsetShape = context->GetOptionalInputShape(KEY_ANTIQUANT_OFFSET_INDEX);
+    contextKeyParams.valueAntiquantOffsetShape = context->GetOptionalInputShape(VALUE_ANTIQUANT_OFFSET_INDEX);
+ 
+    contextKeyParams.KeyAntiquantScaleType = (context->GetOptionalInputDesc(KEY_ANTIQUANT_SCALE_INDEX) != nullptr) ?
+                                              context->GetOptionalInputDesc(KEY_ANTIQUANT_SCALE_INDEX)->GetDataType() : contextKeyParams.inputDataType;
+    contextKeyParams.valueAntiquantScaleType = (context->GetOptionalInputDesc(VALUE_ANTIQUANT_SCALE_INDEX) != nullptr) ?
+                                                 context->GetOptionalInputDesc(VALUE_ANTIQUANT_SCALE_INDEX)->GetDataType() : contextKeyParams.inputDataType;
+    contextKeyParams.KeyAntiquantOffsetType = (context->GetOptionalInputDesc(KEY_ANTIQUANT_OFFSET_INDEX) != nullptr) ?
+                                                context->GetOptionalInputDesc(KEY_ANTIQUANT_OFFSET_INDEX)->GetDataType() : contextKeyParams.inputDataType;
+    contextKeyParams.valueAntiquantOffsetType = (context->GetOptionalInputDesc(VALUE_ANTIQUANT_OFFSET_INDEX) != nullptr) ?
+                                                 context->GetOptionalInputDesc(VALUE_ANTIQUANT_OFFSET_INDEX)->GetDataType() : contextKeyParams.inputDataType;
+ 
+    contextKeyParams.hasKeyAntiquantScale = (context->GetOptionalInputTensor(KEY_ANTIQUANT_SCALE_INDEX) == nullptr) ? false : true ;
+    contextKeyParams.hasValueAntiquantScale = (context->GetOptionalInputTensor(VALUE_ANTIQUANT_SCALE_INDEX) == nullptr) ? false : true ;
+
     auto attrs = context->GetAttrs();
     OPS_ERR_IF(attrs == nullptr,
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Attributes returned from GetAttrs() is a nullptr"),
@@ -110,8 +128,9 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
     contextKeyParams.workspaceSize = context->GetWorkspaceSizes(1);
     contextKeyParams.isBSNDOut = (string(contextKeyParams.layout) == "BNSD_BSND") ? 1 : 0;
     contextKeyParams.softmaxLseFlag = attrs->GetAttrPointer<bool>(SOFTMAX_LSE_FLAG_INDEX);
-    contextKeyParams.isSoftMaxLseEnable =
-        (contextKeyParams.softmaxLseFlag == nullptr) ? false : *contextKeyParams.softmaxLseFlag;
+    contextKeyParams.isSoftMaxLseEnable = (contextKeyParams.softmaxLseFlag == nullptr) ? false : *contextKeyParams.softmaxLseFlag;
+    contextKeyParams.keyAntiquantMode = attrs->GetAttrPointer<int64_t>(KEY_ANTIQUANT_MODE_INDEX);
+    contextKeyParams.valueAntiquantMode = attrs->GetAttrPointer<int64_t>(VALUE_ANTIQUANT_MODE_INDEX);
 
     const string layoutStr = string(contextKeyParams.layout);
     auto batchOfQ = 1;
@@ -567,68 +586,88 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
         // PFA tiling process
         PromptFlashAttentionTilingData pfaTilingData;
         PromptFlashAttentionTiling pfa_tiling(nullptr);
-        ContextParamsForPFATiling contextParamsForPFATiling = {.pseShift = nullptr,
-                                                               .attentionMask = nullptr,
-                                                               .actualSeqenceLengthQ = nullptr,
-                                                               .actualSeqenceLengthKV = nullptr,
-                                                               .antiquantScale = nullptr,
-                                                               .antiquantOffset = nullptr,
-                                                               .queryPaddingSize = nullptr,
-                                                               .kvPaddingSize = nullptr,
-                                                               .blockTable = nullptr,
-                                                               .keySharedPrefix = nullptr,
-                                                               .valueSharedPrefix = nullptr,
-                                                               .actualSharedPrefixLen = nullptr,
-                                                               .inputDataType = ge::DataType::DT_FLOAT16,
-                                                               .kDataType = ge::DataType::DT_FLOAT16,
-                                                               .vDataType = ge::DataType::DT_FLOAT16,
-                                                               .pseShiftDataType = ge::DataType::DT_FLOAT16,
-                                                               .maskDataType = ge::DataType::DT_FLOAT16,
-                                                               .blockTableType = ge::DataType::DT_FLOAT16,
-                                                               .outputDataType = ge::DataType::DT_FLOAT16,
-                                                               .opName = nullptr,
-                                                               .queryInputShape = nullptr,
-                                                               .keyInputShape = nullptr,
-                                                               .valueInputShape = nullptr,
-                                                               .pseShiftShape = nullptr,
-                                                               .attentionMaskShape = nullptr,
-                                                               .deqScale1Shape = nullptr,
-                                                               .scale1Shape = nullptr,
-                                                               .deqScale2Shape = nullptr,
-                                                               .scale2Shape = nullptr,
-                                                               .offset2Shape = nullptr,
-                                                               .antiquantScaleShape = nullptr,
-                                                               .antiquantOffsetShape = nullptr,
-                                                               .blockTableShape = nullptr,
-                                                               .outputShape = nullptr,
-                                                               .lseoutputShape = nullptr,
-                                                               .innerPrecisePtr = nullptr,
-                                                               .headsNumber = nullptr,
-                                                               .sparseMode = nullptr,
-                                                               .preToken = nullptr,
-                                                               .nextToken = nullptr,
-                                                               .scaleValue = nullptr,
-                                                               .blockSize = nullptr,
-                                                               .layout = nullptr,
-                                                               .numKeyValueHeads = nullptr,
-                                                               .workspaceSize = nullptr,
-                                                               .compileInfoPtr = nullptr,
-                                                               .deqScaleType = ge::DataType::DT_FLOAT16,
-                                                               .deqScale2Type = ge::DataType::DT_FLOAT16,
-                                                               .quantScale2Type = ge::DataType::DT_FLOAT16,
-                                                               .quantOffset2Type = ge::DataType::DT_FLOAT16,
-                                                               .isKvContinuous = 0,
-                                                               .kTensorList = {nullptr},
-                                                               .vTensorList = {nullptr},
-                                                               .maxKVs = 0,
-                                                               .fromFused = 0,
-                                                               .emptyTensor = 0,
-                                                               .isBSNDOut = 0,
-                                                               .softmaxLseFlag = nullptr,
-                                                               .isSoftMaxLseEnable = false,
-                                                               .fromTilingSink = 0};
-        PromptFlashAttentionCompileInfo tempCompileInfoPtr = {
-            0, 0, 0, 0, 0, 0, 0, 0, platform_ascendc::SocVersion::ASCEND310P};
+        ContextParamsForPFATiling contextParamsForPFATiling = {
+            .pseShift = nullptr,
+            .attentionMask = nullptr,
+            .actualSeqenceLengthQ = nullptr,
+            .actualSeqenceLengthKV = nullptr,
+            .antiquantScale = nullptr,
+            .antiquantOffset = nullptr,
+            .queryPaddingSize = nullptr,
+            .kvPaddingSize = nullptr,
+            .blockTable = nullptr,
+            .keySharedPrefix = nullptr,
+            .valueSharedPrefix = nullptr,
+            .actualSharedPrefixLen = nullptr,
+            .KeyAntiquantScale = nullptr,
+            .valueAntiquantScale = nullptr,
+            .KeyAntiquantOffset = nullptr,
+            .valueAntiquantOffset = nullptr,
+            .inputDataType = ge::DataType::DT_FLOAT16,
+            .kDataType = ge::DataType::DT_FLOAT16,
+            .vDataType = ge::DataType::DT_FLOAT16,
+            .pseShiftDataType = ge::DataType::DT_FLOAT16,
+            .maskDataType = ge::DataType::DT_FLOAT16,
+            .blockTableType = ge::DataType::DT_FLOAT16,
+            .outputDataType = ge::DataType::DT_FLOAT16,
+            .opName = nullptr,
+            .queryInputShape = nullptr,
+            .keyInputShape = nullptr,
+            .valueInputShape = nullptr,
+            .pseShiftShape = nullptr,
+            .attentionMaskShape = nullptr,
+            .deqScale1Shape = nullptr,
+            .scale1Shape = nullptr,
+            .deqScale2Shape = nullptr,
+            .scale2Shape = nullptr,
+            .offset2Shape = nullptr,
+            .antiquantScaleShape = nullptr,
+            .antiquantOffsetShape = nullptr,
+            .blockTableShape = nullptr,
+            .outputShape = nullptr,
+            .lseoutputShape = nullptr,
+            .KeyAntiquantScaleShape = nullptr,
+            .valueAntiquantScaleShape = nullptr,
+            .KeyAntiquantOffsetShape = nullptr,
+            .valueAntiquantOffsetShape = nullptr,
+            .KeyAntiquantScaleType = ge::DataType::DT_FLOAT16,
+            .valueAntiquantScaleType = ge::DataType::DT_FLOAT16,
+            .KeyAntiquantOffsetType = ge::DataType::DT_FLOAT16,
+            .valueAntiquantOffsetType = ge::DataType::DT_FLOAT16,
+            .innerPrecisePtr = nullptr,
+            .headsNumber = nullptr,
+            .sparseMode = nullptr,
+            .preToken = nullptr,
+            .nextToken = nullptr,
+            .scaleValue = nullptr,
+            .blockSize = nullptr,
+            .layout = nullptr,
+            .numKeyValueHeads = nullptr,
+            .workspaceSize = nullptr,
+            .compileInfoPtr = nullptr,
+            .deqScaleType = ge::DataType::DT_FLOAT16,
+            .deqScale2Type = ge::DataType::DT_FLOAT16,
+            .quantScale2Type = ge::DataType::DT_FLOAT16,
+            .quantOffset2Type = ge::DataType::DT_FLOAT16,
+            .isKvContinuous = 0,
+            .kTensorList = {nullptr},
+            .vTensorList = {nullptr},
+            .maxKVs  =0,
+            .fromFused = 0,
+            .emptyTensor = 0,
+            .isBSNDOut = 0,
+            .softmaxLseFlag = nullptr,
+            .isSoftMaxLseEnable = false,
+            .fromTilingSink = 0,
+            .hasKeyAntiquantScale = 0,
+            .hasValueAntiquantScale = 0,
+            .isMsd = 0,
+            .keyAntiquantMode = nullptr,
+            .valueAntiquantMode = nullptr,
+            .hasKeyAntiquantOffset = 0
+        };
+        PromptFlashAttentionCompileInfo tempCompileInfoPtr = {0, 0, 0, 0, 0, 0, 0, 0,
+            platform_ascendc::SocVersion::ASCEND310P};
 
         OPS_ERR_IF((attrs->GetAttrPointer<uint64_t>(ANTIQUANT_MODE_INDEX) != nullptr) &&
                        (*attrs->GetAttrPointer<uint64_t>(ANTIQUANT_MODE_INDEX) != 0),
