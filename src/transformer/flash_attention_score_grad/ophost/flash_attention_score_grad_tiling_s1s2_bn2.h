@@ -132,6 +132,7 @@ private:
     int64_t attenMaskS1Size{0};
     int64_t attenMaskS2Size{0};
     SparseMode sparseMode = NO_MASK;
+    uint64_t l2CacheSize{0};
 };
 
 class FlashAttentionScoreGradTilingDeterministic : public FlashAttentionScoreGradTilingS1s2Bn2 {

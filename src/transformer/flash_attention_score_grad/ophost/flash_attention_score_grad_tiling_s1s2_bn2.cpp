@@ -54,6 +54,7 @@ constexpr int64_t S_LEN_64 = 64;
 constexpr int64_t S_LEN_512 = 512;
 constexpr int64_t S_LEN_1024 = 1024;
 constexpr int64_t FP16_BLOCK_NUMS = 16;
+constexpr uint64_t B4_L2_CACHESIZE = 96 * 1024 * 1024;
 
 const char* templateNameBn2 = "FlashAttentionScoreGradTilingS1s2Bn2";
 const std::vector<gert::Shape> MODULE1_TEMPLATE_SUPPORTED_SHAPE = {
@@ -164,12 +165,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPlatformInfo()
         aicoreParams_.l0aSize = compileInfoPtr->l0aSize;
         aicoreParams_.l0bSize = compileInfoPtr->l0bSize;
         aicoreParams_.l0cSize = compileInfoPtr->l0cSize;
+        l2CacheSize = compileInfoPtr->l2CacheSize; // AiCoreParams使用的是cann仓的结构体，l2CacheSize暂时定义成类成员变量
     } else {
         auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
         aicoreParams_.blockDim = ascendcPlatform.GetCoreNumAiv();
         aicoreParams_.aicNum = ascendcPlatform.GetCoreNumAic();
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, aicoreParams_.ubSize);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, aicoreParams_.l1Size);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L2, l2CacheSize);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_A, aicoreParams_.l0aSize);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_B, aicoreParams_.l0bSize);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, aicoreParams_.l0cSize);
@@ -180,8 +183,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPlatformInfo()
                 aicoreParams_.blockDim, aicoreParams_.aicNum),
                 return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(aicoreParams_.ubSize <= 0,
-                OPS_REPORT_VECTOR_INNER_ERR(context_, "ubSize is invalid."),
+    OPS_ERR_IF(aicoreParams_.ubSize <= 0 || l2CacheSize <= 0,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "ubSize or l2CacheSize is invalid."),
                 return ge::GRAPH_FAILED);
 
     return ge::GRAPH_SUCCESS;
@@ -195,7 +198,6 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DecideBranch()
     tmpData_.mask = MASK_FLOAT_VALUE;
     tmpData_.queryType = static_cast<uint32_t>(context_->GetInputDesc(QUERY)->GetDataType());
 
-    // 新需求默认走高精度，2023/9/26 by zhangguangjun
     tmpData_.calcMode = HIGH_PRECISION_0;
     OPS_LOG_D(context_, "calcMode is %d", tmpData_.calcMode);
 
@@ -212,7 +214,6 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DecideBranch()
         tmpData_.branch = BRANCH_BF16;
     }
 }
-
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetMaskShapeType(const gert::Shape &storageShape,
                                                                        const uint32_t maskShapeDims)
@@ -754,7 +755,8 @@ void FlashAttentionScoreGradTilingS1s2Bn2::NMDStrategy()
             baseMmm = std::min(BASE_LEN_256, AlignData(static_cast<uint32_t>(td_.opInfo.get_S1()), FRACTAL_NUM));
             baseNmm = std::min(BASE_LEN_128, AlignData(static_cast<uint32_t>(td_.opInfo.get_S2()), FRACTAL_NUM));
             needSetFixSplit = true;
-        } else if (td_.opInfo.get_S2() > S_LEN_512 && td_.opInfo.get_S2() < S_LEN_1024) {
+        } else if (td_.opInfo.get_S2() > S_LEN_512 && td_.opInfo.get_S2() < S_LEN_1024 &&
+                   l2CacheSize > B4_L2_CACHESIZE) { // B4带宽及L2降了一半，不使能这个优化
             mmRatio = MM_RATIO_8; // S2方向满配比，减少S2方向数据重复搬运
         }
     }
@@ -1836,9 +1838,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm4TilingData(uint32_t
     mm4.SetOrgShape(m, n, ka, kb);
     mm4.SetBias(false);
 
-    int64_t minBaseN = -1;
+    int64_t dAlign = (td_.opInfo.get_D() + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+    int64_t minBaseN = std::min(BASE_LEN_128, static_cast<uint32_t>(dAlign));
     if (tmpData_.isMM345NZOut) {
-        int64_t dAlign = (td_.opInfo.get_D() + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
         minBaseN = std::min(BASE_LEN_256, static_cast<uint32_t>(dAlign));
         mm4.SetFixSplit(-1, minBaseN, -1);
     }
