@@ -62,7 +62,7 @@ static const size_t ATTR_VALUE_ANTIQUANT_MODE_INDEX = 12;
 static const size_t ATTENTION_OUT_INDEX = 0;
 static const size_t SOFTMAX_LSE_INDEX = 1;
 
-graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
+static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
 {
     OPS_ERR_IF(host_api_ctx == nullptr, OPS_LOG_E("aclnnfallback", "host_api_ctx is null"), return GRAPH_FAILED);
 

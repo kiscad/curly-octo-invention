@@ -21,7 +21,7 @@ namespace {
 const uint32_t ATTR_INPUT_LAYOUT_INDEX = 4;
 }  // namespace
 namespace ops {
-ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext* context) {
+static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext* context) {
   OPS_LOG_I(context->GetNodeName(), "Enter PromptFlashAttention infershape impl.");
   // query shape : (B, S, H)
   const gert::Shape* query_shape = context->GetInputShape(0);
@@ -50,7 +50,7 @@ ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext* context)
   return GRAPH_SUCCESS;
 }
 
-ge::graphStatus InferDataTypePromptFlashAttention(gert::InferDataTypeContext* context) {
+static ge::graphStatus InferDataTypePromptFlashAttention(gert::InferDataTypeContext* context) {
   OPS_LOG_I(context->GetNodeName(), "Enter PromptFlashAttention infershape impl.");
   // default set q's dtype as ifa's output type
   ge::DataType outputType = context->GetInputDataType(0);
@@ -65,7 +65,7 @@ ge::graphStatus InferDataTypePromptFlashAttention(gert::InferDataTypeContext* co
   return GRAPH_SUCCESS;
 }
 
-ge::graphStatus InferDataTypeIncreFlashAttention(gert::InferDataTypeContext* context) {
+static ge::graphStatus InferDataTypeIncreFlashAttention(gert::InferDataTypeContext* context) {
   OPS_LOG_I(context->GetNodeName(), "Enter IncreFlashAttention inferDataShape impl.");
   // default set q's dtype as ifa's output type
   ge::DataType outputType = context->GetInputDataType(0);

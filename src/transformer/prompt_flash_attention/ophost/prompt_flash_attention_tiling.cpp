@@ -124,7 +124,7 @@ constexpr uint32_t NO_MSD_HIGH_PRECISION = 3;
 constexpr uint32_t ONE_BLK_SIZE_PFA = 32;
 constexpr uint32_t MAX_SOFTMAX_COMPUTE_LINES = 4;
 
-uint32_t promptGcd(uint32_t a, uint32_t b)
+static uint32_t promptGcd(uint32_t a, uint32_t b)
 {
     if (a % b == 0) {
         return b;
@@ -132,7 +132,7 @@ uint32_t promptGcd(uint32_t a, uint32_t b)
     return promptGcd(b, a % b);
 }
 
-ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, ContextParamsForPFATiling& contextKeyParams)
+static ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, ContextParamsForPFATiling& contextKeyParams)
 {
     contextKeyParams.opName = context->GetNodeName();
     bool inputOutputIsNullPtr = (context->GetInputDesc(QUERY_INDEX) == nullptr) || (context->GetInputDesc(KEY_INDEX) == nullptr) ||
@@ -238,11 +238,11 @@ size_t PromptFlashAttentionTiling::GetPFAWorkSpaceSize(PromptFlashAttentionTilin
     size_t sysWorkspaceSize, workspaceSize;
     const uint64_t defaultSysWorkspaceSize910B = 16U * 1024U * 1024U;
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-        sysWorkspaceSize = defaultSysWorkspaceSize; // sys workspace size default value
+        sysWorkspaceSize = defaultSysWorkspaceSize;  // sys workspace size default value
         return sysWorkspaceSize;
     } else { // 910b
         uint64_t maxSpmSize = tilingData.promptAttentionTensorSizeRect.get_spmTmpSize();
-        sysWorkspaceSize = defaultSysWorkspaceSize910B; // sys workspace size default value
+        sysWorkspaceSize = defaultSysWorkspaceSize910B;  // sys workspace size default value
         if (tilingMod == TilingMod::CVDIFF) {
             int64_t mm1ResSize = tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() * \
                                  tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize();
@@ -296,7 +296,7 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
 
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
         tilingKey = 12288; // 12288: 310p tiling
-        tilingKey += (inputLayout == InputLayout::BNSD) ? 0 : 10000; // 10000 : BSH/BSND 22288
+        tilingKey += (inputLayout == InputLayout::BNSD) ? 0 : 10000;  // 10000 : BSH/BSND 22288
         return ge::GRAPH_SUCCESS;
     }
     tilingKey = 0U;

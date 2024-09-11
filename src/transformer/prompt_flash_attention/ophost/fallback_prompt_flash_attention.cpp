@@ -23,7 +23,7 @@ static const size_t QUERY_INDEX = 0;
 static const size_t KEY_INDEX = 1;
 static const size_t VALUE_INDEX = 2;
 
-graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
+static graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
 {
   OPS_ERR_IF(host_api_ctx == nullptr,
     OPS_LOG_E("aclnnfallback", "host_api_ctx is null"), return GRAPH_FAILED);

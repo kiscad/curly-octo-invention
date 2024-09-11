@@ -21,7 +21,7 @@ using namespace AscendC;
 namespace optiling {
 constexpr uint32_t ACTUAL_SEQ_Q_INDEX_PFA = 5;
 constexpr uint32_t ACTUAL_SEQ_KV_INDEX_PFA = 6;
-ge::graphStatus TilingPrepareForPromptFlashAttention(gert::TilingParseContext* context) {
+static ge::graphStatus TilingPrepareForPromptFlashAttention(gert::TilingParseContext* context) {
     auto platformInfoPtr = context->GetPlatformInfo();
     OPS_ERR_IF(platformInfoPtr == nullptr,
                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "platformInfoPtr is null!"),

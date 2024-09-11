@@ -17,7 +17,7 @@
 #include "register/op_def_registry.h"
 
 namespace optiling {
-ge::graphStatus TilingPrepareForFusedInferAttentionScore(gert::TilingParseContext *context)
+static ge::graphStatus TilingPrepareForFusedInferAttentionScore(gert::TilingParseContext *context)
 {
     return ge::GRAPH_SUCCESS;
 }
