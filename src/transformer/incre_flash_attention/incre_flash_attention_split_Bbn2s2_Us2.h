@@ -586,7 +586,8 @@ protected:
     __aicore__ inline bool ComputeKVPaddingBeginOffset();
 
     __aicore__ inline void GetBN2id(const uint32_t bn2Idx);
-    __aicore__ inline void CalcBN2OffsetAndParams();
+    __aicore__ inline void CalcBN2Offset();
+    __aicore__ inline void CalcBN2Params();
 
     __aicore__ inline void CalcSInnerOffsetAndParams(const uint32_t sInnerLoopIdx);
     __aicore__ inline void UpdateOffsetsVec(uint32_t sInnerLoopIdx);
@@ -1338,7 +1339,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     beforeBlockSplitBn2Nums = coreSidxEnd[tmpBlockIdx];
 }
 
-template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcBN2OffsetAndParams()
+template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcBN2Offset()
 {
     if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
       // B,1,N2,G,D
@@ -1366,6 +1367,10 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
           tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
       }
     }
+}
+
+template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcBN2Params()
+{
     attenMaskCoreOffset = bIdx * attenMaskSize + kvPaddingBeginOffset;
     if (flashDecodeFlag) {
         attenMaskCoreOffset += s2Idx * sInnerLoopSize;
@@ -1414,11 +1419,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     }
 
     if (pseShiftFlag) {
-        if (pseShiftB == 1) {
-            pseShiftCoreOffset = n2Idx * gSize * pseShiftS;
-        } else {
-            pseShiftCoreOffset = bIdx * qHeadNum * pseShiftS + n2Idx * gSize * pseShiftS;
-        }
+        pseShiftCoreOffset = (pseShiftB == 1) ? (n2Idx * gSize * pseShiftS) : (bIdx * qHeadNum * pseShiftS + n2Idx * gSize * pseShiftS);
         if (flashDecodeFlag) {
             pseShiftCoreOffset += s2Idx * sInnerLoopSize;
         }
@@ -3487,7 +3488,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
             }
 
             // 计算BN2方向的offset
-            CalcBN2OffsetAndParams();
+            CalcBN2Offset();
+            CalcBN2Params();
             // 根据当前块实际长度, 重配flashattention循环条件
             UpdateInnerLoopCond();
             pipe_barrier(PIPE_V);

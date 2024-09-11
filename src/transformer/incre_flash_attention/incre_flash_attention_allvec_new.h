@@ -316,7 +316,8 @@ protected:
     __aicore__ inline void UpdateCopyKvParam();
 
     __aicore__ inline void GetBN2id(const uint32_t bn2Idx);
-    __aicore__ inline void CalcBN2OffsetAndParams();
+    __aicore__ inline void CalcBN2Offset();
+    __aicore__ inline void CalcBN2Params();
 
     __aicore__ inline void CalcSInnerOffsetAndParams(const uint32_t sInnerLoopIdx);
 
@@ -859,7 +860,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
     beforeBlockSplitBn2Nums = coreStartIdx[tmpBlockIdx];
 }
 
-template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::CalcBN2OffsetAndParams()
+template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::CalcBN2Offset()
 {
     if constexpr (LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::BSH) {
         // B,1,N2,G,D
@@ -891,6 +892,10 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
             tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
         }
     }
+}
+
+template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::CalcBN2Params()
+{
     blockTableBaseOffset = bIdx * maxBlockNumPerBatch;
     s2BatchBaseOffset = kvPaddingBeginOffset; // 需确认PA是否从左padding起始位置开始分片
     attenMaskCoreOffset = bIdx * attentMaskSize + kvPaddingBeginOffset;
@@ -937,11 +942,9 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
     UpdateCopyKvParam();
 
     if (pseShiftFlag) {
-        if (pseShiftB == 1) {
-            pseShiftCoreOffset = n2Idx * pseShiftS * gSize;
-        } else {
-            pseShiftCoreOffset = bIdx * qHeadNum * pseShiftS + n2Idx * gSize * pseShiftS;
-        }
+        pseShiftCoreOffset = (pseShiftB == 1) ? (n2Idx * pseShiftS * gSize) :
+            (bIdx * qHeadNum * pseShiftS + n2Idx * gSize * pseShiftS);
+
         if constexpr (FLASH_DECODE) {
             pseShiftCoreOffset += s2Idx * sInnerLoopSize;
         }
@@ -1914,7 +1917,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
             }
 
             // 计算BN2方向的offset
-            CalcBN2OffsetAndParams();
+            CalcBN2Offset();
+            CalcBN2Params();
             // 根据当前块实际长度, 重配flashattention循环条件
             UpdateInnerLoopCond();
             pipe_barrier(PIPE_V);
