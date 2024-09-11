@@ -1089,7 +1089,7 @@ int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlash
         tensorSize.set_msdOutQueueSize(MSD_UB_BASE_WIDTH * tilingData.promptAttentionBaseParams.get_headSize() * sizeof(half));
 
         // msd UB size
-        msdUbSize = (int64_t)tensorSize.get_msdInQueueSize() + (int64_t)tensorSize.get_msdQRowSumBuffSize() + (int64_t)tensorSize.get_msdAMaxResBuffSize() + (int64_t)tensorSize.get_msdAMaxTmpBuffSize() + (int64_t)tensorSize.get_msdSoftmaxResAmaxBuffSize() + 
+        msdUbSize = (int64_t)tensorSize.get_msdInQueueSize() + (int64_t)tensorSize.get_msdQRowSumBuffSize() * NUM_2 + (int64_t)tensorSize.get_msdAMaxResBuffSize() * NUM_2 + (int64_t)tensorSize.get_msdAMaxTmpBuffSize() + (int64_t)tensorSize.get_msdSoftmaxResAmaxBuffSize() + 
                     (int64_t)tensorSize.get_msdSoftmaxRowSumScaleBuffSize() + (int64_t)tensorSize.get_msdScaleBuffSize() + (int64_t)tensorSize.get_msdOffsetBuffSize() + 
                     (int64_t)tensorSize.get_msdTmpMm1BuffSize() + (int64_t)tensorSize.get_msdTmpMm2BuffSize() + (int64_t)tensorSize.get_msdOutQueueSize();
      }

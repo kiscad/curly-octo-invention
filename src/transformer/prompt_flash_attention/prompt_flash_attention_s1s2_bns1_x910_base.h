@@ -515,8 +515,8 @@ protected:
 
     // ub for msd
     TBuf<> msdAMaxTmpBuff;
-    TBuf<> msdAMaxResBuff;
-    TBuf<> msdQRowSumBuff;
+    TBuf<> msdAMaxResBuff[2];
+    TBuf<> msdQRowSumBuff[2];
 
     TBuf<> msdSoftmaxResAmaxBuff[2];
     TBuf<> msdSoftmaxRowSumScaleBuff[2];
@@ -722,8 +722,8 @@ protected:
     uint32_t isKvContinuous = 0;
     uint32_t fromFused = 0;
 
-    LocalTensor<FT> msdMaxBmm1Ub;
-    LocalTensor<FT> msdRowSumUb;
+    LocalTensor<FT> msdMaxBmm1Ub[2];
+    LocalTensor<FT> msdRowSumUb[2];
 
     LocalTensor<FT> msdMaxBmm2Ub[2];
     LocalTensor<FT> msdSoftmaxScaleResRowSumUb[2];
@@ -797,7 +797,7 @@ protected:
         
         if (PFAT::msdMode == MsdMode::MSD_ON && 
 		    (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 0)) {
-            LocalTensor<float> qRowSumUb = msdQRowSumBuff.Get<float>();
+            LocalTensor<float> qRowSumUb = msdQRowSumBuff[0].Get<float>(); // to be modified by perchannel
             uint32_t gSize = this->tilingData->promptAttentionBaseParams.seqSize;
             Muls(qRowSumUb, qRowSumUb, static_cast<float>(this->tilingData->promptAttentionBaseParams.scaleValue), gSize * FP32_ONE_BLOCK_SIZE_PFA);
             pipe_barrier(PIPE_V);
@@ -1571,8 +1571,10 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitMsd(__gm_
 
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitMsdBuffers(__gm__ uint8_t* workspace) {
-    msdMaxBmm1Ub = msdAMaxResBuff.Get<FT>();
-    msdRowSumUb = msdQRowSumBuff.Get<FT>();
+    msdMaxBmm1Ub[0] = msdAMaxResBuff[0].Get<FT>();
+    msdMaxBmm1Ub[1] = msdAMaxResBuff[1].Get<FT>();
+    msdRowSumUb[0] = msdQRowSumBuff[0].Get<FT>();
+    msdRowSumUb[1] = msdQRowSumBuff[1].Get<FT>();
 
     msdMaxBmm2Ub[0] = msdSoftmaxResAmaxBuff[0].Get<FT>();
     msdMaxBmm2Ub[1] = msdSoftmaxResAmaxBuff[1].Get<FT>();
@@ -1699,8 +1701,10 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
     if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
         PFA_InitQueue(msdInQueue, 1, tilingData->promptAttentionTensorSizeRect.msdInQueueSize);
         PFA_InitBuffer(msdAMaxTmpBuff, tilingData->promptAttentionTensorSizeRect.msdAMaxTmpBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
-        PFA_InitBuffer(msdAMaxResBuff, tilingData->promptAttentionTensorSizeRect.msdAMaxResBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
-        PFA_InitBuffer(msdQRowSumBuff, tilingData->promptAttentionTensorSizeRect.msdQRowSumBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
+        PFA_InitBuffer(msdAMaxResBuff[0], tilingData->promptAttentionTensorSizeRect.msdAMaxResBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
+        PFA_InitBuffer(msdAMaxResBuff[1], tilingData->promptAttentionTensorSizeRect.msdAMaxResBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
+        PFA_InitBuffer(msdQRowSumBuff[0], tilingData->promptAttentionTensorSizeRect.msdQRowSumBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
+        PFA_InitBuffer(msdQRowSumBuff[1], tilingData->promptAttentionTensorSizeRect.msdQRowSumBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
         PFA_InitBuffer(msdSoftmaxResAmaxBuff[0], tilingData->promptAttentionTensorSizeRect.msdSoftmaxResAmaxBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
         PFA_InitBuffer(msdSoftmaxResAmaxBuff[1], tilingData->promptAttentionTensorSizeRect.msdSoftmaxResAmaxBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
         PFA_InitBuffer(msdSoftmaxRowSumScaleBuff[0], tilingData->promptAttentionTensorSizeRect.msdSoftmaxRowSumScaleBuffSize + PFA_BUFFER_SIZE_BYTE_256B);
