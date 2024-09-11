@@ -1371,7 +1371,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantParaShapeLegal(const gert::Shape &inp
     if (antiquantMode_ == PER_TOKEN_MODE) { // per-token
         return CheckKVAntiQuantPerToken(inputParaShape);
     } else if (inputParaShape.GetDimNum() == DIM_PER_TENSOR) { // per-tensor
-        antiquantMode_ = 0;
+        antiquantMode_ = PER_CHANNEL_MODE;
         antiquantPerTensorFlag_ = 1;
         OPS_ERR_IF((inputParaShape != expectParamShapePerTensor),
                    OPS_LOG_E(context_->opName,
@@ -1424,13 +1424,13 @@ ge::graphStatus IFATiling::CheckAntiQuantParam(const gert::Tensor *antiquantScal
     }
 
     ge::DataType antiquantScaleType = antiquantScaleDesc->GetDataType();
-    if (antiquantMode_ == 0) { // per-tensor and per-channel
+    if (antiquantMode_ == DEQUANT_PER_CHANNEL_MODE) { // per-tensor and per-channel
         if (antiquantScaleType != inputQType_) {
             OPS_LOG_E(context_->opName, "illegal datatype of antiquant scale, it should be same with input qtype");
             return ge::GRAPH_FAILED;
         }
     }
-    if (antiquantMode_ == 1) {
+    if (antiquantMode_ == DEQUANT_PER_TOKEN_MODE) {
         if (antiquantScaleType != ge::DT_FLOAT) {
             OPS_LOG_E(context_->opName, "per-token mode is enabled, datatype of antiquant scale should be float32 ");
             return ge::GRAPH_FAILED;
@@ -1532,16 +1532,16 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
             return ge::GRAPH_FAILED;
         }
 
-        if (antiquantMode_ == 2) { // 2:per tensor head
-          antiquantMode_ = 0;
+        if (antiquantMode_ == DEQUANT_PER_TENSOR_HEAD_MODE) { // 2:per tensor head
+          antiquantMode_ = PER_CHANNEL_MODE;
           antiquantPerHeadFlag_ = 1;
         }
-        if (antiquantMode_ == 3) { // 3:per token head
-          antiquantMode_ = 1;
+        if (antiquantMode_ == DEQUANT_PER_TOKEN_HEAD_MODE) { // 3:per token head
+          antiquantMode_ = PER_TOKEN_MODE;
           antiquantPerHeadFlag_ = 1;
         }
-        if (antiquantMode_ == 4) { // 4:per token + pageAttention scale/offset
-          antiquantMode_ = 1;
+        if (antiquantMode_ == DEQUANT_PER_TOKEN_PA_MODE) { // 4:per token + pageAttention scale/offset
+          antiquantMode_ = PER_TOKEN_MODE;
           antiquantParamsInPagedAttentionFlag_ = 1;
           OPS_ERR_IF(!pageAttentionFlag_,
                      OPS_LOG_E(context_->opName,
@@ -1594,7 +1594,7 @@ ge::graphStatus IFATiling::ProcessBlockTable()
                          maxActualseq_, blockSize_, maxBlockNumPerBatch_),
                return ge::GRAPH_FAILED);
 
-    if ((antiquantMode_ == 1) && antiquantParamsInPagedAttentionFlag_) {
+    if ((antiquantMode_ == PER_TOKEN_MODE) && antiquantParamsInPagedAttentionFlag_) {
         // 在处理pa相关信息时，才能获取到totalBlockNum_用于scale/offset校验
         if (CheckKVAntiQuantParamsInPagedAttention() != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;
@@ -1795,7 +1795,7 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen()
                    return ge::GRAPH_FAILED);
     }
 
-    if (antiquantMode_ == 1) {
+    if (antiquantMode_ == PER_TOKEN_MODE) {
         uint32_t perTokenSize = GetAntiquantSeqLength();
         OPS_ERR_IF((totalS > perTokenSize),
                    OPS_LOG_E(context_->opName,
@@ -2462,7 +2462,7 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint8_t layoutVal{0}, inputQVal{0}, inputKvVal{0}, outputVal{0}, originVal{0};
     uint8_t splitKvVal = kvSplit_ > 0 ? 1 : 0;
     uint8_t paVal = pageAttentionFlag_ == true ? 1 * 2 : 0;
-    uint8_t antiquantModeVal = antiquantMode_ == 1 ? 1 * 4 : 0;
+    uint8_t antiquantModeVal = antiquantMode_ == PER_TOKEN_MODE ? 1 * 4 : 0;
     uint64_t modeVal = sysPrefixFlag_ ? 2 : 1;
 
     // page attention 新模板上线后删除这里的特殊处理
