@@ -71,7 +71,7 @@ int CreateAclTensor(const std::vector<T>& hostData, const std::vector<int64_t>& 
     strides[i] = shape[i + 1] * strides[i + 1];
   }
  
-  // Call the aclCreateTensor interface to create aclSensor.
+  // Call the aclCreateTensor interface to create aclTensor.
   *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
                             shape.data(), shape.size(), *deviceAddr);
   return 0;
@@ -86,11 +86,12 @@ int main() {
  
   // 2. To construct input and output, it is necessary to customize the construction according to the API interface.
   std::vector<int64_t> queryShape = {4, 5, 1, 128}; // BNSD
-  std::vector<int64_t> keyShape = {4, 5, 2048, 128}; // BNSD
-  std::vector<int64_t> valueShape = {4, 5, 2048, 128}; // BNSD
+  std::vector<int64_t> keyShape = {64, 5, 128, 128}; // [Blocknum,KVN,blocksize,D]
+  std::vector<int64_t> valueShape = {64, 5, 128, 128}; // [Blocknum,KVN,blocksize,D]
   std::vector<int64_t> attenShape = {4, 1, 1, 2048}; // B 1 S1 S2
   std::vector<int64_t> outShape = {4, 5, 1, 128}; // BNSD
-  std::vector<int64_t> blockTableShape = {4, 16}; //第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq
+  std::vector<int64_t> blockTableShape = {4, 16}; //The length of the first dimension must be equal to B, 
+                                                  //and the length of the second dimension cannot be less than maxBlockNumPerSeq
   void *queryDeviceAddr = nullptr;
   void *keyDeviceAddr = nullptr;
   void *valueDeviceAddr = nullptr;
