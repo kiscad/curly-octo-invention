@@ -2155,6 +2155,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     if (enablePA) {
+        OPS_ERR_IF(inputType == ge::DT_INT8,
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                    "Query DataType can't be INT8 when PA enable"),
+                    return ge::GRAPH_FAILED);
+
         OPS_ERR_IF(curShortSocName == platform_ascendc::SocVersion::ASCEND310P,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "not support 310P when blockTable is not null"),
@@ -3631,7 +3636,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
 
             int64_t maskBmm2ShareSize = std::max(int64_t(queueBufferSize * pseMaskMaxSize),
                 int64_t(tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() * typeByteSize));
-            ubSizeRemain = ubSize - apiTmpSize - (tilingData.promptAttentionTensorSizeRect.get_mmResUbSize() * NUM_2 + // 2:2 mm ub
+            ubSizeRemain = ubSize - apiTmpSize - (tilingData.promptAttentionTensorSizeRect.get_mmResUbSize() * NUM_2 +  // 2:2 mm ub
                         tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() +       // bmm2ResPrev resident in UB
                         SOFTMAX_BUFFER_NUM * tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize()) *
                         typeByteSize - maskBmm2ShareSize - tilingData.promptAttentionTensorSizeRect.get_selectSpaceUbSize() -
@@ -3696,14 +3701,14 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     if (enablePA) {
         minFactor = 64;  // In the PA scenario, Souter starts cutting from 64 and tries to ensure that Sinner does not cut, so that Single is a multiple of blockSize
     }
-    if (tilingData.promptAttentionBaseParams.get_seqSize() <= CVDIFF_SMALL_QS_THRESHOLDS) { // Minimum basic block size
-        minFactor = CVDIFF_SMALL_QS_THRESHOLDS; // Reduce S1 to avoid unnecessary calculation of mm1
+    if (tilingData.promptAttentionBaseParams.get_seqSize() <= CVDIFF_SMALL_QS_THRESHOLDS) {  // Minimum basic block size
+        minFactor = CVDIFF_SMALL_QS_THRESHOLDS;  // Reduce S1 to avoid unnecessary calculation of mm1
         if ((tilingData.promptAttentionBaseParams.get_seqInnerSize() > CVDIFF_SINNER_FACTOR_SMALL_QS)
-            && (tilingData.promptAttentionBaseParams.get_useMask() == 0)) { // Only in scenes without masks can it be set to 2048
+            && (tilingData.promptAttentionBaseParams.get_useMask() == 0)) {  // Only in scenes without masks can it be set to 2048
             if (enableMsd) {
                 rectangleFactor = CVDIFF_SINNER_FACTOR_DEFAULT; 
             } else {
-                rectangleFactor = CVDIFF_SINNER_FACTOR_SMALL_QS; // Increase S2 to improve softmax throughput
+                rectangleFactor = CVDIFF_SINNER_FACTOR_SMALL_QS;  // Increase S2 to improve softmax throughput
             }
         }
         softmaxSOuterFactor = softmaxUbSize / rectangleFactor;
@@ -3829,7 +3834,7 @@ ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context) {
         .hasKeyAntiquantOffset = 0
     };
     auto ret = ConvertContextToPFAParams(context, contextParamsForPFATiling);
-    uint64_t tilingKey = 7; // 7: default tiling key
+    uint64_t tilingKey = 7;  // 7: default tiling key
     uint32_t blockDimToBeSet;
     ret = flashTiling.RunBigKernelTilingWithParams(contextParamsForPFATiling, tilingKey, blockDimToBeSet, tilingData);
     tilingKey += BENCHMARK_TILING_KEY;

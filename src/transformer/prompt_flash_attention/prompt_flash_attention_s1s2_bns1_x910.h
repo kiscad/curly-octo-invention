@@ -1819,6 +1819,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1ResDoVecBmm2C
         // Reuse softmaxExp Ub to copy sum.
         LocalTensor<float> softmaxSumTmp = this->softmaxExpUb_.template Get<float>(this->softmaxSumSize);
         DataCopy(softmaxSumTmp, this->softmaxSumUb, this->softmaxSumSize);
+        pipe_barrier(PIPE_V);
         this->copyOutPrevIter = true;
         this->needAdd = !params->isFirstInnerIter;    // When the first loop is the last loop, no add is required.
     }
