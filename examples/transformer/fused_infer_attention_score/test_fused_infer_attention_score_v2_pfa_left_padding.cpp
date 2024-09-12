@@ -118,8 +118,8 @@ int main() {
   int64_t valueShapeSize = GetShapeSize(valueShape); // BNSD
   int64_t attenShapeSize = GetShapeSize(attenShape);
   int64_t outShapeSize = GetShapeSize(outShape); // BNSD
-  int64_t antiquantScaleShapeSize = GetShapeSize(antiquantScaleShape); // BNSD
-  int64_t antiquantOffsetShapeSize = GetShapeSize(antiquantOffsetShape); // BNSD
+  int64_t antiquantScaleShapeSize = GetShapeSize(antiquantScaleShape); // 2N1D
+  int64_t antiquantOffsetShapeSize = GetShapeSize(antiquantOffsetShape); // 2N1D
   int64_t queryPaddingShapeSize = GetShapeSize(queryPaddingShape);
   int64_t kvPaddingShapeSize = GetShapeSize(kvPaddingShape);
   std::vector<float> queryHostData(queryShapeSize, 1);

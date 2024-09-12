@@ -89,7 +89,7 @@ int main() {
   std::vector<int64_t> queryShape = {2, 4, 1023, 128}; // BNSD
   std::vector<int64_t> keyShape = {2, 1, 2047, 128}; // BNSD
   std::vector<int64_t> valueShape = {2, 1, 2047, 128}; // BNSD
-  std::vector<int64_t> pseShiftShape = {2, 4, 1023, 2047}; // BNSD
+  std::vector<int64_t> pseShiftShape = {2, 4, 1023, 2047}; // B, N, Q_S, KV_S
   std::vector<int64_t> attenShape = {2048, 2048}; // S1 S2
   std::vector<int64_t> outShape = {2, 4, 1023, 128}; // BNSD
   void *queryDeviceAddr = nullptr;
@@ -107,7 +107,7 @@ int main() {
   int64_t queryShapeSize = GetShapeSize(queryShape); // BNSD
   int64_t keyShapeSize = GetShapeSize(keyShape); // BNSD
   int64_t valueShapeSize = GetShapeSize(valueShape); // BNSD
-  int64_t pseShiftShapeSize = GetShapeSize(pseShiftShape); // BNSD
+  int64_t pseShiftShapeSize = GetShapeSize(pseShiftShape); // B, N, Q_S, KV_S
   int64_t attenShapeSize = GetShapeSize(attenShape); // S1 S2
   int64_t outShapeSize = GetShapeSize(outShape); // BNSD
   std::vector<float> queryHostData(queryShapeSize, 1);
