@@ -245,6 +245,16 @@
         -   公共前缀的S加上key或value的S的结果，要满足原先key或value的S的限制
         -   prefix不支持PageAttention场景、不支持左padding场景、不支持tensorlist场景
         -   prefix场景，sparse为0或1时，如果传入attenmask，则S2需大于等于actualSharedPrefixLen与key的S长度之和
+   -   kv伪量化参数分离
+      - keyAntiquantMode 和 valueAntiquantMode需要保持一致
+      - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
+      - KeyAntiquantScale 和valueAntiquantScale都不为空时，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，其shape需要保持一致
+      - 支持per-token模式，且要求两个参数的shape均为\(B, S\)，数据类型固定为FLOAT32。
+      - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+      - keyAntiquantScale与valueAntiquantScale非空场景，要求query的s小于等于16。
+      - keyAntiquantScale与valueAntiquantScale非空场景，要求query的dtype为BFLOAT16,key、value的dtype为INT8，输出的dtype为BFLOAT16。
+      - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensolist、左padding、page attention、prefix、pseshift特性。
+      - per-channel模式暂不支持，该模式两个参数的shape支持\(N,  D\)，\(N, 1 D\)，\(H\)，参数数据类型和query数据类型相同。
 
 - **当Q_S等于1时**：
   -   query，key，value输入，功能使用限制如下：
