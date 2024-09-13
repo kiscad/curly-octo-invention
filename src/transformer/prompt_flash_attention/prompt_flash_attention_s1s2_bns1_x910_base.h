@@ -250,8 +250,8 @@ public:
         uint32_t bmm1TensorBAddr_low = bmm1LocalInfo.GetValue(4);
         uint32_t bmm1BlockTableAddr_high = bmm1LocalInfo.GetValue(5);
         uint32_t bmm1BlockTableAddr_low = bmm1LocalInfo.GetValue(6);
-        uint64_t bmm1TensorBAddr = (static_cast<uint64_t>(bmm1TensorBAddr_high) << 32) | static_cast<uint64_t>(bmm1TensorBAddr_low);
-        uint64_t bmm1BlockTableAddr = (static_cast<uint64_t>(bmm1BlockTableAddr_high) << 32) | static_cast<uint64_t>(bmm1BlockTableAddr_low);
+        uint64_t bmm1TensorBAddr = (static_cast<uint64_t>(bmm1TensorBAddr_high) << 32U) | static_cast<uint64_t>(bmm1TensorBAddr_low);
+        uint64_t bmm1BlockTableAddr = (static_cast<uint64_t>(bmm1BlockTableAddr_high) << 32U) | static_cast<uint64_t>(bmm1BlockTableAddr_low);
 
         // In other scenarios, the tiling result in the tilingptr configured on the V side is used.
         __gm__ PromptFlashAttentionTilingData* tilingDataPtr = reinterpret_cast<__gm__ PromptFlashAttentionTilingData*>(tilingPtr);
@@ -369,8 +369,8 @@ public:
         uint32_t bmm2TensorBAddr_low = bmm2LocalInfo.GetValue(4);
         uint32_t bmm2BlockTableAddr_high = bmm2LocalInfo.GetValue(5);
         uint32_t bmm2BlockTableAddr_low = bmm2LocalInfo.GetValue(6);
-        uint64_t bmm2TensorBAddr = (static_cast<uint64_t>(bmm2TensorBAddr_high) << 32) | static_cast<uint64_t>(bmm2TensorBAddr_low);
-        uint64_t bmm2BlockTableAddr = (static_cast<uint64_t>(bmm2BlockTableAddr_high) << 32) | static_cast<uint64_t>(bmm2BlockTableAddr_low);
+        uint64_t bmm2TensorBAddr = (static_cast<uint64_t>(bmm2TensorBAddr_high) << 32U) | static_cast<uint64_t>(bmm2TensorBAddr_low);
+        uint64_t bmm2BlockTableAddr = (static_cast<uint64_t>(bmm2BlockTableAddr_high) << 32U) | static_cast<uint64_t>(bmm2BlockTableAddr_low);
 
         // In other scenarios, the tiling result in the tilingptr configured on the V side is used.
         __gm__ PromptFlashAttentionTilingData* tilingDataPtr = reinterpret_cast<__gm__ PromptFlashAttentionTilingData*>(tilingPtr);

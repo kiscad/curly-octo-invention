@@ -289,9 +289,9 @@ size_t PromptFlashAttentionTiling::GetPFAWorkSpaceSize(PromptFlashAttentionTilin
 
 ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(uint64_t& tilingKey,
     ContextParamsForPFATiling& contextKeyParams, bool useNewTiling, PromptFlashAttentionTilingData &tilingData) {
-    auto inputDataType = contextKeyParams.inputDataType; // input q
+    auto inputDataType = contextKeyParams.inputDataType;  // input q
     auto attenMaskElemType = contextKeyParams.maskDataType;
-    auto outputDataType = contextKeyParams.outputDataType; // output tensor
+    auto outputDataType = contextKeyParams.outputDataType;  // output tensor
     tilingData.promptAttentionBaseParams.set_attenMaskElemType(attenMaskElemType);
 
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
@@ -1592,7 +1592,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     
     int32_t actualSeqKVPerBatch = 0;
     int32_t blockNumPerBatch = 0;
-    int32_t blockNumValid = 0;
+    int64_t blockNumValid = 0;
     int32_t maxBlockNumPerBatch = 0;
     for (int32_t i = 0; i < b; i++) {
         actualSeqKVPerBatch = actualSeqLenKV->GetShapeSize() > 1 ? static_cast<int32_t>(actualSeqLenKV->GetData<int64_t>()[i]) :
@@ -1608,7 +1608,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
         PAlayoutType = 1;  // If it is three-dimensional, PAlayoutType = 1
         OPS_ERR_IF(((tempBlockSize != *blockSize) || (tempH * headNumRatio != h)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the dim of key [%d, %d, %d] is wrong, which should be [>=%d, %d, %d] when PA enable", keyDim1,
+                    "the dim of key [%d, %d, %d] is wrong, which should be [>=%ld, %d, %d] when PA enable", keyDim1,
                     keyDim2, keyDim3, blockNumValid, *blockSize, h / headNumRatio),  // When assigning headNumRatio, it is guaranteed that it will not be 0
                     return false);
         // In the BSH input of the PA scenario, it is required that the h of the KV matrix does not exceed 65535. The dim and dim3 of the K/V have already been verified to be equal, so only the K matrix is verified here
@@ -1621,7 +1621,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
         PAlayoutType = 0;  // If it is four-dimensional, PAlayoutType = 0
         OPS_ERR_IF(((tempN * headNumRatio != n) || (tempBlockSize != *blockSize) || (tempD != (h / n))),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the dim of key [%d, %d, %d, %d] is wrong, which should be [>=%d, %d, %d, %d] when PA enable",
+                    "the dim of key [%d, %d, %d, %d] is wrong, which should be [>=%ld, %d, %d, %d] when PA enable",
                     keyDim1, keyDim2, keyDim3, keyDim4, blockNumValid, n / headNumRatio, *blockSize, (h / n)),
                     return false);
     }
@@ -1630,13 +1630,13 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     if (layoutStr == "BNSD" || layoutStr == "BNSD_BSND" || layoutStr == "NSD") {
         OPS_ERR_IF(((keyDim != 3) && (keyDim != 4)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the layout of query is %s, key and value layout should be [>=%d, %d, %d] or [>=%d, %d, %d, %d] when PA enable",
+                    "the layout of query is %s, key and value layout should be [>=%ld, %d, %d] or [>=%ld, %d, %d, %d] when PA enable",
                     layoutStr.c_str(), blockNumValid, *blockSize, h, blockNumValid, n, *blockSize, (h / n)),
                     return false);
     } else if (layoutStr == "BSH" || layoutStr == "BSND") {
         OPS_ERR_IF(keyDim != 3,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the layout of query is %s, key and value layout should be [>=%d, %d, %d] when PA enable",
+                    "the layout of query is %s, key and value layout should be [>=%ld, %d, %d] when PA enable",
                     layoutStr.c_str(), blockNumValid, *blockSize, h),
                     return false);
     } else {
@@ -1664,7 +1664,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
 
     OPS_ERR_IF((keyDim1 < blockNumValid),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "the first dim of key(%d) should not less than valid block num(%d) when PA enable",
+                    "the first dim of key(%d) should not less than valid block num(%ld) when PA enable",
                     keyDim1, blockNumValid),
                     return false);
 
@@ -3314,7 +3314,7 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTiling(uint32_t hDivN, uint3
                                                            uint32_t& sInnerFactor, PromptFlashAttentionTilingData& tilingData)
 {
     // D is not split, S2 is fixed and cut into 128 sizes, S1 adjusts the size for splitting
-    uint32_t minFactor = 128U;  // Souter
+    uint32_t minFactor = 128U;       // Souter
     uint32_t rectangleFactor = 128U; // Sinner
     uint32_t seqFactorThreshold = 128U;
     uint32_t dSplitFactor = hDivN;
@@ -3590,7 +3590,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
     GetAscendAntiQuantMaxMinTmpSize(srcShape, scaleShape, false, ge::DT_INT8, inputType, kvAntiquantApiSizeMax, kvAntiquantApiSize);
     // Minimum antiquant ub: api + scale offset + input/output only processes one line at a time
     int64_t minAntiquantUbSizeNeed = kvAntiquantApiSize + tilingData.promptAttentionBaseParams.get_alignedHeadSize() * 2 * FLOAT16SIZE + // scale offset fp16
-                tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE); // 输入int8 输出fp16
+                tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE); // Input int8, Output fp16
 
     // post quant perchannel ub size
     int64_t postQuantUbSize = 0;

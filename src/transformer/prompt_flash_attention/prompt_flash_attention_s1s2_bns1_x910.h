@@ -2309,19 +2309,19 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::InitEachCoreWorks
     if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {  // If compute type is different，the offset size here is different.
         GlobalTensor<uint32_t> workspaceGmPA;  //  storage PA callback structure data
         workspaceGmPA.SetGlobalBuffer((__gm__ uint32_t*)this->workspaceGm[buff_offset].GetPhyAddr());
-        int32_t PAStructSize = 64 / sizeof(uint32_t);  //  dcci cacheline 64B alignment  16 * 4B = 64B
+        int32_t paStructSize = 64 / sizeof(uint32_t);  //  dcci cacheline 64B alignment  16 * 4B = 64B
         int32_t NumOfBmm = 2;
-        int32_t baseCBDataOffset = coreIdx * PAStructSize * NumOfBmm * reuseWorkspaceRatio;
+        int64_t baseCBDataOffset = coreIdx * paStructSize * NumOfBmm * reuseWorkspaceRatio;
         this->bmm1CBDataGm[0].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset].GetPhyAddr());
         this->bmm1CBDataPtr[0] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset].GetPhyAddr();
-        this->bmm1CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize].GetPhyAddr());
-        this->bmm1CBDataPtr[1] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize].GetPhyAddr();
+        this->bmm1CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize].GetPhyAddr());
+        this->bmm1CBDataPtr[1] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize].GetPhyAddr();
 
-        this->bmm2CBDataGm[0].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize * reuseWorkspaceRatio].GetPhyAddr());
-        this->bmm2CBDataPtr[0] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize * reuseWorkspaceRatio].GetPhyAddr();
-        this->bmm2CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize * reuseWorkspaceRatio + PAStructSize].GetPhyAddr());
-        this->bmm2CBDataPtr[1] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + PAStructSize * reuseWorkspaceRatio + PAStructSize].GetPhyAddr();
-        buff_offset += blockNum * baseCBDataOffset + PAStructSize * reuseWorkspaceRatio + PAStructSize * reuseWorkspaceRatio;
+        this->bmm2CBDataGm[0].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize * reuseWorkspaceRatio].GetPhyAddr());
+        this->bmm2CBDataPtr[0] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize * reuseWorkspaceRatio].GetPhyAddr();
+        this->bmm2CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize * reuseWorkspaceRatio + paStructSize].GetPhyAddr());
+        this->bmm2CBDataPtr[1] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize * reuseWorkspaceRatio + paStructSize].GetPhyAddr();
+        buff_offset += blockNum * baseCBDataOffset + paStructSize * reuseWorkspaceRatio + paStructSize * reuseWorkspaceRatio;
     }
     
     if constexpr ( PFAT::msdMode == MsdMode::MSD_ON) {  
