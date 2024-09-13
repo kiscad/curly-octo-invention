@@ -71,7 +71,7 @@ int CreateAclTensor(const std::vector<T>& hostData, const std::vector<int64_t>& 
     strides[i] = shape[i + 1] * strides[i + 1];
   }
  
-  // Call the aclCreateTensor interface to create aclSensor.
+  // Call the aclCreateTensor interface to create aclTensor.
   *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
                             shape.data(), shape.size(), *deviceAddr);
   return 0;
@@ -94,7 +94,7 @@ int main() {
   std::vector<int64_t> keyAntiquantScaleShape = {1, 16};// B S: pertoken
   std::vector<int64_t> keyAntiquantOffsetShape = {1, 16};// B S: pertoken
   std::vector<int64_t> valueAntiquantScaleShape = {1, 16}; // B S: pertoken
-  std::vector<int64_t> valueAntiquantOffsetShape = {{1, 16}; // B S: pertoken
+  std::vector<int64_t> valueAntiquantOffsetShape = {1, 16}; // B S: pertoken
 
   void *queryDeviceAddr = nullptr;
   void *keyDeviceAddr = nullptr;
@@ -163,18 +163,18 @@ int main() {
   ret = CreateAclTensor(outHostData, outShape, &outDeviceAddr, aclDataType::ACL_BF16, &outTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   //antiquant params
-  ret = CreateAclTensor(keyAntiquantScaleHostData, keyAntiquantScaleShape, &keyAntiquantScaleDeviceAddr, aclDataType::ACL_BF16, &keyAntiquantScaleTensor);
+  ret = CreateAclTensor(keyAntiquantScaleHostData, keyAntiquantScaleShape, &keyAntiquantScaleDeviceAddr, aclDataType::ACL_FLOAT, &keyAntiquantScaleTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
-  ret = CreateAclTensor(keyAntiquantOffsetHostData, keyAntiquantOffsetShape, &keyAntiquantOffsetDeviceAddr, aclDataType::ACL_BF16, &keyAntiquantOffsetTensor);
+  ret = CreateAclTensor(keyAntiquantOffsetHostData, keyAntiquantOffsetShape, &keyAntiquantOffsetDeviceAddr, aclDataType::ACL_FLOAT, &keyAntiquantOffsetTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
-  ret = CreateAclTensor(valueAntiquantScaleHostData, valueAntiquantScaleShape, &valueAntiquantScaleDeviceAddr, aclDataType::ACL_BF16, &valueAntiquantScaleTensor);
+  ret = CreateAclTensor(valueAntiquantScaleHostData, valueAntiquantScaleShape, &valueAntiquantScaleDeviceAddr, aclDataType::ACL_FLOAT, &valueAntiquantScaleTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
-  ret = CreateAclTensor(valueAntiquantOffsetHostData, valueAntiquantOffsetShape, &valueAntiquantOffsetDeviceAddr, aclDataType::ACL_BF16, &valueAntiquantOffsetTensor);
+  ret = CreateAclTensor(valueAntiquantOffsetHostData, valueAntiquantOffsetShape, &valueAntiquantOffsetDeviceAddr, aclDataType::ACL_FLOAT, &valueAntiquantOffsetTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
 
   std::vector<int64_t> actualSeqlenVector = {2};
   auto actualSeqLengths = aclCreateIntArray(actualSeqlenVector.data(), actualSeqlenVector.size());
-  int64_t numHeads=2; // N
+  int64_t numHeads=1; // N
   int64_t numKeyValueHeads = numHeads;
   double scaleValue= 1 / sqrt(128); // 1/sqrt(d)
   int64_t preTokens = 65535;
