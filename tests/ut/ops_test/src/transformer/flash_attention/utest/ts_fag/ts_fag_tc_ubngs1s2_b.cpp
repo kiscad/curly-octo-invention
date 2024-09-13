@@ -29,7 +29,7 @@ const auto Tc_Fag_Ubngs1s2Bb_BatchCase = ::testing::Values(
 
     FagCase("Fag_Ubngs1s2Bb_Case_001_BNSD", true,                   /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, true),          /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000000110123099UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */

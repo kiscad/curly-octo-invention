@@ -756,7 +756,7 @@ __aicore__ inline void
         auto tmpTensor = vecOutQue1.AllocTensor<T2>();
         DataCopy(tmpTensor, mm1Res, sQ * bIn * n * g * sKVAlign + bIn * n * g * sKVAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
-        for (auto i = 0; i < bIn * n * g; i++) {
+        for (int64_t i = 0; i < bIn * n * g; i++) {
             int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT);
             int64_t dstBatchOffset = i * sQ * sKVAlign;
             NZ2ND(mm1Res, tmpTensor, sQ, sKVAlign, srcBatchOffset, dstBatchOffset);
@@ -1063,7 +1063,7 @@ __aicore__ inline void
         auto tmpTensor = vecOutQue1.AllocTensor<T2>();
         DataCopy(tmpTensor, reMatmulResInner, sQ * bIn * n * g * sKVAlign + bIn * n * g * sKVAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
-        for (auto i = 0; i < bIn * n * g; i++) {
+        for (int64_t i = 0; i < bIn * n * g; i++) {
             int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT);
             int64_t dstBatchOffset = i * sQ * sKVAlign;
             NZ2ND(reMatmulResInner, tmpTensor, sQ, sKVAlign, srcBatchOffset, dstBatchOffset);

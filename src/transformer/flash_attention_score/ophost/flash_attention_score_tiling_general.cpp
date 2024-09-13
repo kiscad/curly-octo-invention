@@ -989,7 +989,7 @@ void FlashAttentionScoreTilingBase::GetActualSeqLenData(int64_t inputIdx, std::a
     }
     res[0] = value[0];
     actualLen++;
-    for (auto i = 1; i < actualSeqLenShape.GetDim(0); ++i) {
+    for (int64_t i = 1; i < actualSeqLenShape.GetDim(0); ++i) {
         res[i] = value[i] - value[i - 1];
         actualLen++;
     }
@@ -1262,7 +1262,7 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
             }
         } else if (tilingData.inputParams.get_layoutType() == LAYOUT_TND) {
             int64_t accumS1S2 = 0;
-            for (auto i = 0; i < bSize; i++) {
+            for (int64_t i = 0; i < bSize; i++) {
                 accumS1S2 += (actualSeqLenData[i] * actualSeqLenKvData[i]);
             }
             if (pseBSize == accumS2 * n1Size) {
@@ -1399,7 +1399,7 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
         }
         if (tilingData.inputParams.get_layoutType() == LAYOUT_TND) {
             int64_t accumS1S2 = 0;
-            for (auto i = 0; i < bSize; i++) {
+            for (int64_t i = 0; i < bSize; i++) {
                 accumS1S2 += (actualSeqLenData[i] * actualSeqLenKvData[i]);
             }
             shapeSize = accumS1S2 * n1Size;
@@ -1689,7 +1689,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::PostTiling()
                                  inputParams.get_s1Size() * inputParams.get_s2Size();
         auto layoutType = tilingData.inputParams.get_layoutType();
         if (layoutType == LAYOUT_TND) {
-            for (auto i = 0; i < bSize; i++) {
+            for (int64_t i = 0; i < bSize; i++) {
                 dropTotalSize += (actualSeqLenData[i] * actualSeqLenKvData[i]);
             }
             shapeTotalSize = inputParams.get_n2Size() * inputParams.get_gSize() * dropTotalSize;
@@ -2811,7 +2811,7 @@ protected:
             int64_t baseM = std::min(tmpS1BasicBlock, AlignUp(s1Size, FRACTAL_NUM));
             bmm1.SetFixSplit(baseM, BMM1_BASICBLOCK_N_128, dSize);
         }
-         
+
         if (IsSpecialShape()) {
             if (bmm1.SetFixSplit(BMM1_BASICBLOCK_M_128, BMM1_BASICBLOCK_N_256, BMM1_BASICBLOCK_K_64) != 0) {
                 return false;
@@ -3646,7 +3646,7 @@ protected:
                                  inputParams.get_s1Size() * inputParams.get_s2Size();
         auto layoutType = tilingData.inputParams.get_layoutType();
         if (layoutType == LAYOUT_TND) {
-            for (auto i = 0; i < bSize; i++) {
+            for (int64_t i = 0; i < bSize; i++) {
                 dropTotalSize += (actualSeqLenData[i] * actualSeqLenKvData[i]);
             }
             shapeTotalSize = inputParams.get_n2Size() * inputParams.get_gSize() * dropTotalSize;

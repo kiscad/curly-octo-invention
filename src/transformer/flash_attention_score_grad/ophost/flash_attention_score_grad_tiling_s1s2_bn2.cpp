@@ -523,7 +523,7 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::ProcessPrefix()
         return false;
     }
     auto shapeSize = prefixNTensor->GetShapeSize();
-    for (auto i = 0; i < shapeSize; i++) {
+    for (int64_t i = 0; i < shapeSize; i++) {
         tmpData_.prefixN.push_back(value[i]);
     }
 

@@ -687,7 +687,7 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
     // 清空softmaxGradOutUb
     Duplicate<T2>(softmaxGradOutUb, 0, softmaxGradOutUb.GetSize());
     pipe_barrier(PIPE_V);
-    for (auto i = 0; i < dRange; ++i) {
+    for (int64_t i = 0; i < dRange; ++i) {
         LocalTensor<T1> attentionInUb = vecInQue1.AllocTensor<T1>(); // 必须要放在循环内，做MTE和v之间的pipe等待
         LocalTensor<T1> dxUb = vecInQue1.AllocTensor<T1>();
         auto dAlignOffset = i * splitedDAlign;
@@ -902,7 +902,7 @@ __aicore__ inline void
         auto tmpTensor = vecInQue1.AllocTensor<T2>();
         DataCopy(tmpTensor, dpMatmmulResUb, sQ * nIn * g * sKVAlign + nIn * g * sKVAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
-        for (auto i = 0; i < nIn * g; i++) {
+        for (int64_t i = 0; i < nIn * g; i++) {
             int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT);
             int64_t dstBatchOffset = i * sQ * sKVAlign;
             NZ2ND(dpMatmmulResUb, tmpTensor, sQ, sKVAlign, srcBatchOffset, dstBatchOffset);
@@ -1108,7 +1108,7 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
         auto tmpTensor = vecInQue1.AllocTensor<T2>();
         DataCopy(tmpTensor, reMatmulResInner, sQ * nIn * g * sKVAlign + nIn * g * sKVAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
-        for (auto i = 0; i< nIn * g; i++) {
+        for (int64_t i = 0; i< nIn * g; i++) {
             int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT);
             int64_t dstBatchOffset = i * sQ * sKVAlign;
             NZ2ND(reMatmulResInner, tmpTensor, sQ, sKVAlign, srcBatchOffset, dstBatchOffset);
