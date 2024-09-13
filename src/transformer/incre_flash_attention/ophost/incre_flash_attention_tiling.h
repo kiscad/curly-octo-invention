@@ -475,6 +475,8 @@ private:
     void FillTilingSoftmaxFlashTiling();
     void FillTilingTranspose();
     void FillTilingOutputParams();
+    bool GetBmm1Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType, const uint32_t M);
+    bool GetBmm2Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType, const uint32_t M);
     bool FillTilingBmm(); // may fail
 
     ge::graphStatus CalcSysPrefixWorkSpace();

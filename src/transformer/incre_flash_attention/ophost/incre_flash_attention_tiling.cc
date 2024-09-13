@@ -2341,25 +2341,13 @@ void IFATiling::AdjustPABmm2Tiling() const
               targetBaseK);
 }
 
-bool IFATiling::FillTilingBmm()
+bool IFATiling::GetBmm1Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType,
+                              const uint32_t M)
 {
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
     matmul_tiling::MatmulApiTiling bmm1(ascendcPlatform);
-    matmul_tiling::MatmulApiTiling bmm2(ascendcPlatform);
-
-    matmul_tiling::DataType qType;
-    matmul_tiling::DataType kvType;
-
-    if (!GetMatmulType(inputQType_, &qType) || !GetMatmulType(inputKvType_, &kvType)) {
-        OPS_LOG_E(context_->opName, "get matmul type error");
-        return false;
-    }
     uint32_t baseN;
     uint32_t bmm1OrgKa;
-    uint32_t M = msdIterNum_ * nNumOfQInOneGroup_;
-    if (isSysPrefixTiling_) {
-        M *= batchSizeQ_;
-    }
     bmm1.SetShape(M, sInnerSize_, headDim_);
     bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, false);
     bmm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, true);
@@ -2404,7 +2392,14 @@ bool IFATiling::FillTilingBmm()
         OPS_LOG_E(context_->opName, "bmm1 get tiling fail");
         return false;
     }
+    return true;
+}
 
+bool IFATiling::GetBmm2Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType,
+                              const uint32_t M)
+{
+    auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
+    matmul_tiling::MatmulApiTiling bmm2(ascendcPlatform);
     bmm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, false);
     bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, false);
     if (antiQuantFlag_) {
@@ -2433,8 +2428,23 @@ bool IFATiling::FillTilingBmm()
     if (pageAttentionFlag_) {
         AdjustPABmm2Tiling();
     }
-
     return true;
+}
+
+bool IFATiling::FillTilingBmm()
+{
+    matmul_tiling::DataType qType;
+    matmul_tiling::DataType kvType;
+
+    if (!GetMatmulType(inputQType_, &qType) || !GetMatmulType(inputKvType_, &kvType)) {
+        OPS_LOG_E(context_->opName, "get matmul type error");
+        return false;
+    }
+    uint32_t M = msdIterNum_ * nNumOfQInOneGroup_;
+    if (isSysPrefixTiling_) {
+        M *= batchSizeQ_;
+    }
+    return GetBmm1Tiling(qType, kvType, M) && GetBmm2Tiling(qType, kvType, M);
 }
 
 bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmType)
