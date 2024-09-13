@@ -93,7 +93,7 @@ constexpr uint32_t CVDIFF_MM1RES_UB_SIZE = 16384; // 128 * 128
 constexpr uint32_t CVDIFF_SOUTER_FACTOR_DEFAULT = 128;
 constexpr uint32_t CVDIFF_SMALL_KV_THRESHOLDS = 1024;
 constexpr uint32_t CVDIFF_SINNER_FACTOR_SMALL_KVS = 512;   // kv_s <= 512 scene sinner slice size
-constexpr uint32_t CVDIFF_SINNER_FACTOR_DEFAULT = 1024;    // CV separation general scene sinner slice size
+constexpr uint32_t CVDIFF_SINNER_FACTOR_DEFAULT = 1024;    // CV diff general scene sinner slice size
 constexpr uint32_t CVDIFF_SINNER_FACTOR_SMALL_QS = 2048;   // q_s <= 16 scene sinner slice size
 constexpr uint32_t CVDIFF_MSD_BUFFER_SIZE_512B = 512; // 0.5k
 constexpr uint32_t CVDIFF_MSD_BUFFER_SIZE_1024B = 1024; // 0.5k
@@ -302,10 +302,10 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     tilingKey = 0U;
     // If not in CV diff template,when there is a tail block, tilingKey should increase by 1.
     tilingKey += (tilingMod == TilingMod::CVDIFF) || (isSOuterNoTail && isSInnerNoTail && isDNoTail) ? 0U : 1U;
-    tilingKey += inputDataType == ge::DT_BF16 ? 100U : 0U; // When the input qkv is BF16, add 100
-    tilingKey += inputDataType == ge::DT_INT8 ? 200U : 0U; // When the input qkv is INT8, add 200
-    tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U; // 1002: Add 1000 when using CV diff; Without distinguishing between tail and no tail, add 2 uniformly
-    tilingKey += outputDataType == ge::DT_INT8 ? 20000U : 0U; // When output is INT8, add 20000
+    tilingKey += inputDataType == ge::DT_BF16 ? 100U : 0U;     // When the input qkv is BF16, add 100
+    tilingKey += inputDataType == ge::DT_INT8 ? 200U : 0U;     // When the input qkv is INT8, add 200
+    tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U;  // 1002: Add 1000 when using CV diff; Without distinguishing between tail and no tail, add 2 uniformly
+    tilingKey += outputDataType == ge::DT_INT8 ? 20000U : 0U;  // When output is INT8, add 20000
 
     if (!useNewTiling) {
         return ge::GRAPH_SUCCESS; // The old template does not consider NSD differences, only 0, 1, 100, 101
@@ -314,17 +314,17 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     tilingKey += 10U; // New Template 10、11、15、16、110、111、115、116.
     tilingKey += (inputLayout == InputLayout::BNSD) || (inputLayout == InputLayout::NSD) ? 5U : 0U;
 
-    // The KV cache inverse quantization for CV diff currently only handles the case where Q in the CV separation template is FP16.
+    // The KV cache inverse quantization for CV diff currently only handles the case where Q in the CV diff template is FP16.
     if ((inputDataType == ge::DT_FLOAT16 || inputDataType == ge::DT_BF16) && (tilingMod == TilingMod::CVDIFF)) {
-        tilingKey = 1012;   // 1012：CV diff, +1000; new_tiling, +10; not distinguishing between tail and total，+2
+        tilingKey = 1012;   // 1012：CV diff, +1000; new_tiling, +10; not distinguishing between tail and total, +2
         tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // fp16 high precision mode, regarded as a type 600
-        tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0; // 100: bf16
-        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0;  // When the output dtype is bf16, tilingKey should increase by 10000
-        tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0;  // 20000: The situation of outputDataType == ge::DT_INT8
+        tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0;    // 100: bf16
+        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0; // When the output dtype is bf16, tilingKey should increase by 10000
+        tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0; // 20000: The situation of outputDataType == ge::DT_INT8
         tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;  // When the inputLayout is BSH, SH or BSND, plus 100000
         tilingKey += (!enableSplitSeqOneN && enableMatmulNorm ? 1000000 : 0);  // Only enable matmul tiling optimization, do not enable l1reuse, add 1000000, mutually exclusive with the following situation of 2000000.
-        tilingKey += (enableSplitSeqOneN ? 2000000 : 0);    // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above
-        UpdateTilingKeyFlag(contextKeyParams, tilingKey);   // Determine whether to perform inverse quantization and generate a binary number by combining it with the remaining reserved bits, and take its decimal representation
+        tilingKey += (enableSplitSeqOneN ? 2000000 : 0);          // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above
+        UpdateTilingKeyFlag(contextKeyParams, tilingKey);         // Determine whether to perform inverse quantization and generate a binary number by combining it with the remaining reserved bits, and take its decimal representation
     }
 
     if (enablePA) {
@@ -629,9 +629,9 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
     GetPreNextTokensLeftUp(tilingData, actualSeqLength, actualSeqLengthKV, preTokensLeftUp, nextTokensLeftUp);
 
     uint32_t sOuterSize = singleCoreParams->get_singleProcessSOuterSize();
-    if (!isVectorCore) {        // When viewed from the perspective of a cube, sOuter * 2 is used for kernel partitioning, and within each cube kernel, 2 vector kernels still receive sOuter
-        sOuterSize = sOuterSize * 2;  // 2 : sOuter * 2 is used for kernel partitioning.
-        curCoreNum = curCoreNum / 2;  // 2 : within each cube kernel, 2 vector kernels still receive sOuter.
+    if (!isVectorCore) {   // When viewed from the perspective of a cube, sOuter * 2 is used for kernel partitioning, and within each cube kernel, 2 vector kernels still receive sOuter
+        sOuterSize = sOuterSize * 2; // 2 : sOuter * 2 is used for kernel partitioning.
+        curCoreNum = curCoreNum / 2; // 2 : within each cube kernel, 2 vector kernels still receive sOuter.
     }
 
     int64_t outerBlockNums = (actualSeqLength + sOuterSize - 1) / sOuterSize;
@@ -953,7 +953,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm2(PromptFlashAttent
                                  tilingData.promptAttentionBaseParams.get_seqInnerSize());
             }
         } else if ((inputLayout == InputLayout::BNSD) || (inputLayout == InputLayout::NSD)) {
-            if (enablePA && PAlayoutType == 1) {  // The left matrix of PA is BNSD, and the right matrix is BSH.
+            if (enablePA && PAlayoutType == 1) {  // The left matrix of PA is BNSD, and the right matrix is of PA is BSH.
                 bmm2.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(), strideV,
                             tilingData.promptAttentionBaseParams.get_seqInnerSize());
             } else {
@@ -1100,7 +1100,7 @@ int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlash
 uint32_t PromptFlashAttentionTiling::CalculateL1SizeUsed(PromptFlashAttentionTilingData& tilingData, const uint32_t typeByteSize)
 {
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-        return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize() * 3); // 3：Two additional tscm bufs are needed for a1, b1 or b1, b2.
+        return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize() * 3); // 3：Two extra tscm buffers are needed for a1, b1 or b1, b2.
     }
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND910B) {
         return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize());
@@ -1112,7 +1112,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckArgsLegal(PromptFlashA
     int64_t ubSize, int64_t l1Size, int64_t l0CSize, uint32_t typeByteSize,
     uint32_t& sOuterFactor, uint32_t sInnerFactor,
     bool& updateDiv, uint32_t maskTypeSize, uint32_t dSplitFactor) {
-    // 调整基本块
+    // Adjusting basic blocks
     bool res = true;
     if (AdjustBasicBlock(tilingData, sOuterFactor) != ge::GRAPH_SUCCESS) {
             return false;
@@ -1283,7 +1283,7 @@ ge::graphStatus PromptFlashAttentionTiling::SetInputLayout(const char* layout){
 bool PromptFlashAttentionTiling::CheckInputDimAndHeadNum(ContextParamsForPFATiling& contextKeyParams, const uint32_t nQAttr, const uint32_t nKVAttr) {
     uint32_t nQ = nQAttr;
     uint32_t nKV = nKVAttr;
-    if (nKVAttr == 0U) { // Detected default value, meaning the customer did not pass in.
+    if (nKVAttr == 0U) { // Detected that nKVAttr is the default value, which means that the customer did not pass in.
         nKV = nQAttr;
     }
 
@@ -1349,7 +1349,7 @@ bool PromptFlashAttentionTiling::SetTilingHeadNumRatio(ContextParamsForPFATiling
         return false;
     }
 
-    if (nKV == 0) { // Detected default value, meaning the customer did not pass in.
+    if (nKV == 0) { // Detected that nKV is the default value, which means that the customer did not pass in.
         tilingData.promptAttentionBaseParams.set_headNumRatio(1);
         return true;
     }
@@ -1514,9 +1514,9 @@ bool PromptFlashAttentionTiling::CheckPseShiftTypeAndShape(ContextParamsForPFATi
                     return false);
 
     pseShiftBatch = pseShiftShape->GetStorageShape().GetDim(0);
-    uint32_t pseShiftN = pseShiftShape->GetStorageShape().GetDim(1);  // 1: Dimension of N.
-    pseShiftS1 = pseShiftShape->GetStorageShape().GetDim(2);          // 2: Dimension of S1.
-    pseShiftS2 = pseShiftShape->GetStorageShape().GetDim(3);          // 3: Dimension of S2.
+    uint32_t pseShiftN = pseShiftShape->GetStorageShape().GetDim(1);  // 1: The sirst dimension is N.
+    pseShiftS1 = pseShiftShape->GetStorageShape().GetDim(2);          // 2: The second dimension is S1.
+    pseShiftS2 = pseShiftShape->GetStorageShape().GetDim(3);          // 3: The third dimension is S2.
     OPS_ERR_IF(((pseShiftBatch != 1 && pseShiftBatch != b) || (pseShiftN != n) ||
                     (pseShiftS1 < s1) || (pseShiftS2 < s2)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -1548,7 +1548,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     // But for the verification of mask S2 axis, maxBlockNumPerBatch * tempBlockSize should still be used as the verification benchmark.
 
     if (contextKeyParams.fromTilingSink != 0) {
-        tmpS2 = blockTableDim2 * (*blockSize); // tiling下沉场景，需要计算workspace，此时以blockTableDim2 * blockSize作为S2
+        tmpS2 = blockTableDim2 * (*blockSize); // Tiling sinking scene, workspace needs to be calculated, at this time, blockTableDim2 * blockSize is used as S2.
         return true;
     }
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
@@ -1578,8 +1578,8 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     int32_t tempD = 0;
 
     if (keyDim == 4) {  // dim num: 4
-        keyDim4 = keyShape->GetStorageShape().GetDim(3);  // 3: 第三维
-        valueDim4 = valueShape->GetStorageShape().GetDim(3);  // 3: 第三维
+        keyDim4 = keyShape->GetStorageShape().GetDim(3);  // 3: The third dimension.
+        valueDim4 = valueShape->GetStorageShape().GetDim(3);  // 3: The third dimension.
         tempN = keyDim2;
         tempBlockSize = keyDim3;
         tempD = keyDim4;
@@ -1605,7 +1605,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
     }
 
     if (keyDim == 3) {  // dim num: 3
-        PAlayoutType = 1;  // 三维则PAlayoutType = 1
+        PAlayoutType = 1;  // If it is three-dimensional, PAlayoutType = 1
         OPS_ERR_IF(((tempBlockSize != *blockSize) || (tempH * headNumRatio != h)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "the dim of key [%d, %d, %d] is wrong, which should be [>=%d, %d, %d] when PA enable", keyDim1,
@@ -1618,7 +1618,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
                     keyDim3),
                     return false);
     } else {
-        PAlayoutType = 0;  // 四维则PAlayoutType = 0
+        PAlayoutType = 0;  // If it is four-dimensional, PAlayoutType = 0
         OPS_ERR_IF(((tempN * headNumRatio != n) || (tempBlockSize != *blockSize) || (tempD != (h / n))),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "the dim of key [%d, %d, %d, %d] is wrong, which should be [>=%d, %d, %d, %d] when PA enable",
@@ -1705,7 +1705,7 @@ bool PromptFlashAttentionTiling::CheckAttenMaskShape(ContextParamsForPFATiling& 
     } else if (attenMaskDim == ATTENTION_MASK_DIM3) {
         attenMaskBatch = attenMaskShape->GetStorageShape().GetDim(0);
         attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(1);
-        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(2);  // 2: When dim is 3, the second dimension is S2.
+        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(2);  // 2: When the dim is 3, the second dimension is S2.
         if ((sparseMode == nullptr) || (sparseMode != nullptr && *sparseMode == SPARSE_MODE_NO_MASK) ||
             (sparseMode != nullptr && *sparseMode == SPARSE_MODE_ALL_MASK)) {
             checkShapeRet = (attenMaskS1 >= sQ) && (attenMaskS2 >= sK) &&
@@ -1720,8 +1720,8 @@ bool PromptFlashAttentionTiling::CheckAttenMaskShape(ContextParamsForPFATiling& 
         uint32_t attenMaskN = 1U;
         attenMaskBatch = attenMaskShape->GetStorageShape().GetDim(0);
         attenMaskN = attenMaskShape->GetStorageShape().GetDim(1);
-        attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(2);  // 2: When dim is 4, the second dimension is S1.
-        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(3);  // 3: When dim is 4, the third dimension is S2.
+        attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(2);  // 2: When the dim is 4, the second dimension is S1.
+        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(3);  // 3: When the dim is 4, the third dimension is S2.
         if ((sparseMode == nullptr) || (sparseMode != nullptr && *sparseMode == SPARSE_MODE_NO_MASK) ||
             (sparseMode != nullptr && *sparseMode == SPARSE_MODE_ALL_MASK)) {
             checkShapeRet = (attenMaskS1 >= sQ) && (attenMaskS2 >= sK) &&
@@ -1945,8 +1945,8 @@ ge::graphStatus PromptFlashAttentionTiling::GetBasicShape310P(uint32_t &b,
     }
 
     if (inputLayout == InputLayout::SH) {
-      b = ((actualLenDims == 0) ? 1 : actualLenDims); // SH格式未输入actual_seq时，按照batch=1处理
-      bKV = ((actualLenDimsKV == 0) ? 1 : actualLenDimsKV); // SH格式未输入actual_seqkv时，按照batch=1处理
+      b = ((actualLenDims == 0) ? 1 : actualLenDims); // When the input layout is SH and actual_seq is not input, the batch of query is set to 1.
+      bKV = ((actualLenDimsKV == 0) ? 1 : actualLenDimsKV); // When the input layout is SH and actual_seqkv is not input, the batch of key/value is set to 1.
       uint32_t d;
       s = queryShape->GetStorageShape().GetDim(0);
       h = queryShape->GetStorageShape().GetDim(1);
@@ -2011,7 +2011,7 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
     } else if ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND) ||
         (inputLayout == InputLayout::SH)) {
         if (queryShape->GetStorageShape().GetDimNum() == NUM_2) { // dim num: 2
-            b = 1; // 按照batch=1处理
+            b = 1; // Process according to batch = 1.
             s = (queryShape->GetStorageShape().GetDim(0));
             h = (queryShape->GetStorageShape().GetDim(1));
         } else if (queryShape->GetStorageShape().GetDimNum() == 3) { // 3 : BSH
@@ -2054,7 +2054,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     uint64_t l1Size;
     uint64_t ubSize;
     auto compileInfoPtr = contextKeyParams.compileInfoPtr;
-    contextKeyParamsPtr = &contextKeyParams;      // Follow up rectification, write contextKeyParams as a member variable of the class.
+    contextKeyParamsPtr = &contextKeyParams;      // In subsequent rectification, contextKeyParams will be written as a member variable of the class.
 
     OPS_ERR_IF(compileInfoPtr == nullptr,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "compileInfoPtr is null"),
@@ -2442,7 +2442,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                         OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "310P not support Qs or KVs lager than 65536,Qs = %u, Kvs = %u", s, seqInnerSize),
                         return ge::GRAPH_FAILED);
         OPS_ERR_IF((tilingData.promptAttentionBaseParams.get_useMask()!= 0 && (s % 16 != 0 || seqInnerSize % 16 != 0 || s != seqInnerSize)),
-                        OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "attention mask must be NULL，when Qs,Kvs is unAlign or Qs is not equal to Kvs, Qs = %u, Kvs = %u", s, seqInnerSize),
+                        OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "attention mask must be NULL, when Qs,Kvs is unAlign or Qs is not equal to Kvs, Qs = %u, Kvs = %u", s, seqInnerSize),
                         return ge::GRAPH_FAILED);
         OPS_ERR_IF(((*preTokens < static_cast<int32_t>(s)) || (*nextTokens < static_cast<int32_t>(seqInnerSize) && *nextTokens != 0)),
                         OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "pretokens should lager than Qs, nexttokens should be 0 or larger than Kvs, Qs = %u, Kvs = %u, preTokens = %ld, nextTokens = %ld", s, seqInnerSize, *preTokens, *nextTokens),
@@ -2470,8 +2470,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         } else if ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND) ||
             (inputLayout == InputLayout::SH)) {
             if (queryShape->GetStorageShape().GetDimNum() == NUM_2) { // dim num: 2
-                b = actualLenDims == 0 ? 1 : actualLenDims; // SH格式未输入actual_seq时，按照batch=1处理
-                bKV = actualLenDimsKV == 0 ? 1 : actualLenDimsKV; // SH格式未输入actual_seqkv时，按照batch=1处理
+                b = actualLenDims == 0 ? 1 : actualLenDims; // When the input layout is SH and actual_seq is not input, the batch of query is set to 1.
+                bKV = actualLenDimsKV == 0 ? 1 : actualLenDimsKV; // When the input layout is SH and actual_seqkv is not input, the batch of key/value is set to 1.
                 s = queryShape->GetStorageShape().GetDim(0);
                 h = queryShape->GetStorageShape().GetDim(1);
                 seqInnerSize = keyShape->GetStorageShape().GetDim(0);
@@ -3679,23 +3679,23 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     softmaxSOuterFactor = softmaxUbSize / rectangleFactor;
 
     if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ||
-        (inputType == ge::DT_BF16)) {      // When high-precision mode or BF16 takes effect, adjust the starting tiling block.
-        if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 200) {            // D: [200, ...)
-            minFactor = 64;           // 64: Adjust the size of the basic block Souter to 64.
-            rectangleFactor = 512;    // 512: Adjust the size of the basic block Sinner to 512.
-            softmaxSOuterFactor = 8;  // 8: Adjust softmaxSOuter to 8.
-        } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 128) {     // D: [128, 200)
-            minFactor = 128;          // 128: Adjust the size of the basic block Souter to 128.
-            rectangleFactor = 512;    // 512: Adjust the size of the basic block Sinner to 512.
-            softmaxSOuterFactor = 8;  // 8: Adjust softmaxSOuter to 8
-        } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 32) {      // D: [32, 128)
-            minFactor = 128;          // 128: Adjust the size of the basic block Souter to 128.
-            rectangleFactor = 512;    // 512: Adjust the size of the basic block Sinner to 512.
-            softmaxSOuterFactor = 16; // 16: Adjust softmaxSOuter to 16.
-        } else {                                                                            // D: (0, 32)
-            minFactor = 128;          // 128: Adjust the size of the basic block Souter to 128.
-            rectangleFactor = 512;    // 512: Adjust the size of the basic block Sinner to 512.
-            softmaxSOuterFactor = 32; // 32: Adjust softmaxSOuter to 32.
+        (inputType == ge::DT_BF16)) {  // When high-precision mode or BF16 takes effect, adjust the starting tiling block.
+        if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 200) {           // D: [200, ...)
+            minFactor = 64;            // 64:  Adjust the size of the basic block Souter to 64.
+            rectangleFactor = 512;     // 512: Adjust the size of the basic block Sinner to 512.
+            softmaxSOuterFactor = 8;   // 8:   Adjust softmaxSOuter to 8.
+        } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 128) {    // D: [128, 200)
+            minFactor = 128;           // 128: Adjust the size of the basic block Souter to 128.
+            rectangleFactor = 512;     // 512: Adjust the size of the basic block Sinner to 512.
+            softmaxSOuterFactor = 8;   // 8:   Adjust softmaxSOuter to 8
+        } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 32) {     // D: [32, 128)
+            minFactor = 128;           // 128: Adjust the size of the basic block Souter to 128.
+            rectangleFactor = 512;     // 512: Adjust the size of the basic block Sinner to 512.
+            softmaxSOuterFactor = 16;  // 16:  Adjust softmaxSOuter to 16.
+        } else {                                                                           // D: (0, 32)
+            minFactor = 128;           // 128: Adjust the size of the basic block Souter to 128.
+            rectangleFactor = 512;     // 512: Adjust the size of the basic block Sinner to 512.
+            softmaxSOuterFactor = 32;  // 32:  Adjust softmaxSOuter to 32.
         }
     }
     if (enablePA) {

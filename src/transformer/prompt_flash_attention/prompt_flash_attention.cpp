@@ -86,7 +86,7 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
     **/
 
 #ifdef __DAV_C220_CUBE__
-    // cube core only retrieves cube tiling data, reduce tiling Data copy.
+    // Cube core only retrieves Cube tiling data, reduces tiling Data copy.
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm1TilingDataRect, bmm1TilingData, tiling);
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm2TilingDataRect, bmm2TilingData, tiling);
     const TCubeTiling* __restrict bmm1tiling = &bmm1TilingData;

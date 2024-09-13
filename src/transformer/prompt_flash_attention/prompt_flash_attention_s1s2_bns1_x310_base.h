@@ -621,7 +621,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Bmm2UpdateDiv
     int32_t headLoop = tilingData->promptAttentionBaseParams.headSize / softmaxTypeByteNum;
     constexpr int32_t REPEAT_DATA_NUM = 256 / sizeof(softmaxType);
     BinaryRepeatParams repeatParams;
-    // Continuous calculation of default values
+    // Default values of continuous calculation
     repeatParams.src0BlkStride = 1;
     repeatParams.src0RepStride = 8;
     repeatParams.src1BlkStride = 1;
@@ -659,7 +659,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Bmm2UpdateDiv
     int32_t headLoop = tilingData->promptAttentionBaseParams.headSize / softmaxTypeByteNum;
     constexpr int32_t REPEAT_DATA_NUM = 256 / sizeof(softmaxType);
     BinaryRepeatParams repeatParams;
-    // Continuous calculation of default values
+    // Default values of continuous calculation
     repeatParams.src0BlkStride = 1;
     repeatParams.src0RepStride = 8;
     repeatParams.src1BlkStride = 1;

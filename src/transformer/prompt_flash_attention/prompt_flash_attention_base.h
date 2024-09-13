@@ -791,7 +791,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::Bmm2Compute
                   (IsSameType<mmInputType, half>::value &&
                   IsSameType<mmOutputType, float>::value)) {
         pipe_barrier(PIPE_V);
-        LocalTensor<mmInputType> tmpBmm2ResCastTensor; // Cast in situ
+        LocalTensor<mmInputType> tmpBmm2ResCastTensor; // The same ub buffer is used before and after the cast.
         tmpBmm2ResCastTensor = bmm2ResL1.template ReinterpretCast<mmInputType>();
         tmpBmm2ResCastTensor.SetSize(bmm2ResL1.GetSize());
         Cast(tmpBmm2ResCastTensor, bmm2ResL1, RoundMode::CAST_ROUND, bmm2ResL1.GetSize());
@@ -937,7 +937,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
         } else {
             DataCopyParams intriParams;
             intriParams.blockCount = 1;
-            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be non aligned
+            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be unaligned
             intriParams.srcStride = 0;
             intriParams.dstStride = 0;
             int startAddr = multiSeqOffset + transposeParams.nIndex * transposeTilingData22.dstShapeHN +
@@ -973,7 +973,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
         } else {
             DataCopyParams intriParams;
             intriParams.blockCount = 1;
-            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be non aligned
+            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be unaligned
             intriParams.srcStride = 0;
             intriParams.dstStride = 0;
 
@@ -1055,7 +1055,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
                      bmm2ResUb[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize], dataCopyParams);
         } else {
             dataCopyParams.blockCount = this->singleProcessSOuterSize - preTokensOffset;
-            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be non aligned
+            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be unaligned
             dataCopyParams.srcStride = 0;
             dataCopyParams.dstStride = 0;
             DataCopyPad(attentionOutGm[attentionOutOffset],
@@ -1066,7 +1066,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
     if constexpr (IsSameType<O, bfloat16_t>::value ||
                   (IsSameType<O, half>::value &&
                   IsSameType<mmOutputType, float>::value)) {
-        LocalTensor<O> tmpBmm2ResCastTensor; // Cast in situ
+        LocalTensor<O> tmpBmm2ResCastTensor; // The same ub buffer is used before and after the cast.
         tmpBmm2ResCastTensor = bmm2ResUb.template ReinterpretCast<O>();
         tmpBmm2ResCastTensor.SetSize(bmm2ResUb.GetSize());
         pipe_barrier(PIPE_V);
@@ -1100,7 +1100,7 @@ __aicore__ inline void PromptFlashAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
             WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
 
             dataCopyParams.blockCount = this->singleProcessSOuterSize;
-            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be non aligned
+            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be unaligned
             dataCopyParams.srcStride = 0;
             dataCopyParams.dstStride = 0;
             DataCopyPad(attentionOutGm[attentionOutOffset],

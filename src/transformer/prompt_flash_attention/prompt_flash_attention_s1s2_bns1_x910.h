@@ -313,7 +313,7 @@ protected:
     }
     __aicore__ inline void Bmm1ComputeIterate(PFAComputeParam *params) {
        if (this->mm1SingleCoreNPrev != params->mm1SingleCoreN) {
-            // Reduce the number of SetOrgShape calls, can reduce the frequency of CV communication.
+            // Reduce the number of SetOrgShape calls to reduce the frequency of CV communications.
             this->mm.SetOrgShape(this->tilingData->bmm1TilingDataRect.M * this->msdIterNum, this->tilingData->bmm1TilingDataRect.N,
                                  this->tilingData->bmm1TilingDataRect.Ka, this->tilingData->bmm1TilingDataRect.Kb,
                                  params->mm1SingleCoreN);
@@ -323,10 +323,10 @@ protected:
             this->bmm1LocalInfo = this->PABmm1UB.template Get<uint32_t>();
             this->bmm1LocalInfo.SetValue(0, params->taskBatch);
             this->bmm1LocalInfo.SetValue(1, params->batchNOffset / this->tilingData->promptAttentionBaseParams.headNumRatio);
-            this->bmm1LocalInfo.SetValue(2, params->sInnerOffsetDataSize);  // 2: Sinner deviation
-            this->bmm1LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<int64_t>(this->currentKey)>>32) & 0x00000000ffffffff));  // 3: The high position of the pointer key.  32: Number of moving digits.
+            this->bmm1LocalInfo.SetValue(2, params->sInnerOffsetDataSize);  // 2: Sinner offset
+            this->bmm1LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<int64_t>(this->currentKey)>>32) & 0x00000000ffffffff));  // 3: The high position of the pointer key.  32: Shift right by 32 bits.
             this->bmm1LocalInfo.SetValue(4, (uint32_t)(reinterpret_cast<int64_t>(this->currentKey)));  // 4: The low position of the pointer key.
-            this->bmm1LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<int64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: The high position of the pointer blocktable.  32: Number of moving digits.
+            this->bmm1LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<int64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: The high position of the pointer blocktable.  32: Shift right by 32 bits.
             this->bmm1LocalInfo.SetValue(6, (uint32_t)(reinterpret_cast<int64_t>(this->blocktable_ptr)));  // 6: The low position of the pointer blocktable.
 
             event_t eventIDSToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE3));
@@ -400,12 +400,12 @@ protected:
     __aicore__ inline void SoftmaxResCopyOut(LocalTensor<computeType> &mmResUb, int64_t gmOffset, int pingpong, int ubPingpong, uint32_t singleProcessSInnerSizeNow) {
         if constexpr (PFAT::calcMode == Mode::HighPrecision ||
             IsSameType<T, bfloat16_t>::value) {
-            // autochthonous cast
+            // The same ub buffer is used before and after cast.
             LocalTensor<T> tmpSoftmaxResUb = mmResUb.template ReinterpretCast<T>();
             pipe_barrier(PIPE_V);
             Cast(tmpSoftmaxResUb, mmResUb, RoundMode::CAST_ROUND, mmResUb.GetSize());
 
-            // After the cast, half the effective data length. The datacopy length needs to be changed.
+            // After cast, the valid data length is reduced by half. Therefore, the datacopy length needs to be changed.
             this->mm1GmUbCopyParam[ubPingpong].blockLen = singleProcessSInnerSizeNow / (32 / sizeof(T));   // 32 : 32B alignment
         }
 
@@ -419,9 +419,9 @@ protected:
 
         if constexpr (PFAT::calcMode == Mode::HighPrecision ||
             IsSameType<T, bfloat16_t>::value) {
-            // Copy data of type fp16 to global memory of type fp32. Under compact arrangement，the offset needs to be modified.
+            // Under compact arrangement, the offset needs to be modified when copying fp16 data to fp32 global memory.
             GlobalTensor<T> tmpBmm1ResGmDb;
-            tmpBmm1ResGmDb.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(this->bmm1ResGmDb[pingpong][gmOffset / 2].address_), mmResUb.GetSize());     // There may be data alignment issues here, are there any bugs to be verified.
+            tmpBmm1ResGmDb.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(this->bmm1ResGmDb[pingpong][gmOffset / 2].address_), mmResUb.GetSize());
             LocalTensor<T> tmpSoftmaxResUb = mmResUb.template ReinterpretCast<T>();
             DataCopy(tmpBmm1ResGmDb, tmpSoftmaxResUb, this->mm1GmUbCopyParam[ubPingpong]);
         } else {
@@ -620,9 +620,9 @@ protected:
             this->bmm2LocalInfo.SetValue(0, BIdx);
             this->bmm2LocalInfo.SetValue(1, NIdx / this->tilingData->promptAttentionBaseParams.headNumRatio);
             this->bmm2LocalInfo.SetValue(2, sInnerOffsetDataSize);  // 2: sinner offset
-            this->bmm2LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<int64_t>(this->currentValue)>>32) & 0x00000000ffffffff));  // 3: The high position of the pointer value.  32: Number of moving digits.
+            this->bmm2LocalInfo.SetValue(3, (uint32_t)((reinterpret_cast<int64_t>(this->currentValue)>>32) & 0x00000000ffffffff));  // 3: The high position of the pointer value.  32: Shift right by 32 bits.
             this->bmm2LocalInfo.SetValue(4, (uint32_t)(reinterpret_cast<int64_t>(this->currentValue)));  // 4: The low position of the pointer value.
-            this->bmm2LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<int64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: The high position of the pointer blocktable.  32: Number of moving digits
+            this->bmm2LocalInfo.SetValue(5, (uint32_t)((reinterpret_cast<int64_t>(this->blocktable_ptr)>>32) & 0x00000000ffffffff));  // 5: The high position of the pointer blocktable.  32: Shift right by 32 bits.
             this->bmm2LocalInfo.SetValue(6, (uint32_t)(reinterpret_cast<int64_t>(this->blocktable_ptr)));  // 6:  The low position of the pointer blocktable.
 
             event_t eventIDSToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE3));

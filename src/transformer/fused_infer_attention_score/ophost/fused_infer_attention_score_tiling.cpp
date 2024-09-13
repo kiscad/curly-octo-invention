@@ -178,7 +178,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
             auto standardH = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(2);
             for (int64_t tmpIdx = 0; tmpIdx < validBatchOfK; ++tmpIdx) {
                 if ((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(2) != standardH) ||
-                    (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(2) != standardH)) { // 2: Obtain the second dimension
+                    (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(2) != standardH)) { // 2: The second dimension of the tensorlist represents n, in order to check whether all n in the tensorlist are the same.
                     OPS_LOG_E("FusedInferAttentionScore",
                               "D is not the same across batch and Key Value under tensorlist mode!");
                     return ge::GRAPH_FAILED;
@@ -226,7 +226,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
                     OPS_LOG_E("FusedInferAttentionScore", "S from Key and Value does NOT equal but they should!");
                     return ge::GRAPH_FAILED;
                 }
-                if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(2) == 0) { // 2: Obtain the second dimension
+                if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(2) == 0) { // 2: Traverse the k list of the tiling key to check whether the second dimension of each tensor is 0.
                     contextKeyParams.emptyTensor = 1;
                 }
                 cumulativeKeyS += contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(
@@ -248,7 +248,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
 
             for (int64_t tmpIdx = 0; tmpIdx < validBatchOfK; ++tmpIdx) {
                 if ((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(2) != standardN) ||
-                    (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(2) != standardN)) { // 2: Obtain the second dimension
+                    (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(2) != standardN)) { // 2: The second dimension of the tensorlist represents n, in order to check whether all n in the tensorlist are the same.
                     OPS_LOG_E("FusedInferAttentionScore",
                               "N is not the same across batch and Key Value under tensorlist mode!");
                     return ge::GRAPH_FAILED;

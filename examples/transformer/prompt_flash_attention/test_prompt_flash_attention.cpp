@@ -142,17 +142,17 @@ int main() {
   // 3. Call the CANN operator library API
   uint64_t workspaceSize = 0;
   aclOpExecutor* executor;
-  // Call the first interface segment
+  // Call the first interface
   ret = aclnnPromptFlashAttentionGetWorkspaceSize(queryTensor, keyTensor, valueTensor, nullptr, nullptr, nullptr, numHeads, scaleValue, 
     preTokens, nextTokens, layerOut, numKeyValueHeads, outTensor, &workspaceSize, &executor);
   CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnPromptFlashAttentionGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
-  // Apply for device memory based on the workspaceSize calculated from the first interface paragraph
+  // Apply for device memory based on the workspaceSize calculated from the first interface
   void* workspaceAddr = nullptr;
   if (workspaceSize > 0) {
     ret = aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret); return ret);
   }
-  // Call the second interface segment
+  // Call the second interface
   ret = aclnnPromptFlashAttention(workspaceAddr, workspaceSize, executor, stream);
   CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnPromptFlashAttention failed. ERROR: %d\n", ret); return ret);
  
