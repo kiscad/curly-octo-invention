@@ -1962,14 +1962,14 @@ ge::graphStatus PromptFlashAttentionTiling::GetBasicShape310P(uint32_t &b,
 
     if (inputLayout == InputLayout::BSH) {
       uint32_t d;
-      b = queryShape->GetStorageShape().GetDim(0);
-      bKV = keyShape->GetStorageShape().GetDim(0);
-      s = queryShape->GetStorageShape().GetDim(1);
-      h = queryShape->GetStorageShape().GetDim(2); // dim num: 2
-      seqInnerSize = keyShape->GetStorageShape().GetDim(1);
-      d = (h / n);
+      b = (queryShape->GetStorageShape().GetDim(0)); // dim num: 0, btach of query
+      bKV = (keyShape->GetStorageShape().GetDim(0)); // dim num: 0, btach of kv
+      s = (queryShape->GetStorageShape().GetDim(1)); // dim num: 0, s of query
+      h = (queryShape->GetStorageShape().GetDim(2)); // dim num: 2
+      seqInnerSize = (keyShape->GetStorageShape().GetDim(1));
+      d = h / n;
       Align(d);
-      h = (d * n);
+      h = d * n;
       return ge::GRAPH_SUCCESS;
     }
 
@@ -2093,7 +2093,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     inputType = contextKeyParams.inputDataType;
     if (inputType == ge::DT_FLOAT16 && contextKeyParams.kDataType == ge::DT_INT8) {
         enableKvAntiquant = true;
-    }    
+
+        if (contextKeyParams.hasKeyAntiquantScale || contextKeyParams.hasValueAntiquantScale) {        
+            enableKvAntiquant = false;
+        }
+    }
 
     if (inputType == ge::DT_FLOAT16) {
         dataTypeSize = FLOAT16SIZE;
@@ -2949,15 +2953,18 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     // Infering whether the tiling mode is D-axis split, S2 full load, CV diff, and whether to use the matmul norm template.
     InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
     EnableSplitSeqOneN(tilingData, contextKeyParams, hDivN);
-    if (contextKeyParams.hasKeyAntiquantScale 
-        && contextKeyParams.hasValueAntiquantScale 
-        && (s <= CVDIFF_SMALL_QS_THRESHOLDS)) {        
+
+    if (contextKeyParams.hasKeyAntiquantScale || contextKeyParams.hasValueAntiquantScale) {        
         enableMsd = true;
         tilingData.promptAttentionBaseParams.set_isMsd(1);
+        if (s > CVDIFF_SMALL_QS_THRESHOLDS) {
+            OPS_LOG_E("PromptFlashAttention", "S of query(%u) is larger than 16 in msd mode", s);
+            return ge::GRAPH_FAILED;
+        }
     } else{
         enableMsd = false;
         tilingData.promptAttentionBaseParams.set_isMsd(0);
-    } 
+    }
 
     uint32_t sOuterFactor;
     uint32_t sInnerFactor;
@@ -3099,10 +3106,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of KeyAntiquantOffset(%ld, %ld)  is not same with BS(%u, %u) in perToken mode", 
                                                     contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDim(0), contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDim(1), bKV, seqInnerSize),
                         return ge::GRAPH_FAILED);
-            OPS_ERR_IF(((contextKeyParams.valueAntiquantScaleShape != nullptr) && ((contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(0) != bKV) 
-                      || (contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(1) != seqInnerSize))), 
-                      OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of KeyAntiquantOffset(%ld, %ld)  is not same with BS(%u, %u) in perToken mode", 
-                                                    contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(0), contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(1), bKV, seqInnerSize),
+            OPS_ERR_IF(((contextKeyParams.valueAntiquantOffsetShape != nullptr) && 
+                        ((contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(0) != bKV) || 
+                        (contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(1) != seqInnerSize))), 
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of valueAntiquantOffsetShape(%ld, %ld)  is not same with BS(%u, %u) in perToken mode", 
+                                                    contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(0), contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(1), bKV, seqInnerSize),
                       return ge::GRAPH_FAILED);
         } else if (keyAntiquantModeMsd == 0) {
             if ((contextKeyParams.KeyAntiquantScaleShape->GetStorageShape().GetDimNum() == NUM_2) && (contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDimNum() == NUM_2)) {
@@ -3126,10 +3134,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of KeyAntiquantOffset(%ld, %ld)  is not same with ND(%u, %u) in perChannel mode", 
                                                         contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDim(0), contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDim(1), nKV, hKV / nKV),
                             return ge::GRAPH_FAILED);
-                OPS_ERR_IF(((contextKeyParams.valueAntiquantScaleShape != nullptr) && ((contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(0) != nKV) 
-                            || (contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(1) != hKV / nKV))), 
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of KeyAntiquantOffset(%ld, %ld)  is not same with ND(%u, %u) in perChannel mode", 
-                                                        contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(0), contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(1), nKV, hKV / nKV),
+                OPS_ERR_IF(((contextKeyParams.valueAntiquantOffsetShape != nullptr) && 
+                            ((contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(0) != nKV) 
+                            || (contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(1) != hKV / nKV))), 
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of valueAntiquantOffsetShape(%ld, %ld)  is not same with ND(%u, %u) in perChannel mode", 
+                                                        contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(0), contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(1), nKV, hKV / nKV),
                             return ge::GRAPH_FAILED);                
             } else if ((contextKeyParams.KeyAntiquantScaleShape->GetStorageShape().GetDimNum() == INDEX_3) && (contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDimNum() == INDEX_3)) {
                 OPS_ERR_IF(((contextKeyParams.KeyAntiquantOffsetShape != nullptr) && contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDimNum() != INDEX_3) 
@@ -3156,11 +3165,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                                                         contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDim(0), contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDim(1), 
                                                         contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDim(2), nKV, hKV / nKV),
                             return ge::GRAPH_FAILED);
-                OPS_ERR_IF(((contextKeyParams.valueAntiquantScaleShape != nullptr) && ((contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(0) != nKV) 
-                            || (contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(1) != 1) || (contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(2) != hKV / nKV))), 
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of KeyAntiquantOffset(%ld, %ld, %ld)  is not same with N1D(%u, 1, %u) in perChannel mode", 
-                                                        contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(0), contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(1), 
-                                                        contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(2), nKV, hKV / nKV),
+                OPS_ERR_IF(((contextKeyParams.valueAntiquantOffsetShape != nullptr) && 
+                            ((contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(0) != nKV) ||
+                            (contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(1) != 1) || 
+                            (contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(2) != hKV / nKV))), 
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of valueAntiquantOffsetShape(%ld, %ld, %ld)  is not same with N1D(%u, 1, %u) in perChannel mode", 
+                                                        contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(0), contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(1), 
+                                                        contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(2), nKV, hKV / nKV),
                             return ge::GRAPH_FAILED); 
             } else if ((contextKeyParams.KeyAntiquantScaleShape->GetStorageShape().GetDimNum() == 1) && (contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDimNum() == 1)) {
                 OPS_ERR_IF(((contextKeyParams.KeyAntiquantOffsetShape != nullptr) && contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDimNum() != 1) 
@@ -3182,9 +3193,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of KeyAntiquantOffset(%ld)  is not same with H(%u) in perChannel mode", 
                                                         contextKeyParams.KeyAntiquantOffsetShape->GetStorageShape().GetDim(0), hKV),
                             return ge::GRAPH_FAILED);
-                OPS_ERR_IF(((contextKeyParams.valueAntiquantScaleShape != nullptr) && ((contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(0) != hKV))), 
-                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of KeyAntiquantOffset(%ld)  is not same with H(%u) in perChannel mode", 
-                                                        contextKeyParams.valueAntiquantScaleShape->GetStorageShape().GetDim(0), hKV),
+                OPS_ERR_IF(((contextKeyParams.valueAntiquantOffsetShape != nullptr) && 
+                            ((contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(0) != hKV))), 
+                            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "shape of valueAntiquantOffsetShape(%ld)  is not same with H(%u) in perChannel mode", 
+                                                        contextKeyParams.valueAntiquantOffsetShape->GetStorageShape().GetDim(0), hKV),
                             return ge::GRAPH_FAILED); 
             } else {
                 OPS_LOG_E(contextKeyParams.opName, "Dimension number of KeyAntiquantScaleShape(%zu) or valueAntiquantScaleShape(%zu) or KeyAntiquantOffsetShape(%zu) or valueAntiquantOffsetShape(%zu) is not 1 or 2 or 3 in perChannel mode", 
