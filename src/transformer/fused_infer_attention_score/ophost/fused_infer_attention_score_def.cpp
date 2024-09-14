@@ -423,7 +423,7 @@ public:
             .ExtendCfgInfo("aclnnSupport.value", "support_aclnn")
             .ExtendCfgInfo("jitCompile.flag", "static_false,dynamic_false");
         this->AICore().AddConfig("ascend910b", aicore_config);
-        this->AICore().AddConfig("ascend910c", aicore_config);
+        this->AICore().AddConfig("ascend910_93", aicore_config);
     }
 };
 OP_ADD(FusedInferAttentionScore, optiling::FusedInferAttentionScoreCompileInfo);

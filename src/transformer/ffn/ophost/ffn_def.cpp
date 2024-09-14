@@ -176,7 +176,7 @@ public:
             .ExtendCfgInfo("jitCompile.flag", "static_false,dynamic_false");
 
         this->AICore().AddConfig("ascend910b", aicoreConfig);
-        this->AICore().AddConfig("ascend910c", aicoreConfig);
+        this->AICore().AddConfig("ascend910_93", aicoreConfig);
         aicoreConfig.Input("x")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT16})
