@@ -144,7 +144,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetTilingKey() const
         isDeterministic = 1;
         // s小于基本块大小时，可以走回非确定性模板
         if (fBaseParams.s1 <= fBaseParams.s1CvInner &&
-            fBaseParams.s2 <= fBaseParams.s2CvInner && fBaseParams.g == 1) {
+            fBaseParams.s2 <= fBaseParams.s2CvInner) {
             isDeterministic = 0;
         }
     }
