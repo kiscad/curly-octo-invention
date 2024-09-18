@@ -103,7 +103,7 @@ public:
     static __aicore__ void
     CopyND2NZ(const LocalTensor<SRC_T> &dst, const GlobalTensor<SRC_T> &src, const int row, const int col,
               const int height, const int width, const int gCol, const int ndNum = 1, const int srcNdMatrixStride = 0,
-              const int dstNzMatrixStride = 0, const bool kAlignToC0Size = false, const int dstNzC0Stride = 0)
+              const int dstNzMatrixStride = 0, const int dstNzC0Stride = 0)
     {
         int64_t srcOffset = ((int64_t)row * (int64_t)gCol + (int64_t)col);
 
@@ -176,11 +176,12 @@ public:
         src.SetGlobalBuffer((__gm__ KV_T *)bmm1TensorBAddr, tensorBTotalSize);
         LocalTensor<KV_T> dst = bMatrix.template ReinterpretCast<KV_T>();
 
+        uint64_t blockIdBaseOffset = bmm1BIdx * maxBlockNumPerBatch;
+        uint32_t blockElementCnt = BYTE_BLOCK / sizeof(KV_T);
         while (copyFinishRowCnt < useN) {
             uint64_t blockIdOffset = curSeqIdx / kvCacheBlockSize; // 获取block table上的索引
             uint64_t offsetInBlock = curSeqIdx % kvCacheBlockSize; // 获取在单个块上超出的行数
 
-            uint64_t blockIdBaseOffset = bmm1BIdx * maxBlockNumPerBatch;
             uint32_t blockId = *(reinterpret_cast<__gm__ int32_t *>(bmm1BlockTableAddr) + blockIdBaseOffset +
                                  blockIdOffset); // 从block table上的获取编号
 
@@ -194,18 +195,15 @@ public:
                 bmm1N2Offset;                                                 // 多n，n方向上偏移
 
             uint32_t baseRowOffsetInSingle = col * bmm1BaseN; // 当前base起始点在single中偏移
-            uint32_t baseColOffsetInSingle = row * allTilingData.bmm1TilingData.baseK;
             // 处理大包搬运时baseN < blocksize的情况，且需要考虑多组col共用某个block
             uint32_t baseRowOffsetInBlock = (baseRowOffsetInSingle + copyFinishRowCnt) % kvCacheBlockSize;
-
-            uint32_t blockElementCnt = 32 / sizeof(KV_T);
             // 大包模式，非尾块情况下useN = stepN * baseN，尾块情况下补齐 dstNzC0Stride 时需要16元素对齐
-            uint32_t alignBlockSize = 16;
-            uint32_t alignedUseN = ((useN - 1 + alignBlockSize) / alignBlockSize) * alignBlockSize;
+
+            uint32_t alignedUseN = ((useN - 1 + ALIGN_BLOCK_SIZE) / ALIGN_BLOCK_SIZE) * ALIGN_BLOCK_SIZE;
 
             if (bmm1BaseN == kvCacheBlockSize) { // bmm1BaseN = kvCacheBlockSize时不需要考虑k方向step，一次拷贝效率更高
                 CopyND2NZ(dst[copyFinishRowCnt * blockElementCnt], src[srcOffset], 0, 0, currentCopyRowCnt, useK,
-                          bmm1Kb, 1, 0, 0, false, alignedUseN);
+                          bmm1Kb, 1, 0, 0, alignedUseN);
             } else {
                 for (int i = 0; i < bmm1StepKb; i++) { // K方向多Step
                     uint32_t dstOffset = copyFinishRowCnt * blockElementCnt + i * bmm1BaseK * currentCopyRowCnt;
@@ -214,7 +212,7 @@ public:
                     uint32_t currentCopyColCnt = remainColCnt < bmm1BaseK ? remainColCnt : bmm1BaseK;
 
                     CopyND2NZ(dst[dstOffset], src[srcOffset + i * bmm1BaseK], baseRowOffsetInBlock, 0,
-                            currentCopyRowCnt, currentCopyColCnt, bmm1Kb, 1, 0, 0, false, alignedUseN);
+                              currentCopyRowCnt, currentCopyColCnt, bmm1Kb, 1, 0, 0, alignedUseN);
                 }
             }
 
@@ -280,10 +278,15 @@ public:
         uint64_t tensorBTotalSize = (uint64_t)totalBlockNum * kvCacheBlockSize * kvHeadNum * headSize;
         src.SetGlobalBuffer((__gm__ KV_T *)bmm2TensorBAddr, tensorBTotalSize);
         LocalTensor<KV_T> dst = bMatrix.template ReinterpretCast<KV_T>();
+        uint64_t blockIdBaseOffset = bmm2BIdx * maxBlockNumPerBatch;
+        // 分块拷贝,块数为ndNum
+        uint32_t blockElementCnt = 32 / sizeof(KV_T);
+        // 考虑S2方向上不对齐场景，dst 多个分形之间的间隔需要考虑对齐
+        uint32_t alignedUseK = ((useK - 1 + blockElementCnt) / blockElementCnt) * blockElementCnt;
         while (copyFinishRowCnt < useK) {
             uint64_t blockIdOffset = curSeqIdx / kvCacheBlockSize; // 获取block table上的索引
             uint64_t offsetInBlock = curSeqIdx % kvCacheBlockSize; // 获取在单个block块上超出的行数
-            uint64_t blockIdBaseOffset = bmm2BIdx * maxBlockNumPerBatch;
+
             uint32_t blockId = *(reinterpret_cast<__gm__ int32_t *>(bmm2BlockTableAddr) + blockIdBaseOffset +
                                  blockIdOffset); // 从block table上的获取编号
 
@@ -299,22 +302,16 @@ public:
                 srcOffset += col * bmm2BaseN * bmm2StepN;
             }
 
-            uint32_t baseRowOffsetInSingle = row * allTilingData.bmm2TilingData.baseK;
-            uint32_t baseColOffsetInSingle = col * allTilingData.bmm2TilingData.baseN;
+            uint32_t baseRowOffsetInSingle = row * bmm2BaseK;
             // 考虑一组stepK * baseK 跨多个block情况
             // 1. stepK * baseK的起点在block起始，但拷贝跨block  2. stepK * baseK的起点在block中间位置，但拷贝跨block
             uint32_t baseRowOffsetInBlock = (baseRowOffsetInSingle + copyFinishRowCnt) % kvCacheBlockSize;
-
-            // 分块拷贝,块数为ndNum
-            uint32_t blockElementCnt = 32 / sizeof(KV_T);
-            // 考虑S2方向上不对齐场景，dst 多个分形之间的间隔需要考虑对齐
-            uint32_t alignedUseK = ((useK - 1 + blockElementCnt) / blockElementCnt) * blockElementCnt;
 
             // MDL下，每次回调拷贝一组step*base，每次都是从头开始拷贝，只需要关注copyFinishRowCnt
             uint32_t dstOffset = copyFinishRowCnt * blockElementCnt;
 
             CopyND2NZ(dst[dstOffset], src[srcOffset], baseRowOffsetInBlock, 0, currentCopyRowCnt, useN, bmm2N, 1, 0, 0,
-                      true, alignedUseK);
+                      alignedUseK);
 
             // 更新循环变量
             copyFinishRowCnt += currentCopyRowCnt;
@@ -323,7 +320,6 @@ public:
     }
 
     // define matmul1
-    typedef MatmulType<TPosition::GM, CubeFormat::VECTOR, KV_T, false> a1Type;
     typedef MatmulType<TPosition::GM, CubeFormat::ND, KV_T, true> b1Type;
     typedef MatmulType<TPosition::GM, CubeFormat::ND, float> bias1Type;
     typedef MatmulType<TPosition::GM, CubeFormat::ND_ALIGN, MM_OUT_T> c1Type;
@@ -601,7 +597,7 @@ protected:
     __aicore__ inline void CopyAntiquantParamsPerTokenHead(GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset,
                                                            uint32_t columnCount);
     __aicore__ inline void CopyAntiquantParamsPerTokenParamsPagedAttention(GlobalTensor<ANTIQ_PARAMS_T> srcGm,
-                                                           uint64_t offset, uint32_t actualColumnCount);
+                                                                           uint64_t offset, uint32_t actualColumnCount);
     __aicore__ inline void CopyAntiqQuery(LocalTensor<T> &queryCastUb, uint64_t qOffset, uint32_t dealRowCount,
                                           uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void AbsRowMax(LocalTensor<T> &tmpAMaxRes, LocalTensor<T> &srcUb, LocalTensor<T> tmpAUb,
@@ -800,31 +796,31 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::InitBuffers()
 {
     // queue
-    pipe->InitBuffer(inputQue1, 1, BUFFER_SIZE_BYTE_32K);  
-    pipe->InitBuffer(inputQue2, 1, BUFFER_SIZE_BYTE_16K);  
-    pipe->InitBuffer(outputQue1, 1, BUFFER_SIZE_BYTE_32K); 
-    pipe->InitBuffer(outputQue2, 1, BUFFER_SIZE_BYTE_8K); 
+    pipe->InitBuffer(inputQue1, 1, BUFFER_SIZE_BYTE_32K);
+    pipe->InitBuffer(inputQue2, 1, BUFFER_SIZE_BYTE_16K);
+    pipe->InitBuffer(outputQue1, 1, BUFFER_SIZE_BYTE_32K);
+    pipe->InitBuffer(outputQue2, 1, BUFFER_SIZE_BYTE_8K);
 
     // tmpBuff
-    pipe->InitBuffer(tmpBuff1, BUFFER_SIZE_BYTE_32K); 
+    pipe->InitBuffer(tmpBuff1, BUFFER_SIZE_BYTE_32K);
     pipe->InitBuffer(tmpBuff2, BUFFER_SIZE_BYTE_32K);
-    pipe->InitBuffer(tmpBuff3, BUFFER_SIZE_BYTE_2K);  
+    pipe->InitBuffer(tmpBuff3, BUFFER_SIZE_BYTE_2K);
 
     // 常驻buffer
-    pipe->InitBuffer(antiqScaleBuff, BUFFER_SIZE_BYTE_4K);  
-    pipe->InitBuffer(antiqOffsetBuff, BUFFER_SIZE_BYTE_4K); 
+    pipe->InitBuffer(antiqScaleBuff, BUFFER_SIZE_BYTE_4K);
+    pipe->InitBuffer(antiqOffsetBuff, BUFFER_SIZE_BYTE_4K);
     // 预留空间2K = 64 * 32，支持 gSize = 64
     // brcb 操作每次操作8*32字节输出，startRow接近64时，
     // 输出最多可能超出2k空间7*32字节， 这里预留256B防止越界
-    pipe->InitBuffer(qAmaxBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);            
-    pipe->InitBuffer(softmaxResAmaxBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);  
-    pipe->InitBuffer(qRowSumBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);         
-    pipe->InitBuffer(softmaxResRowSumBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B); 
-    pipe->InitBuffer(softmaxMaxBuff, BUFFER_SIZE_BYTE_2K);                               
-    pipe->InitBuffer(softmaxExpBuff, BUFFER_SIZE_BYTE_2K);                              
-    pipe->InitBuffer(softmaxSumBuff, BUFFER_SIZE_BYTE_2K);                              
-    pipe->InitBuffer(bmm1PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);                                   
-    pipe->InitBuffer(bmm2PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);                                    
+    pipe->InitBuffer(qAmaxBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);
+    pipe->InitBuffer(softmaxResAmaxBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);
+    pipe->InitBuffer(qRowSumBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);
+    pipe->InitBuffer(softmaxResRowSumBuff, BUFFER_SIZE_BYTE_2K + BUFFER_SIZE_BYTE_256B);
+    pipe->InitBuffer(softmaxMaxBuff, BUFFER_SIZE_BYTE_2K);
+    pipe->InitBuffer(softmaxExpBuff, BUFFER_SIZE_BYTE_2K);
+    pipe->InitBuffer(softmaxSumBuff, BUFFER_SIZE_BYTE_2K);
+    pipe->InitBuffer(bmm1PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);
+    pipe->InitBuffer(bmm2PageAttentionDataBuff, BUFFER_SIZE_BYTE_64B);
 }
 
 template <typename IFAT>
@@ -931,7 +927,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 
         curActSeqLenIsZero = true;
         return;
-    } 
+    }
     curActSeqLenIsZero = false;
 
     int32_t remainSinnerSize = (int32_t)curActualSeqLen;
@@ -974,9 +970,9 @@ __aicore__ inline uint64_t IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SeqLenF
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalculateSUnitSize()
 {
     if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
-      sUnitSize = kvHeadNum * headDim;
+        sUnitSize = kvHeadNum * headDim;
     } else {
-      sUnitSize = headDim;
+        sUnitSize = headDim;
     }
     return;
 }
@@ -1211,8 +1207,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::InitQuant(
     __gm__ uint8_t *keyAntiquantScale, __gm__ uint8_t *keyAntiquantOffset, __gm__ uint8_t *valueAntiquantScale,
     __gm__ uint8_t *valueAntiquantOffset, __gm__ uint8_t *workspace)
 {
-   InitAntiquant(antiquantScale, antiquantOffset, keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset);
-   InitPostQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2);
+    InitAntiquant(antiquantScale, antiquantOffset, keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset);
+    InitPostQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2);
 }
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::InitAntiquant(
@@ -1342,30 +1338,32 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcBN2Offset()
 {
     if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
-      // B,1,N2,G,D
-      tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
-      // B,S2,N2,D
-      tensorBCoreOffset = bIdx * kvSeqSize * kvHeadNum * headDim + n2Idx * headDim + kvPaddingBeginOffset * kvHeadNum * headDim;
+        // B,1,N2,G,D
+        tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
+        // B,S2,N2,D
+        tensorBCoreOffset =
+            bIdx * kvSeqSize * kvHeadNum * headDim + n2Idx * headDim + kvPaddingBeginOffset * kvHeadNum * headDim;
 
-      if (!batchContinuous) {
-          tensorBCoreOffset = n2Idx * headDim;
-      }
+        if (!batchContinuous) {
+            tensorBCoreOffset = n2Idx * headDim;
+        }
 
-      if (flashDecodeFlag) {
-          tensorBCoreOffset += s2Idx * sInnerLoopSize * kvHeadNum * headDim;
-      }
+        if (flashDecodeFlag) {
+            tensorBCoreOffset += s2Idx * sInnerLoopSize * kvHeadNum * headDim;
+        }
     } else {
-      tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
-      // B,N2,S2,D
-      tensorBCoreOffset = bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
+        tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
+        // B,N2,S2,D
+        tensorBCoreOffset =
+            bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
 
-      if (!batchContinuous) {
-          uint64_t seqSize = SeqLenFromTensorList(bIdx);
-          tensorBCoreOffset = n2Idx * seqSize * headDim;
-      }
-      if (flashDecodeFlag) {
-          tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
-      }
+        if (!batchContinuous) {
+            uint64_t seqSize = SeqLenFromTensorList(bIdx);
+            tensorBCoreOffset = n2Idx * seqSize * headDim;
+        }
+        if (flashDecodeFlag) {
+            tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
+        }
     }
 }
 
@@ -1789,7 +1787,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::AntiquantSo
     uint32_t step = gSize * columnCount;
     uint32_t baseOffset = startRow * columnCount;
     uint32_t calcSize = dealRowCount * columnCount;
-    
+
     Muls(srcUb, srcUb, antiqCoeff1, calcSize);
     pipe_barrier(PIPE_V);
 
@@ -2024,17 +2022,14 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyLseIn(u
 
     combineLseOffset = (bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum) * gSize * FP32_ONE_BLOCK_SIZE +
                        startRow * FP32_ONE_BLOCK_SIZE;
+    LocalTensor<T> lseMax = inputQue1.AllocTensor<T>();
     for (uint32_t i = 0; i < actualCombineLoopSize; i++) {
         DataCopy(lseSum[i * dealRowCount * FP32_ONE_BLOCK_SIZE],
                  lseSumFdGm[combineLseOffset + i * gSize * FP32_ONE_BLOCK_SIZE], dealRowCount * FP32_ONE_BLOCK_SIZE);
-    }
-    inputQue2.EnQue(lseSum);
-
-    LocalTensor<T> lseMax = inputQue1.AllocTensor<T>();
-    for (uint32_t i = 0; i < actualCombineLoopSize; i++) {
         DataCopy(lseMax[i * dealRowCount * FP32_ONE_BLOCK_SIZE],
                  lseMaxFdGm[combineLseOffset + i * gSize * FP32_ONE_BLOCK_SIZE], dealRowCount * FP32_ONE_BLOCK_SIZE);
     }
+    inputQue2.EnQue(lseSum);
     inputQue1.EnQue(lseMax);
 }
 
@@ -2164,6 +2159,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ReduceFinalRes(LocalTensor<T> &dst
         pipe_barrier(PIPE_V);
         Add(dst, dst, accumOutLocal, dealRowCount * headDimAlign);
         pipe_barrier(PIPE_V);
+        // pipe_barrier(PIPI_V)与inputQue1.FreeTensor之间没有关系，这里的PIPE_V是为了让Add和接下来的VEC指令隔开
         inputQue1.FreeTensor(accumOutLocal);
     }
 }
@@ -2175,9 +2171,9 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyFinalRe
 {
     if constexpr (!POST_QUANT) {
         LocalTensor<OUT_T> tmpBmm2ResCastTensor = outputQue1.AllocTensor<OUT_T>();
-        uint32_t shapeArray[] = {(uint32_t)dealRowCount, (uint32_t)headDim};
+        uint32_t shapeArray[] = {dealRowCount, (uint32_t)headDim};
         tmpBmm2ResCastTensor.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
-        if constexpr (IsSameType<OUT_T, bfloat16_t>::value){ //bf16 采取四舍六入五成双模式
+        if constexpr (IsSameType<OUT_T, bfloat16_t>::value) { // bf16 采取四舍六入五成双模式
             Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_RINT, dealRowCount * headDimAlign);
         } else {
             Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_ROUND, dealRowCount * headDimAlign);
@@ -2189,7 +2185,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyFinalRe
         outputQue1.FreeTensor(tmpBmm2ResCastTensor);
     } else {
         LocalTensor<OUT_T> bmm2ResUbInt8 = outputQue1.AllocTensor<OUT_T>();
-        uint32_t shapeArray[] = {(uint32_t)dealRowCount, (uint32_t)headDim};
+        uint32_t shapeArray[] = {dealRowCount, (uint32_t)headDim};
         bmm2ResUbInt8.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
         PostQuant(accumOutLocal, bmm2ResUbInt8, startRow, dealRowCount, headDimAlign, headDim);
         outputQue1.EnQue(bmm2ResUbInt8);
@@ -2201,10 +2197,8 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyFinalRe
 
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CombineSplitKVRes()
 {
-    if (curActualSeqLen == 0) {
-        // 待补充，置0操作
-    } else {
-        uint32_t gSplitSizeLse = BUFFER_SIZE_BYTE_16K / (BYTE_BLOCK * splitKVNum); // 16k / (splitKVNum * 32B)
+    if (curActualSeqLen != 0) {
+        uint32_t gSplitSizeLse = BUFFER_SIZE_BYTE_16K / (BYTE_BLOCK * splitKVNum);
         uint32_t gSplitSizeAccumOut = BASE_BLOCK_MAX_ELEMENT_NUM / headDimAlign;
         // 取两者较小的，用来切g，保证ub够用
         uint32_t gSplitSize = (gSplitSizeLse < gSplitSizeAccumOut) ? gSplitSizeLse : gSplitSizeAccumOut;
@@ -2371,7 +2365,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm1Compute
 
         mm.SetSelfDefineData(reinterpret_cast<uint64_t>(bmm1CallBackDataPtr));
     }
-
+    
     if constexpr (ANTIQUANT) {
         mm.SetTensorA(queryPreProcessResGm);
     } else {
@@ -2446,7 +2440,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2Compute
 
         bmm2.SetSelfDefineData(reinterpret_cast<uint64_t>(bmm2CallBackDataPtr));
     }
-
+    
     bmm2.SetTensorA(vec1ResGm);
     bmm2.SetTensorB(valueGm[valueOffset]);
     if constexpr (KVINT4) {
@@ -2541,7 +2535,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SoftmaxFlas
     uint32_t columnCount, uint32_t actualColumnCount)
 {
     uint32_t baseOffset = startRow * BLOCK_ELEMENT_NUM;
-    SoftMaxShapeInfo srcShape {dealRowCount, columnCount, dealRowCount, actualColumnCount};
+    SoftMaxShapeInfo srcShape{dealRowCount, columnCount, dealRowCount, actualColumnCount};
     SoftMaxTiling newTiling =
         SoftMaxFlashV2TilingFunc(srcShape, sizeof(T), sizeof(T), softmaxTmpUb.GetSize(), true, false);
     SoftmaxFlashV2<T, true, true, false, false, IFA_SOFTMAX_FLASHV2_CFG>(
@@ -2604,7 +2598,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2CastAndCopyOut(LocalTensor<T> 
     } else {
         if constexpr (!POST_QUANT) {
             LocalTensor<OUT_T> tmpBmm2ResCastTensor = outputQue1.AllocTensor<OUT_T>();
-            if constexpr (IsSameType<OUT_T, bfloat16_t>::value){ //bf16 采取四舍六入五成双模式
+            if constexpr (IsSameType<OUT_T, bfloat16_t>::value) { // bf16 采取四舍六入五成双模式
                 Cast(tmpBmm2ResCastTensor, bmm2ResUb, AscendC::RoundMode::CAST_RINT, dealRowCount * columnCount);
             } else {
                 Cast(tmpBmm2ResCastTensor, bmm2ResUb, AscendC::RoundMode::CAST_ROUND, dealRowCount * columnCount);
@@ -3411,7 +3405,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
             mm.SetOrgShape(msdIterNum * gSize, tilingData->baseParams.seqSize, orgKa, kvHeadNum * headDim,
                            actualSingleProcessSInnerSizeAlign);
             bmm2.SetOrgShape(msdIterNum * gSize, kvHeadNum * headDim, actualSingleProcessSInnerSizeAlign,
-                             tilingData->baseParams.seqSize, headDimAlign);        
+                             tilingData->baseParams.seqSize, headDimAlign);
         } else {
             mm.SetOrgShape(msdIterNum * gSize, tilingData->baseParams.seqSize, orgKa, headDim,
                            actualSingleProcessSInnerSizeAlign);
@@ -3695,7 +3689,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::SysPrefixAttenOutput(GlobalTensor<
 {
     LocalTensor<OUT_T> attenOut = outputQue1.AllocTensor<OUT_T>();
     if constexpr (!POST_QUANT) {
-        if constexpr (IsSameType<OUT_T, bfloat16_t>::value){ //bf16 采取四舍六入五成双模式
+        if constexpr (IsSameType<OUT_T, bfloat16_t>::value) { // bf16 采取四舍六入五成双模式
             Cast(attenOut, attenRes, AscendC::RoundMode::CAST_RINT, rows * headDimAlign);
         } else {
             Cast(attenOut, attenRes, AscendC::RoundMode::CAST_ROUND, rows * headDimAlign);

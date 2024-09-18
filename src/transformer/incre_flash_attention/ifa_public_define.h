@@ -161,6 +161,7 @@ constexpr uint32_t IFA_MAX_REPEAT_TIMES = 256;
 #define INT32_ONE_BLOCK_SIZE 8
 #define FP16_ONE_REPEATE_SIZE 128
 #define FP32_ONE_REPEATE_SIZE 64
+#define ALIGN_BLOCK_SIZE 16
 
 enum class LAYOUT {
     BSH = 0,
