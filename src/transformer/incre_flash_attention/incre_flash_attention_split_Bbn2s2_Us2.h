@@ -1485,11 +1485,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::UpdateOffse
                                           kvPaddingBeginOffset;
     }
     if (flashDecodeFlag) {
-        if (antiquantPerHeadFlag) {
-            antiqKeyParamCoreOffsetPerToken += s2Idx * sInnerLoopSize * kvHeadNum + n2Idx * kvSeqSize;
-        } else {
-            antiqKeyParamCoreOffsetPerToken += s2Idx * sInnerLoopSize;
-        }
+        antiqKeyParamCoreOffsetPerToken += s2Idx * sInnerLoopSize;
     }
     // out quant
     perChannelQuantOffset = n2Idx * headDim * gSize;
