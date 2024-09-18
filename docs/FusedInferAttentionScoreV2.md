@@ -253,7 +253,7 @@
       - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
       - keyAntiquantScale与valueAntiquantScale非空场景，要求query的s小于等于16。
       - keyAntiquantScale与valueAntiquantScale非空场景，要求query的dtype为BFLOAT16,key、value的dtype为INT8，输出的dtype为BFLOAT16。
-      - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensolist、左padding、page attention、prefix、pseshift特性。
+      - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensolist、左padding、page attention、prefix特性。
       - per-channel模式暂不支持，该模式两个参数的shape支持\(N,  D\)，\(N, 1 D\)，\(H\)，参数数据类型和query数据类型相同。
 
 - **当Q_S等于1时**：
