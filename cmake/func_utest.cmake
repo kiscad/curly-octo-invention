@@ -594,12 +594,6 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                     ${TMP_UTEST_PRIVATE_INCLUDES_EXT}
                     ${CMAKE_CURRENT_SOURCE_DIR}/utest
         )
-        if (TESTS_UT_OPS_TEST_CI_PR)
-            target_compile_definitions(${_Target_UTest}
-                    PRIVATE
-                        TESTS_UT_OPS_TEST_CI_PR
-            )
-        endif ()
         target_link_libraries(${_Target_UTest}
                 PRIVATE
                     ${_PrivateLinkLibraries}
@@ -632,12 +626,6 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                     ${TMP_UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT}
                     ${_Target_UTest_Common}
         )
-        if (TESTS_UT_OPS_TEST_CI_PR)
-            target_compile_definitions(${_Target_UTest}
-                    PRIVATE
-                        TESTS_UT_OPS_TEST_CI_PR
-            )
-        endif ()
         set(_OpsTestUt_UTestAclnnCaseLibraries ${_OpsTestUt_UTestAclnnCaseLibraries} ${_Target_UTest_Aclnn} CACHE INTERNAL "" FORCE)
     endif ()
 endfunction()

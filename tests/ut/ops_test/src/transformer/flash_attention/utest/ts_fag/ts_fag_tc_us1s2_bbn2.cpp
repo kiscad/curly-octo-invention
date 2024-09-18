@@ -169,7 +169,7 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Us1s2Bbn2_Case_002", true,                         /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -187,7 +187,7 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Us1s2Bbn2_Case_003", true,                         /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -203,9 +203,9 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
-     FagCase("Fag_Us1s2Bbn2_Case_004", true,                        /* CaseName, Enable */
+    FagCase("Fag_Us1s2Bbn2_Case_004", true,                         /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -221,9 +221,9 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
-     FagCase("Fag_Us1s2Bbn2_Case_005", true,                        /* CaseName, Enable */
+    FagCase("Fag_Us1s2Bbn2_Case_005", true,                         /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -239,9 +239,9 @@ const auto Tc_Fag_Us1s2Bbn2_BatchCase = ::testing::Values(
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             ),
-     FagCase("Fag_Us1s2Bbn2_Case_006", true,                        /* CaseName, Enable */
+    FagCase("Fag_Us1s2Bbn2_Case_006", true,                         /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */

@@ -25,13 +25,13 @@ TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention, Tc_BatchCase)
 
 const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
 
-    FagCase("Fag_UnpaddedAttention_Case_TND_000", true,                 /* CaseName, Enable */
+    FagCase("Fag_UnpaddedAttention_Case_TND_000", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-            FaParam(3, 2, 3, 4096, 130, 64,                            /* B, N2, G, S1, S2, D */
+            FaParam(3, 2, 3, 4096, 130, 64,                         /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     1, 1,                                           /* InnerPrecise, SparseMode */
@@ -42,18 +42,18 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {4096, 8192, 12288},                                   /* ActualSeqQTensorData */
-                    {130, 260, 390}),                                  /* ActualSeqKVTensorData */
+                    {4096, 8192, 12288},                            /* ActualSeqQTensorData */
+                    {130, 260, 390}),                               /* ActualSeqKVTensorData */
 
             FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
             ),
-    FagCase("Fag_UnpaddedAttention_Case_TND_001", true,                 /* CaseName, Enable */
+    FagCase("Fag_UnpaddedAttention_Case_TND_001", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-            FaParam(3, 2, 3, 4096, 64, 64,                            /* B, N2, G, S1, S2, D */
+            FaParam(3, 2, 3, 4096, 64, 64,                          /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     1, 1,                                           /* InnerPrecise, SparseMode */
@@ -64,18 +64,18 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {4096, 8192, 12288},                                   /* ActualSeqQTensorData */
-                    {64, 128, 192}),                                  /* ActualSeqKVTensorData */
+                    {4096, 8192, 12288},                            /* ActualSeqQTensorData */
+                    {64, 128, 192}),                                /* ActualSeqKVTensorData */
 
             FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
             ),
-    FagCase("Fag_UnpaddedAttention_Case_TND_002", true,                 /* CaseName, Enable */
+    FagCase("Fag_UnpaddedAttention_Case_TND_002", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000011101033434UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-            FaParam(3, 2, 3, 4096, 64, 72,                            /* B, N2, G, S1, S2, D */
+            FaParam(3, 2, 3, 4096, 64, 72,                          /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
                     1, 1,                                           /* InnerPrecise, SparseMode */
@@ -86,8 +86,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {4096, 8192, 12288},                                   /* ActualSeqQTensorData */
-                    {64, 128, 192}),                                  /* ActualSeqKVTensorData */
+                    {4096, 8192, 12288},                            /* ActualSeqQTensorData */
+                    {64, 128, 192}),                                /* ActualSeqKVTensorData */
 
             FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
             ),
@@ -448,8 +448,7 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     {64},                                           /* ActualSeqQTensorData */
                     {64}),                                          /* ActualSeqKVTensorData */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
-            )
-);
+            ));
 INSTANTIATE_TEST_SUITE_P(Fag, Ts_Fag_Ascend910B2_UnpaddedAttention, Tc_Fag_UnpaddedAttention_BatchCase);
 
 class Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam : public Ts_Fag_Ascend910B2_UnpaddedAttention {};
@@ -501,7 +500,7 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_seqlen_dim_long)
 {
     auto cur = FagCase("Fag_UnpaddedAttention_Case_000", true,                 /* CaseName, Enable */
                        "",                                                     /* DebugInfo */
-                       OpInfo(ControlInfo(true, FaRunKernelCtrlFlag),                         /* RunTiling, RunKernel */
+                       OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                               ExpectInfo(true,                                 /* ExpectSuccess */
                                          10000000001101033434UL,               /* ExpectTilingKey */
                                          ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */

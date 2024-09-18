@@ -269,7 +269,7 @@ __aicore__ inline void FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LA
 
             // sfmg
             outputBuf = out1Que.AllocTensor<T2>();
-            Duplicate<T2>(outputBuf, 0.0, calcSize);
+            Duplicate<T2>(outputBuf, 0.0, nBurst * 8);
             pipe_barrier(PIPE_V);
 
             uint32_t shapeArray[] = {static_cast<uint32_t>(nBurst), static_cast<uint32_t>(dAlign)};
