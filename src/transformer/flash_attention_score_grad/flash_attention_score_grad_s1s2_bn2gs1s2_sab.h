@@ -1165,6 +1165,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         set_flag(PIPE_MTE3, PIPE_V, curEventId);
         wait_flag(PIPE_MTE3, PIPE_V, curEventId);
         Duplicate<float>(resBuf, 0.0, singleCoreDataNum);
+        pipe_barrier(PIPE_V);
         int64_t blockId = -1;
         int64_t maxS2Extend = 0;
         for (int8_t coreId = groupId; coreId < cubeCoreNum; coreId++) {
@@ -1206,7 +1207,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
             }
         }
         //copyOut
-        if (blockId != -1 & maxS2Extend != 0) {
+        if (blockId != -1 && maxS2Extend != 0) {
             IndexParams idx;
             GetIndex(blockId, idx);
             uint64_t dstOffset = 0;
@@ -1290,6 +1291,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         set_flag(PIPE_MTE3, PIPE_V, curEventId);
         wait_flag(PIPE_MTE3, PIPE_V, curEventId);
         Duplicate<float>(dqRes, 0.0, singleCoreDataNum);
+        pipe_barrier(PIPE_V);
         int64_t blockId = -1;
         int64_t maxS1Extend = 0;
         for (int8_t coreId = groupId; coreId < cubeCoreNum; coreId++) {
@@ -1334,7 +1336,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
             }
         }
         //copyOut
-        if (blockId != -1) {
+        if (blockId != -1 && maxS1Extend != 0) {
             IndexParams idx;
             GetIndex(blockId, idx);
             uint64_t dstOffset = 0;
