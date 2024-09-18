@@ -1,5 +1,5 @@
 /**
-* Copyright (c) 2023-2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -37,7 +37,7 @@ using namespace ge;
 using namespace AscendC;
 using namespace matmul_tiling;
 namespace optiling {
-constexpr uint32_t BYTE_BLOCK = 32; // The block size of datacopy, which moves data at the block granularity
+constexpr uint32_t BYTE_BLOCK = 32; // The block size of datacopy, which moves data at the block granularity.
 constexpr uint32_t SOFTMAX_BUFFER_NUM = 3;
 
 constexpr uint32_t NUM_2 = 2;
@@ -84,7 +84,7 @@ constexpr uint32_t PSE_SHIFT_DIM = 4;
 constexpr uint32_t ATTENTION_MASK_DIM2 = 2;
 constexpr uint32_t ATTENTION_MASK_DIM3 = 3;
 constexpr uint32_t ATTENTION_MASK_DIM4 = 4;
-constexpr int32_t BLOCK_SIZE_BASE = 128;  // The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128
+constexpr int32_t BLOCK_SIZE_BASE = 128;  // The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128.
 constexpr int32_t BLOCK_SIZE_MAX = 512;
 
 constexpr uint32_t CVDIFF_S2_THRESHOLDS = 1;
@@ -211,7 +211,7 @@ void PromptFlashAttentionTiling::UpdateTilingKeyFlag(ContextParamsForPFATiling& 
     if ((queryDtype == ge::DT_FLOAT16) && (kvDtype == ge::DT_INT8)) {
         binaryFlag += 8;    // 4bit flag bit, the leftmost side indicates whether to perform inverse quantization operation, with a corresponding value of 2**3 = 8, and the remaining 3bit is reserved
     }
-    tilingKey += (binaryFlag * 100000000000); // If inverse quantization is performed, tilingKey should increase by 8*100000000000
+    tilingKey += (binaryFlag * 100000000000); // If inverse quantization is performed, tilingKey should increase by 8*100000000000.
     return;
 }
 
@@ -265,7 +265,7 @@ size_t PromptFlashAttentionTiling::GetPFAWorkSpaceSize(PromptFlashAttentionTilin
                 workspaceSize += coreNum * dataTypeSize * KvAntiquantSize * 2;  // key value, 2 is used to ensure alignment
             }
             if (enablePA) {
-                workspaceSize += coreNum * 2 * 2 * 64;  // 2 bmm, db, ensure alignment of each structure 64B, dcci cacheline needs to
+                workspaceSize += static_cast<uint64_t>(coreNum) * 2 * 2 * 64;  // 2 bmm, db, ensure alignment of each structure 64B, dcci cacheline needs to
             }
 
             if (enableMsd) {
@@ -302,8 +302,8 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     tilingKey = 0U;
     // If not in CV diff template,when there is a tail block, tilingKey should increase by 1.
     tilingKey += (tilingMod == TilingMod::CVDIFF) || (isSOuterNoTail && isSInnerNoTail && isDNoTail) ? 0U : 1U;
-    tilingKey += inputDataType == ge::DT_BF16 ? 100U : 0U;     // When the input qkv is BF16, add 100
-    tilingKey += inputDataType == ge::DT_INT8 ? 200U : 0U;     // When the input qkv is INT8, add 200
+    tilingKey += inputDataType == ge::DT_BF16 ? 100U : 0U;     // When the input qkv is BF16, add 100.
+    tilingKey += inputDataType == ge::DT_INT8 ? 200U : 0U;     // When the input qkv is INT8, add 200.
     tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U;  // 1002: Add 1000 when using CV diff; Without distinguishing between tail and no tail, add 2 uniformly
     tilingKey += outputDataType == ge::DT_INT8 ? 20000U : 0U;  // When output is INT8, add 20000
 
@@ -319,12 +319,12 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
         tilingKey = 1012;   // 1012：CV diff, +1000; new_tiling, +10; not distinguishing between tail and total, +2
         tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // fp16 high precision mode, regarded as a type 600
         tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0;    // 100: bf16
-        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0; // When the output dtype is bf16, tilingKey should increase by 10000
+        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0; // When the output dtype is bf16, tilingKey should increase by 10000.
         tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0; // 20000: The situation of outputDataType == ge::DT_INT8
         tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;  // When the inputLayout is BSH, SH or BSND, plus 100000
         tilingKey += (!enableSplitSeqOneN && enableMatmulNorm ? 1000000 : 0);  // Only enable matmul tiling optimization, do not enable l1reuse, add 1000000, mutually exclusive with the following situation of 2000000.
         tilingKey += (enableSplitSeqOneN ? 2000000 : 0);          // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above
-        UpdateTilingKeyFlag(contextKeyParams, tilingKey);         // Determine whether to perform inverse quantization and generate a binary number by combining it with the remaining reserved bits, and take its decimal representation
+        UpdateTilingKeyFlag(contextKeyParams, tilingKey);         // Determine whether to perform inverse quantization and generate a binary number by combining it with the remaining reserved bits, and take its decimal representation.
     }
 
     if (enablePA) {
@@ -419,10 +419,10 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitOutputSplit(uint64_t to
 {
     PromptAttentionInitOutputParams *initParams = &tilingData.promptAttentionInitOutputParams;
 
-    uint32_t singleCoreSize = (totalSize + curCoreNum - 1) / (curCoreNum); // Upward rounding, coreNum has been verified to be non-zero when obtained
+    uint32_t singleCoreSize = (totalSize + curCoreNum - 1) / (curCoreNum); // Upward rounding, coreNum has been verified to be non-zero when obtained.
 
     if (outputType == ge::DT_INT8) {
-        singleCoreSize = (singleCoreSize + 1) / 2 * 2;        // 2：In the int8 scenario, when initializing, fill in 0 according to the half type, requiring that the number of points allocated to each kernel must be even
+        singleCoreSize = (singleCoreSize + 1) / 2 * 2;        // 2：In the int8 scenario, when initializing, fill in 0 according to the half type, requiring that the number of points allocated to each kernel must be even.
     }
 
     initParams->set_singleCoreSize(singleCoreSize);
@@ -452,8 +452,8 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     std::vector<uint32_t> sInnerLoopTimes(static_cast<size_t>(arrayLen), 0U);
     std::vector<uint32_t> sOuterBlockNums(static_cast<size_t>(arrayLen), 0U);
 
-    // The tiling structure element needs to have a length greater than or equal to the length specified by TILING_DATA_FIELD_DEF_ARR
-    // If the tiling structure definition specifies a length of 50, the vector definition needs to compare its size with curCoreNum and take the larger value
+    // The tiling structure element needs to have a length greater than or equal to the length specified by TILING_DATA_FIELD_DEF_ARR.
+    // If the tiling structure definition specifies a length of 50, the vector definition needs to compare its size with curCoreNum and take the larger value.
     const size_t tilingElementArrayLen = (static_cast<size_t>(curCoreNum) > 50UL) ? \
         static_cast<size_t>(curCoreNum) : 50UL;
     std::vector<uint32_t> coreSposEnd(tilingElementArrayLen, 0U);
@@ -629,9 +629,9 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
     GetPreNextTokensLeftUp(tilingData, actualSeqLength, actualSeqLengthKV, preTokensLeftUp, nextTokensLeftUp);
 
     uint32_t sOuterSize = singleCoreParams->get_singleProcessSOuterSize();
-    if (!isVectorCore) {   // When viewed from the perspective of a cube, sOuter * 2 is used for kernel partitioning, and within each cube kernel, 2 vector kernels still receive sOuter
-        sOuterSize = sOuterSize * 2; // 2 : sOuter * 2 is used for kernel partitioning.
-        curCoreNum = curCoreNum / 2; // 2 : within each cube kernel, 2 vector kernels still receive sOuter.
+    if (!isVectorCore) {   // When viewed from the perspective of a cube, sOuter * 2 is used for kernel partitioning, and within each cube kernel, 2 vector kernels still receive sOuter.
+        sOuterSize = sOuterSize * 2;  // 2 : sOuter * 2 is used for kernel partitioning
+        curCoreNum = curCoreNum / 2;  // 2 : within each cube kernel, 2 vector kernels still receive sOuter
     }
 
     int64_t outerBlockNums = (actualSeqLength + sOuterSize - 1) / sOuterSize;
@@ -687,7 +687,7 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
 bool PromptFlashAttentionTiling::EnableMTE2BmmPipe(PromptFlashAttentionTilingData& tilingData,
                                                    matmul_tiling::MatmulApiTiling& bmm, TCubeTiling& bmmTilingData,
                                                    uint32_t sOuterFactor, uint32_t sInnerFactor) {
-    if (tilingData.promptAttentionBaseParams.get_seqSize() > 16) { // When the size is greater than 16, use xiaoe speculative inference
+    if (tilingData.promptAttentionBaseParams.get_seqSize() > 16) { // When the size is greater than 16, use xiaoe speculative inference.
         return true;
     }
     uint32_t baseK = 32U;
@@ -810,7 +810,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
                              tilingData.promptAttentionBaseParams.get_headSize(), strideK);
         }
     } else if ((inputLayout == InputLayout::BNSD) || (inputLayout == InputLayout::NSD)) {
-        if (enablePA && PAlayoutType == 1) {  // The left matrix of PA is BNSD, and the right matrix is BSH
+        if (enablePA && PAlayoutType == 1) {  // The left matrix of PA is BNSD, and the right matrix is BSH.
             bmm1.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(),
                      tilingData.promptAttentionBaseParams.get_seqInnerSize(),
                      tilingData.promptAttentionBaseParams.get_headSize(), strideK);
@@ -872,7 +872,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
     bmm1TilingData.set_shareL0CSize(l0CSize);
     if (curShortSocName != platform_ascendc::SocVersion::ASCEND310P) {
         bmm1TilingData.set_shareUbSize(0);
-        EnableBmmDoubleBuffer(bmm1TilingData); // Open the double buffer for BMM1 calculation, and BMM1's MTE2 can be bound
+        EnableBmmDoubleBuffer(bmm1TilingData); // Open the double buffer for BMM1 calculation, and BMM1's MTE2 can be bound.
     }
 
     bool res = EnableMTE2BmmPipe(tilingData, bmm1, bmm1TilingData, sOuterFactor, sInnerFactor); // Open MTE2 Matmul pipeline
@@ -1542,7 +1542,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "blockTable can't be empty when PA enable"),
                     return false);
-    int32_t blockTableDim1 = (int32_t)(blockTableShape->GetStorageShape().GetDim(0));
+    int32_t blockTableDim1 = static_cast<int32_t>(blockTableShape->GetStorageShape().GetDim(0));
     blockTableDim2 = (int32_t)(blockTableShape->GetStorageShape().GetDim(1));
     // When blockTableDim2>maxBlockNumPerBatch, the kernel should use blockTableDim2 as the second dimension when indexing block id in blockTable.
     // But for the verification of mask S2 axis, maxBlockNumPerBatch * tempBlockSize should still be used as the verification benchmark.
@@ -1650,7 +1650,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
                     "blockTable only support int32 when PA enable"),
                     return false);
 
-    int32_t blockTableDim = (int32_t)(blockTableShape->GetStorageShape().GetDimNum());
+    int32_t blockTableDim = static_cast<int32_t>(blockTableShape->GetStorageShape().GetDimNum());
     OPS_ERR_IF(blockTableDim != 2,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "the dim of block table must be 2 when PA enable"),
@@ -1821,7 +1821,7 @@ bool PromptFlashAttentionTiling::CheckAntiquantParamsShape(ContextParamsForPFATi
     return true;
 }
 
-ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextParamsForPFATiling& contextKeyParams, uint32_t h, uint32_t n) {
+ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextParamsForPFATiling& contextKeyParams, uint32_t h, uint32_t n) const {
     const gert::StorageShape* quantScale2Shape = contextKeyParams.scale2Shape;
     const gert::StorageShape* quantOffset2Shape = contextKeyParams.offset2Shape;
     const ge::DataType quantScale2Type = contextKeyParams.quantScale2Type;

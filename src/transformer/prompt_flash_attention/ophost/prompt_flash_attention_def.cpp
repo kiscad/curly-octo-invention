@@ -1,5 +1,5 @@
 /**
-* Copyright (c) 2023-2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -86,7 +86,7 @@ public:
             .Float(1.0);
         this->Attr("pre_tokens")
             .AttrType(OPTIONAL)
-            .Int(2147483647);
+            .Int(2147483647);  // 2147483647: Maximum value of int32_t.
         this->Attr("next_tokens")
             .AttrType(OPTIONAL)
             .Int(0);
@@ -102,7 +102,6 @@ public:
         this->Attr("inner_precise")
             .AttrType(OPTIONAL)
             .Int(1);
-        // this->AICore().SetTiling(optiling::TilingPromptFlashAttention);
         OpAICoreConfig aicore_config;
         aicore_config.DynamicCompileStaticFlag(true)
             .DynamicFormatFlag(true)
