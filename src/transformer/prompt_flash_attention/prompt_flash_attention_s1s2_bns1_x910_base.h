@@ -526,6 +526,9 @@ protected:
     TBuf<> msdTmpMm1Buff;
     TBuf<> msdTmpMm2Buff;
 
+    // ub for lse
+    TBuf<> lseReduceGMask;
+
     event_t pseShiftEvent = NULL_EVENT;
     event_t bmm1ResCopyInEvent[2];
     event_t bmm2ResCopyInEvent[2];
@@ -765,18 +768,11 @@ protected:
 
     TEMPLATE_LAYOUT
     __aicore__ inline void SoftmaxLseCopyOut(LocalTensor<float>& softmaxSumUb, LocalTensor<float>& softmaxMaxUb) {
-        struct DataCopyParams dataCopyParams;
         uint32_t souterSize = this->headParams->singleProcessSOuterSize;
-
-        dataCopyParams.blockCount = souterSize;
-        dataCopyParams.blockLen = 4; // float 4 Bytes
-        dataCopyParams.srcStride = 0;
-        dataCopyParams.dstStride = 0;
 
         LocalTensor<float> lseUb = this->softmaxExpUb_.template Get<float>(this->softmaxMaxSize);
         Log(lseUb, softmaxSumUb, souterSize * 8); // 8 : second dimension of softmax
         pipe_barrier(PIPE_V);
-
         Add(lseUb, lseUb, softmaxMaxUb, souterSize * 8); // 8 : second dimension of softmax
         pipe_barrier(PIPE_V);
         
@@ -791,10 +787,6 @@ protected:
             pipe_barrier(PIPE_V);
         }
         
-        event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
-        SetFlag<HardEvent::V_MTE3>(enQueEvtID);
-        WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
-        
         if (PFAT::msdMode == MsdMode::MSD_ON && 
 		    (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 0)) {
             LocalTensor<float> qRowSumUb = msdQRowSumBuff[0].Get<float>(); // to be modified by perchannel
@@ -805,8 +797,27 @@ protected:
             pipe_barrier(PIPE_V);
         }
 
-        // lse datacopy
-        DataCopyPad(softmaxLseGm[this->headParams->SoftMaxOffset], lseUb, dataCopyParams); // 8 : second dimension of softmax
+        if (likely(souterSize % 8 == 0)) {      // copyout element num is 32B aligned, can use DataCopy to acquire high performance
+            GatherMaskParams gatherMaskParams {1, 0, 8, 0};  // src0BlockStride = 1, repeatTimes = 0, src0RepeatStride = 8, src1RepeatStride = 0
+            gatherMaskParams.repeatTimes = souterSize * 8 / 64;  // single repeat process 256B data
+            uint64_t rsvdCnt = 0;
+            LocalTensor<uint32_t> tmpLseGMask = this->lseReduceGMask.template Get<uint32_t>(64);
+            GatherMask(lseUb, lseUb, tmpLseGMask, false, 0, gatherMaskParams, rsvdCnt);
+
+            event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+            SetFlag<HardEvent::V_MTE3>(enQueEvtID);
+            WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
+
+            DataCopy(softmaxLseGm[this->headParams->SoftMaxOffset], lseUb, souterSize);
+        } else {        // copyout element num is not 32B aligned, must use DataCopyPad to ensure precision
+            DataCopyParams dataCopyParams {static_cast<uint16_t>(souterSize), 4, 0, 0};  // blockCount = souterSize, blockLen = 4, srcStride = 0, dstStride = 0
+
+            event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+            SetFlag<HardEvent::V_MTE3>(enQueEvtID);
+            WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
+
+            DataCopyPad(softmaxLseGm[this->headParams->SoftMaxOffset], lseUb, dataCopyParams); // 8 : second dimension of softmax
+        }
         event_t enQueEvtID0 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
         SetFlag<HardEvent::MTE3_V>(enQueEvtID0);
         WaitFlag<HardEvent::MTE3_V>(enQueEvtID0);
@@ -1715,6 +1726,13 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
         PFA_InitQueue(msdOutQueue,  1, tilingData->promptAttentionTensorSizeRect.msdOutQueueSize); // 8k， msd模式下，新增ub,大小为：max_qs * d * sizeof(bf16)
     }
 
+    if (tilingData->promptAttentionBaseParams.isSoftMaxLseEnable) {
+        PFA_InitBuffer(lseReduceGMask, 256);
+        LocalTensor<uint32_t> tmpLseGMask = lseReduceGMask.template Get<uint32_t>(64);
+        tmpLseGMask.SetValue(0, 2155905152U);   // binary num is 10000000 10000000 10000000 10000000, used for GatherMask
+        tmpLseGMask.SetValue(1, 2155905152U);
+    }
+
     if (tilingData->promptAttentionTensorSizeRect.selectSpaceUbSize != 0) {
         PFA_InitBuffer(selectSpaceUb, tilingData->promptAttentionTensorSizeRect.selectSpaceUbSize);
     }
@@ -1760,8 +1778,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
 
     if (tilingData->promptAttentionInitOutputParams.needInit == 1) {
         InitOutputSingleCore();
+        InitLseOutputSingleCore();
     }
-    InitLseOutputSingleCore();
 
     if (PFAT::msdMode == MsdMode::MSD_ON) {
         InitMsdBuffers(workspace);

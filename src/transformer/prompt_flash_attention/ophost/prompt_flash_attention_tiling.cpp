@@ -3505,6 +3505,9 @@ bool PromptFlashAttentionTiling::FindOptimalTilingSouter(PromptFlashAttentionTil
     int64_t minAntiquantUbSizeNeed = kvAntiquantApiSize + tilingData.promptAttentionBaseParams.get_alignedHeadSize() * 2 * FLOAT16SIZE + // scale offset fp16
                 tilingData.promptAttentionBaseParams.get_alignedHeadSize() * (INT8SIZE + FLOAT16SIZE); // Input int8 and output fp16
 
+    // lse extra ub size
+    int64_t lseUbSize = contextKeyParamsPtr->isSoftMaxLseEnable ? 256 : 0;      // only the first 2 elements are valid
+
     ubSizeRemain = 0;
     while (ubSizeRemain <= 0 && sOuterFactorTmp > 0) {
         softmaxTmpSize = 0;
@@ -3539,7 +3542,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingSouter(PromptFlashAttentionTil
                     tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() +       // bmm2ResPrev resident in UB
                     SOFTMAX_BUFFER_NUM * tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize()) *
                     typeByteSize - maskBmm2ShareSize - tilingData.promptAttentionTensorSizeRect.get_selectSpaceUbSize() -
-                    pseShiftBufferSize * pseShiftCastSize - msdUbSize;
+                    pseShiftBufferSize * pseShiftCastSize - msdUbSize - lseUbSize;
         if ((ubSizeRemain <= 0) || (enableKvAntiquant && ubSizeRemain < minAntiquantUbSizeNeed)) {
             sOuterFactorTmp -= sOuterFactorStep;
             sInnerFactorTmp = (int32_t)sInnerFactor;
@@ -3564,6 +3567,9 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
     int64_t softmaxTmpSize = 0;
     int64_t softmaxFlashTmpSize = 0;
     int64_t queueBufferSize = 0;
+
+    // lse extra ub size
+    int64_t lseUbSize = contextKeyParamsPtr->isSoftMaxLseEnable ? 256 : 0;      // only the first 2 elements are valid
 
     // Temporary solution, first calculate using the Tmp variable of type int32_t, and then optimize by changing the input parameter to type int32_t
     int32_t sOuterFactorTmp = (int32_t)sOuterFactor;
@@ -3652,7 +3658,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
                         tilingData.promptAttentionTensorSizeRect.get_bmm2ResUbSize() +       // bmm2ResPrev resident in UB
                         SOFTMAX_BUFFER_NUM * tilingData.promptAttentionTensorSizeRect.get_softmaxExpSize()) *
                         typeByteSize - maskBmm2ShareSize - tilingData.promptAttentionTensorSizeRect.get_selectSpaceUbSize() -
-                        pseShiftBufferSize * pseShiftCastSize - postQuantUbSize - postQuantApiSizeMin - msdUbSize;
+                        pseShiftBufferSize * pseShiftCastSize - postQuantUbSize - postQuantApiSizeMin - msdUbSize - lseUbSize;
             if (ubSizeRemain <= 0 || (enableKvAntiquant && ubSizeRemain < minAntiquantUbSizeNeed)) {
                 sInnerFactorTmp -= sInnerFactorStep;
                 softmaxSOuterFactorTmp = (int32_t)softmaxSOuterFactor;
