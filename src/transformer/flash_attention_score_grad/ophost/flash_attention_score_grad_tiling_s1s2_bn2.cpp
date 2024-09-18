@@ -179,7 +179,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetPlatformInfo()
     }
 
     OPS_ERR_IF((aicoreParams_.blockDim == 0) || (aicoreParams_.aicNum == 0),
-                OPS_REPORT_VECTOR_INNER_ERR(context_, "num of coreNum(aivNum) is %ld, num of aicNum is %ld.",
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "num of coreNum(aivNum) is %lu, num of aicNum is %lu.",
                 aicoreParams_.blockDim, aicoreParams_.aicNum),
                 return ge::GRAPH_FAILED);
 
@@ -1129,9 +1129,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     }
     uint32_t typeSize = tmpData_.queryType == ge::DT_FLOAT ? B32 : B16;
     uint32_t usedCoreNum = td_.opInfo.get_castUsedCoreNum();
-    constexpr uint32_t POST_NZ_COEX_NODE = 10;
-    constexpr uint32_t BLOCK_SIZE = 32;
-    constexpr uint32_t POST_NZ_RESERVED_N = 1;
+    constexpr uint32_t postNzCoexNode = 10;
+    constexpr uint32_t blockSize = 32;
+    constexpr uint32_t postNzReservedN = 1;
     tmpData_.isMM345NZOut = tmpData_.queryType != ge::DT_FLOAT &&
         td_.opInfo.get_layout() != static_cast<uint32_t>(InputLayout::TND) &&
         (tmpData_.d == 72 || tmpData_.d == 80 ||  tmpData_.d == 88 || tmpData_.d == 96); //mm345NZ出 72, 80, 88, 96
@@ -1142,8 +1142,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
         postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
         qPostBaseNum = postUbBaseSize / typeSize;
     } else {
-        int64_t curPostCoexNode = POST_NZ_COEX_NODE;
-        nzReservedSize = dAlign / 16 * BLOCK_SIZE * POST_NZ_RESERVED_N; // 16为一个单元长度
+        int64_t curPostCoexNode = postNzCoexNode;
+        nzReservedSize = dAlign / 16 * blockSize * postNzReservedN; // 16为一个单元长度
         postUbBaseSize = (aicoreParams_.ubSize - 2 * nzReservedSize) / curPostCoexNode / BUFFER_NUM / // 开DB预留2份nzReservedSize
                              BASE_LEN_256 * BASE_LEN_256;
         qPostBaseNum = postUbBaseSize / typeSize / dAlign * td_.opInfo.get_D();
@@ -1847,8 +1847,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm4TilingData(uint32_t
 
     if (needSetFixSplit) {
         int64_t s2Align = (td_.opInfo.get_S2() + FRACTAL_NUM - 1) / FRACTAL_NUM * FRACTAL_NUM;
-        int64_t baseM = std::min(BASE_LEN_256, static_cast<uint32_t>(s2Align));
-        mm4.SetFixSplit(baseM, minBaseN, -1);
+        int64_t minBaseM = std::min(BASE_LEN_256, static_cast<uint32_t>(s2Align));
+        mm4.SetFixSplit(minBaseM, minBaseN, -1);
     }
 
     mm4.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize);

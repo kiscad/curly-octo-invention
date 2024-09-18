@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -76,7 +76,7 @@ protected:
 template <typename T1, typename T2, typename TILING_TYPE, const uint32_t INPUT_LAYOUT>
 __aicore__ inline void
 FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LAYOUT>::Init(
-    __gm__ uint8_t *dy, __gm__ uint8_t *attenIn, __gm__ uint8_t *actual_seq_qlen, 
+    __gm__ uint8_t *dy, __gm__ uint8_t *attenIn, __gm__ uint8_t *actual_seq_qlen,
     __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask, __gm__ uint8_t *workspace,
     const TILING_TYPE *orgTilingData, TPipe *pipe_in)
 {

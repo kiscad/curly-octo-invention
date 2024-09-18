@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -48,7 +48,7 @@ struct DBParams {
   int64_t blockIdArr[24];  //确定性计算预留
   int32_t s1CvExtendArr[24];
   int32_t s2CvExtendArr[24];
-  int8_t dqGroupId[24]; 
+  int8_t dqGroupId[24];
   int8_t kvGroupId[24];
 };
 
@@ -429,7 +429,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<
     // sfmg
     sfmgWorkspaceGm.SetGlobalBuffer((__gm__ T2 *)workspace + TilingData->preSfmgTilingData.sfmgPreBeginAddr / sizeof(T2));
     int64_t workspaceOffsets =
-        (TilingData->preSfmgTilingData.sfmgPreBeginAddr + sfmgOutputSize * sizeof(float) + ADDR_ALIGN_SIZE) / 
+        (TilingData->preSfmgTilingData.sfmgPreBeginAddr + sfmgOutputSize * sizeof(float) + ADDR_ALIGN_SIZE) /
         ADDR_ALIGN_SIZE * ADDR_ALIGN_SIZE;
 
     int64_t pseInnerAlibiSize = TilingData->s1s2BNGS1S2BaseParams.pseAlibiBaseS1 *
@@ -438,19 +438,19 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<
 
     // matmul1 and matmul2 workspace size
     uint32_t matmulWorkspaceSize = cubeBaseMN * sizeof(float);
-    mm1WorkspaceGm.SetGlobalBuffer((__gm__ T2 *)(workspace + workspaceOffsets + 
+    mm1WorkspaceGm.SetGlobalBuffer((__gm__ T2 *)(workspace + workspaceOffsets +
                                                  cCubeBlockIdx * matmulWorkspaceSize * GM_DOUBLE_BUFFER));
     mm2WorkspaceGm.SetGlobalBuffer(
-        (__gm__ T2 *)(workspace + workspaceOffsets + cubeCoreNum * matmulWorkspaceSize * GM_DOUBLE_BUFFER + 
+        (__gm__ T2 *)(workspace + workspaceOffsets + cubeCoreNum * matmulWorkspaceSize * GM_DOUBLE_BUFFER +
                       cCubeBlockIdx * matmulWorkspaceSize * GM_DOUBLE_BUFFER));
 
     // drop workspace offset 和 mm2WorkspaceGm 地址相同
     dropWorkSpaceGm.SetGlobalBuffer(
-        (__gm__ T1 *)(workspace + workspaceOffsets + cubeCoreNum * matmulWorkspaceSize * GM_DOUBLE_BUFFER + 
+        (__gm__ T1 *)(workspace + workspaceOffsets + cubeCoreNum * matmulWorkspaceSize * GM_DOUBLE_BUFFER +
                       cCubeBlockIdx * matmulWorkspaceSize * GM_DOUBLE_BUFFER));
 
     // mul workspace offset 和 mm1WorkspaceGm 地址相同
-    mulWorkSpaceGm.SetGlobalBuffer((__gm__ T1 *)(workspace + workspaceOffsets + 
+    mulWorkSpaceGm.SetGlobalBuffer((__gm__ T1 *)(workspace + workspaceOffsets +
                                                  cCubeBlockIdx * matmulWorkspaceSize * GM_DOUBLE_BUFFER));
 
     uint64_t pseAlibiAddr = (workspaceOffsets + cubeCoreNum * matmulWorkspaceSize * INPUT_NUMS *
@@ -777,7 +777,7 @@ __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
             if (i - startCoreId >= validNum) {
                 break;
             }
-            dqOutArr[i] = dqOutIdx + i - startCoreId; 
+            dqOutArr[i] = dqOutIdx + i - startCoreId;
             kvOutArr[i] = kvOutIdx;
             dbParam.blockIdArr[i] = baseIdx + i - startCoreId;
             dbParam.s1CvExtendArr[i] = (s1oDimIdx + i - startCoreId) == (s1Outer - 1) ? s1CvTail : s1CvInner;
@@ -793,9 +793,9 @@ __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
             dbParam.dqGroupId[i] = i;
             if (s2oCvDimIdx == 0) {
                 dbParam.dqGroupId[i] = OUTIDX;
-                continue; 
+                continue;
             }
-            
+
             for (int32_t j = 0; j < startCoreId; j++) {
                 if (dqOutArr[i] == dqOutArr[j]) {
                     dbParam.dqGroupId[i] = j;
@@ -948,7 +948,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     if (MM2_OUT_FORMAT == CubeFormat::NZ) {
         mm4.SetSelfDefineData(dqOutMStride);
     }
-    
+
     mm4.SetOrgShape(s1_size, dbParam.s2Stride, s2_size, dbParam.actualS2Len, dqKc);
     mm4.SetTail(dbParam.s1CvExtend, -1, dbParam.s2CvExtend); // M N K
     mm4.SetTensorA(mulWorkSpaceGm[pingpongIdx * cubeBaseMN * 2]);
@@ -965,7 +965,6 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     ///////////////////////////////////////////////////////////////
     // left [B, N2, G, S1, S2] right [B, N2, 1, S1, D] output [B, N2, G, S2, D]
     if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-        // mm3.SetSelfDefineData(dbParam.actualS2Len);
         mm3.SetSelfDefineData(dkvOutMStride);
     }
 
@@ -1048,7 +1047,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     if (MM2_OUT_FORMAT == CubeFormat::NZ) {
         mm4.SetSelfDefineData(dbParam.actualS1Len);
     }
- 
+
     mm4.SetOrgShape(s1_size, dbParam.s2Stride, s2_size, dbParam.actualS2Len, dqKc);
     mm4.SetTail(dbParam.s1CvExtend, -1, dbParam.s2CvExtend); // M N K
     mm4.SetTensorA(mulWorkSpaceGm[pingpongIdx * cubeBaseMN * 2]);  //todo offset
@@ -1137,7 +1136,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
           const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                        INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::CalcDkvReduce(DBParams& dbParam, 
+                                        INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::CalcDkvReduce(DBParams& dbParam,
                                             GlobalTensor<float> &srcTensor, GlobalTensor<float> &dstTensor)
 {
     pingpongIdx = dbParam.taskId % 2;
@@ -1147,7 +1146,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
 
     LocalTensor<float> resBuf = unifiedBuffer.GetWithOffset<float>(singleCoreDataNum, 0);
     LocalTensor<float> inBuf = unifiedBuffer.GetWithOffset<float>(singleCoreDataNum, singleCoreDataNum * sizeof(float));
-    
+
     int64_t dExtend = d;
     if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
         dExtend = dAlign;
@@ -1373,18 +1372,17 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                     copyOutDstStride = n2 * g * d - d;
                 }
             }
-            
+
             set_flag(PIPE_V, PIPE_MTE3, curEventId);
             wait_flag(PIPE_V, PIPE_MTE3, curEventId);
             SetAtomicAdd<float>();
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-                // DataCopy(dqWorkSpaceGm[dstOffset], dqRes, maxS1Extend * dExtend);
                 DataCopyPad(dqWorkSpaceGm[dstOffset], dqRes, 
                             {static_cast<uint16_t>(dAlign / C0_SIZE), 
                             static_cast<uint32_t>(maxS1Extend * C0_SIZE * sizeof(float)), 0,
                             static_cast<uint32_t>(copyOutDstStride * sizeof(float)), 0});
             } else {
-                DataCopyPad(dqWorkSpaceGm[dstOffset], dqRes, 
+                DataCopyPad(dqWorkSpaceGm[dstOffset], dqRes,
                             {static_cast<uint16_t>(maxS1Extend), static_cast<uint32_t>(d * sizeof(float)), 0,
                             static_cast<uint32_t>(copyOutDstStride * sizeof(float)), 0});
             }
@@ -1415,7 +1413,6 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
             CalcDkvReduce(dbParam, dvDtmWsGm, dvWorkSpaceGm);
         }
     }
-    
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
@@ -1497,7 +1494,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                 SyncAll();
             }
         }
-       
+
         taskId++;
         if (blockStartIdx == -1) {
             extraLoop -= 1;
@@ -1926,7 +1923,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
         softMaxOffset += ((dbParam.n2Idx * g + dbParam.gIdx) * dbParam.actualS1Len +
                          dbParam.s1oIdx * s1CvInner + curS1Idx * s1VecSize) * 32 / sizeof(float);
     } else {
-        softMaxOffset = (((dbParam.bIdx * n2 + dbParam.n2Idx) * g + dbParam.gIdx) * s1 + dbParam.s1oIdx * s1CvInner + 
+        softMaxOffset = (((dbParam.bIdx * n2 + dbParam.n2Idx) * g + dbParam.gIdx) * s1 + dbParam.s1oIdx * s1CvInner +
                          curS1Idx * s1VecSize) * 32 / sizeof(float);
     }
     CopyInSoftMax(vecInBuffer3, s1ExtendSubGraph, softMaxOffset);
@@ -1974,7 +1971,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
                                                     curS1Idx, s2VBegin, unpadUseBand, prefixCompressCanSimplify, dbParam);
         } else {
             CalcAttenMaskOffsetWithSparseMode(attenMaskOffset, attenMaskOffsetPre, s1ExtendSubGraph, s2Extend, curS1Idx,
-                                            s2VBegin, prefixCompressCanSimplify, dbParam); 
+                                            s2VBegin, prefixCompressCanSimplify, dbParam);
         }
         // uint8_t
         if (AttenBandMode == AttenMaskCompress::All || AttenBandMode == AttenMaskCompress::NextOnly) {
@@ -2114,7 +2111,6 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     ///////////////////////////////////////////////////////////////
     pipe_barrier(PIPE_V);
     LocalTensor<float> simpleSoftmaxResBuf = unifiedBuffer.GetWithOffset<float>(32 * 1024 / sizeof(T2), DbBegin);
-    // CalcSoftMax(simpleSoftmaxResBuf, vecInBuffer3, s1ExtendSubGraph, s2Extend, s2ExtendAlign, TilingData->softmaxTilingData);
     CalcSoftMax(simpleSoftmaxResBuf, vecClc2Buffer, vecInBuffer3, s1ExtendSubGraph, s2Extend, s2ExtendAlign, TilingData->softmaxTilingData);
 
     ///////////////////////////////////////////////////////////////
@@ -2162,7 +2158,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
         pipe_barrier(PIPE_V);
         ND2NZ(vecCopyOutBuffer, tmpTensor, s1ExtendSubGraph, s2ExtendAlign);
     } else {
-        copyOutOffset = pingpongIdx * cubeBaseMN * DTYPE_FACTOR + 
+        copyOutOffset = pingpongIdx * cubeBaseMN * DTYPE_FACTOR +
                         curS1Idx * s1VecSize * dbParam.s2CvExtendAlign * DTYPE_FACTOR + curS2Idx * s2VecSize;
         copyOutParam = {
             static_cast<uint16_t>(s1ExtendSubGraph),
@@ -2294,7 +2290,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
             static_cast<uint16_t>((dbParam.s1CvExtendAlign * DTYPE_FACTOR - s1ExtendSubGraph) * C0_SIZE * sizeof(T1))
         };
     } else {
-        copyOutOffset = pingpongIdx * cubeBaseMN * DTYPE_FACTOR + 
+        copyOutOffset = pingpongIdx * cubeBaseMN * DTYPE_FACTOR +
                         curS1Idx * s1VecSize * dbParam.s2CvExtendAlign * DTYPE_FACTOR + curS2Idx * s2VecSize;
         copyOutParam = {
             static_cast<uint16_t>(s1ExtendSubGraph),
@@ -2339,7 +2335,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         // last dim 32B align
         s2AlignFactor = BLOCK_SIZE / sizeof(uint8_t);
     }
-    
+
     s1VecSize = baseMN / AlignUp(s2VecSize, s2AlignFactor);
     s1VecSize = s1VecSize > dbParam.s1CvExtend ? dbParam.s1CvExtend : s1VecSize;
     s1VecSize = s1VecSize > 128 ? 128 : s1VecSize;
@@ -2397,10 +2393,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     } else {
         halfLoopSize = (s1VecLoop / 2) * s2VecLoop;
     }
- 
+
     vecLoopStart = cSubIdx ? halfLoopSize : 0 ;
     vecLoopEnd = cSubIdx ? loopSize : halfLoopSize ;
-    
+
     preS1Idx = -1;
     for (int32_t i = vecLoopStart, loopCnt = 0; i < vecLoopEnd; i++, loopCnt++) {
         int32_t curS1Idx;

@@ -235,32 +235,6 @@ constexpr static const uint32_t TND = 3;
         pipeMuls.Destroy();                                                                                            \
     } while (0)
 
-#define INVOKE_FAG_GENERAL_S1S2_GS1_BN2S2_IMPL(INPUT_TYPE, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT)\
-    do {                                                                                                               \
-        GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradTilingDataS1s2Gs1Bn2s2, tiling_data_in, tiling_data);       \
-        const FlashAttentionScoreGradTilingDataS1s2Gs1Bn2s2 *__restrict tilingData = &tiling_data_in;                  \
-        if ASCEND_IS_AIV {                                                                                             \
-            FlashAttentionScoreGradPre<INPUT_TYPE, float, FlashAttentionScoreGradTilingDataS1s2Gs1Bn2s2, false> opPre; \
-            opPre.Init(dq, dk, dv, drop_mask, user, tilingData, &pipeIn);                                              \
-            opPre.Process();                                                                                           \
-        }                                                                                                              \
-        pipeIn.Destroy();                                                                                              \
-        if ASCEND_IS_AIV {                                                                                             \
-            TPipe pipeSfmg;                                                                                            \
-            FlashAttentionScoreGradSfmg<INPUT_TYPE, float, FlashAttentionScoreGradTilingDataS1s2Gs1Bn2s2,              \
-                INPUT_LAYOUT> opSfmg;                                                                                  \
-            opSfmg.Init(dy, attention_in, actual_seq_qlen, dq, dk, dv, drop_mask, user, tilingData, &pipeSfmg);        \
-            opSfmg.Process();                                                                                          \
-            pipeSfmg.Destroy();                                                                                        \
-        }                                                                                                              \
-        TPipe pipeBase;                                                                                                \
-        FlashAttentionScoreGradS1s2Gs1Bn2s2<INPUT_TYPE, float, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,          \
-            INPUT_LAYOUT> op;                                                                                          \
-        op.Init(key, value, dy, query, pse_shift, drop_mask, atten_mask, attention_in, softmax_max, softmax_sum,       \
-                prefix, actual_seq_qlen, actual_seq_kvlen, dq, dk, dv, dpse, user, tilingData, tiling_data, &pipeBase);\
-        op.Process();                                                                                                  \
-    } while (0)
-
 // implementation of kernel function
 extern "C" __global__ __aicore__ void flash_attention_score_grad(
     __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dy, __gm__ uint8_t *pse_shift,
@@ -1754,7 +1728,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                               MM_ND_OUT_NOALIGN);
         return;
         // -----------------------1.1 end---------------------------------
- 
+
         // -----------------------1.2 start---------------------------------
         // For BSNGD
         // pse atten_mask dropout 均不存在

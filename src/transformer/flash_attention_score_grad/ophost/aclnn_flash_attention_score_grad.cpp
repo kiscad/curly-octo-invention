@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "aclnn_flash_attention_score_grad.h"
 #include "flash_attention_score_grad.h"
 #include "aclnn/aclnn_base.h"
 #include "aclnn_kernels/cast.h"
@@ -431,6 +432,9 @@ static void GetInputAndOutputBackwordReshapeArrayForSBH(const aclTensor *query, 
         return;
     }
 
+    if (query == nullptr || key == nullptr) {
+        return;
+    }
     auto queryShape = query->GetViewShape();
     auto keyShape = key->GetViewShape();
     FVector<int64_t> queryReshapeList;

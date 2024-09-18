@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -75,7 +75,7 @@ constexpr uint32_t BIT_NUMS = 8;
 constexpr uint32_t S2_NZ_SIZE = 128;
 constexpr uint32_t S1_NZ_SIZE = 128;
 constexpr uint32_t MM12_ND2NZ_SIZE = 5000;
-const char* templateNameSameAb = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb";
+const char* TEMPLATE_NAME_SAME_AB = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb";
 
 bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::IsCapable()
 {
@@ -140,7 +140,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetTilingKey() const
     auto mm1IsNZOut = fBaseParams.mm1IsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto mm2IsNZOut = fBaseParams.mm2IsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto isDeterministic = 0;
-    if (context_->GetDeterministic() == 1) {    
+    if (context_->GetDeterministic() == 1) {
         isDeterministic = 1;
         // s小于基本块大小时，可以走回非确定性模板
         if (fBaseParams.s1 <= fBaseParams.s1CvInner &&
@@ -150,7 +150,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetTilingKey() const
     }
     auto isSameAb = 1;
 
-    uint64_t tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::S2, dtypeValue, inputLayout, 
+    uint64_t tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::S2, dtypeValue, inputLayout,
             SparseEnum::ALL, dropValue, pseValue, attenMaskCfg, mm1IsNZOut, mm2IsNZOut, isDeterministic, isSameAb);
     OPS_LOG_I(context_, "FAGTiling sameAB DoTiling success, tiling is %lu.", tilingKey);
     return tilingKey;
@@ -202,38 +202,38 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::SetQKVStartIdx() {
     tilingData.s1s2BNGS1S2BaseParams.set_kvStartIdx(0);
     auto qStartIdxTensor = context_->GetOptionalInputTensor(Q_START_IDX);
     if (qStartIdxTensor == nullptr) {
-        OPS_LOG_W(context_, "[%s]qStartIdxTensor is null pointer", templateNameSameAb);
+        OPS_LOG_W(context_, "[%s]qStartIdxTensor is null pointer", TEMPLATE_NAME_SAME_AB);
         return;
     }
     auto &qStartIdxShape = qStartIdxTensor->GetShape().GetStorageShape();
     if (qStartIdxShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]qStartIdxShape is invalid %ld %ld", templateNameSameAb, qStartIdxShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]qStartIdxShape is invalid %ld %ld", TEMPLATE_NAME_SAME_AB, qStartIdxShape.GetDimNum(),
                   qStartIdxShape.GetDim(0));
         return;
     }
     /* Get Data from tensor. */
     const int64_t *value = qStartIdxTensor->GetData<int64_t>();
     if (value == nullptr) {
-        OPS_LOG_W(context_, "[%s]qStartIdxShape data is null pointer", templateNameSameAb);
+        OPS_LOG_W(context_, "[%s]qStartIdxShape data is null pointer", TEMPLATE_NAME_SAME_AB);
         return;
     }
     fBaseParams.qStartIdx = value[0];
 
     auto kvStartIdxTensor = context_->GetOptionalInputTensor(KV_START_IDX);
     if (kvStartIdxTensor == nullptr) {
-        OPS_LOG_W(context_, "[%s]kvStartIdxTensor is null pointer", templateNameSameAb);
+        OPS_LOG_W(context_, "[%s]kvStartIdxTensor is null pointer", TEMPLATE_NAME_SAME_AB);
         return;
     }
     auto &kvStartIdxShape = kvStartIdxTensor->GetShape().GetStorageShape();
     if (kvStartIdxShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]kvStartIdxShape is invalid %ld %ld", templateNameSameAb, kvStartIdxShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]kvStartIdxShape is invalid %ld %ld", TEMPLATE_NAME_SAME_AB, kvStartIdxShape.GetDimNum(),
                   kvStartIdxShape.GetDim(0));
         return;
     }
     /* Get Data from tensor. */
     const int64_t *kvValue = kvStartIdxTensor->GetData<int64_t>();
     if (kvValue == nullptr) {
-        OPS_LOG_W(context_, "[%s]qStartIdxShape data is null pointer", templateNameSameAb);
+        OPS_LOG_W(context_, "[%s]qStartIdxShape data is null pointer", TEMPLATE_NAME_SAME_AB);
         return;
     }
     fBaseParams.kvStartIdx = kvValue[0];
@@ -946,7 +946,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoSplit()
         uint32_t baseS2;
         float threshold = 0.50;
         uint32_t step = 16;
-        constexpr uint32_t MaxBaseBlockSize = SAMEAB_S1_BASE * SAMEAB_S2_BASE;
+        constexpr uint32_t maxBaseBlockSize = SAMEAB_S1_BASE * SAMEAB_S2_BASE;
 
         float s2FloatRatio = static_cast<float>(fBaseParams.s2) / static_cast<float>(SAMEAB_S2_BASE);
         uint32_t s2Ratio = static_cast<int>(s2FloatRatio);
@@ -956,13 +956,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoSplit()
         s2Ratio = s2Ratio < 1 ? 1 : s2Ratio;
         baseS2 = (fBaseParams.s2 + s2Ratio - 1) / s2Ratio;
         baseS2 = (baseS2 + step - 1) / step * step;
-        baseS1 = (MaxBaseBlockSize / baseS2) / step * step;
+        baseS1 = (maxBaseBlockSize / baseS2) / step * step;
         baseS1 = baseS1 > 2 * SAMEAB_S1_BASE ? 2 * SAMEAB_S1_BASE : baseS1;
 
         int64_t alignS1 = (fBaseParams.s1 + step - 1) / step * step;
         if (static_cast<int64_t>(baseS1) > alignS1) {
             baseS1 = alignS1;
-            uint32_t baseS2Resize = (MaxBaseBlockSize / baseS1) / step * step;
+            uint32_t baseS2Resize = (maxBaseBlockSize / baseS1) / step * step;
             baseS2 = baseS2Resize > baseS2 ? baseS2Resize : baseS2;
         }
         baseS2 = baseS2 > 2 * SAMEAB_S2_BASE ? 2 * SAMEAB_S2_BASE : baseS2;
@@ -1122,7 +1122,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoLibApiTiling(
               return ge::GRAPH_FAILED);
     SetMatmulTilingBufferInfo(tilingData.mm3TilingData);
 
-    // TODO 这里是否需要修改为与kernel一致？
+    // 这里是否需要修改为与kernel一致
     uint32_t cvS2Inner = fBaseParams.s2CvInner;
     uint32_t s2VSize = cvS2Inner > 256 ? 256 : cvS2Inner;
     uint32_t s1VecSize =
@@ -1145,6 +1145,9 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::SetMatmulTilingBufferInfo(
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetWorkspaceSize()
 {
     size_t *workspaces = context_->GetWorkspaceSizes(1);
+    OPS_ERR_IF(workspaces == nullptr,
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "GetWorkspaceSizes is nullptr."),
+               return ge::GRAPH_FAILED);
     size_t workspaceSize = MUL_CORE_SYNC_BUFFER;
     uint32_t s1Inner = std::min(INITIAL_S1_SPLIT_NUM, fBaseParams.s1Align);
 
@@ -1303,7 +1306,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::ProcessTokensIn
     // 对pad场景做校正
     // sparse_mode =4 (band)时 或者sparse_mode ==3 (RIGHT_DOWN_CAUSAL) 时，token以右下角为基准，需要校正
     if (fBaseParams.layoutType != INPUT_FORMAT_TND &&
-        (fBaseParams.sparseMode == RIGHT_DOWN_CAUSAL || fBaseParams.sparseMode == BAND || 
+        (fBaseParams.sparseMode == RIGHT_DOWN_CAUSAL || fBaseParams.sparseMode == BAND ||
          fBaseParams.sparseMode == PREFIX || fBaseParams.sparseMode == PREFIX_COMPRESS)) {
         fBaseParams.s1Token = fBaseParams.s1Token + fBaseParams.s1 - fBaseParams.s2;
         fBaseParams.s2Token = fBaseParams.s2Token - fBaseParams.s1 + fBaseParams.s2;

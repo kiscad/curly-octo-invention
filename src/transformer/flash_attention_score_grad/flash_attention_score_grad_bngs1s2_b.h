@@ -726,7 +726,6 @@ __aicore__ inline void
                 } else {
                     mm1.template IterateBatch<true>(matmulResultBuffer1[i * n * g * sQ * sKV], n * g, n, false);
                 }
-
             }
         }
         mm1.End();
