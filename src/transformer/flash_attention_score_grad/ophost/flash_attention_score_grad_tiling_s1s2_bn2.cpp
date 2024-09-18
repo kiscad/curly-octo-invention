@@ -756,7 +756,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::NMDStrategy()
             baseNmm = std::min(BASE_LEN_128, AlignData(static_cast<uint32_t>(td_.opInfo.get_S2()), FRACTAL_NUM));
             needSetFixSplit = true;
         } else if (td_.opInfo.get_S2() > S_LEN_512 && td_.opInfo.get_S2() < S_LEN_1024 &&
-                   l2CacheSize > B4_L2_CACHESIZE) { // B4带宽及L2降了一半，不使能这个优化
+                   l2CacheSize > B4_L2_CACHESIZE) { // 特殊场景，受L2限制，不使能这个优化
             mmRatio = MM_RATIO_8; // S2方向满配比，减少S2方向数据重复搬运
         }
     }
@@ -960,20 +960,29 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoBlockTiling()
     int64_t nNums = td_.opInfo.get_B() * td_.opInfo.get_N2();
     int64_t formerCoreProcessNNums = CeilCommon(nNums, aicoreParams_.blockDim);
     int64_t remainCoreNum = formerCoreProcessNNums * aicoreParams_.blockDim - nNums;
+
     td_.opInfo.set_usedCoreNum(aicoreParams_.blockDim);
-    if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
-        if (nNums < static_cast<int64_t>(aicoreParams_.blockDim)) {
-            // 需要给出真实使用的core数，用于bN2idxStarts，bN2idxEnds的检索
-            td_.opInfo.set_usedCoreNum(nNums);
+    td_.opInfo.set_castUsedCoreNum(aicoreParams_.blockDim); // for pre & post process
+    if (nNums < static_cast<int64_t>(aicoreParams_.blockDim)) {
+        if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
+                // 需要给出真实使用的core数，用于bN2idxStarts，bN2idxEnds的检索
+                td_.opInfo.set_usedCoreNum(nNums);
+                td_.opInfo.set_castUsedCoreNum(nNums);
+        } else {
+            // 非TND
+            int64_t minS = std::min(td_.opInfo.get_S1(), td_.opInfo.get_S2());
+            if (nNums * minS * td_.opInfo.get_D() / aicoreParams_.blockDim * tmpData_.dataTypeSize < 8 * 1024) {
+                // 后处理ub利用率严重不足时，减少核启动
+                td_.opInfo.set_usedCoreNum(nNums);
+                td_.opInfo.set_castUsedCoreNum(nNums);
+                needAdjustBlockDim = true;
+            }
         }
     }
+
     td_.opInfo.set_formerCoreNum(aicoreParams_.blockDim - remainCoreNum);
     td_.opInfo.set_formerCoreProcessNNum(formerCoreProcessNNums);
     td_.opInfo.set_remainCoreProcessNNum(formerCoreProcessNNums - 1);
-    td_.opInfo.set_castUsedCoreNum(aicoreParams_.blockDim);
-    if (nNums < static_cast<int64_t>(aicoreParams_.blockDim)) {
-        td_.opInfo.set_castUsedCoreNum(nNums);
-    }
 
     // 确定性计算下的TND对应的分核策略
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
@@ -1289,8 +1298,9 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DoPreTiling()
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
 {
+    int64_t launchBlockDims = needAdjustBlockDim ? td_.opInfo.get_usedCoreNum() : aicoreParams_.blockDim;
     // Tiling传递的内存大小、起始地址，统一为字节数，单位为B
-    auto blockdim = CalcTschBlockDim(aicoreParams_.blockDim, aicoreParams_.aicNum, aicoreParams_.blockDim);
+    auto blockdim = CalcTschBlockDim(launchBlockDims, aicoreParams_.aicNum, aicoreParams_.blockDim);
     OPS_ERR_IF(blockdim == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context_,
                                            "blockdim is 0, aicNum is %lu, aivNum is %lu.", aicoreParams_.aicNum,
