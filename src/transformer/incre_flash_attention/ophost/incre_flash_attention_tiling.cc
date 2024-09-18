@@ -170,49 +170,46 @@ ge::graphStatus IFATiling::SetL2CacheFlag()
 
 ge::graphStatus IFATiling::CheckPABlockSize()
 {
-    if (pageAttentionFlag_) {
-        OPS_ERR_IF(
-            blockSize_ == 0,
-            OPS_LOG_E(context_->opName, "When Page Attention is enabled, input attribute blocksize can not be 0."),
-            return ge::GRAPH_FAILED);
-        OPS_ERR_IF(blockSize_ > MAX_BLOCK_SIZE,
-                   OPS_LOG_E(context_->opName,
-                             "When Page Attention is enabled, input attribute blocksize %u can not be larger than %u.",
-                             blockSize_, MAX_BLOCK_SIZE),
-                   return ge::GRAPH_FAILED);
-        OPS_ERR_IF(((inputKvType_ == ge::DT_INT8) && (blockSize_ % 32 != 0)),
-                   OPS_LOG_E(context_->opName, "When Page Attention is enabled, if kv cache dtype is int8, input attr "
-                                               "blocksize should be 32 aligned."),
-                   return ge::GRAPH_FAILED);
-        OPS_ERR_IF(((inputKvType_ == ge::DT_FLOAT16) && (blockSize_ % 16 != 0)) ||
-                       ((inputKvType_ == ge::DT_BF16) && (blockSize_ % 16 != 0)),
-                   OPS_LOG_E(context_->opName,
-                             "When Page Attention is enabled, "
-                             "if kv cache dtype is float16/bfloat16, input attr blocksize should be 16 aligned"),
-                   return ge::GRAPH_FAILED);
-    }
+    OPS_ERR_IF(
+        blockSize_ == 0,
+        OPS_LOG_E(context_->opName, "When Page Attention is enabled, input attribute blocksize can not be 0."),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF(blockSize_ > MAX_BLOCK_SIZE,
+                OPS_LOG_E(context_->opName,
+                            "When Page Attention is enabled, input attribute blocksize %u can not be larger than %u.",
+                            blockSize_, MAX_BLOCK_SIZE),
+                return ge::GRAPH_FAILED);
+    OPS_ERR_IF(((inputKvType_ == ge::DT_INT8) && (blockSize_ % 32 != 0)),
+                OPS_LOG_E(context_->opName, "When Page Attention is enabled, if kv cache dtype is int8, input attr "
+                                            "blocksize[%u] should be 32 aligned.",blockSize_),
+                return ge::GRAPH_FAILED);
+    OPS_ERR_IF(((inputKvType_ == ge::DT_FLOAT16) || (inputKvType_ == ge::DT_BF16)) && (blockSize_ % 16 != 0),
+                OPS_LOG_E(context_->opName,
+                            "When Page Attention is enabled, "
+                            "if kv cache dtype is float16/bfloat16, input attr blocksize should be 16 aligned"),
+                return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus IFATiling::CheckBaseInputsNull() {
     // Check base input tensors
-    OPS_ERR_IF(context_->query.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor Q is nullptr"),
+    OPS_ERR_IF(context_->query.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor query is nullptr"),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(context_->query.shape->GetStorageShape().GetShapeSize() == 0,
                OPS_LOG_E(context_->opName, "Tensor q is empty cause shapesize is 0."), return ge::GRAPH_FAILED);
-    OPS_ERR_IF(context_->query.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor Q is nullptr"),
+    OPS_ERR_IF(context_->query.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor query is nullptr"),
                return ge::GRAPH_FAILED);
-    OPS_ERR_IF(context_->key.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor K is nullptr"),
+    OPS_ERR_IF(context_->key.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor k is nullptr"),
                return ge::GRAPH_FAILED);
-    OPS_ERR_IF(context_->key.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor K is nullptr"),
+    OPS_ERR_IF(context_->key.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor k is nullptr"),
                return ge::GRAPH_FAILED);
-    OPS_ERR_IF(context_->value.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor V is nullptr"),
+    OPS_ERR_IF(context_->value.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor value is nullptr"),
                return ge::GRAPH_FAILED);
-    OPS_ERR_IF(context_->value.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor V is nullptr"),
+    OPS_ERR_IF(context_->value.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor value is nullptr"),
                return ge::GRAPH_FAILED);
-    OPS_ERR_IF(context_->attenOut.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor O is nullptr"),
+    OPS_ERR_IF(context_->attenOut.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of tensor output is nullptr"),
                return ge::GRAPH_FAILED);
-    OPS_ERR_IF(context_->attenOut.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor O is nullptr"),
+    OPS_ERR_IF(context_->attenOut.shape == nullptr, OPS_LOG_E(context_->opName, "Shape of tensor output is nullptr"),
                return ge::GRAPH_FAILED);
 
     // Check base input attrs
@@ -231,7 +228,7 @@ ge::graphStatus IFATiling::CheckBaseInputsNull() {
 
 ge::graphStatus IFATiling::QKVPreProcess() {
     OPS_ERR_IF(context_->key.desc->GetDataType() != context_->value.desc->GetDataType(),
-               OPS_LOG_E(context_->opName, "datatype of KV is different"), return ge::GRAPH_FAILED);
+               OPS_LOG_E(context_->opName, "datatype of k tensor and value tensor is different"), return ge::GRAPH_FAILED);
     batchSizeQ_ = batchSize_ = context_->query.shape->GetStorageShape().GetDim(0);
     inputQType_ = context_->query.desc->GetDataType();
     inputKvType_ = context_->key.desc->GetDataType();
@@ -328,7 +325,6 @@ ge::graphStatus IFATiling::SetQuantFlag() {
             msdIterNum_ = inputKvType_ == ge::DT_INT4 ? KVINT4_ITER_NUM : ITER_NUM;
         }
     }
-    quantFlag_ = (inputQType_ == ge::DT_INT8) && (inputKvType_ == ge::DT_INT8);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -402,11 +398,11 @@ ge::graphStatus IFATiling::CheckInputParameterFormat()
     auto vFormat = context_->value.desc->GetOriginFormat();
 
     OPS_ERR_IF((qFormat != ge::FORMAT_ND && qFormat != ge::FORMAT_NCHW && qFormat != ge::FORMAT_NHWC),
-               OPS_LOG_E(context_->opName, "Query format should be ND/NCHW/NHWC"), return ge::GRAPH_FAILED);
+               OPS_LOG_E(context_->opName, "Query format %u should be ND/NCHW/NHWC", qFormat), return ge::GRAPH_FAILED);
     OPS_ERR_IF((kFormat != ge::FORMAT_ND && kFormat != ge::FORMAT_NCHW && kFormat != ge::FORMAT_NHWC),
-               OPS_LOG_E(context_->opName, "Key format should be ND/NCHW/NHWC"), return ge::GRAPH_FAILED);
+               OPS_LOG_E(context_->opName, "Key format %u should be ND/NCHW/NHWC", kFormat), return ge::GRAPH_FAILED);
     OPS_ERR_IF((vFormat != ge::FORMAT_ND && vFormat != ge::FORMAT_NCHW && vFormat != ge::FORMAT_NHWC),
-               OPS_LOG_E(context_->opName, "Value format should be ND/NCHW/NHWC"), return ge::GRAPH_FAILED);
+               OPS_LOG_E(context_->opName, "Value format %u should be ND/NCHW/NHWC", vFormat), return ge::GRAPH_FAILED);
   if(context_->attenMask.desc != nullptr){
     auto mFormat = context_->attenMask.desc->GetOriginFormat();
     OPS_ERR_IF((mFormat != ge::FORMAT_ND && mFormat != ge::FORMAT_NCHW && mFormat != ge::FORMAT_NHWC),
@@ -487,11 +483,11 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits() {
                OPS_LOG_E(context_->opName, "IFA not support qkv datatype all int8."), return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(((inputQType_ == ge::DT_FLOAT16) && (inputKvType_ != ge::DT_FLOAT16 && inputKvType_ != ge::DT_INT8 && inputKvType_ != ge::DT_INT4)),
-               OPS_LOG_E(context_->opName, "when input Q type is fp16, KV type should be fp16 or int8 or int4"),
+               OPS_LOG_E(context_->opName, "when input Q type is fp16, KV type %u should be fp16 or int8 or int4", inputKvType_),
                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(((inputQType_ == ge::DT_BF16) && (inputKvType_ != ge::DT_BF16 && inputKvType_ != ge::DT_INT8 && inputKvType_ != ge::DT_INT4)),
-               OPS_LOG_E(context_->opName, "when input Q type is bf16, KV type should be bf16 or int8 or int4"),
+               OPS_LOG_E(context_->opName, "when input Q type is bf16, KV type %u should be bf16 or int8 or int4", inputKvType_),
                return ge::GRAPH_FAILED);
 
     if (pageAttentionFlag_) {
@@ -616,7 +612,7 @@ ge::graphStatus IFATiling::CheckQKOutShape()
                        keyShape->GetStorageShape().GetDim(2) / numKvHeads_,
                    OPS_LOG_E("[IFA]",
                              "When input layout is BSH, the 3rd dimOfQ/numHeads not equal the 3rd dimOfK/numKvHeads, "
-                             "dimOfQ/numHeads: %ld, dimOfK/numKvHeads: %ld",
+                             "3rd dimOfQ/numHeads: %ld, 3rd dimOfK/numKvHeads: %ld",
                              queryShape->GetStorageShape().GetDim(2) / numHeads_,
                              keyShape->GetStorageShape().GetDim(2) / numKvHeads_),
                    return ge::GRAPH_FAILED);
@@ -624,7 +620,7 @@ ge::graphStatus IFATiling::CheckQKOutShape()
         OPS_ERR_IF(
             (dimOfQ != DIM_BNSD_OR_BNSD) || (dimOfK != DIM_BNSD_OR_BNSD) || (dimOfOut != DIM_BNSD_OR_BNSD),
             OPS_LOG_E("[IFA]",
-                      "When input layout is BNSD/BSND, the dim should be 4, dimOfQ: %lu, dimOfK: %lu, dimOfOut: %lu",
+                      "When input layout is BNSD/BSND, the dim should be 4, 4th dimOfQ: %lu, 4th dimOfK: %lu, fourth dimOfOut: %lu",
                       dimOfQ, dimOfK, dimOfOut),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF(
@@ -862,7 +858,7 @@ ge::graphStatus IFATiling::ProcessPseShift()
                        return ge::GRAPH_FAILED);
             break;
         default:
-            OPS_LOG_E(context_->opName, "Data type %s is not currently supported.",
+            OPS_LOG_E(context_->opName, "Data type of pse %s is not currently supported.",
                       DataTypeToSerialString(pseShiftDataType).c_str());
             return ge::GRAPH_FAILED;
     }
@@ -1137,14 +1133,6 @@ ge::graphStatus IFATiling::ProcessQuant2Dtype()
             isOutQuantTypeBf16_ = true;
         }
     } else {
-        OPS_ERR_IF(context_->quantScale2.tensor != nullptr &&
-                       context_->quantScale2.tensor->GetStorageShape().GetShapeSize() == 0,
-                   OPS_LOG_E(context_->opName, "check quantScale2 shape failed, quantScale2 shapeSize is zero."),
-                   return ge::GRAPH_FAILED);
-        OPS_ERR_IF(context_->quantOffset2.tensor != nullptr &&
-                       context_->quantOffset2.tensor->GetStorageShape().GetShapeSize() == 0,
-                   OPS_LOG_E(context_->opName, "check quantOffset2 shape failed, quantOffset2 shapeSize is zero."),
-                   return ge::GRAPH_FAILED);
         OPS_ERR_IF(context_->quantScale2.tensor != nullptr,
                    OPS_LOG_E(context_->opName, "output data type is not int8, but quantScale2 exist"),
                    return ge::GRAPH_FAILED);
@@ -1219,7 +1207,7 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerHead(const gert::Shape &inputParaS
 {
     if (antiquantMode_ == PER_TOKEN_MODE) { // per-token head
         OPS_ERR_IF((inputParaShape.GetDimNum() != 3), // 3: Dim of BGS is 3
-                   OPS_LOG_E(context_->opName, "The dim of antiquant should be 3 instead of the current %ld",
+                   OPS_LOG_E(context_->opName, "The dim of antiquant should be 3 instead of the current %lu",
                              inputParaShape.GetDimNum()),
                              return ge::GRAPH_FAILED);
         OPS_ERR_IF((inputParaShape.GetDim(0) != batchSize_),
