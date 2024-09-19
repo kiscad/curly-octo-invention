@@ -209,6 +209,7 @@
         -   page attention场景下，必须传入actualSeqLengthsKv。
         -   page attention场景下，不支持Q为BF16/FP16、KV为INT4的场景。
         -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为不同batch中最大actualSeqLengthsKv对应的block数量）。
+        -   page attention场景下，不支持query为int8。
    -   page attention的使能场景下，以下场景输入KV_S需要大于等于maxBlockNumPerSeq * blockSize
       - 传入attenMask时，如 mask shape为(B, 1, Q_S, KV_S)
       - 传入pseShift时，如 pseShift shape为(B, N, Q_S, KV_S)
@@ -244,6 +245,7 @@
         -   公共前缀的S加上key或value的S的结果，要满足原先key或value的S的限制
         -   prefix不支持PageAttention场景、不支持左padding场景、不支持tensorlist场景
         -   prefix场景，sparse为0或1时，如果传入attenmask，则S2需大于等于actualSharedPrefixLen与key的S长度之和
+        -   prefix场景，不支持输入qkv全部为int8的情况
    -   kv伪量化参数分离
       - keyAntiquantMode 和 valueAntiquantMode需要保持一致
       - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
