@@ -322,6 +322,9 @@ protected:
     __aicore__ inline void CalcSInnerOffsetAndParams(const uint32_t sInnerLoopIdx);
 
     __aicore__ inline void UpdateIsUseDataCopyPad();
+    __aicore__ inline void InitDataCopyExtParams(DataCopyExtParams &intriParams, DataCopyPadExtParams<KV_T> &padParams,
+                                                 uint32_t rowCnt);
+    __aicore__ inline void InitDataCopyParams(DataCopyParams &intriParams, uint32_t rowCnt);
     __aicore__ inline void CopyKV(LocalTensor<KV_T> dstLocal, GlobalTensor<KV_T> &srcGm, uint64_t offset,
                                   uint32_t rowCnt);
 
@@ -999,54 +1002,62 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenAllVecNe
 }
 
 template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::InitDataCopyExtParams(DataCopyExtParams &intriParams,
+                                                                                      DataCopyPadExtParams<KV_T> &padParams,
+                                                                                      uint32_t rowCnt)
+{
+    uint32_t typeElementSize = ONE_BLK_SIZE / sizeof(KV_T);
+    intriParams.blockCount = rowCnt; // 需要copy的数据块个数，repeat次数
+    intriParams.dstStride = (headDimAlign - headDim) / typeElementSize;
+    if (padForBankConflict) {
+        intriParams.dstStride = 1;
+    }
+    intriParams.blockLen = headDim * sizeof(KV_T); // 每次连续传输的数据块含有的Byte数量
+    // 源操作数相邻数据块尾与头的间隔Byte数, pageAttention场景,均按照BSH处理
+    intriParams.srcStride = intriParams.blockLen * (kvHeadNum - 1);
+    if constexpr (!PAGE_ATTENTION && LAYOUT_T == LAYOUT::BNSD) {
+        intriParams.srcStride = 0;
+    }
+
+    padParams.leftPadding = 0;
+    padParams.rightPadding = (headDimAlign - headDim) % typeElementSize;
+    padParams.paddingValue = 0;
+    padParams.isPad = (padParams.rightPadding != 0);
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::InitDataCopyParams(DataCopyParams &intriParams,
+                                                                                   uint32_t rowCnt)
+{
+    uint32_t typeElementSize = ONE_BLK_SIZE / sizeof(KV_T);
+    intriParams.blockCount = rowCnt; // 需要copy的数据块个数，repeat次数
+    intriParams.dstStride = (headDimAlign - headDim) / typeElementSize;
+    if (padForBankConflict) {
+        intriParams.dstStride = 1;
+    }
+    intriParams.blockLen = headDim / typeElementSize; // 每次连续传输的数据块含有的Byte数量
+    // 源操作数相邻数据块尾与头的间隔Byte数, pageAttention场景,均按照BSH处理
+    intriParams.srcStride = intriParams.blockLen * (kvHeadNum - 1);
+    if constexpr (!PAGE_ATTENTION && LAYOUT_T == LAYOUT::BNSD) {
+        intriParams.srcStride = 0;
+    }
+}
+
+template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenAllVecNew<IFAT>::CopyKV(LocalTensor<KV_T> dstLocal,
                                                                        GlobalTensor<KV_T> &srcGm, uint64_t offset,
                                                                        uint32_t rowCnt)
 {
-    uint32_t typeElementSize = ONE_BLK_SIZE / sizeof(KV_T);
     if (useDataCopyPad) {
 #if (__CCE_AICORE__ > 200)
         DataCopyExtParams intriParams;
-        intriParams.blockCount = rowCnt; // 需要copy的数据块个数，repeat次数
-        intriParams.dstStride = (headDimAlign - headDim) / typeElementSize;
-        if (padForBankConflict) {
-            intriParams.dstStride = 1;
-        }
-        intriParams.blockLen = headDim * sizeof(KV_T); // 每次连续传输的数据块含有的Byte数量
-        if constexpr (!PAGE_ATTENTION) {
-            if constexpr (LAYOUT_T == LAYOUT::BNSD) {
-                intriParams.srcStride = 0;
-            } else {
-                intriParams.srcStride = intriParams.blockLen * (kvHeadNum - 1); // 源操作数相邻数据块尾与头的间隔Byte数
-            }
-        } else {                                                            // pageAttention场景,均按照BSH处理
-            intriParams.srcStride = intriParams.blockLen * (kvHeadNum - 1); // 源操作数相邻数据块尾与头的间隔Byte数
-        }
         DataCopyPadExtParams<KV_T> padParams;
-        padParams.leftPadding = 0;
-        padParams.rightPadding = (headDimAlign - headDim) % typeElementSize;
-        padParams.paddingValue = 0;
-        padParams.isPad = (padParams.rightPadding != 0);
-
+        InitDataCopyExtParams(intriParams, padParams, rowCnt);
         DataCopyPad(dstLocal, srcGm[offset], intriParams, padParams);
 #endif
     } else {
         DataCopyParams intriParams;
-        intriParams.blockCount = rowCnt; // 需要copy的数据块个数，repeat次数
-        intriParams.dstStride = (headDimAlign - headDim) / typeElementSize;
-        if (padForBankConflict) {
-            intriParams.dstStride = 1;
-        }
-        intriParams.blockLen = headDim / typeElementSize; // 每个连续传输的数据块含有的block数量，每个block为32B
-        if constexpr (!PAGE_ATTENTION) {
-            if constexpr (LAYOUT_T == LAYOUT::BNSD) {
-                intriParams.srcStride = 0;
-            } else {
-                intriParams.srcStride = intriParams.blockLen * (kvHeadNum - 1); // 源操作数相邻数据块尾与头的间隔block数
-            }
-        } else {                                                            // pageAttention场景,均按照BSH处理
-            intriParams.srcStride = intriParams.blockLen * (kvHeadNum - 1); // 源操作数相邻数据块尾与头的间隔block数
-        }
+        InitDataCopyParams(intriParams, rowCnt);
         DataCopy(dstLocal, srcGm[offset], intriParams);
     }
 }
