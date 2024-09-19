@@ -2709,7 +2709,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     OPS_ERR_IF(isDefaultMode && (sparsePreTokens < 0) && (sparsePreTokens * (-1) >= ((int32_t)tmpS2 + (int32_t)actualSharedPrefixLen)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "preToken absolute value should be smaller than length of k and v (length of k and v + length of prefix when enable prefix)."),
+                    "preToken absolute value should be smaller than length of k and v (length of k and v + length of prefix when enable prefix), "
+                    "preTokens = %d, seqLengthKV = %u, actualSharedPrefixLen = %u", sparsePreTokens, tmpS2, actualSharedPrefixLen),
                     return ge::GRAPH_FAILED);
 
     size_t lenDims = b; // The current length of the actSeqLen array is equal to batch size b.
@@ -2745,7 +2746,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     needInit = 1;
                     OPS_ERR_IF(isDefaultMode && sparseNextTokens < 0 && sparseNextTokens * (-1) >= (int32_t)actualSeqLengths[i],
                                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                                    "nexttoken absolute value should be smaller than actual length of q."),
+                                    "nexttoken absolute value should be smaller than actual length of q, "
+                                    "nextTokens = %d, actualSeqLengthsQ = %ld", sparseNextTokens, actualSeqLengths[i]),
                                     return ge::GRAPH_FAILED);
                 }
                 middleActualSeqLengths += actualSeqLengths[i];
