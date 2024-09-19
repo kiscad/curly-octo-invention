@@ -3080,6 +3080,24 @@ protected:
             return true;
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            OPS_ERR_IF(tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::RIGHT_DOWN_CAUSAL_BAND),
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "INNER Pse alibi only support BAND_LEFT_UP_CAUSAL sparse type."), return false);
+            if (tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::BAND_LEFT_UP_CAUSAL)) {
+                for (int64_t i = 0L; i < bSize; ++i) {
+                    if (i == 0) {
+                        if (actualSeqLenData[i] - actualSeqLenKvData[i] + qStartIdx - kvStartIdx == 0) {
+                            continue;
+                        } else {
+                            OPS_LOG_E(context_, "INNER Pse alibi only support when actualSeqQLen and actualSeqKvLen are equal.");
+                            return false;
+                        }
+                    }
+                    if (actualSeqLenData[i] != actualSeqLenKvData[i]) {
+                        OPS_LOG_E(context_, "INNER Pse alibi only support when actualSeqQLen and actualSeqKvLen are equal.");
+                        return false;
+                    }
+                }
+            }
             return true;
         }
         // 2: pre last axiss

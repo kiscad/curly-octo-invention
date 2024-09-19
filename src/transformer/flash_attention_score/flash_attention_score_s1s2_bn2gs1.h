@@ -1173,10 +1173,20 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             this->pseInfo.vec1S1RealSize = extraInfo.vec1S1RealSize;
             this->pseInfo.s2RealSize = extraInfo.s2RealSize;
             this->pseInfo.needCast = true;
+            bool innerAlibiFlag = false; // alibi核内生成相关配置，仅在LAYOUT=TND，SparseMode=8时生效
+            if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+                if (this->tilingData->inputParams.sparseType == static_cast<uint8_t>(SparseModeEnum::BAND_LEFT_UP_CAUSAL) && this->pseInfo.boIdx != 0) {
+                    innerAlibiFlag = true;
+                }
+            }
 
             if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
                 this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
                 LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
+                if (innerAlibiFlag) {
+                    this->pseInfo.kvStartIdx = 0;
+                    this->pseInfo.qStartIdx = 0;
+                }
                 PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
             } else {
                 LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();

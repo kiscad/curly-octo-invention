@@ -409,6 +409,24 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const 
             OPS_LOG_E(context_, "pse inner mode, unsupported pse shape");
             return ge::GRAPH_FAILED;
         }
+        OPS_ERR_IF(fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "INNER Pse alibi only support BAND_LEFT_UP_CAUSAL sparse type."), return ge::GRAPH_FAILED);
+        if (fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL) {
+            for (int64_t i = 0; i < fBaseParams.b; i++) {
+                if (i == 0) {
+                    if (fBaseParams.actualSeqQlen[i] - fBaseParams.actualSeqKvlen[i] + fBaseParams.qStartIdx - fBaseParams.kvStartIdx == 0) {
+                        continue;
+                    } else {
+                        OPS_LOG_E(context_, "INNER Pse alibi only support when actualSeqQLen and actualSeqKvLen are equal.");
+                        return ge::GRAPH_FAILED;
+                    }
+                }
+                if (fBaseParams.actualSeqQlen[i]  != fBaseParams.actualSeqKvlen[i]) {
+                    OPS_LOG_E(context_, "INNER Pse alibi only support when actualSeqQLen and actualSeqKvLen are equal.");
+                    return ge::GRAPH_FAILED;
+                }
+            }
+        }
     } else if (pseShapeDim == PSE_DIM_NUM_1 && isTnd) {
         auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
         bool isTndPseBN1S = isTnd && (dim0 == fBaseParams.t2 * fBaseParams.n1);
