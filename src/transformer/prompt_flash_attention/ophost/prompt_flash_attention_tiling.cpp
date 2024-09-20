@@ -1962,11 +1962,11 @@ ge::graphStatus PromptFlashAttentionTiling::GetBasicShape310P(uint32_t &b,
 
     if (inputLayout == InputLayout::BSH) {
       uint32_t d;
-      b = (queryShape->GetStorageShape().GetDim(0)); // dim num: 0, btach of query
-      bKV = (keyShape->GetStorageShape().GetDim(0)); // dim num: 0, btach of kv
-      s = (queryShape->GetStorageShape().GetDim(1)); // dim num: 0, s of query
-      h = (queryShape->GetStorageShape().GetDim(2)); // dim num: 2
-      seqInnerSize = (keyShape->GetStorageShape().GetDim(1));
+      b = queryShape->GetStorageShape().GetDim(0); // dim num: 0, btach of query
+      bKV = keyShape->GetStorageShape().GetDim(0); // dim num: 0, btach of kv
+      s = queryShape->GetStorageShape().GetDim(1); // dim num: 0, s of query
+      h = queryShape->GetStorageShape().GetDim(2); // dim num: 2
+      seqInnerSize = keyShape->GetStorageShape().GetDim(1);
       d = h / n;
       Align(d);
       h = d * n;
@@ -2960,7 +2960,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         enableMsd = true;
         tilingData.promptAttentionBaseParams.set_isMsd(1);
         if (s > CVDIFF_SMALL_QS_THRESHOLDS) {
-            OPS_LOG_E("PromptFlashAttention", "S of query(%u) is larger than 16 in msd mode", s);
+            OPS_LOG_E("PromptFlashAttention", "S of query(%u) is larger than 16, when keyAntiquantScale or valueAntiquantScale is enabled.", s);
             return ge::GRAPH_FAILED;
         }
     } else{
@@ -3045,20 +3045,20 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         }
         bool isLeftPadding = ((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr));
         OPS_ERR_IF(((keyAntiquantModeMsd != 0 && keyAntiquantModeMsd != 1 && keyAntiquantModeMsd == valueAntiquantModeMsd) || keyAntiquantModeMsd != valueAntiquantModeMsd),
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantMode(%ld) or valueAntiquantMode(%ld) is not correct, keyAntiquantMode and valueAntiquantMode only support per-tensor and per-channel in msd", 
+                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantMode(%ld) or valueAntiquantMode(%ld) is not correct, keyAntiquantMode and valueAntiquantMode only support per-token when keyAntiquantScale or valueAntiquantScale is enabled", 
                         keyAntiquantModeMsd, valueAntiquantModeMsd),
                         return ge::GRAPH_FAILED);
         OPS_ERR_IF((contextKeyParams.kDataType == ge::DT_INT4 || contextKeyParams.vDataType == ge::DT_INT4),
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "int4 is not support in msd, date type of key = %d,  date type of value = %d", contextKeyParams.kDataType, contextKeyParams.vDataType),
+                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "int4 is not supported when keyAntiquantScale or valueAntiquantScale is enabled, date type of key = %d,  date type of value = %d", contextKeyParams.kDataType, contextKeyParams.vDataType),
                          return ge::GRAPH_FAILED);
         OPS_ERR_IF((contextKeyParams.isKvContinuous == 0),
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "tensorlist is not support in msd"),
+                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "tensorlist is not supported when keyAntiquantScale or valueAntiquantScale is enabled"),
                          return ge::GRAPH_FAILED);
         OPS_ERR_IF((isLeftPadding == true),
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "LeftPadding is not support in msd"),
+                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "LeftPadding is not supported when keyAntiquantScale or valueAntiquantScale is enabled"),
                          return ge::GRAPH_FAILED);
         OPS_ERR_IF((isKVHasPrefix == true),
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Prefix is not support in msd"),
+                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Prefix is not supported when keyAntiquantScale or valueAntiquantScale is enabled"),
                          return ge::GRAPH_FAILED);
 
         OPS_ERR_IF(contextKeyParams.inputDataType != ge::DT_BF16,
@@ -3208,7 +3208,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
             }
 
             OPS_ERR_IF((keyAntiquantModeMsd == 0),
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantMode(%ld) is not correct, per-tensor and per-channel is not support in msd", 
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantMode(%ld) is not correct, per-tensor and per-channel is not supported when keyAntiquantScale or valueAntiquantScale is enabled", 
                 keyAntiquantModeMsd),
             return ge::GRAPH_FAILED);
         }
