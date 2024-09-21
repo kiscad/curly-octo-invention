@@ -98,6 +98,7 @@ constexpr int64_t TND_S2_AVG_70 = 70;
 constexpr int64_t TND_S2_AVG_80 = 80;
 constexpr int64_t TND_S2_CV_128 = 128;
 constexpr int64_t TND_D_128 = 128;
+constexpr int64_t TND_NZ_IN_MAX_D = 256;
 const char* templateNameS1S2 = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2";
 
 bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::IsCapable()
@@ -840,7 +841,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
     }
 
     fBaseParams.mm1IsNZOut = (fBaseParams.s2 % S2_NZ_SIZE != 0 && fBaseParams.s2 < MM12_ND2NZ_SIZE
-            && queryType != ge::DT_FLOAT);
+            && queryType != ge::DT_FLOAT && fBaseParams.d <= TND_NZ_IN_MAX_D);
     fBaseParams.mm2IsNZOut =  queryType != ge::DT_FLOAT && ((fBaseParams.d == 72) || (fBaseParams.d == 80)
         || (fBaseParams.d == 88) || (fBaseParams.d == 96));  // d为72, 80, 88, 96时支持NZ输出
     fBaseParams.dataBlockNum = BYTE_BLOCK / fBaseParams.dataTypeSize;
@@ -1271,7 +1272,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     mm3.SetShape(fBaseParams.s1Inner * fBaseParams.s1CvRatio, fBaseParams.d,
                  fBaseParams.s2Inner * fBaseParams.s2CvRatio);
     mm3.SetBias(false);
-    mm3.SetFixSplit(-1, -1, -1);
+    if (fBaseParams.mm1IsNZOut && fBaseParams.mm2IsNZOut) {
+        int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+        uint32_t minBaseN = std::min(static_cast<uint32_t>(dAlign), FIX_BASEMN_256);
+        mm3.SetFixSplit(-1, minBaseN, -1);
+    } else {
+        mm3.SetFixSplit(-1, -1, -1);
+    }
     OPS_ERR_IF(mm3.GetTiling(tilingData.mm3TilingData) != 0,
               OPS_REPORT_VECTOR_INNER_ERR(context_, "matmul3 tilingData get fail."),
               return ge::GRAPH_FAILED);
