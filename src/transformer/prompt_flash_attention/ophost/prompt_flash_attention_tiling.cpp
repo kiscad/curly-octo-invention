@@ -2099,6 +2099,14 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         }
     }
 
+    if (contextKeyParams.hasKeyAntiquantScale || contextKeyParams.hasValueAntiquantScale) {        
+        enableMsd = true;
+        tilingData.promptAttentionBaseParams.set_isMsd(1);
+    } else{
+        enableMsd = false;
+        tilingData.promptAttentionBaseParams.set_isMsd(0);
+    }
+
     if (inputType == ge::DT_FLOAT16) {
         dataTypeSize = FLOAT16SIZE;
     } else if (inputType == ge::DT_BF16) {
@@ -2233,7 +2241,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                         "maskType[%d] should be bool when socVersion is 310p", maskDataType), return ge::GRAPH_FAILED);
         }
     }
-    typeByteNum = BYTE_BLOCK / dataTypeSize;
+
+    if (enableMsd) {
+        typeByteNum = BYTE_BLOCK;
+    } else {
+        typeByteNum = BYTE_BLOCK / dataTypeSize;
+    }
+    
     outputTypeByteNum = BYTE_BLOCK / outputDataTypeSize;
     softmaxTypeByteNum = BYTE_BLOCK / softmaxDataTypeSize;
     maskTypeByteNum = BYTE_BLOCK / maskElemSize;
@@ -2956,18 +2970,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
     EnableSplitSeqOneN(tilingData, contextKeyParams, hDivN);
 
-    if (contextKeyParams.hasKeyAntiquantScale || contextKeyParams.hasValueAntiquantScale) {        
-        enableMsd = true;
-        tilingData.promptAttentionBaseParams.set_isMsd(1);
+    if (enableMsd) {
         if (s > CVDIFF_SMALL_QS_THRESHOLDS) {
             OPS_LOG_E("PromptFlashAttention", "S of query(%u) is larger than 16, when keyAntiquantScale or valueAntiquantScale is enabled.", s);
             return ge::GRAPH_FAILED;
         }
-    } else{
-        enableMsd = false;
-        tilingData.promptAttentionBaseParams.set_isMsd(0);
     }
-
+    
     uint32_t sOuterFactor;
     uint32_t sInnerFactor;
     uint32_t softmaxSInnerFactor;
@@ -3056,9 +3065,6 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                          return ge::GRAPH_FAILED);
         OPS_ERR_IF((isLeftPadding == true),
                          OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "LeftPadding is not supported when keyAntiquantScale or valueAntiquantScale is enabled"),
-                         return ge::GRAPH_FAILED);
-        OPS_ERR_IF((isKVHasPrefix == true),
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Prefix is not supported when keyAntiquantScale or valueAntiquantScale is enabled"),
                          return ge::GRAPH_FAILED);
 
         OPS_ERR_IF(contextKeyParams.inputDataType != ge::DT_BF16,
