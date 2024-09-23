@@ -1482,8 +1482,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
             blockBar.Arrive(cBlockIdx % 2);
             blockBar.Wait(cBlockIdx % 2);
             ComputeVec(dbParams[(taskId - 1) % 3]);   // vec compute
-            blockBar.Arrive(cBlockIdx % 2);
-            blockBar.Wait(cBlockIdx % 2);
+            CrossCoreSetFlag<0x1, PIPE_MTE3>(0xa);
+            CrossCoreWaitFlag(0xa);
             // ---非确定性计算---
             if constexpr (IS_DTM != ENABLE) {
                 ComputeMMDqkv(dbParams[(taskId - 1) % 3], dbParams[(taskId) % 3].blockId); //mm dq dk dv
