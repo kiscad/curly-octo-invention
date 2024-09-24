@@ -1530,13 +1530,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
             tmpData_.actualSeqKvlen.push_back(kvSeqLen);
             int64_t s1s2Product = tmpData_.actualSeqQlen[i] * tmpData_.actualSeqKvlen[i];
             tmpData_.sumS1S2Product += s1s2Product;
-
             int64_t s1s2ProductAlign = s1s2Product;
-            if (tmpData_.queryType != ge::DT_FLOAT) {
-                s1s2ProductAlign = CeilCommon(tmpData_.actualSeqQlen[i], BASE_LEN_64) *
-                                   CeilCommon(tmpData_.actualSeqKvlen[i], BASE_LEN_64);
-            }
-
+            s1s2ProductAlign = CeilCommon(tmpData_.actualSeqQlen[i], BASE_LEN_64) *
+                CeilCommon(tmpData_.actualSeqKvlen[i], BASE_LEN_64);
             // 将s1*s2的权重，按照B*N2的大小进行摊开存储，摊开顺序是先N2再B
             for (int64_t n2 = 0; n2 < tempN2; n2++) {
                 tmpData_.s1s2Weight.push_back(s1s2ProductAlign);
