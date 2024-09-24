@@ -889,6 +889,12 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
         return ret;
     }
 
+    ret = ProcessTndToBsh();
+    if (ret != ge::GRAPH_SUCCESS) {
+        PrintShapeInfo();
+        return ret;
+    }
+
     ret = ProcessPseInfo(inputLayout);
     if (ret != ge::GRAPH_SUCCESS) {
         PrintShapeInfo();
@@ -1573,6 +1579,18 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessTokensInfo()
         }
     }
 
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessTndToBsh(){
+    const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
+    auto pse = context_->GetOptionalInputDesc(PSE_SHIFT);
+    if (strcmp(inputLayout, "TND") == 0) {
+        tnd2bsh = (fBaseParams.b * fBaseParams.s1 == fBaseParams.t1) &&
+                  (fBaseParams.b * fBaseParams.s2 == fBaseParams.t2) &&
+                  (fBaseParams.s1 == fBaseParams.s2) && !(fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND ||
+                  fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL) && pse == nullptr;
+    }
     return ge::GRAPH_SUCCESS;
 }
 

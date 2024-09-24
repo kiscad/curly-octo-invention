@@ -700,6 +700,18 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
         return ge::GRAPH_FAILED;
     }
 
+    auto pse = context_->GetOptionalInputDesc(PSE_SHIFT);
+    if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)){
+        tnd2bsh = (td_.opInfo.get_B() * td_.opInfo.get_S1() == tmpData_.t1) &&
+                  (td_.opInfo.get_B() * td_.opInfo.get_S2() == tmpData_.t2) &&
+                  (td_.opInfo.get_S1() == td_.opInfo.get_S2());
+        if (context_->GetDeterministic() != 1 && pse == nullptr &&
+            tnd2bsh && !(sparseMode == RIGHT_DOWN_CASUAL_BAND || sparseMode == BAND_LEFT_UP_CASUAL)) {
+            tmpData_.layout = static_cast<uint32_t>(InputLayout::BSH);
+            td_.opInfo.set_layout(static_cast<uint32_t>(InputLayout::BSH));
+        }
+    }
+
     td_.opInfo.set_preTokens(*context_->GetAttrs()->GetAttrPointer<int>(PRE_TOKENS));
     td_.opInfo.set_nextTokens(*context_->GetAttrs()->GetAttrPointer<int>(NEXT_TOKENS));
     if (attrs->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
@@ -1416,7 +1428,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetLayoutInfo()
         td_.opInfo.set_layout(static_cast<uint32_t>(InputLayout::BNSD));
     } else if (strcmp(inputLayout, BSND_STR) == 0) {
         td_.opInfo.set_layout(static_cast<uint32_t>(InputLayout::BSND));
-    } else if (strcmp(inputLayout, TND_STR) == 0 && context_->GetDeterministic() == 1) {
+    } else if (strcmp(inputLayout, TND_STR) == 0) {
         td_.opInfo.set_layout(static_cast<uint32_t>(InputLayout::TND));
     } else {
         OPS_LOG_W(context_, "FlashAttentionScoreGradTilingS1s2Bn2 unsupported layout");
@@ -1522,6 +1534,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
         std::vector<int64_t> actualSeqKvlen;
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
         const int64_t *kvValue = actualSeqKvlenTensor->GetData<int64_t>();
+        OPS_ERR_IF(
+            (qValue == nullptr || kvValue == nullptr),
+            OPS_REPORT_VECTOR_INNER_ERR(context_, "qValue or kvValue is nullptr."),
+            return ge::GRAPH_FAILED);
         int64_t tempN2 = keyShape.GetDim(DIM_1);
         for (size_t i = 0; i < seqQShapeSize; i++) {
             int64_t qSeqLen = (i == 0 ? qValue[i] : (qValue[i] - qValue[i - 1]));
