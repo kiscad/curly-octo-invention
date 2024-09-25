@@ -1328,7 +1328,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                     DataCopyPad(inBuf, dqDtmWsGm[srcOffset], intriParams, {false, 0, 0, 0});
                     SetFlag<HardEvent::MTE2_V>(curEventId);
                     WaitFlag<HardEvent::MTE2_V>(curEventId);
-                    Add(dqRes, dqRes, inBuf, s1CalcExtend * dAlign);
+                    Add(dqRes, dqRes, inBuf, s1CalcInner * dAlign);
                     SetFlag<HardEvent::V_MTE2>(curEventId);  // 循环间的反向同步
                     WaitFlag<HardEvent::V_MTE2>(curEventId);
 
@@ -1457,14 +1457,14 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 
     bool subCoreIsValid = cBlockIdx % 2 == 0;
-    int64_t startOffset = cBlockIdx / 2 * 2 * 512;  // 软同步workspace偏移
+    int64_t startOffset = cBlockIdx / 2 * 2 * 512;    // 软同步workspace偏移
     GM_ADDR startGmAddr = workspaceAddr;
     GroupBarrier<PipeMode::MTE3_MODE> blockBar(startGmAddr + startOffset, 2, 2);
 
     while(extraLoopNum >= 0) {
         bool isFinish = false;
         int64_t startCoreId = 0;
-        while (!isFinish) {  // 计算分核
+        while (!isFinish) {    // 计算分核
             isFinish = CalcValidBlock(blockStartIdx, startCoreId, dbParams[taskId % 3]);
         }
         dbParams[taskId % 3].taskId = taskId;
@@ -1481,8 +1481,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         if (taskId > 0 && dbParams[(taskId - 1) % 3].blockId != -1) {
             blockBar.Arrive(cBlockIdx % 2);
             blockBar.Wait(cBlockIdx % 2);
-            ComputeVec(dbParams[(taskId - 1) % 3]);   // vec compute
-            CrossCoreSetFlag<0x1, PIPE_MTE3>(0xa);
+            ComputeVec(dbParams[(taskId - 1) % 3]);    // vec compute
+            CrossCoreSetFlag<0x1, PIPE_MTE3>(0xa);     // 两个vec核做硬同步
             CrossCoreWaitFlag(0xa);
             // ---非确定性计算---
             if constexpr (IS_DTM != ENABLE) {
