@@ -29,7 +29,11 @@
 
 const uint32_t MAX_CORE_NUM = 50;
 const uint32_t MAX_SIZE_BATCH = 256U;
-
+#ifdef ASCENDC_OP_TEST
+#define IFA_EXTERN_C extern "C"
+#else
+#define IFA_EXTERN_C
+#endif
 namespace optiling {
 
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionInitOutputParams)
@@ -622,7 +626,7 @@ ge::graphStatus TilingPrepareForIncreFlashAttention(gert::TilingParseContext *co
 ge::graphStatus TilingIncreFlashAttentionAdapter(gert::TilingContext *context, IncreFlashAttentionContext &ifaContext,
                                                  IncreFlashAttentionTilingDataV2 &ifaTilingData);
 
-ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *context);
+IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *context);
 
 } // namespace optiling
 #endif // AIR_CXX_RUNTIME_V2_OP_IMPL_INCREFLASHATTENTIONSCORE_H_

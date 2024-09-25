@@ -2784,7 +2784,7 @@ ge::graphStatus TilingIncreFlashAttentionAdapter(gert::TilingContext *context, I
     return ge::GRAPH_FAILED;
 }
 
-ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *context)
+IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *context)
 {
     OPS_ERR_IF(context == nullptr, OPS_REPORT_VECTOR_INNER_ERR("IncreFlashAttention", "Context is nullptr."),
                return ge::GRAPH_FAILED);
