@@ -262,6 +262,7 @@ BEGIN_TILING_DATA_DEF(PromptAttentionSingleCoreTensorSize)
   TILING_DATA_FIELD_DEF(uint32_t, msdTmpMm1BuffSize);
   TILING_DATA_FIELD_DEF(uint32_t, msdTmpMm2BuffSize);
   TILING_DATA_FIELD_DEF(uint32_t, msdOutQueueSize);
+  TILING_DATA_FIELD_DEF(uint32_t, msdComputeLines);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionSingleCoreTensorSizeOp, PromptAttentionSingleCoreTensorSize)
 
@@ -397,7 +398,7 @@ protected:
                                   const std::vector<int64_t>& actualSeqLengthsKV, size_t lenDims);
     ge::graphStatus GetAndCheckEmptyQueryShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape *queryShape) const;
     void UpdateTilingKeyFlag(ContextParamsForPFATiling& contextKeyParams, uint64_t& tilingKey);
-    int64_t PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize);
+    int64_t PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp);
   
     protected:
         ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;

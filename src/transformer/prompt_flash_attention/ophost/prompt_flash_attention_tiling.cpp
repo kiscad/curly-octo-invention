@@ -123,6 +123,10 @@ constexpr uint32_t NO_MSD_HIGH_PERFORMANCE = 2;
 constexpr uint32_t NO_MSD_HIGH_PRECISION = 3;
 constexpr uint32_t ONE_BLK_SIZE_PFA = 32;
 constexpr uint32_t MAX_SOFTMAX_COMPUTE_LINES = 4;
+constexpr uint32_t COMPUTELINE_FOR_BIG_D = 2;
+constexpr uint32_t MAX_COMPUTELINES = 16;
+constexpr uint32_t UB_SIZE_FOR_1_K = 1024;
+constexpr uint32_t MSD_BIG_D = 256;
 
 static uint32_t promptGcd(uint32_t a, uint32_t b)
 {
@@ -1025,8 +1029,12 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
         tensorSize.set_pseShiftUbSize(sOuterFactor * sInnerFactor);
     }
 
-    if(enableMsd){
-        tensorSize.set_mmResUbSize(CVDIFF_SMALL_QS_THRESHOLDS * CVDIFF_MSD_BUFFER_SIZE_1024B / sizeof(int32_t)); // for msd touji
+    if (enableMsd){
+        if (tilingData.promptAttentionBaseParams.get_headSize() > MSD_BIG_D) {
+            tensorSize.set_mmResUbSize(COMPUTELINE_FOR_BIG_D * sInnerFactor * 2); // 2:double buffer
+        } else {
+            tensorSize.set_mmResUbSize(CVDIFF_SMALL_QS_THRESHOLDS * CVDIFF_MSD_BUFFER_SIZE_1024B / sizeof(int32_t));
+        }
     } else {
         tensorSize.set_mmResUbSize(sOuterFactor * sInnerFactor);
     }
@@ -1041,7 +1049,11 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
     }
     tensorSize.set_softmaxValueSize(sOuterFactor * sInnerFactor);
     if (enableMsd) {
-         tensorSize.set_bmm2ResUbSize(MSD_UB_BASE_WIDTH * MSD_UB_HEGHT);
+        if (tilingData.promptAttentionBaseParams.get_headSize() > MSD_BIG_D) {
+            tensorSize.set_bmm2ResUbSize(MAX_COMPUTELINES * tilingData.promptAttentionBaseParams.get_alignedHeadSize());
+        } else {
+             tensorSize.set_bmm2ResUbSize(MSD_UB_BASE_WIDTH * MSD_UB_HEGHT);
+        }
      } else {
         tensorSize.set_bmm2ResUbSize(sOuterFactor * tilingData.promptAttentionBaseParams.get_alignedHeadSize());
     }
@@ -1072,21 +1084,40 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
     return ge::GRAPH_SUCCESS;
 }
 
-int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize)
+int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp)
 {
     int64_t msdUbSize =  0;
     if (enableMsd) {
-        tensorSize.set_msdInQueueSize(CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_INQUEUE);
-        tensorSize.set_msdQRowSumBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
-        tensorSize.set_msdAMaxTmpBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
-        tensorSize.set_msdAMaxResBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
-        tensorSize.set_msdSoftmaxResAmaxBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
-        tensorSize.set_msdSoftmaxRowSumScaleBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
-        tensorSize.set_msdScaleBuffSize(CVDIFF_SINNER_FACTOR_DEFAULT);
-        tensorSize.set_msdOffsetBuffSize(CVDIFF_SINNER_FACTOR_DEFAULT);
-        tensorSize.set_msdTmpMm1BuffSize(CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_TMP_NM);
-        tensorSize.set_msdTmpMm2BuffSize(CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_TMP_NM);
-        tensorSize.set_msdOutQueueSize(MSD_UB_BASE_WIDTH * tilingData.promptAttentionBaseParams.get_headSize() * sizeof(half));
+        if (tilingData.promptAttentionBaseParams.get_headSize() > MSD_BIG_D) {
+            int64_t msdTmpMmBufferSize = std::max(COMPUTELINE_FOR_BIG_D * sInnerFactorTmp * sizeof(float),
+                                                  MAX_COMPUTELINES * tilingData.promptAttentionBaseParams.get_headSize() * sizeof(float)); // 2:double buffer
+            tensorSize.set_msdInQueueSize(MAX_COMPUTELINES * tilingData.promptAttentionBaseParams.get_headSize() * FLOAT16SIZE);
+            tensorSize.set_msdQRowSumBuffSize(MAX_COMPUTELINES * 8 * sizeof(float)); // 8:param of ub
+            tensorSize.set_msdAMaxTmpBuffSize(MAX_COMPUTELINES * 8 * sizeof(float)); // 8:param of ub
+            tensorSize.set_msdAMaxResBuffSize(MAX_COMPUTELINES * 8 * sizeof(float)); // 8:param of ub
+            tensorSize.set_msdSoftmaxResAmaxBuffSize(MAX_COMPUTELINES * 8 * sizeof(float)); // 8:param of ub
+            tensorSize.set_msdSoftmaxRowSumScaleBuffSize(MAX_COMPUTELINES * 8 * sizeof(float)); // 8:param of ub
+            tensorSize.set_msdScaleBuffSize(tilingData.promptAttentionBaseParams.get_headSize() * sizeof(float));
+            tensorSize.set_msdOffsetBuffSize(tilingData.promptAttentionBaseParams.get_headSize() * sizeof(float));
+            tensorSize.set_msdTmpMm1BuffSize(msdTmpMmBufferSize);
+            tensorSize.set_msdTmpMm2BuffSize(msdTmpMmBufferSize);
+            tensorSize.set_msdOutQueueSize(msdTmpMmBufferSize / 2); // 2:half of msdOutQueueSize
+
+            int64_t computeLines = COMPUTELINE_FOR_BIG_D;
+            tilingData.promptAttentionTensorSizeRect.set_msdComputeLines(computeLines);
+        } else {
+            tensorSize.set_msdInQueueSize(CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_INQUEUE);
+            tensorSize.set_msdQRowSumBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
+            tensorSize.set_msdAMaxTmpBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
+            tensorSize.set_msdAMaxResBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
+            tensorSize.set_msdSoftmaxResAmaxBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
+            tensorSize.set_msdSoftmaxRowSumScaleBuffSize(CVDIFF_MSD_BUFFER_SIZE_512B);
+            tensorSize.set_msdScaleBuffSize(CVDIFF_SINNER_FACTOR_DEFAULT);
+            tensorSize.set_msdOffsetBuffSize(CVDIFF_SINNER_FACTOR_DEFAULT);
+            tensorSize.set_msdTmpMm1BuffSize(CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_TMP_NM);
+            tensorSize.set_msdTmpMm2BuffSize(CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_TMP_NM);
+            tensorSize.set_msdOutQueueSize(MSD_UB_BASE_WIDTH * tilingData.promptAttentionBaseParams.get_headSize() * sizeof(half));
+        }
 
         // msd UB size
         msdUbSize = (int64_t)tensorSize.get_msdInQueueSize() + (int64_t)tensorSize.get_msdQRowSumBuffSize() * NUM_2 + (int64_t)tensorSize.get_msdAMaxResBuffSize() * NUM_2 + (int64_t)tensorSize.get_msdAMaxTmpBuffSize() + (int64_t)tensorSize.get_msdSoftmaxResAmaxBuffSize() + 
@@ -1130,7 +1161,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckArgsLegal(PromptFlashA
 
     PromptFlashAttentionSetTensorSize(tilingData, tilingData.promptAttentionTensorSizeRect,
                                         sOuterFactor, sInnerFactor);
-    msdUbSize = PromptFlashAttentionSetMsdUbSize(tilingData, tilingData.promptAttentionTensorSizeRect);
+    msdUbSize = PromptFlashAttentionSetMsdUbSize(tilingData, tilingData.promptAttentionTensorSizeRect, (int32_t)sInnerFactor);
     int32_t l1SizeRemain = l1Size - CalculateL1SizeUsed(tilingData, typeByteSize);
     if (l1SizeRemain < 0) {
         updateDiv = true;
@@ -3385,7 +3416,11 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionCVDiffSetTensorS
 
     tensorSize.set_attenMaskUbSize(softmaxSOuterFactor * sInnerFactor);
     if(enableMsd){
-        tensorSize.set_mmResUbSize(CVDIFF_SMALL_QS_THRESHOLDS * CVDIFF_MSD_BUFFER_SIZE_1024B / sizeof(int32_t)); // for msd
+        if (tilingData.promptAttentionBaseParams.get_headSize() > MSD_BIG_D) {
+            tensorSize.set_mmResUbSize(COMPUTELINE_FOR_BIG_D * sInnerFactor * 2); // 2:double buffer
+        } else {
+            tensorSize.set_mmResUbSize(CVDIFF_SMALL_QS_THRESHOLDS * CVDIFF_MSD_BUFFER_SIZE_1024B / sizeof(int32_t)); // for msd
+        }
     } else {
         tensorSize.set_mmResUbSize(tensorSize.get_attenMaskUbSize());
     }
@@ -3403,7 +3438,11 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionCVDiffSetTensorS
     tensorSize.set_softmaxSumSize(tensorSize.get_softmaxMaxSize());
     tensorSize.set_softmaxValueSize(sOuterFactor * sInnerFactor);
     if (enableMsd) {
-        tensorSize.set_bmm2ResUbSize(MSD_UB_BASE_WIDTH * MSD_UB_HEGHT);
+        if (tilingData.promptAttentionBaseParams.get_headSize() > MSD_BIG_D) {
+            tensorSize.set_bmm2ResUbSize(MAX_COMPUTELINES * tilingData.promptAttentionBaseParams.get_alignedHeadSize()); // for big d of msd
+        } else {
+            tensorSize.set_bmm2ResUbSize(MSD_UB_BASE_WIDTH * MSD_UB_HEGHT);
+        }
     } else {
         tensorSize.set_bmm2ResUbSize(sOuterFactor * tilingData.promptAttentionBaseParams.get_alignedHeadSize());
     }
@@ -3539,7 +3578,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingSouter(PromptFlashAttentionTil
             return false;
         }
 
-        int64_t msdUbSize = PromptFlashAttentionSetMsdUbSize(tilingData, tilingData.promptAttentionTensorSizeRect);
+        int64_t msdUbSize = PromptFlashAttentionSetMsdUbSize(tilingData, tilingData.promptAttentionTensorSizeRect, sInnerFactorTmp);
         queueBufferSize = tilingData.promptAttentionTensorSizeRect.get_attenMaskUbSize();
         pseShiftBufferSize = tilingData.promptAttentionTensorSizeRect.get_pseShiftUbSize();
         apiTmpSize = std::max(softmaxTmpSize, softmaxFlashTmpSize);
@@ -3649,7 +3688,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
                 return false;
             }
 
-            msdUbSize = PromptFlashAttentionSetMsdUbSize(tilingData, tilingData.promptAttentionTensorSizeRect);
+            msdUbSize = PromptFlashAttentionSetMsdUbSize(tilingData, tilingData.promptAttentionTensorSizeRect, sInnerFactorTmp);
 
             queueBufferSize = tilingData.promptAttentionTensorSizeRect.get_attenMaskUbSize();
             pseShiftBufferSize = tilingData.promptAttentionTensorSizeRect.get_pseShiftUbSize();
