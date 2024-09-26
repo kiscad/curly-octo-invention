@@ -76,8 +76,8 @@ static graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
   auto attrs = host_api_ctx->GetAttrs();
   const uint32_t* get_num_heads = attrs->GetAttrPointer<uint32_t>(0);
   const float* scaleValue = attrs->GetAttrPointer<float>(1);
-  const int64_t* get_pre_tokens = attrs->GetAttrPointer<int64_t>(2);
-  const int64_t* get_next_tokens = attrs->GetAttrPointer<int64_t>(3);
+  const int64_t* getPreTokens = attrs->GetAttrPointer<int64_t>(2);
+  const int64_t* getNextTokens = attrs->GetAttrPointer<int64_t>(3);
   const char* layout = attrs->GetAttrPointer<char>(4);
   const uint32_t* get_kvHeadNum = attrs->GetAttrPointer<uint32_t>(5);
   const uint32_t* get_sparseMode = attrs->GetAttrPointer<uint32_t>(6);
@@ -85,8 +85,8 @@ static graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
 
   int64_t num_heads = *get_num_heads;
   double dScaleValue = *scaleValue;
-  int64_t pre_tokens = *get_pre_tokens;
-  int64_t next_tokens = *get_next_tokens;
+  int64_t pre_tokens = *getPreTokens;
+  int64_t next_tokens = *getNextTokens;
   int64_t kvHeadNum = *get_kvHeadNum;
   int64_t sparseMode = *get_sparseMode;
   int64_t innerPrecise = *get_innerPrecise;

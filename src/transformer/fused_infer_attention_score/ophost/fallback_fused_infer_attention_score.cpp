@@ -139,8 +139,8 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     auto attrs = host_api_ctx->GetAttrs();
     const uint32_t *get_num_heads = attrs->GetAttrPointer<uint32_t>(ATTR_N_INDEX);
     const float *scaleValue = attrs->GetAttrPointer<float>(ATTR_SCALE_INDEX);
-    const int64_t *get_pre_tokens = attrs->GetAttrPointer<int64_t>(ATTR_PRE_TOKEN_INDEX);
-    const int64_t *get_next_tokens = attrs->GetAttrPointer<int64_t>(ATTR_NEXT_TOKEN_INDEX);
+    const int64_t *getPreTokens = attrs->GetAttrPointer<int64_t>(ATTR_PRE_TOKEN_INDEX);
+    const int64_t *getNextTokens = attrs->GetAttrPointer<int64_t>(ATTR_NEXT_TOKEN_INDEX);
     const char *layout = attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX);
     const uint32_t *get_kvHeadNum = attrs->GetAttrPointer<uint32_t>(ATTR_NUM_KV_HEADS_INDEX);
     const uint32_t *get_sparseMode = attrs->GetAttrPointer<uint32_t>(ATTR_SPARSE_MODE_INDEX);
@@ -153,8 +153,8 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
 
     int64_t num_heads = *get_num_heads;
     double dScaleValue = *scaleValue;
-    int64_t pre_tokens = *get_pre_tokens;
-    int64_t next_tokens = *get_next_tokens;
+    int64_t pre_tokens = *getPreTokens;
+    int64_t next_tokens = *getNextTokens;
     int64_t kvHeadNum = *get_kvHeadNum;
     int64_t sparseMode = *get_sparseMode;
     int64_t innerPrecise = *get_innerPrecise;
@@ -182,7 +182,7 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
                   sparseMode, innerPrecise);
     }
 
-    auto api_ret = EXEC_OPAPI_CMD(
+    auto apiRet = EXEC_OPAPI_CMD(
         aclnnFusedInferAttentionScoreV2, query, ge_tenserListKey, ge_tenserListValue, pseShiftGe, attenMaskGe,
         actSeqArray, actSeqArrayKv, deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScaleGe,
         antiquantOffsetGe, blocktableGe, queryPaddingGe, kvPaddingGe, keyAntiquantScaleGe, keyAntiquantOffsetGe,
@@ -190,7 +190,7 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
         num_heads, dScaleValue, pre_tokens, next_tokens, layout, kvHeadNum, sparseMode, innerPrecise, blockSize,
         antiquantMode, softmaxLseFlag, keyAntiquantMode, valueAntiquantMode, output, softmaxLse);
 
-    OPS_ERR_IF(api_ret != GRAPH_SUCCESS, OPS_LOG_E("aclnnfallback", "api_ret faild:%u", api_ret), return GRAPH_FAILED);
+    OPS_ERR_IF(apiRet != GRAPH_SUCCESS, OPS_LOG_E("aclnnfallback", "apiRet faild:%u", apiRet), return GRAPH_FAILED);
 
     return GRAPH_SUCCESS;
 }
