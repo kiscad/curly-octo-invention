@@ -115,9 +115,9 @@ constexpr uint32_t SLIMIT = 20971520;  // s、kvs <= 20M
 constexpr uint32_t DLIMIT = 512; // D <= 512
 
 constexpr uint32_t MSD_UB_BASE_WIDTH = 16;
-constexpr uint32_t MSD_UB_HEGHT = 128;
+constexpr uint32_t MSD_UB_HEGHT = 256;
 constexpr uint32_t MSD_UB_INQUEUE = 8;
-constexpr uint32_t MSD_UB_TMP_NM = 32;
+constexpr uint32_t MSD_UB_TMP_NM = 16;
 constexpr uint32_t NO_MSD_UB_BMM2 = 64;
 constexpr uint32_t NO_MSD_HIGH_PERFORMANCE = 2;
 constexpr uint32_t NO_MSD_HIGH_PRECISION = 3;
@@ -1116,7 +1116,7 @@ int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlash
             tensorSize.set_msdOffsetBuffSize(CVDIFF_SINNER_FACTOR_DEFAULT);
             tensorSize.set_msdTmpMm1BuffSize(CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_TMP_NM);
             tensorSize.set_msdTmpMm2BuffSize(CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_TMP_NM);
-            tensorSize.set_msdOutQueueSize(MSD_UB_BASE_WIDTH * tilingData.promptAttentionBaseParams.get_headSize() * sizeof(half));
+            tensorSize.set_msdOutQueueSize((CVDIFF_SINNER_FACTOR_DEFAULT * MSD_UB_TMP_NM) / 2); // 2:half of msdTmpMm1BuffSize
         }
 
         // msd UB size
