@@ -2137,6 +2137,11 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     DataCopyParams dataCopyParams;
     dataCopyParams.blockLen = this->dSize * sizeof(INPUT_T);
     dataCopyParams.srcStride = 0;
+    if constexpr (IsSameType<INPUT_T, float>::value) {
+        if (this->dSizeAlign16 - this->dSize >= blockSize) {
+            dataCopyParams.srcStride = 1;
+        }
+    }
     int64_t dstStride = 0;
     int64_t attenOutOffset = this->dSize;
     int64_t datacopyOffset = this->dSize;

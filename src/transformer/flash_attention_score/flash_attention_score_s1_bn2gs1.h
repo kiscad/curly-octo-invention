@@ -754,6 +754,11 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<
     DataCopyParams dataCopyParams;
     dataCopyParams.blockLen = dSize * sizeof(INPUT_T);
     dataCopyParams.srcStride = 0;
+    if constexpr (IsSameType<INPUT_T, float>::value) {
+        if (this->dSizeAlign16 - this->dSize >= this->blockSize) {
+            dataCopyParams.srcStride = 1;
+        }
+    }
     int64_t dstStride = 0;
     int64_t attenOutOffset = dSize;
     if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BSH) {

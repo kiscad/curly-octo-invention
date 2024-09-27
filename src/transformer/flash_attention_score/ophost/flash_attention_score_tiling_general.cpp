@@ -2429,7 +2429,7 @@ protected:
         workspaces[0] = static_cast<size_t>((bmm1AlignBytes + stage1AlignBytes + bmm2AlignBytes) *
                                             tilingData.multiCoreParams.get_coreNum()) +
                         WORK_SPACE_RESERVE_SIZE;
-	    if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             pseAlibiBaseS2 = alignedS2;
             pseAlibiBaseS1 = std::min(static_cast<int64_t>(coreParams.get_s1BaseSize()),
                                       UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
@@ -2892,7 +2892,7 @@ protected:
         int64_t bmm1Bytes = coreParams.get_nRatio() * tensorSizeParams.get_bmm1ResUbSize() * calcTypeSize;
 
         // dSize小于64的场景，无需切D， workspace占用较小
-        if (dSize <= 64) {
+        if (dSize <= D_SPECIFIC_SIZE) {
             // stage1占用2倍的空间，stage2占用2倍空间
             workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_2 +
                             SPACE_NUM_2 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) * aivNum) +
@@ -3063,7 +3063,7 @@ protected:
 
     bool SetPseAlibiParams() override
     {
-        OPS_LOG_D(context_, "Set PseAlibiParams.");
+        OPS_LOG_D(context_, "Set pseAlibiParams begin.");
         auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
         if (pseShape == nullptr) {
             OPS_LOG_D(context_, "SetPseAlibiParams pseShape == nullptr.");
@@ -3165,7 +3165,7 @@ protected:
         }
 
         // dSize小于64的场景，无需切D， workspace占用较小
-        if (dSize <= 64) {
+        if (dSize <= D_SPECIFIC_SIZE) {
             // 默认使能NZND, stage1占用3倍的空间，stage2占用2倍空间
             workspaces[0] = static_cast<size_t>(
                                 (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
@@ -3464,8 +3464,8 @@ protected:
             int64_t n2G = coreParams.get_n2OuterSize() * coreParams.get_gOuterSize();
             int64_t s1BlockNum = CeilDivision(actualSeqLenData[i], s1BasicBlock);
             // 每个s1方向上切分块的计算量
-            for (int64_t k = 0; k < n2G; k++) {
-                for (int64_t j = 0; j < s1BlockNum; j++) {
+            for (int64_t k = 0; k < n2G; ++k) {
+                for (int64_t j = 0; j < s1BlockNum; ++j) {
                     // 此处暂时设置为1, 由于实测尾块1和128性能差距不大，理论上应该如下所示
                     // 理论值: s1RealSize为std::min(s1BasicBlock, (actualSeqLenData[i] - s1BasicBlock * j))
                     int64_t s1RealSize = 1;
