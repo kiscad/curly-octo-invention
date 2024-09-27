@@ -1331,7 +1331,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdAIterExpand(Gl
     // copyOut Ak
     this->msdOutQueue.template EnQue(aResOutUbI8);
     this->msdOutQueue.template DeQue<KV_T>();
-    DataCopy(dstGm[outOffset], aResOutUbI8, calcSize);
+    DataCopyExtParams copyParams{1, calcSize, 0, 0, 0};
+    DataCopyPad(dstGm[outOffset], aResOutUbI8, copyParams);
     this->msdOutQueue.FreeTensor(aResOutUbI8);
 }
 

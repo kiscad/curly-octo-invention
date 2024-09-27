@@ -2277,12 +2277,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         }
     }
 
-    if (enableMsd) {
-        typeByteNum = BYTE_BLOCK;
-    } else {
-        typeByteNum = BYTE_BLOCK / dataTypeSize;
-    }
-    
+    typeByteNum = BYTE_BLOCK / dataTypeSize;
     outputTypeByteNum = BYTE_BLOCK / outputDataTypeSize;
     softmaxTypeByteNum = BYTE_BLOCK / softmaxDataTypeSize;
     maskTypeByteNum = BYTE_BLOCK / maskElemSize;
