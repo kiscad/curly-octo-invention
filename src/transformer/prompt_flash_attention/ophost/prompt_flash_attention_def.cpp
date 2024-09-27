@@ -86,7 +86,7 @@ public:
             .Float(1.0);
         this->Attr("pre_tokens")
             .AttrType(OPTIONAL)
-            .Int(2147483647);  // 2147483647: Maximum value of int32_t.
+            .Int(214748647);  // 214748647: default value of pre_tokens.
         this->Attr("next_tokens")
             .AttrType(OPTIONAL)
             .Int(0);
