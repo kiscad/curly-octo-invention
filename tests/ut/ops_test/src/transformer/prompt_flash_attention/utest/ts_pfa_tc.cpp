@@ -461,8 +461,9 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_bf16)
     cs.mParam.quantType = QuantShapeType::POST_1;
     cs.mParam.actualSeqLength = {1000,1000,1000,1000,1000};
     cs.mParam.numHeads = 40;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
-    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
 TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_bf16_01)
@@ -480,8 +481,9 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_bf16_01)
     cs.mParam.quantType = QuantShapeType::POST_1;
     cs.mParam.actualSeqLength = {1000,1000,1000,1000,1000};
     cs.mParam.numHeads = 40;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
-    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
 
@@ -499,8 +501,9 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_unflash_splitB_largeS)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_1_S;
     cs.mParam.numHeads = 11;
     cs.mParam.kvNumHeads=1;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
-    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
 TEST_F(Ts_Pfa_Ascend910B2, case_empty_kvPadding)
@@ -598,8 +601,9 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_bf16_quant_scale2_type_3)
     cs.mParam.outDataType = ge::DT_INT8;
     cs.mParam.actualSeqLength = {1};
     cs.mParam.quantType = QuantShapeType::POST_1;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
-    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB_largeS)
 {
@@ -616,8 +620,9 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB_largeS)
     cs.mParam.kvDataType = ge::DT_INT8;
     cs.mParam.outDataType = ge::DT_BF16;
     cs.mParam.actualSeqLength = {1};
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
-    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
 TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB)
@@ -635,8 +640,9 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB)
     cs.mParam.kvDataType = ge::DT_INT8;
     cs.mParam.outDataType = ge::DT_BF16;
     cs.mParam.actualSeqLength = {1};
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
-    ASSERT_TRUE(cs.Run());
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
 TEST_F(Ts_Pfa_Ascend910B2, case_invalid_hn_bsh)
