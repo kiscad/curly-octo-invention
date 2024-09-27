@@ -128,12 +128,12 @@ constexpr uint32_t MAX_COMPUTELINES = 16;
 constexpr uint32_t UB_SIZE_FOR_1_K = 1024;
 constexpr uint32_t MSD_BIG_D = 256;
 
-static uint32_t promptGcd(uint32_t a, uint32_t b)
+static uint32_t PromptGcd(uint32_t a, uint32_t b)
 {
     if (a % b == 0) {
         return b;
 	}
-    return promptGcd(b, a % b);
+    return PromptGcd(b, a % b);
 }
 
 static ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, ContextParamsForPFATiling& contextKeyParams)
@@ -308,8 +308,8 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     tilingKey += (tilingMod == TilingMod::CVDIFF) || (isSOuterNoTail && isSInnerNoTail && isDNoTail) ? 0U : 1U;
     tilingKey += inputDataType == ge::DT_BF16 ? 100U : 0U;     // When the input qkv is BF16, add 100.
     tilingKey += inputDataType == ge::DT_INT8 ? 200U : 0U;     // When the input qkv is INT8, add 200.
-    tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U;  // 1002: Add 1000 when using CV diff; Without distinguishing between tail and no tail, add 2 uniformly.
-    tilingKey += outputDataType == ge::DT_INT8 ? 20000U : 0U;  // When output is INT8, add 20000.
+    tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U;   // 1002: Add 1000 when using CV diff; Without distinguishing between tail and no tail, add 2 uniformly.
+    tilingKey += outputDataType == ge::DT_INT8 ? 20000U : 0U;   // When output is INT8, add 20000.
 
     if (!useNewTiling) {
         return ge::GRAPH_SUCCESS; // The old template does not consider NSD differences, only 0, 1, 100, 101
@@ -320,14 +320,14 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
 
     // The KV cache inverse quantization for CV diff currently only handles the case where Q in the CV diff template is FP16.
     if ((inputDataType == ge::DT_FLOAT16 || inputDataType == ge::DT_BF16) && (tilingMod == TilingMod::CVDIFF)) {
-        tilingKey = 1012;   // 1012：CV diff, +1000; new_tiling, +10; not distinguishing between tail and total, +2.
-        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // fp16 high precision mode, regarded as a type 600.
+        tilingKey = 1012;    // 1012：CV diff, +1000; new_tiling, +10; not distinguishing between tail and total, +2.
+        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0;  // fp16 high precision mode, regarded as a type 600.
         tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0;    // 100: bf16
         tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0; // When the output dtype is bf16, tilingKey should increase by 10000.
         tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0; // 20000: The situation of outputDataType == ge::DT_INT8
-        tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;  // When the inputLayout is BSH, SH or BSND, plus 100000.
+        tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;   // When the inputLayout is BSH, SH or BSND, plus 100000.
         tilingKey += (!enableSplitSeqOneN && enableMatmulNorm ? 1000000 : 0);  // Only enable matmul tiling optimization, do not enable l1reuse, add 1000000, mutually exclusive with the following situation of 2000000.
-        tilingKey += (enableSplitSeqOneN ? 2000000 : 0);          // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above.
+        tilingKey += (enableSplitSeqOneN ? 2000000 : 0);   // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above.
         UpdateTilingKeyFlag(contextKeyParams, tilingKey);         // Determine whether to perform inverse quantization and generate a binary number by combining it with the remaining reserved bits, and take its decimal representation.
     }
 
@@ -386,7 +386,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextP
 
         // Two strategies 1. gcd average core 2. Abandoning some core components
         uint32_t headNumSize = baseParams->get_headNumSize();
-        uint32_t n1 = promptGcd(curCoreNum, headNumSize);
+        uint32_t n1 = PromptGcd(curCoreNum, headNumSize);
         if (headNumSize / n1 > sOuterBlockNums[i]) {
             // Abandoning some cores or N-dimensional partitioning
             if (headNumSize > curCoreNum) {
@@ -634,8 +634,8 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
 
     uint32_t sOuterSize = singleCoreParams->get_singleProcessSOuterSize();
     if (!isVectorCore) {   // When viewed from the perspective of a cube, sOuter * 2 is used for kernel partitioning, and within each cube kernel, 2 vector kernels still receive sOuter.
-        sOuterSize = sOuterSize * 2; // 2 : sOuter * 2 is used for kernel partitioning
-        curCoreNum = curCoreNum / 2; // 2 : within each cube kernel, 2 vector kernels still receive sOuter
+        sOuterSize = sOuterSize * 2; // 2 : sOuter * 2 is used for kernel partitioning.
+        curCoreNum = curCoreNum / 2; // 2 : within each cube kernel, 2 vector kernels still receive sOuter.
     }
 
     int64_t outerBlockNums = (actualSeqLength + sOuterSize - 1) / sOuterSize;
@@ -879,9 +879,9 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
         EnableBmmDoubleBuffer(bmm1TilingData); // Open the double buffer for BMM1 calculation, and BMM1's MTE2 can be bound.
     }
 
-    bool res = EnableMTE2BmmPipe(tilingData, bmm1, bmm1TilingData, sOuterFactor, sInnerFactor); // Open MTE2 Matmul pipeline.
+    bool res = EnableMTE2BmmPipe(tilingData, bmm1, bmm1TilingData, sOuterFactor, sInnerFactor);  // Open MTE2 Matmul pipeline.
 
-    OPS_ERR_IF(res == false,      // EnableMTE2BmmPipe fail.
+    OPS_ERR_IF(res == false,     // EnableMTE2BmmPipe fail.
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "EnableMTE2BmmPipe failed!"),
                     return false);
 
@@ -1084,7 +1084,7 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
     return ge::GRAPH_SUCCESS;
 }
 
-int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp)
+int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp) const
 {
     int64_t msdUbSize =  0;
     if (enableMsd) {
@@ -1120,9 +1120,10 @@ int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlash
         }
 
         // msd UB size
-        msdUbSize = (int64_t)tensorSize.get_msdInQueueSize() + (int64_t)tensorSize.get_msdQRowSumBuffSize() * NUM_2 + (int64_t)tensorSize.get_msdAMaxResBuffSize() * NUM_2 + (int64_t)tensorSize.get_msdAMaxTmpBuffSize() + (int64_t)tensorSize.get_msdSoftmaxResAmaxBuffSize() + 
-                    (int64_t)tensorSize.get_msdSoftmaxRowSumScaleBuffSize() + (int64_t)tensorSize.get_msdScaleBuffSize() + (int64_t)tensorSize.get_msdOffsetBuffSize() + 
-                    (int64_t)tensorSize.get_msdTmpMm1BuffSize() + (int64_t)tensorSize.get_msdTmpMm2BuffSize() + (int64_t)tensorSize.get_msdOutQueueSize();
+        msdUbSize = static_cast<int64_t>(tensorSize.get_msdInQueueSize()) + static_cast<int64_t>(tensorSize.get_msdQRowSumBuffSize()) * NUM_2 + static_cast<int64_t>(tensorSize.get_msdAMaxResBuffSize()) * NUM_2 + 
+                    static_cast<int64_t>(tensorSize.get_msdAMaxTmpBuffSize()) + static_cast<int64_t>(tensorSize.get_msdSoftmaxResAmaxBuffSize()) + 
+                    static_cast<int64_t>(tensorSize.get_msdSoftmaxRowSumScaleBuffSize()) + static_cast<int64_t>(tensorSize.get_msdScaleBuffSize()) + static_cast<int64_t>(tensorSize.get_msdOffsetBuffSize()) + 
+                    static_cast<int64_t>(tensorSize.get_msdTmpMm1BuffSize()) + static_cast<int64_t>(tensorSize.get_msdTmpMm2BuffSize()) + static_cast<int64_t>(tensorSize.get_msdOutQueueSize());
      }
  
     return msdUbSize;
@@ -1161,7 +1162,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckArgsLegal(PromptFlashA
 
     PromptFlashAttentionSetTensorSize(tilingData, tilingData.promptAttentionTensorSizeRect,
                                         sOuterFactor, sInnerFactor);
-    msdUbSize = PromptFlashAttentionSetMsdUbSize(tilingData, tilingData.promptAttentionTensorSizeRect, (int32_t)sInnerFactor);
+    msdUbSize = PromptFlashAttentionSetMsdUbSize(tilingData, tilingData.promptAttentionTensorSizeRect, static_cast<int32_t>(sInnerFactor));
     int32_t l1SizeRemain = l1Size - CalculateL1SizeUsed(tilingData, typeByteSize);
     if (l1SizeRemain < 0) {
         updateDiv = true;
@@ -1349,7 +1350,7 @@ bool PromptFlashAttentionTiling::CheckInputDimAndHeadNum(ContextParamsForPFATili
         }
     }
 
-    OPS_ERR_IF(nQ > 256U,  // The maximum limit for head is 256.
+    OPS_ERR_IF(nQ > 256U,   // The maximum limit for head is 256.
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "numHeads(%u) should not be more than 256!", nQ),
                     return false);
 
@@ -1389,7 +1390,7 @@ bool PromptFlashAttentionTiling::SetTilingHeadNumRatio(ContextParamsForPFATiling
         OPS_LOG_E(contextKeyParams.opName, "numHeads(%d) must be divisible by numKeyValueHeads(%d)!", nQ, nKV);
         return false;
     } else {
-        if (nQ / nKV > 64) { // G cannot be greater than 64.
+        if (nQ / nKV > 64) {   // G cannot be greater than 64.
             OPS_LOG_E(contextKeyParams.opName, "numHeads / numKeyValueHeads = %d, cannot be larger than 64", nQ / nKV);
             return false;
         }
@@ -1446,7 +1447,7 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
         OPS_ERR_IF(actualLenDimsQ < b && actualLenDimsQ > actualLenDimsQMin,
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Dim(%lu) of actual_seq_lengths must equal to 1 or greater than or equal to batch size(%u)!", actualLenDimsQ, b),
                         return false);
-        uint32_t actualSeqQLength = std::min((uint32_t)actualLenDimsQ, b); // actual_seq_lengths is 1 or batch size
+        uint32_t actualSeqQLength = std::min(static_cast<uint32_t>(actualLenDimsQ), b); // actual_seq_lengths is 1 or batch size
         for (uint32_t i = LOOP_BEGIN_NUM; i < actualSeqQLength; ++i) {
             actualSeqTmp = static_cast<int64_t>(actualSeqLenQ->GetData<int64_t>()[i]);
             OPS_ERR_IF(actualSeqTmp < 0 || actualSeqTmp > sQ,
@@ -1459,7 +1460,7 @@ bool PromptFlashAttentionTiling::CheckActualSeqLength(ContextParamsForPFATiling&
         OPS_ERR_IF(actualLenDimsKV < b && actualLenDimsKV > actualLenDimsKVMin,
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Dim(%lu) of actual_seq_lengths_kv must equal to 1 or greater than or equal to batch size(%u)!", actualLenDimsKV, b),
                         return false);
-        uint32_t actualSeqKVLength = std::min((uint32_t)actualLenDimsKV, b); // actual_seq_lengths_KV is 1 or batch size
+        uint32_t actualSeqKVLength = std::min(static_cast<uint32_t>(actualLenDimsKV), b); // actual_seq_lengths_KV is 1 or batch size
         for (uint32_t i = LOOP_BEGIN_NUM; i < actualSeqKVLength; ++i) {
             actualSeqTmp = static_cast<int64_t>(actualSeqLenKV->GetData<int64_t>()[i]);
             if (contextKeyParams.isKvContinuous == 1) {
@@ -1545,9 +1546,9 @@ bool PromptFlashAttentionTiling::CheckPseShiftTypeAndShape(ContextParamsForPFATi
                     return false);
 
     pseShiftBatch = pseShiftShape->GetStorageShape().GetDim(0);
-    uint32_t pseShiftN = pseShiftShape->GetStorageShape().GetDim(1);  // 1: The sirst dimension is N
-    pseShiftS1 = pseShiftShape->GetStorageShape().GetDim(2);          // 2: The second dimension is S1
-    pseShiftS2 = pseShiftShape->GetStorageShape().GetDim(3);          // 3: The third dimension is S2
+    uint32_t pseShiftN = pseShiftShape->GetStorageShape().GetDim(1);  // 1: The sirst dimension is N.
+    pseShiftS1 = pseShiftShape->GetStorageShape().GetDim(2);          // 2: The second dimension is S1.
+    pseShiftS2 = pseShiftShape->GetStorageShape().GetDim(3);          // 3: The third dimension is S2.
     OPS_ERR_IF(((pseShiftBatch != 1 && pseShiftBatch != b) || (pseShiftN != n) ||
                     (pseShiftS1 < s1) || (pseShiftS2 < s2)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -1642,7 +1643,7 @@ bool PromptFlashAttentionTiling::CheckPATypeAndShape(ContextParamsForPFATiling& 
                     "the dim of key [%d, %d, %d] is wrong, which should be [>=%ld, %d, %d] when PA enable", keyDim1,
                     keyDim2, keyDim3, blockNumValid, *blockSize, h / headNumRatio),  // When assigning headNumRatio, it is guaranteed that it will not be 0
                     return false);
-        // In the BSH input of the PA scenario, it is required that the h of the KV matrix does not exceed 65535. The dim and dim3 of the K/V have already been verified to be equal, so only the K matrix is verified here.
+        // In the BSH input of the PA scenario, it is required that the h of the KV matrix does not exceed 65535.  The dim and dim3 of the K/V have already been verified to be equal, so only the K matrix is verified here.
         OPS_ERR_IF(keyDim3 > 65535,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "layout of key/value is BSH, the h of key/value %d should not > 65535 when PA enable",
@@ -1920,7 +1921,7 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustBasicBlock(PromptFlashAttentio
     uint32_t sOuterBlockNum = (maxQuerySeq + sOuterFactor - 1U) / sOuterFactor;
     if ((coreNum % headNumSize == 0) && (sCoreNum > 1) && (sOuterBlockNum % sCoreNum == 0) &&
         sOuterBlockNum / sCoreNum == 1) {
-      // Open all core in the n direction; Multiple cores are opened in the s direction and each core only processes one Souter. At this point, the Souter is divided into two blocks for load balancing optimization
+      // Open all core in the n direction; Multiple cores are opened in the s direction and each core only processes one Souter. At this point, the Souter is divided into two blocks for load balancing optimization.
       // To ensure that the basic block is an integer multiple of typeByteNum.
       sOuterFactor = (sOuterFactor / 2 + typeByteNum - 1) / typeByteNum * typeByteNum;  // split outer: 2
     }
@@ -2163,9 +2164,9 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     const int64_t* innerPrecisePtr = contextKeyParams.innerPrecisePtr;
 
-    innerPrecise = innerPrecisePtr ? *innerPrecisePtr : HIGH_PERFORMANCE; // 910B defaults to high-performance, while 310P's high performance refers to high accuracy (without using approximate calculations)
+    innerPrecise = innerPrecisePtr ? *innerPrecisePtr : HIGH_PERFORMANCE; // 910B defaults to high-performance, while 310P's high performance refers to high accuracy (without using approximate calculations).
 
-    if (innerPrecise >= 4) { // 0: Invalid plural number; 4: Invalid if greater than or equal to 4; 0,1,2,3 are effective values for innerPrecise
+    if (innerPrecise >= 4) { // 0: Invalid plural number; 4: Invalid if greater than or equal to 4; 0,1,2,3 are effective values for innerPrecise.
         OPS_LOG_W(contextKeyParams.opName, "innerPrecise [%d] should be 0,1,2,3, please check.", innerPrecise);
     }
     // Determine if the bit1 bit of innerPrecise requires invalid correction.
@@ -2211,7 +2212,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     "not support 310P when blockTable is not null"),
                     return ge::GRAPH_FAILED);
 
-        OPS_ERR_IF(contextKeyParams.isKvContinuous == 0,  // The interception that is mutually exclusive with the left padding has been implemented in FIA.
+        OPS_ERR_IF(contextKeyParams.isKvContinuous == 0,   // The interception that is mutually exclusive with the left padding has been implemented in FIA.
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "not support tensorlist when blockTable is not null"),
                     return ge::GRAPH_FAILED);
@@ -3746,14 +3747,14 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     softmaxSOuterFactor = softmaxUbSize / rectangleFactor;
 
     if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ||
-        (inputType == ge::DT_BF16)) {  // When high-precision mode or BF16 takes effect, adjust the starting tiling block
+        (inputType == ge::DT_BF16)) {  // When high-precision mode or BF16 takes effect, adjust the starting tiling block.
         if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 200) {           // D: [200, ...)
-            minFactor = 64;            // 64:  Adjust the size of the basic block Souter to 64
-            rectangleFactor = 512;     // 512: Adjust the size of the basic block Sinner to 512
-            softmaxSOuterFactor = 8;   // 8:   Adjust softmaxSOuter to 8
+            minFactor = 64;            // 64:  Adjust the size of the basic block Souter to 64.
+            rectangleFactor = 512;     // 512: Adjust the size of the basic block Sinner to 512.
+            softmaxSOuterFactor = 8;   // 8:   Adjust softmaxSOuter to 8.
         } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 128) {    // D: [128, 200)
-            minFactor = 128;           // 128: Adjust the size of the basic block Souter to 128
-            rectangleFactor = 512;     // 512: Adjust the size of the basic block Sinner to 512
+            minFactor = 128;           // 128: Adjust the size of the basic block Souter to 128.
+            rectangleFactor = 512;     // 512: Adjust the size of the basic block Sinner to 512.
             softmaxSOuterFactor = 8;   // 8:   Adjust softmaxSOuter to 8
         } else if (tilingData.promptAttentionBaseParams.get_alignedHeadSize() >= 32) {     // D: [32, 128)
             minFactor = 128;           // 128: Adjust the size of the basic block Souter to 128.
@@ -3768,14 +3769,14 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     if (enablePA) {
         minFactor = 64;  // In the PA scenario, Souter starts cutting from 64 and tries to ensure that Sinner does not cut, so that Single is a multiple of blockSize
     }
-    if (tilingData.promptAttentionBaseParams.get_seqSize() <= CVDIFF_SMALL_QS_THRESHOLDS) {  // Minimum basic block size.
+    if (tilingData.promptAttentionBaseParams.get_seqSize() <= CVDIFF_SMALL_QS_THRESHOLDS) {   // Minimum basic block size.
         minFactor = CVDIFF_SMALL_QS_THRESHOLDS;  // Reduce S1 to avoid unnecessary calculation of mm1
         if ((tilingData.promptAttentionBaseParams.get_seqInnerSize() > CVDIFF_SINNER_FACTOR_SMALL_QS)
-            && (tilingData.promptAttentionBaseParams.get_useMask() == 0)) {  // Only in scenes without masks can it be set to 2048.
+            && (tilingData.promptAttentionBaseParams.get_useMask() == 0)) {   // Only in scenes without masks can it be set to 2048.
             if (enableMsd) {
                 rectangleFactor = CVDIFF_SINNER_FACTOR_DEFAULT; 
             } else {
-                rectangleFactor = CVDIFF_SINNER_FACTOR_SMALL_QS;  // Increase S2 to improve softmax throughput.
+                rectangleFactor = CVDIFF_SINNER_FACTOR_SMALL_QS;   // Increase S2 to improve softmax throughput.
             }
         }
         softmaxSOuterFactor = softmaxUbSize / rectangleFactor;

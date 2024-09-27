@@ -74,22 +74,22 @@ static graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
   }
 
   auto attrs = host_api_ctx->GetAttrs();
-  const uint32_t* get_num_heads = attrs->GetAttrPointer<uint32_t>(0);
+  const uint32_t* getNumHeads = attrs->GetAttrPointer<uint32_t>(0);
   const float* scaleValue = attrs->GetAttrPointer<float>(1);
   const int64_t* getPreTokens = attrs->GetAttrPointer<int64_t>(2);
   const int64_t* getNextTokens = attrs->GetAttrPointer<int64_t>(3);
   const char* layout = attrs->GetAttrPointer<char>(4);
-  const uint32_t* get_kvHeadNum = attrs->GetAttrPointer<uint32_t>(5);
-  const uint32_t* get_sparseMode = attrs->GetAttrPointer<uint32_t>(6);
-  const uint32_t* get_innerPrecise = attrs->GetAttrPointer<uint32_t>(7);
+  const uint32_t* getKVHeadNum = attrs->GetAttrPointer<uint32_t>(5);
+  const uint32_t* getSparseMode = attrs->GetAttrPointer<uint32_t>(6);
+  const uint32_t* getInnerPrecise = attrs->GetAttrPointer<uint32_t>(7);
 
-  int64_t num_heads = *get_num_heads;
+  int64_t num_heads = *getNumHeads;
   double dScaleValue = *scaleValue;
   int64_t pre_tokens = *getPreTokens;
   int64_t next_tokens = *getNextTokens;
-  int64_t kvHeadNum = *get_kvHeadNum;
-  int64_t sparseMode = *get_sparseMode;
-  int64_t innerPrecise = *get_innerPrecise;
+  int64_t kvHeadNum = *getKVHeadNum;
+  int64_t sparseMode = *getSparseMode;
+  int64_t innerPrecise = *getInnerPrecise;
 
   if (innerPrecise < 0 || innerPrecise > 3) {   // innerPrecise=2,3 corresponds to high-precision mode with invalid rows.
     OPS_LOG_E("aclnnfallback", "invalid innerPrecise(%ld). Only support 0~3 now.", innerPrecise);
