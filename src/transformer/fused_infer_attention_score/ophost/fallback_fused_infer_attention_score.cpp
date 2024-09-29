@@ -151,10 +151,10 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     const uint32_t *getKeyAntiquantMode = attrs->GetAttrPointer<uint32_t>(ATTR_KEY_ANTIQUANT_MODE_INDEX);
     const uint32_t *getValueAntiquantMode = attrs->GetAttrPointer<uint32_t>(ATTR_VALUE_ANTIQUANT_MODE_INDEX);
 
-    int64_t num_heads = *getNumHeads;
+    int64_t numHeads = *getNumHeads;
     double dScaleValue = *scaleValue;
-    int64_t pre_tokens = *getPreTokens;
-    int64_t next_tokens = *getNextTokens;
+    int64_t preTokens = *getPreTokens;
+    int64_t nextTokens = *getNextTokens;
     int64_t kvHeadNum = *getKVHeadNum;
     int64_t sparseMode = *getSparseMode;
     int64_t innerPrecise = *getInnerPrecise;
@@ -168,11 +168,11 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
         OPS_LOG_E("aclnnfallback", "invalid innerPrecise(%ld). Only support 0~3 now.", innerPrecise);
         return GRAPH_FAILED;
     }
-    OPS_LOG_D("aclnnFallback", "FusedInferAttentionScore fallback begin, num_heads = %ld, dScaleValue = %lf", num_heads,
+    OPS_LOG_D("aclnnFallback", "FusedInferAttentionScore fallback begin, numHeads = %ld, dScaleValue = %lf", numHeads,
               dScaleValue);
     OPS_LOG_D("aclnnFallback",
-              "pre_tokens = %ld, next_tokens = %ld, kvHeadNum = %ld, sparseMode = %ld, innerPrecise = %ld", pre_tokens,
-              next_tokens, kvHeadNum, sparseMode, innerPrecise);
+              "preTokens = %ld, nextTokens = %ld, kvHeadNum = %ld, sparseMode = %ld, innerPrecise = %ld", preTokens,
+              nextTokens, kvHeadNum, sparseMode, innerPrecise);
 
     if (sparseMode >= 10 && sparseMode <= 14) { // 10: min  14: max
         innerPrecise = 0;
@@ -187,7 +187,7 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
         actSeqArray, actSeqArrayKv, deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScaleGe,
         antiquantOffsetGe, blocktableGe, queryPaddingGe, kvPaddingGe, keyAntiquantScaleGe, keyAntiquantOffsetGe,
         valueAntiquantScaleGe, valueAntiquantOffsetGe, keySharedPrefixGe, valueSharedPrefixGe, actSeqSharedPrefix,
-        num_heads, dScaleValue, pre_tokens, next_tokens, layout, kvHeadNum, sparseMode, innerPrecise, blockSize,
+        numHeads, dScaleValue, preTokens, nextTokens, layout, kvHeadNum, sparseMode, innerPrecise, blockSize,
         antiquantMode, softmaxLseFlag, keyAntiquantMode, valueAntiquantMode, output, softmaxLse);
 
     OPS_ERR_IF(apiRet != GRAPH_SUCCESS, OPS_LOG_E("aclnnfallback", "apiRet faild:%u", apiRet), return GRAPH_FAILED);
