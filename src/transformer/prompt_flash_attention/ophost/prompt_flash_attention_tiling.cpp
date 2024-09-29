@@ -2181,7 +2181,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         enableMsd = false;
         tilingData.promptAttentionBaseParams.set_isMsd(0);
         OPS_ERR_IF(inputType == ge::DT_BF16 && contextKeyParams.kDataType == ge::DT_INT8,
-                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantScale and valueAntiquantScale is not enabled , when data type of query is bf16 and data type of key/value is int8"),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantScale and valueAntiquantScale should not be null, when data type of query is bf16 and data type of key/value is int8"),
                    return ge::GRAPH_FAILED);
     }
 
