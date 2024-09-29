@@ -735,3 +735,23 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_10)
     cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, cs.mParam.s, cs.mParam.d}, "BNSD", cs.mParam.qDataType,
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
+
+TEST_F(Ts_Pfa_Ascend910B2, case_attenmask_fp16_wrong)
+{
+    PfaCase cs;
+    cs.mParam.b = 1;
+    cs.mParam.n = 4;
+    cs.mParam.s = 8192;
+    cs.mParam.d = 256;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 4;
+    cs.mParam.actualSeqLength = {1};
+    cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
+    cs.mParam.pseShiftType = PseShiftShapeType::B_1_N_S;
+    cs.mParam.qDataType = ge::DT_BF16;
+    cs.mOpInfo.mExp.mSuccess = false;
+    cs.pseShift = Tensor("pseShift", {cs.mParam.b, cs.mParam.n, 1, cs.mParam.s}, "B_1_N_S", ge::DT_FLOAT16,
+    ge::FORMAT_ND);
+    ASSERT_TRUE(cs.Init());
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}

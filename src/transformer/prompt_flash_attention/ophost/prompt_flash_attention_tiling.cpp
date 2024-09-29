@@ -14,6 +14,7 @@
  */
 #include <queue>
 #include <vector>
+#include <unordered_map>
 #include "register/op_def_registry.h"
 #include "tiling/tiling_api.h"
 #include "tiling/data_copy_transpose_tiling.h"
@@ -128,12 +129,48 @@ constexpr uint32_t MAX_COMPUTELINES = 16;
 constexpr uint32_t UB_SIZE_FOR_1_K = 1024;
 constexpr uint32_t MSD_BIG_D = 256;
 
+static const std::unordered_map<ge::DataType, string> g_strDataTypePfa = {
+    {ge::DT_FLOAT, "DT_FLOAT"},
+    {ge::DT_FLOAT16, "DT_FLOAT16"},
+    {ge::DT_INT8, "DT_INT8"},
+    {ge::DT_INT16, "DT_INT16"},
+    {ge::DT_UINT16, "DT_UINT16"},
+    {ge::DT_UINT8, "DT_UINT8"},
+    {ge::DT_INT32, "DT_INT32"},
+    {ge::DT_INT64, "DT_INT64"},
+    {ge::DT_UINT32, "DT_UINT32"},
+    {ge::DT_UINT64, "DT_UINT64"},
+    {ge::DT_BOOL, "DT_BOOL"},
+    {ge::DT_DOUBLE, "DT_DOUBLE"},
+    {ge::DT_STRING, "DT_STRING"},
+    {ge::DT_DUAL_SUB_INT8, "DT_DUAL_SUB_INT8"},
+    {ge::DT_DUAL_SUB_UINT8, "DT_DUAL_SUB_UINT8V"},
+    {ge::DT_COMPLEX64, "DT_COMPLEX64"},
+    {ge::DT_COMPLEX128, "DT_COMPLEX128"},
+    {ge::DT_QINT8, "DT_QINT8"},
+    {ge::DT_QINT16, "DT_QINT16"},
+    {ge::DT_QINT32, "DT_QINT32"},
+    {ge::DT_QUINT8, "DT_QUINT8"},
+    {ge::DT_QUINT16, "DT_QUINT16"},
+    {ge::DT_RESOURCE, "DT_RESOURCE"},
+    {ge::DT_STRING_REF, "DT_STRING_REF"},
+    {ge::DT_DUAL, "DT_DUAL"},
+    {ge::DT_VARIANT, "DT_VARIANT"},
+    {ge::DT_BF16, "DT_BF16"},
+    {ge::DT_UNDEFINED, "DT_UNDEFINED"},
+};
+
 static uint32_t PromptGcd(uint32_t a, uint32_t b)
 {
     if (a % b == 0) {
         return b;
 	}
     return PromptGcd(b, a % b);
+}
+
+static ge::DataType ValidPfaDataType(ge::DataType type)
+{
+    return (g_strDataTypePfa.find(type) == g_strDataTypePfa.end()) ? ge::DT_UNDEFINED : type;
 }
 
 static ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, ContextParamsForPFATiling& contextKeyParams)
@@ -1506,17 +1543,20 @@ bool PromptFlashAttentionTiling::CheckPseShiftTypeAndShape(ContextParamsForPFATi
 
     OPS_ERR_IF((inputType == ge::DT_FLOAT16 && pseShiftElemType != ge::DT_FLOAT16),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "q type is fp16, but pse shift type is not fp16, pse shift type = %ld", (int64_t)pseShiftElemType),
+                    "q type is fp16, but pse shift type is not fp16, pse shift type = %s",
+                    g_strDataTypePfa.at(ValidPfaDataType(pseShiftElemType)).c_str()),
                     return false);
 
     OPS_ERR_IF((inputType == ge::DT_BF16 && pseShiftElemType != ge::DT_BF16),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "q type is bf16, but pse shift type is not bf16, pse shift type = %ld", (int64_t)pseShiftElemType),
+                    "q type is bf16, but pse shift type is not bf16, pse shift type = %s",
+                    g_strDataTypePfa.at(ValidPfaDataType(pseShiftElemType)).c_str()),
                     return false);
 
     OPS_ERR_IF((inputType == ge::DT_INT8 && pseShiftElemType != ge::DT_FLOAT16),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "q type is int8, but pse shift type is not fp16, pse shift type = %ld", (int64_t)pseShiftElemType),
+                    "q type is int8, but pse shift type is not fp16, pse shift type = %s",
+                    g_strDataTypePfa.at(ValidPfaDataType(pseShiftElemType)).c_str()),
                     return false);
 
     // Currently does not support D has super large size.
@@ -1888,13 +1928,16 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
 
         // dtype verification
         OPS_ERR_IF((quantScale2Type != ge::DT_BF16) && (quantScale2Type != ge::DT_FLOAT),
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale dtype(%d) only support bf16 and fp32.", quantScale2Type),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale dtype(%s) only support bf16 and fp32.",
+                g_strDataTypePfa.at(ValidPfaDataType(quantScale2Type)).c_str()),
                 return ge::GRAPH_FAILED);
         OPS_ERR_IF((quantOffset2Shape != nullptr) && (quantScale2Type != quantOffset2Type),
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale dtype(%d) and offset dtype(%d) must be consistent.", quantScale2Type, quantOffset2Type),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale dtype(%s) and offset dtype(%s) must be consistent.",
+                g_strDataTypePfa.at(ValidPfaDataType(quantScale2Type)).c_str(), g_strDataTypePfa.at(ValidPfaDataType(quantOffset2Type)).c_str()),
                 return ge::GRAPH_FAILED);
         OPS_ERR_IF((inputType != ge::DT_BF16) && (quantScale2Type == ge::DT_BF16),
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale and offset support bf16 only if input dtype(%d) is bf16.", inputType),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale and offset support bf16 only if input dtype(%s) is bf16.",
+                g_strDataTypePfa.at(ValidPfaDataType(inputType)).c_str()),
                 return ge::GRAPH_FAILED);
 
         // shape verification
@@ -3255,15 +3298,21 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         OPS_ERR_IF(((keyAntiquantModeMsd == 0 && (contextKeyParams.KeyAntiquantScaleType != ge::DT_BF16 || contextKeyParams.valueAntiquantScaleType != ge::DT_BF16 
                     || (contextKeyParams.KeyAntiquantOffsetShape != nullptr && contextKeyParams.KeyAntiquantOffsetType != ge::DT_BF16) 
                     || (contextKeyParams.valueAntiquantOffsetShape != nullptr && contextKeyParams.valueAntiquantOffsetType != ge::DT_BF16)))),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "KeyAntiquantScaleType(%d) or valueAntiquantScaleType(%d) or KeyAntiquantOffsetType(%d) or valueAntiquantOffsetType(%d) is not bf16 in per-channel mode", 
-                                                contextKeyParams.KeyAntiquantScaleType, contextKeyParams.valueAntiquantScaleType, contextKeyParams.KeyAntiquantOffsetType, contextKeyParams.valueAntiquantOffsetType),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "KeyAntiquantScaleType(%s) or valueAntiquantScaleType(%s) or KeyAntiquantOffsetType(%s) or valueAntiquantOffsetType(%s) is not bf16 in per-channel mode",
+                                                g_strDataTypePfa.at(ValidPfaDataType(contextKeyParams.KeyAntiquantScaleType)).c_str(),
+                                                g_strDataTypePfa.at(ValidPfaDataType(contextKeyParams.valueAntiquantScaleType)).c_str(),
+                                                g_strDataTypePfa.at(ValidPfaDataType(contextKeyParams.KeyAntiquantOffsetType)).c_str(),
+                                                g_strDataTypePfa.at(ValidPfaDataType(contextKeyParams.valueAntiquantOffsetType)).c_str()),
                     return ge::GRAPH_FAILED);
  
         OPS_ERR_IF(((keyAntiquantModeMsd == 1 && (contextKeyParams.KeyAntiquantScaleType != ge::DT_FLOAT || contextKeyParams.valueAntiquantScaleType != ge::DT_FLOAT 
                     || (contextKeyParams.KeyAntiquantOffsetShape != nullptr && contextKeyParams.KeyAntiquantOffsetType != ge::DT_FLOAT) 
                     || (contextKeyParams.valueAntiquantOffsetShape != nullptr && contextKeyParams.valueAntiquantOffsetType != ge::DT_FLOAT)))),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "KeyAntiquantScaleType(%d) or valueAntiquantScaleType(%d) or KeyAntiquantOffsetType(%d) or valueAntiquantOffsetType(%d) is not float32 in pertoken mode", 
-                                                contextKeyParams.KeyAntiquantScaleType, contextKeyParams.valueAntiquantScaleType, contextKeyParams.KeyAntiquantOffsetType, contextKeyParams.valueAntiquantOffsetType),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "KeyAntiquantScaleType(%s) or valueAntiquantScaleType(%s) or KeyAntiquantOffsetType(%s) or valueAntiquantOffsetType(%s) is not float32 in pertoken mode",
+                                                g_strDataTypePfa.at(ValidPfaDataType(contextKeyParams.KeyAntiquantScaleType)).c_str(),
+                                                g_strDataTypePfa.at(ValidPfaDataType(contextKeyParams.valueAntiquantScaleType)).c_str(),
+                                                g_strDataTypePfa.at(ValidPfaDataType(contextKeyParams.KeyAntiquantOffsetType)).c_str(),
+                                                g_strDataTypePfa.at(ValidPfaDataType(contextKeyParams.valueAntiquantOffsetType)).c_str()),
                     return ge::GRAPH_FAILED);
  
         if((contextKeyParams.KeyAntiquantOffsetShape != nullptr) && (contextKeyParams.valueAntiquantOffsetShape != nullptr)) {
