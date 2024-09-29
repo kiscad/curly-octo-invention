@@ -635,6 +635,7 @@ void FFNTiling::SetTilingBaseParams(gert::TilingContext *context, const FFNCompi
                                     const uint32_t aicNum)
 {
     context->SetBlockDim(compileInfoPtr->blockDim);
+    context->SetScheduleMode(1);  // 1: batchmode
     tilingData.ffnBaseParams.set_totalTokens(bs);
     tilingData.ffnBaseParams.set_k1(k1);
     tilingData.ffnBaseParams.set_n1(n1);
