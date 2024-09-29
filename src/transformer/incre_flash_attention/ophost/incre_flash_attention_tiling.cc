@@ -945,7 +945,7 @@ ge::graphStatus IFATiling::ProcessAttenMask()
 
     ge::DataType attenMaskType = context_->attenMask.desc->GetDataType();
     if (attenMaskType != ge::DT_BOOL && attenMaskType != ge::DT_INT8 && attenMaskType != ge::DT_UINT8) {
-        OPS_LOG_E(context_->opName, "not support atten_mask type %d, only support bool, int8 and uint8.\n",
+        OPS_LOG_E(context_->opName, "not support atten_mask type %d, only support bool, int8 and uint8.",
                   attenMaskType);
         return ge::GRAPH_FAILED;
     }
