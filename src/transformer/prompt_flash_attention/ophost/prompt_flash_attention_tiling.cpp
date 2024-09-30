@@ -2163,41 +2163,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     OPS_LOG_I(contextKeyParams.opName,
             "ascendPlatformInfo:aivNum = %d, aicNum = %d, l1Size = %lu, l0CSize = %lu, l0ASize = %lu, l0BSize = %lu, ubSize = %lu!",
             aivNum, aicNum, ascendPlatformInfo.l1Size, ascendPlatformInfo.l0CSize, ascendPlatformInfo.l0ASize, ascendPlatformInfo.l0BSize, ascendPlatformInfo.ubSize);
+    
     int32_t outputDataTypeSize = FLOAT32SIZE;
-    outputType = contextKeyParams.outputDataType;
-    inputType = contextKeyParams.inputDataType;
-    if (inputType == ge::DT_FLOAT16 && contextKeyParams.kDataType == ge::DT_INT8) {
-        enableKvAntiquant = true;
-
-        if (contextKeyParams.hasKeyAntiquantScale || contextKeyParams.hasValueAntiquantScale) {        
-            enableKvAntiquant = false;
-        }
-    }
-
-    if (contextKeyParams.hasKeyAntiquantScale || contextKeyParams.hasValueAntiquantScale) {        
-        enableMsd = true;
-        tilingData.promptAttentionBaseParams.set_isMsd(1);
-    } else{
-        enableMsd = false;
-        tilingData.promptAttentionBaseParams.set_isMsd(0);
-        OPS_ERR_IF(inputType == ge::DT_BF16 && contextKeyParams.kDataType == ge::DT_INT8,
-                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantScale and valueAntiquantScale should not be null, when data type of query is bf16 and data type of key/value is int8"),
-                   return ge::GRAPH_FAILED);
-    }
-
-    if (inputType == ge::DT_FLOAT16) {
-        dataTypeSize = FLOAT16SIZE;
-    } else if (inputType == ge::DT_BF16) {
-        dataTypeSize = BFLOAT16SIZE;
-    } else if (inputType == ge::DT_INT8) {
-        dataTypeSize = INT8SIZE;
-    }
-    if (outputType == ge::DT_FLOAT16) {
-        outputDataTypeSize = FLOAT16SIZE;
-    } else if (outputType == ge::DT_BF16) {
-        outputDataTypeSize = BFLOAT16SIZE;
-    } else if (outputType == ge::DT_INT8) {
-        outputDataTypeSize = INT8SIZE;
+    if(CheckIOType(contextKeyParams, tilingData, outputDataTypeSize) != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
     }
 
     OPS_ERR_IF(((inputType == ge::DT_FLOAT) || (outputType == ge::DT_FLOAT)),
@@ -2275,49 +2244,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     uint32_t maskElemSize = dataTypeSize;
-    if (contextKeyParams.attentionMask != nullptr) {
-        auto maskDataType = contextKeyParams.maskDataType;
-        if (maskDataType == ge::DT_FLOAT16) {
-            maskElemSize = FLOAT16SIZE;
-        }
-        else if (maskDataType == ge::DT_FLOAT) {
-            maskElemSize = FLOAT32SIZE;
-        }
-        else if (maskDataType == ge::DT_BOOL) {
-            maskElemSize = BOOLSIZE;
-        }
-        else if (maskDataType == ge::DT_INT8) { // Adapt to static graph mode, bool type attentionmask is converted to int8.
-            maskElemSize = INT8SIZE;
-        }
-        else if (maskDataType == ge::DT_UINT8) {
-            maskElemSize = UINT8SIZE;
-        }
-        // FP32 mask type does not support.
-        OPS_ERR_IF(maskDataType == ge::DT_FLOAT,
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should not be float[%d]", maskDataType, ge::DT_FLOAT),
-                        return ge::GRAPH_FAILED);
-        // When in fp16 high-precision mode, the mask type only supports bool or int8.
-        OPS_ERR_IF(((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) &&
-                        (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should be bool, int8 or uint8 when precision mode", maskDataType),
-                        return ge::GRAPH_FAILED);
-        // When bf16, the mask type only supports bool or int8.
-        OPS_ERR_IF((inputType == ge::DT_BF16) &&
-                        (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should be bool, int8 or uint8 when input type is bfloat16", maskDataType),
-                        return ge::GRAPH_FAILED);
-        // FP16 mask type does not support invalid line correction.
-        OPS_ERR_IF((maskDataType == ge::DT_FLOAT16 && tilingData.promptAttentionBaseParams.get_isRowInvalid()),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should not be float16[%d] when innerPrecise = 2 or 3", maskDataType, ge::DT_FLOAT16),
-                        return ge::GRAPH_FAILED);
-        if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-            OPS_ERR_IF(maskDataType != ge::DT_BOOL, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should be bool when socVersion is 310p", maskDataType), return ge::GRAPH_FAILED);
-        }
+    if(CheckMaskType(contextKeyParams, tilingData, maskElemSize) != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
     }
 
     typeByteNum = BYTE_BLOCK / dataTypeSize;
@@ -2398,51 +2326,12 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
 
     // Set the last dim size of mask.
-    auto maskKVsSize = 2048; // 2048 : default the last frist dim.
-    auto maskQsSize = 2048; // 2048 : default the last second dim.
-    if (attenMaskShape != nullptr) {
-        maskKVsSize = attenMaskShape->GetStorageShape().GetDim(attenMaskShape->GetStorageShape().GetDimNum() - 1); // 1: last frist dim
-        maskQsSize = attenMaskShape->GetStorageShape().GetDim(attenMaskShape->GetStorageShape().GetDimNum() - 2); // 2: last second dim
-    }
-
-    tilingData.promptAttentionBaseParams.set_maskKVsSize(maskKVsSize);
-    tilingData.promptAttentionBaseParams.set_maskQsSize(maskQsSize);
+    SetMaskSize(attenMaskShape, tilingData);
 
     // Internal log printing, no need to print here, same below.
-    if (CheckNonEmptyShapeExceptions(contextKeyParams, queryShape, "query")) {
+    if(CheckShape(contextKeyParams, queryShape, keyShape, valueShape, outShape, pseShiftShape, attenMaskShape) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
-    if (CheckNonEmptyShapeExceptions(contextKeyParams, keyShape, "key")) {
-        return ge::GRAPH_FAILED;
-    }
-    if (CheckNonEmptyShapeExceptions(contextKeyParams, valueShape, "value")) {
-        return ge::GRAPH_FAILED;
-    }
-    if (CheckNonEmptyShapeExceptions(contextKeyParams, outShape, "out")) {
-        return ge::GRAPH_FAILED;
-    }
-    // Optional input can be empty.
-    OPS_ERR_IF((pseShiftShape != nullptr) &&
-                    (pseShiftShape->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "Shape size of pseShift is overflow."),
-                    return ge::GRAPH_FAILED);
-    OPS_ERR_IF((attenMaskShape != nullptr) &&
-                    (attenMaskShape->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "Shape size of attenMask is overflow."),
-                    return ge::GRAPH_FAILED);
-    OPS_ERR_IF((outShape->GetStorageShape().GetShapeSize() != 0) &&
-                    (queryShape->GetStorageShape().GetShapeSize() == 0),
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "query is empty tensor."),
-                    return ge::GRAPH_FAILED);
-    OPS_ERR_IF((queryShape->GetStorageShape().GetDimNum() < NUM_2) || (queryShape->GetStorageShape().GetDimNum() > 4), 
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "queryShape dim num is error, queryShape dim num = %lu", queryShape->GetStorageShape().GetDimNum()),
-                    return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(SetInputLayout(contextKeyParams.layout) == GRAPH_FAILED,
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid input layout:%s.", contextKeyParams.layout),
-                return ge::GRAPH_FAILED);
 
     // In the scene of entering the image, there may be a situation where out is an empty tensor. Here, out is empty and size 0 is processed, which is equivalent to doing nothing and returning directly.
     if ((keyShape->GetStorageShape().GetShapeSize() == 0) || (valueShape->GetStorageShape().GetShapeSize() == 0) ||
@@ -3362,6 +3251,144 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     workspaces[0] = GetPFAWorkSpaceSize(tilingData);
     OPS_LOG_I(contextKeyParams.opName, "The Tiling key is %lu", tilingKey);
 
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus PromptFlashAttentionTiling::CheckIOType(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData, int32_t& outputDataTypeSize) {
+        outputType = contextKeyParams.outputDataType;
+    inputType = contextKeyParams.inputDataType;
+    if (inputType == ge::DT_FLOAT16 && contextKeyParams.kDataType == ge::DT_INT8) {
+        enableKvAntiquant = true;
+
+        if (contextKeyParams.hasKeyAntiquantScale || contextKeyParams.hasValueAntiquantScale) {        
+            enableKvAntiquant = false;
+        }
+    }
+
+    if (contextKeyParams.hasKeyAntiquantScale || contextKeyParams.hasValueAntiquantScale) {        
+        enableMsd = true;
+        tilingData.promptAttentionBaseParams.set_isMsd(1);
+    } else{
+        enableMsd = false;
+        tilingData.promptAttentionBaseParams.set_isMsd(0);
+        OPS_ERR_IF(inputType == ge::DT_BF16 && contextKeyParams.kDataType == ge::DT_INT8,
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantScale and valueAntiquantScale should not be null, when data type of query is bf16 and data type of key/value is int8"),
+                   return ge::GRAPH_FAILED);
+    }
+
+    if (inputType == ge::DT_FLOAT16) {
+        dataTypeSize = FLOAT16SIZE;
+    } else if (inputType == ge::DT_BF16) {
+        dataTypeSize = BFLOAT16SIZE;
+    } else if (inputType == ge::DT_INT8) {
+        dataTypeSize = INT8SIZE;
+    }
+    if (outputType == ge::DT_FLOAT16) {
+        outputDataTypeSize = FLOAT16SIZE;
+    } else if (outputType == ge::DT_BF16) {
+        outputDataTypeSize = BFLOAT16SIZE;
+    } else if (outputType == ge::DT_INT8) {
+        outputDataTypeSize = INT8SIZE;
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus PromptFlashAttentionTiling::CheckMaskType(ContextParamsForPFATiling& contextKeyParams, 
+                                                          PromptFlashAttentionTilingData& tilingData, 
+                                                          uint32_t& maskElemSize) {
+    if (contextKeyParams.attentionMask != nullptr) {
+        auto maskDataType = contextKeyParams.maskDataType;
+        if (maskDataType == ge::DT_FLOAT16) {
+            maskElemSize = FLOAT16SIZE;
+        }
+        else if (maskDataType == ge::DT_BOOL) {
+            maskElemSize = BOOLSIZE;
+        }
+        else if (maskDataType == ge::DT_INT8) { // Adapt to static graph mode, bool type attentionmask is converted to int8.
+            maskElemSize = INT8SIZE;
+        }
+        else if (maskDataType == ge::DT_UINT8) {
+            maskElemSize = UINT8SIZE;
+        }
+        // FP32 mask type does not support.
+        OPS_ERR_IF(maskDataType == ge::DT_FLOAT,
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "maskType[%d] should not be float[%d]", maskDataType, ge::DT_FLOAT),
+                        return ge::GRAPH_FAILED);
+        // When in fp16 high-precision mode, the mask type only supports bool or int8.
+        OPS_ERR_IF(((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) &&
+                        (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "maskType[%d] should be bool, int8 or uint8 when precision mode", maskDataType),
+                        return ge::GRAPH_FAILED);
+        // When bf16, the mask type only supports bool or int8.
+        OPS_ERR_IF((inputType == ge::DT_BF16) &&
+                        (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "maskType[%d] should be bool, int8 or uint8 when input type is bfloat16", maskDataType),
+                        return ge::GRAPH_FAILED);
+        // FP16 mask type does not support invalid line correction.
+        OPS_ERR_IF((maskDataType == ge::DT_FLOAT16 && tilingData.promptAttentionBaseParams.get_isRowInvalid()),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "maskType[%d] should not be float16[%d] when innerPrecise = 2 or 3", maskDataType, ge::DT_FLOAT16),
+                        return ge::GRAPH_FAILED);
+        if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
+            OPS_ERR_IF(maskDataType != ge::DT_BOOL, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "maskType[%d] should be bool when socVersion is 310p", maskDataType), return ge::GRAPH_FAILED);
+        }
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+void PromptFlashAttentionTiling::SetMaskSize(const gert::StorageShape* attenMaskShape, PromptFlashAttentionTilingData& tilingData) {
+    auto maskKVsSize = 2048; // 2048 : default the last frist dim.
+    auto maskQsSize = 2048; // 2048 : default the last second dim.
+    if (attenMaskShape != nullptr) {
+        maskKVsSize = attenMaskShape->GetStorageShape().GetDim(attenMaskShape->GetStorageShape().GetDimNum() - 1); // 1: last frist dim
+        maskQsSize = attenMaskShape->GetStorageShape().GetDim(attenMaskShape->GetStorageShape().GetDimNum() - 2); // 2: last second dim
+    }
+
+    tilingData.promptAttentionBaseParams.set_maskKVsSize(maskKVsSize);
+    tilingData.promptAttentionBaseParams.set_maskQsSize(maskQsSize);
+}
+
+ge::graphStatus PromptFlashAttentionTiling::CheckShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* queryShape, 
+                                                       const gert::StorageShape* keyShape, const gert::StorageShape* valueShape, const gert::StorageShape* outShape, 
+                                                       const gert::StorageShape* pseShiftShape, const gert::StorageShape* attenMaskShape) {
+    if (CheckNonEmptyShapeExceptions(contextKeyParams, queryShape, "query")) {
+        return ge::GRAPH_FAILED;
+    }
+    if (CheckNonEmptyShapeExceptions(contextKeyParams, keyShape, "key")) {
+        return ge::GRAPH_FAILED;
+    }
+    if (CheckNonEmptyShapeExceptions(contextKeyParams, valueShape, "value")) {
+        return ge::GRAPH_FAILED;
+    }
+    if (CheckNonEmptyShapeExceptions(contextKeyParams, outShape, "out")) {
+        return ge::GRAPH_FAILED;
+    }
+    // Optional input can be empty.
+    OPS_ERR_IF((pseShiftShape != nullptr) &&
+                    (pseShiftShape->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                    "Shape size of pseShift is overflow."),
+                    return ge::GRAPH_FAILED);
+    OPS_ERR_IF((attenMaskShape != nullptr) &&
+                    (attenMaskShape->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                    "Shape size of attenMask is overflow."),
+                    return ge::GRAPH_FAILED);
+    OPS_ERR_IF((outShape->GetStorageShape().GetShapeSize() != 0) &&
+                    (queryShape->GetStorageShape().GetShapeSize() == 0),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "query is empty tensor."),
+                    return ge::GRAPH_FAILED);
+    OPS_ERR_IF((queryShape->GetStorageShape().GetDimNum() < NUM_2) || (queryShape->GetStorageShape().GetDimNum() > 4), 
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "queryShape dim num is error, queryShape dim num = %lu", queryShape->GetStorageShape().GetDimNum()),
+                    return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(SetInputLayout(contextKeyParams.layout) == GRAPH_FAILED,
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid input layout:%s.", contextKeyParams.layout),
+                return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 
