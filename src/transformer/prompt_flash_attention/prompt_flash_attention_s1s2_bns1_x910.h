@@ -43,7 +43,7 @@ protected:
     __aicore__ inline void FreeGlobalResources();
 
     __aicore__ inline void PseOrMaskCopyIn(int64_t offset, uint32_t souterSize,
-        bool isInnerTail, uint32_t alignSInner, uint32_t unalignSInner, uint32_t padSize, bool isMask);
+        bool isInnerTail, uint32_t alignSInner, uint32_t unalignSInner, uint32_t padSize, bool isMask, uint32_t souterTailMaskCopyInSize);
 
     __aicore__ inline void SparseBandElewiseCompute(int32_t ubPingpong, uint32_t souterSize, int64_t attenMaskOffsetPre);
 
@@ -488,7 +488,7 @@ protected:
                         padSize = params->padSize;
                     }
                     this->PseOrMaskCopyIn(attenMaskOffset, souterSize, params->isInnerTail,
-                        params->maskCopyInCol, params->singleProcessSInnerBmmTail, padSize, true);
+                        params->maskCopyInCol, params->singleProcessSInnerBmmTail, padSize, true, souterSize);
                 }
             }
 
@@ -552,7 +552,7 @@ protected:
                     }
                     pseShiftOffset += souterSize * this->pseShiftStride;
                     this->PseOrMaskCopyIn(pseShiftOffset, nextSouterSize, params->isInnerTail,
-                        params->pseShiftCopyInCol, params->singleProcessSInnerBmmTail, padSize, false);
+                        params->pseShiftCopyInCol, params->singleProcessSInnerBmmTail, padSize, false, nextSouterSize);
                 } else if (params->useMask && params->sparseBandSelect0) {  // mask pre fetch. In non band mode, the sparseBandSelect0 is true. Just focus on the previous useMask.
                     if constexpr (PFAT::enablePrefix) {
                         padSize = params->isPrefixInnerIter ? params->padPrefixSize : params->padSize;
@@ -560,7 +560,7 @@ protected:
                         padSize = params->padSize;
                     }
                     this->PseOrMaskCopyIn(attenMaskOffset, nextSouterSize, params->isInnerTail, params->maskCopyInCol,
-                        params->singleProcessSInnerBmmTail, padSize, true);
+                        params->singleProcessSInnerBmmTail, padSize, true, nextSouterSize);
                 }
 
                 // mm1 result copyIn pre fetch
@@ -813,9 +813,9 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Process() {
 
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::PseOrMaskCopyIn(int64_t offset, uint32_t souterSize,
-    bool isInnerTail, uint32_t alignSInner, uint32_t unalignSInner, uint32_t padSize, bool isMask) {
+    bool isInnerTail, uint32_t alignSInner, uint32_t unalignSInner, uint32_t padSize, bool isMask, uint32_t souterTailMaskCopyInSize) {
     // Optimize for small Q_S using the actual required Q_S.
-    uint32_t neededSouterSize = souterSize;
+    uint32_t neededSouterSize = souterTailMaskCopyInSize;
     if (this->tilingData->promptAttentionBaseParams.seqSize < neededSouterSize) {
         neededSouterSize = this->tilingData->promptAttentionBaseParams.seqSize;
     }
@@ -884,7 +884,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyI
     if (params->fakeMsg) {
         return;
     }
-    this->softmaxSouterStepLen = this->softmaxFlashTilingData.srcM;
+    this->softmaxSouterStepLen = this->tilingData->promptAttentionBaseParams.softmaxOuterSize;
 
     // Optimize the tail block. Number of softmax cycles
     if (this->softmaxFlashTilingData.srcK != params->singleProcessSInnerSizeNow) {
@@ -910,7 +910,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyI
         this->softmaxSouterStepLen = (this->softmaxSouterStepLen > params->singleProcessSOuterSize)? params->singleProcessSOuterSize : this->softmaxSouterStepLen;
     }
     uint32_t souterSize = this->softmaxSouterStepLen;
-
+    uint32_t souterTailMaskCopyInSize = ClipSInnerToken(souterSize, 0, params->singleProcessSOuterSize);
     uint32_t padSize = 0;
     if (params->usePseShift) {
         if constexpr (PFAT::enablePrefix) {
@@ -919,7 +919,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyI
             padSize = params->pseShiftPadSize;
         }
         this->PseOrMaskCopyIn(params->pseShiftOffset, souterSize, params->isInnerTail, params->pseShiftCopyInCol,
-            params->singleProcessSInnerBmmTail, padSize, false);
+            params->singleProcessSInnerBmmTail, padSize, false, souterTailMaskCopyInSize);
     } else if (params->useMask && params->sparseBandSelect0) {  // In non band mode, sparseBandSelect0 is true. Just focus on what's ahead useMask.
         if constexpr (PFAT::enablePrefix) {
             padSize = params->isPrefixInnerIter ? params->padPrefixSize : params->padSize;
@@ -927,7 +927,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1VecInputCopyI
             padSize = params->padSize;
         }
         this->PseOrMaskCopyIn(params->attenMaskOffset, souterSize, params->isInnerTail, params->maskCopyInCol,
-            params->singleProcessSInnerBmmTail, padSize, true);
+            params->singleProcessSInnerBmmTail, padSize, true, souterTailMaskCopyInSize);
     }
 
     if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
@@ -954,7 +954,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SparseBandElewise
             padSize = params->isPrefixInnerIter ? params->padPrefixSize : params->padSize;
         }
         this->PseOrMaskCopyIn(attenMaskOffsetPre, souterSize, params->isInnerTail, params->maskCopyInCol,
-            params->singleProcessSInnerBmmTail, padSize, true);
+            params->singleProcessSInnerBmmTail, padSize, true, souterSize);
 
         pipe_barrier(PIPE_V);
         this->template ElewiseCompute<U>(this->mmResUb[ubPingpong], souterSize, params->singleProcessSInnerSizeNow,
