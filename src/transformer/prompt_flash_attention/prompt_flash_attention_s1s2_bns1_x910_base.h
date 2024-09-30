@@ -299,7 +299,7 @@ public:
         uint32_t copyFinishRowCnt = 0;
         uint64_t blockTableIdx = 0;
         uint64_t offsetInBlock = 0;
-        uint32_t blockRowOffsetInSingle = 0;
+        int64_t blockRowOffsetInSingle = 0;
         uint32_t blockId = 0;
         uint32_t copyRowCnt = 0;
         uint64_t curOffset = 0;
@@ -418,7 +418,7 @@ public:
         uint32_t copyFinishRowCnt = 0;
         uint64_t blockTableIdx = 0;
         uint64_t offsetInBlock = 0;
-        uint32_t blockRowOffsetInSingle = 0;
+        int64_t blockRowOffsetInSingle = 0;
         uint32_t blockId = 0;
         uint32_t copyRowCnt = 0;
         uint64_t curOffset = 0;
