@@ -202,16 +202,16 @@ public:
             uint32_t alignedUseN = ((useN - 1 + ALIGN_BLOCK_SIZE) / ALIGN_BLOCK_SIZE) * ALIGN_BLOCK_SIZE;
 
             if (bmm1BaseN == kvCacheBlockSize) { // bmm1BaseN = kvCacheBlockSize时不需要考虑k方向step，一次拷贝效率更高
-                CopyND2NZ(dst[copyFinishRowCnt * blockElementCnt], src[srcOffset], 0, 0, currentCopyRowCnt, useK,
-                          bmm1Kb, 1, 0, 0, alignedUseN);
+                CopyND2NZ(dst[copyFinishRowCnt * blockElementCnt], src[srcOffset + row * bmm1BaseK], 0, 0,
+                          currentCopyRowCnt, useK, bmm1Kb, 1, 0, 0, alignedUseN);
             } else {
                 for (int i = 0; i < bmm1StepKb; i++) { // K方向多Step
                     uint32_t dstOffset = copyFinishRowCnt * blockElementCnt + i * bmm1BaseK * currentCopyRowCnt;
                     // K方向上尾块，需要特殊处理拷贝列数
-                    uint32_t remainColCnt = headSize - row * bmm1StepKb * bmm1BaseK - i * bmm1BaseK;
+                    uint32_t remainColCnt = headSize - row * bmm1BaseK - i * bmm1BaseK;
                     uint32_t currentCopyColCnt = remainColCnt < bmm1BaseK ? remainColCnt : bmm1BaseK;
 
-                    CopyND2NZ(dst[dstOffset], src[srcOffset + i * bmm1BaseK], baseRowOffsetInBlock, 0,
+                    CopyND2NZ(dst[dstOffset], src[srcOffset + row * bmm1BaseK + i * bmm1BaseK], baseRowOffsetInBlock, 0,
                               currentCopyRowCnt, currentCopyColCnt, bmm1Kb, 1, 0, 0, alignedUseN);
                 }
             }
