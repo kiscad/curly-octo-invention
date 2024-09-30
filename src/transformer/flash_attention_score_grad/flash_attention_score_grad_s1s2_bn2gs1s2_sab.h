@@ -125,13 +125,13 @@ public:
     __aicore__ inline void SyncALLCores();
     __aicore__ inline void GetSeqQlenKvlenByBidx(int64_t bIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen);
 
-    using aType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1, false, LayoutMode::NONE>;
-    using bType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true, LayoutMode::NONE>;
+    using aType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1, false, LayoutMode::NONE, true>;
+    using bType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true, LayoutMode::NONE, true>;
     using cType1 = MatmulType<TPosition::GM, MM_OUT_FORMAT, T2>;
     using biasType1 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
 
-    using aType2 = MatmulType<TPosition::GM, MM_OUT_FORMAT, T1, true, LayoutMode::NONE>;
-    using bType2 = MatmulType<TPosition::GM, CubeFormat::ND, T1, false, LayoutMode::NONE>;
+    using aType2 = MatmulType<TPosition::GM, MM_OUT_FORMAT, T1, true, LayoutMode::NONE, true>;
+    using bType2 = MatmulType<TPosition::GM, CubeFormat::ND, T1, false, LayoutMode::NONE, true>;
     using cType2 = MatmulType<TPosition::GM, MM2_OUT_FORMAT, float>;
     using biasType2 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
 
@@ -891,10 +891,6 @@ template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
                                                            INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::DTMComputeMMDqkv(DBParams& dbParam, int64_t nextBlockId)
 {
-    if (cBlockIdx % 2 != 0) {
-        return;
-    }
-
     pingpongIdx = dbParam.taskId % 2;
     int64_t dqOffset = 0;
     int64_t dkvOffset = 0;
@@ -1003,10 +999,6 @@ template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
                                                            INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::ComputeMMDqkv(DBParams& dbParam, int64_t nextBlockId)
 {
-    if (cBlockIdx % 2 != 0) {
-        return;
-    }
-
     pingpongIdx = dbParam.taskId % 2;
     int64_t dqOffset = 0;
     int64_t dkvOffset = 0;
@@ -1439,7 +1431,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         isFinish = CalcValidBlock(blockStartIdx, startCoreId, dbParams[0]);
     }
     dbParams[0].taskId = 0;
-    if (dbParams[0].blockId != -1 && cBlockIdx % 2 == 0) {
+    if (dbParams[0].blockId != -1) {
         ComputeMM1(dbParams[0]);
     }
 }
@@ -1456,7 +1448,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         extraLoopNum = 2;
     }
 
-    bool subCoreIsValid = cBlockIdx % 2 == 0;
+    bool subCoreIsValid = true;
     int64_t startOffset = cBlockIdx / 2 * 2 * 512;    // 软同步workspace偏移
     GM_ADDR startGmAddr = workspaceAddr;
     GroupBarrier<PipeMode::MTE3_MODE> blockBar(startGmAddr + startOffset, 2, 2);
@@ -1479,11 +1471,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         }
 
         if (taskId > 0 && dbParams[(taskId - 1) % 3].blockId != -1) {
-            blockBar.Arrive(cBlockIdx % 2);
-            blockBar.Wait(cBlockIdx % 2);
             ComputeVec(dbParams[(taskId - 1) % 3]);    // vec compute
-            CrossCoreSetFlag<0x1, PIPE_MTE3>(0xa);     // 两个vec核做硬同步
-            CrossCoreWaitFlag(0xa);
             // ---非确定性计算---
             if constexpr (IS_DTM != ENABLE) {
                 ComputeMMDqkv(dbParams[(taskId - 1) % 3], dbParams[(taskId) % 3].blockId); //mm dq dk dv
@@ -2409,6 +2397,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     vecLoopEnd = cSubIdx ? loopSize : halfLoop;
 
     preS1Idx = -1;
+    set_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID6);
+    wait_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID6);
     for (int32_t i = vecLoopStart, loopCnt = 0; i < vecLoopEnd; i++, loopCnt++) {
         int32_t curS1Idx;
         int32_t curS2Idx;
