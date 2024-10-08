@@ -635,8 +635,9 @@ ge::graphStatus IFATiling::CheckQKOutShape()
                    return ge::GRAPH_FAILED);
         OPS_ERR_IF(queryShape->GetStorageShape().GetDim(2) / numHeads_ !=
                        keyShape->GetStorageShape().GetDim(2) / numKvHeads_,
-                   OPS_LOG_E("[IFA]", "When input layout is BSH, "
-                             "the 3rd dimOfQ/numHeads(%ld) should be equal to the 3rd dimOfK/numKvHeads(%ld), ",
+                   OPS_LOG_E("[IFA]",
+                             "When input layout is BSH, the 3rd dimOfQ/numHeads not equal the 3rd dimOfK/numKvHeads, "
+                             "3rd dimOfQ/numHeads: %ld, 3rd dimOfK/numKvHeads: %ld",
                              queryShape->GetStorageShape().GetDim(2) / numHeads_,
                              keyShape->GetStorageShape().GetDim(2) / numKvHeads_),
                    return ge::GRAPH_FAILED);
