@@ -2485,7 +2485,7 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint8_t layoutVal{0}, inputQVal{0}, inputKvVal{0}, outputVal{0}, originVal{0};
     uint8_t splitKvVal = kvSplit_ > 0 ? 1 : 0;
     uint8_t paVal = pageAttentionFlag_ == true ? 1 * 2 : 0;
-    uint8_t antiquantModeVal = antiquantMode_ == PER_TOKEN_MODE ? 1 * 4 : 0;
+    uint8_t antiquantModeVal = antiquantMode_ == PER_TOKEN_MODE ? 1 : 0;
     uint64_t modeVal = sysPrefixFlag_ ? 2 : 1;
 
     // page attention 新模板上线后删除这里的特殊处理
@@ -2552,7 +2552,7 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint64_t baseOffset =
         modeVal * IFA_TILINGKEYOFFSET + (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
     context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                         (paVal + splitKvVal + antiquantModeVal));
+                                                         (paVal + splitKvVal), antiquantModeVal);
     OPS_LOG_D(context_->opName, "IFA tilingKey:%llu", context_->tilingKey);
 
     return ge::GRAPH_SUCCESS;
