@@ -206,7 +206,8 @@ public:
                           currentCopyRowCnt, useK, bmm1Kb, 1, 0, 0, alignedUseN);
             } else {
                 for (int i = 0; i < bmm1StepKb; i++) { // K方向多Step
-                    uint32_t dstOffset = copyFinishRowCnt * blockElementCnt + i * bmm1BaseK * currentCopyRowCnt;
+                    uint32_t alignedCurrentCopyRowCnt = (currentCopyRowCnt + blockElementCnt - 1) / blockElementCnt * blockElementCnt;
+                    uint32_t dstOffset = copyFinishRowCnt * blockElementCnt + i * bmm1BaseK * alignedCurrentCopyRowCnt;
                     // K方向上尾块，需要特殊处理拷贝列数
                     uint32_t remainColCnt = headSize - row * bmm1BaseK - i * bmm1BaseK;
                     uint32_t currentCopyColCnt = remainColCnt < bmm1BaseK ? remainColCnt : bmm1BaseK;
