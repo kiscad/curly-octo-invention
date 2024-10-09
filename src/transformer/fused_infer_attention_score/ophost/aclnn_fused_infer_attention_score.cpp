@@ -50,11 +50,11 @@ aclnnStatus aclnnFusedInferAttentionScoreGetWorkspaceSize(
     const aclTensor *placeHolder = nullptr;
     const aclTensor *tempTensor = nullptr;
     if (softmaxLseFlag == false) {
-        std::vector<int64_t> shape = {1};
+        std::vector<int64_t> shape = {0};
         int64_t addr = 0xff;
         tempTensor = aclCreateTensor(shape.data(), shape.size(), aclDataType::ACL_FLOAT, shape.data(), 0, ACL_FORMAT_ND,
                                      shape.data(), shape.size(), (void *)&addr);
-        placeHolder = (softmaxLse == nullptr) ? tempTensor : softmaxLse;
+        placeHolder = tempTensor;
     } else {
         placeHolder = softmaxLse;
     }
