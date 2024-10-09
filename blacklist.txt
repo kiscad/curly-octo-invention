@@ -25,7 +25,6 @@ src/transformer/incre_flash_attention/ophost/aclnn_incre_flash_attention_v4.cpp
 src/transformer/incre_flash_attention/ophost/aclnn_incre_flash_attention_v4.h
 src/transformer/incre_flash_attention/ophost/fallback_incre_flash_attention.cpp
 src/transformer/incre_flash_attention/ophost/incre_flash_attention_def.cpp
-src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling.cc
 src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling.h
 src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling_register.cc
 src/transformer/prompt_flash_attention/kernel_data_copy_transpose.h
