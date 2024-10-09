@@ -1260,17 +1260,37 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerHead(const gert::Shape &inputParaS
 }
 
 ge::graphStatus IFATiling::CheckKVAntiQuantParamsShapeInPagedAttention(const gert::Shape &inputParaShape) {
-    OPS_ERR_IF((inputParaShape.GetDim(0) != totalBlockNum_),
+    if (antiquantPerHeadFlag_) { // per-token-head, [block_num, kv_head_num, block_size]
+        OPS_ERR_IF((inputParaShape.GetDim(0) != totalBlockNum_),
+                OPS_LOG_E(context_->opName,
+                            "The 1st dim of antiquant parameter should be %u instead of the current %ld",
+                            totalBlockNum_, inputParaShape.GetDim(0)),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF(
+            (inputParaShape.GetDim(1) != numKvHeads_),
             OPS_LOG_E(context_->opName,
-                        "The 1st dim of antiquant parameter should be %u instead of the current %ld",
-                        totalBlockNum_, inputParaShape.GetDim(0)),
+                    "The 2nd dim of antiquant parameter should be %u instead of the current %ld",
+                    numKvHeads_, inputParaShape.GetDim(1)),
             return ge::GRAPH_FAILED);
-    OPS_ERR_IF(
-        (inputParaShape.GetDim(1) != blockSize_),
-        OPS_LOG_E(context_->opName,
-                "The 2nd dim of antiquant parameter should be %u instead of the current %ld",
-                blockSize_, inputParaShape.GetDim(1)),
-        return ge::GRAPH_FAILED);
+        OPS_ERR_IF(
+            (inputParaShape.GetDim(2) != blockSize_),
+            OPS_LOG_E(context_->opName,
+                    "The 3rd dim of antiquant parameter should be %u instead of the current %ld",
+                    blockSize_, inputParaShape.GetDim(2)),
+            return ge::GRAPH_FAILED);
+    } else { // per-token, [block_num, block_size]
+        OPS_ERR_IF((inputParaShape.GetDim(0) != totalBlockNum_),
+                OPS_LOG_E(context_->opName,
+                            "The 1st dim of antiquant parameter should be %u instead of the current %ld",
+                            totalBlockNum_, inputParaShape.GetDim(0)),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF(
+            (inputParaShape.GetDim(1) != blockSize_),
+            OPS_LOG_E(context_->opName,
+                    "The 2nd dim of antiquant parameter should be %u instead of the current %ld",
+                    blockSize_, inputParaShape.GetDim(1)),
+            return ge::GRAPH_FAILED);
+    }
     return ge::GRAPH_SUCCESS;
 }
 
@@ -1295,9 +1315,10 @@ ge::graphStatus IFATiling::CheckKVAntiQuantMode() {
             (antiquantMode_ != DEQUANT_PER_TOKEN_MODE) &&
             (antiquantMode_ != DEQUANT_PER_TENSOR_HEAD_MODE) && 
             (antiquantMode_ != DEQUANT_PER_TOKEN_HEAD_MODE) && 
-            (antiquantMode_ != DEQUANT_PER_TOKEN_PA_MODE)) {
+            (antiquantMode_ != DEQUANT_PER_TOKEN_PA_MODE) && 
+            (antiquantMode_ != DEQUANT_PER_TOKEN_HEAD_PA_MODE)) {
         OPS_LOG_E(context_->opName,
-            "antiquantMode value:%u is invalid, it should be 0、1、2、3 or 4", antiquantMode_);
+            "antiquantMode value:%u is invalid, it should be 0、1、2、3、4 or 5", antiquantMode_);
         return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
@@ -1321,20 +1342,17 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerToken(const gert::Shape &inputPara
                       seqSize_, inputParaShape.GetDim(PER_TOKEN_S)),
             return ge::GRAPH_FAILED);
     } else if (inputParaShape.GetDimNum() == DIM_PER_TOKEN_KvSplit && kvAntiParamSplitFlag_) {
-        if (!antiquantParamsInPagedAttentionFlag_) {
-            // 使用pa模式管理scale/offset时，scale/offset形状有变化，屏蔽原有校验
-            OPS_ERR_IF((inputParaShape.GetDim(PER_TOKEN_Split_B) != batchSize_),
-                    OPS_LOG_E(context_->opName,
-                                "The 1st dim of antiquant should be %u instead of the current %ld",
-                                batchSize_, inputParaShape.GetDim(PER_TOKEN_B)),
-                    return ge::GRAPH_FAILED);
-            OPS_ERR_IF(
-                (inputParaShape.GetDim(PER_TOKEN_Split_S) < seqSize_),
+        OPS_ERR_IF((inputParaShape.GetDim(PER_TOKEN_Split_B) != batchSize_),
                 OPS_LOG_E(context_->opName,
-                        "The 2nd dim of antiquant should be greater than or equal to %u instead of the current %ld",
-                        seqSize_, inputParaShape.GetDim(PER_TOKEN_S)),
+                            "The 1st dim of antiquant should be %u instead of the current %ld",
+                            batchSize_, inputParaShape.GetDim(PER_TOKEN_B)),
                 return ge::GRAPH_FAILED);
-        }
+        OPS_ERR_IF(
+            (inputParaShape.GetDim(PER_TOKEN_Split_S) < seqSize_),
+            OPS_LOG_E(context_->opName,
+                    "The 2nd dim of antiquant should be greater than or equal to %u instead of the current %ld",
+                    seqSize_, inputParaShape.GetDim(PER_TOKEN_S)),
+            return ge::GRAPH_FAILED);
     } else {
         OPS_LOG_E(context_->opName, "The dim of antiquant is illegal, When per_token mode.");
         return ge::GRAPH_FAILED;
@@ -1378,10 +1396,15 @@ ge::graphStatus IFATiling::CheckKVAntiQuantParaShapeLegal(const gert::Shape &inp
         antiquantNum_ = 1;
     }
     gert::Shape expectParamShapePerTensor = gert::Shape({antiquantNum_});
-    if (antiquantPerHeadFlag_) {
+    if (antiquantPerHeadFlag_ && !antiquantParamsInPagedAttentionFlag_) {
+        // 使用pa管理scale offset后，屏蔽原有形状校验
         return CheckKVAntiQuantPerHead(inputParaShape);
     }
     if (antiquantMode_ == PER_TOKEN_MODE) { // per-token
+        // 使用pa管理scale offset后，屏蔽原有形状校验
+        if (antiquantParamsInPagedAttentionFlag_) {
+            return ge::GRAPH_SUCCESS;
+        }
         return CheckKVAntiQuantPerToken(inputParaShape);
     } else if (inputParaShape.GetDimNum() == DIM_PER_TENSOR) { // per-tensor
         antiquantMode_ = PER_CHANNEL_MODE;
@@ -1556,11 +1579,16 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
         if (antiquantMode_ == DEQUANT_PER_TOKEN_PA_MODE) { // 4:per token + pageAttention scale/offset
           antiquantMode_ = PER_TOKEN_MODE;
           antiquantParamsInPagedAttentionFlag_ = 1;
-          OPS_ERR_IF(!pageAttentionFlag_,
-                     OPS_LOG_E(context_->opName,
-                        "keyAntiquantMode/valueAntiquantMode 4 use page attention to manage scale/offset, must be used in page attention scene"),
-                     return ge::GRAPH_FAILED);
         }
+        if (antiquantMode_ == DEQUANT_PER_TOKEN_HEAD_PA_MODE) { // 5:per token head + pageAttention scale/offset
+          antiquantMode_ = PER_TOKEN_MODE;
+          antiquantPerHeadFlag_ = 1;
+          antiquantParamsInPagedAttentionFlag_ = 1;
+        }
+        OPS_ERR_IF(antiquantParamsInPagedAttentionFlag_ && !pageAttentionFlag_,
+                    OPS_LOG_E(context_->opName,
+                        "keyAntiquantMode/valueAntiquantMode 4 and 5 use page attention to manage scale/offset, must be used in page attention scene"),
+                    return ge::GRAPH_FAILED);
         if (CheckAntiQuantParam(keyAntiquantScaleTensor, keyAntiquantOffsetTensor, keyAntiquantScaleDesc,
                                 keyAntiquantOffsetDesc) == ge::GRAPH_FAILED) {
             return ge::GRAPH_FAILED;
@@ -1607,7 +1635,7 @@ ge::graphStatus IFATiling::ProcessBlockTable()
                          maxActualseq_, blockSize_, maxBlockNumPerBatch_),
                return ge::GRAPH_FAILED);
 
-    if ((antiquantMode_ == PER_TOKEN_MODE) && antiquantParamsInPagedAttentionFlag_) {
+    if (antiquantParamsInPagedAttentionFlag_) {
         // 在处理pa相关信息时，才能获取到totalBlockNum_用于scale/offset校验
         if (CheckKVAntiQuantParamsInPagedAttention() != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;

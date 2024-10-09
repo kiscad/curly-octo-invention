@@ -597,8 +597,11 @@ protected:
                                                        uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void CopyAntiquantParamsPerTokenHead(GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset,
                                                            uint32_t columnCount);
-    __aicore__ inline void CopyAntiquantParamsPerTokenParamsPagedAttention(GlobalTensor<ANTIQ_PARAMS_T> srcGm,
+    __aicore__ inline void CopyAntiquantParamsParamsPagedAttention(GlobalTensor<ANTIQ_PARAMS_T> srcGm,
                                                                            uint64_t offset, uint32_t actualColumnCount);
+    __aicore__ inline void CopyAntiquantParamsParamsPagedAttentionImpl(GlobalTensor<ANTIQ_PARAMS_T> srcGm,
+                                                                           uint64_t offset, uint32_t actualColumnCount,
+                                                                           uint32_t useKvHeadNum, uint32_t useN2Idx);
     __aicore__ inline void CopyAntiqQuery(LocalTensor<T> &queryCastUb, uint64_t qOffset, uint32_t dealRowCount,
                                           uint32_t columnCount, uint32_t actualColumnCount);
     __aicore__ inline void AbsRowMax(LocalTensor<T> &tmpAMaxRes, LocalTensor<T> &srcUb, LocalTensor<T> tmpAUb,
@@ -1593,8 +1596,9 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiqua
 
 
 template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiquantParamsPerTokenParamsPagedAttention(
-    GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t actualColumnCount)
+__aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiquantParamsParamsPagedAttentionImpl(
+    GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t actualColumnCount,
+    uint32_t useKvHeadNum, uint32_t useN2Idx)
 {
     uint64_t kvCacheBlockSize = tilingData->baseParams.blockSize;
     uint32_t maxBlockNumPerBatch = tilingData->baseParams.maxBlockNumPerBatch;
@@ -1614,7 +1618,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiqua
     uint64_t allBlockBaseIndex = bIdx * maxBlockNumPerBatch;
     uint64_t dstOffset = 0;
     uint32_t copyFinishElmeCnt = 0;
-    uint64_t curSeqIdx = offset - bIdx * kvSeqSize;
+    uint64_t curSeqIdx = offset - bIdx * useKvHeadNum * kvSeqSize - useN2Idx * kvSeqSize;
     LocalTensor<ANTIQ_PARAMS_T> paramsUb = inputQue1.AllocTensor<ANTIQ_PARAMS_T>();
 
     while (copyFinishElmeCnt < actualColumnCount) {
@@ -1629,7 +1633,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiqua
 
         copyInPadParams.rightPadding = copyElemCntAilgin - copyElemCntAilgin;
         copyInParams.blockLen = copyElemCnt * sizeof(ANTIQ_PARAMS_T);
-        uint64_t srcOffst = blockId * kvCacheBlockSize + reaminElemCnt;
+        uint64_t srcOffst = blockId * useKvHeadNum * kvCacheBlockSize + useN2Idx * kvCacheBlockSize + reaminElemCnt;
         // 此处需注意paramsUb偏移量的合法性（UB地址需要32Byte对齐）
         // 在 (blockSize % sInnerSize) * sizeof(ANTIQ_PARAMS_T)不是32对齐时，可能出现非法偏移
         // 当前blockSize为16对齐，sInnerSize为1024对齐，ANTIQ_PARAMS_T为FP32，不会出现非法偏移
@@ -1644,15 +1648,28 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiqua
 }
 
 template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiquantParamsParamsPagedAttention(
+    GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t actualColumnCount)
+{
+    uint32_t useKvHeadNum = 1;
+    uint32_t useN2Idx = 0;
+    if (antiquantPerHeadFlag) {
+        useKvHeadNum = kvHeadNum;
+        useN2Idx = n2Idx;
+    }
+    CopyAntiquantParamsParamsPagedAttentionImpl(srcGm, offset, actualColumnCount, useKvHeadNum, useN2Idx);
+}
+
+template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAntiquantParamsPerToken(
     GlobalTensor<ANTIQ_PARAMS_T> srcGm, uint64_t offset, uint32_t columnCount, uint32_t actualColumnCount)
 {
-    if (antiquantPerHeadFlag) {
-        CopyAntiquantParamsPerTokenHead(srcGm, offset, columnCount);
+    if (antiquantParamsInPagedAttentionFlag) {
+        CopyAntiquantParamsParamsPagedAttention(srcGm, offset, actualColumnCount);
         return;
     }
-    if (antiquantParamsInPagedAttentionFlag) {
-        CopyAntiquantParamsPerTokenParamsPagedAttention(srcGm, offset, actualColumnCount);
+    if (antiquantPerHeadFlag) {
+        CopyAntiquantParamsPerTokenHead(srcGm, offset, columnCount);
         return;
     }
     uint32_t paramsTypeElementSize = BYTE_BLOCK / sizeof(ANTIQ_PARAMS_T);

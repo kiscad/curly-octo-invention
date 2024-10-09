@@ -309,6 +309,7 @@ constexpr uint32_t DEQUANT_PER_TOKEN_MODE = 1;
 constexpr uint32_t DEQUANT_PER_TENSOR_HEAD_MODE = 2;
 constexpr uint32_t DEQUANT_PER_TOKEN_HEAD_MODE = 3;
 constexpr uint32_t DEQUANT_PER_TOKEN_PA_MODE = 4;
+constexpr uint32_t DEQUANT_PER_TOKEN_HEAD_PA_MODE = 5;
 constexpr uint32_t DIM_PER_CHANNEL_BNSD = 4;
 constexpr uint32_t DIM_PER_CHANNEL_BSND = 3;
 constexpr uint32_t DIM_PER_CHANNEL_BSH = 2;
