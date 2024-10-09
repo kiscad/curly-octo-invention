@@ -170,12 +170,12 @@ protected:
 
         DataCopyParams kvCopyParam;
         kvCopyParam.blockLen = headSize / 32;   // KV int8 dtype  32 : 32B alignment
+        kvCopyParam.dstStride = 0;
         if constexpr (PFAT::layout == PFALayout::BNSD) {
             kvCopyParam.srcStride = 0;  // BNSD
         } else {
             kvCopyParam.srcStride = (this->MultiHeadKV - headSize) / 32;    // BSH  32 : 32B alignment
         }
-        kvCopyParam.dstStride = 0;
 
         for (int loopIdx = 0; loopIdx < kvAntiquantLoopTimes; loopIdx++) {
             int64_t kvComputeSInnerSize = (loopIdx == kvAntiquantLoopTimes - 1) ? (params->singleProcessSInnerBmmTail - loopIdx * step) : step;

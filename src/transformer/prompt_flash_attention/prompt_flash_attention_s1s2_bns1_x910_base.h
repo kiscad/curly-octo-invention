@@ -376,16 +376,16 @@ public:
         __gm__ PromptFlashAttentionTilingData* tilingDataPtr = reinterpret_cast<__gm__ PromptFlashAttentionTilingData*>(tilingPtr);
         PromptFlashAttentionTilingData allTilingData;
 
-        uint32_t blockTableDim2;
-        uint32_t blockSize;
-        uint32_t isLayoutBSH;  // BSH:1  BNSD:0
-        uint32_t headNumSize;
-        uint32_t headNumRatio;
         uint32_t kvD;
         uint32_t PABlockNumSum;
         uint32_t baseK;
         uint32_t baseN;
         uint32_t N;
+        uint32_t blockTableDim2;
+        uint32_t blockSize;
+        uint32_t isLayoutBSH;  // BSH:1  BNSD:0
+        uint32_t headNumSize;
+        uint32_t headNumRatio;
 
         if (tilingDataPtr != nullptr) {
             blockTableDim2 = tilingDataPtr->promptAttentionBaseParams.blockTableDim2;
@@ -863,6 +863,7 @@ protected:
         if constexpr (IsSameType<O, int8_t>::value) {
             LocalTensor<int8_t> outputQuantRes;
             outputQuantRes = bmm2ResUb.template ReinterpretCast<int8_t>();
+            // Set the output size
             outputQuantRes.SetSize(bmm2ResUb.GetSize());
             if (isQuant2PerChn) {                                         // per-channel
                 if (isQuant2BF16) {                                       // scale2 and offset2 is bf16，now qkv is also bf16，bmm2 output is fp32，scale2 and offset2 need to cast to FP32.
@@ -870,7 +871,7 @@ protected:
                 } else {                                                  // scale2 and offset2 is fp32. High performance requires casting to fp16，high-precision/bf16 directly do quant.
                     PostQuant2PerChannelFP32(bmm2ResUb, outputQuantRes);
                 }
-            } else {
+            } else {    // Perform per-channel quantiation, high performance requires conversion to fp16, high precision or bf16 directly quantizes.
                 QuantCompute(outputQuantRes, bmm2ResUb, quantScale2, quantOffset2, bmm2ResUbSize);
             }
             event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
@@ -1243,10 +1244,12 @@ protected:
         uint32_t sInnerSize, uint32_t maskCopyInCol, bool useMask, event_t &copyIn, uint32_t type)
     {
         if (useMask) {
+            // Dequeue the attentio mask tensor from the queue.
             this->attenMaskUb = this->tempBmm2Queue.template DeQue<U>();
             this->attenMaskUb.SetSize(sOuterSize * maskCopyInCol);
             LocalTensor<uint8_t> selectSpace = selectSpaceUb.Get<uint8_t>(this->selectSpaceUbSize);
             computeType scalar;
+            // Set the size of the attention mask tensor.
             if constexpr (PFAT::calcMode == Mode::HighPrecision ||
                 IsSameType<T, bfloat16_t>::value) {
                 uint32_t tmp = 0xFF7FFFFF;  // minimum value of fp32
@@ -1847,8 +1850,11 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitTensorSiz
 }
 
 template<typename PFAT>
-__aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::SoftmaxBasicComputeFirstNoTail(LocalTensor<computeType>& mmResUb,
-                                            LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb, uint32_t souterSize) {
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::SoftmaxBasicComputeFirstNoTail(
+    LocalTensor<computeType>& mmResUb,
+    LocalTensor<float>& softmaxMaxUb,
+    LocalTensor<float>& softmaxSumUb,
+    uint32_t souterSize) {
     LocalTensor<computeType> null;
     SoftMaxShapeInfo softmaxShapeInfo;
     if (this->headParams->isInnerTail) {
@@ -2184,4 +2190,3 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSparsePara
 }
 
 #endif  // PROMPT_FLASH_ATTENTION_S1S2_BNS1_X910_BASE_H
-

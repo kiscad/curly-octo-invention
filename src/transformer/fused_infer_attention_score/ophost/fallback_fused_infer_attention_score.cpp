@@ -9,9 +9,9 @@
  */
 
 #include <vector>
+#include "error/ops_error.h"
 #include "fallback_comm.h"
 #include "fallback.h"
-#include "error/ops_error.h"
 
 #ifdef __cplusplus
 extern "C" {

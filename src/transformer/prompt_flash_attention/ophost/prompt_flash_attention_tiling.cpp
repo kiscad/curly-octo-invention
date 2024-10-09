@@ -3600,13 +3600,15 @@ bool PromptFlashAttentionTiling::FindOptimalTilingSouter(PromptFlashAttentionTil
     uint32_t& sOuterFactor, uint32_t &sInnerFactor, uint32_t &softmaxSOuterFactor,
     int64_t ubSize, uint32_t typeByteSize, uint32_t maskTypeSize)
 {
-    // This function has a fixed Sinner of 1024 or kvs, reducing Souter to make ub sufficient. Currently, only Int8 is using it
+    // This function has a fixed Sinner of 1024 or kvs, reducing Souter to make ub sufficient.
+    // Currently, only Int8 is using it
     auto tmpShape = Shape({softmaxSOuterFactor, sInnerFactor});
     int64_t softmaxTmpSize = 0;
     int64_t softmaxFlashTmpSize = 0;
     int64_t queueBufferSize = 0;
 
-    // Temporary solution, first calculate using the Tmp variable of type int32_t, and then optimize by changing the input parameter to type int32_t
+    // Temporary solution, first calculate using the Tmp variable of type int32_t,
+    // and then optimize by changing the input parameter to type int32_t
     int32_t sOuterFactorTmp = (int32_t)sOuterFactor;
     int32_t sInnerFactorTmp = (int32_t)sInnerFactor;
     int32_t softmaxSOuterFactorTmp = (int32_t)softmaxSOuterFactor;
