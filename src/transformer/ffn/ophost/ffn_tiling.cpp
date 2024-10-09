@@ -1986,7 +1986,7 @@ ge::graphStatus FFNTiling::FFNSetTilingData(gert::TilingContext *context)
 
 ASCENDC_EXTERN_C ge::graphStatus TilingFFN(gert::TilingContext *context)
 {
-    static thread_local FFNTiling FFN_tiling;
+    FFNTiling FFN_tiling;
     auto ret = FFN_tiling.RunFusionKernelTiling(context);
     return ret;
 }

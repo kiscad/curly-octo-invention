@@ -126,7 +126,7 @@ bool FFNCase::InitParam()
 bool FFNCase::InitOpInfo()
 {
     auto *ffnKernelFunc = (void *)ffn_quant_fp16;
-    ;
+
     if (mParam.mTensors["x"].GetDataType() == mParam.mTensors["weight1"].GetDataType()) {
         if (mParam.mTensors["weight1"].GetDataType() == ge::DataType::DT_INT8) { // 量化
             mIsQuant = true;
@@ -198,6 +198,13 @@ bool FFNCase::Run()
         if (ffnTiling->mm2TilingData.baseN * ffnTiling->mm2TilingData.baseK >
             16384) {                             // 16384: int8场景右矩阵占l0b的1/4
             ffnTiling->mm2TilingData.baseN /= 2; // 2: 将l0b占用大小减半
+        }
+    }
+    if (ffnTiling->mm1TilingData.M == 0) {
+        int mmTilingSize = sizeof(TCubeTiling) / sizeof(int32_t);
+        for (int i = 0; i < mmTilingSize; i++) {
+            *((int32_t*)(&ffnTiling->mm1TilingData) + i) = 1;
+            *((int32_t*)(&ffnTiling->mm2TilingData) + i) = 1;
         }
     }
     if (!mOpInfo.ProcessKernel(mName)) {
