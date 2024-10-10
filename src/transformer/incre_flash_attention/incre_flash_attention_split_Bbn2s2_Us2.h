@@ -207,11 +207,12 @@ public:
             } else {
                 for (int i = 0; i < bmm1StepKb; i++) { // K方向多Step
                     uint32_t alignedCurrentCopyRowCnt = (currentCopyRowCnt + blockElementCnt - 1) / blockElementCnt * blockElementCnt;
-                    uint32_t dstOffset = copyFinishRowCnt * blockElementCnt + i * bmm1BaseK * alignedCurrentCopyRowCnt;
                     // K方向上尾块，需要特殊处理拷贝列数
                     uint32_t remainColCnt = headSize - row * bmm1BaseK - i * bmm1BaseK;
                     uint32_t currentCopyColCnt = remainColCnt < bmm1BaseK ? remainColCnt : bmm1BaseK;
-
+                    uint32_t dstOffset = copyFinishRowCnt * blockElementCnt;
+                    // Kb方向多step时，算dst L1上偏移时N方向需要考虑完整的useN，且需要对齐处理
+                    dstOffset += i * bmm1BaseK * alignedUseN;
                     CopyND2NZ(dst[dstOffset], src[srcOffset + row * bmm1BaseK + i * bmm1BaseK], baseRowOffsetInBlock, 0,
                               currentCopyRowCnt, currentCopyColCnt, bmm1Kb, 1, 0, 0, alignedUseN);
                 }
