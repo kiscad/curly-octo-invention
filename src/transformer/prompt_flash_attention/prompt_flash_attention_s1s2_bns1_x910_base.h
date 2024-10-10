@@ -215,7 +215,7 @@ public:
     template <class SRC_T>
     static __aicore__ void CopyND2NZ(const LocalTensor<SRC_T>& dst, const GlobalTensor<SRC_T>& src, const int row, const int col, const int height,
                                     const int width, const int gCol, const int ndNum = 1, const int srcNdMatrixStride = 0,
-                                    const int dstNzMatrixStride = 1, const bool kAlignToC0Size = false) {  // The minimum range of parameter values is 1.
+                                    const int dstNzMatrixStride = 1, const bool kAlignToC0Size = false, const int dstNzC0Stride = 0) {  // The minimum range of parameter values is 1.
         int64_t srcOffset = (int64_t)row * (int64_t)gCol + (int64_t)col;
         int32_t alignNum = 16;
         Nd2NzParams nd2nzParams;
@@ -231,7 +231,7 @@ public:
                 alignNum = 8;
             }
         }
-        nd2nzParams.dstNzC0Stride = Ceil(height, alignNum) * alignNum;
+        nd2nzParams.dstNzC0Stride = Ceil(dstNzC0Stride, alignNum) * alignNum;
         nd2nzParams.dstNzNStride = 1;
         nd2nzParams.dstNzMatrixStride = dstNzMatrixStride;
         DataCopy(dst, src[srcOffset], nd2nzParams);
@@ -342,13 +342,7 @@ public:
                  baseRowOffsetInSingle -= blockRowOffsetInSingle;
             }
 
-            if (blockSize < useN) {
-                ndNum = useK / colElementCnt;
-                CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curOffset], baseRowOffsetInSingle,
-                           baseColOffsetInSingle, copyRowCnt, colElementCnt, Kb, ndNum, colElementCnt, alignUseN * colElementCnt);
-            } else {
-                CopyND2NZ(dst[0], src[curOffset], baseRowOffsetInSingle, baseColOffsetInSingle, copyRowCnt, useK, Kb);
-            }
+            CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curOffset], baseRowOffsetInSingle, baseColOffsetInSingle, copyRowCnt, useK, Kb, 1, 0, 1, true, useN);
 
             // Update loop variables
             copyFinishRowCnt += copyRowCnt;
@@ -462,14 +456,8 @@ public:
                  baseRowOffsetInSingle -= blockRowOffsetInSingle;
             }
 
-            if (blockSize < useK) {
-                ndNum = useN / colElementCnt;
-                CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curOffset], baseRowOffsetInSingle,
-                           baseColOffsetInSingle, copyRowCnt, colElementCnt, N, ndNum, colElementCnt, alignUseK * colElementCnt, true);
-            } else {
-                CopyND2NZ(dst[0], src[curOffset], baseRowOffsetInSingle,
-                           baseColOffsetInSingle, copyRowCnt, useN, N, 1, 0, 1, true);
-            }
+            CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curOffset], baseRowOffsetInSingle,
+                           baseColOffsetInSingle, copyRowCnt, useN, N, 1, 0, 1, true, useK);
 
             // Update loop variables
             copyFinishRowCnt += copyRowCnt;
