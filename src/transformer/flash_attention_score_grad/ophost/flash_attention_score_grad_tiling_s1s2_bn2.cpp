@@ -55,6 +55,7 @@ constexpr int64_t S_LEN_512 = 512;
 constexpr int64_t S_LEN_1024 = 1024;
 constexpr int64_t FP16_BLOCK_NUMS = 16;
 constexpr uint64_t B4_L2_CACHESIZE = 96 * 1024 * 1024;
+constexpr int64_t SAMEAB_MIN_S_THRESHOLD = 768;
 
 const char* templateNameBn2 = "FlashAttentionScoreGradTilingS1s2Bn2";
 const std::vector<gert::Shape> MODULE1_TEMPLATE_SUPPORTED_SHAPE = {
@@ -77,6 +78,21 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::IsCapable()
         OPS_LOG_I(context_, "maxS1 or maxS2 is less than 1024, FlashAttentionScoreGradTilingS1s2Bn2 not support.");
         return false;
     }
+
+    // G>1且BN2不能开满核的时候，需要借G轴开核
+    if (td_.opInfo.get_G() > 1 &&
+        td_.opInfo.get_B() * td_.opInfo.get_N2() < static_cast<int64_t>(aicoreParams_.blockDim)) {
+        OPS_LOG_I(context_, "G is larger than 1 and BN2 is less than coreNum, S1s2Bn2 cannot enable full core.");
+        return false;
+    }
+
+    // S1或S2大于768且BN2不能开满核的时候，需要借S1或S2轴开核
+    if (td_.opInfo.get_B() * td_.opInfo.get_N2() < static_cast<int64_t>(aicoreParams_.blockDim) &&
+        (td_.opInfo.get_S1() > SAMEAB_MIN_S_THRESHOLD || td_.opInfo.get_S2() > SAMEAB_MIN_S_THRESHOLD)) {
+        OPS_LOG_I(context_, "BN2 is less than coreNum, S1s2Bn2 cannot enable full core.");
+        return false;
+    }
+
     return true;
 }
 
