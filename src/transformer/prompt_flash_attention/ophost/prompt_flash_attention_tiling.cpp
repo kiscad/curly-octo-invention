@@ -3883,7 +3883,7 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context) {
+PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context) {
     if (context == nullptr) {
         OPS_LOG_E("PromptFlashAttention", "tiling context is nullptr!");
         return ge::GRAPH_FAILED;

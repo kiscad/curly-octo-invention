@@ -24,6 +24,11 @@
 #include "tiling/tiling_api.h"
 #include "error/ops_error.h"
 #include "register/op_def_registry.h"
+#ifdef ASCENDC_OP_TEST
+#define PFA_EXTERN_C extern "C"
+#else
+#define PFA_EXTERN_C
+#endif
 
 #include "prompt_flash_attention_tiling_compile_info.h"
 #include "prompt_flash_attention_tiling_const.h"
@@ -340,7 +345,7 @@ protected:
         matmul_tiling::PlatformInfo ascendPlatformInfo;
     };
     // end of class PromptFlashAttention
-  ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context);
+  PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context);
 }
 
 #endif  // AIR_CXX_RUNTIME_V2_OP_IMPL_PROMPTFLASHATTENTION_H_

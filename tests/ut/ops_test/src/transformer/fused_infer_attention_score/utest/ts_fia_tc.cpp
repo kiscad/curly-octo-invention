@@ -603,3 +603,26 @@ TEST_F(Ts_Fia_Ascend910B1, case_actual_share_pre_fixlen)
     cs.mOpInfo.mExp.mSuccess = true;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
+
+TEST_F(Ts_Fia_Ascend910B1, case_fia_1)
+{
+    FiaCase cs;
+    cs.mParam.b = 4;
+    cs.mParam.s = 16;
+    cs.mParam.layout = "BSH";
+    cs.mParam.numHeads = 1;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.key_antiquant_mode = 1;
+    cs.mParam.value_antiquant_mode = 1;
+    cs.mParam.kvDataType = ge::DT_INT8;
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {4, 6, 512}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.key = Tensor("key", {4, 16, 512}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+    cs.value = Tensor("value", {4, 16, 512}, "BSH", ge::DT_INT8, ge::FORMAT_ND);
+    cs.quantScale2 = Tensor("quantScale2", {2, 2, 2, 2, 2}, "5", ge::DT_FLOAT, ge::FORMAT_ND);
+    cs.attentionOut = Tensor("attentionOut", {4, 6, 512}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.antiquantScale = Tensor("antiquantScale", {2}, "1", ge::DT_FLOAT, ge::FORMAT_ND);
+    cs.antiquantOffset = Tensor("antiquantOffset", {2}, "1", ge::DT_FLOAT, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
