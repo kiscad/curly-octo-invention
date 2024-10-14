@@ -67,6 +67,7 @@ constexpr uint32_t BLOCK_SIZE = 32;
 constexpr uint32_t DB_NUM = 2;
 
 constexpr uint32_t SAMEAB_S1_BASE = 512;
+constexpr uint32_t SAMEAB_S1_256 = 256;
 constexpr uint32_t SAMEAB_S2_BASE = 512;
 constexpr uint32_t MATMUL_INPUT_NUMS = 2;
 constexpr uint32_t WORKSPACE_BUFFER = 20 * 1024 * 1024;
@@ -75,6 +76,7 @@ constexpr uint32_t BIT_NUMS = 8;
 constexpr uint32_t S2_NZ_SIZE = 128;
 constexpr uint32_t S1_NZ_SIZE = 128;
 constexpr uint32_t MM12_ND2NZ_SIZE = 5000;
+constexpr float HALF = 0.5f;
 const char* TEMPLATE_NAME_SAME_AB = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb";
 
 bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::IsCapable()
@@ -934,6 +936,45 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoOpTiling()
     return ge::GRAPH_SUCCESS;
 }
 
+float FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::CalculateMaskRatio()
+{
+    // calculate ratio of all mask
+    float realS1 = 0;
+    float realS2 = 0;
+    if (fBaseParams.sparseMode == NO_MASK || fBaseParams.sparseMode == BAND) {
+        if (fBaseParams.s1Token >= 0 && fBaseParams.s2Token >= 0) {
+            realS1 =
+                fBaseParams.s1Token >= fBaseParams.s1 ? static_cast<float>(fBaseParams.s1) : static_cast<float>(fBaseParams.s1Token);
+            realS2 =
+                fBaseParams.s2Token >= fBaseParams.s2 ? static_cast<float>(fBaseParams.s2) : static_cast<float>(fBaseParams.s2Token);
+            return (realS1 + realS2) / static_cast<float>(fBaseParams.s1 + fBaseParams.s2);
+        } else if (fBaseParams.s1Token < 0 && fBaseParams.s2Token >= 0) {
+            realS2 = fBaseParams.s2Token >= fBaseParams.s2 ? fBaseParams.s2 : fBaseParams.s2Token;
+            return (realS2 + fBaseParams.s1Token) / static_cast<float>(fBaseParams.s2);
+        } else {
+            realS1 = fBaseParams.s1Token >= fBaseParams.s1 ? fBaseParams.s1 : fBaseParams.s1Token;
+            return (realS1 + fBaseParams.s2Token) / static_cast<float>(fBaseParams.s1);
+        } 
+    } else if (fBaseParams.sparseMode == ALL_MASK) {
+        return 1.0f;
+    } else if (fBaseParams.sparseMode == LEFT_UP_CAUSAL) {
+        if (fBaseParams.s1 >= fBaseParams.s2) {
+            return 1 - static_cast<float>(HALF * fBaseParams.s2) / static_cast<float>(fBaseParams.s1);
+        } else {
+            return static_cast<float>(HALF* fBaseParams.s1) / static_cast<float>(fBaseParams.s2);
+        }
+    } else if (fBaseParams.sparseMode == RIGHT_DOWN_CAUSAL) {
+        if (fBaseParams.s1 >= fBaseParams.s2) {
+            return static_cast<float>(HALF * fBaseParams.s2) / static_cast<float>(fBaseParams.s1);
+        } else {
+            return 1 - static_cast<float>(HALF * fBaseParams.s1) / static_cast<float>(fBaseParams.s2);
+        }
+    } else {
+        return 1.0f;
+    }
+}
+
+
 void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::AdjustCvInner()
 {
     // calculate best cvInner
@@ -970,6 +1011,13 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::AdjustCvInner()
 
         fBaseParams.s1CvInner = baseS1;
         fBaseParams.s2CvInner = baseS2;
+        return;
+    }
+
+    if (fBaseParams.s1 != fBaseParams.s2 && (CalculateMaskRatio() - 0.3) <= 1E-6) { // S不等长且有效基本块个数占全计算比例小于0.3
+        fBaseParams.s1CvInner = SAMEAB_S1_256;
+        fBaseParams.s2CvInner = SAMEAB_S1_BASE;
+        return;
     }
 }
 
@@ -1228,10 +1276,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetWorkspaceSiz
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::PostTiling()
 {
     SaveToTilingData();
-    // auto blockdim = CalcTschBlockDim(tilingData.s1s2BNGS1S2SplitCoreParams.get_blockOuter(), fBaseParams.aicNum,
-    //                                  fBaseParams.coreNum);
-    auto blockdim = CalcTschBlockDim(fBaseParams.coreNum, fBaseParams.aicNum,
-                                     fBaseParams.coreNum);
+
+    auto blockdim = CalcTschBlockDim(fBaseParams.coreNum, fBaseParams.aicNum, fBaseParams.coreNum);
     OPS_ERR_IF(blockdim == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context_,
                                            "blockdim is 0, aicNum is %ld, aivNum is %ld.", fBaseParams.aicNum,

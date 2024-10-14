@@ -145,6 +145,7 @@ protected:
     ge::graphStatus GetBaseShapeInfo();
     void DoPreSfmgTiling();
     void AdjustCvInner();
+    float CalculateMaskRatio();
 
 private:
     SameAbFuzzyBaseInfoParams fBaseParams;
