@@ -64,7 +64,6 @@ public:
     using OUT_T = typename IFAT::outputType;
     using ORIGIN_T = typename IFAT::orginalType;
     static constexpr bool PAGE_ATTENTION = IFAT::pageAttention;
-    static constexpr bool KV_CONTINUOUS = IFAT::kvContinuous;
     static constexpr bool FLASH_DECODE = IFAT::flashDecode;
     static constexpr LAYOUT LAYOUT_T = IFAT::layout;
     static constexpr bool PER_TOKEN = IFAT::perToken;
@@ -1183,7 +1182,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Init(
                 msdRowMax2Gm = msdRowMax1Gm[blockSize / sizeof(T)];
                 msdRowSum1Gm = msdRowMax1Gm[2 * blockSize / sizeof(T)];
                 msdRowSum2Gm = msdRowMax1Gm[3 * blockSize / sizeof(T)];
-                offset = offset + GetBlockNum() * GetTaskRation() * blockSize * 4;
+                offset = offset + GetBlockNum() * GetTaskRation() * blockSize * 4; // 包含4块相同大小的数据
                 msdRowMaxSize = gSize * BYTE_BLOCK / sizeof(T);
                 msdRowSumSize = msdRowMaxSize;
             }
@@ -1192,7 +1191,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Init(
             softmaxRowMaxGm.SetGlobalBuffer((__gm__ T *)(workspace + offset + tmpBlockIdx * blockSize * 3));
             softmaxRowSumGm = softmaxRowMaxGm[blockSize / sizeof(T)];
             softmaxRowExpGm = softmaxRowMaxGm[2 * blockSize / sizeof(T)];
-            offset = offset + GetBlockNum() * GetTaskRation() * blockSize * 3;
+            offset = offset + GetBlockNum() * GetTaskRation() * blockSize * 3; // 包含3块相同大小的数据
             softmaxMaxSumExpSize = gSize * BYTE_BLOCK / sizeof(T);
 
             if constexpr (!ANTIQUANT) {
@@ -2524,7 +2523,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ElewiseCompute(LocalTensor<T> &mmR
     }
 
     // attenMask
-    if (attenMaskFlag == 1) {
+    if (attenMaskFlag) {
         AttenMaskCopyIn(attenMaskOffset, dealRowCount, actualColumnCount);
         LocalTensor<bool> attenMaskUb = inputQue2.DeQue<bool>();
         for (int i = 1; i < dealRowCount; i++) {
@@ -2686,7 +2685,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealBmm1ResBaseBlock(const uint32_
 {
     uint32_t computeSize = dealRowCount * columnCount;
     LocalTensor<T> mmResUb = tmpBuff1.Get<T>();
-    size_t batchBase = 0;
+    uint64_t batchBase = 0;
 
     if constexpr (SHARED_PREFIX) {
         if (calcSysPrefixFlag) {
@@ -3038,7 +3037,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealBmm2ResBaseBlock(const uint32_
     LocalTensor<T> bmm2ResUb = tmpBuff1.Get<T>();
     bmm2ResUb.SetSize(vec2ComputeSize);
 
-    size_t batchBase = 0;
+    uint64_t batchBase = 0;
     if constexpr (SHARED_PREFIX) {
         if (calcSysPrefixFlag) {
             batchBase = bIdx * gSize * columnCount;
@@ -3208,7 +3207,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBmm2ResBaseBlock(const ui
 
     uint32_t baseOffset = startRow * BLOCK_ELEMENT_NUM;
 
-    size_t batchBase = 0;
+    uint64_t batchBase = 0;
     if constexpr (SHARED_PREFIX) {
         if (calcSysPrefixFlag) {
             batchBase = bIdx * gSize * columnCount;
@@ -3320,7 +3319,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
         }
     }
 
-    size_t batchBase = 0;
+    uint64_t batchBase = 0;
     if constexpr (SHARED_PREFIX) {
         if (calcSysPrefixFlag) {
             batchBase = bIdx * gSize * columnCount;
