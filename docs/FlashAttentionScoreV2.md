@@ -143,6 +143,7 @@ Atlas A2 训练系列产品
 - band场景，preTokensOptional和nextTokensOptional之间必须要有交集。
 - prefixOptional稀疏计算场景即sparseModeOptional=5或者sparseModeOptional=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
 - realShiftOptional Sq大于1024时如果配置BNHS、1NHS，需要Sq和Skv等长。
+- pseTypeOptional为2或3的时候，当前只支持Sq和Skv等长。
 ## 算子原型
 
 ```c++
