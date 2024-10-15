@@ -1905,6 +1905,58 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                   /* AttentionMaskDtype */
                     PrefixShapeType::B,                      /* PrefixShapeType */
                     {8}, {}, {})                             /* PrefixTensorData */
+            ),
+    FasCase("Fas_Redline_SpecCore_Case_run_kernel_sameAB_normal", true,  /* CaseName, Enable */
+            "",                                                   /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                       /* RunTiling, RunKernel */
+                   ExpectInfo(true,                               /* ExpectSuccess */
+                              10000000010221120993UL,             /* ExpectTilingKey */
+                              5)),                                /* ExpectTilingBlockDim */
+            FaParam(1, 1, 1, 1025, 1025, 192,                     /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_BF16, LayoutType::BSH,       /* Dtype, Layout */
+                    0.08838f, 1.0f, 65535, 65535,                 /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 0,                                         /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                           /* PseShapeType */
+                    DropMaskShapeType::NONE,                      /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                   /* PaddingMaskShapeType */
+                    AttenMaskShapeType::_1_1_S1_S2,               /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                        /* AttentionMaskDtype */
+                    PrefixShapeType::NONE)                        /* PrefixShapeType */
+            ),
+    FasCase("Fas_Redline_SpecCore_Case_run_kernel_sameAB_causal", true,  /* CaseName, Enable */
+            "",                                                   /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                       /* RunTiling, RunKernel */
+                   ExpectInfo(true,                               /* ExpectSuccess */
+                              10000000111221230993UL,             /* ExpectTilingKey */
+                              ExpectInfo::kFullTilingBlockDim)),  /* ExpectTilingBlockDim */
+            FaParam(1, 1, 1, 1025, 1025, 192,                     /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::SBH,    /* Dtype, Layout */
+                    0.08838f, 0.9f, 65535, 0,                     /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 2,                                         /* InnerPrecise, SparseMode */
+                    PseShapeType::B_N1_S1_S2,                     /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                   /* PaddingMaskShapeType */
+                    AttenMaskShapeType::SPARSE,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                        /* AttentionMaskDtype */
+                    PrefixShapeType::NONE)                        /* PrefixShapeType */
+            ),
+    FasCase("Fas_Redline_SpecCore_Case_run_kernel_sameAB_prefix", true,  /* CaseName, Enable */
+            "",                                                   /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                       /* RunTiling, RunKernel */
+                   ExpectInfo(true,                               /* ExpectSuccess */
+                              10000000010220330993UL,             /* ExpectTilingKey */
+                              8)),                                 /* ExpectTilingBlockDim */
+            FaParam(1, 1, 1, 2048, 2048, 160,                     /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::BNSD,   /* Dtype, Layout */
+                    0.08838f, 1.0f, 65535, 65535,                 /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 6,                                         /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                           /* PseShapeType */
+                    DropMaskShapeType::NONE,                      /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                   /* PaddingMaskShapeType */
+                    AttenMaskShapeType::PREFIXCOMPRESS,           /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                        /* AttentionMaskDtype */
+                    PrefixShapeType::B,                           /* PrefixShapeType */
+                    {1024}, {}, {})                               /* PrefixTensorData */
             )
 );
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fas_Ascend910B2_Redline_SpecCore, Tc_Fas_Redline_SpecCore_Case);

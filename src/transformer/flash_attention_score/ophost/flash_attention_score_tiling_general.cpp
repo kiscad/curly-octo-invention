@@ -43,6 +43,7 @@ const size_t ATTENTION_MASK_DIM_NUM_4 = 4UL;
 const size_t ATTENTION_MASK_DIM_NUM_2 = 2UL;
 const int64_t BMM_SOFTMAX_RATIO = 4L;
 const int64_t MAX_AIV_NUM = 48L;
+const int64_t MAX_AIC_NUM = 24L;
 const int64_t DROP_MASK_ALIGN_UNIT = 256L; // input bits, and align to 32B in UB
 const int64_t HIGH_PERF_BUFFER_NUM = 6L;
 const int64_t HIGH_PERF_SUPPORT_S2_BASIC = 128L;
@@ -93,6 +94,8 @@ const int64_t INVALID_ROW_SPARSE_RATIO = 6L;
 const int64_t HEAD_DIM_MAX_VALUE = 512L;
 const int64_t DATA_TYPE_FP16 = 2L;
 const int64_t DATA_TYPE_FP32 = 4L;
+const int64_t SAMEAB_D_LImit_128 = 128L;
+const int64_t SAMEAB_D_LImit_196 = 196L;
 enum LayoutType : uint8_t {
     None = 0,
     LAYOUT_BSH = 1,
@@ -419,6 +422,7 @@ protected:
 
     int64_t s1BasicBlock;
     int64_t s2BasicBlock;
+    int64_t s1VecBasicBlock;
     int64_t dBasicBlock;
     int64_t batchBasic;
     int64_t nRatio;
@@ -437,6 +441,7 @@ protected:
     bool hasPse = false;
     bool hasAttenMask = false;
     bool hasDropOut = false;
+    bool isSameAB = false;
     FlashAttentionScoreGeneralTilingData tilingData;
 };
 
@@ -1924,18 +1929,23 @@ bool FlashAttentionScoreTilingBase::PartitionSparseData(const std::vector<int64_
 void FlashAttentionScoreTilingBase::SetPrefixSparseStartIdx(const std::vector<std::vector<int64_t>> &sparseValidArray,
                                                             MultiCoreParams &multiCoreParams)
 {
-    int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
+    int64_t validCoreNum;
+    if (isSameAB) {
+        validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum() / 2), MAX_AIC_NUM);
+    } else {
+        validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
+    }
     int64_t totalSize = multiCoreParams.get_totalSize(); // BN2GS1.o
     int64_t *sparseStartIdx = multiCoreParams.get_sparseStartIdx();
     for (int64_t idx = 0; idx < MAX_AIV_NUM; ++idx) {
         sparseStartIdx[idx] = totalSize;
     }
-    if (totalSize <= validAivNum) {
+    if (totalSize <= validCoreNum) {
         int64_t idx = 0;
         for (; idx < totalSize; ++idx) {
             sparseStartIdx[idx] = idx;
         }
-        for (; idx < validAivNum; ++idx) {
+        for (; idx < validCoreNum; ++idx) {
             sparseStartIdx[idx] = totalSize;
         }
         return;
@@ -1949,7 +1959,7 @@ void FlashAttentionScoreTilingBase::SetPrefixSparseStartIdx(const std::vector<st
     int64_t n2G = tilingData.coreParams.get_n2OuterSize() * tilingData.coreParams.get_gOuterSize();
     loadTotal *= n2G;
 
-    auto loadEachCoreExpect = CeilDivision(loadTotal, validAivNum);
+    auto loadEachCoreExpect = CeilDivision(loadTotal, validCoreNum);
     int64_t s1OuterSize = tilingData.coreParams.get_s1OuterSize();
     int64_t tempBlock = 0;
     int64_t coreIdx = 0;
@@ -1993,14 +2003,19 @@ bool FlashAttentionScoreTilingBase::SetSparseStartIdx(const std::vector<int64_t>
                                                       MultiCoreParams &multiCoreParams)
 {
     // to avoid buffer overflow, or maybe sometimes we want to only verify single core
-    int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
+    int64_t validCoreNum;
+    if (isSameAB) {
+        validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum() / 2), MAX_AIC_NUM);
+    } else {
+        validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
+    }
     int64_t totalSize = multiCoreParams.get_totalSize(); // BN2GS1.o
     int64_t *sparseStartIdx = multiCoreParams.get_sparseStartIdx();
     for (int64_t idx = 0; idx < MAX_AIV_NUM; ++idx) {
         sparseStartIdx[idx] = totalSize;
     }
 
-    if (totalSize <= validAivNum) {
+    if (totalSize <= validCoreNum) {
         for (int64_t idx = 0; idx < totalSize; ++idx) {
             sparseStartIdx[idx] = idx;
         }
@@ -2010,18 +2025,18 @@ bool FlashAttentionScoreTilingBase::SetSparseStartIdx(const std::vector<int64_t>
 
     // Minimize the max load each core to find a load balance result.
     // The range of max load each core is (loadEachCoreLowerBound, loadEachCoreUpperBound].
-    std::vector<int64_t> partitionResult(validAivNum, totalSize);
-    std::vector<int64_t> lastValidPartitionResult(validAivNum, totalSize);
+    std::vector<int64_t> partitionResult(validCoreNum, totalSize);
+    std::vector<int64_t> lastValidPartitionResult(validCoreNum, totalSize);
     int64_t sparseArraySum = std::accumulate(sparseValidArray.begin(), sparseValidArray.end(), 0LL);
     int64_t loadTotal = sparseArraySum * (totalSize / sparseValidArray.size());
-    OPS_ERR_IF(validAivNum <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "validAivNum should be larger than 0."),
+    OPS_ERR_IF(validCoreNum <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "validCoreNum should be larger than 0."),
                return false);
-    int64_t loadEachCoreLowerBound = loadTotal / validAivNum - 1;
+    int64_t loadEachCoreLowerBound = loadTotal / validCoreNum - 1;
     int64_t loadEachCoreUpperBound =
-        CeilDivision(loadTotal, validAivNum) + (*std::max_element(sparseValidArray.begin(), sparseValidArray.end()));
+        CeilDivision(loadTotal, validCoreNum) + (*std::max_element(sparseValidArray.begin(), sparseValidArray.end()));
     while (loadEachCoreLowerBound + 1 < loadEachCoreUpperBound) {
         int64_t loadMax = loadEachCoreLowerBound + (loadEachCoreUpperBound - loadEachCoreLowerBound) / 2;
-        if ((loadMax * validAivNum >= loadTotal) &&
+        if ((loadMax * validCoreNum >= loadTotal) &&
             PartitionSparseData(sparseValidArray, sparseArraySum, totalSize, loadMax, partitionResult)) {
             loadEachCoreUpperBound = loadMax;
             lastValidPartitionResult.swap(partitionResult);
@@ -2030,13 +2045,13 @@ bool FlashAttentionScoreTilingBase::SetSparseStartIdx(const std::vector<int64_t>
         loadEachCoreLowerBound = loadMax;
     }
 
-    for (int64_t idx = 0; idx < validAivNum; ++idx) {
+    for (int64_t idx = 0; idx < validCoreNum; ++idx) {
         sparseStartIdx[idx] = lastValidPartitionResult[idx];
     }
 
     if (CheckLogLevel(OP, DLOG_DEBUG) == 1) {
-        PrintSparseMaxMinLoadPerCore(sparseValidArray, sparseStartIdx, validAivNum,
-                                     CeilDivision(loadTotal, validAivNum));
+        PrintSparseMaxMinLoadPerCore(sparseValidArray, sparseStartIdx, validCoreNum,
+                                     CeilDivision(loadTotal, validCoreNum));
     }
     return true;
 }
@@ -2980,6 +2995,258 @@ protected:
     }
 };
 
+class FlashAttentionScoreTilingS1s2Bn2gs1SameAB : public FlashAttentionScoreTilingBase {
+public:
+    explicit FlashAttentionScoreTilingS1s2Bn2gs1SameAB(gert::TilingContext *context) : FlashAttentionScoreTilingBase(context)
+    {
+        expectTemplate.splitS1 = 1;
+        expectTemplate.splitS2 = 1;
+        templateName = "FlashAttentionScoreTilingS1s2Bn2gs1SameAB";
+    }
+    ~FlashAttentionScoreTilingS1s2Bn2gs1SameAB() override = default;
+
+protected:
+    int64_t s2sizeLimitMin = 1024;
+    int64_t dAlignSize = 16;
+    bool enableL1Reuse = false;
+
+    int64_t GetNRatio() override
+    {
+        return 8L;
+    }
+
+    void GetBufferNum(BufferNum &bufferNum) const override
+    {
+        bufferNum.bufferS1S2Num = HIGH_PERF_BUFFER_NUM;
+    }
+
+    void CalcS1S2BasicBlock(const BufferNum &bufferNum) override
+    {
+        s1BasicBlock = std::min(256L, alignedS1);
+        s2BasicBlock = std::min(128L, alignedS2);
+        s1VecBasicBlock = s1BasicBlock / 2;
+        if (s2Size % S2_NZTOND_SIZE_64 != 0) {
+            tilingKeyBmm1Format = CubeFormatEnum::NZ;
+        }
+    }
+
+    void CalcDBasicBlock() override
+    {
+        dBasicBlock = std::min(128L, alignedD);
+    }
+
+    void SetMultiCoreParams() override
+    {
+        auto &multiCoreParams = tilingData.multiCoreParams;
+        auto &coreParams = tilingData.coreParams;
+        int64_t totalSize = coreParams.get_bOuterSize() * coreParams.get_n2OuterSize() * coreParams.get_gOuterSize() *
+                            coreParams.get_s1OuterSize();
+        int64_t actualUsedAicNum = std::min(totalSize, static_cast<int64_t>(aicNum));
+        multiCoreParams.set_totalSize(totalSize);
+        multiCoreParams.set_splitFactorSize(CeilDivision(totalSize, actualUsedAicNum));
+        multiCoreParams.set_splitFactorTailSize(CalcTailSize(totalSize, multiCoreParams.get_splitFactorSize()));
+        actualUsedAicNum = CeilDivision(totalSize, multiCoreParams.get_splitFactorSize());
+        multiCoreParams.set_coreNum(static_cast<int32_t>(actualUsedAicNum * 2));
+    }
+
+    bool IsSpecialShape()
+    {
+        return bSize == 8 && n1Size == 32 && n2Size == 32 && s1Size == 2048 && s2Size == 2048 && dSize == 128 &&
+               preTokens == 2048 && nextTokens == 0 && inputLayout[0] == 'S' && inputLayout[1] == 'B' &&
+               inputLayout[2] == 'H' && pseExistFlag == 0 && attenMaskExistFlag == 1 &&
+               tilingData.inputParams.get_attenMaskShapeType() == ATTEN_1_1_1_S1_S2;
+    }
+
+    bool SetBmm1TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t batch,
+                            matmul_tiling::MatmulApiTiling &bmm1) override
+    {
+        bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
+        bmm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, true);
+        bmm1.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmm1OutDtype);
+        // 分不满核，且稀疏场景，shape设置的较小能产生更好的tiling
+        bmm1.SetShape(std::min(tmpS1BasicBlock, s1Size),
+                      std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size), dSize);
+        bmm1.SetOrgShape(s1Size, tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s1StrideSize, s2StrideSize);
+        bmm1.SetBias(false);
+        if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
+        if (dSize > BMM1_BASICBLOCK_K_64 && dSize <= BMM1_BASICBLOCK_K_128) {
+            int64_t baseM = std::min(BMM1_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
+            int64_t baseN = std::min(BMM1_BASICBLOCK_N_128, AlignUp(s2Size, FRACTAL_NUM));
+            bmm1.SetFixSplit(baseM, baseN, alignedD);
+        }
+         
+        if (IsSpecialShape()) {
+            if (bmm1.SetFixSplit(BMM1_BASICBLOCK_M_128, BMM1_BASICBLOCK_N_256, BMM1_BASICBLOCK_K_64) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool SetBmm2TilingInput(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t tmpDBasicBlock, int64_t batch,
+                            matmul_tiling::MatmulApiTiling &bmm2) override
+    {
+        int64_t singleM = std::min(tmpS1BasicBlock, s1Size);
+        bmm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
+        bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
+        bmm2.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmm2OutDtype);
+        bmm2.SetShape(singleM, dSize,
+                      std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size));
+        bmm2.SetOrgShape(s1Size, s2StrideSize, std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size),
+                         s2StrideSize);
+        bmm2.SetBias(false);
+        if (bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
+            return false;
+        }
+        if (dSize > BMM1_BASICBLOCK_K_64 && dSize <= BMM1_BASICBLOCK_K_128) {
+            int64_t baseM = std::min(BMM1_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
+            int64_t baseN = std::min(BMM1_BASICBLOCK_N_128, AlignUp(dSize, FRACTAL_NUM));
+            bmm2.SetFixSplit(baseM, baseN);
+        }
+        if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
+            tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::ALL) &&
+            singleM >= BMM2_BASICBLOCK_M_64) {
+            if (bmm2.SetFixSplit(BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_K_256) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    uint64_t GetTilingKey() const override
+    {
+        // not care about layout in tiling key, pass BSND(enum value is 0)
+        return GET_TILINGKEY(AxisEnum::S1, AxisEnum::NONE, AxisEnum::NONE, implMode, tilingKeyDType, tilingKeyLayout,
+                             tilingKeyBmm1Format, SparseEnum::ANY, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER,
+                             hasDropOut, hasAttenMask, hasPse);
+    }
+
+    bool IsCapable() override
+    {
+        if (inputDtypeBytes == DATA_TYPE_FP32) {
+            return false;
+        }
+        if (s2Size > s2sizeLimitMin && dSize > SAMEAB_D_LImit_128 && dSize < SAMEAB_D_LImit_196) {
+            isSameAB = true;
+            return true;
+        }
+        return false;
+    }
+
+    bool IsTemplateMatched() const override
+    {
+        return true;
+    }
+
+    bool CalcUBSize(int64_t tmpS1BasicBlock, int64_t tmpS2BasicBlock, int64_t batch) override
+    {
+        apiMaxUBSize = HIGH_PERF_API_BUFFER_MULTIPLE * tmpS1BasicBlock * tmpS2BasicBlock * sizeof(float);
+        return true;
+    }
+
+    void RefreshSplitFactor()
+    {
+        auto &multiCoreParams = tilingData.multiCoreParams;
+        int64_t totalSize = multiCoreParams.get_totalSize();
+        multiCoreParams.set_splitFactorSize(
+            CeilDivision(totalSize, static_cast<int64_t>(multiCoreParams.get_coreNum() / 2)) * AICAIV_RATIO_2);
+        multiCoreParams.set_splitFactorTailSize(CalcTailSize(totalSize * 2, multiCoreParams.get_splitFactorSize()));
+        multiCoreParams.set_totalSize(totalSize * 2);
+    }
+
+    ge::graphStatus GetWorkspaceSize() override
+    {
+        RefreshSplitFactor();
+
+        auto &tensorSizeParams = tilingData.tensorSizeParams;
+        auto &coreParams = tilingData.coreParams;
+
+        size_t *workspaces = context_->GetWorkspaceSizes(1);
+        int64_t bmm1Bytes = coreParams.get_nRatio() * tensorSizeParams.get_bmm1ResUbSize() * calcTypeSize;
+
+        // dSize小于64的场景，无需切D， workspace占用较小
+        if (alignedD <= 64) {
+            // stage1占用2倍的空间，stage2占用2倍空间
+            workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_2 +
+                                                 SPACE_NUM_2 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
+                                                aicNum) +
+                            WORK_SPACE_RESERVE_SIZE;
+            // NZND场景，stage1占用3倍的空间，stage2占用2倍空间
+            if (s2Size % S2_NZTOND_SIZE_64 != 0) {
+                workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
+                                                     SPACE_NUM_2 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
+                                                    aicNum) +
+                                WORK_SPACE_RESERVE_SIZE;
+            }
+        } else {
+            // 切D场景，stage1占用2倍的空间，stage2占用4倍空间
+            workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_2 +
+                                                 SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
+                                                aicNum) +
+                            WORK_SPACE_RESERVE_SIZE;
+            // NZND场景，stage1占用3倍的空间，stage2占用4倍空间
+            if (s2Size % S2_NZTOND_SIZE_64 != 0) {
+                workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
+                                                     SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
+                                                    aicNum) +
+                                WORK_SPACE_RESERVE_SIZE;
+            }
+        }
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            pseAlibiBaseS2 = s2sizeLimitMin;
+            int64_t s2Tail = s2Size % s2sizeLimitMin;
+            if (s2Tail != 0) {
+                pseAlibiBaseS1 = std::min(s1VecBasicBlock, UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
+            } else {
+                pseAlibiBaseS1 = std::min(s1VecBasicBlock, UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
+            }
+            pseAlibiBaseS1 = std::max(pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1VecBasicBlock);
+        }
+
+        return ge::GRAPH_SUCCESS;
+    }
+
+    void SetSoftMaxTiling() override
+    {
+        auto softmaxShape = ge::Shape({s1VecBasicBlock / GetNRatio(), s2BasicBlock * GetNRatio()});
+
+        AscendC::SoftMaxFlashV2TilingFunc(softmaxShape, calcTypeSize, sizeof(float), apiMaxUBSize,
+                                          tilingData.softmaxFlashTilingData, true, IsBasicBlockInSoftMax(softmaxShape));
+    }
+
+    bool SetPseAlibiParams() override
+    {
+        auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
+        if (pseShape == nullptr) {
+            return true;
+        }
+        if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            return true;
+        }
+        // 2: pre last axiss
+        auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
+        auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
+
+        PseEncodeType pseEncodeType = PES_ENCODE_NONE;
+        if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE) {
+            if (s1Size == s2Size) {
+                OPS_ERR_IF(tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL),
+                           OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support causal sparse type."), return false);
+                pseEncodeType = PSE_ENCODE_ALIBI_S2_FULL;
+            } else {
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support same S1 S2 when S1 lager than 1024");
+                return false;
+            }
+        }
+        tilingData.inputParams.set_pseEncodeType(pseEncodeType);
+        tilingData.inputParams.set_pseS1Size(pseS1Size);
+        tilingData.inputParams.set_pseS2Size(pseS2Size);
+        return true;
+    }
+};
+
 class FlashAttentionVarLenScoreTiling : public FlashAttentionScoreTilingBase {
 public:
     explicit FlashAttentionVarLenScoreTiling(gert::TilingContext *context) : FlashAttentionScoreTilingBase(context)
@@ -3702,6 +3969,7 @@ protected:
 // NOTE manually initialize tiling data in hostapi scenario in highest priority template
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingDropMask, 0);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionVarLenScoreTiling, 94);
+REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1s2Bn2gs1SameAB, 95);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1s2Bn2gs1, 96);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1Bn2gs1, 97);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingB, 98);
