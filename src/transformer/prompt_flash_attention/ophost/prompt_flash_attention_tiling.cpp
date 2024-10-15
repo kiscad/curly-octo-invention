@@ -383,11 +383,11 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextParamsForPFATiling& contextKeyParams,
+void PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextParamsForPFATiling& contextKeyParams,
                                             PromptFlashAttentionTilingData& tilingData,
                                             uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths) {
     if (contextKeyParams.fromTilingSink != 0) {
-        return ge::GRAPH_SUCCESS;
+        return;
     }
     PromptAttentionSingleCoreParams* singleCoreParams = &tilingData.promptAttentionSingleCoreParams;
     PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
@@ -451,8 +451,6 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNS(ContextP
     seqParams->set_actualCoreNums(actualCoreNums.data());
 
     singleCoreParams->set_multiSmaxsInnerLoopTimes(multiSmaxsInnerLoopTimes);
-
-    return ge::GRAPH_SUCCESS;
 }
 
 void PromptFlashAttentionTiling::PromptFlashAttentionInitOutputSplit(uint64_t totalSize,
@@ -477,11 +475,11 @@ void PromptFlashAttentionTiling::PromptFlashAttentionInitSoftmaxLseOutputSplit(u
     initParams->set_totalSoftMaxLseOutputSize(totalSize);
 }
 
-ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
+void PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData,
     uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV, int64_t actualSharedPrefixLen, bool useBalanceTiling) {
     if (contextKeyParams.fromTilingSink != 0) {
-        return ge::GRAPH_SUCCESS;
+        return;
     }
     PromptAttentionSingleCoreParams* singleCoreParams = &tilingData.promptAttentionSingleCoreParams;
     PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
@@ -608,8 +606,6 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
 
     singleCoreParams->set_multiSmaxsInnerLoopTimes(multiSmaxsInnerLoopTimes);
     singleCoreParams->set_actualCoreNums(curCore + 1);
-
-    return ge::GRAPH_SUCCESS;
 }
 
 void PromptFlashAttentionTiling::GetPreNextTokensLeftUp(PromptFlashAttentionTilingData& tilingData,
@@ -742,7 +738,11 @@ bool PromptFlashAttentionTiling::EnableMTE2BmmPipe(PromptFlashAttentionTilingDat
     if (enablePA) {
         baseN = BLOCK_SIZE_BASE;
     }
-    bmm.SetFixSplit(baseM, baseN, baseK);
+    int32_t ret = 0;
+    ret = bmm.SetFixSplit(baseM, baseN, baseK);
+    OPS_ERR_IF(ret != 0,
+               OPS_REPORT_VECTOR_INNER_ERR("PromptFlashAttention", "bmm SetFixSplit failed, ret = %d!", ret),
+               return false);
     bool res = bmm.GetTiling(bmmTilingData) != -1;
     return res;
 }
@@ -887,7 +887,10 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
             uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
             uint32_t baseN = std::min(uint32_t(128), sInnerFactor);
             uint32_t baseK = 128U;
-            bmm1.SetFixSplit(baseM, baseN, baseK);
+            ret = bmm1.SetFixSplit(baseM, baseN, baseK);
+            OPS_ERR_IF(ret != 0,
+                       OPS_REPORT_VECTOR_INNER_ERR("PromptFlashAttention", "bmm1 SetFixSplit failed, ret = %d!", ret),
+                       return false);
             ret = bmm1.GetTiling(bmm1TilingData);
         } else {
             uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
@@ -897,7 +900,10 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
                 baseN = BLOCK_SIZE_BASE;
             }
             if (ret != 0) {
-                bmm1.SetFixSplit(baseM, baseN, baseK);
+                ret = bmm1.SetFixSplit(baseM, baseN, baseK);
+                OPS_ERR_IF(ret != 0,
+                           OPS_REPORT_VECTOR_INNER_ERR("PromptFlashAttention", "bmm1 SetFixSplit failed, ret = %d!", ret),
+                           return false);
                 ret = bmm1.GetTiling(bmm1TilingData);
             }
         }
@@ -1020,15 +1026,21 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm2(PromptFlashAttent
             uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
             uint32_t baseN = std::min(uint32_t(128), tilingData.promptAttentionBaseParams.get_headSize());
             uint32_t baseK = 128U;
-            bmm2.SetFixSplit(baseM, baseN, baseK);
+            ret = bmm2.SetFixSplit(baseM, baseN, baseK);
+            OPS_ERR_IF(ret != 0,
+                       OPS_REPORT_VECTOR_INNER_ERR("PromptFlashAttention", "bmm2 SetFixSplit failed, ret = %d!", ret),
+                       return false);
         }
         ret = bmm2.GetTiling(bmm2TilingData);
     } else {
         if ((isDNoTail) || (splitS2 == 0) || (splitD == 1)) {
-            bmm2.SetFixSplit(sOuterFactor, dSplitFactor);
+            ret = bmm2.SetFixSplit(sOuterFactor, dSplitFactor);
         } else {
-            bmm2.SetFixSplit(sOuterFactor, tilingData.promptAttentionBaseParams.get_alignedHeadSize());
+            ret = bmm2.SetFixSplit(sOuterFactor, tilingData.promptAttentionBaseParams.get_alignedHeadSize());
         }
+        OPS_ERR_IF(ret != 0,
+                   OPS_REPORT_VECTOR_INNER_ERR("PromptFlashAttention", "bmm2 SetFixSplit failed, ret = %d!", ret),
+                   return false);
         ret = bmm2.GetTiling(bmm2TilingData);
     }
     OPS_ERR_IF(ret != 0,
@@ -1048,7 +1060,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm2(PromptFlashAttent
     return true;
 }
 
-ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
+void PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
     PromptFlashAttentionTilingData& tilingData,
     PromptAttentionSingleCoreTensorSize& tensorSize,
     uint32_t sOuterFactor, uint32_t sInnerFactor) {
@@ -1118,7 +1130,6 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTensorSize(
     } else {
         tensorSize.set_selectSpaceUbSize(0);
     }
-    return ge::GRAPH_SUCCESS;
 }
 
 int64_t PromptFlashAttentionTiling::PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp) const
@@ -1211,6 +1222,10 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckArgsLegal(PromptFlashA
         l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor)) &&
         (PromptFlashAttentionCheckBmm2(tilingData, tilingData.bmm2TilingDataRect,
         l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor, dSplitFactor));
+
+    OPS_ERR_IF(res == false,
+               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "PromptFlashAttentionCheckBmm1 or PromptFlashAttentionCheckBmm2 failed."),
+               return false);
 
     queueBufferSize = tilingData.promptAttentionTensorSizeRect.get_attenMaskUbSize();
 
@@ -2094,10 +2109,10 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
             s = (queryShape->GetStorageShape().GetDim(1));
             h = (queryShape->GetStorageShape().GetDim(2)); // dim num: 2
         } else { // BSND
-            b = (queryShape->GetStorageShape().GetDim(0));
-            s = (queryShape->GetStorageShape().GetDim(1));
-            n = (queryShape->GetStorageShape().GetDim(2)); // dim num: 2
-            d = (queryShape->GetStorageShape().GetDim(3)); // dim num: 3
+            b = queryShape->GetStorageShape().GetDim(0);
+            s = queryShape->GetStorageShape().GetDim(1);
+            n = queryShape->GetStorageShape().GetDim(2); // dim num: 2
+            d = queryShape->GetStorageShape().GetDim(3); // dim num: 3
         }
     } else {
         return ge::GRAPH_FAILED;
