@@ -1000,6 +1000,12 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::AdjustCvInner()
         baseS2 = (baseS2 + step - 1) / step * step;
         baseS1 = (maxBaseBlockSize / baseS2) / step * step;
         baseS1 = baseS1 > 2 * SAMEAB_S1_BASE ? 2 * SAMEAB_S1_BASE : baseS1;
+        uint32_t s1Ratio = (fBaseParams.s1 + baseS1 - 1) / baseS1;
+        if (fBaseParams.s1 % s1Ratio == 0) {
+            // adjust s1CvInner smaller for balance
+            baseS1 = (fBaseParams.s1 / s1Ratio) / step * step;
+            baseS1 = baseS1 == 0 ? step : baseS1; // set baseS1 16 when baseS1 < 16;
+        }
 
         int64_t alignS1 = (fBaseParams.s1 + step - 1) / step * step;
         if (static_cast<int64_t>(baseS1) > alignS1) {
