@@ -1916,6 +1916,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
     int64_t quantScale2ShapeSize = 0;
     int64_t quantOffset2ShapeSize = 0;
     uint32_t quantD = 0;
+    uint32_t queryD = h / n;
 
     if (outputType == ge::DT_INT8) {
         // Basic verification: quantScale2 must be inputted and not an empty tensor
@@ -1927,6 +1928,11 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
         OPS_ERR_IF(quantScale2ShapeSize == 0,
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "quant_scale2 is empty tensor when output type is int8."),
                 return ge::GRAPH_FAILED);
+
+        // altert unsupported situation(post quant per-tensor + BF16 + BSH + D unalign)
+        if ((contextKeyParams.inputDataType == ge::DT_BF16) && (quantScale2ShapeSize == 1) && (inputLayout == InputLayout::BSH) && (queryD % BYTE_BLOCK != 0)) {
+            OPS_LOG_W(contextKeyParams.opName, "post quant per-tensor doesn't support D unaligned(%u), when qkv is bf16 and layout is BSH.", queryD);
+        }
 
         // Cross characteristic verification: The After Quant per-channel does not currently support left padding, ring attention, and D non 32B alignment
         if (quantScale2ShapeSize != 1) {
