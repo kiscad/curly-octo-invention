@@ -3925,7 +3925,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .actualSeqenceLengthQ = nullptr,
         .actualSeqenceLengthKV = nullptr,
         .antiquantScale = nullptr,
-        .antiquantOffset = nullptr,
+        .antiquantOffset = nullptr, // Initialize pfa context
         .queryPaddingSize = nullptr,
         .kvPaddingSize = nullptr,
         .blockTable = nullptr,
@@ -3933,7 +3933,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .valueSharedPrefix = nullptr,
         .actualSharedPrefixLen = nullptr,
         .KeyAntiquantScale = nullptr,
-        .valueAntiquantScale = nullptr,
+        .valueAntiquantScale = nullptr, // Initialize pfa context
         .KeyAntiquantOffset = nullptr,
         .valueAntiquantOffset = nullptr,
         .inputDataType = ge::DataType::DT_FLOAT16,
@@ -3941,7 +3941,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .vDataType = ge::DataType::DT_FLOAT16,
         .pseShiftDataType = ge::DataType::DT_FLOAT16,
         .maskDataType = ge::DataType::DT_FLOAT16,
-        .blockTableType = ge::DataType::DT_FLOAT16,
+        .blockTableType = ge::DataType::DT_FLOAT16, // Initialize pfa context
         .outputDataType = ge::DataType::DT_FLOAT16,
         .opName = nullptr,
         .queryInputShape = nullptr,
@@ -3949,7 +3949,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .valueInputShape = nullptr,
         .pseShiftShape = nullptr,
         .attentionMaskShape = nullptr,
-        .deqScale1Shape = nullptr,
+        .deqScale1Shape = nullptr, // Initialize pfa context
         .scale1Shape = nullptr,
         .deqScale2Shape = nullptr,
         .scale2Shape = nullptr,
@@ -3957,7 +3957,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .antiquantScaleShape = nullptr,
         .antiquantOffsetShape = nullptr,
         .blockTableShape = nullptr,
-        .outputShape = nullptr,
+        .outputShape = nullptr, // Initialize pfa context
         .lseoutputShape = nullptr,
         .KeyAntiquantScaleShape = nullptr,
         .valueAntiquantScaleShape = nullptr,
@@ -3965,7 +3965,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .valueAntiquantOffsetShape = nullptr,
         .KeyAntiquantScaleType = ge::DataType::DT_FLOAT16,
         .valueAntiquantScaleType = ge::DataType::DT_FLOAT16,
-        .KeyAntiquantOffsetType = ge::DataType::DT_FLOAT16,
+        .KeyAntiquantOffsetType = ge::DataType::DT_FLOAT16, // Initialize pfa context
         .valueAntiquantOffsetType = ge::DataType::DT_FLOAT16,
         .innerPrecisePtr = nullptr,
         .headsNumber = nullptr,
@@ -3973,7 +3973,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .preToken = nullptr,
         .nextToken = nullptr,
         .scaleValue = nullptr,
-        .blockSize = nullptr,
+        .blockSize = nullptr, // Initialize pfa context
         .layout = nullptr,
         .numKeyValueHeads = nullptr,
         .workspaceSize = nullptr,
@@ -3981,7 +3981,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .deqScaleType = ge::DataType::DT_FLOAT16,
         .deqScale2Type = ge::DataType::DT_FLOAT16,
         .quantScale2Type = ge::DataType::DT_FLOAT16,
-        .quantOffset2Type = ge::DataType::DT_FLOAT16,
+        .quantOffset2Type = ge::DataType::DT_FLOAT16, // Initialize pfa context
         .isKvContinuous = 0,
         .kTensorList = {nullptr},
         .vTensorList = {nullptr},
@@ -3989,7 +3989,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .fromFused = 0,
         .emptyTensor = 0,
         .isBSNDOut = 0,
-        .softmaxLseFlag = nullptr,
+        .softmaxLseFlag = nullptr, // Initialize pfa context
         .isSoftMaxLseEnable = false,
         .fromTilingSink = 0,
         .hasKeyAntiquantScale = 0,
@@ -3997,7 +3997,7 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         .isMsd = 0,
         .keyAntiquantMode = nullptr,
         .valueAntiquantMode = nullptr,
-        .hasKeyAntiquantOffset = 0
+        .hasKeyAntiquantOffset = 0 // Initialize pfa context
     };
     auto ret = ConvertContextToPFAParams(context, contextParamsForPFATiling);
     uint64_t tilingKey = 7;  // 7: default tiling key

@@ -598,7 +598,7 @@ protected:
             }
 
             mm1ResGmOffset = nextMm1ResGmOffset;
-            ubPingpong ^= 1;
+            ubPingpong ^= 1; // change ping/pong ub
         }
     }
 
