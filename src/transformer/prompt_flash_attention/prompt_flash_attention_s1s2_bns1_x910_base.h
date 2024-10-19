@@ -104,6 +104,8 @@ struct PFAType {
 constexpr static uint32_t NEGATIVE_MIN_VAULE_FP32 = 0xFF7FFFFF;
 constexpr static uint32_t NEGATIVE_MIN_VAULE_FP16 = 0xC77FE000;
 
+constexpr static uint32_t MM2_SINGLE_K_ALIGN_SIZE = 32;
+constexpr static uint32_t SINGLE_PROCESS_SINNER_BMMTAIL_LIMIT = 32;
 constexpr static uint32_t PFA_BUFFER_SIZE_BYTE_256B = 256;
 
 #define TEMPLATE_LAYOUT template<PFALayout layout = PFAT::layout>
@@ -146,6 +148,7 @@ struct PFAComputeParam {
     uint32_t pseShiftInnerTailAlign;
     uint32_t pseShiftInnerPrefixTailAlign;
     uint32_t mm1SingleCoreN;
+    uint32_t mm2SingleKAlign;
     int64_t tensorAOffset;
     int64_t tensorBOffset;
     int64_t attenMaskOffset;

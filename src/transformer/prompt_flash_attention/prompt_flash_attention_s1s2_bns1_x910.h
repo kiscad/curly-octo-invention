@@ -311,6 +311,7 @@ protected:
         SetFlag<HardEvent::MTE3_MTE2>(bmmWaitAntiEvt);
         WaitFlag<HardEvent::MTE3_MTE2>(bmmWaitAntiEvt);
     }
+
     __aicore__ inline void Bmm1ComputeIterate(PFAComputeParam *params) {
        if (this->mm1SingleCoreNPrev != params->mm1SingleCoreN) {
             // Reduce the number of SetOrgShape calls to reduce the frequency of CV communications.
@@ -425,6 +426,12 @@ protected:
             LocalTensor<T> tmpSoftmaxResUb = mmResUb.template ReinterpretCast<T>();
             DataCopy(tmpBmm1ResGmDb, tmpSoftmaxResUb, this->mm1GmUbCopyParam[ubPingpong]);
         } else {
+            if constexpr (PFAT::MM_TYPE == MatMulType::MM_IBSHARE_NORM && PFAT::calcMode == Mode::HighPerformance) {
+                PFAComputeParam *params = this->headParams;
+                if (params->isLastInnerIter && params->singleProcessSInnerBmmTail <= SINGLE_PROCESS_SINNER_BMMTAIL_LIMIT) {
+                    this->mm1GmUbCopyParam[ubPingpong].dstStride = (params->mm2SingleKAlign - params->mm1SingleCoreN) * sizeof(T) / MM2_SINGLE_K_ALIGN_SIZE;
+                }
+            }
             DataCopy(this->bmm1ResGmDb[pingpong][gmOffset], mmResUb, this->mm1GmUbCopyParam[ubPingpong]);
         }
 
@@ -604,16 +611,23 @@ protected:
 
     __aicore__ inline void Bmm2ComputeIterate(const uint32_t BIdx, const uint32_t NIdx, const uint32_t sInnerOffsetDataSize) {
         PFAComputeParam *params = this->headParams;
+
+        uint32_t mm2KaStride = params->mm1SingleCoreN;
+        if constexpr (PFAT::MM_TYPE == MatMulType::MM_IBSHARE_NORM && PFAT::calcMode == Mode::HighPerformance) {
+            mm2KaStride = params->isLastInnerIter && params->singleProcessSInnerBmmTail <= SINGLE_PROCESS_SINNER_BMMTAIL_LIMIT 
+                        ? params->mm2SingleKAlign 
+                        : params->mm1SingleCoreN;
+        }
         if ((this->mm2MStridePrev != params->singleProcessSOuterSize)
-            || (this->mm2KaStridePrev != params->mm1SingleCoreN)) {
-              // Reducing the number of SetOrgShape calls can decrease the frequency of CV communication.
-             this->bmm2.SetOrgShape(params->singleProcessSOuterSize * this->msdIterNum,  // M stride for trans a
-                 this->tilingData->bmm2TilingDataRect.N,   // N stride for b
-                 params->mm1SingleCoreN,  // Ka stride for a
-                 this->tilingData->bmm2TilingDataRect.Kb,   // Kb stride for trans b
-                 this->tilingData->promptAttentionBaseParams.headSize);  // Kc
-             this->mm2MStridePrev = params->singleProcessSOuterSize * this->msdIterNum;
-             this->mm2KaStridePrev = params->mm1SingleCoreN;
+            || (this->mm2KaStridePrev != mm2KaStride)) {
+            // Reducing the number of SetOrgShape calls can decrease the frequency of CV communication.
+            this->bmm2.SetOrgShape(params->singleProcessSOuterSize * this->msdIterNum,  // M stride for trans a
+                this->tilingData->bmm2TilingDataRect.N,   // N stride for b
+                mm2KaStride,  // Ka stride for a
+                this->tilingData->bmm2TilingDataRect.Kb,   // Kb stride for trans b
+                this->tilingData->promptAttentionBaseParams.headSize);  // Kc
+            this->mm2MStridePrev = params->singleProcessSOuterSize * this->msdIterNum;
+            this->mm2KaStridePrev = mm2KaStride;
         }
         if constexpr (PFAT::MM_TYPE == MatMulType::MM_PA) {
             this->bmm2LocalInfo = this->PABmm2UB.template Get<uint32_t>();
@@ -700,6 +714,7 @@ protected:
         resShapeSize = neededSouterSize * this->tilingData->promptAttentionBaseParams.headSize;
         return bmm2ResUb;
     }
+
     __aicore__ inline void CopyParamsAttrOutOfInnerLoop(PFAComputeParam *dst, PFAComputeParam *src) {
         dst->isFirstInnerIter = src->isFirstInnerIter;
         dst->isSecondInnerIter = src->isSecondInnerIter;
@@ -1945,6 +1960,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::SInnerLoopFunc(in
                 params->pseShiftCopyInCol -= lastInnerMargin;
             }
         }
+        params->mm2SingleKAlign = (params->mm1SingleCoreN + MM2_SINGLE_K_ALIGN_SIZE - 1) / MM2_SINGLE_K_ALIGN_SIZE * MM2_SINGLE_K_ALIGN_SIZE;
         if (params->isFirstInnerIter) {
             if constexpr (PFAT::enablePrefix) {
                 firstInnerMargin = 0;
