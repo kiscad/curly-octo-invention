@@ -62,12 +62,12 @@ AclnnFaParam::AclnnFaParam(int64_t pB, int64_t pN2, int64_t pG, int64_t pS1, int
                            PseShapeType pPseShapeType, DropMaskShapeType pDropMaskShapeType,
                            PaddingMaskShapeType pPaddingMaskShapeType, AttenMaskShapeType pAttenMaskShapeType,
                            ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType,
-                           std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenTensorData,
-                           std::vector<int64_t> pActualSeqKvLenTensorData)
+                           std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenList,
+                           std::vector<int64_t> pActualSeqKvLenList)
     : FaParam(pB, pN2, pG, pS1, pS2, pD, pDtype, pLayoutType, pScale, pKeepProb, pPreTokens, pNxtTokens, pInnerPrecise,
               pSparseMode, pPseShapeType, pDropMaskShapeType, pPaddingMaskShapeType, pAttenMaskShapeType,
-              pAttenMaskDtype, pPrefixShapeType, std::move(pPrefixTensorData), std::move(pActualSeqQLenTensorData),
-              std::move(pActualSeqKvLenTensorData)),
+              pAttenMaskDtype, pPrefixShapeType, std::move(pPrefixTensorData), std::move(pActualSeqQLenList),
+              std::move(pActualSeqKvLenList)),
       aclnnPrefixIntAry(nullptr), aclnnActualSeqQLenIntAry(nullptr), aclnnActualSeqKvLenIntAry(nullptr)
 {
 }
@@ -90,12 +90,12 @@ AclnnFaParam::AclnnFaParam(int64_t pB, int64_t pN2, int64_t pG, int64_t pS1, int
                            int64_t pPseType, PseShapeType pPseShapeType, DropMaskShapeType pDropMaskShapeType,
                            PaddingMaskShapeType pPaddingMaskShapeType, AttenMaskShapeType pAttenMaskShapeType,
                            ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType,
-                           std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenTensorData,
-                           std::vector<int64_t> pActualSeqKvLenTensorData)
+                           std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenList,
+                           std::vector<int64_t> pActualSeqKvLenList)
     : FaParam(pB, pN2, pG, pS1, pS2, pD, pDtype, pLayoutType, pScale, pKeepProb, pPreTokens, pNxtTokens, pInnerPrecise,
               pSparseMode, pPseType, pPseShapeType, pDropMaskShapeType, pPaddingMaskShapeType, pAttenMaskShapeType,
-              pAttenMaskDtype, pPrefixShapeType, std::move(pPrefixTensorData), std::move(pActualSeqQLenTensorData),
-              std::move(pActualSeqKvLenTensorData), {}, {}),
+              pAttenMaskDtype, pPrefixShapeType, std::move(pPrefixTensorData), std::move(pActualSeqQLenList),
+              std::move(pActualSeqKvLenList), {}, {}),
       aclnnPrefixIntAry(nullptr), aclnnActualSeqQLenIntAry(nullptr), aclnnActualSeqKvLenIntAry(nullptr),
       qStartIdxOptionalIntAry(nullptr), kvStartIdxOptionalIntAry(nullptr)
 {

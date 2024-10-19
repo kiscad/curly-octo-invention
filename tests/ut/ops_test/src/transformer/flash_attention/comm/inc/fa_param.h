@@ -105,8 +105,8 @@ public:
     ge::DataType attenMaskDtype = ge::DataType::DT_UNDEFINED;
     PrefixShapeType prefixShapeType = PrefixShapeType::NONE;
     std::vector<int64_t> prefixTensorData = {};
-    std::vector<int64_t> actualSeqQLenTensorData = {};
-    std::vector<int64_t> actualSeqKVLenTensorData = {};
+    std::vector<int64_t> actualSeqQLenList = {};
+    std::vector<int64_t> actualSeqKVLenList = {};
     std::vector<int64_t> qStartIdxTensorData = {};
     std::vector<int64_t> kvStartIdxTensorData = {};
 
@@ -116,8 +116,10 @@ public:
     int64_t h2 = 0;
     int64_t t1 = 0;
     int64_t t2 = 0;
-    int64_t productS1S2 = 0;
     std::string layout;
+    int64_t productS1S2 = 0;
+    std::vector<int64_t> actualSeqQLenTensorData = {};
+    std::vector<int64_t> actualSeqKVLenTensorData = {};
 
     /* 输入输出 */
     Tensor query, key, value, dy, pse, dropMask, paddingMask, attenMask, prefix, softmaxMax, softmaxSum, softmaxRes,
@@ -130,20 +132,29 @@ public:
             int64_t pInnerPrecise, int64_t pSparseMode, PseShapeType pPseShapeType,
             DropMaskShapeType pDropMaskShapeType, PaddingMaskShapeType pPaddingMaskShapeType,
             AttenMaskShapeType pAttenMaskShapeType, ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType);
+    /**
+     * @param pActualSeqQLenList 传入实际 Seq 长度, 内部计算 T1 值
+     * @param pActualSeqKvLenList 传入实际 Seq 长度, 内部计算 T2 值
+     */
     FaParam(int64_t pB, int64_t pN2, int64_t pG, int64_t pS1, int64_t pS2, int64_t pD, ge::DataType pDtype,
             LayoutType pLayoutType, float pScale, float pKeepProb, int64_t pPreTokens, int64_t pNxtTokens,
             int64_t pInnerPrecise, int64_t pSparseMode, PseShapeType pPseShapeType,
             DropMaskShapeType pDropMaskShapeType, PaddingMaskShapeType pPaddingMaskShapeType,
             AttenMaskShapeType pAttenMaskShapeType, ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType,
-            std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenTensorData,
-            std::vector<int64_t> pActualSeqKvLenTensorData);
+            std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenList,
+            std::vector<int64_t> pActualSeqKvLenList);
+
+    /**
+     * @param pActualSeqQLenList 传入实际 Seq 长度, 内部计算 T1 值
+     * @param pActualSeqKvLenList 传入实际 Seq 长度, 内部计算 T2 值
+     */
     FaParam(int64_t pB, int64_t pN2, int64_t pG, int64_t pS1, int64_t pS2, int64_t pD, ge::DataType pDtype,
             LayoutType pLayoutType, float pScale, float pKeepProb, int64_t pPreTokens, int64_t pNxtTokens,
             int64_t pInnerPrecise, int64_t pSparseMode, int64_t pPseType, PseShapeType pPseShapeType,
             DropMaskShapeType pDropMaskShapeType, PaddingMaskShapeType pPaddingMaskShapeType,
             AttenMaskShapeType pAttenMaskShapeType, ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType,
-            std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenTensorData,
-            std::vector<int64_t> pActualSeqKvLenTensorData, std::vector<int64_t> pQStartIdxTensorData,
+            std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenList,
+            std::vector<int64_t> pActualSeqKvLenList, std::vector<int64_t> pQStartIdxTensorData,
             std::vector<int64_t> pKVStartIdxTensorData);
     virtual ~FaParam() = default;
 

@@ -22,26 +22,27 @@ TEST_P(Ts_Aclnn_Fas_WithParam_Ascend910B2, Tc_Level2_Redline)
 }
 
 const auto Tc_Level2_Redline_Cases = ::testing::Values(
-    AclnnFasCase("Test_001", true,                                        /* CaseName,Enable */
-                "",                                                       /* DebugInfo */
-                OpInfo(ControlInfo(true, false),                          /* RunTiling,RunKernel */
-                       ExpectInfo(true,                                  /* ExpectSuccess */
-                                  ExpectInfo::kInvalidTilingKey,          /* ExpectTilingKey */
-                                  ExpectInfo::kInvalidTilingBlockDim)),   /* ExpectTilingBlockDim */
-                AclnnFaParam(2, 2, 1, 75, 75, 88,                        /* B,N2,G,S1,S2,D */
-                             ge::DataType::DT_FLOAT16, LayoutType::TND, /* Dtype,Layout */
-                             0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
-                             0, 0,                                      /* InnerPrecise,SparseMode */
-                             PseShapeType::NONE,                        /* PseShapeType */
-                             DropMaskShapeType::B_N1_S1_S2DIV8,         /* DropMaskShapeType */
-                             PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
-                             AttenMaskShapeType::NONE,                  /* AttentionMaskShapeType */
-                             ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
-                             PrefixShapeType::NONE,                     /* PrefixShapeType */
-                             {},                                        /* PrefixTensorData */
-                             {25, 75},                                  /* ActualSeqQTensorData */
-                             {50, 75})                                  /* ActualSeqKVTensorData */
-                )
-);
 
+    AclnnFasCase("Test_001", true,                                       /* CaseName,Enable */
+                 "",                                                     /* DebugInfo */
+                 OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                        ExpectInfo(true,                                 /* ExpectSuccess */
+                                   ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                   ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                 AclnnFaParam(2, 2, 1, 75, 75, 88,                       /* B,N2,G,S1,S2,D */
+                              ge::DataType::DT_FLOAT16, LayoutType::TND, /* Dtype,Layout */
+                              0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
+                              0, 0,                                      /* InnerPrecise,SparseMode */
+                              PseShapeType::NONE,                        /* PseShapeType */
+                              DropMaskShapeType::B_N1_S1_S2DIV8,         /* DropMaskShapeType */
+                              PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
+                              AttenMaskShapeType::NONE,                  /* AttentionMaskShapeType */
+                              ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
+                              PrefixShapeType::NONE,                     /* PrefixShapeType */
+                              {},                                        /* PrefixTensorData */
+                              {25, 50},                                  /* ActualSeqQLenList */
+                              {50, 50})                                  /* ActualSeqKVLenList */
+                 )
+
+);
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Aclnn_Fas_WithParam_Ascend910B2, Tc_Level2_Redline_Cases);

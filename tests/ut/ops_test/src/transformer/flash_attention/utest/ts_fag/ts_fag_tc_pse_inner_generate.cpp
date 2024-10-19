@@ -42,8 +42,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {},                                             /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {},                                             /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2              /* TilingTemplatePriority */
@@ -65,8 +65,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {},                                             /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {},                                             /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -88,8 +88,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {},                                             /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {},                                             /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Ungs1s2_Bbn                  /* TilingTemplatePriority */
@@ -111,8 +111,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {},                                             /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {},                                             /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Ubngs1s2_Bb                  /* TilingTemplatePriority */
@@ -134,8 +134,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {256, 256},                                     /* ActualSeqQTensorData */
-                    {256, 256},                                     /* ActualSeqKVTensorData */
+                    {256, 256},                                     /* ActualSeqQLenList */
+                    {256, 256},                                     /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2              /* TilingTemplatePriority */
@@ -157,8 +157,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {},                                             /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {},                                             /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -180,8 +180,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {},                                             /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {},                                             /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -203,8 +203,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {15, 15},                                       /* ActualSeqQTensorData */
-                    {15, 15},                                       /* ActualSeqKVTensorData */
+                    {15, 15},                                       /* ActualSeqQLenList */
+                    {15, 15},                                       /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -226,8 +226,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {15, 15},                                       /* ActualSeqQTensorData */
-                    {15, 15},                                       /* ActualSeqKVTensorData */
+                    {15, 15},                                       /* ActualSeqQLenList */
+                    {15, 15},                                       /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -249,8 +249,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {15, 15},                                       /* ActualSeqQTensorData */
-                    {15, 15},                                       /* ActualSeqKVTensorData */
+                    {15, 15},                                       /* ActualSeqQLenList */
+                    {15, 15},                                       /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -272,8 +272,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2, 129},                                       /* ActualSeqQTensorData */
-                    {2, 129},                                       /* ActualSeqKVTensorData */
+                    {2, 129},                                       /* ActualSeqQLenList */
+                    {2, 129},                                       /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -295,8 +295,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2, 129},                                       /* ActualSeqQTensorData */
-                    {2, 129},                                       /* ActualSeqKVTensorData */
+                    {2, 129},                                       /* ActualSeqQLenList */
+                    {2, 129},                                       /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -318,8 +318,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {15, 15},                                       /* ActualSeqQTensorData */
-                    {15, 15},                                       /* ActualSeqKVTensorData */
+                    {15, 15},                                       /* ActualSeqQLenList */
+                    {15, 15},                                       /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
@@ -341,8 +341,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {},                                             /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {},                                             /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Ubngs1s2_Bb                  /* TilingTemplatePriority */
@@ -364,8 +364,8 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype*/
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {15, 15},                                       /* ActualSeqQTensorData */
-                    {15, 15},                                       /* ActualSeqKVTensorData */
+                    {15, 15},                                       /* ActualSeqQLenList */
+                    {15, 15},                                       /* ActualSeqKVLenList */
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2              /* TilingTemplatePriority */

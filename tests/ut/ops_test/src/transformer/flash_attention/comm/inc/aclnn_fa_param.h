@@ -48,8 +48,8 @@ public:
                  int64_t pInnerPrecise, int64_t pSparseMode, PseShapeType pPseShapeType,
                  DropMaskShapeType pDropMaskShapeType, PaddingMaskShapeType pPaddingMaskShapeType,
                  AttenMaskShapeType pAttenMaskShapeType, ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType,
-                 std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenTensorData,
-                 std::vector<int64_t> pActualSeqKvLenTensorData);
+                 std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenList,
+                 std::vector<int64_t> pActualSeqKvLenList);
     AclnnFaParam(int64_t pB, int64_t pN2, int64_t pG, int64_t pS1, int64_t pS2, int64_t pD, ge::DataType pDtype,
                  LayoutType pLayoutType, float pScale, float pKeepProb, int64_t pPreTokens, int64_t pNxtTokens,
                  int64_t pInnerPrecise, int64_t pSparseMode, int64_t pPseType, PseShapeType pPseShapeType,
@@ -61,8 +61,8 @@ public:
                  int64_t pInnerPrecise, int64_t pSparseMode, int64_t pPseType, PseShapeType pPseShapeType,
                  DropMaskShapeType pDropMaskShapeType, PaddingMaskShapeType pPaddingMaskShapeType,
                  AttenMaskShapeType pAttenMaskShapeType, ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType,
-                 std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenTensorData,
-                 std::vector<int64_t> pActualSeqKvLenTensorData);
+                 std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenList,
+                 std::vector<int64_t> pActualSeqKvLenList);
     ~AclnnFaParam();
 
     bool Init() override;

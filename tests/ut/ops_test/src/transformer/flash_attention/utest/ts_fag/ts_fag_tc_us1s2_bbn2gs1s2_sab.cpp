@@ -17,7 +17,7 @@
 
 TEST_F(Ts_Fag_Ascend910B2, Tc_Sab_IllegalAttenMaskShape_001)
 {
-    FagCase cs("Tc_Sab_IllegalAttenMaskShape_001", true,         /* CaseName, Enable */
+    FagCase cs("Tc_Sab_IllegalAttenMaskShape_001", true,               /* CaseName, Enable */
                "not support attenmask shape type",                     /* DebugInfo */
                OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                       ExpectInfo(false,                                /* ExpectSuccess */
@@ -267,8 +267,8 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::B,                             /* PrefixShapeType */
                     {332, 482, 196, 245, 177, 71},                  /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {}),                                            /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {}),                                            /* ActualSeqKVLenList */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2_sab          /* TilingTemplatePriority */
             ),
     FagCase("Fag_Sab_Case_009", true,                               /* CaseName, Enable */
@@ -307,9 +307,9 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2_sab          /* TilingTemplatePriority */
             ),
-     FagCase("Fag_Sab_Case_011", true,                              /* CaseName, Enable */
+    FagCase("Fag_Sab_Case_011", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false, true),                   /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -325,7 +325,7 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2_sab          /* TilingTemplatePriority */
             ),
-     FagCase("Fag_Sab_Case_012", true,                              /* CaseName, Enable */
+    FagCase("Fag_Sab_Case_012", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
@@ -343,7 +343,7 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2_sab          /* TilingTemplatePriority */
             ),
-     FagCase("Fag_Sab_Case_013", true,                              /* CaseName, Enable */
+    FagCase("Fag_Sab_Case_013", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
@@ -361,6 +361,6 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2_sab          /* TilingTemplatePriority */
             )
+
 );
 INSTANTIATE_TEST_SUITE_P(Fag, Ts_Fag_Ascend910B2_Sab, Tc_Fag_Sab_BatchCase);
-

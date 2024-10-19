@@ -387,8 +387,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_002)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {2048, 4096, 6144})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {2048, 2048, 2048})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -440,8 +440,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_004)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {2048, 4096, 6144})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {2048, 2048, 2048})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -467,8 +467,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_005)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 4096, 6144})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 3072, 2048})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -494,8 +494,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_006)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {},                                             /* ActualSeqQTensorData */
-                       {})                                             /* ActualSeqKVTensorData */
+                       {},                                             /* ActualSeqQLenList */
+                       {})                                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -521,8 +521,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_001)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {},                                             /* ActualSeqQTensorData */
-                       {})                                             /* ActualSeqKVTensorData */
+                       {},                                             /* ActualSeqQLenList */
+                       {})                                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -549,8 +549,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_002)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {},                                             /* ActualSeqQTensorData */
-                       {})                                             /* ActualSeqKVTensorData */
+                       {},                                             /* ActualSeqQLenList */
+                       {})                                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -577,8 +577,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_003)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {1536, 128, 1536},                              /* PrefixTensorData */
-                       {},                                             /* ActualSeqQTensorData */
-                       {})                                             /* ActualSeqKVTensorData */
+                       {},                                             /* ActualSeqQLenList */
+                       {})                                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -604,8 +604,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_004)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {4096, 128, 1536},                              /* PrefixTensorData */
-                       {},                                             /* ActualSeqQTensorData */
-                       {})                                             /* ActualSeqKVTensorData */
+                       {},                                             /* ActualSeqQLenList */
+                       {})                                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -631,8 +631,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_005)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {4096, 512, 512},                               /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 2048, 3072})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -658,8 +658,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_006)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {512, 512, 512},                                /* PrefixTensorData */
-                       {1024, 2048, 3072},                             /* ActualSeqQTensorData */
-                       {2048, 4096, 6144})                             /* ActualSeqKVTensorData */
+                       {1024, 1024, 1024},                             /* ActualSeqQLenList */
+                       {2048, 2048, 2048})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -685,8 +685,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Prefix_Case_007)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::B,                             /* PrefixShapeType */
                        {128, 512, 512},                                /* PrefixTensorData */
-                       {},                                             /* ActualSeqQTensorData */
-                       {})                                             /* ActualSeqKVTensorData */
+                       {},                                             /* ActualSeqQLenList */
+                       {})                                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -808,8 +808,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case004)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {2048, 4096, 6144})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {2048, 2048, 2048})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -835,8 +835,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case005)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 2048, 3072})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -862,8 +862,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case006)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 2048, 3072})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -889,8 +889,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case007)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 2048, 3072})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -916,8 +916,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case008)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 2048, 3072})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -943,8 +943,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case009)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 2048, 3072})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -970,8 +970,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case010)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 2048, 3072})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -997,8 +997,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case011)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {2048, 4096, 6144})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {2048, 2048, 2048})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -1024,8 +1024,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case012)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {1024, 2048, 3072})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -1051,8 +1051,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case013)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {2048, 4096, 6144})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {2048, 2048, 2048})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());
@@ -1078,8 +1078,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_PreTokens_NextTokens_Case014)
                        ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                        PrefixShapeType::NONE,                          /* PrefixShapeType */
                        {},                                             /* PrefixTensorData */
-                       {2048, 4096, 6144},                             /* ActualSeqQTensorData */
-                       {2048, 4096, 6144})                             /* ActualSeqKVTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {2048, 2048, 2048})                             /* ActualSeqKVLenList */
     );
 
     ASSERT_TRUE(cs.Init());

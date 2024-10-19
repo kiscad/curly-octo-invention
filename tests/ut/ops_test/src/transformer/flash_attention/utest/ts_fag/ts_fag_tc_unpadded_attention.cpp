@@ -42,8 +42,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {4096, 8192, 12288},                            /* ActualSeqQTensorData */
-                    {130, 260, 390}),                               /* ActualSeqKVTensorData */
+                    {4096, 4096, 4096},                             /* ActualSeqQLenList */
+                    {130, 130, 130}),                               /* ActualSeqKVLenList */
 
             FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
             ),
@@ -64,8 +64,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {4096, 8192, 12288},                            /* ActualSeqQTensorData */
-                    {64, 128, 192}),                                /* ActualSeqKVTensorData */
+                    {4096, 4096, 4096},                             /* ActualSeqQLenList */
+                    {64, 64, 64}),                                  /* ActualSeqKVLenList */
 
             FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
             ),
@@ -86,8 +86,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {4096, 8192, 12288},                            /* ActualSeqQTensorData */
-                    {64, 128, 192}),                                /* ActualSeqKVTensorData */
+                    {4096, 4096, 4096},                             /* ActualSeqQLenList */
+                    {64, 64, 64}),                                  /* ActualSeqKVLenList */
 
             FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
             ),
@@ -108,8 +108,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {28, 41, 57},                                   /* ActualSeqQTensorData */
-                    {28, 46, 56}),                                  /* ActualSeqKVTensorData */
+                    {28, 13, 16},                                   /* ActualSeqQLenList */
+                    {28, 18, 10}),                                  /* ActualSeqKVLenList */
 
             FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
             ),
@@ -130,8 +130,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2800, 4100, 5700},                             /* ActualSeqQTensorData */
-                    {2800, 4600, 5600}),                            /* ActualSeqKVTensorData */
+                    {2800, 1300, 1600},                             /* ActualSeqQLenList */
+                    {2800, 1800, 1000}),                            /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_002", true,                 /* CaseName, Enable */
@@ -151,8 +151,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {28, 41, 57},                                   /* ActualSeqQTensorData */
-                    {28, 46, 56}),                                  /* ActualSeqKVTensorData */
+                    {28, 13, 16},                                   /* ActualSeqQLenList */
+                    {28, 18, 10}),                                  /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_003", true,                 /* CaseName, Enable */
@@ -172,8 +172,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {28, 41, 57},                                   /* ActualSeqQTensorData */
-                    {28, 46, 56}),                                  /* ActualSeqKVTensorData */
+                    {28, 13, 16},                                   /* ActualSeqQLenList */
+                    {28, 18, 10}),                                  /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_004", true,                 /* CaseName, Enable */
@@ -193,8 +193,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {28, 41, 57},                                   /* ActualSeqQTensorData */
-                    {28, 46, 56}),                                  /* ActualSeqKVTensorData */
+                    {28, 13, 16},                                   /* ActualSeqQLenList */
+                    {28, 18, 10}),                                  /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_005", true,                 /* CaseName, Enable */
@@ -214,8 +214,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_006", true,                 /* CaseName, Enable */
@@ -235,8 +235,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_007", true,                 /* CaseName, Enable */
@@ -256,8 +256,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_008", true,                 /* CaseName, Enable */
@@ -277,8 +277,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {100, 120, 130, 230, 234},                      /* ActualSeqQTensorData */
-                    {50, 60, 65, 115, 117}),                        /* ActualSeqKVTensorData */
+                    {100, 20, 10, 100, 4},                          /* ActualSeqQLenList */
+                    {50, 10, 5, 50, 2}),                            /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_009", true,                 /* CaseName, Enable */
@@ -298,8 +298,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_010", true,                 /* CaseName, Enable */
@@ -319,8 +319,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_011", true,                 /* CaseName, Enable */
@@ -340,8 +340,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::B,                             /* PrefixShapeType */
                     {32, 64, 32, 64},                               /* PrefixTensorData */
-                    {64, 192, 256, 384},                            /* ActualSeqQTensorData */
-                    {64, 192, 256, 384}),                           /* ActualSeqKVTensorData */
+                    {64, 128, 64, 128},                             /* ActualSeqQLenList */
+                    {64, 128, 64, 128}),                            /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_012", true,                 /* CaseName, Enable */
@@ -361,8 +361,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_013", true,                 /* CaseName, Enable */
@@ -382,8 +382,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_014", true,                 /* CaseName, Enable */
@@ -403,8 +403,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_015", true,                 /* CaseName, Enable */
@@ -424,8 +424,8 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {2048, 2321, 2515},                             /* ActualSeqQTensorData */
-                    {2048, 2321, 2515}),                            /* ActualSeqKVTensorData */
+                    {2048, 273, 194},                               /* ActualSeqQLenList */
+                    {2048, 273, 194}),                              /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             ),
     FagCase("Fag_UnpaddedAttention_Case_016", true,                 /* CaseName, Enable */
@@ -445,10 +445,12 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {64},                                           /* ActualSeqQTensorData */
-                    {64}),                                          /* ActualSeqKVTensorData */
+                    {64},                                           /* ActualSeqQLenList */
+                    {64}),                                          /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
-            ));
+            )
+
+);
 INSTANTIATE_TEST_SUITE_P(Fag, Ts_Fag_Ascend910B2_UnpaddedAttention, Tc_Fag_UnpaddedAttention_BatchCase);
 
 class Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam : public Ts_Fag_Ascend910B2_UnpaddedAttention {};
@@ -487,8 +489,8 @@ const auto Tc_Fag_UnpaddedAttention_InvalidParam_BatchCase = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                          /* PrefixShapeType */
                     {},                                             /* PrefixTensorData */
-                    {28, 41, 57},                                   /* ActualSeqQTensorData */
-                    {28, 46, 56}),                                  /* ActualSeqKVTensorData */
+                    {28, 13, 16},                                   /* ActualSeqQLenList */
+                    {28, 18, 10}),                                  /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             )
 
@@ -515,14 +517,16 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_seqlen_dim_long)
                                ge::DataType::DT_BOOL,             /* AttentionMaskDtype */
                                PrefixShapeType::NONE,             /* PrefixShapeType */
                                {},                                /* PrefixTensorData */
-                               {},                                /* ActualSeqQTensorData */
-                               {}),                               /* ActualSeqKVTensorData */
+                               {},                                /* ActualSeqQLenList */
+                               {}),                               /* ActualSeqKVLenList */
                        FaCase::kTilingTemplatePriority_Invalid    /* TilingTemplatePriority */
     );
     int64_t tmpData = 32;
-    for (int64_t i = 0; i < 2049; i++) {
-        cur.mParam.actualSeqQLenTensorData.push_back(tmpData);
-        cur.mParam.actualSeqKVLenTensorData.push_back(tmpData);
+    cur.mParam.actualSeqQLenList.push_back(tmpData);
+    cur.mParam.actualSeqKVLenList.push_back(tmpData);
+    for (int64_t i = 0; i < 2048; i++) {
+        cur.mParam.actualSeqQLenList.push_back(0);
+        cur.mParam.actualSeqKVLenList.push_back(0);
     }
     ASSERT_TRUE(cur.Init());
     ASSERT_EQ(cur.Run(), (cur.mReverse.mExp.mSuccess));

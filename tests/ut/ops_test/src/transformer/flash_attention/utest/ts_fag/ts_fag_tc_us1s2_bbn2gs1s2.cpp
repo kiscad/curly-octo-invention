@@ -249,8 +249,8 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                                   ge::DataType::DT_BOOL,             /* AttentionMaskDtype */
                                   PrefixShapeType::B,                /* PrefixShapeType */
                                   {1, 2},                            /* PrefixTensorData */
-                                  {},                                /* ActualSeqQTensorData */
-                                  {})                                /* ActualSeqKVTensorData */
+                                  {},                                /* ActualSeqQLenList */
+                                  {})                                /* ActualSeqKVLenList */
                           ),
     FagCaseUs1s2Bbn2gs1s2("Fag_Us1s2Bbn2gs1s2_Case_008", true,                    /* CaseName, Enable */
                           "compress atten_mask mode not support s1 s2 2048 2048", /* DebugInfo */
@@ -527,8 +527,8 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCase = ::testing::Values(
                                   ge::DataType::DT_BOOL,              /* AttentionMaskDtype */
                                   PrefixShapeType::B,                 /* PrefixShapeType */
                                   {117, 319, 312, 334},               /* PrefixTensorData */
-                                  {},                                 /* ActualSeqQTensorData */
-                                  {})                                 /* ActualSeqKVTensorData */
+                                  {},                                 /* ActualSeqQLenList */
+                                  {})                                 /* ActualSeqKVLenList */
                           ),
     FagCaseUs1s2Bbn2gs1s2("Fag_Us1s2Bbn2gs1s2_Case_024", true,                    /* CaseName, Enable */
                           "",                                                     /* DebugInfo */
@@ -687,8 +687,8 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_InvalidPrefixCompressShape_BatchCase = ::testin
                                   ge::DataType::DT_BOOL,              /* AttentionMaskDtype */
                                   PrefixShapeType::B,                 /* PrefixShapeType */
                                   {117, 319, 312, 334},               /* PrefixTensorData */
-                                  {},                                 /* ActualSeqQTensorData */
-                                  {})                                 /* ActualSeqKVTensorData */
+                                  {},                                 /* ActualSeqQLenList */
+                                  {})                                 /* ActualSeqKVLenList */
                           )
 
 );

@@ -384,8 +384,8 @@ const auto Tc_Fag_Us1s2Bbn2_InvalidPrefixCompressShape_BatchCase = ::testing::Va
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::B,                             /* PrefixShapeType */
                     {332, 482, 196, 245, 177, 71},                  /* PrefixTensorData */
-                    {},                                             /* ActualSeqQTensorData */
-                    {}),                                            /* ActualSeqKVTensorData */
+                    {},                                             /* ActualSeqQLenList */
+                    {}),                                            /* ActualSeqKVLenList */
             FagCase::kTemplatePriority_Us1s2_Bbn2                   /* TilingTemplatePriority */
             )
 

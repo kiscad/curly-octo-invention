@@ -51,7 +51,8 @@ TEST_F(Ts_Fag_Ascend910B3, Tc_EmptyTensor_001)
                                  ge::DataType::DT_FLOAT16, ge::FORMAT_ND);
     case_->mParam.dq = Tensor("dq", {case_->mParam.b, 0, case_->mParam.h1}, "BSH EmptyTensor", ge::DataType::DT_FLOAT16,
                               ge::FORMAT_ND);
-    ASSERT_TRUE(case_->mReverseCtx.SetTilingDataMaxSize(ops::adv::tests::utils::Context::kDefaultTilingDataMaxSize * 2));
+    ASSERT_TRUE(
+        case_->mReverseCtx.SetTilingDataMaxSize(ops::adv::tests::utils::Context::kDefaultTilingDataMaxSize * 2));
 
     // 用例 执行
     ASSERT_TRUE(case_->Run());

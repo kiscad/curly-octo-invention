@@ -36,15 +36,15 @@ FaParam::FaParam(int64_t pB, int64_t pN2, int64_t pG, int64_t pS1, int64_t pS2, 
                  int64_t pInnerPrecise, int64_t pSparseMode, PseShapeType pPseShapeType,
                  DropMaskShapeType pDropMaskShapeType, PaddingMaskShapeType pPaddingMaskShapeType,
                  AttenMaskShapeType pAttenMaskShapeType, ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType,
-                 std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenTensorData,
-                 std::vector<int64_t> pActualSeqKvLenTensorData)
+                 std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenList,
+                 std::vector<int64_t> pActualSeqKvLenList)
     : b(pB), n2(pN2), g(pG), s1(pS1), s2(pS2), d(pD), dtype(pDtype), layoutType(pLayoutType), scale(pScale),
       keepProb(pKeepProb), preTokens(pPreTokens), nxtTokens(pNxtTokens), innerPrecise(pInnerPrecise),
       sparseMode(pSparseMode), pseShapeType(pPseShapeType), dropMaskShapeType(pDropMaskShapeType),
       paddingMaskShapeType(pPaddingMaskShapeType), attenMaskShapeType(pAttenMaskShapeType),
       attenMaskDtype(pAttenMaskDtype), prefixShapeType(pPrefixShapeType),
-      prefixTensorData(std::move(pPrefixTensorData)), actualSeqQLenTensorData(std::move(pActualSeqQLenTensorData)),
-      actualSeqKVLenTensorData(std::move(pActualSeqKvLenTensorData))
+      prefixTensorData(std::move(pPrefixTensorData)), actualSeqQLenList(std::move(pActualSeqQLenList)),
+      actualSeqKVLenList(std::move(pActualSeqKvLenList))
 {
 }
 
@@ -53,17 +53,17 @@ FaParam::FaParam(int64_t pB, int64_t pN2, int64_t pG, int64_t pS1, int64_t pS2, 
                  int64_t pInnerPrecise, int64_t pSparseMode, int64_t pPseType, PseShapeType pPseShapeType,
                  DropMaskShapeType pDropMaskShapeType, PaddingMaskShapeType pPaddingMaskShapeType,
                  AttenMaskShapeType pAttenMaskShapeType, ge::DataType pAttenMaskDtype, PrefixShapeType pPrefixShapeType,
-                 std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenTensorData,
-                 std::vector<int64_t> pActualSeqKvLenTensorData, std::vector<int64_t> pQStartIdxTensorData,
+                 std::vector<int64_t> pPrefixTensorData, std::vector<int64_t> pActualSeqQLenList,
+                 std::vector<int64_t> pActualSeqKvLenList, std::vector<int64_t> pQStartIdxTensorData,
                  std::vector<int64_t> pKVStartIdxTensorData)
     : b(pB), n2(pN2), g(pG), s1(pS1), s2(pS2), d(pD), dtype(pDtype), layoutType(pLayoutType), scale(pScale),
       keepProb(pKeepProb), preTokens(pPreTokens), nxtTokens(pNxtTokens), innerPrecise(pInnerPrecise),
       sparseMode(pSparseMode), pseType(pPseType), pseShapeType(pPseShapeType), dropMaskShapeType(pDropMaskShapeType),
       paddingMaskShapeType(pPaddingMaskShapeType), attenMaskShapeType(pAttenMaskShapeType),
       attenMaskDtype(pAttenMaskDtype), prefixShapeType(pPrefixShapeType),
-      prefixTensorData(std::move(pPrefixTensorData)), actualSeqQLenTensorData(std::move(pActualSeqQLenTensorData)),
-      actualSeqKVLenTensorData(std::move(pActualSeqKvLenTensorData)),
-      qStartIdxTensorData(std::move(pQStartIdxTensorData)), kvStartIdxTensorData(std::move(pKVStartIdxTensorData))
+      prefixTensorData(std::move(pPrefixTensorData)), actualSeqQLenList(std::move(pActualSeqQLenList)),
+      actualSeqKVLenList(std::move(pActualSeqKvLenList)), qStartIdxTensorData(std::move(pQStartIdxTensorData)),
+      kvStartIdxTensorData(std::move(pKVStartIdxTensorData))
 {
 }
 
@@ -100,21 +100,22 @@ bool FaParam::Init()
             break;
         case LayoutType::TND:
             layout = "TND";
-            t1 = actualSeqQLenTensorData.empty() ? t1 : actualSeqQLenTensorData.back();
-            t2 = actualSeqKVLenTensorData.empty() ? t2 : actualSeqKVLenTensorData.back();
-            if (actualSeqQLenTensorData.size() > 1) {
-                auto &arr1 = actualSeqQLenTensorData;
-                auto &arr2 = actualSeqKVLenTensorData;
-                for (auto it1 = arr1.begin(), it2 = arr2.begin(); it1 != arr1.end() && it2 != arr2.end();
-                     ++it1, ++it2) {
-                    if (it1 == arr1.begin()) {
-                        productS1S2 += *it1 * *it2;
-                    } else {
-                        productS1S2 += (*it1 - *(it1 - 1)) * (*it2 - *(it2 - 1));
-                    }
-                }
-            } else {
-                productS1S2 = t1 * t2;
+
+            /* 按 Q, KV 生成累加序列 */
+            for (long &it : actualSeqQLenList) {
+                auto pre = actualSeqQLenTensorData.empty() ? 0 : actualSeqQLenTensorData.back();
+                actualSeqQLenTensorData.push_back(it + pre);
+                t1 += it;
+            }
+            for (long &it : actualSeqKVLenList) {
+                auto pre = actualSeqKVLenTensorData.empty() ? 0 : actualSeqKVLenTensorData.back();
+                actualSeqKVLenTensorData.push_back(it + pre);
+                t2 += it;
+            }
+
+            for (auto it1 = actualSeqQLenList.begin(), it2 = actualSeqKVLenList.begin();
+                 it1 != actualSeqQLenList.end() && it2 != actualSeqKVLenList.end(); ++it1, ++it2) {
+                productS1S2 += *it1 * *it2;
             }
             layout1 = {t1, n1, d};
             layout2 = {t2, n2, d};

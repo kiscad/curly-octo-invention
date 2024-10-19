@@ -96,8 +96,8 @@ const auto Tc_Fag_Kernel_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::B,                             /* PrefixShapeType */
                     {32},                                           /* PrefixTensorData */
-                    {1},                                            /* ActualSeqQTensorData */
-                    {1024}),                                        /* ActualSeqKVTensorData */
+                    {1},                                            /* ActualSeqQLenList */
+                    {1024}),                                        /* ActualSeqKVLenList */
             Case::kTilingTemplatePriority_Invalid                   /* TilingTemplatePriority */
             )
 

@@ -944,8 +944,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_026)
     cs.mParam.innerPrecise = 0;
     cs.mParam.sparseMode = 6;
     cs.mParam.prefixTensorData = {2500};
-    cs.mParam.actualSeqQLenTensorData = {2048};
-    cs.mParam.actualSeqKVLenTensorData = {3028};
+    cs.mParam.actualSeqQLenList = {2048};
+    cs.mParam.actualSeqKVLenList = {3028};
 
     /**
      * 运行用例
@@ -1797,8 +1797,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_050)
     cs.mParam.innerPrecise = 0;
     cs.mParam.sparseMode = 6;
     cs.mParam.prefixTensorData = {2500};
-    cs.mParam.actualSeqQLenTensorData = {2048};
-    cs.mParam.actualSeqKVLenTensorData = {3028};
+    cs.mParam.actualSeqQLenList = {2048};
+    cs.mParam.actualSeqKVLenList = {3028};
 
     /**
      * 运行用例

@@ -46,8 +46,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 2, 3},                                      /* ActualSeqQLenTensorData */
-                   {1, 2, 3},                                      /* actualSeqKVLenTensorData */
+                   {1, 1, 1},                                      /* ActualSeqQLenList */
+                   {1, 1, 1},                                      /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -72,8 +72,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 2, 3},                                      /* ActualSeqQLenTensorData */
-                   {1, 2, 3},                                      /* actualSeqKVLenTensorData */
+                   {1, 1, 1},                                      /* ActualSeqQLenList */
+                   {1, 1, 1},                                      /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -98,8 +98,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 2, 3},                                      /* ActualSeqQLenTensorData */
-                   {1, 2, 3},                                      /* actualSeqKVLenTensorData */
+                   {1, 1, 1},                                      /* ActualSeqQLenList */
+                   {1, 1, 1},                                      /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -124,8 +124,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 2, 3},                                      /* ActualSeqQLenTensorData */
-                   {1, 2, 3},                                      /* actualSeqKVLenTensorData */
+                   {1, 1, 1},                                      /* ActualSeqQLenList */
+                   {1, 1, 1},                                      /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -150,8 +150,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 2, 3},                                      /* ActualSeqQLenTensorData */
-                   {1, 2, 3},                                      /* actualSeqKVLenTensorData */
+                   {1, 1, 1},                                      /* ActualSeqQLenList */
+                   {1, 1, 1},                                      /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -176,8 +176,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 2, 3},                                      /* ActualSeqQLenTensorData */
-                   {1, 2, 3},                                      /* actualSeqKVLenTensorData */
+                   {1, 1, 1},                                      /* ActualSeqQLenList */
+                   {1, 1, 1},                                      /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -202,8 +202,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 2, 3},                                      /* ActualSeqQLenTensorData */
-                   {1, 2, 3},                                      /* actualSeqKVLenTensorData */
+                   {1, 1, 1},                                      /* ActualSeqQLenList */
+                   {1, 1, 1},                                      /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -228,8 +228,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 2, 3},                                      /* ActualSeqQLenTensorData */
-                   {1, 2, 3},                                      /* actualSeqKVLenTensorData */
+                   {1, 1, 1},                                      /* ActualSeqQLenList */
+                   {1, 1, 1},                                      /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -254,8 +254,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {1, 3, 6, 8},                                   /* ActualSeqQLenTensorData */
-                   {1, 2, 4, 8},                                   /* actualSeqKVLenTensorData */
+                   {1, 2, 3, 2},                                   /* ActualSeqQLenList */
+                   {1, 1, 2, 2},                                   /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -280,8 +280,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {3, 5, 7, 8},                                   /* ActualSeqQLenTensorData */
-                   {1, 3, 6, 9},                                   /* actualSeqKVLenTensorData */
+                   {3, 5, 2, 1},                                   /* ActualSeqQLenList */
+                   {1, 3, 6, 3},                                   /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -306,8 +306,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {3, 1, 6, 3},                                   /* ActualSeqQLenTensorData */
-                   {4, 2, 1, 2},                                   /* actualSeqKVLenTensorData */
+                   {3, 1, 6, 3},                                   /* ActualSeqQLenList */
+                   {4, 2, 1, 2},                                   /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            ),
@@ -332,10 +332,11 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE,                          /* PrefixShapeType */
                    {},                                             /* PrefixTensorData */
-                   {5, 4, 2, 4},                                   /* ActualSeqQLenTensorData */
-                   {4, 6, 5, 3},                                   /* actualSeqKVLenTensorData */
+                   {5, 4, 2, 4},                                   /* ActualSeqQLenList */
+                   {4, 6, 5, 3},                                   /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
            )
+
 );
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fa_Ascend910B2_Pse, Tc_Fa_Pse_Case);
