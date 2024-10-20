@@ -3037,11 +3037,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         }
         bool isLeftPadding = ((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr));
         OPS_ERR_IF(((keyAntiquantModeMsd != 0 && keyAntiquantModeMsd != 1 && keyAntiquantModeMsd == valueAntiquantModeMsd) || keyAntiquantModeMsd != valueAntiquantModeMsd),
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantMode(%ld) or valueAntiquantMode(%ld) is not correct, keyAntiquantMode and valueAntiquantMode only support per-token when keyAntiquantScale or valueAntiquantScale is enabled", 
-                        keyAntiquantModeMsd, valueAntiquantModeMsd),
-                        return ge::GRAPH_FAILED);
-        OPS_ERR_IF((keyAntiquantModeMsd == 0 || valueAntiquantModeMsd == 0),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantMode(%ld) or valueAntiquantMode(%ld) is not correct, per-tensor and per-channel is not supported when keyAntiquantScale or valueAntiquantScale is enabled", 
+                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyAntiquantMode(%ld) or valueAntiquantMode(%ld) is not correct, keyAntiquantMode and valueAntiquantMode only support per-token and per-channel when keyAntiquantScale or valueAntiquantScale is enabled", 
                         keyAntiquantModeMsd, valueAntiquantModeMsd),
                         return ge::GRAPH_FAILED);
         OPS_ERR_IF((contextKeyParams.kDataType == ge::DT_INT4 || contextKeyParams.vDataType == ge::DT_INT4),

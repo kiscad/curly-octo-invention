@@ -778,14 +778,14 @@ protected:
             pipe_barrier(PIPE_V);
         }
         
-        if (PFAT::msdMode == MsdMode::MSD_ON && 
-		    (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 0)) {
-            LocalTensor<float> qRowSumUb = msdQRowSumBuff[0].Get<float>(); // to be modified by perchannel
-            uint32_t gSize = this->tilingData->promptAttentionBaseParams.seqSize;
-            Muls(qRowSumUb, qRowSumUb, static_cast<float>(this->tilingData->promptAttentionBaseParams.scaleValue), gSize * FP32_ONE_BLOCK_SIZE_PFA);
-            pipe_barrier(PIPE_V);
-            Add(lseUb, lseUb, qRowSumUb, gSize * FP32_ONE_BLOCK_SIZE_PFA);
-            pipe_barrier(PIPE_V);
+        if (PFAT::msdMode == MsdMode::MSD_ON) {
+            if (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 0 and this->msdIsKOffsetExist) {
+                LocalTensor<float> &qRowSumUb = this->msdRowSumUb[this->headParams->gmPingpong];
+                Muls(qRowSumUb, qRowSumUb, static_cast<float>(this->tilingData->promptAttentionBaseParams.scaleValue), souterSize * FP32_ONE_BLOCK_SIZE_PFA);
+                pipe_barrier(PIPE_V);
+                Add(lseUb, lseUb, qRowSumUb, souterSize * FP32_ONE_BLOCK_SIZE_PFA);
+                pipe_barrier(PIPE_V);
+            }
         }
 
         if (likely(souterSize % 8 == 0)) {      // copyout element num is 32B aligned, can use DataCopy to acquire high performance
