@@ -765,6 +765,48 @@ ge::graphStatus IFATiling::CheckKVAntiQuantParaShapeLegal(const gert::Shape &inp
     return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus IFATiling::CheckAntiQuantParamKeyType(const gert::Tensor *antiquantOffsetTensor,
+                                                      const gert::CompileTimeTensorDesc *antiquantScaleDesc,
+                                                      const gert::CompileTimeTensorDesc *antiquantOffsetDesc)
+{
+    ge::DataType antiquantScaleType = antiquantScaleDesc->GetDataType();
+    if (antiquantScaleType != inputQType_) {
+        OPS_LOG_E(context_->opName, "illegal datatype of antiquant scale, it should be same with input qtype");
+        return ge::GRAPH_FAILED;
+    }
+
+    if (antiquantOffsetTensor != nullptr && antiquantOffsetDesc != nullptr) {
+        ge::DataType antiquantOffsetType = antiquantOffsetDesc->GetDataType();
+        if (antiquantScaleType != antiquantOffsetType) {
+            OPS_LOG_E(context_->opName, "datatype of antiquant scale and antiquant offset should be the same");
+            return ge::GRAPH_FAILED;
+        }
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckAntiQuantParamValueType(const gert::Tensor *antiquantOffsetTensor,
+                                                        const gert::CompileTimeTensorDesc *antiquantScaleDesc,
+                                                        const gert::CompileTimeTensorDesc *antiquantOffsetDesc)
+{
+    ge::DataType antiquantScaleType = antiquantScaleDesc->GetDataType();
+    if (antiquantScaleType != ge::DT_FLOAT) {
+        OPS_LOG_E(context_->opName, "per-token mode is enabled, datatype of antiquant scale should be float32 ");
+        return ge::GRAPH_FAILED;
+    }
+
+    if (antiquantOffsetTensor != nullptr && antiquantOffsetDesc != nullptr) {
+        ge::DataType antiquantOffsetType = antiquantOffsetDesc->GetDataType();
+        if (antiquantScaleType != antiquantOffsetType) {
+            OPS_LOG_E(context_->opName, "datatype of antiquant scale and antiquant offset should be the same");
+            return ge::GRAPH_FAILED;
+        }
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus IFATiling::ProcessAntiQuant()
 {
     auto antiquantScaleTensor = context_->antiquantScale.tensor;
@@ -778,6 +820,7 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
     auto valueAntiquantScaleTensor = context_->valueAntiquantScale.tensor;
     auto valueAntiquantOffsetTensor = context_->valueAntiquantOffset.tensor;
     auto valueAntiquantOffsetDesc = context_->valueAntiquantOffset.desc;
+    auto valueAntiquantScaleDesc = context_->valueAntiquantScale.desc;
     if (!antiQuantFlag_ && (antiquantScaleTensor != nullptr || antiquantOffsetTensor != nullptr ||
                             keyAntiquantScaleTensor != nullptr || keyAntiquantOffsetTensor != nullptr ||
                             valueAntiquantScaleTensor != nullptr || valueAntiquantOffsetTensor != nullptr)) {
@@ -809,6 +852,8 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
         OPS_LOG_E(context_->opName, "keyAntiquantScaleTensor is null, but keyAntiquantOffsetTensor exist");
         return ge::GRAPH_FAILED;
     }
+    uint32_t keyAntiquantMode_kvSep = context_->keyAntiquantMode != nullptr ? *context_->keyAntiquantMode : 0;
+    uint32_t valueAntiquantMode_kvSep = context_->valueAntiquantMode != nullptr ? *context_->valueAntiquantMode : 0;
     if (keyAntiquantOffsetTensor != nullptr && valueAntiquantOffsetTensor != nullptr) {
         OPS_ERR_IF((keyAntiquantOffsetDesc == nullptr),
                    OPS_LOG_E(context_->opName, "keyAntiquantScaleTensor isn't nullptr, keyAntiquantOffsetDesc is null"),
@@ -817,21 +862,27 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
             (valueAntiquantOffsetDesc == nullptr),
             OPS_LOG_E(context_->opName, "valueAntiquantScaleTensor isn't nullptr, valueAntiquantOffsetDesc is null"),
             return ge::GRAPH_FAILED);
-        OPS_ERR_IF((keyAntiquantOffsetDesc->GetDataType() != valueAntiquantOffsetDesc->GetDataType()),
-                   OPS_LOG_E(context_->opName,
-                             "valueAntiquantScaleDesc and keyAntiquantScaleDesc should have the same data type"),
-                   return ge::GRAPH_FAILED);
-        if (!ShapeEqual(keyAntiquantOffsetTensor->GetStorageShape(), valueAntiquantOffsetTensor->GetStorageShape())) {
-            OPS_LOG_E(context_->opName,
-                      "keyAntiquantOffsetTensor and valueAntiquantOffsetTensor should have the same shape");
-            return ge::GRAPH_FAILED;
+        if (keyAntiquantMode_kvSep != 0 || valueAntiquantMode_kvSep != 1) {
+            OPS_ERR_IF((keyAntiquantOffsetDesc->GetDataType() != valueAntiquantOffsetDesc->GetDataType()),
+                    OPS_LOG_E(context_->opName,
+                                "valueAntiquantScaleDesc and keyAntiquantScaleDesc should have the same data type"),
+                    return ge::GRAPH_FAILED);
+        }
+        if (keyAntiquantMode_kvSep != 0 || valueAntiquantMode_kvSep != 1) {
+            if (!ShapeEqual(keyAntiquantOffsetTensor->GetStorageShape(), valueAntiquantOffsetTensor->GetStorageShape())) {
+                OPS_LOG_E(context_->opName,
+                        "keyAntiquantOffsetTensor and valueAntiquantOffsetTensor should have the same shape");
+                return ge::GRAPH_FAILED;
+            }
         }
     }
     if (keyAntiquantScaleTensor != nullptr && valueAntiquantScaleTensor != nullptr) {
-        if (!ShapeEqual(keyAntiquantScaleTensor->GetStorageShape(), valueAntiquantScaleTensor->GetStorageShape())) {
-            OPS_LOG_E(context_->opName,
-                      "keyAntiquantScaleTensor and valueAntiquantScaleTensor should have the same shape");
-            return ge::GRAPH_FAILED;
+        if (keyAntiquantMode_kvSep != 0 || valueAntiquantMode_kvSep != 1) {
+            if (!ShapeEqual(keyAntiquantScaleTensor->GetStorageShape(), valueAntiquantScaleTensor->GetStorageShape())) {
+                OPS_LOG_E(context_->opName,
+                        "keyAntiquantScaleTensor and valueAntiquantScaleTensor should have the same shape");
+                return ge::GRAPH_FAILED;
+            }
         }
         kvAntiParamSplitFlag_ = true;
     }
@@ -840,36 +891,50 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
         uint32_t keyAntiquantMode = context_->keyAntiquantMode != nullptr ? *context_->keyAntiquantMode : 0;
         uint32_t valueAntiquantMode = context_->valueAntiquantMode != nullptr ? *context_->valueAntiquantMode : 0;
         if (keyAntiquantMode != valueAntiquantMode) {
-            OPS_LOG_E(context_->opName, "keyAntiquantMode and valueAntiquantMode should be the same");
-            return ge::GRAPH_FAILED;
+            if (keyAntiquantMode != 0 || valueAntiquantMode != 1){
+                OPS_LOG_E(context_->opName, "keyAntiquantMode and valueAntiquantMode should be the same");
+                return ge::GRAPH_FAILED;
+            }
         }
-        antiquantMode_ = keyAntiquantMode;
-        OPS_LOG_D(context_->opName, "org antiquantMode value:%u", antiquantMode_);
-        if(CheckKVAntiQuantMode() != ge::GRAPH_SUCCESS) {
-            return ge::GRAPH_FAILED;
-        }
+        if (keyAntiquantMode == 0 && valueAntiquantMode == 1) {
+            antiquantMode_ = PER_CHANNEL_TOKEN_MODE;
+            if (CheckAntiQuantParamKeyType(keyAntiquantOffsetTensor, keyAntiquantScaleDesc,
+                                           keyAntiquantOffsetDesc) == ge::GRAPH_FAILED) {
+                return ge::GRAPH_FAILED;
+            }
+            if (CheckAntiQuantParamValueType(valueAntiquantOffsetTensor, valueAntiquantScaleDesc,
+                                             valueAntiquantOffsetDesc) == ge::GRAPH_FAILED) {
+                return ge::GRAPH_FAILED;
+            }
+        } else {
+            antiquantMode_ = keyAntiquantMode;
+            OPS_LOG_D(context_->opName, "org antiquantMode value:%u", antiquantMode_);
+            if(CheckKVAntiQuantMode() != ge::GRAPH_SUCCESS) {
+                return ge::GRAPH_FAILED;
+            }
 
-        if (antiquantMode_ == DEQUANT_PER_TENSOR_HEAD_MODE) { // 2:per tensor head
-          antiquantMode_ = PER_CHANNEL_MODE;
-          antiquantPerHeadFlag_ = 1;
+            if (antiquantMode_ == DEQUANT_PER_TENSOR_HEAD_MODE) { // 2:per tensor head
+                antiquantMode_ = PER_CHANNEL_MODE;
+                antiquantPerHeadFlag_ = 1;
+            }
+            if (antiquantMode_ == DEQUANT_PER_TOKEN_HEAD_MODE) { // 3:per token head
+                antiquantMode_ = PER_TOKEN_MODE;
+                antiquantPerHeadFlag_ = 1;
+            }
+            if (antiquantMode_ == DEQUANT_PER_TOKEN_PA_MODE) { // 4:per token + pageAttention scale/offset
+                antiquantMode_ = PER_TOKEN_MODE;
+                antiquantParamsInPagedAttentionFlag_ = 1;
+            }
+            if (antiquantMode_ == DEQUANT_PER_TOKEN_HEAD_PA_MODE) { // 5:per token head + pageAttention scale/offset
+                antiquantMode_ = PER_TOKEN_MODE;
+                antiquantPerHeadFlag_ = 1;
+                antiquantParamsInPagedAttentionFlag_ = 1;
+            }
+            OPS_ERR_IF(antiquantParamsInPagedAttentionFlag_ && !pageAttentionFlag_,
+                        OPS_LOG_E(context_->opName,
+                            "keyAntiquantMode/valueAntiquantMode 4 and 5 use page attention to manage scale/offset, must be used in page attention scene"),
+                        return ge::GRAPH_FAILED);
         }
-        if (antiquantMode_ == DEQUANT_PER_TOKEN_HEAD_MODE) { // 3:per token head
-          antiquantMode_ = PER_TOKEN_MODE;
-          antiquantPerHeadFlag_ = 1;
-        }
-        if (antiquantMode_ == DEQUANT_PER_TOKEN_PA_MODE) { // 4:per token + pageAttention scale/offset
-          antiquantMode_ = PER_TOKEN_MODE;
-          antiquantParamsInPagedAttentionFlag_ = 1;
-        }
-        if (antiquantMode_ == DEQUANT_PER_TOKEN_HEAD_PA_MODE) { // 5:per token head + pageAttention scale/offset
-          antiquantMode_ = PER_TOKEN_MODE;
-          antiquantPerHeadFlag_ = 1;
-          antiquantParamsInPagedAttentionFlag_ = 1;
-        }
-        OPS_ERR_IF(antiquantParamsInPagedAttentionFlag_ && !pageAttentionFlag_,
-                    OPS_LOG_E(context_->opName,
-                        "keyAntiquantMode/valueAntiquantMode 4 and 5 use page attention to manage scale/offset, must be used in page attention scene"),
-                    return ge::GRAPH_FAILED);
         if (CheckAntiQuantParam(keyAntiquantScaleTensor, keyAntiquantOffsetTensor, keyAntiquantScaleDesc,
                                 keyAntiquantOffsetDesc) == ge::GRAPH_FAILED) {
             return ge::GRAPH_FAILED;
@@ -984,7 +1049,7 @@ uint32_t IFATiling::GetAntiquantSeqLength()
         return seqSize_;
     }
     const size_t antiquantSIdx = 2;
-    return kvAntiParamSplitFlag_ ? context_->keyAntiquantScale.tensor->GetStorageShape().GetDim(antiquantSIdx) :
+    return kvAntiParamSplitFlag_ ? context_->valueAntiquantScale.tensor->GetStorageShape().GetDim(antiquantSIdx) :
                                    context_->antiquantScale.tensor->GetStorageShape().GetDim(antiquantSIdx);
 }
 
@@ -1740,8 +1805,13 @@ ge::graphStatus IFATiling::GenTilingKey()
 
     uint64_t baseOffset =
         modeVal * IFA_TILINGKEYOFFSET + (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
-    context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                         (paVal + splitKvVal + antiquantModeVal));
+    if (antiquantMode_ == PER_TOKEN_MODE || antiquantMode_ == PER_CHANNEL_MODE){
+        context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
+                                                            (paVal + splitKvVal + antiquantModeVal));
+    } else {
+        context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
+                                                            (paVal + splitKvVal), antiquantMode_);
+    }
     OPS_LOG_D(context_->opName, "IFA tilingKey:%llu", context_->tilingKey);
 
     return ge::GRAPH_SUCCESS;

@@ -82,12 +82,14 @@ public:
     static constexpr bool PAGE_ATTENTION = IFAT::pageAttention;
     static constexpr bool FLASH_DECODE = IFAT::flashDecode;
     static constexpr LAYOUT LAYOUT_T = IFAT::layout;
-    static constexpr bool PER_TOKEN = IFAT::perToken;
+    static constexpr uint8_t PER_CHANNEL_MODE = 0; // 伪量化 K V per-channel
+    static constexpr uint8_t PER_TOKEN_MODE = 1; // 伪量化 K V per-token
+    static constexpr uint8_t ANTIQUANT_MODE = IFAT::antiquantMode;
 
     static constexpr bool ANTIQUANT = !IsSameType<Q_T, KV_T>::value;
     static constexpr bool QUANT = (IsSameType<Q_T, KV_T>::value && IsSameType<KV_T, int8_t>::value);
-    static constexpr bool ANTIQUANT_PER_TOKEN = (ANTIQUANT && PER_TOKEN);
-    static constexpr bool ANTIQUANT_PER_CHANNEL = (ANTIQUANT && !PER_TOKEN);
+    static constexpr bool ANTIQUANT_PER_TOKEN = (ANTIQUANT && (ANTIQUANT_MODE == PER_TOKEN_MODE));
+    static constexpr bool ANTIQUANT_PER_CHANNEL = (ANTIQUANT && (ANTIQUANT_MODE == PER_CHANNEL_MODE));
     using ANTIQ_PARAMS_T = typename AscendC::Conditional<ANTIQUANT_PER_TOKEN, T, Q_T>::type;
     using MM_OUT_T = typename AscendC::Conditional<(ANTIQUANT || QUANT), int32_t, T>::type;
 

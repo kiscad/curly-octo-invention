@@ -248,6 +248,7 @@ constexpr uint32_t DIM_PER_TOKEN_KvSplit = 2;
 constexpr uint32_t DIM_PER_TOKEN = 3;
 constexpr uint32_t PER_CHANNEL_MODE = 0;
 constexpr uint32_t PER_TOKEN_MODE = 1;
+constexpr uint32_t PER_CHANNEL_TOKEN_MODE = 2;
 constexpr uint32_t DEQUANT_PER_CHANNEL_MODE = 0; // 下面的0~4代表用户输入的数值，与上面的PER_CHANNEL_MODE、PER_TOKEN_MODE含义不同
 constexpr uint32_t DEQUANT_PER_TOKEN_MODE = 1;
 constexpr uint32_t DEQUANT_PER_TENSOR_HEAD_MODE = 2;
@@ -335,6 +336,12 @@ private:
                                         const gert::Tensor *antiquantOffsetTensor,
                                         const gert::CompileTimeTensorDesc *antiquantScaleDesc,
                                         const gert::CompileTimeTensorDesc *antiquantOffsetDesc);
+    ge::graphStatus CheckAntiQuantParamKeyType(const gert::Tensor *antiquantOffsetTensor,
+                                               const gert::CompileTimeTensorDesc *antiquantScaleDesc,
+                                               const gert::CompileTimeTensorDesc *antiquantOffsetDesc);
+    ge::graphStatus CheckAntiQuantParamValueType(const gert::Tensor *antiquantOffsetTensor,
+                                                 const gert::CompileTimeTensorDesc *antiquantScaleDesc,
+                                                 const gert::CompileTimeTensorDesc *antiquantOffsetDesc);
     ge::graphStatus CheckSupportKVLeftPadding();
     ge::graphStatus CheckInputFormatAndLimits();
     ge::graphStatus CheckInputParameterFormat();

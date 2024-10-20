@@ -549,8 +549,8 @@ ge::graphStatus IFATiling::CheckAntiQuantParam(const gert::Tensor *antiquantScal
                                                const gert::CompileTimeTensorDesc *antiquantScaleDesc,
                                                const gert::CompileTimeTensorDesc *antiquantOffsetDesc)
 {
-    OPS_ERR_IF((antiquantMode_ != 0) && (antiquantMode_ != 1), // unseparated antiquant need this
-               OPS_LOG_E(context_->opName, "antiquantMode value:%u is invalid, it should be 0 or 1", antiquantMode_),
+    OPS_ERR_IF((antiquantMode_ != 0) && (antiquantMode_ != 1) && (antiquantMode_ != 2), // unseparated antiquant need this
+               OPS_LOG_E(context_->opName, "antiquantMode value:%u is invalid, it should be 0 or 1 or 2", antiquantMode_),
                return ge::GRAPH_FAILED);
     if (antiquantScaleTensor == nullptr) {
         OPS_LOG_E(context_->opName, "KV antiquant is enabled, but the input antiquant scale is NULL");

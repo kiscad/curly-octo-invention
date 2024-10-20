@@ -176,7 +176,7 @@ enum class LAYOUT {
 };
 
 template <typename Q_T, typename KV_T, typename OUT_T, typename ORIGIN_T, const bool PAGE_ATTENTION = false,
-          const bool FLASH_DECODE = false, LAYOUT LAYOUT_T = LAYOUT::BSH, const bool PER_TOKEN = false,
+          const bool FLASH_DECODE = false, LAYOUT LAYOUT_T = LAYOUT::BSH, const uint8_t ANTIQUANT_MODE = 0,
           const bool SHARED_PREFIX = false, typename... Args>
 struct IFAType {
     using queryType = Q_T;
@@ -186,7 +186,7 @@ struct IFAType {
     static constexpr bool pageAttention = PAGE_ATTENTION;
     static constexpr bool flashDecode = FLASH_DECODE;
     static constexpr LAYOUT layout = LAYOUT_T;
-    static constexpr bool perToken = PER_TOKEN;
+    static constexpr uint8_t antiquantMode = ANTIQUANT_MODE;
     static constexpr bool sharedPrefix = SHARED_PREFIX;
 };
 
