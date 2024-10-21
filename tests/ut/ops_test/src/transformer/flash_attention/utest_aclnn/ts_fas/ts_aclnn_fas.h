@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "ts_aclnn_fa.h"
+#include "ts_fa/ts_aclnn_fa.h"
 #include "aclnn_fas_case.h"
 
 using AclnnFasCase = ops::adv::tests::fas::AclnnFasCase;

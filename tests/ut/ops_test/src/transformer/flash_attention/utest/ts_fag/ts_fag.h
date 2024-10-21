@@ -13,7 +13,7 @@
  * \brief FlashAttentionScoreGrad UTest 基类定义.
  */
 
-#include "ts_fa.h"
+#include "ts_fa/ts_fa.h"
 #include "fag_case.h"
 
 using FagCase = ops::adv::tests::fag::FagCase;

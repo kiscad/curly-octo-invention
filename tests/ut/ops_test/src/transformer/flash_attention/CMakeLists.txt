@@ -76,6 +76,54 @@ set(_FA_UTestCommonPrivateLinkLibrariesExt
         error_manager                   # 用于 FAG 指定模板优先级相关实现
 )
 
+# 由于:
+#   1. 自动反向(fa)相关用例存在, 且需使用 FA/FAG 所有业务二进制目标(Host/Kernel);
+#   2. flash_attention/comm 路径下目标需要依赖 FA/FAG Kernel 侧入口函数;
+# 所以 FA/FAG 相关用例需要编译 FA/FAG 所有业务二进制目标(Host/Kernel), 仅对用例做区分隔离. 即:
+#   1. FA/FAG 所有业务二进制目标(Host/Kernel)均需编译;
+#   2. 若只需执行 fas 相关用例, 仅会编译执行 ts_fas 及 ts_fa 相关用例, 反向 fag 类似;
+set(_FA_UtestSourcesExtForce)
+file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fa/*.cc")
+file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fa/*.cpp")
+list(APPEND _FA_UtestSourcesExtForce ${_Src1} ${_Src2})
+
+set(_FA_UtestAclnnSourcesExtForce)
+file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fa/*.cc")
+file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fa/*.cpp")
+list(APPEND _FA_UtestAclnnSourcesExtForce ${_Src1} ${_Src2})
+
+set(_Add_UTest_Fas OFF)
+set(_Add_UTest_Fag OFF)
+if ("ALL" IN_LIST TESTS_UT_OPS_TEST OR "all" IN_LIST TESTS_UT_OPS_TEST OR "flash_attention" IN_LIST TESTS_UT_OPS_TEST)
+    set(_Add_UTest_Fas ON)
+    set(_Add_UTest_Fag ON)
+endif ()
+if ("flash_attention_score" IN_LIST TESTS_UT_OPS_TEST)
+    set(_Add_UTest_Fas ON)
+endif ()
+if ("flash_attention_score_grad" IN_LIST TESTS_UT_OPS_TEST)
+    set(_Add_UTest_Fag ON)
+endif ()
+if (_Add_UTest_Fas)
+    file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fas/*.cc")
+    file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fas/*.cpp")
+    list(APPEND _FA_UtestSourcesExtForce ${_Src1} ${_Src2})
+
+    file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fas/*.cc")
+    file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fas/*.cpp")
+    list(APPEND _FA_UtestAclnnSourcesExtForce ${_Src1} ${_Src2})
+endif ()
+if (_Add_UTest_Fag)
+    file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fag/*.cc")
+    file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fag/*.cpp")
+    list(APPEND _FA_UtestSourcesExtForce ${_Src1} ${_Src2})
+
+    file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fag/*.cc")
+    file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fag/*.cpp")
+    list(APPEND _FA_UtestAclnnSourcesExtForce ${_Src1} ${_Src2})
+endif ()
+
+
 OpsTest_Level2_AddOp(
         SUB_SYSTEM                              transformer
         BRIEF                                   Fa
@@ -89,4 +137,8 @@ OpsTest_Level2_AddOp(
         KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT  ${_FA_OpKernelPrivateCompileDefinitionsExt}
         UTEST_COMMON_PRIVATE_INCLUDES_EXT       ${_FA_UTestCommonPrivateIncludeExt}
         UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT ${_FA_UTestCommonPrivateLinkLibrariesExt}
+        UTEST_SOURCES_EXT                       ${_FA_UtestSourcesExtForce}
+        UTEST_SOURCES_EXT_FORCE                 ON
+        UTEST_ACLNN_SOURCES_EXT                 ${_FA_UtestAclnnSourcesExtForce}
+        UTEST_ACLNN_SOURCES_EXT_FORCE           ON
 )

@@ -518,14 +518,16 @@ endfunction()
       BRIEF : 必选参数, 用于指定算子缩略名(建议以大驼峰命名, 与算子实际名称无强制对应关系), 如 Fag/Fas/Fa
       SNAKE : 必选参数, 用于指定算子全名, 如 flash_attention_score_grad
   multi_value_keywords:
-      UTEST_COMMON_PRIVATE_INCLUDES_EXT         : 可选参数, 额外头文件搜索路径 (Common)
-      UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT   : 可选参数, 额外链接库 (Common)
-      UTEST_SOURCES_EXT                         : 可选参数, 额外源文件 (UTest)
-      UTEST_PRIVATE_INCLUDES_EXT                : 可选参数, 额外头文件搜索路径 (UTest)
-      UTEST_PRIVATE_LINK_LIBRARIES_EXT          : 可选参数, 额外链接库 (UTest)
-      UTEST_ACLNN_SOURCES_EXT                   : 可选参数, 额外源文件 (UTest_Aclnn)
-      UTEST_ACLNN_PRIVATE_INCLUDES_EXT          : 可选参数, 额外头文件搜索路径 (UTest_Aclnn)
-      UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT    : 可选参数, 额外链接库 (UTest_Aclnn)
+      COMMON_PRIVATE_INCLUDES_EXT         : 可选参数, 额外头文件搜索路径 (Common)
+      COMMON_PRIVATE_LINK_LIBRARIES_EXT   : 可选参数, 额外链接库 (Common)
+      SOURCES_EXT                         : 可选参数, 额外源文件 (UTest)
+      SOURCES_EXT_FORCE                   : 可选参数, 强制使用 SOURCES_EXT 指定的额外源文件 (UTest), 不再自动寻找 utest 下源文件
+      PRIVATE_INCLUDES_EXT                : 可选参数, 额外头文件搜索路径 (UTest)
+      PRIVATE_LINK_LIBRARIES_EXT          : 可选参数, 额外链接库 (UTest)
+      ACLNN_SOURCES_EXT                   : 可选参数, 额外源文件 (UTest_Aclnn)
+      ACLNN_SOURCES_EXT_FORCE             : 可选参数, 强制使用 ACLNN_SOURCES_EXT 指定的额外源文件 (UTest_Aclnn), 不再自动寻找 utest_aclnn 下源文件
+      ACLNN_PRIVATE_INCLUDES_EXT          : 可选参数, 额外头文件搜索路径 (UTest_Aclnn)
+      ACLNN_PRIVATE_LINK_LIBRARIES_EXT    : 可选参数, 额外链接库 (UTest_Aclnn)
 
 备注说明:
   本函数提供编译算子对应 UTest 静态库 的功能.
@@ -539,7 +541,7 @@ function(OpsTest_Level1_AddUTestCaseStatic)
             TMP
             ""
             "BRIEF;SNAKE"
-            "SOURCES_EXT;PRIVATE_INCLUDES_EXT;PRIVATE_LINK_LIBRARIES_EXT"
+            "COMMON_PRIVATE_INCLUDES_EXT;COMMON_PRIVATE_LINK_LIBRARIES_EXT;SOURCES_EXT;SOURCES_EXT_FORCE;PRIVATE_INCLUDES_EXT;PRIVATE_LINK_LIBRARIES_EXT;ACLNN_SOURCES_EXT;ACLNN_SOURCES_EXT_FORCE;ACLNN_PRIVATE_INCLUDES_EXT;ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
             ""
             ${ARGN}
     )
@@ -571,27 +573,31 @@ function(OpsTest_Level1_AddUTestCaseStatic)
         target_include_directories(${_Target_UTest_Common}
                 PRIVATE
                     ${ASCEND_CANN_PACKAGE_PATH}/include
-                    ${TMP_UTEST_COMMON_PRIVATE_INCLUDES_EXT}
+                    ${TMP_COMMON_PRIVATE_INCLUDES_EXT}
         )
         target_link_libraries(${_Target_UTest_Common}
                 PRIVATE
                     ${_PrivateLinkLibraries}
-                    ${TMP_UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT}
+                    ${TMP_COMMON_PRIVATE_LINK_LIBRARIES_EXT}
                     ${_OpsTestUt_OpKernelLibraries}  # 当前各算子 common 内以 extern 方式声明 kernel 入口, 故添加依赖
         )
     endif ()
-    if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/utest)
-        set(_Target_UTest ${UTest_NamePrefix}_${TMP_BRIEF}_UTest_Case)
-        add_library(${_Target_UTest} STATIC)
+
+    set(_UTest_Sources ${TMP_SOURCES_EXT})
+    if (NOT TMP_SOURCES_EXT_FORCE)
         file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/*.cc")
         file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/*.cpp")
-        list(APPEND _UTest_Sources ${TMP_UTEST_SOURCES_EXT} ${_Src1} ${_Src2})
-        list(REMOVE_DUPLICATES _UTest_Sources)
+        list(APPEND _UTest_Sources ${_Src1} ${_Src2})
+    endif ()
+    list(REMOVE_DUPLICATES _UTest_Sources)
+    if (_UTest_Sources)
+        set(_Target_UTest ${UTest_NamePrefix}_${TMP_BRIEF}_UTest_Case)
+        add_library(${_Target_UTest} STATIC)
         target_sources(${_Target_UTest} PRIVATE ${_UTest_Sources})
         target_include_directories(${_Target_UTest}
                 PRIVATE
                     ${ASCEND_CANN_PACKAGE_PATH}/include
-                    ${TMP_UTEST_PRIVATE_INCLUDES_EXT}
+                    ${TMP_PRIVATE_INCLUDES_EXT}
                     ${CMAKE_CURRENT_SOURCE_DIR}/utest
         )
         target_link_libraries(${_Target_UTest}
@@ -599,23 +605,27 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                     ${_PrivateLinkLibraries}
                     $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
                     ${UTest_NamePrefix}_Utest
-                    ${TMP_UTEST_PRIVATE_LINK_LIBRARIES_EXT}
+                    ${TMP_PRIVATE_LINK_LIBRARIES_EXT}
                     ${_Target_UTest_Common}
         )
         set(_OpsTestUt_UTestCaseLibraries ${_OpsTestUt_UTestCaseLibraries} ${_Target_UTest} CACHE INTERNAL "" FORCE)
     endif ()
-    if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn)
-        set(_Target_UTest_Aclnn ${UTest_NamePrefix}_${TMP_BRIEF}_UTest_Case_Aclnn)
-        add_library(${_Target_UTest_Aclnn} STATIC)
+
+    set(_UTest_Aclnn_Sources ${TMP_ACLNN_SOURCES_EXT})
+    if (NOT TMP_ACLNN_SOURCES_EXT_FORCE)
         file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/*.cc")
         file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/*.cpp")
-        list(APPEND _UTest_Aclnn_Sources ${TMP_UTEST_SOURCES_EXT} ${_Src1} ${_Src2})
-        list(REMOVE_DUPLICATES _UTest_Aclnn_Sources)
+        list(APPEND _UTest_Aclnn_Sources ${_Src1} ${_Src2})
+    endif ()
+    list(REMOVE_DUPLICATES _UTest_Aclnn_Sources)
+    if (_UTest_Aclnn_Sources)
+        set(_Target_UTest_Aclnn ${UTest_NamePrefix}_${TMP_BRIEF}_UTest_Case_Aclnn)
+        add_library(${_Target_UTest_Aclnn} STATIC)
         target_sources(${_Target_UTest_Aclnn} PRIVATE ${_UTest_Aclnn_Sources})
         target_include_directories(${_Target_UTest_Aclnn}
                 PRIVATE
                     ${ASCEND_CANN_PACKAGE_PATH}/include
-                    ${TMP_UTEST_ACLNN_PRIVATE_INCLUDES_EXT}
+                    ${TMP_ACLNN_PRIVATE_INCLUDES_EXT}
                     ${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn
         )
         target_link_libraries(${_Target_UTest_Aclnn}
@@ -623,7 +633,7 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                     ${_PrivateLinkLibraries}
                     $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
                     ${UTest_NamePrefix}_Utest
-                    ${TMP_UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT}
+                    ${TMP_ACLNN_PRIVATE_LINK_LIBRARIES_EXT}
                     ${_Target_UTest_Common}
         )
         set(_OpsTestUt_UTestAclnnCaseLibraries ${_OpsTestUt_UTestAclnnCaseLibraries} ${_Target_UTest_Aclnn} CACHE INTERNAL "" FORCE)
@@ -653,9 +663,11 @@ endfunction()
       UTEST_COMMON_PRIVATE_INCLUDES_EXT         : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT   : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_SOURCES_EXT                         : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
+      UTEST_SOURCES_EXT_FORCE                   : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_PRIVATE_INCLUDES_EXT                : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_PRIVATE_LINK_LIBRARIES_EXT          : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_ACLNN_SOURCES_EXT                   : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
+      UTEST_ACLNN_SOURCES_EXT_FORCE             : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_ACLNN_PRIVATE_INCLUDES_EXT          : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT    : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
 ]]
@@ -664,7 +676,7 @@ function(OpsTest_Level2_AddOp)
             TMP
             ""
             "SUB_SYSTEM;BRIEF;SNAKE"
-            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;PROTO_SOURCES_EXT;PROTO_PRIVATE_INCLUDES_EXT;PROTO_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;UTEST_COMMON_PRIVATE_INCLUDES_EXT;UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT;UTEST_SOURCES_EXT;UTEST_PRIVATE_INCLUDES_EXT;UTEST_PRIVATE_LINK_LIBRARIES_EXT;UTEST_ACLNN_SOURCES_EXT;UTEST_ACLNN_PRIVATE_INCLUDES_EXT;UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
+            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;PROTO_SOURCES_EXT;PROTO_PRIVATE_INCLUDES_EXT;PROTO_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;UTEST_COMMON_PRIVATE_INCLUDES_EXT;UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT;UTEST_SOURCES_EXT;UTEST_SOURCES_EXT_FORCE;UTEST_PRIVATE_INCLUDES_EXT;UTEST_PRIVATE_LINK_LIBRARIES_EXT;UTEST_ACLNN_SOURCES_EXT;UTEST_ACLNN_SOURCES_EXT_FORCE;UTEST_ACLNN_PRIVATE_INCLUDES_EXT;UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
             ""
             ${ARGN}
     )
@@ -704,14 +716,16 @@ function(OpsTest_Level2_AddOp)
     OpsTest_Level1_AddUTestCaseStatic(
             BRIEF                                   ${TMP_BRIEF}
             SNAKE                                   ${TMP_SNAKE}
-            UTEST_COMMON_PRIVATE_INCLUDES_EXT       ${TMP_UTEST_COMMON_PRIVATE_INCLUDES_EXT}
-            UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT ${TMP_UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT}
-            UTEST_SOURCES_EXT                       ${TMP_UTEST_SOURCES_EXT}
-            UTEST_PRIVATE_INCLUDES_EXT              ${TMP_UTEST_PRIVATE_INCLUDES_EXT}
-            UTEST_PRIVATE_LINK_LIBRARIES_EXT        ${TMP_UTEST_PRIVATE_LINK_LIBRARIES_EXT}
-            UTEST_ACLNN_SOURCES_EXT                 ${TMP_UTEST_ACLNN_SOURCES_EXT}
-            UTEST_ACLNN_PRIVATE_INCLUDES_EXT        ${TMP_UTEST_ACLNN_PRIVATE_INCLUDES_EXT}
-            UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT  ${TMP_UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT}
+            COMMON_PRIVATE_INCLUDES_EXT             ${TMP_UTEST_COMMON_PRIVATE_INCLUDES_EXT}
+            COMMON_PRIVATE_LINK_LIBRARIES_EXT       ${TMP_UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT}
+            SOURCES_EXT                             ${TMP_UTEST_SOURCES_EXT}
+            SOURCES_EXT_FORCE                       ${TMP_UTEST_SOURCES_EXT_FORCE}
+            PRIVATE_INCLUDES_EXT                    ${TMP_UTEST_PRIVATE_INCLUDES_EXT}
+            PRIVATE_LINK_LIBRARIES_EXT              ${TMP_UTEST_PRIVATE_LINK_LIBRARIES_EXT}
+            ACLNN_SOURCES_EXT                       ${TMP_UTEST_ACLNN_SOURCES_EXT}
+            ACLNN_SOURCES_EXT_FORCE                 ${TMP_UTEST_ACLNN_SOURCES_EXT_FORCE}
+            ACLNN_PRIVATE_INCLUDES_EXT              ${TMP_UTEST_ACLNN_PRIVATE_INCLUDES_EXT}
+            ACLNN_PRIVATE_LINK_LIBRARIES_EXT        ${TMP_UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT}
     )
 endfunction()
 

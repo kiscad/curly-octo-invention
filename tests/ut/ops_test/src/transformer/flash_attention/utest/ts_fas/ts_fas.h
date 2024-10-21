@@ -13,7 +13,7 @@
  * \brief FlashAttentionScore UTest 基类定义.
  */
 
-#include "ts_fa.h"
+#include "ts_fa/ts_fa.h"
 #include "fas_case.h"
 
 using FasCase = ops::adv::tests::fas::FasCase;
