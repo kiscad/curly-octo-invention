@@ -249,7 +249,8 @@ void PromptFlashAttentionTiling::UpdateTilingKeyFlag(ContextParamsForPFATiling& 
     uint64_t binaryFlag = 0;
     auto queryDtype = contextKeyParams.inputDataType;
     auto kvDtype = contextKeyParams.kDataType;
-    if ((queryDtype == ge::DT_FLOAT16) && (kvDtype == ge::DT_INT8)) {
+
+    if ((queryDtype == ge::DT_FLOAT16) && (kvDtype == ge::DT_INT8) && !(enableMsd)) {
         binaryFlag += 8;    // 4bit flag bit, the leftmost side indicates whether to perform inverse quantization operation, with a corresponding value of 2**3 = 8, and the remaining 3bit is reserved
     }
     tilingKey += (binaryFlag * 100000000000); // If inverse quantization is performed, tilingKey should increase by 8*100000000000.
@@ -358,7 +359,7 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     // The KV cache inverse quantization for CV diff currently only handles the case where Q in the CV diff template is FP16.
     if ((inputDataType == ge::DT_FLOAT16 || inputDataType == ge::DT_BF16) && (tilingMod == TilingMod::CVDIFF)) {
         tilingKey = 1012;    // 1012：CV diff, +1000; new_tiling, +10; not distinguishing between tail and total, +2.
-        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0;  // fp16 high precision mode, regarded as a type 600.
+        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || (enableMsd && contextKeyParams.inputDataType == ge::DT_FLOAT16 && contextKeyParams.kDataType == ge::DT_INT8) ? 600 : 0;  // fp16 high precision mode, regarded as a type 600.
         tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0;    // 100: bf16
         tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0; // When the output dtype is bf16, tilingKey should increase by 10000.
         tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0; // 20000: The situation of outputDataType == ge::DT_INT8
@@ -1948,8 +1949,8 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
         }
 
         // dtype verification
-        OPS_ERR_IF((quantScale2Type != ge::DT_BF16) && (quantScale2Type != ge::DT_FLOAT),
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale dtype(%s) only support bf16 and fp32.",
+        OPS_ERR_IF((quantScale2Type != ge::DT_BF16) && (quantScale2Type != ge::DT_FLOAT) && (quantScale2Type != ge::DT_FLOAT16),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale dtype(%s) only support bf16, fp16 and fp32 .",
                 g_strDataTypePfa.at(ValidPfaDataType(quantScale2Type)).c_str()),
                 return ge::GRAPH_FAILED);
         OPS_ERR_IF((quantOffset2Shape != nullptr) && (quantScale2Type != quantOffset2Type),
@@ -1958,6 +1959,10 @@ ge::graphStatus PromptFlashAttentionTiling::CheckPostQuantParams(const ContextPa
                 return ge::GRAPH_FAILED);
         OPS_ERR_IF((inputType != ge::DT_BF16) && (quantScale2Type == ge::DT_BF16),
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale and offset support bf16 only if input dtype(%s) is bf16.",
+                g_strDataTypePfa.at(ValidPfaDataType(inputType)).c_str()),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF((inputType != ge::DT_FLOAT16) && (quantScale2Type == ge::DT_FLOAT16),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "post quant scale and offset support fp16 only if input dtype(%s) is fp16.",
                 g_strDataTypePfa.at(ValidPfaDataType(inputType)).c_str()),
                 return ge::GRAPH_FAILED);
 
@@ -2866,12 +2871,16 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     // Perchannel judgment to be adapted, maintain the existing logic firstly.
     tilingData.promptAttentionBaseParams.set_isQuant2Perchannel(0);
     tilingData.promptAttentionBaseParams.set_isQuant2BF16(0);
+    tilingData.promptAttentionBaseParams.set_isQuant2FP16(0);
     if (outputType == ge::DT_INT8) {
         if (quantScale2Shape->GetStorageShape().GetShapeSize() > 1) {
             tilingData.promptAttentionBaseParams.set_isQuant2Perchannel(1);
         }
         if (contextKeyParams.quantScale2Type == ge::DT_BF16) {
             tilingData.promptAttentionBaseParams.set_isQuant2BF16(1);
+        }
+        if (contextKeyParams.quantScale2Type == ge::DT_FLOAT16 && contextKeyParams.hasKeyAntiquantScale && contextKeyParams.hasValueAntiquantScale){
+            tilingData.promptAttentionBaseParams.set_isQuant2FP16(1);
         }
     }
 
@@ -3050,8 +3059,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                          OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "LeftPadding is not supported when keyAntiquantScale or valueAntiquantScale is enabled"),
                          return ge::GRAPH_FAILED);
 
-        OPS_ERR_IF(contextKeyParams.inputDataType != ge::DT_BF16,
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "inputDataType is not bf16"),
+        OPS_ERR_IF((contextKeyParams.inputDataType != ge::DT_BF16) && (contextKeyParams.inputDataType != ge::DT_FLOAT16),
+                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "inputDataType is not bf16 or fp16"),
                          return ge::GRAPH_FAILED);
         OPS_ERR_IF((contextKeyParams.kDataType != contextKeyParams.vDataType),
                          OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "DataType of key(%d) not equal datatype of value(%d)", contextKeyParams.kDataType, contextKeyParams.vDataType),
@@ -3059,8 +3068,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         OPS_ERR_IF((contextKeyParams.kDataType != ge::DT_INT8) || (contextKeyParams.vDataType != ge::DT_INT8),
                          OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "DataType of key(%d) or datatype of value(%d) is not bf16", contextKeyParams.kDataType, contextKeyParams.vDataType),
                          return ge::GRAPH_FAILED);
-        OPS_ERR_IF((contextKeyParams.outputDataType != ge::DT_BF16) && (contextKeyParams.outputDataType != ge::DT_INT8),
-                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "DataType of output(%d) is not bf16 or int8", contextKeyParams.outputDataType),
+        OPS_ERR_IF((contextKeyParams.outputDataType != ge::DT_BF16) && (contextKeyParams.outputDataType != ge::DT_INT8) && (contextKeyParams.inputDataType != ge::DT_FLOAT16),
+                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "DataType of output(%d) is not bf16 or int8 or fp16", contextKeyParams.outputDataType),
                          return ge::GRAPH_FAILED);
 
         OPS_ERR_IF((contextKeyParams.KeyAntiquantScaleShape == nullptr) || (contextKeyParams.valueAntiquantScaleShape == nullptr) ,
@@ -3748,7 +3757,7 @@ bool PromptFlashAttentionTiling::FindOptimalTilingBasicBLock(PromptFlashAttentio
         uint32_t floatSize = 4;
         uint32_t bf16Size = 2;
         postQuantUbSize = 2 * floatSize * tilingData.promptAttentionBaseParams.get_headSize();     // 2: scale2, offset2
-        if (tilingData.promptAttentionBaseParams.get_isQuant2BF16() == 1) {
+        if (tilingData.promptAttentionBaseParams.get_isQuant2BF16() == 1 || tilingData.promptAttentionBaseParams.get_isQuant2FP16() == 1) {
             postQuantUbSize += 2 * bf16Size * tilingData.promptAttentionBaseParams.get_headSize(); // 2: scale2, offset2
         }
     }

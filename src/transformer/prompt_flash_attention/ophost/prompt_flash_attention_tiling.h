@@ -94,6 +94,7 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
   TILING_DATA_FIELD_DEF(int64_t, valueAntiquantMode);
   TILING_DATA_FIELD_DEF(uint32_t, hasKeyAntiquantOffset);
   TILING_DATA_FIELD_DEF(uint32_t, isMsd);
+  TILING_DATA_FIELD_DEF(uint32_t, isQuant2FP16);
 
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionBaseParamsOp, PromptAttentionBaseParams)
