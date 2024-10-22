@@ -10,6 +10,10 @@
 
 set -e
 
+########################################################################################################################
+# 预定义变量
+########################################################################################################################
+
 CURRENT_DIR=$(dirname $(readlink -f ${BASH_SOURCE[0]}))
 BUILD_DIR=${CURRENT_DIR}/build
 OUTPUT_DIR=${CURRENT_DIR}/output
@@ -21,6 +25,8 @@ UBSAN="false"
 COV="false"
 VERBOSE="false"
 
+PR_CHANGED_FILES=""  # PR场景, 修改文件清单, 可用于标识是否PR场景
+
 if [ "${USER_ID}" != "0" ]; then
     DEFAULT_TOOLKIT_INSTALL_DIR="${HOME}/Ascend/ascend-toolkit/latest"
     DEFAULT_INSTALL_DIR="${HOME}/Ascend/latest"
@@ -30,6 +36,10 @@ else
 fi
 
 CUSTOM_OPTION="-DBUILD_OPEN_PROJECT=ON"
+
+########################################################################################################################
+# 预定义函数
+########################################################################################################################
 
 function help_info() {
     echo "Usage: $0 [options]"
@@ -146,6 +156,10 @@ function build_kernel(){
     build ops_kernel
 }
 
+########################################################################################################################
+# 参数解析处理
+########################################################################################################################
+
 while [[ $# -gt 0 ]]; do
     case $1 in
     -h|--help)
@@ -205,10 +219,8 @@ while [[ $# -gt 0 ]]; do
         BUILD=ops_test_example
         ;;
     -f|--changed_list)
-        filelist_path="$2"
+        PR_CHANGED_FILES="$2"
         shift 2
-        changed_list=$(python3 "$CURRENT_DIR"/cmake/scripts/parse_changed_files.py -c "$CURRENT_DIR"/classify_rule.yaml -f "$filelist_path" get_related_ut)
-        TESTS_UT_OPS_TEST_CI_PR="ON"
         ;;
     --parent_job)
         PARENT_JOB="true"
@@ -277,15 +289,16 @@ if [ -n "${ascend_cmake_dir}" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DASCEND_CMAKE_DIR=${ascend_cmake_dir}"
 fi
 
-if [ -n "${changed_list}" ];then
-    TEST=${changed_list}
-fi
-
 if [ -n "${TEST}" ];then
-    CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST=${TEST}"
-    if [ -n "${TEST}" ];then
-      CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST_CI_PR=${TESTS_UT_OPS_TEST_CI_PR}"
+    if [ -n "${PR_CHANGED_FILES}" ];then
+        TEST=$(python3 "$CURRENT_DIR"/cmake/scripts/parse_changed_files.py -c "$CURRENT_DIR"/classify_rule.yaml -f "$PR_CHANGED_FILES" get_related_ut)
+        if [ -z "${TEST}" ]; then
+            log "Info: This PR didn't trigger any UTest."
+            exit 0
+        fi
+        CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST_CI_PR=ON"
     fi
+    CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST=${TEST}"
 fi
 
 if [ "${ASAN}" == "true" ];then
@@ -337,6 +350,10 @@ if [ "${PARENT_JOB}" == "false" ];then
 fi
 
 CUSTOM_OPTION="${CUSTOM_OPTION} -DCUSTOM_ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_PACKAGE_PATH} -DCHECK_COMPATIBLE=${CHECK_COMPATIBLE}"
+
+########################################################################################################################
+# 处理流程
+########################################################################################################################
 
 set_env
 
