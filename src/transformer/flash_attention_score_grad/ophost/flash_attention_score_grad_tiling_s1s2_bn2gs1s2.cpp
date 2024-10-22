@@ -91,6 +91,13 @@ constexpr uint32_t SYNC_GLOBAL_WORKSPACE_SIZE = 16 * 1024;
 constexpr uint32_t ADDR_ALIGN_SIZE = 512;
 constexpr uint32_t FIX_BASEMN_128 = 128;
 constexpr uint32_t FIX_BASEMN_256 = 256;
+constexpr uint32_t EVERY_BLOCK_INFO_DIM = 4;
+constexpr uint32_t S1OUTER_IDX = 0;
+constexpr uint32_t S2OUTER_IDX = 1;
+constexpr uint32_t S1TAIL_IDX = 2;
+constexpr uint32_t S2TAIL_IDX = 3;
+constexpr int64_t S2_BALANCE_ALIGN = 128;
+constexpr int64_t S1_BALANCE_ALIGN = 64;
 constexpr int64_t TND_CV_MIN_S1_AVG_2K = 2048;
 constexpr int64_t TND_CV_MAX_S2_AVG_256 = 256;
 constexpr int64_t TND_S2_AVG_128 = 128;
@@ -971,6 +978,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSplit()
             fBaseParams.s1CvRatio = CV_RATIO_4;
             fBaseParams.s2CvRatio = CV_RATIO_4;
         }
+        fBaseParams.isSplitBalance = true;
     }
 
     std::tuple<uint32_t, uint32_t, uint32_t> bestSplitRes = FuzzyForBestSplit();
@@ -1923,6 +1931,182 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::FillBlockInfo(
     }
 }
 
+bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::CheckForDichotomy(std::vector<int64_t> &nums, int64_t x, int64_t m)
+{
+    int64_t sum = 0;
+    int64_t cnt = 1;
+    for (long unsigned int i = 0; i < nums.size(); i++) {
+        if (sum + nums[i] > x) {
+            cnt++;
+            sum = nums[i];
+        } else {
+            sum += nums[i];
+        }
+    }
+    return (cnt <= m);
+}
+
+int64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetSplitArrayMinMaxSum(std::vector<int64_t> &s1s2WeightNums,
+                                                                     int64_t coreNum)
+{
+    int64_t left = 0;
+    int64_t right = 0;
+    for (long unsigned int i = 0; i < s1s2WeightNums.size(); i++) {
+        right += s1s2WeightNums[i];
+        if (left < s1s2WeightNums[i]) {
+            left = s1s2WeightNums[i];
+        }
+    }
+    while (left < right) {
+        int64_t mid = (left + right) >> 1;
+        if (CheckForDichotomy(s1s2WeightNums, mid, coreNum)) {
+            right = mid;
+        } else {
+            left = mid + 1;
+        }
+    }
+    return left;
+}
+
+void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::FillEveryBlockInfo(std::vector<std::vector<int64_t>> &everyBlockInfo) {
+    for (int64_t i = 0; i < fBaseParams.b; i++) {
+        int64_t actualS1Len = fBaseParams.actualSeqQlen[i];
+        int64_t actualS2Len = fBaseParams.actualSeqKvlen[i];
+        auto actualS1Outer = (actualS1Len + fBaseParams.s1CvInner - 1) / fBaseParams.s1CvInner;
+        auto actualS2Outer = (actualS2Len + fBaseParams.cvS2Inner - 1) / fBaseParams.cvS2Inner;
+        everyBlockInfo[i][S1OUTER_IDX] = actualS1Outer;
+        everyBlockInfo[i][S2OUTER_IDX] = actualS2Outer;
+        if (actualS1Outer == 1) {
+            everyBlockInfo[i][S1TAIL_IDX] = actualS1Len;
+        } else {
+            everyBlockInfo[i][S1TAIL_IDX] = actualS1Len - (actualS1Outer - 1) * fBaseParams.s1CvInner;
+        }
+        if (actualS2Outer == 1) {
+            everyBlockInfo[i][S2TAIL_IDX] = actualS2Len;
+        } else {
+            everyBlockInfo[i][S2TAIL_IDX] = actualS2Len - (actualS2Outer - 1) * fBaseParams.cvS2Inner;
+        }
+    }
+}
+
+void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::FillS1s2WeightVec(std::vector<std::vector<int64_t>> &everyBlockInfo,
+    std::vector<int64_t> &s1s2Weight) {
+    // mte + pipe
+    for (int64_t bIndex = 0; bIndex < fBaseParams.b; bIndex++) {
+        int64_t actualS1Len = fBaseParams.actualSeqQlen[bIndex];
+        int64_t actualS2Len = fBaseParams.actualSeqKvlen[bIndex];
+        // 对unpad场景的token值做二次校正
+        // sparse_mode =4 (band)时 或者sparse_mode ==3 (RIGHT_DOWN_CAUSAL) 时，token以右下角为基准，需要校正
+        int64_t actualCalcS1Token = fBaseParams.s1Token;
+        int64_t actualCalcS2Token = fBaseParams.s2Token;
+        if ((fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND && bIndex != fBaseParams.bandIdx) ||
+            (fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL && bIndex != fBaseParams.bandIdx)) {
+            actualCalcS1Token = INT32_MAX;
+            actualCalcS2Token = 0;
+        }
+        if (fBaseParams.sparseMode == RIGHT_DOWN_CAUSAL || fBaseParams.sparseMode == BAND ||
+            fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND ||
+            (fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL && bIndex == fBaseParams.bandIdx)) {
+            actualCalcS1Token = actualCalcS1Token + actualS1Len - actualS2Len;
+            actualCalcS2Token = actualCalcS2Token - actualS1Len + actualS2Len;
+        }
+
+        for (int64_t ngIndex = 0; ngIndex < fBaseParams.g * fBaseParams.n2; ngIndex++) {
+            for (int64_t s2OuterIndex = 0; s2OuterIndex < everyBlockInfo[bIndex][S2OUTER_IDX]; s2OuterIndex++) {
+                for (int64_t s1OuterIndex = 0; s1OuterIndex < everyBlockInfo[bIndex][S1OUTER_IDX]; s1OuterIndex++) {
+                    int64_t preX1 = ((s2OuterIndex + 1) == everyBlockInfo[bIndex][S2OUTER_IDX]) ? 
+                        s2OuterIndex * static_cast<int64_t>(fBaseParams.cvS2Inner) +
+                        everyBlockInfo[bIndex][S2TAIL_IDX] :
+                        (s2OuterIndex + 1) * static_cast<int64_t>(fBaseParams.cvS2Inner);
+                    int64_t preY1 = (s1OuterIndex) * static_cast<int64_t>(fBaseParams.s1CvInner);
+                    int64_t dart1 = preY1 - preX1 - actualCalcS1Token; // <0
+
+                    int64_t nextX1 = (s2OuterIndex) * static_cast<int64_t>(fBaseParams.cvS2Inner);
+                    int64_t nextY1 = (s1OuterIndex + 1) == everyBlockInfo[bIndex][S1OUTER_IDX] ? 
+                        s1OuterIndex * static_cast<int64_t>(fBaseParams.s1CvInner) +
+                        everyBlockInfo[bIndex][S1TAIL_IDX] : 
+                        (s1OuterIndex + 1) * static_cast<int64_t>(fBaseParams.s1CvInner);
+                    int64_t dart2 = nextY1 - nextX1 + actualCalcS2Token; // >0
+                    // sparse选中的区域
+                    if (dart1 < 0 && dart2 > 0) {
+                        int64_t s1CvSizeTmp = (s1OuterIndex + 1) == everyBlockInfo[bIndex][S1OUTER_IDX] ?
+                            everyBlockInfo[bIndex][S1TAIL_IDX] : static_cast<int64_t>(fBaseParams.s1CvInner);
+                        int64_t s2CvSizeTmp = static_cast<int64_t>(fBaseParams.cvS2Inner);
+                        if (((s2OuterIndex + 1) == everyBlockInfo[bIndex][S2OUTER_IDX]) &&
+                            (everyBlockInfo[bIndex][S2TAIL_IDX] != static_cast<int64_t>(fBaseParams.cvS2Inner))) {
+                            s2CvSizeTmp = everyBlockInfo[bIndex][S2TAIL_IDX]; // real s2Tail
+                        }
+                        // s1s2的长度按照128对齐
+                        s1CvSizeTmp = CeilCommon(s1CvSizeTmp, S1_BALANCE_ALIGN) * S1_BALANCE_ALIGN;
+                        s2CvSizeTmp = CeilCommon(s2CvSizeTmp, S2_BALANCE_ALIGN) * S2_BALANCE_ALIGN;
+                        int64_t s1s2CvSizeTmp = s1CvSizeTmp * (4 * fBaseParams.d + 3 * s2CvSizeTmp) + 3 *
+                            s2CvSizeTmp * fBaseParams.d;
+                        s1s2Weight.push_back(s1s2CvSizeTmp);
+                    } else {
+                        s1s2Weight.push_back(0);
+                    }
+                }
+            }
+        }
+    }
+}
+
+ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::CoreLoadBalancingForUnpad(
+    int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM],
+    int64_t fusedOuter, int64_t splitCounter) {
+    // 暂时支持不带sparse的
+    if (fBaseParams.sparseMode == NO_MASK && fBaseParams.s1 <= fBaseParams.s1Token &&
+        fBaseParams.s2 <= fBaseParams.s2Token && fBaseParams.isSplitBalance) {
+        std::vector<std::vector<int64_t>> everyBlockInfo(fBaseParams.b, std::vector<int64_t>(EVERY_BLOCK_INFO_DIM));
+        FillEveryBlockInfo(everyBlockInfo);
+
+        std::vector<int64_t> s1s2Weight;
+
+        FillS1s2WeightVec(everyBlockInfo, s1s2Weight);
+
+        OPS_ERR_IF(static_cast<long unsigned int>(splitCounter) != s1s2Weight.size(),
+                  OPS_LOG_W(context_, "Total cubeBaseMN block count is not as expected."),
+                  return ge::GRAPH_PARAM_INVALID);
+
+        // sparse时可能有些为0
+        if (s1s2Weight.size() <= static_cast<long unsigned int>(fBaseParams.blockOuter)) {
+            for (long unsigned int i = 0; i < s1s2Weight.size(); i++) {
+                blockStarts[i] = i;
+                blockEnds[i] = i + 1;
+            }
+        } else {
+            int64_t minMaxSum = GetSplitArrayMinMaxSum(s1s2Weight, fBaseParams.blockOuter);
+            OPS_LOG_D(context_, "FlashAttentionScoreGradTilingS1s2Bn2 splite B*N2 minMaxSum: %ld.", minMaxSum);
+            int64_t tempSum = 0;
+            uint32_t coreIdxBegin = 0;
+            uint32_t coreIdxEnd = 0;
+            uint32_t tempSumIdx = 0;
+            blockStarts[coreIdxBegin++] = 0;
+            for (uint32_t i = 0; i < s1s2Weight.size(); i++) {
+                tempSum += s1s2Weight[i];
+                if ((tempSum > minMaxSum) ||
+                    (fBaseParams.blockOuter - (tempSumIdx + 1) >= (s1s2Weight.size() - i))) {
+                    tempSumIdx++;
+                    tempSum = s1s2Weight[i];
+                    blockEnds[coreIdxEnd++] = i;
+                    blockStarts[coreIdxBegin++] = i;
+                    if (fBaseParams.blockOuter - tempSumIdx >= (s1s2Weight.size() - i)) {
+                        coreIdxBegin--;
+                        for (uint32_t k = 0; k < s1s2Weight.size() - i; k++) {
+                            blockStarts[coreIdxBegin++] = i + k;
+                            blockEnds[coreIdxEnd++] = i + k + 1;
+                        }
+                        coreIdxEnd--;
+                        break;
+                    }
+                }
+            }
+            blockEnds[coreIdxEnd] = s1s2Weight.size();
+        }
+        return ge::GRAPH_SUCCESS;
+    }
+    return ge::GRAPH_PARAM_INVALID;
+}
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetSparseUnpadBlockInfo()
 {
@@ -2016,6 +2200,16 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetSparseUnpadBlockIn
     }
     std::copy(std::begin(blockStarts), std::end(blockStarts), std::begin(fBaseParams.blockStarts));
     std::copy(std::begin(blockEnds), std::end(blockEnds), std::begin(fBaseParams.blockEnds));
+
+    if (CoreLoadBalancingForUnpad(blockStarts, blockEnds, fusedOuter, blockEnds[blockOuter - 1]) == ge::GRAPH_SUCCESS) {
+        for (int64_t c = 0; c < blockOuter; c++) {
+            OPS_LOG_D(context_, "new blockNum[%d], new blockStarts = %d , new blockEnds = %d ", c, blockStarts[c],
+                      blockEnds[c]);
+        }
+
+        std::copy(std::begin(blockStarts), std::end(blockStarts), std::begin(fBaseParams.blockStarts));
+        std::copy(std::begin(blockEnds), std::end(blockEnds), std::begin(fBaseParams.blockEnds));
+    }
 
     return ge::GRAPH_SUCCESS;
 }

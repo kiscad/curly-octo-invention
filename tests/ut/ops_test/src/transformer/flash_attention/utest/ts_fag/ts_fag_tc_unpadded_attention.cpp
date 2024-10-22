@@ -448,6 +448,50 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     {64},                                           /* ActualSeqQLenList */
                     {64}),                                          /* ActualSeqKVLenList */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_UnpaddedAttention_Case_TND_017", true,             /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000001101033434UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(3, 2, 3, 4096, 130, 64,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 0.8f, 65535, 65535,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 0,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {4096, 4096, 4096},                             /* ActualSeqQLenList */
+                    {130, 130, 130}),                               /* ActualSeqKVLenList */
+
+            FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_UnpaddedAttention_Case_TND_018", true,             /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000001101033434UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(3, 2, 3, 4096, 64, 64,                          /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 0.8f, 65535, 65535,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 0,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {4096, 4096, 4096},                             /* ActualSeqQLenList */
+                    {64, 64, 64}),                                  /* ActualSeqKVLenList */
+
+            FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
             )
 
 );
