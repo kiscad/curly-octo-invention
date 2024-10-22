@@ -103,13 +103,14 @@ public:
 
     // define batchmatmul
     using a2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T>;
+    using a2TypeNz = MatmulType<TPosition::GM, CubeFormat::NZ, INPUT_T>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, enableL1Reuse>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c2Type = MatmulType<TPosition::GM, CubeFormat::ND, T>;
     using c2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
     using modeTypemm2 = typename AscendC::Conditional<
           (IsSameType<T, INPUT_T>::value == false && layOutType == LayOutTypeEnum::LAYOUT_TND),
-          matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, GetMmCfg(enableL1Reuse)>,
+          matmul::Matmul<a2TypeNz, b2Type, c2NzType, bias2Type, GetMmCfg(enableL1Reuse)>,
           matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, GetMmCfg(enableL1Reuse)>>::type;
     modeTypemm2 bmm2;
 
@@ -147,6 +148,8 @@ protected:
                                                    SplitExtraInfo &extraInfo);
     __aicore__ inline int64_t ComputeAttenMaskOffset(SplitExtraInfo &extraInfo, int64_t loopIdx);
     __aicore__ inline int64_t ComputeOffsetForNoCompress(SplitExtraInfo &extraInfo, int64_t loopIdx);
+    __aicore__ inline void NdToNz(SplitExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
+                                  LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx);
     __aicore__ inline void GetBmm1Result(SplitExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb, int64_t loopIdx);
     __aicore__ inline void ComputeAttenMask(SelectWithBytesMaskShapeInfo &shapeInfo, LocalTensor<T> &bmm1ResUb,
                                             LocalTensor<uint8_t> &maskUb, const uint8_t maskType, event_t vWaitMte2);
@@ -1190,25 +1193,70 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                 }
             }
 
-            if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
-                this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
-                LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
-                if (innerAlibiFlag) {
-                    this->pseInfo.kvStartIdx = 0;
-                    this->pseInfo.qStartIdx = 0;
+            if constexpr (IsSameType<T, INPUT_T>::value == false && layOutType == LayOutTypeEnum::LAYOUT_TND) {
+                // actual使用pongBuf
+                if (extraInfo.needNz2Nd == 0) {
+                    // 先乘后加，乘后结果已经放到pingBuf，所以pingBuf不能使用
+                    if (this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
+                        if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+                            this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+                            LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
+                            if (innerAlibiFlag) {
+                                this->pseInfo.kvStartIdx = 0;
+                                this->pseInfo.qStartIdx = 0;
+                            }
+                            PseSlopeCopyIn<T, hasPse>(stage1PongTensor, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
+                        } else {
+                            LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
+                            PseCopyIn<INPUT_T, T, layOutType, hasPse>(stage1PongTensor, pseUb, this->pseGm, this->pseInfo);
+                        }
+                        pipe_barrier(PIPE_V);
+                        PseCompute<T, hasPse>(stage1PingTensor, stage1PongTensor, this->pseInfo);
+                    } else {
+                        // 先加后乘，加后的结果写到actualUseTensor中
+                        LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
+                        PseCopyIn<INPUT_T, T, layOutType, hasPse>(stage1PingTensor, pseUb, this->pseGm, this->pseInfo);
+                        pipe_barrier(PIPE_V);
+                        PseCompute<T, hasPse>(actualUseTensor, stage1PingTensor, this->pseInfo);
+                    }
+                } else {
+                    // actual使用pingBuf
+                    if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+                        this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+                        LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
+                        if (innerAlibiFlag) {
+                            this->pseInfo.kvStartIdx = 0;
+                            this->pseInfo.qStartIdx = 0;
+                        }
+                        PseSlopeCopyIn<T, hasPse>(stage1PongTensor, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
+                    } else {
+                        LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
+                        PseCopyIn<INPUT_T, T, layOutType, hasPse>(stage1PongTensor, pseUb, this->pseGm, this->pseInfo);
+                    }
+                    pipe_barrier(PIPE_V);
+                    PseCompute<T, hasPse>(actualUseTensor, stage1PongTensor, this->pseInfo);
                 }
-                PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
             } else {
-                LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
-                PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
-                // FP32场景，需要等PSE输入搬完再启动计算
-                if constexpr (IsSameType<INPUT_T, float>::value) {
-                    SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
-                    WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+                if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+                    this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+                    LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
+                    if (innerAlibiFlag) {
+                        this->pseInfo.kvStartIdx = 0;
+                        this->pseInfo.qStartIdx = 0;
+                    }
+                    PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
+                } else {
+                    LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
+                    PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
+                    // FP32场景，需要等PSE输入搬完再启动计算
+                    if constexpr (IsSameType<INPUT_T, float>::value) {
+                        SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+                        WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+                    }
                 }
+                pipe_barrier(PIPE_V);
+                PseCompute<T, hasPse>(this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE ? stage1PingTensor : actualUseTensor, commonTBuf, this->pseInfo);
             }
-            pipe_barrier(PIPE_V);
-            PseCompute<T, hasPse>(this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE ? stage1PingTensor : actualUseTensor, commonTBuf, this->pseInfo);
         }
         if (this->tilingData->inputParams.pseType == (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
             pipe_barrier(PIPE_V);
@@ -1216,6 +1264,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
         }
         if constexpr (hasAtten) {
+            // mte3同步
+            if constexpr (IsSameType<T, INPUT_T>::value == false && layOutType == LayOutTypeEnum::LAYOUT_TND) {
+                event_t eventIdMte3ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
+                SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
+                WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
+            }
             SelectWithBytesMaskShapeInfo shapeInfo;
             shapeInfo.firstAxis = extraInfo.vec1S1RealSize;
             shapeInfo.srcLastAxis = extraInfo.s2AlignedSize;
@@ -1292,6 +1346,14 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             CopyInDropMask<hasDrop>(dropMaskUb, this->dropMaskGm, this->dropMaskGm, this->dropMaskInfo);
         }
 
+        if constexpr (hasAtten != true) {
+            if constexpr (IsSameType<T, INPUT_T>::value == false && layOutType == LayOutTypeEnum::LAYOUT_TND) {
+                event_t eventIdMte3ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
+                SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
+                WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
+            }
+        }
+
         this->SoftMaxCompute(extraInfo, stage1PingTensor, loopIdx);
 
         if constexpr (hasDrop == true) {
@@ -1326,12 +1388,17 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             }
             Cast(stage1CastTensor, stage1PingTensor, RoundMode::CAST_ROUND,
                  extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
-            SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-            WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+                LocalTensor<INPUT_T> stage1NzTensor = this->commonTBuf.template Get<INPUT_T>();
+                NdToNz(extraInfo, stage1NzTensor, stage1CastTensor, loopIdx);
+            } else {
+                SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+                WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
 
-            DataCopy(
-                this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.vec1S1BaseSize * extraInfo.s2AlignedSize],
-                stage1CastTensor, extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
+                DataCopy(
+                    this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.vec1S1BaseSize * extraInfo.s2AlignedSize],
+                    stage1CastTensor, extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
+            }
             if constexpr (hasPse == true) {
                 if constexpr (hasDrop == true) {
                     if constexpr (!IsSameType<T, INPUT_T>::value) {
@@ -2194,6 +2261,69 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     sumTensor = this->softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<float>()[vec2S1Offset];
     DataCopy(this->softmaxSumGm[extraInfo.softmaxMaxOffset + vec2S1Offset], sumTensor,
              extraInfo.vec2S1RealSize * fp32BaseSize);
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+__aicore__ inline void
+FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
+                                enableL1Reuse>::NdToNz(SplitExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
+                                                    LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx)
+{
+    auto nzResUbTmp = nzResUb.template ReinterpretCast<half>();
+    auto vec1ResUbTmp = vec1ResUb.template ReinterpretCast<half>();
+    int64_t s21 = CeilDiv(extraInfo.s2AlignedSize, 16L);
+    int64_t s2InnerLoop = s21 / 8L;
+    int64_t s2InnerRemain = s21 % 8L;
+    int64_t repeatMaxSize16 = repeatMaxBytes / sizeof(INPUT_T);
+    CopyRepeatParams repeatParams;
+    repeatParams.srcStride = 1;
+    repeatParams.dstStride = extraInfo.vec1S1RealSize + 1; // 防止bank冲突，所以+1
+    repeatParams.srcRepeatSize = extraInfo.s2AlignedSize / 16;
+    repeatParams.dstRepeatSize = 1;
+
+    int32_t s1OuterLoop = extraInfo.vec1S1RealSize / repeatMaxTimes;
+    int32_t s1OuterRemain = extraInfo.vec1S1RealSize % repeatMaxTimes;
+    int32_t s1OuterBmm1Offset = repeatMaxTimes * extraInfo.s2AlignedSize;
+    int32_t s1OuterTempOffset = repeatMaxTimes * 16;
+    int64_t vecS1BaseSizeTime16 = extraInfo.vec1S1BaseSize * 16;
+    int64_t offsetJ = 8 * extraInfo.vec1S1RealSize * 16 + 128;
+    pipe_barrier(PIPE_V);
+    for (int64_t outerIndex = 0; outerIndex < s1OuterLoop; ++ outerIndex) {
+        for (int64_t j = 0; j < s2InnerLoop; ++j) {
+            Copy(nzResUbTmp[outerIndex * s1OuterTempOffset + j * offsetJ],
+                 vec1ResUbTmp[outerIndex * s1OuterBmm1Offset + j * 128],
+                 repeatMaxSize16, repeatMaxTimes, repeatParams);
+        }
+        if (likely(s2InnerRemain)) {
+            Copy(nzResUbTmp[outerIndex * s1OuterTempOffset + s2InnerLoop * offsetJ],
+                 vec1ResUbTmp[outerIndex * s1OuterBmm1Offset + s2InnerLoop * 128],
+                 s2InnerRemain * 16, repeatMaxTimes, repeatParams);
+        }
+    }
+
+    if (likely(s1OuterRemain)) {
+        for (int64_t j = 0; j < s2InnerLoop; ++j) {
+            Copy(nzResUbTmp[s1OuterLoop * s1OuterTempOffset + j * offsetJ],
+                 vec1ResUbTmp[s1OuterLoop * s1OuterBmm1Offset + j * 128],
+                 repeatMaxSize16, s1OuterRemain, repeatParams);
+        }
+        if (likely(s2InnerRemain)) {
+            Copy(nzResUbTmp[s1OuterLoop * s1OuterTempOffset + s2InnerLoop * offsetJ],
+                 vec1ResUbTmp[s1OuterLoop * s1OuterBmm1Offset + s2InnerLoop * 128],
+                 s2InnerRemain * 16, s1OuterRemain, repeatParams);
+        }
+    }
+
+    event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+    SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+    WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+    DataCopyParams dataCopyParams;
+    dataCopyParams.blockCount = s21;
+    dataCopyParams.blockLen = extraInfo.vec1S1RealSize;
+    dataCopyParams.srcStride = 1;
+    dataCopyParams.dstStride = Align(extraInfo.s1RealSize) - extraInfo.vec1S1RealSize;
+    DataCopy(this->stage1Res[extraInfo.taskIdMod2][loopIdx * vecS1BaseSizeTime16], nzResUb, dataCopyParams);
 }
 
 #endif // FLASH_ATTENTION_SCORE_S1S2_BN2GS1_H
