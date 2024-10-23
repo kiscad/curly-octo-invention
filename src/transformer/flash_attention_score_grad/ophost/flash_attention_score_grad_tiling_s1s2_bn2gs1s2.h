@@ -160,9 +160,8 @@ protected:
     int64_t GetSplitArrayMinMaxSum(std::vector<int64_t> &s1s2WeightNums, int64_t coreNum);
     void FillEveryBlockInfo(std::vector<std::vector<int64_t>> &everyBlockInfo);
     void FillS1s2WeightVec(std::vector<std::vector<int64_t>> &everyBlockInfo, std::vector<int64_t> &s1s2Weight);
-    ge::graphStatus CoreLoadBalancingForUnpad(int64_t (&blockStarts)[CORE_LIST_NUM],
-                                              int64_t (&blockEnds)[CORE_LIST_NUM], int64_t fusedOuter,
-                                              int64_t splitCounter);
+    bool CoreLoadBalancingForUnpad(int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM],
+                                   int64_t fusedOuter, int64_t splitCounter);
 
     void FillBlockInfo(std::vector<std::vector<std::vector<int64_t>>> &calculatedBlockInfo,
                        std::vector<std::vector<int64_t>> &totalBlockInfo);
