@@ -76,6 +76,23 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
     this->InitInput(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
                     softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
     this->ComputeConstexpr();
+    // 初始化unpack
+    actualSeqQlenAddr = actualSeqLengths;
+    actualSeqKvlenAddr = actualSeqLengthsKv;
+    int64_t actualS1Len;
+    int64_t actualS2Len;
+    for (int64_t i = 0; i < this->tilingData->inputParams.bSize; ++i) {
+        GetSeqQlenKvlenByBoidx(i, actualS1Len, actualS2Len);
+        if (actualS2Len == 0 && actualS1Len != 0) {
+            int64_t accumSize = (i == 0) ? 0 : ((__gm__ int64_t *)actualSeqQlenAddr)[i - 1];
+            AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD],
+                                         actualS1Len * this->n2GD, static_cast<INPUT_T>(0.0));
+            AscendC::InitOutput<float>(this->softmaxMaxGm[accumSize * this->n2G * 8],
+                                       actualS1Len * this->n2G * 8, static_cast<float>(0.0));
+            AscendC::InitOutput<float>(this->softmaxSumGm[accumSize * this->n2G * 8],
+                                       actualS1Len * this->n2G * 8, static_cast<float>(0.0));
+        }
+    }
     this->InitBuffer();
 
     LocalTensor<T> apiTmpBuffer = this->commonTBuf.template Get<T>();
@@ -84,9 +101,6 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
         LocalTensor<half> pseHelpBuffer = this->stage1PingBuf.template Get<half>();
         PseInnerAlibiCreate<hasPse>(this->pseAlibiGm, pseHelpBuffer, this->pseInfo);
     }
-    // 初始化unpack
-    actualSeqQlenAddr = actualSeqLengths;
-    actualSeqKvlenAddr = actualSeqLengthsKv;
     prefixNAddr = prefix;
     this->s2SizeSum = ((__gm__ uint64_t *)actualSeqLengthsKv)[this->tilingData->inputParams.bSize - 1];
     return;

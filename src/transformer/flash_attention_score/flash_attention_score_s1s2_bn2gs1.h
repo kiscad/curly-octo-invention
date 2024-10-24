@@ -1117,6 +1117,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             return;
         }
     }
+    if (extraInfo.s2Size == 0) {
+        return;
+    }
     LocalTensor<T> stage1PingTensor = this->stage1PingBuf.template Get<T>(); // t.a 32k
     LocalTensor<T> stage1PongTensor = this->stage1PongBuf.template Get<T>(); // i.a 32k
     LocalTensor<T> &actualUseTensor = (extraInfo.needNz2Nd == 0) ? stage1PongTensor : stage1PingTensor;
@@ -2001,6 +2004,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         if (extraInfo.lastNotPair) {
             return;
         }
+    }
+    if (extraInfo.s2Size == 0) {
+        return;
     }
     // 获取缓存bmm2的计算结果
     LocalTensor<T> bmm2ResUb = this->stage2TBuf.template Get<T>();
