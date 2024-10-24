@@ -111,8 +111,7 @@ struct Nz2NdInfo {
     int64_t ndFirstAxisLoopSize = 0;
     int64_t ndLastAxis = 0;
     int64_t loopIdx = 0;
-    int64_t vecS1LastRealSize = 0;
-    int64_t cubeSubIdx = 0;
+    int64_t vecCoreOffset = 0;
 };
 
 __aicore__ inline bool IsBasicBlockInSoftMax(int32_t srcM, int32_t srcK)
@@ -213,8 +212,8 @@ __aicore__ inline void NzToNd(Nz2NdInfo &nz2NdInfo, const GlobalTensor<T> &bmmRe
     dataCopyParams.blockLen = nz2NdInfo.ndFirstAxisLoopSize * 2;
     dataCopyParams.srcStride = (nz2NdInfo.ndFirstAxisRealSize - nz2NdInfo.ndFirstAxisLoopSize) * 2;
     dataCopyParams.dstStride = 1;
-    int64_t bmmResOffset =  nz2NdInfo.cubeSubIdx * nz2NdInfo.vecS1LastRealSize * 16 +
-                            nz2NdInfo.loopIdx * nz2NdInfo.ndFirstAxisBaseSize * 16;
+    int64_t bmmResOffset = nz2NdInfo.vecCoreOffset * 16 +
+                           nz2NdInfo.loopIdx * nz2NdInfo.ndFirstAxisBaseSize * 16;
     int64_t innerLoop = nzFirstAxis / 8L;
     int64_t innerRemain = nzFirstAxis % 8L;
 

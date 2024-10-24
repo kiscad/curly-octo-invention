@@ -67,6 +67,7 @@ struct PseInfo {
     int64_t pseAlibiBaseS2;
     int64_t qStartIdx;
     int64_t kvStartIdx;
+    int64_t vecCoreOffset = 0;
     bool needCast;
     bool align8 = false;
     bool pseEndogenous = false;
@@ -208,14 +209,13 @@ template <bool hasPse> __aicore__ inline int64_t PseComputeOffset(PseInfo &pseIn
             bOffset = pseInfo.bSSOffset * pseInfo.n2G;
             n2Offset = pseInfo.n2oIdx * pseInfo.gSize * pseInfo.s1Size * pseInfo.s2Size;
             gOffset = pseInfo.goIdx * pseInfo.s1Size * pseInfo.s2Size;
-            s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize * pseInfo.s2Size +
-                       pseInfo.loopIdx * pseInfo.vec1S1BaseSize * pseInfo.s2Size;
+            s1Offset = (pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.vecCoreOffset +
+                       pseInfo.loopIdx * pseInfo.vec1S1BaseSize) * pseInfo.s2Size;
         } else if (pseInfo.pseShapeType == pse1S2) {
             // b, n2, g, 1, s2
             bOffset = pseInfo.s2SizeAcc * pseInfo.n2G;
             n2Offset = pseInfo.n2oIdx * pseInfo.gSize * pseInfo.s2Size;
             gOffset = pseInfo.goIdx * pseInfo.s2Size;
-            s1Offset = 0;
         }
         if (pseInfo.pseBSize == 1) {
             bOffset = 0;
@@ -232,7 +232,8 @@ template <LayOutTypeEnum layOutType, bool hasPse> __aicore__ inline int64_t PseA
         int64_t bOffset = (pseInfo.boIdx % pseInfo.pseBSize) * pseInfo.n2G * pseInfo.pseS2Size * pseInfo.pseS1Size;
         int64_t n2Offset = pseInfo.n2oIdx * pseInfo.gSize * pseInfo.pseS2Size * pseInfo.pseS1Size;
         int64_t gOffset = pseInfo.goIdx * pseInfo.pseS2Size * pseInfo.pseS1Size;
-        int64_t row = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
+        int64_t row = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.vecCoreOffset +
+                      pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
         int64_t column = pseInfo.s2StartIdx + pseInfo.s2LoopCount * pseInfo.s2BaseNratioSize;
         int64_t m = 0;
         int64_t k = 0;
@@ -276,7 +277,8 @@ template <bool hasPse> __aicore__ inline bool NeedPseAlibiCompute(PseInfo &pseIn
 {
     if constexpr (hasPse == true) {
         // Alibi编码只计算下三角
-        if (pseInfo.s1oIdx * pseInfo.s1BaseSize + (pseInfo.loopIdx + 1) * pseInfo.vec1S1BaseSize <=
+        if (pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.vecCoreOffset +
+            (pseInfo.loopIdx + 1) * pseInfo.vec1S1BaseSize <=
             pseInfo.s2StartIdx + pseInfo.s2LoopCount * pseInfo.s2BaseNratioSize) {
             return false;
         }
@@ -327,7 +329,7 @@ __aicore__ inline void PseSlopeCopyIn(LocalTensor<T> &dstTensor, LocalTensor<hal
         int64_t gOffset = pseInfo.goIdx;
 
         if (pseInfo.pseShapeType == pseSlopeBn) {
-          bOffset = pseInfo.boIdx * pseInfo.n2G;
+            bOffset = pseInfo.boIdx * pseInfo.n2G;
         }
         int64_t offset = bOffset + n2Offset + gOffset;
 
@@ -342,7 +344,8 @@ __aicore__ inline void PseSlopeCopyIn(LocalTensor<T> &dstTensor, LocalTensor<hal
             Cast(dstTensor, helpTensor, RoundMode::CAST_NONE, computeSize);
             pipe_barrier(PIPE_V);
 
-            int64_t s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
+            int64_t s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.vecCoreOffset +
+                               pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
             int64_t s2Offset = pseInfo.s2StartIdx + pseInfo.s2LoopCount * pseInfo.s2BaseNratioSize;
 
             float posShift = float(s2Offset + pseInfo.kvStartIdx - s1Offset - pseInfo.qStartIdx);
@@ -378,7 +381,8 @@ __aicore__ inline void PseSlopeCast(LocalTensor<T> &dstTensor, LocalTensor<half>
         Cast(dstTensor, helpTensor, RoundMode::CAST_NONE, computeSize);
         pipe_barrier(PIPE_V);
 
-        int64_t s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
+        int64_t s1Offset = pseInfo.s1oIdx * pseInfo.s1BaseSize + pseInfo.vecCoreOffset +
+                           pseInfo.loopIdx * pseInfo.vec1S1BaseSize;
         int64_t s2Offset = pseInfo.s2StartIdx + pseInfo.s2LoopCount * pseInfo.s2BaseNratioSize;
 
         float posShift = float(s2Offset + pseInfo.kvStartIdx - s1Offset - pseInfo.qStartIdx);

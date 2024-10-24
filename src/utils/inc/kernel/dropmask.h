@@ -49,6 +49,7 @@ struct DropMaskInfo {
     uint32_t firstAxis;
     uint32_t lstAxis;
     uint32_t maskLstAxis;
+    int64_t vecCoreOffset = 0;
     float keepProb;
 
     bool boolMode;
@@ -65,8 +66,8 @@ __aicore__ inline int64_t ComputeDropOffset(DropMaskInfo &dropMaskInfo)
         // goIdx * s1 * s2
         int64_t gOffset = dropMaskInfo.gOutIdx * dropMaskInfo.s1Size * dropMaskInfo.s2Size;
         // s1oIdx * s1BaseSize * s2Size + s1innerindex * vec1S1BaseSize * s2Size
-        int64_t s1Offset = dropMaskInfo.s1OutIdx * dropMaskInfo.s1BaseSize * dropMaskInfo.s2Size +
-                           dropMaskInfo.s1InnerIdx * dropMaskInfo.splitS1BaseSize * dropMaskInfo.s2Size;
+        int64_t s1Offset = (dropMaskInfo.s1OutIdx * dropMaskInfo.s1BaseSize + dropMaskInfo.vecCoreOffset +
+                            dropMaskInfo.s1InnerIdx * dropMaskInfo.splitS1BaseSize) * dropMaskInfo.s2Size;
         // s2StartIdx + s2index * s2BaseNratioSize
         int64_t s2Offset = dropMaskInfo.s2StartIdx + dropMaskInfo.s2Idx * dropMaskInfo.s2BaseNratioSize;
         return bOffset + n2Offset + gOffset + s1Offset + s2Offset;

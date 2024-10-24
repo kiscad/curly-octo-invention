@@ -2107,6 +2107,23 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     {64, 0},                                    /* ActualSeqKVLenList */
                     {},                                      /* qStartIdxTensorData */
                     {})                                      /* kvStartIdxTensorData */
+            ),
+    FasCase("Fas_Redline_SpecCore_Case_run_kernel_sameAB_invalid_line", true,  /* CaseName, Enable */
+            "",                                                   /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                       /* RunTiling, RunKernel */
+                   ExpectInfo(true,                               /* ExpectSuccess */
+                              10000000111221232993UL,             /* ExpectTilingKey */
+                              ExpectInfo::kFullTilingBlockDim)),  /* ExpectTilingBlockDim */
+            FaParam(1, 1, 1, 1025, 1025, 192,                     /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::SBH,    /* Dtype, Layout */
+                    0.08838f, 0.9f, 512, -256,                     /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 4,                                         /* InnerPrecise, SparseMode */
+                    PseShapeType::B_N1_S1_S2,                     /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2,                /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                   /* PaddingMaskShapeType */
+                    AttenMaskShapeType::SPARSE,                   /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                        /* AttentionMaskDtype */
+                    PrefixShapeType::NONE)                        /* PrefixShapeType */
             )
 );
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fas_Ascend910B2_Redline_SpecCore, Tc_Fas_Redline_SpecCore_Case);

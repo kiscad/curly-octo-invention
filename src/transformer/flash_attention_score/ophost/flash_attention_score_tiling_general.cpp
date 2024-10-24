@@ -3138,20 +3138,8 @@ protected:
         return true;
     }
 
-    void RefreshSplitFactor()
-    {
-        auto &multiCoreParams = tilingData.multiCoreParams;
-        int64_t totalSize = multiCoreParams.get_totalSize();
-        multiCoreParams.set_splitFactorSize(
-            CeilDivision(totalSize, static_cast<int64_t>(multiCoreParams.get_coreNum() / 2)) * AICAIV_RATIO_2);
-        multiCoreParams.set_splitFactorTailSize(CalcTailSize(totalSize * 2, multiCoreParams.get_splitFactorSize()));
-        multiCoreParams.set_totalSize(totalSize * 2);
-    }
-
     ge::graphStatus GetWorkspaceSize() override
     {
-        RefreshSplitFactor();
-
         auto &tensorSizeParams = tilingData.tensorSizeParams;
         auto &coreParams = tilingData.coreParams;
 
