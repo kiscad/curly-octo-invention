@@ -294,7 +294,7 @@ if [ -n "${TEST}" ];then
         TEST=$(python3 "$CURRENT_DIR"/cmake/scripts/parse_changed_files.py -c "$CURRENT_DIR"/classify_rule.yaml -f "$PR_CHANGED_FILES" get_related_ut)
         if [ -z "${TEST}" ]; then
             log "Info: This PR didn't trigger any UTest."
-            exit 0
+            exit 200
         fi
         CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST_CI_PR=ON"
     fi
