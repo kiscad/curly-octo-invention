@@ -91,7 +91,7 @@ Atlas A2 训练系列产品
 
   - softmaxOutOut（aclTensor\*，计算输出）：预留参数，暂未使用。
 
-  - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，计算公式的最终输出。数据类型支持FLOAT16、BFLOAT16、FLOAT32。数据类型query的数据类型一致，输出的shape类型为[B,N,Sq,D]。[数据格式](common/数据格式.md)支持ND。
+  - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，计算公式的最终输出。数据类型支持FLOAT16、BFLOAT16、FLOAT32。数据类型和shape类型与query保持一致，[数据格式](common/数据格式.md)支持ND。
 
   - workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
 
