@@ -29,6 +29,7 @@ cmake:
     - build.sh
     - CMakeLists.txt
   exclude:
+    - OWNERS
     - cmake/OWNERS
   tests:
     ut:
