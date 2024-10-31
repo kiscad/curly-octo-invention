@@ -1239,7 +1239,7 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                                 /* DebugInfo */
             OpInfo(ControlInfo(true, false),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                             /* ExpectSuccess */
-                              10000001102201130953UL,           /* ExpectTilingKey */
+                              10000000110221130993UL,           /* ExpectTilingKey */
                               1)),                              /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 64, 1023, 125,                     /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND, /* Dtype, Layout */
@@ -1259,7 +1259,7 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                                 /* DebugInfo */
             OpInfo(ControlInfo(true, false),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                             /* ExpectSuccess */
-                              10000001102201130953UL,           /* ExpectTilingKey */
+                              10000000110221130993UL,           /* ExpectTilingKey */
                               1)),                              /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 64, 1023, 125,                     /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND, /* Dtype, Layout */

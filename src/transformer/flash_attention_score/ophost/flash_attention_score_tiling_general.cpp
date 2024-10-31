@@ -1742,6 +1742,12 @@ bool FlashAttentionScoreTilingBase::SetMatMulTiling(int64_t tmpS1BasicBlock, int
         OPS_LOG_E(context_, "BMM1 tiling failed.");
         return false;
     }
+
+    if (isSameAB && tilingData.bmm1TilingData.get_baseK() >= tilingData.bmm1TilingData.get_singleCoreK() &&
+        tilingData.bmm1TilingData.get_depthA1() == 2) {
+        tilingData.bmm1TilingData.set_depthA1(3);
+    }
+
     tilingData.bmm1TilingData.set_shareMode(0);
     tilingData.bmm1TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.bmm1TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
@@ -3120,6 +3126,10 @@ protected:
         if (inputDtypeBytes == DATA_TYPE_FP32) {
             return false;
         }
+        if (dSize % FRACTAL_NUM != 0 && s2Size < s2sizeLimitMin && s2Size >= S2_REUSE_SIZE_512) {
+            isSameAB = true;
+            return true;           
+        }
         if (s2Size > s2sizeLimitMin && dSize > SAMEAB_D_LImit_128 && dSize < SAMEAB_D_LImit_196) {
             isSameAB = true;
             return true;
@@ -3148,31 +3158,16 @@ protected:
 
         // dSize小于64的场景，无需切D， workspace占用较小
         if (alignedD <= 64) {
-            // stage1占用2倍的空间，stage2占用2倍空间
-            workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_2 +
-                                                 SPACE_NUM_2 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
+            workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
+                                                    SPACE_NUM_2 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
                                                 aicNum) +
                             WORK_SPACE_RESERVE_SIZE;
-            // NZND场景，stage1占用3倍的空间，stage2占用2倍空间
-            if (s2Size % S2_NZTOND_SIZE_64 != 0) {
-                workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
-                                                     SPACE_NUM_2 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
-                                                    aicNum) +
-                                WORK_SPACE_RESERVE_SIZE;
-            }
         } else {
-            // 切D场景，stage1占用2倍的空间，stage2占用4倍空间
-            workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_2 +
-                                                 SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
+            // 切D场景，stage1占用3倍的空间，stage2占用4倍空间
+            workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
+                                                    SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
                                                 aicNum) +
                             WORK_SPACE_RESERVE_SIZE;
-            // NZND场景，stage1占用3倍的空间，stage2占用4倍空间
-            if (s2Size % S2_NZTOND_SIZE_64 != 0) {
-                workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
-                                                     SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
-                                                    aicNum) +
-                                WORK_SPACE_RESERVE_SIZE;
-            }
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             pseAlibiBaseS2 = s2sizeLimitMin;

@@ -56,14 +56,6 @@ using namespace AscendC;
                           bmm2tiling);                                                                                 \
     } while (0)
 
-#define INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(templateClass, ...)                                                    \
-    do {                                                                                                               \
-        templateClass<__VA_ARGS__> op;                                                                                 \
-        COPY_TILING_DATA(tiling);                                                                                      \
-        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling,                    \
-                          op.bmm2, bmm2tiling, op.bmm2Nz, bmm2tiling);                                                 \
-    } while (0)
-
 #define INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(templateClass, ...)                                                          \
     do {                                                                                                               \
         templateClass<__VA_ARGS__> op;                                                                                 \
@@ -149,32 +141,6 @@ using namespace AscendC;
             templateClass<__VA_ARGS__> op;                                                                             \
             REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling, op.bmm2Nz,       \
                               bmm2tiling);                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
-            op.Process();                                                                                              \
-        }                                                                                                              \
-    } while (0)
-
-#define INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(templateClass, ...)                                                    \
-    do {                                                                                                               \
-        __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
-        COPY_TILING_DATA(tiling);                                                                                      \
-        if (tilingData->inputParams.needDropMaskOp) {                                                                  \
-            FlashAttentionScoreDropMaskAdapter dropMaskAdapter;                                                        \
-            dropMaskAdapter.Init(dropMask, user, tilingData, &tPipe);                                                  \
-            dropMaskAdapter.Process();                                                                                 \
-            tPipe.Destroy();                                                                                           \
-            TPipe tPipeOp;                                                                                             \
-            templateClass<__VA_ARGS__> op;                                                                             \
-            REGIST_MATMUL_OBJ(&tPipeOp, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling,              \
-                              op.bmm2, bmm2tiling, op.bmm2Nz, bmm2tiling);                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipeOp);                                             \
-            op.Process();                                                                                              \
-        } else {                                                                                                       \
-            templateClass<__VA_ARGS__> op;                                                                             \
-            REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling,                \
-                              op.bmm2, bmm2tiling, op.bmm2Nz, bmm2tiling);                                             \
             op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
                     softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
             op.Process();                                                                                              \
@@ -2861,67 +2827,67 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                   LayoutMode::BNGS1S2);
         return;
     } else if (TILING_KEY_IS(10000000000221330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000221332993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221332993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221332993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221332993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221332993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221332993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221332993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221332993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000220330993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
@@ -2989,67 +2955,67 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, half, float);
         return;
     } else if (TILING_KEY_IS(10000000000221230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000221232993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221232993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221232993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221232993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221232993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221232993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221232993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221232993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000220230993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
@@ -3117,67 +3083,67 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, true, half, float);
         return;
     } else if (TILING_KEY_IS(10000000000221130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000221132993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221132993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221132993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221132993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221132993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, false, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221132993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, false, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221132993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, false, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221132993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, true, half, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000220130993UL)) { // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
@@ -5859,67 +5825,67 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                   LayoutMode::BNGS1S2);
         return;
     } else if (TILING_KEY_IS(10000000000221320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000221322993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221322993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221322993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221322993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221322993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221322993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221322993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221322993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000220320993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
@@ -5987,67 +5953,67 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, bfloat16_t, float);
         return;
     } else if (TILING_KEY_IS(10000000000221220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000221222993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221222993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221222993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221222993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, false, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221222993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221222993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221222993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221222993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000220220993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
@@ -6115,67 +6081,67 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                   LayOutTypeEnum::LAYOUT_SBH, true, true, true, bfloat16_t, float);
         return;
     } else if (TILING_KEY_IS(10000000000221120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000221122993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000001221122993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000010221122993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000011221122993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, false, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000100221122993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, false, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000101221122993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, false, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000110221122993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, false, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000111221122993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-NZ
-        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ_BMM2NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, true, bfloat16_t, float, CubeFormat::NZ);
         return;
     } else if (TILING_KEY_IS(10000000000220120993UL)) { // SameAB SplitS1S2HighPerf: BF16 BMM1-ND

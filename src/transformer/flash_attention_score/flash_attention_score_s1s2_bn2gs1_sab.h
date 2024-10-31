@@ -90,14 +90,11 @@ public:
     matmul::Matmul<a1Type, b1Type, c1NzType, bias1Type, CFG_EXCEED> bmm1Nz;
 
     // define batchmatmul
-    using a2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
+    using a2Type = MatmulType<TPosition::GM, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
     matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED> bmm2;
-
-    using a2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
-    matmul::Matmul<a2NzType, b2Type, c2NzType, bias2Type, CFG_EXCEED> bmm2Nz;
 
 protected:
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
@@ -351,20 +348,11 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     int64_t vector1OffsetPing = 0;
     int64_t vector1OffsetPong = mmNRatioOffset;
 
-    // NZND场景，stage1Result不与bmm1Result共用空间，需要占用1倍mmNRatioOffset空间
-    if constexpr (bmm1Format == CubeFormat::NZ) {
-        if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
-            vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
-            vector1OffsetPong = vector1OffsetPing + mmNRatioOffset / 2;
-            bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 1;
-        } else {
-            if (this->tilingData->inputParams.s2Size % 64 != 0) {
-                vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
-                vector1OffsetPong = vector1OffsetPing + mmNRatioOffset / 2;
-                bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 1;
-            }
-        }
-    }
+    // bmm1、bmm2 NZ场景，stage1Result不与bmm1Result共用空间，需要占用1倍mmNRatioOffset空间
+    vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
+    vector1OffsetPong = vector1OffsetPing + mmNRatioOffset / 2;
+    bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 1;
+
 
     // FP32场景，stage1Result不与bmm1Result共用空间，需要占用2倍mmNRatioOffset空间
     if constexpr (IsSameType<INPUT_T, float>::value) {
@@ -689,15 +677,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
 
             if (taskId > 0 && notLast) {
                 WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-                if constexpr (bmm1Format == CubeFormat::NZ) {
-                    if (extraInfo[(taskId + 2) % 3].needNz2Nd == 1) {
-                        this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2Nz);
-                    } else {
-                        this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
-                    }
-                } else {
-                    this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
-                }
+                this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
             }
 
             if (taskId > 1) {
@@ -913,61 +893,59 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
                                 bmm1Format>::NdToNz(SplitSameABExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
                                                     LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx)
 {
-    if constexpr (bmm1Format == CubeFormat::NZ) {
-        auto nzResUbTmp = nzResUb.template ReinterpretCast<half>();
-        auto vec1ResUbTmp = vec1ResUb.template ReinterpretCast<half>();
-        int64_t s21 = CeilDiv(extraInfo.s2AlignedSize, 16L);
-        int64_t s2InnerLoop = s21 / 8L;
-        int64_t s2InnerRemain = s21 % 8L;
-        int64_t repeatMaxSize16 = this->repeatMaxBytes / sizeof(INPUT_T);
-        CopyRepeatParams repeatParams;
-        repeatParams.srcStride = 1;
-        repeatParams.dstStride = extraInfo.vec1S1RealSize + 1; // 防止bank冲突，所以+1
-        repeatParams.srcRepeatSize = extraInfo.s2AlignedSize / 16;
-        repeatParams.dstRepeatSize = 1;
-        int32_t s1OuterLoop = extraInfo.vec1S1RealSize / this->repeatMaxTimes;
-        int32_t s1OuterRemain = extraInfo.vec1S1RealSize % this->repeatMaxTimes;
-        int32_t s1OuterBmm1Offset = this->repeatMaxTimes * extraInfo.s2AlignedSize;
-        int32_t s1OuterTempOffset = this->repeatMaxTimes * 16;
-        int64_t vec1Offset = extraInfo.vecCoreOffset * 16 + loopIdx * extraInfo.vec1S1BaseSize * 16;
-        int64_t offsetJ = 8 * extraInfo.vec1S1RealSize * 16 + 128;
-        pipe_barrier(PIPE_V);
-        for (int64_t outerIndex = 0; outerIndex < s1OuterLoop; ++outerIndex) {
-            for (int64_t j = 0; j < s2InnerLoop; ++j) {
-                Copy(nzResUbTmp[outerIndex * s1OuterTempOffset + j * offsetJ],
-                     vec1ResUbTmp[outerIndex * s1OuterBmm1Offset + j * 128],
-                     repeatMaxSize16, this->repeatMaxTimes, repeatParams);
-            }
-            if (s2InnerRemain) {
-                Copy(nzResUbTmp[outerIndex * s1OuterTempOffset + s2InnerLoop * offsetJ],
-                     vec1ResUbTmp[outerIndex * s1OuterBmm1Offset + s2InnerLoop * 128],
-                     s2InnerRemain * 16, this->repeatMaxTimes, repeatParams);
-            }
+    auto nzResUbTmp = nzResUb.template ReinterpretCast<half>();
+    auto vec1ResUbTmp = vec1ResUb.template ReinterpretCast<half>();
+    int64_t s21 = CeilDiv(extraInfo.s2AlignedSize, 16L);
+    int64_t s2InnerLoop = s21 / 8L;
+    int64_t s2InnerRemain = s21 % 8L;
+    int64_t repeatMaxSize16 = this->repeatMaxBytes / sizeof(INPUT_T);
+    CopyRepeatParams repeatParams;
+    repeatParams.srcStride = 1;
+    repeatParams.dstStride = extraInfo.vec1S1RealSize + 1; // 防止bank冲突，所以+1
+    repeatParams.srcRepeatSize = extraInfo.s2AlignedSize / 16;
+    repeatParams.dstRepeatSize = 1;
+    int32_t s1OuterLoop = extraInfo.vec1S1RealSize / this->repeatMaxTimes;
+    int32_t s1OuterRemain = extraInfo.vec1S1RealSize % this->repeatMaxTimes;
+    int32_t s1OuterBmm1Offset = this->repeatMaxTimes * extraInfo.s2AlignedSize;
+    int32_t s1OuterTempOffset = this->repeatMaxTimes * 16;
+    int64_t vec1Offset = extraInfo.vecCoreOffset * 16 + loopIdx * extraInfo.vec1S1BaseSize * 16;
+    int64_t offsetJ = 8 * extraInfo.vec1S1RealSize * 16 + 128;
+    pipe_barrier(PIPE_V);
+    for (int64_t outerIndex = 0; outerIndex < s1OuterLoop; ++outerIndex) {
+        for (int64_t j = 0; j < s2InnerLoop; ++j) {
+            Copy(nzResUbTmp[outerIndex * s1OuterTempOffset + j * offsetJ],
+                    vec1ResUbTmp[outerIndex * s1OuterBmm1Offset + j * 128],
+                    repeatMaxSize16, this->repeatMaxTimes, repeatParams);
         }
-
-        if (s1OuterRemain) {
-            for (int64_t j = 0; j < s2InnerLoop; ++j) {
-                Copy(nzResUbTmp[s1OuterLoop * s1OuterTempOffset + j * offsetJ],
-                     vec1ResUbTmp[s1OuterLoop * s1OuterBmm1Offset + j * 128],
-                     repeatMaxSize16, s1OuterRemain, repeatParams);
-            }
-            if (s2InnerRemain) {
-                Copy(nzResUbTmp[s1OuterLoop * s1OuterTempOffset + s2InnerLoop * offsetJ],
-                     vec1ResUbTmp[s1OuterLoop * s1OuterBmm1Offset + s2InnerLoop * 128],
-                     s2InnerRemain * 16, s1OuterRemain, repeatParams);
-            }
+        if (s2InnerRemain) {
+            Copy(nzResUbTmp[outerIndex * s1OuterTempOffset + s2InnerLoop * offsetJ],
+                    vec1ResUbTmp[outerIndex * s1OuterBmm1Offset + s2InnerLoop * 128],
+                    s2InnerRemain * 16, this->repeatMaxTimes, repeatParams);
         }
-
-        event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
-        SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-        WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-        DataCopyParams dataCopyParams;
-        dataCopyParams.blockCount = s21;
-        dataCopyParams.blockLen = extraInfo.vec1S1RealSize;
-        dataCopyParams.srcStride = 1;
-        dataCopyParams.dstStride = CeilDiv(extraInfo.cubeS1RealSize, 16) * 16 - extraInfo.vec1S1RealSize;
-        DataCopy(this->stage1Res[extraInfo.taskIdMod2][vec1Offset], nzResUb, dataCopyParams);
     }
+
+    if (s1OuterRemain) {
+        for (int64_t j = 0; j < s2InnerLoop; ++j) {
+            Copy(nzResUbTmp[s1OuterLoop * s1OuterTempOffset + j * offsetJ],
+                    vec1ResUbTmp[s1OuterLoop * s1OuterBmm1Offset + j * 128],
+                    repeatMaxSize16, s1OuterRemain, repeatParams);
+        }
+        if (s2InnerRemain) {
+            Copy(nzResUbTmp[s1OuterLoop * s1OuterTempOffset + s2InnerLoop * offsetJ],
+                    vec1ResUbTmp[s1OuterLoop * s1OuterBmm1Offset + s2InnerLoop * 128],
+                    s2InnerRemain * 16, s1OuterRemain, repeatParams);
+        }
+    }
+
+    event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+    SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+    WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+    DataCopyParams dataCopyParams;
+    dataCopyParams.blockCount = s21;
+    dataCopyParams.blockLen = extraInfo.vec1S1RealSize;
+    dataCopyParams.srcStride = 1;
+    dataCopyParams.dstStride = CeilDiv(extraInfo.cubeS1RealSize, 16) * 16 - extraInfo.vec1S1RealSize;
+    DataCopy(this->stage1Res[extraInfo.taskIdMod2][vec1Offset], nzResUb, dataCopyParams);
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -1187,27 +1165,8 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
                  extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
             SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
             WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-            if constexpr (bmm1Format == CubeFormat::NZ) {
-                if (extraInfo.needNz2Nd == 1) {
-                    LocalTensor<INPUT_T> stage1NzTensor = this->stage1PongBuf.template Get<INPUT_T>();
-                    NdToNz(extraInfo, stage1NzTensor, stage1CastTensor, loopIdx);
-                } else {
-                    DataCopy(
-                        this->stage1Res[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset +
-                            loopIdx * extraInfo.vec1S1BaseSize) * extraInfo.s2AlignedSize],
-                        stage1CastTensor, extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
-                }
-            } else {
-                DataCopyParams dataCopyParams;
-                dataCopyParams.blockCount = extraInfo.vec1S1RealSize;
-                dataCopyParams.blockLen = extraInfo.s2AlignedSize * sizeof(INPUT_T);
-                dataCopyParams.srcStride = 0;
-                dataCopyParams.dstStride = extraInfo.s2AlignedSize * sizeof(INPUT_T);
-                DataCopyPad(
-                    this->stage1Res[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset +
-                        loopIdx * extraInfo.vec1S1BaseSize) * extraInfo.s2AlignedSize * 2],
-                        stage1CastTensor, dataCopyParams);
-            }
+            LocalTensor<INPUT_T> stage1NzTensor = this->stage2TBuf.template Get<INPUT_T>();
+            NdToNz(extraInfo, stage1NzTensor, stage1CastTensor, loopIdx);
 
             if constexpr (hasPse == true && hasDrop == true && !IsSameType<T, INPUT_T>::value) {
                 if (loopIdx < extraInfo.realSplitN - 1) {
@@ -1501,9 +1460,6 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
             nz2NdInfo.loopIdx = loopIdx;
             nz2NdInfo.vecCoreOffset = extraInfo.vecCoreOffset;
             LocalTensor<T> tempUb = this->stage1PongBuf.template Get<T>();
-            event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
-            SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
             NzToNd(nz2NdInfo, this->mm1Res[extraInfo.taskIdMod2], tempUb, bmm1ResUb);
             return;
         }
@@ -1739,13 +1695,6 @@ template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool ha
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                                     bmm1Format>::WaitBmm2Result(SplitSameABExtraInfo &extraInfo)
 {
-    if constexpr (bmm1Format == CubeFormat::NZ) {
-        if (extraInfo.needNz2Nd == 1) {
-            this->bmm2Nz.WaitIterateAll();
-            this->bmm2Nz.End();
-            return;
-        }
-    }
     this->bmm2.WaitIterateAll();
     this->bmm2.End();
 }
@@ -1785,12 +1734,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
 
     int64_t vCoreOffset = bOffset + n2Offset + s2Offset;
     if constexpr (layOutType != LayOutTypeEnum::LAYOUT_TND) {
-        if constexpr (bmm1Format == CubeFormat::NZ) {
-            bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
-        } else {
-            bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize * 2, this->mm2Kb,
-                             this->dSize);
-        }
+        bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
     } else {
         bmm2.SetOrgShape(extraInfo.s1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
     }
@@ -1841,11 +1785,9 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
         NzToNd(nz2NdInfo, this->mm2Res[extraInfo.taskIdMod2], tempUb, stage2BufTensor);
         pipe_barrier(PIPE_V);
 
-        if (vec2LoopLimit > 1) {
-            SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            DataCopy(bmm2ResUb, this->vec2Res[extraInfo.multiCoreInnerIdxMod2][mm2ResOffset], mm2ResCalcSize);
-        }
+        SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+        WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+        DataCopy(bmm2ResUb, this->vec2Res[extraInfo.multiCoreInnerIdxMod2][mm2ResOffset], mm2ResCalcSize);
 
         SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
@@ -1866,7 +1808,7 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
             event_t eventIdMte3ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
             SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
             WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
-        } else if (vec2LoopLimit > 1) {
+        } else {
             SetFlag<HardEvent::MTE2_MTE3>(eventIdMte2ToMte3);
             WaitFlag<HardEvent::MTE2_MTE3>(eventIdMte2ToMte3);
             SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
