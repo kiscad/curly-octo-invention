@@ -61,6 +61,7 @@ protected:
     uint64_t s1SizeAcc;
     uint64_t s2SizeAcc;
     uint64_t attenB1SSOffset;
+    uint64_t softmaxPingPongCnt = 0;
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -343,6 +344,9 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
         this->GetS2LoopRange();
         int64_t s2LoopLimit = CeilDiv(this->s2EndIdx - this->s2StartIdx, this->s2BaseNratioSize) - 1;
         for (int64_t s2LoopCount = 0; s2LoopCount <= s2LoopLimit; s2LoopCount++) {
+            if (s2LoopCount == 0) {
+                this->softmaxPingPongCnt++;
+            }
             if (taskId > 0) {
                 // 对应extraInfo[(i+2)%3]
                 this->WaitBmm1Result(extraInfo[(taskId + 2) % 3]);
@@ -417,7 +421,7 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
     extraInfo.taskIdMod2 = taskId % 2;
     extraInfo.s2LoopLimit = s2LoopLimit;
     extraInfo.multiCoreInnerIdx = multiCoreInnerIdx;
-    extraInfo.multiCoreInnerIdxMod2 = multiCoreInnerIdx % 2;
+    extraInfo.multiCoreInnerIdxMod2 = this->softmaxPingPongCnt % 2;
     extraInfo.s1SizeAcc = s1SizeAcc;
     extraInfo.s2SizeAcc = s2SizeAcc;
     extraInfo.attenB1SSOffset = attenB1SSOffset;
