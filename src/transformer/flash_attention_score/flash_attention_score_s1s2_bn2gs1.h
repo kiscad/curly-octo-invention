@@ -193,7 +193,7 @@ protected:
     int64_t l1ReuseBlockMod2 = 0;
 
     int64_t qCoreOffset;
-
+    int32_t softmaxReduceSize = 8;
     // 资源分配
     TBuf<> maskTBufPing;
     TBuf<> maskTBufPong;
@@ -205,6 +205,7 @@ protected:
     TBuf<> softmaxExpBuf[2];
     TBuf<> softmaxMaxBuf;
     TBuf<> commonTBuf; // common的复用空间
+    TBuf<> softmaxTempBuf; // softmaxTempBuf m,1 的时候临时空间
 
     LocalTensor<T> softmaxExpUb;
     GlobalTensor<T> mm1Res[2];
@@ -386,7 +387,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     }
 
     int64_t totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * GM_DOUBLE_BUFFER;
-    if (dSizeAlign16 > 64) {
+    if (dSizeAlign16 > 64 || layOutType == LayOutTypeEnum::LAYOUT_TND) {
         totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2 * GM_DOUBLE_BUFFER;
     }
 
@@ -414,7 +415,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     uint64_t pseAlibiAddr = this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + 2 * mm2Offset;
 
     // vec2阶段，占用2倍mmOffset空间，仅在D轴大于64的情况下出现
-    if (dSizeAlign16 > 64) {
+    if (dSizeAlign16 > 64 || layOutType == LayOutTypeEnum::LAYOUT_TND) {
         this->vec2Res[0].SetGlobalBuffer(
             (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2));
         this->vec2Res[1].SetGlobalBuffer(
@@ -455,7 +456,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
     uint64_t maskTBufPongSize = 16 * 1024;
 
     // 可选输入的buffer空间，保持和stage1处理的size一致
-    this->pipe->InitBuffer(this->maskTBufPing, stage1AttenSize); // 可以给attenmask 9k
+    if constexpr  (hasAtten == true) {
+        this->pipe->InitBuffer(this->maskTBufPing, stage1AttenSize); // 可以给attenmask 9k
+    }
     this->pipe->InitBuffer(this->maskTBufPong, maskTBufPongSize); // 可以给dropoutmask 16k
     this->pipe->InitBuffer(this->pseTBuf, 16384); // pse 16k
 
@@ -463,11 +466,14 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
     this->pipe->InitBuffer(this->stage2TBuf, stage2Size * sizeof(T));    // t.c 32k
     this->pipe->InitBuffer(this->commonTBuf, stage2Size * sizeof(T));    // t.b 32k
 
-    this->pipe->InitBuffer(this->softmaxSumBuf[0], s1BaseSize * blockBytes); // 4k
-    this->pipe->InitBuffer(this->softmaxSumBuf[1], s1BaseSize * blockBytes); // 4k
-    this->pipe->InitBuffer(this->softmaxMaxBuf, s1BaseSize * blockBytes);    // 4k
-    this->pipe->InitBuffer(this->softmaxExpBuf[0], s1BaseSize * blockBytes); // 4k
-    this->pipe->InitBuffer(this->softmaxExpBuf[1], s1BaseSize * blockBytes); // 4k
+    this->pipe->InitBuffer(this->softmaxSumBuf[0], s1BaseSize * 4 * this->softmaxReduceSize);
+    this->pipe->InitBuffer(this->softmaxSumBuf[1], s1BaseSize * 4 * this->softmaxReduceSize);
+    this->pipe->InitBuffer(this->softmaxMaxBuf, s1BaseSize * 4 * this->softmaxReduceSize);
+    this->pipe->InitBuffer(this->softmaxExpBuf[0], s1BaseSize * 4 * this->softmaxReduceSize);
+    this->pipe->InitBuffer(this->softmaxExpBuf[1], s1BaseSize * 4 * this->softmaxReduceSize);
+    if (this->softmaxReduceSize == 1) {
+        this->pipe->InitBuffer(this->softmaxTempBuf, s1BaseSize * 32); // max 16k (no atten)
+    }
     if constexpr (bmm1Format == CubeFormat::NZ) {
         this->pipe->InitBuffer(this->stage1PongBuf, stage1PongSize); // i.a 35k
     } else {
@@ -984,7 +990,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     extraInfo.realSplitN = CeilDiv(extraInfo.s1RealSize, extraInfo.vec1S1BaseSize);
 
     if (dSizeAlign16 > 64) {
-        extraInfo.vec2S1BaseSize = 64 * 128 / dSizeAlign16;
+        extraInfo.vec2S1BaseSize = 1024 / dSizeAlign16 * 8;
     } else {
         extraInfo.vec2S1BaseSize = extraInfo.s1RealSize;
     }
@@ -1803,7 +1809,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             SoftMaxShapeInfo softmaxShapeInfo{
                 static_cast<uint32_t>(extraInfo.vec1S1RealSize), static_cast<uint32_t>(extraInfo.s2AlignedSize),
                 static_cast<uint32_t>(extraInfo.vec1S1RealSize), static_cast<uint32_t>(extraInfo.s2RealSize)};
-            bool res = AdjustSoftMaxRes<T, T>(srcTensor, maxUb, this->negativeIntScalar, 0.0, softmaxShapeInfo);
+            bool res;
+            if (this->softmaxReduceSize == 1) {
+                res = AdjustSoftMaxRes<T, T, false, 1>(srcTensor, maxUb, this->negativeIntScalar, 0.0, softmaxShapeInfo);
+            } else {
+                res = AdjustSoftMaxRes<T, T>(srcTensor, maxUb, this->negativeIntScalar, 0.0, softmaxShapeInfo);
+            }
             UpdateSoftMaxCheckRes(this->softMaxCheckRes, loopIdx, res);
         }
 
@@ -1812,12 +1823,18 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             LocalTensor<T> maxTensor = this->softmaxMaxBuf.template Get<T>();
             LocalTensor<T> sumTensor;
             sumTensor = this->softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<T>();
-
-            SoftMaxShapeInfo softmaxShapeInfo{
-                static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize),
-                static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize)};
-            AdjustSoftMaxRes<T, T>(sumTensor, maxTensor, this->negativeIntScalar, this->positiveFloatScalar,
-                                   softmaxShapeInfo);
+            if (this->softmaxReduceSize == 1) {
+                int32_t calcCnt = (extraInfo.s1RealSize * 4 - 1 + 256) / 256 * 256 / 4;
+                LocalTensor<uint8_t> maskTensor = this->softmaxTempBuf.template Get<uint8_t>();
+                CompareScalar(maskTensor, maxTensor, static_cast<T>(this->negativeFloatScalar), AscendC::CMPMODE::NE, calcCnt);
+                Select(sumTensor, maskTensor, sumTensor, static_cast<T>(this->positiveFloatScalar), AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, calcCnt);
+            } else {
+                SoftMaxShapeInfo softmaxShapeInfo {
+                    static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize),
+                    static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize)};
+                AdjustSoftMaxRes<T, T>(sumTensor, maxTensor, this->negativeIntScalar, this->positiveFloatScalar,
+                                       softmaxShapeInfo);
+            }
         }
     }
 }
@@ -1835,56 +1852,91 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                                     static_cast<uint32_t>(extraInfo.s2RealSize)};
     srcTensor.SetShapeInfo(ShapeInfo(2, bmm1ResUbShape, 2, bmm1ResUbOrgShape, DataFormat::ND));
 
-    uint32_t maxSumShape[] = {static_cast<uint32_t>(extraInfo.vec1S1RealSize), static_cast<uint32_t>(fp32BaseSize)};
+    uint32_t maxSumShape[] = {static_cast<uint32_t>(extraInfo.vec1S1RealSize), static_cast<uint32_t>(this->softmaxReduceSize)};
     LocalTensor<T> sumUb;
     sumUb = this->softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2]
-                .template Get<T>()[loopIdx * extraInfo.vec1S1BaseSize * fp32BaseSize];
-    LocalTensor<T> maxUb = this->softmaxMaxBuf.template Get<T>()[loopIdx * extraInfo.vec1S1BaseSize * fp32BaseSize];
+                .template Get<T>()[loopIdx * extraInfo.vec1S1BaseSize * this->softmaxReduceSize];
+    LocalTensor<T> maxUb = this->softmaxMaxBuf.template Get<T>()[loopIdx * extraInfo.vec1S1BaseSize * this->softmaxReduceSize];
 
     sumUb.SetShapeInfo(ShapeInfo(2, maxSumShape, DataFormat::ND));
     maxUb.SetShapeInfo(ShapeInfo(2, maxSumShape, DataFormat::ND));
     LocalTensor<T> expUb;
     expUb = this->softmaxExpBuf[extraInfo.taskIdMod2]
-                .template Get<T>()[loopIdx * extraInfo.vec1S1BaseSize * blockBytes / sizeof(T)];
+                .template Get<T>()[loopIdx * extraInfo.vec1S1BaseSize * this->softmaxReduceSize];
 
     expUb.SetShapeInfo(ShapeInfo(2, maxSumShape, DataFormat::ND));
     LocalTensor<uint8_t> apiTmpBuffer = this->commonTBuf.template Get<uint8_t>();
     pipe_barrier(PIPE_V);
     if (unlikely(extraInfo.s2LoopCount == 0)) {
         if (IsBasicBlockInSoftMax(extraInfo.vec1S1RealSize, extraInfo.s2RealSize)) {
-            SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
-                                                                            extraInfo.s2AlignedSize, sizeof(T),
-                                                                            sizeof(T),
-                                                                            apiTmpBuffer.GetSize() / sizeof(T),
-                                                                            false, true);
-            SoftmaxFlashV2<T, false, true, true, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
-                                                                             sumUb, maxUb, apiTmpBuffer, newTiling);
+            if (this->softmaxReduceSize == 1) {
+                SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
+                                                                                extraInfo.s2AlignedSize, sizeof(T),
+                                                                                sizeof(T),
+                                                                                apiTmpBuffer.GetSize() / sizeof(T),
+                                                                                false, true, false, true);
+                SoftmaxFlashV2<T, false, true, true, false, SOFTMAX_DEFAULT_CFG, true>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                                       sumUb, maxUb, apiTmpBuffer, newTiling);
+            } else {
+                SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
+                                                                                extraInfo.s2AlignedSize, sizeof(T),
+                                                                                sizeof(T),
+                                                                                apiTmpBuffer.GetSize() / sizeof(T),
+                                                                                false, true);
+                SoftmaxFlashV2<T, false, true, true, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                                 sumUb, maxUb, apiTmpBuffer, newTiling);
+            }
         } else {
+            if (this->softmaxReduceSize == 1) {
             SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
                                                                             extraInfo.s2AlignedSize, sizeof(T),
                                                                             sizeof(T),
                                                                             apiTmpBuffer.GetSize() / sizeof(T),
-                                                                            false, false);
-            SoftmaxFlashV2<T, false, true, false, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                            false, false, false, true);
+            SoftmaxFlashV2<T, false, true, false, false, SOFTMAX_DEFAULT_CFG, true>(srcTensor, sumUb, maxUb, srcTensor, expUb,
                                                                              sumUb, maxUb, apiTmpBuffer, newTiling);
+            } else {
+                SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
+                                                                                extraInfo.s2AlignedSize, sizeof(T),
+                                                                                sizeof(T),
+                                                                                apiTmpBuffer.GetSize() / sizeof(T),
+                                                                                false, false);
+                SoftmaxFlashV2<T, false, true, false, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                                  sumUb, maxUb, apiTmpBuffer, newTiling);
+            }
         }
     } else {
         if (IsBasicBlockInSoftMax(extraInfo.vec1S1RealSize, extraInfo.s2RealSize)) {
-            SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
-                                                                            extraInfo.s2AlignedSize, sizeof(T),
-                                                                            sizeof(T),
-                                                                            apiTmpBuffer.GetSize() / sizeof(T),
-                                                                            true, true);
-            SoftmaxFlashV2<T, true, true, true, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
-                                                                             sumUb, maxUb, apiTmpBuffer, newTiling);
+            if (this->softmaxReduceSize == 1) {
+                SoftMaxTiling newTiling =
+                    AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize, extraInfo.s2AlignedSize, sizeof(T),\
+                    sizeof(T), apiTmpBuffer.GetSize() / sizeof(T), true, true, false, true);
+                SoftmaxFlashV2<T, true, true, true, false, SOFTMAX_DEFAULT_CFG, true>(
+                    srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer, newTiling);
+            } else {
+                SoftMaxTiling newTiling =
+                    AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize, extraInfo.s2AlignedSize, sizeof(T),\
+                    sizeof(T), apiTmpBuffer.GetSize() / sizeof(T), true, true);
+                SoftmaxFlashV2<T, true, true, true, false, SOFTMAX_DEFAULT_CFG>(
+                    srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer, newTiling);
+            }
+
         } else {
-            SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
-                                                                            extraInfo.s2AlignedSize, sizeof(T),
-                                                                            sizeof(T),
-                                                                            apiTmpBuffer.GetSize() / sizeof(T),
-                                                                            true, false);
-            SoftmaxFlashV2<T, true, true, false, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
-                                                                             sumUb, maxUb, apiTmpBuffer, newTiling);
+            if (this->softmaxReduceSize == 1) {
+                SoftMaxTiling newTiling =
+                    AscendC::SoftMaxFlashV2TilingFuncImpl(
+                        extraInfo.vec1S1RealSize, extraInfo.s2AlignedSize, sizeof(T), sizeof(T),\
+                        apiTmpBuffer.GetSize() / sizeof(T), true, false, false, true);
+                SoftmaxFlashV2<T, true, true, false, false, SOFTMAX_DEFAULT_CFG, true>(
+                    srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer, newTiling);
+            } else {
+                SoftMaxTiling newTiling =
+                    AscendC::SoftMaxFlashV2TilingFuncImpl(
+                        extraInfo.vec1S1RealSize, extraInfo.s2AlignedSize, sizeof(T), sizeof(T),\
+                        apiTmpBuffer.GetSize() / sizeof(T), true, false);
+                SoftmaxFlashV2<T, true, true, false, false, SOFTMAX_DEFAULT_CFG>(
+                    srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer, newTiling);
+            }
         }
     }
 
@@ -1896,17 +1948,25 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                 SoftMaxShapeInfo softmaxShapeInfo{
                     static_cast<uint32_t>(extraInfo.vec1S1RealSize), static_cast<uint32_t>(extraInfo.s2AlignedSize),
                     static_cast<uint32_t>(extraInfo.vec1S1RealSize), static_cast<uint32_t>(extraInfo.s2RealSize)};
-                AdjustSoftMaxRes<T, T>(srcTensor, maxUb, this->negativeIntScalar, 0.0, softmaxShapeInfo);
+                if (this->softmaxReduceSize == 1) {
+                    AdjustSoftMaxRes<T, T, false, 1>(srcTensor, maxUb, this->negativeIntScalar, 0.0, softmaxShapeInfo);
+                } else {
+                    AdjustSoftMaxRes<T, T>(srcTensor, maxUb, this->negativeIntScalar, 0.0, softmaxShapeInfo);
+                }
                 if (loopIdx == extraInfo.realSplitN - 1 && extraInfo.s2LoopCount == extraInfo.s2LoopLimit) {
                     LocalTensor<T> maxTensor = this->softmaxMaxBuf.template Get<T>();
                     LocalTensor<T> sumTensor;
                     sumTensor = this->softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<T>();
-
-                    SoftMaxShapeInfo softmaxFullShapeInfo{
-                        static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize),
-                        static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize)};
-                    AdjustSoftMaxRes<T, T>(sumTensor, maxTensor, this->negativeIntScalar, this->positiveFloatScalar,
-                                           softmaxFullShapeInfo);
+                    if (this->softmaxReduceSize == 1) {
+                        int32_t calcCnt = (extraInfo.s1RealSize * 4 - 1 + 256) / 256 * 256 / 4;
+                        LocalTensor<uint8_t> maskTensor = this->softmaxTempBuf.template Get<uint8_t>();
+                        CompareScalar(maskTensor, maxTensor, static_cast<T>(this->negativeFloatScalar), AscendC::CMPMODE::NE, calcCnt);
+                        Select(sumTensor, maskTensor, sumTensor, static_cast<T>(this->positiveFloatScalar), AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, calcCnt);
+                    } else {
+                        SoftMaxShapeInfo softmaxFullShapeInfo {static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize), static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize)};
+                        AdjustSoftMaxRes<T, T>(sumTensor, maxTensor, this->negativeIntScalar, this->positiveFloatScalar,
+                                               softmaxFullShapeInfo);
+                    }
                 }
             }
         } else {
@@ -1923,12 +1983,20 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         int64_t calculateSize = extraInfo.s1RealSize * fp32BaseSize;
         LocalTensor<float> maxTensor = this->softmaxMaxBuf.template Get<float>();
         event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
-        SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-        WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-        DataCopy(this->softmaxMaxGm[extraInfo.softmaxMaxOffset], maxTensor, calculateSize);
+        if (this->softmaxReduceSize == 1) {
+            LocalTensor<T> softmaxTemp = this->softmaxTempBuf.template Get<T>();
+            pipe_barrier(PIPE_V);
+            Brcb(softmaxTemp, maxTensor, (extraInfo.s1RealSize + 7) / 8, {1, 8});
+            SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            DataCopy(this->softmaxMaxGm[extraInfo.softmaxMaxOffset], softmaxTemp, calculateSize);
+        } else {
+            SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            DataCopy(this->softmaxMaxGm[extraInfo.softmaxMaxOffset], maxTensor, calculateSize);
+        }
     }
 }
-
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
@@ -2125,13 +2193,24 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     // 根据一次最多计算的byte数量，对bmm2Res分组mul
     int32_t loop = dSizeAlign16 / repeatMaxSize;
     int32_t remain = dSizeAlign16 % repeatMaxSize;
-    for (int i = 0; i < loop; i++) {
-        Mul(bmm2ResUb[i * repeatMaxSize], expUb[s1oIdx * extraInfo.vec2S1BaseSize * 8], bmm2ResUb[i * repeatMaxSize],
-            repeatMaxSize, extraInfo.vec2S1RealSize, repeatParams);
-    }
-    if (likely(remain)) {
-        Mul(bmm2ResUb[loop * repeatMaxSize], expUb[s1oIdx * extraInfo.vec2S1BaseSize * 8],
-            bmm2ResUb[loop * repeatMaxSize], remain, extraInfo.vec2S1RealSize, repeatParams);
+    if (this->softmaxReduceSize == 1) {
+        LocalTensor<T> softmaxTemp = this->softmaxTempBuf.template Get<T>();
+        Brcb(softmaxTemp, expUb, (extraInfo.s1RealSize + 7) / 8, {1, 8});
+        pipe_barrier(PIPE_V);
+        for (int i = 0; i < loop; i++) {
+            Mul(bmm2ResUb[i * repeatMaxSize], softmaxTemp[s1oIdx * extraInfo.vec2S1BaseSize * 8], bmm2ResUb[i * repeatMaxSize], repeatMaxSize, extraInfo.vec2S1RealSize, repeatParams);
+        }
+        if (likely(remain)) {
+            Mul(bmm2ResUb[loop * repeatMaxSize], softmaxTemp[s1oIdx * extraInfo.vec2S1BaseSize * 8], bmm2ResUb[loop * repeatMaxSize], remain, extraInfo.vec2S1RealSize, repeatParams);
+        }
+    } else {
+        for (int i = 0; i < loop; i++) {
+            Mul(bmm2ResUb[i * repeatMaxSize], expUb[s1oIdx * extraInfo.vec2S1BaseSize * 8], bmm2ResUb[i * repeatMaxSize], repeatMaxSize, extraInfo.vec2S1RealSize, repeatParams);
+        }
+        if (likely(remain)) {
+            Mul(bmm2ResUb[loop * repeatMaxSize], expUb[s1oIdx * extraInfo.vec2S1BaseSize * 8],
+                bmm2ResUb[loop * repeatMaxSize], remain, extraInfo.vec2S1RealSize, repeatParams);
+        }
     }
 }
 
@@ -2155,23 +2234,20 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     LocalTensor<float> sumUb;
     sumUb = softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].Get<float>();
 
-    int32_t calcSize = sumUb.GetSize();
     // 用optionalInputQueue的queue
     pipe_barrier(PIPE_V);
-    if constexpr (IsSameType<T, half>::value) {
-        LocalTensor<float> commonBufTensor = this->commonTBuf.template Get<float>();
-        Copy(commonBufTensor, sumUb, 64, calcSize / 64, {2, 1, 16, 8});
-        Copy(commonBufTensor[8], sumUb, 64, calcSize / 64, {2, 1, 16, 8});
-        LocalTensor<T> sumCastTensor = softmaxExpBuf[0].Get<T>(this->tilingData->tensorSizeParams.softmaxExpUbSize);
+    if (this->softmaxReduceSize == 1) {
+        LocalTensor<T> softmaxTemp = this->softmaxTempBuf.template Get<T>();
+        Brcb(softmaxTemp, sumUb, (extraInfo.s1RealSize + 7) / 8, {1, 8});
+        pipe_barrier(PIPE_V);
 
-        Cast(sumCastTensor, commonBufTensor, RoundMode::CAST_ROUND, 2 * sumUb.GetSize());
         for (int i = 0; i < loop; i++) {
-            Div(bmm2ResUb[i * repeatMaxSize], bmm2ResUb[i * repeatMaxSize], sumCastTensor, repeatMaxSize,
-                extraInfo.vec2S1RealSize, repeatParams);
+            Div(bmm2ResUb[i * repeatMaxSize], bmm2ResUb[i * repeatMaxSize],
+                softmaxTemp[s1oIdx * extraInfo.vec2S1BaseSize * 8], repeatMaxSize, extraInfo.vec2S1RealSize, repeatParams);
         }
         if (likely(remain)) {
-            Div(bmm2ResUb[loop * repeatMaxSize], bmm2ResUb[loop * repeatMaxSize], sumCastTensor, remain,
-                extraInfo.vec2S1RealSize, repeatParams);
+            Div(bmm2ResUb[loop * repeatMaxSize], bmm2ResUb[loop * repeatMaxSize],
+                softmaxTemp[s1oIdx * extraInfo.vec2S1BaseSize * 8], remain, extraInfo.vec2S1RealSize, repeatParams);
         }
     } else {
         for (int i = 0; i < loop; i++) {
@@ -2262,11 +2338,22 @@ __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
                               enableL1Reuse>::SoftmaxDataCopyOut(SplitExtraInfo &extraInfo, int64_t s1oIdx)
 {
-    int64_t vec2S1Offset = s1oIdx * extraInfo.vec2S1BaseSize * fp32BaseSize;
+    int64_t vec2S1Offset = s1oIdx * extraInfo.vec2S1BaseSize * this->softmaxReduceSize;
+    int64_t vec2GmS1Offset = s1oIdx * extraInfo.vec2S1BaseSize * 8;
     LocalTensor<float> sumTensor;
     sumTensor = this->softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<float>()[vec2S1Offset];
-    DataCopy(this->softmaxSumGm[extraInfo.softmaxMaxOffset + vec2S1Offset], sumTensor,
-             extraInfo.vec2S1RealSize * fp32BaseSize);
+    if (this->softmaxReduceSize == 1) {
+        LocalTensor<T> softmaxTemp = this->softmaxTempBuf.template Get<T>();
+        Brcb(softmaxTemp, sumTensor, (extraInfo.vec2S1RealSize + 7) / 8, {1, 8});
+        event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+        SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+        WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+        DataCopy(this->softmaxSumGm[extraInfo.softmaxMaxOffset + vec2GmS1Offset], softmaxTemp,
+                 extraInfo.vec2S1RealSize * fp32BaseSize);
+    } else {
+        DataCopy(this->softmaxSumGm[extraInfo.softmaxMaxOffset + vec2GmS1Offset], sumTensor,
+                 extraInfo.vec2S1RealSize * fp32BaseSize);
+    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,

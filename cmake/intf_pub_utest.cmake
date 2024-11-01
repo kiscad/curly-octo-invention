@@ -40,7 +40,7 @@ target_compile_options(intf_pub_utest
             -Wfloat-equal -Wformat=2 -Wshadow
             -Wsign-compare -Wunused-macros -Wvla -Wdisabled-optimization -Wempty-body -Wignored-qualifiers
             $<$<CXX_COMPILER_ID:GNU>:-Wimplicit-fallthrough=3> -Wtype-limits -Wshift-negative-value -Wswitch-default
-            -Wframe-larger-than=33554432    # 33554432=32768 * 1024, 兼容 ASAN场景对栈的额外消耗
+            -Wframe-larger-than=67108864    # 67108864=65536 * 1024, 兼容 ASAN场景对栈的额外消耗
             -Woverloaded-virtual
             -Wnon-virtual-dtor $<$<CXX_COMPILER_ID:GNU>:-Wshift-overflow=2> -Wshift-count-overflow
             -Wwrite-strings -Wmissing-format-attribute -Wformat-nonliteral

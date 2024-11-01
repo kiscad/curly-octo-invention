@@ -62,6 +62,11 @@ const int64_t S1_REUSE_SIZE_3840 = 3840L;
 const int64_t D_SPECIFIC_SIZE = 64L;
 const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
 constexpr int64_t COF[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
+constexpr int64_t SORA_TND_CASE_T1 = 10000;
+constexpr int64_t NUM_5 = 5L;
+constexpr int64_t NUM_1024 = 1024L;
+constexpr int64_t NUM_128 = 128L;
+constexpr int64_t NUM_512 = 512L;
 const int64_t BMM1_BASICBLOCK_M_128 = 128L;
 const int64_t BMM1_BASICBLOCK_N_256 = 256L;
 const int64_t BMM1_BASICBLOCK_N_128 = 128L;
@@ -96,6 +101,10 @@ const int64_t DATA_TYPE_FP16 = 2L;
 const int64_t DATA_TYPE_FP32 = 4L;
 const int64_t SAMEAB_D_LImit_128 = 128L;
 const int64_t SAMEAB_D_LImit_196 = 196L;
+const int64_t TND_S1_BASICBLOCK_128 = 128L;
+const int64_t TND_S1_BASICBLOCK_256 = 256L;
+const int64_t TND_S1_BASICBLOCK_512 = 512L;
+
 enum LayoutType : uint8_t {
     None = 0,
     LAYOUT_BSH = 1,
@@ -422,6 +431,7 @@ protected:
 
     int64_t s1BasicBlock;
     int64_t s2BasicBlock;
+    int64_t s1BasicBlockBest;
     int64_t s1VecBasicBlock;
     int64_t dBasicBlock;
     int64_t batchBasic;
@@ -778,7 +788,8 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetShapeAttrsInfo()
     inputParams.set_alignedS2(alignedS2);
     inputParams.set_pseType(static_cast<uint32_t>(pseType));
     OPS_LOG_D(context_, "input params: bn2gs1s2d[%ld, %ld, %ld, %ld, %ld, %ld], keepProb[%f], scaleValue[%f],"
-              "pseType:%ld.", bSize, n2Size, gSize, s1Size, s2Size, dSize, keepProb, scaleValue, pseType);
+              "pseType:%ld, s1BasicBlockBest:%ld.", bSize, n2Size, gSize, s1Size, s2Size,
+              dSize, keepProb, scaleValue, pseType, s1BasicBlockBest);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -842,6 +853,7 @@ void FlashAttentionScoreTilingBase::Reset()
     s1BasicBlock = std::numeric_limits<int64_t>::max();
     s2BasicBlock = std::numeric_limits<int64_t>::max();
     dBasicBlock = std::numeric_limits<int64_t>::max();
+    s1BasicBlockBest = TND_S1_BASICBLOCK_128;
     nRatio = GetNRatio();
 
     minUsedUBSize = 0LL;
@@ -1086,6 +1098,24 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             s2StrideSize = n2Size * dSize;
             tilingData.inputParams.set_layoutType(LAYOUT_TND);
             tilingKeyLayout = LayoutType::LAYOUT_TND;
+            int32_t count512to1024 = 0;
+            int64_t seqQTotal = 0;
+            for (int64_t i  = 0; i < bSize; i++) {
+                if (actualSeqLenKvData[i] >= NUM_512 && actualSeqLenKvData[i] < NUM_1024) {
+                    count512to1024++;
+                }
+                seqQTotal += actualSeqLenData[i];
+            }
+            if (seqQTotal > SORA_TND_CASE_T1 && s2Size < NUM_1024) {
+                if (count512to1024 * 2 >= bSize) { // 512-1024 超过一半使用256
+                    s1BasicBlockBest = TND_S1_BASICBLOCK_256;
+                } else {
+                    s1BasicBlockBest = TND_S1_BASICBLOCK_512;
+                }
+                if (bSize >= NUM_5) {
+                    s1BasicBlockBest = TND_S1_BASICBLOCK_256;
+                }
+            }
         } else {
             return false;
         }
@@ -3247,7 +3277,11 @@ protected:
 
     void CalcS1S2BasicBlock(const BufferNum &bufferNum) override
     {
-        s1BasicBlock = std::min(128L, alignedS1);
+        s1BasicBlock = s1BasicBlockBest;
+        s1BasicBlock = std::min(s1BasicBlock, alignedS1);
+        if (attenMaskExistFlag) {
+            s1BasicBlock = std::min(256L, s1BasicBlock);
+        }
         s2BasicBlock = std::min(128L, alignedS2);
     }
 
@@ -3406,20 +3440,12 @@ protected:
             stage1Bytes = bmm1Byetes;
         }
 
-        // dSize小于64的场景，无需切D， workspace占用较小
-        if (dSize <= D_SPECIFIC_SIZE) {
-            // 默认使能NZND, stage1占用3倍的空间，stage2占用2倍空间
-            workspaces[0] = static_cast<size_t>(
-                                (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
-                                 SPACE_NUM_2 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) * aivNum) +
-                                 WORK_SPACE_RESERVE_SIZE;
-        } else {
-            // 切D场景，默认使能NZND，stage1占用3倍的空间，stage2占用4倍空间
-            workspaces[0] = static_cast<size_t>(
-                                (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
-                                 SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) * aivNum) +
-                                 WORK_SPACE_RESERVE_SIZE;
-        }
+        // 切D场景，默认使能NZND，stage1占用3倍的空间，stage2占用4倍空间
+        workspaces[0] = static_cast<size_t>(
+                            (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
+                             SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) * aivNum) +
+                             WORK_SPACE_RESERVE_SIZE;
+
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             if (s2Size > s2sizeLimitMax) {
                 pseAlibiBaseS2 = s2sizeLimitMax;

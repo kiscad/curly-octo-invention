@@ -151,6 +151,9 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
         this->dropMaskInfo.s1BaseSize = this->s1BaseSize;
         this->dropMaskInfo.s2BaseNratioSize = this->s2BaseNratioSize;
     }
+    if (this->s1BaseSize > 128) {
+        this->softmaxReduceSize = 1;
+    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -462,9 +465,9 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
     }
 
     if (this->dSizeAlign16 > 64) {
-        extraInfo.vec2S1BaseSize = 64 * 128 / this->dSizeAlign16;
+        extraInfo.vec2S1BaseSize = 1024 / this->dSizeAlign16 * 8;
     } else {
-        extraInfo.vec2S1BaseSize = extraInfo.s1RealSize;
+        extraInfo.vec2S1BaseSize = Min(128, extraInfo.s1RealSize);
     }
     extraInfo.needNz2Nd = (extraInfo.s2RealSize % 64 == 0) ? 0 : 1;
     return;

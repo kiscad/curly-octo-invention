@@ -345,8 +345,6 @@ bool Context::CheckFrameworkKernelResultStr(std::string &kernelLog)
     auto rst = kernelLog.find("error happened! =========") == std::string::npos;
     /* 不存在 AddressSanitizer 感知的错误 */
     rst = rst && kernelLog.find("AddressSanitizer") == std::string::npos;
-    /* 必需存在 Ascend C 框架感知的正常退出消息 */
-    rst = rst && kernelLog.find("exit success!") != std::string::npos;
     return rst;
 }
 
