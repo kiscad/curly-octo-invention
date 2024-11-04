@@ -186,9 +186,9 @@
         -   page attention场景下，必须传入actualSeqLengthsKv。
         -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为不同batch中最大actualSeqLengthsKv对应的block数量）。
         -   page attention场景下，不支持query为int8。
-   -   page attention的使能场景下，以下场景输入KV_S需要大于等于maxBlockNumPerSeq * blockSize
-      - 传入attenMask时，如 mask shape为 (B, 1, Q_S, KV_S)
-      - 传入pseShift时，如 pseShift shape为(B, N, Q_S, KV_S)
+        -   page attention的使能场景下，以下场景输入KV_S需要大于等于maxBlockNumPerSeq * blockSize
+            - 传入attenMask时，如 mask shape为 (B, 1, Q_S, KV_S)
+            - 传入pseShift时，如 pseShift shape为(B, N, Q_S, KV_S)
    -   query左padding场景:
         -   query左padding场景query的搬运起点计算公式为：Q_S - queryPaddingSize - actualSeqLengths。query的搬运终点计算公式为：Q_S - queryPaddingSize。其中query的搬运起点不能小于0，终点不能大于Q_S，否则结果将不符合预期。
         -   query左padding场景kvPaddingSize小于0时将被置为0。
@@ -226,8 +226,8 @@
       -   page attention场景下，必须传入actualSeqLengthsKv。
       -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为每个batch中最大actualSeqLengthsKv对应的block数量）。
       -   page attention的使能场景下，以下场景输入KV_S需要大于等于maxBlockNumPerSeq * blockSize
-        - 传入attenMask时，如 mask shape为 (B, 1, Q_S, KV_S)
-        - 传入pseShift时，如 pseShift shape为(B, N, Q_S, KV_S)
+          - 传入attenMask时，如 mask shape为 (B, 1, Q_S, KV_S)
+          - 传入pseShift时，如 pseShift shape为(B, N, Q_S, KV_S)
   -   kv左padding场景:
       -   kv左padding场景kvCache的搬运起点计算公式为：KV_S - kvPaddingSize - actualSeqLengths。kvCache的搬运终点计算公式为：KV_S - kvPaddingSize。其中kvCache的搬运起点或终点小于0时，返回数据结果为全0。
       -   kv左padding场景kvPaddingSize小于0时将被置为0。

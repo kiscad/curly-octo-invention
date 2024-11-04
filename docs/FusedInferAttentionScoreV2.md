@@ -211,9 +211,9 @@
         -   page attention场景下，不支持Q为BF16/FP16、KV为INT4的场景。
         -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为不同batch中最大actualSeqLengthsKv对应的block数量）。
         -   page attention场景下，不支持query为int8。
-   -   page attention的使能场景下，以下场景输入KV_S需要大于等于maxBlockNumPerSeq * blockSize
-      - 传入attenMask时，如 mask shape为(B, 1, Q_S, KV_S)
-      - 传入pseShift时，如 pseShift shape为(B, N, Q_S, KV_S)
+        -   page attention的使能场景下，以下场景输入KV_S需要大于等于maxBlockNumPerSeq * blockSize
+            - 传入attenMask时，如 mask shape为(B, 1, Q_S, KV_S)
+            - 传入pseShift时，如 pseShift shape为(B, N, Q_S, KV_S)
    -   query左padding场景:
         -   query左padding场景query的搬运起点计算公式为：Q_S - queryPaddingSize - actualSeqLengths。query的搬运终点计算公式为：Q_S - queryPaddingSize。其中query的搬运起点不能小于0，终点不能大于Q_S，否则结果将不符合预期。
         -   query左padding场景kvPaddingSize小于0时将被置为0。
@@ -248,14 +248,14 @@
         -   prefix场景，sparse为0或1时，如果传入attenmask，则S2需大于等于actualSharedPrefixLen与key的S长度之和
         -   prefix场景，不支持输入qkv全部为int8的情况
    -   kv伪量化参数分离
-      - keyAntiquantMode 和 valueAntiquantMode需要保持一致
-      - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
-      - KeyAntiquantScale 和valueAntiquantScale都不为空时，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，其shape需要保持一致
-      - 仅支持per-token和per-channel模式，per-token模式下要求两个参数的shape均为\(B, S\)，数据类型固定为FLOAT32；per-channel模式下要求两个参数的shape为(N, D\)，(N, 1, D\)或(H\)，数据类型固定为BF16。
-      - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
-      - keyAntiquantScale与valueAntiquantScale非空场景，要求query的s小于等于16。
-      - keyAntiquantScale与valueAntiquantScale非空场景，要求query的dtype为BFLOAT16,key、value的dtype为INT8，输出的dtype为BFLOAT16。
-      - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensolist、左padding、page attention特性。
+        - keyAntiquantMode 和 valueAntiquantMode需要保持一致
+        - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
+        - KeyAntiquantScale 和valueAntiquantScale都不为空时，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，其shape需要保持一致
+        - 仅支持per-token和per-channel模式，per-token模式下要求两个参数的shape均为\(B, S\)，数据类型固定为FLOAT32；per-channel模式下要求两个参数的shape为(N, D\)，(N, 1, D\)或(H\)，数据类型固定为BF16。
+        - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+        - keyAntiquantScale与valueAntiquantScale非空场景，要求query的s小于等于16。
+        - keyAntiquantScale与valueAntiquantScale非空场景，要求query的dtype为BFLOAT16,key、value的dtype为INT8，输出的dtype为BFLOAT16。
+        - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensolist、左padding、page attention特性。
 
 - **当Q_S等于1时**：
   -   query，key，value输入，功能使用限制如下：
