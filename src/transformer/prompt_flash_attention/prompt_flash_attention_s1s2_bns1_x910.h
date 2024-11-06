@@ -31,8 +31,7 @@ public:
     using pseShiftType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::pseShiftType;
     using pseShiftCastType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::pseShiftCastType;
 
-    static constexpr bool MsdOn = ((IsSameType<T, bfloat16_t>::value && IsSameType<KV_T, int8_t>::value) or (IsSameType<T, half>::value && IsSameType<KV_T, int8_t>::value)) and PFAT::msdMode == MsdMode::MSD_ON;
-    using mmOutputType = typename AscendC::Conditional<MsdOn, int32_t, mmOutputTypeTmp>::type;
+    using mmOutputType = typename AscendC::Conditional<PFAT::msdMode == MsdMode::MSD_ON, int32_t, mmOutputTypeTmp>::type;
 
     __aicore__ inline PromptFlashAttentionS1s2Bns1X910() {};
     __aicore__ inline void Process();
@@ -1769,9 +1768,6 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::MsdSoftmaxResPreP
     Muls(srcUb, srcUb, this->msdAntiqCoeff1, calcSize);
     pipe_barrier(PIPE_V);
 
-    if constexpr (PFAT::calcMode == Mode::HighPrecision && !MsdOn) {
-        this->msdIterNum = 3;
-    }
     for (uint32_t i = 0; i < this->msdIterNum; i++) {
         MsdAIterExpand(dstGm, srcUb, tmpAFloorUb, calcSize, (i == 0 ? true : false), step * i + baseOffset, gmPingpong);
     }

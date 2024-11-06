@@ -200,6 +200,8 @@ public:
                                      __gm__ uint8_t* scale2, __gm__ uint8_t* offset2);
     __aicore__ inline void InitKvAntiquant(__gm__ uint8_t* antiq_scale, __gm__ uint8_t* antiq_offset);
     __aicore__ inline void InitMsd(__gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset, __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset);
+    __aicore__ inline void InitScale2InQuant(__gm__ uint8_t* scale2, __gm__ uint8_t* offset2);
+    __aicore__ inline void InitOffset2InQuant(__gm__ uint8_t* scale2, __gm__ uint8_t* offset2);
 
     using FT = float;
     using T = typename PFAT::inputType;
@@ -212,8 +214,7 @@ public:
     using pseShiftType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::pseShiftType;
     using pseShiftCastType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::pseShiftCastType;
 
-    static constexpr bool MsdOn = ((IsSameType<T, bfloat16_t>::value && IsSameType<KV_T, int8_t>::value) or (IsSameType<T, half>::value && IsSameType<KV_T, int8_t>::value)) and PFAT::msdMode == MsdMode::MSD_ON;
-    using mmOutputType = typename AscendC::Conditional<MsdOn, int32_t, mmOutputTypeTmp>::type;
+    using mmOutputType = typename AscendC::Conditional<PFAT::msdMode == MsdMode::MSD_ON, int32_t, mmOutputTypeTmp>::type;
 
     template <class SRC_T>
     static __aicore__ void CopyND2NZ(const LocalTensor<SRC_T>& dst, const GlobalTensor<SRC_T>& src, const int row, const int col, const int height,
@@ -468,7 +469,7 @@ public:
         }
     }
     // define matmul
-    using MM_IN_T = typename AscendC::Conditional<MsdOn, KV_T, T>::type;
+    using MM_IN_T = typename AscendC::Conditional<PFAT::msdMode == MsdMode::MSD_ON, KV_T, T>::type;
     using a1Type = MatmulType<TPosition::GM, CubeFormat::ND, MM_IN_T, false>;
     using b1Type = MatmulType<TPosition::GM, CubeFormat::ND, MM_IN_T, true, LayoutMode::NONE, PFAT::ibShare>;
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, mmBiasType>;
@@ -606,10 +607,8 @@ protected:
     GlobalTensor<float> quantScale2FP32Gm;
     GlobalTensor<float> quantOffset2FP32Gm;
 
-    TBuf<> quantScale2BF16Ub;
-    TBuf<> quantOffset2BF16Ub;
-    TBuf<> quantScale2FP16Ub;
-    TBuf<> quantOffset2FP16Ub;
+    TBuf<> quantScale2Size16Ub;
+    TBuf<> quantOffset2Size16Ub;
     TBuf<> quantScale2FloatUb;
     TBuf<> quantOffset2FloatUb;
 
@@ -784,7 +783,7 @@ protected:
             pipe_barrier(PIPE_V);
         }
         
-        if (PFAT::msdMode == MsdMode::MSD_ON) {
+        if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
             if (this->tilingData->promptAttentionBaseParams.keyAntiquantMode == 0 and this->msdIsKOffsetExist) {
                 LocalTensor<float> &qRowSumUb = this->msdRowSumUb[this->headParams->gmPingpong];
                 Muls(qRowSumUb, qRowSumUb, static_cast<float>(this->tilingData->promptAttentionBaseParams.scaleValue), souterSize * FP32_ONE_BLOCK_SIZE_PFA);
@@ -869,7 +868,7 @@ protected:
                     PostQuant2PerChannelBF16(bmm2ResUb, outputQuantRes);
                 } else if(isQuant2FP16){
                     PostQuant2PerChannelFP16(bmm2ResUb, outputQuantRes);
-                }else {                                                  // scale2 and offset2 is fp32. High performance requires casting to fp16，high-precision/bf16 directly do quant.
+                } else {                                                  // scale2 and offset2 is fp32. High performance requires casting to fp16，high-precision/bf16 directly do quant.
                     PostQuant2PerChannelFP32(bmm2ResUb, outputQuantRes);
                 }
             } else {    // Perform per-channel quantiation, high performance requires conversion to fp16, high precision or bf16 directly quantizes.
@@ -944,7 +943,7 @@ protected:
                     PostQuant2PerChannelBF16(bmm2ResUb, outputQuantRes);
                 } else if(isQuant2FP16){
                     PostQuant2PerChannelFP16(bmm2ResUb, outputQuantRes);
-                }else {                                                  // scale2 and offset2 is fp32，High performance requires casting to fp16，high-precision/bf16 directly do quant.
+                } else {                                                  // scale2 and offset2 is fp32，High performance requires casting to fp16，high-precision/bf16 directly do quant.
                     PostQuant2PerChannelFP32(bmm2ResUb, outputQuantRes);
                 }
             } else {
@@ -1372,11 +1371,11 @@ template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::PostQuant2PerChannelBF16(LocalTensor<computeType> &bmm2ResUb, LocalTensor<int8_t> &outputQuantRes) {
     if constexpr (IsSameType<computeType, float>::value) {
 
-        LocalTensor<bfloat16_t> quantScale2Ub = quantScale2BF16Ub.Get<bfloat16_t>(perChannelQuantUBSize);
+        LocalTensor<bfloat16_t> quantScale2Ub = quantScale2Size16Ub.Get<bfloat16_t>(perChannelQuantUBSize);
         LocalTensor<bfloat16_t> quantOffset2Ub;
         DataCopy(quantScale2Ub, quantScale2BF16Gm[(uint64_t)this->preHeadParams->batchNOffset * perChannelQuantUBSize], perChannelQuantUBSize);
         if (isQuantOffset2Exist) {
-            quantOffset2Ub = quantOffset2BF16Ub.Get<bfloat16_t>(perChannelQuantUBSize);
+            quantOffset2Ub = quantOffset2Size16Ub.Get<bfloat16_t>(perChannelQuantUBSize);
             DataCopy(quantOffset2Ub, quantOffset2BF16Gm[(uint64_t)this->preHeadParams->batchNOffset * perChannelQuantUBSize], perChannelQuantUBSize);
         }
         auto quantParamCast = GetTPipePtr()->FetchEventID(HardEvent::MTE2_V);
@@ -1400,19 +1399,20 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::PostQuant2Per
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::PostQuant2PerChannelFP16(LocalTensor<computeType> &bmm2ResUb, LocalTensor<int8_t> &outputQuantRes) {
     if constexpr (IsSameType<computeType, float>::value) {
-        auto quantParamCast = GetTPipePtr()->FetchEventID(HardEvent::MTE2_V);
-        SetFlag<HardEvent::MTE2_V>(quantParamCast);
-        WaitFlag<HardEvent::MTE2_V>(quantParamCast);
 
-        LocalTensor<float> quantScale2UbFloatFP16 = quantScale2FloatUb.Get<float>(perChannelQuantUBSize);
-        LocalTensor<float> quantOffset2UbFloatFP16;
-        LocalTensor<half> quantScale2Ub = quantScale2FP16Ub.Get<half>(perChannelQuantUBSize);
+        LocalTensor<half> quantScale2Ub = quantScale2Size16Ub.Get<half>(perChannelQuantUBSize);
         LocalTensor<half> quantOffset2Ub;
         DataCopy(quantScale2Ub, quantScale2FP16Gm[(uint64_t)this->preHeadParams->batchNOffset * perChannelQuantUBSize], perChannelQuantUBSize);
         if (isQuantOffset2Exist) {
-            quantOffset2Ub = quantOffset2FP16Ub.Get<half>(perChannelQuantUBSize);
+            quantOffset2Ub = quantOffset2Size16Ub.Get<half>(perChannelQuantUBSize);
             DataCopy(quantOffset2Ub, quantOffset2FP16Gm[(uint64_t)this->preHeadParams->batchNOffset * perChannelQuantUBSize], perChannelQuantUBSize);
         }
+
+        auto quantParamCast = GetTPipePtr()->FetchEventID(HardEvent::MTE2_V);
+        SetFlag<HardEvent::MTE2_V>(quantParamCast);
+        WaitFlag<HardEvent::MTE2_V>(quantParamCast);
+        LocalTensor<float> quantScale2UbFloatFP16 = quantScale2FloatUb.Get<float>(perChannelQuantUBSize);
+        LocalTensor<float> quantOffset2UbFloatFP16;
        
         Cast(quantScale2UbFloatFP16, quantScale2Ub, RoundMode::CAST_NONE, quantScale2Ub.GetSize());
         if (isQuantOffset2Exist) {
@@ -1490,6 +1490,67 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::QuantCompute(
 }
 
 template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitScale2InQuant(__gm__ uint8_t* scale2, __gm__ uint8_t* offset2){
+    if (scale2 != nullptr) {
+        if (isQuant2PerChn) {       // scale2 is tensor in per-channel mode
+            if (isQuant2BF16) {     // scale2 type is bf16
+                quantScale2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(scale2));
+                PFA_InitBuffer(quantScale2Size16Ub, perChannelQuantUBSize * sizeof(bfloat16_t));
+                PFA_InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
+            } else if(isQuant2FP16){
+                quantScale2FP16Gm.SetGlobalBuffer((__gm__ half*)(scale2));
+                PFA_InitBuffer(quantScale2Size16Ub, perChannelQuantUBSize * sizeof(half));
+                PFA_InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
+            } else {                 // scale2 type is fp32
+                quantScale2FP32Gm.SetGlobalBuffer((__gm__ float*)(scale2));
+                PFA_InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
+            }
+        } else {                    // scale2 is scalarin per-tensor mode
+            if (isQuant2BF16) {     // scale2 type is bf16
+                quantScale2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(scale2));
+                quantScale2 = ToFloat(quantScale2BF16Gm.GetValue(0));
+            } else if(isQuant2FP16){
+                quantScale2FP16Gm.SetGlobalBuffer((__gm__ half*)(scale2));
+                quantScale2 = (float)(quantScale2FP16Gm.GetValue(0));
+            } else {                // scale2 type is fp32
+                quantScale2 = *(reinterpret_cast<__gm__ float*>(scale2));
+            }
+        }
+    }
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitOffset2InQuant(__gm__ uint8_t* scale2, __gm__ uint8_t* offset2){
+    if (offset2 != nullptr) {
+        if (isQuant2PerChn) {       // offset2 is tensor in per-channel mode
+            if (isQuant2BF16) {     // offset2 type is bf16
+                quantOffset2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(offset2));
+                PFA_InitBuffer(quantOffset2Size16Ub, perChannelQuantUBSize * sizeof(bfloat16_t));
+                PFA_InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
+            } else if(isQuant2FP16){
+                quantOffset2FP16Gm.SetGlobalBuffer((__gm__ half*)(offset2));
+                PFA_InitBuffer(quantOffset2Size16Ub, perChannelQuantUBSize * sizeof(half));
+                PFA_InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
+            } else {                // offset2 type is fp32
+                quantOffset2FP32Gm.SetGlobalBuffer((__gm__ float*)(offset2));
+                PFA_InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
+            }
+        } else {                    // offset2 is scalar in per-tensor mode
+            if (isQuant2BF16) {
+                quantOffset2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(offset2));
+                quantOffset2 = ToFloat(quantOffset2BF16Gm.GetValue(0));
+            } else if(isQuant2FP16){
+                quantOffset2FP16Gm.SetGlobalBuffer((__gm__ half*)(offset2));
+                quantOffset2 = (float)(quantOffset2FP16Gm.GetValue(0));
+            } else {
+                quantOffset2 = *(reinterpret_cast<__gm__ float*>(offset2));
+            }
+        }
+    }
+}
+
+
+template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitQuant(__gm__ uint8_t* deq_scale1,
                                                              __gm__ uint8_t* scale1, __gm__ uint8_t* deq_scale2,
                                                              __gm__ uint8_t* scale2, __gm__ uint8_t* offset2) {
@@ -1510,65 +1571,16 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitQuant(__g
             dequantScale2 = *(reinterpret_cast<__gm__ uint64_t*>(deq_scale2));
         }
     }
-    isQuant2PerChn = tilingData->promptAttentionBaseParams.isQuant2Perchannel == 0 ? false : true;
-    isQuant2BF16 = tilingData->promptAttentionBaseParams.isQuant2BF16 == 0 ? false : true;
-    isQuant2FP16 = tilingData->promptAttentionBaseParams.isQuant2FP16 == 0 ? false : true;
+    
+    isQuant2PerChn = tilingData->promptAttentionBaseParams.isQuant2Perchannel;
+    isQuant2BF16 = tilingData->promptAttentionBaseParams.isQuant2BF16;
+    isQuant2FP16 = tilingData->promptAttentionBaseParams.isQuant2FP16;
     isQuantOffset2Exist = offset2 == nullptr ? false : true;
-
     // Whether the per-tensor supports scale2 and offset input BF16? The current modification has removed this feature and now has a rollback function.
     perChannelQuantUBSize = this->tilingData->promptAttentionBaseParams.headSize;
-    if (scale2 != nullptr) {
-        if (isQuant2PerChn) {       // scale2 is tensor in per-channel mode
-            if (isQuant2BF16) {     // scale2 type is bf16
-                quantScale2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(scale2));
-                PFA_InitBuffer(quantScale2BF16Ub, perChannelQuantUBSize * sizeof(bfloat16_t));
-                PFA_InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
-            } else if(isQuant2FP16){
-                quantScale2FP16Gm.SetGlobalBuffer((__gm__ half*)(scale2));
-                PFA_InitBuffer(quantScale2FP16Ub, perChannelQuantUBSize * sizeof(half));
-                PFA_InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
-            }else {                 // scale2 type is fp32
-                quantScale2FP32Gm.SetGlobalBuffer((__gm__ float*)(scale2));
-                PFA_InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
-            }
-        } else {                    // scale2 is scalarin per-tensor mode
-            if (isQuant2BF16) {     // scale2 type is bf16
-                quantScale2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(scale2));
-                quantScale2 = ToFloat(quantScale2BF16Gm.GetValue(0));
-            } else if(isQuant2FP16){
-                quantScale2FP16Gm.SetGlobalBuffer((__gm__ half*)(scale2));
-                quantScale2 = (float)(quantScale2FP16Gm.GetValue(0));
-            }else {                // scale2 type is fp32
-                quantScale2 = *(reinterpret_cast<__gm__ float*>(scale2));
-            }
-        }
-    }
-
-    if (offset2 != nullptr) {
-        if (isQuant2PerChn) {       // offset2 is tensor in per-channel mode
-            if (isQuant2BF16) {     // offset2 type is bf16
-                quantOffset2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(offset2));
-                PFA_InitBuffer(quantOffset2BF16Ub, perChannelQuantUBSize * sizeof(bfloat16_t));
-                PFA_InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
-            } else if(isQuant2FP16){
-                quantOffset2FP16Gm.SetGlobalBuffer((__gm__ half*)(offset2));
-                PFA_InitBuffer(quantOffset2FP16Ub, perChannelQuantUBSize * sizeof(half));
-                PFA_InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
-            }else {                // offset2 type is fp32
-                quantOffset2FP32Gm.SetGlobalBuffer((__gm__ float*)(offset2));
-                PFA_InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
-            }
-        } else {                    // offset2 is scalar in per-tensor mode
-            if (isQuant2BF16) {
-                quantOffset2BF16Gm.SetGlobalBuffer((__gm__ bfloat16_t*)(offset2));
-                quantOffset2 = ToFloat(quantOffset2BF16Gm.GetValue(0));
-            } else if(isQuant2FP16){
-                quantOffset2FP16Gm.SetGlobalBuffer((__gm__ half*)(offset2));
-                quantOffset2 = (float)(quantOffset2FP16Gm.GetValue(0));
-            }else {
-                quantOffset2 = *(reinterpret_cast<__gm__ float*>(offset2));
-            }
-        }
+    if constexpr (IsSameType<O, int8_t>::value){
+        InitScale2InQuant(scale2, offset2);
+        InitOffset2InQuant(scale2, offset2);
     }
 }
 
@@ -1641,7 +1653,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::InitMsdBuffer
     msdSoftmaxScaleResRowSumUb[1] = msdSoftmaxRowSumScaleBuff[1].Get<FT>();
 
     // msd展开次数, 高精度3次, 高性能2次
-    msdIterNum = (PFAT::calcMode == Mode::HighPerformance || MsdOn)? 2 : 3;
+    msdIterNum = (PFAT::calcMode == Mode::HighPerformance || PFAT::msdMode == MsdMode::MSD_ON)? 2 : 3;
 }
 
 template<typename PFAT>
@@ -1830,7 +1842,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
         InitLseOutputSingleCore();
     }
 
-    if (PFAT::msdMode == MsdMode::MSD_ON) {
+    if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
         InitMsdBuffers(workspace);
     }
 }
