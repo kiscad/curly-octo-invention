@@ -17,6 +17,7 @@
 #define _FLASH_ATTENTION_SCORE_GRAD_POST_H_
 
 #include "kernel_operator.h"
+#include "util.h"
 
 using AscendC::CopyRepeatParams;
 using AscendC::DataCopyExtParams;
@@ -287,6 +288,9 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         return;
     }
 
+    
+    event_t mte2WaitVPing = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
+    event_t mte2WaitVPong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
     TQue<QuePosition::VECIN, BUFFER_NUM> inQueueCommon;
     TQue<QuePosition::VECOUT, BUFFER_NUM> outQueueCommon;
     TBuf<> tmpBufCommon;
@@ -295,12 +299,12 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         inQueueCommon = inQueuePing;
         outQueueCommon = outQueuePing;
         tmpBufCommon = tmpBufPing;
-        curEventId = EVENT_ID6;
+        curEventId = mte2WaitVPing;
     } else {
         inQueueCommon = inQueuePong;
         outQueueCommon = outQueuePong;
         tmpBufCommon = tmpBufPong;
-        curEventId = EVENT_ID7;
+        curEventId = mte2WaitVPong;
     }
 
     LocalTensor<float> vecIn = inQueueCommon.template AllocTensor<float>();
@@ -407,6 +411,8 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
             wait_flag(PIPE_V, PIPE_MTE2, curEventId);
         }
     }
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(mte2WaitVPing);
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(mte2WaitVPong);
     outQueueCommon.FreeTensor(vecOut);
 }
 

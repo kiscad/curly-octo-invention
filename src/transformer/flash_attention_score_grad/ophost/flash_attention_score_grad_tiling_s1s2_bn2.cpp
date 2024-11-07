@@ -24,7 +24,7 @@ constexpr uint32_t HALF_PRECISION_SIZE = 2;
 constexpr uint32_t FLOAT_PRECISION_SIZE = 4;
 constexpr uint32_t MASK_FLOAT_VALUE = 64;
 constexpr uint32_t MASK_HALF_VALUE = 128;
-constexpr uint32_t WORK_SPACE_BASE_CAL = 32 * 1024 * 1024; // 100MB系统预留
+constexpr uint32_t WORKSPACE_BASE_CAL = 32 * 1024 * 1024; // 100MB系统预留
 constexpr uint32_t BLOCK = 32;                             // 32B
 constexpr uint32_t B32 = 4;                                // 4B
 constexpr uint32_t B16 = 2;
@@ -36,7 +36,7 @@ constexpr uint32_t BASE_LEN_512 = 512;
 constexpr uint32_t BASE_LEN_64 = 64;
 constexpr uint32_t BASE_LEN_32 = 32;
 constexpr uint32_t NUMBER_2 = 2;
-constexpr uint32_t BITNUM = 8;
+constexpr uint32_t BIT_NUM = 8;
 constexpr int64_t GM_ALIGN = 512;
 constexpr uint32_t MAX_STRIDE_LIMIT = 65535;
 constexpr uint32_t MM_RATIO_4 = 4;
@@ -53,7 +53,7 @@ constexpr uint32_t BUFFER_NUM = 1;
 constexpr int64_t S_LEN_64 = 64;
 constexpr int64_t S_LEN_512 = 512;
 constexpr int64_t S_LEN_1024 = 1024;
-constexpr int64_t FP16_BLOCK_NUMS = 16;
+constexpr int64_t FP16_BLOCK_NUM = 16;
 constexpr uint64_t B4_L2_CACHESIZE = 96 * 1024 * 1024;
 constexpr int64_t SAMEAB_MIN_S_THRESHOLD = 768;
 
@@ -1337,7 +1337,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
     context_->SetBlockDim(blockdim);
 
     // 系统预留
-    int64_t sysLen = WORK_SPACE_BASE_CAL;
+    int64_t sysLen = WORKSPACE_BASE_CAL;
     // dropout output
     int64_t dropoutWorkspaceLen = td_.opInfo.get_dropoutWorkspaceLen();
 
@@ -1662,7 +1662,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::ProcessDropInfo() {
         dropMaskShapeSize *= dimValue;
     }
 
-    auto shapeSize = AlignUp(tmpData_.dropMaskSize, static_cast<int64_t>(BITNUM)) / BITNUM;
+    auto shapeSize = AlignUp(tmpData_.dropMaskSize, static_cast<int64_t>(BIT_NUM)) / BIT_NUM;
     if (dropMaskShapeSize < shapeSize) {
         OPS_LOG_E(context_, "FAG Input dropMask shapeSize is invalid, it should not be less than %ld, but got %ld",
                   shapeSize, dropMaskShapeSize);
@@ -1882,7 +1882,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm4TilingData(uint32_t
     mm4.SetOrgShape(m, n, ka, kb);
     mm4.SetBias(false);
 
-    int64_t dAlign = (td_.opInfo.get_D() + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+    int64_t dAlign = (td_.opInfo.get_D() + FP16_BLOCK_NUM - 1) / FP16_BLOCK_NUM * FP16_BLOCK_NUM;
     int64_t minBaseN = std::min(BASE_LEN_128, static_cast<uint32_t>(dAlign));
     if (tmpData_.isMM345NZOut) {
         minBaseN = std::min(BASE_LEN_256, static_cast<uint32_t>(dAlign));

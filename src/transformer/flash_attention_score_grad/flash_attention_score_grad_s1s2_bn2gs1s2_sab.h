@@ -119,8 +119,10 @@ public:
     __aicore__ inline void Process();
     __aicore__ inline void ProcessFirstMM();
     __aicore__ inline void UpdateToken(int64_t bIdx);
-    __aicore__ inline void SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx, DBParams& dbParam);
-    __aicore__ inline void SubGrapB(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx, DBParams& dbParam);
+    __aicore__ inline void SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx, DBParams& dbParam,
+                                    event_t mte2WaitMte3A);
+    __aicore__ inline void SubGrapB(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx, DBParams& dbParam,
+                                    event_t mte2WaitMte3B);
     __aicore__ inline void ComputeVec(DBParams& dbParam);
     __aicore__ inline void SyncALLCores();
     __aicore__ inline void GetSeqQlenKvlenByBidx(int64_t bIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen);
@@ -1139,7 +1141,6 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     LocalTensor<float> resBuf = unifiedBuffer.GetWithOffset<float>(singleCoreDataNum, 0);
     LocalTensor<float> inBuf = unifiedBuffer.GetWithOffset<float>(singleCoreDataNum, singleCoreDataNum * sizeof(float));
 
-    event_t curEventId = EVENT_ID7;
     // 按gs1方向连续分核，dk、dv需要累加的数据是连续的
     for (int8_t groupId = 0; groupId < cubeCoreNum; groupId++) {
         if (dbParam.blockIdArr[groupId] == -1) {  // 后面的核没有数据
@@ -1148,8 +1149,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         if (dbParam.kvGroupId[groupId] < groupId && dbParam.kvGroupId[groupId] != OUTIDX) {
             continue;
         }
-        SetFlag<HardEvent::MTE3_V>(curEventId);
-        WaitFlag<HardEvent::MTE3_V>(curEventId);
+        event_t vWaitMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
+        SetFlag<HardEvent::MTE3_V>(vWaitMte3);
+        WaitFlag<HardEvent::MTE3_V>(vWaitMte3);
         Duplicate<float>(resBuf, 0.0, singleCoreDataNum);
         pipe_barrier(PIPE_V);
         int64_t blockId = -1;
@@ -1172,8 +1174,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                     if (s2CalcExtend != s2CalcInner) {
                         pipe_barrier(PIPE_V);
                         Duplicate<float>(inBuf, 0.0, singleCoreDataNum);
-                        SetFlag<HardEvent::V_MTE2>(curEventId);
-                        WaitFlag<HardEvent::V_MTE2>(curEventId);
+                        event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                        SetFlag<HardEvent::V_MTE2>(mte2WaitV);
+                        WaitFlag<HardEvent::V_MTE2>(mte2WaitV);
                     }
                     uint64_t srcOffset = pingpongIdx * cubeCoreNum * s2CvInner * dAlign + coreId * s2CvInner * dAlign +
                                      cBlockIdx % vecBlockNum * s2CalcInner * C0_SIZE;
@@ -1185,22 +1188,26 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                     intriParams.rsv = 0;
                     DataCopyPad(inBuf, srcTensor[srcOffset], intriParams, {false, 0, 0, 0});
 
-                    SetFlag<HardEvent::MTE2_V>(curEventId);
-                    WaitFlag<HardEvent::MTE2_V>(curEventId);
+                    event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                    SetFlag<HardEvent::MTE2_V>(vWaitMte2);
+                    WaitFlag<HardEvent::MTE2_V>(vWaitMte2);
                     Add(resBuf, resBuf, inBuf, s2CalcInner * dAlign);
-                    SetFlag<HardEvent::V_MTE2>(curEventId);  // 循环间的反向同步
-                    WaitFlag<HardEvent::V_MTE2>(curEventId);
+                    event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                    SetFlag<HardEvent::V_MTE2>(mte2WaitV);  // 循环间的反向同步
+                    WaitFlag<HardEvent::V_MTE2>(mte2WaitV);
 
                 } else {
                     uint64_t srcOffset = pingpongIdx * cubeCoreNum * s2CvInner * dAlign + coreId * s2CvInner * dAlign +
                                      cBlockIdx % vecBlockNum * s2CalcInner * d;
                     DataCopy(inBuf, srcTensor[srcOffset], s2CalcExtend * d);
 
-                    SetFlag<HardEvent::MTE2_V>(curEventId);
-                    WaitFlag<HardEvent::MTE2_V>(curEventId);
+                    event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                    SetFlag<HardEvent::MTE2_V>(vWaitMte2);
+                    WaitFlag<HardEvent::MTE2_V>(vWaitMte2);
                     Add(resBuf, resBuf, inBuf, s2CalcExtend * d);
-                    SetFlag<HardEvent::V_MTE2>(curEventId);  // 循环间的反向同步
-                    WaitFlag<HardEvent::V_MTE2>(curEventId);
+                    event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                    SetFlag<HardEvent::V_MTE2>(mte2WaitV);  // 循环间的反向同步
+                    WaitFlag<HardEvent::V_MTE2>(mte2WaitV);
                 }
             }
         }
@@ -1241,8 +1248,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                     copyOutDstStride = n2 * d - d;
                 }
             }
-            SetFlag<HardEvent::V_MTE3>(curEventId);
-            WaitFlag<HardEvent::V_MTE3>(curEventId);
+            event_t mte3WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+            SetFlag<HardEvent::V_MTE3>(mte3WaitV);
+            WaitFlag<HardEvent::V_MTE3>(mte3WaitV);
             SetAtomicAdd<float>();
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
                 DataCopyPad(dstTensor[dstOffset], resBuf, 
@@ -1273,7 +1281,6 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     LocalTensor<float> dqRes = unifiedBuffer.GetWithOffset<float>(singleCoreDataNum, 0);
     LocalTensor<float> inBuf = unifiedBuffer.GetWithOffset<float>(singleCoreDataNum, singleCoreDataNum * sizeof(float));
 
-    event_t curEventId = EVENT_ID7;
     for (int8_t groupId = 0; groupId < cubeCoreNum; groupId++) {
         if (dbParam.blockIdArr[groupId] == -1) {  //后面的核没有数据
             break;
@@ -1281,8 +1288,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         if (dbParam.dqGroupId[groupId] < groupId && dbParam.dqGroupId[groupId] != OUTIDX) {
             continue;
         }
-        SetFlag<HardEvent::MTE3_V>(curEventId);
-        WaitFlag<HardEvent::MTE3_V>(curEventId);
+        event_t vWaitMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
+        SetFlag<HardEvent::MTE3_V>(vWaitMte3);
+        WaitFlag<HardEvent::MTE3_V>(vWaitMte3);
         Duplicate<float>(dqRes, 0.0, singleCoreDataNum);
         pipe_barrier(PIPE_V);
         int64_t blockId = -1;
@@ -1306,8 +1314,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                     if (s1CalcExtend != s1CalcInner) {
                         pipe_barrier(PIPE_V);  // 循环间的反向同步
                         Duplicate<float>(inBuf, 0.0, singleCoreDataNum);
-                        SetFlag<HardEvent::V_MTE2>(curEventId);
-                        WaitFlag<HardEvent::V_MTE2>(curEventId);
+                        event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                        SetFlag<HardEvent::V_MTE2>(mte2WaitV);
+                        WaitFlag<HardEvent::V_MTE2>(mte2WaitV);
                     }
                     uint64_t srcOffset = pingpongIdx * cubeCoreNum * s1CvInner * dAlign + coreId * s1CvInner * dAlign +
                                      cBlockIdx % vecBlockNum * s1CalcInner * C0_SIZE;
@@ -1318,22 +1327,26 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                     intriParams.dstStride = (s1CalcInner - s1CalcExtend) * C0_SIZE / 8;  // ub内按整块大小放置
                     intriParams.rsv = 0;
                     DataCopyPad(inBuf, dqDtmWsGm[srcOffset], intriParams, {false, 0, 0, 0});
-                    SetFlag<HardEvent::MTE2_V>(curEventId);
-                    WaitFlag<HardEvent::MTE2_V>(curEventId);
+                    event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                    SetFlag<HardEvent::MTE2_V>(vWaitMte2);
+                    WaitFlag<HardEvent::MTE2_V>(vWaitMte2);
                     Add(dqRes, dqRes, inBuf, s1CalcInner * dAlign);
-                    SetFlag<HardEvent::V_MTE2>(curEventId);  // 循环间的反向同步
-                    WaitFlag<HardEvent::V_MTE2>(curEventId);
+                    event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                    SetFlag<HardEvent::V_MTE2>(mte2WaitV);  // 循环间的反向同步
+                    WaitFlag<HardEvent::V_MTE2>(mte2WaitV);
 
                 } else {
                     uint64_t srcOffset = pingpongIdx * cubeCoreNum * s1CvInner * dAlign + coreId * s1CvInner * dAlign +
                                      cBlockIdx % vecBlockNum * s1CalcInner * d;
                     DataCopy(inBuf, dqDtmWsGm[srcOffset], s1CalcExtend * d);
 
-                    SetFlag<HardEvent::MTE2_V>(curEventId);
-                    WaitFlag<HardEvent::MTE2_V>(curEventId);
+                    event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                    SetFlag<HardEvent::MTE2_V>(vWaitMte2);
+                    WaitFlag<HardEvent::MTE2_V>(vWaitMte2);
                     Add(dqRes, dqRes, inBuf, s1CalcExtend * d);
-                    SetFlag<HardEvent::V_MTE2>(curEventId);  // 循环间的反向同步
-                    WaitFlag<HardEvent::V_MTE2>(curEventId);
+                    event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                    SetFlag<HardEvent::V_MTE2>(mte2WaitV);  // 循环间的反向同步
+                    WaitFlag<HardEvent::V_MTE2>(mte2WaitV);
                 }
             }
         }
@@ -1377,8 +1390,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
                 }
             }
 
-            SetFlag<HardEvent::V_MTE3>(curEventId);
-            WaitFlag<HardEvent::V_MTE3>(curEventId);
+            event_t mte3WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+            SetFlag<HardEvent::V_MTE3>(mte3WaitV);
+            WaitFlag<HardEvent::V_MTE3>(mte3WaitV);
             SetAtomicAdd<float>();
             if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
                 DataCopyPad(dqWorkSpaceGm[dstOffset], dqRes, 
@@ -1899,19 +1913,19 @@ template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t
           const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx, DBParams& dbParam)
+                                    MM2_OUT_FORMAT, IS_DTM>::SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
+                                    DBParams& dbParam, event_t mte2WaitMte3A)
 {
     pingpongIdx = dbParam.taskId % 2;
     s2Extend = (curS2Idx == s2VecLoop - 1) ? (dbParam.s2CvExtend - (s2VecLoop - 1) * s2VecSize) : s2VecSize;
     s2ExtendAlign = (s2Extend + 15) / 16 * 16;
     uint32_t s2VBegin = dbParam.s2oIdx * s2CvInner + curS2Idx * s2VecSize;
 
-    event_t curEventId = EVENT_ID6;
     uint32_t ubBufferOffset = 0;
     uint32_t ubTmpBufferOffset = 0;
 
     if (curIdx > 0) {
-        wait_flag(PIPE_MTE3, PIPE_MTE2, curEventId);
+        wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3A);
     }
 
     LocalTensor<float> vecInBuffer3 =
@@ -2003,13 +2017,15 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
                          static_cast<uint16_t>((dbParam.s2CvExtendAlign - s2ExtendAlign) * sizeof(float)), 0},
                         {false, 0, 0, 0});
         }
-        set_flag(PIPE_MTE2, PIPE_V, curEventId);
-        wait_flag(PIPE_MTE2, PIPE_V, curEventId);
+        event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+        set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
+        wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     } else {
         int64_t mmAddr = pingpongIdx * cubeBaseMN + curS1Idx * s1VecSize * C0_SIZE + curS2Idx * dbParam.s1CvExtendAlign * s2VecSize;
         NZCopyIn(mmAddr, mm2WorkspaceGm, vecClc2Buffer, s1VecSize, s2ExtendAlign, dbParam.s1CvExtendAlign);
-        set_flag(PIPE_MTE2, PIPE_V, curEventId);
-        wait_flag(PIPE_MTE2, PIPE_V, curEventId);
+        event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+        set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
+        wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
         auto tmpTensor = unifiedBuffer.GetWithOffset<T2>(TMP_UB_SIZE / sizeof(T2), TMP_UB_OFFSET);
         DataCopy(tmpTensor, vecClc2Buffer, s1VecSize * s2ExtendAlign + s2ExtendAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
@@ -2039,15 +2055,17 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
                 Cast(castTensor, pseUbT1, RoundMode::CAST_NONE, repeatTimes * calculateRowsAlign);
                 pipe_barrier(PIPE_V);
             } else {
-                set_flag(PIPE_V, PIPE_MTE2, curEventId);
-                wait_flag(PIPE_V, PIPE_MTE2, curEventId);
+                event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                set_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
+                wait_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
                 if constexpr (INPUT_LAYOUT == TND) {
                     PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(castTensor, castTensor, this->pseGm, pseInfo);
                 } else {
                     PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(castTensor, castTensor, this->pseGm, pseInfo);
                 }
-                set_flag(PIPE_MTE2, PIPE_V, curEventId);
-                wait_flag(PIPE_MTE2, PIPE_V, curEventId);
+                event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
+                wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
             }
         } else {
             PseSlopeCast<T2, true>(castTensor, pseUb, pseSlope, pseInfo);
@@ -2076,12 +2094,14 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
                 uint32_t s2ExtendPadAlign = (s2Extend + 31) / 32 * 32; // attenmask做pad时会32对齐，故加31/32做ceil
                 int32_t maskNum = s1ExtendSubGraph * s2ExtendPadAlign / 2; // 除2数据量按照uint16类型折半
 
-                set_flag(PIPE_V, PIPE_MTE2, curEventId);
-                wait_flag(PIPE_V, PIPE_MTE2, curEventId);
+                event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+                set_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
+                wait_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
                 CopyInAttenMaskBool(attenMaskUbPreuint8, attenMaskOffsetPre, s1ExtendSubGraph, s2Extend);
 
-                set_flag(PIPE_MTE2, PIPE_V, curEventId);
-                wait_flag(PIPE_MTE2, PIPE_V, curEventId);
+                event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
+                wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
                 auto attenMaskUbuint8Tmp = attenMaskUbuint8.ReinterpretCast<uint16_t>();
                 auto attenMaskUbPreuint8Tmp = attenMaskUbPreuint8.ReinterpretCast<uint16_t>();
                 And(attenMaskUbuint8Tmp, attenMaskUbPreuint8Tmp, attenMaskUbuint8Tmp, maskNum);
@@ -2098,11 +2118,13 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
         }
 
         if ((compressMode == 3 || unpadUseBand) && AttenBandMode == AttenMaskCompress::All) {   // 3: band
-            set_flag(PIPE_V, PIPE_MTE2, curEventId);
-            wait_flag(PIPE_V, PIPE_MTE2, curEventId);
+            event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
+            set_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
+            wait_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
             CopyInAttenMaskBool(attenMaskUbuint8, attenMaskOffsetPre, s1ExtendSubGraph, s2Extend);
-            set_flag(PIPE_MTE2, PIPE_V, curEventId);
-            wait_flag(PIPE_MTE2, PIPE_V, curEventId);
+            event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+            set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
+            wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
             CalcAttenMaskBool(vecClc2Buffer, attenMaskUbuint8, s1ExtendSubGraph, s2ExtendAlign, 1);
         }
     }
@@ -2168,12 +2190,13 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
             static_cast<uint16_t>((dbParam.s2CvExtendAlign * DTYPE_FACTOR - s2ExtendAlign) * sizeof(T1))
         };
     }
-    set_flag(PIPE_V, PIPE_MTE3, curEventId);
-    wait_flag(PIPE_V, PIPE_MTE3, curEventId);
+    event_t mte3WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+    set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
+    wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
     DataCopyPad(dropWorkSpaceGm[copyOutOffset], vecCopyOutBuffer, copyOutParam);
 
     if (curIdx < vecLoopEnd - vecLoopStart - 1) {
-        set_flag(PIPE_MTE3, PIPE_MTE2, curEventId);
+        set_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3A);
     }
 }
 
@@ -2181,16 +2204,16 @@ template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t
           const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::SubGrapB(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx, DBParams& dbParam)
+                                    MM2_OUT_FORMAT, IS_DTM>::SubGrapB(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
+                                    DBParams& dbParam, event_t mte2WaitMte3B)
 {
     pingpongIdx = dbParam.taskId % 2;
-    event_t curEventId = EVENT_ID7;
     uint32_t ubBufferOffset = DbBegin;
     s2Extend = (curS2Idx == s2VecLoop -1) ? (dbParam.s2CvExtend - (s2VecLoop - 1) * s2VecSize) : s2VecSize;
     s2ExtendAlign = (s2Extend + 15) / 16 * 16;
 
     if (curIdx > 0) {
-        wait_flag(PIPE_MTE3, PIPE_MTE2, curEventId);
+        wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3B);
     }
 
     if (preS1Idx != curS1Idx) {    // copyIn sfmg
@@ -2220,13 +2243,15 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
                          static_cast<uint16_t>((dbParam.s2CvExtendAlign - s2ExtendAlign) * sizeof(float)), 0},
                         {false, 0, 0, 0});
         }
-        set_flag(PIPE_MTE2, PIPE_V, curEventId);
-        wait_flag(PIPE_MTE2, PIPE_V, curEventId);
+        event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+        set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
+        wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     } else {
         int64_t mmAddr = pingpongIdx * cubeBaseMN + curS1Idx * s1VecSize * C0_SIZE + curS2Idx * dbParam.s1CvExtendAlign * s2VecSize;
         NZCopyIn(mmAddr, mm1WorkspaceGm, vecClc1Buffer, s1VecSize, s2ExtendAlign, dbParam.s1CvExtendAlign);
-        set_flag(PIPE_MTE2, PIPE_V, curEventId);
-        wait_flag(PIPE_MTE2, PIPE_V, curEventId);
+        event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+        set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
+        wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
         auto tmpTensor = unifiedBuffer.GetWithOffset<T2>(TMP_UB_SIZE / sizeof(T2), TMP_UB_OFFSET);
         DataCopy(tmpTensor, vecClc1Buffer, s1VecSize * s2ExtendAlign + s2ExtendAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
@@ -2300,13 +2325,14 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
             static_cast<uint16_t>((dbParam.s2CvExtendAlign * DTYPE_FACTOR - s2ExtendAlign) * sizeof(T1))
         };
     }
-    set_flag(PIPE_V, PIPE_MTE3, curEventId);
-    wait_flag(PIPE_V, PIPE_MTE3, curEventId);
+    event_t mte3WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+    set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
+    wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
 
     DataCopyPad(mulWorkSpaceGm[copyOutOffset], vecCopyOutBuffer, copyOutParam);
 
     if (curIdx < vecLoopEnd - vecLoopStart - 1) {
-        set_flag(PIPE_MTE3, PIPE_MTE2, curEventId);
+        set_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3B);
     }
 }
 
@@ -2397,8 +2423,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     vecLoopEnd = cSubIdx ? loopSize : halfLoop;
 
     preS1Idx = -1;
-    set_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID6);
-    wait_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID6);
+    event_t mte2WaitMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
+    set_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
+    wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
     for (int32_t i = vecLoopStart, loopCnt = 0; i < vecLoopEnd; i++, loopCnt++) {
         int32_t curS1Idx;
         int32_t curS2Idx;
@@ -2416,8 +2443,13 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         // for compute dropout mask
         dropMaskInfo.firstAxis = s1ExtendSubGraph;
 
-        SubGrapA(loopCnt, curS1Idx, curS2Idx, dbParam);
-        SubGrapB(loopCnt, curS1Idx, curS2Idx, dbParam);
+        
+        event_t mte2WaitMte3A = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+        event_t mte2WaitMte3B = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+        SubGrapA(loopCnt, curS1Idx, curS2Idx, dbParam, mte2WaitMte3A);
+        SubGrapB(loopCnt, curS1Idx, curS2Idx, dbParam, mte2WaitMte3B);
+        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitMte3A);
+        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitMte3B);
     }
 }
 

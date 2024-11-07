@@ -23,25 +23,25 @@ using namespace AscendC;
 
 namespace optiling {
 
-constexpr int64_t BSH_SBH_DIM_NUM = 3;
-constexpr int64_t BNSD_DIM_NUM = 4;
-constexpr uint32_t DIM_COUNT_NUM_4 = 4;
+constexpr int64_t BSH_SBH_DIM_NUMS = 3;
+constexpr int64_t BNSD_DIM_NUMS = 4;
+constexpr uint32_t DIM_COUNT_NUM = 4;
 constexpr int64_t ATTEN_MASK_TYPE_11SS_DIM_NUM = 2;
-constexpr int64_t WORK_SPACE_BASE_CAL = 16 * 1024 * 1024;
-constexpr int64_t FP32_BYTES_NUM = 4;
-constexpr int64_t FP16_BYTES_NUM = 2;
-constexpr int64_t PER_SUB_RANGE = 8;
+constexpr int64_t WORKSPACE_BASE_CAL = 16 * 1024 * 1024;
+constexpr int64_t FP32_BYTE_NUM = 4;
+constexpr int64_t FP16_BYTE_NUM = 2;
+constexpr int64_t PERSUB_RANGE = 8;
 constexpr int64_t C0_SIZE = 16;
 constexpr int64_t VEC_REPEAT = 8;
 constexpr int64_t NZ_S_MIN = 4;
 constexpr uint32_t POST_NZ_COEX_NODE = 10;
 constexpr uint32_t BLOCK_SIZE = 32;
 constexpr uint32_t POST_NZ_RESERVED_N = 1;
-constexpr uint32_t MM_MAX_STRIDE_LIMIT = 65535;
+constexpr uint32_t MM_MAX_STRIDE = 65535;
 constexpr int64_t CV_RATIO = 4;
-constexpr uint32_t WORKSPACE_ALIGN_SIZE = 512;
+constexpr uint32_t WORK_SPACE_ALIGN_SIZE = 512;
 constexpr uint32_t POST_COEX_NODE = 3;
-constexpr uint32_t BASE_LEN_256 = 256;
+constexpr uint32_t BASELEN_256 = 256;
 constexpr uint32_t BUFFER_NUM = 1;
 constexpr uint32_t MAX_KV_SEQLEN = 1536;
 
@@ -126,7 +126,7 @@ public:
         specMMTilingKey = NGS1S2BN_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::N2, dtype, layout, SparseEnum::ALL, MatmulConfig::NORMAL_CONFIG, mmPreIsNZOut, mmNextIsNZOut);
 
         if (basicParams.layout == static_cast<uint32_t>(InputLayout::SBH) &&
-            basicParams.b * basicParams.n * basicParams.d > MM_MAX_STRIDE_LIMIT) {
+            basicParams.b * basicParams.n * basicParams.d > MM_MAX_STRIDE) {
             // SBH: B*H > 65535
             tilingKey = specMMTilingKey;
         } else {
@@ -219,7 +219,7 @@ public:
             auto maskShapeDims = storageShape.GetDimNum();
             if (maskShapeDims == ATTEN_MASK_TYPE_11SS_DIM_NUM) {
                 td_.opInfo.set_attenMaskShapeType(ATTEN_MASK_SHAPE_TYPE_SS);
-            } else if (maskShapeDims == DIM_COUNT_NUM_4) {
+            } else if (maskShapeDims == DIM_COUNT_NUM) {
                 auto dim0 = storageShape.GetDim(DIM_0);
                 auto dim1 = storageShape.GetDim(DIM_1);
                 if (dim0 == 1 && dim1 == 1) {
@@ -309,7 +309,7 @@ public:
         const gert::Shape &keyShape = context_->GetInputShape(KEY)->GetStorageShape();
         if (td_.opInfo.get_inputLayout() == static_cast<uint32_t>(InputLayout::BNSD) ||
             td_.opInfo.get_inputLayout() == static_cast<uint32_t>(InputLayout::BSND)) {
-            OPS_ERR_IF((queryShape.GetDimNum() != BNSD_DIM_NUM || keyShape.GetDimNum() != BNSD_DIM_NUM),
+            OPS_ERR_IF((queryShape.GetDimNum() != BNSD_DIM_NUMS || keyShape.GetDimNum() != BNSD_DIM_NUMS),
                       OPS_LOG_W(context_, "the dim of query or key is not 4."),
                       return ge::GRAPH_PARAM_INVALID);
             OPS_LOG_D(context_, "Ungs1s2Bbn get input dim success.");
@@ -325,7 +325,7 @@ public:
             CHECK_ZERO(td_.opInfo.get_g());
             td_.opInfo.set_n(td_.opInfo.get_headNum() / td_.opInfo.get_g());
         } else {
-            OPS_ERR_IF((queryShape.GetDimNum() != BSH_SBH_DIM_NUM || keyShape.GetDimNum() != BSH_SBH_DIM_NUM),
+            OPS_ERR_IF((queryShape.GetDimNum() != BSH_SBH_DIM_NUMS || keyShape.GetDimNum() != BSH_SBH_DIM_NUMS),
                       OPS_LOG_W(context_, "the dim of query or key is not 3."),
                       return ge::GRAPH_PARAM_INVALID);
             OPS_LOG_D(context_, "Ungs1s2Bbn get input dim success.");
@@ -573,8 +573,8 @@ public:
         uint32_t maxTmpBufferSize = GetApiTmpBufferSize(nIn, sQ, sKVAlign); // 0.5K
         uint32_t usedBufferSize = static_cast<uint32_t>(queBufferSizeUb) + maxTmpBufferSize + SOFTMAX_REMAIN_SIZE;
 
-        int64_t bufferSizeL0c = std::max(sQ * dAlign * FP32_BYTES_NUM, sKVAlign * dAlign * FP32_BYTES_NUM);
-        bufferSizeL0c = std::max(bufferSizeL0c, sQ * sKVAlign * FP32_BYTES_NUM);
+        int64_t bufferSizeL0c = std::max(sQ * dAlign * FP32_BYTE_NUM, sKVAlign * dAlign * FP32_BYTE_NUM);
+        bufferSizeL0c = std::max(bufferSizeL0c, sQ * sKVAlign * FP32_BYTE_NUM);
 
         int64_t bufferSizeL0a = std::max(sQ, sKVAlign) * dAlign * inputDTypeSize;
         bufferSizeL0a = std::max(bufferSizeL0a, sQ * sKVAlign * inputDTypeSize);
@@ -658,7 +658,7 @@ public:
             td_.preTilingData.set_dropoutIsDivisibleBy8(dropoutIsDivisibleBy8);
             td_.preTilingData.set_dropBeginAddr(0);
 
-            int64_t dropoutWorkspaceLen = CeilCommon(dropMaskSize, WORKSPACE_ALIGN_SIZE) * WORKSPACE_ALIGN_SIZE;
+            int64_t dropoutWorkspaceLen = CeilCommon(dropMaskSize, WORK_SPACE_ALIGN_SIZE) * WORK_SPACE_ALIGN_SIZE;
             td_.opInfo.set_dropoutWorkspaceLen(dropoutWorkspaceLen);
 
             return;
@@ -794,9 +794,9 @@ public:
         OPS_ERR_IF(td_.opInfo.get_vecCalcDTypeSize() == 0,
                    OPS_LOG_W(context_, "vecCalcDTypeSize is 0."),
                    return ge::GRAPH_PARAM_INVALID);
-        td_.singleCoreParams.set_subRange(CeilCommon(td_.opInfo.get_sQ(), PER_SUB_RANGE));
+        td_.singleCoreParams.set_subRange(CeilCommon(td_.opInfo.get_sQ(), PERSUB_RANGE));
         td_.singleCoreParams.set_subMask(SINGLE_VEC_INST_DATASIZE / td_.opInfo.get_vecCalcDTypeSize());
-        td_.singleCoreParams.set_subMaskTail((td_.opInfo.get_sQ() % PER_SUB_RANGE) *
+        td_.singleCoreParams.set_subMaskTail((td_.opInfo.get_sQ() % PERSUB_RANGE) *
                                              (BYTE_PER_BLOCK / td_.opInfo.get_vecCalcDTypeSize()));
         td_.singleCoreParams.set_sKVAlignBlockNumVec(td_.opInfo.get_sKVAlignSizeVec() / BYTE_PER_BLOCK);
         return ge::GRAPH_SUCCESS;
@@ -821,14 +821,14 @@ public:
         uint32_t qPostBaseNum = 0;
         uint32_t nzReservedSize = 0;
         if (!basicParams.mmNextIsNZOut) {
-            postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASE_LEN_256 * BASE_LEN_256;
-            qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM;
+            postUbBaseSize = (aicoreParams_.ubSize) / POST_COEX_NODE / BUFFER_NUM / BASELEN_256 * BASELEN_256;
+            qPostBaseNum = postUbBaseSize / FP16_BYTE_NUM;
         } else {
             int64_t curPostCoexNode = POST_NZ_COEX_NODE;
             nzReservedSize = dAlign / C0_SIZE * BLOCK_SIZE * POST_NZ_RESERVED_N; // 16为一个单元长度
             postUbBaseSize = (aicoreParams_.ubSize - 2 * nzReservedSize) / curPostCoexNode / BUFFER_NUM / // 开DB预留2份nzReservedSize
-                                 BASE_LEN_256 * BASE_LEN_256;
-            qPostBaseNum = postUbBaseSize / FP16_BYTES_NUM / dAlign * td_.opInfo.get_d();
+                                 BASELEN_256 * BASELEN_256;
+            qPostBaseNum = postUbBaseSize / FP16_BYTE_NUM / dAlign * td_.opInfo.get_d();
         }
 
         OPS_ERR_IF(qPostBaseNum == 0,
@@ -836,7 +836,7 @@ public:
                    return ge::GRAPH_PARAM_INVALID);
         uint64_t qPostBlockTotal = allNumQuery / dAlign * td_.opInfo.get_d();
         uint64_t qSizeAlign =
-            (qPostBlockTotal + BASE_LEN_256 - 1) / WORKSPACE_ALIGN_SIZE * WORKSPACE_ALIGN_SIZE * FP16_BYTES_NUM;
+            (qPostBlockTotal + BASELEN_256 - 1) / WORK_SPACE_ALIGN_SIZE * WORK_SPACE_ALIGN_SIZE * FP16_BYTE_NUM;
         int64_t qPostTailNumTmp = qPostBlockTotal % qPostBaseNum;
         int64_t qPostTailNum = qPostTailNumTmp == 0 ? qPostBaseNum : qPostTailNumTmp;
         int64_t qPostBlockOuterTotal = (qPostBlockTotal + qPostBaseNum - 1) / qPostBaseNum;
@@ -847,8 +847,8 @@ public:
                    OPS_LOG_W(context_, "kvPostBaseNum is 0."),
                    return ge::GRAPH_PARAM_INVALID);
         uint64_t kvPostBlockTotal = allNumKv / dAlign * td_.opInfo.get_d();
-        uint64_t kvSizeAlign = (kvPostBlockTotal + WORKSPACE_ALIGN_SIZE - 1) / WORKSPACE_ALIGN_SIZE *
-                               WORKSPACE_ALIGN_SIZE * FP16_BYTES_NUM;
+        uint64_t kvSizeAlign = (kvPostBlockTotal + WORK_SPACE_ALIGN_SIZE - 1) / WORK_SPACE_ALIGN_SIZE *
+                               WORK_SPACE_ALIGN_SIZE * FP16_BYTE_NUM;
         int64_t kvPostTailNumTmp = kvPostBlockTotal % kvPostBaseNum;
         int64_t kvPostTailNum = kvPostTailNumTmp == 0 ? kvPostBaseNum : kvPostTailNumTmp;
         int64_t kvPostBlockOuterTotal = (kvPostBlockTotal + kvPostBaseNum - 1) / kvPostBaseNum;
@@ -877,10 +877,10 @@ public:
         td_.postTilingData.set_s2(td_.opInfo.get_sKV());
         td_.postTilingData.set_d(td_.opInfo.get_d());
 
-        td_.opInfo.set_dqWorkspaceLen(CeilCommon(allNumQuery * FP32_BYTES_NUM, WORKSPACE_ALIGN_SIZE) *
-                                      WORKSPACE_ALIGN_SIZE);
-        td_.opInfo.set_dkWorkspaceLen(CeilCommon(allNumKv * FP32_BYTES_NUM, WORKSPACE_ALIGN_SIZE) *
-                                      WORKSPACE_ALIGN_SIZE);
+        td_.opInfo.set_dqWorkspaceLen(CeilCommon(allNumQuery * FP32_BYTE_NUM, WORK_SPACE_ALIGN_SIZE) *
+                                      WORK_SPACE_ALIGN_SIZE);
+        td_.opInfo.set_dkWorkspaceLen(CeilCommon(allNumKv * FP32_BYTE_NUM, WORK_SPACE_ALIGN_SIZE) *
+                                      WORK_SPACE_ALIGN_SIZE);
 
         uint64_t allNumDropGm = td_.opInfo.get_b() * td_.opInfo.get_n() * td_.opInfo.get_g() * td_.opInfo.get_sQ() *
                                 td_.opInfo.get_sKVAlign();
@@ -888,10 +888,10 @@ public:
                                td_.opInfo.get_sKVAlign();
 
         // CV并行实现，需要申请双倍的bmm345的输入空间
-        td_.opInfo.set_dropGmWorkspaceLen(2 * CeilCommon(allNumDropGm * FP16_BYTES_NUM, WORKSPACE_ALIGN_SIZE) *
-                                          WORKSPACE_ALIGN_SIZE);
-        td_.opInfo.set_mulGmWorkspaceLen(2 * CeilCommon(allNumMulGm * FP16_BYTES_NUM, WORKSPACE_ALIGN_SIZE) *
-                                         WORKSPACE_ALIGN_SIZE);
+        td_.opInfo.set_dropGmWorkspaceLen(2 * CeilCommon(allNumDropGm * FP16_BYTE_NUM, WORK_SPACE_ALIGN_SIZE) *
+                                          WORK_SPACE_ALIGN_SIZE);
+        td_.opInfo.set_mulGmWorkspaceLen(2 * CeilCommon(allNumMulGm * FP16_BYTE_NUM, WORK_SPACE_ALIGN_SIZE) *
+                                         WORK_SPACE_ALIGN_SIZE);
 
         return ge::GRAPH_SUCCESS;
     }
@@ -1047,10 +1047,10 @@ public:
     // 6、计算Workspace 大小
     ge::graphStatus GetWorkspaceSize() override
     {
-        uint32_t sysLen = WORK_SPACE_BASE_CAL;
+        uint32_t sysLen = WORKSPACE_BASE_CAL;
         uint64_t mm1WorkspaceLen = td_.singleCoreParams.get_nCvInner() * td_.opInfo.get_g() * td_.opInfo.get_sQ() *
                                    td_.opInfo.get_sKVAlign() * td_.opInfo.get_vecCalcDTypeSize();
-        mm1WorkspaceLen = CeilCommon(mm1WorkspaceLen, WORKSPACE_ALIGN_SIZE) * WORKSPACE_ALIGN_SIZE *
+        mm1WorkspaceLen = CeilCommon(mm1WorkspaceLen, WORK_SPACE_ALIGN_SIZE) * WORK_SPACE_ALIGN_SIZE *
                           td_.splitCoreParams.get_usedCoreNum();
         uint64_t mm2WorkspaceLen = mm1WorkspaceLen;
         uint64_t dqWorkspaceLen = td_.opInfo.get_dqWorkspaceLen();

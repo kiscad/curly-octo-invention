@@ -19,14 +19,14 @@
 
 namespace optiling {
 
-constexpr uint32_t INITIAL_S1_SPLIT_NUM = 128; // to avoid repeat max value 255
-constexpr uint32_t INITIAL_S2_SPLIT_NUM = 64;
-constexpr uint32_t MUL_CORE_SYNC_BUFFER = 16 * 1024;
+constexpr uint32_t INITIAL_S1_SPLIT_NUMS = 128; // to avoid repeat max value 255
+constexpr uint32_t INITIAL_S2_SPLIT_NUMS = 64;
+constexpr uint32_t MULCORE_SYNC_BUFFER = 16 * 1024;
 
-constexpr uint32_t EMPTY_TENSOR = 0;
-constexpr uint32_t NORMAL_TENSOR = 1;
+constexpr uint32_t EMPTY_TENSOR_INDEX = 0;
+constexpr uint32_t NORMAL_TENSOR_INDEX = 1;
 
-constexpr uint32_t MAX_BASIC_BLOCK_SIZE = 1024;
+constexpr uint32_t MAX_BASIC_BLOCK_SIZES = 1024;
 constexpr uint32_t PSE_NORMAL_SHAPE_DIM = 4;
 constexpr uint32_t TEMP_BUFFER_REMAIN_SIZE = 1024 * 2;
 
@@ -35,8 +35,8 @@ constexpr uint32_t ATTEN_MASK_SHAPE_DIMS_1 = 1;
 constexpr uint32_t ATTEN_MASK_DIM_LENGTH_2 = 2;
 constexpr uint32_t ATTEN_MASK_DIM_LENGTH_4 = 4;
 
-constexpr uint32_t PSE_DIM_NUM_1 = 1;
-constexpr uint32_t PSE_DIM_NUM_2 = 2;
+constexpr uint32_t PSE_DIMNUM_1 = 1;
+constexpr uint32_t PSE_DIMNUM_2 = 2;
 
 constexpr uint32_t INPUT_FORMAT_BN2GS2D = 0; // BNSD
 constexpr uint32_t INPUT_FORMAT_S2BN2GD = 1; // SBH
@@ -46,9 +46,9 @@ constexpr uint32_t INPUT_FORMAT_TND = 3;     // TND
 constexpr uint32_t CORE_INIT_NUM = 40;
 constexpr uint32_t MATMUL_SIZE = 8 * 1024;
 
-constexpr uint32_t INPUT_ALIGN = 16;
+constexpr uint32_t INPUT_ALIGN_VALUE = 16;
 constexpr uint32_t WORKSPACE_NUM_ALIGN = 256;
-constexpr int64_t GM_ALIGN = 512;
+constexpr int64_t GM_ALIGN_VALUE = 512;
 
 constexpr uint32_t SOFTMAX_PERF = 64;
 
@@ -66,14 +66,14 @@ constexpr uint32_t BUFFER_NUM = 1;
 constexpr uint32_t POST_NZ_RESERVED_N = 4;
 
 constexpr uint32_t FP16_BYTES = 2;
-constexpr uint32_t FP16_BLOCK_NUMS = 16;
+constexpr uint32_t FP16_BLOCK_NUM = 16;
 constexpr uint32_t FP32_BYTES = 4;
 constexpr uint32_t FP32_BLOCK_NUMS = 8;
 constexpr uint32_t SHAPE_INFO = 32;
 constexpr uint32_t C0_SIZE = 16;
 constexpr uint32_t BLOCK_SIZE = 32;
 
-constexpr uint32_t MATMAL_INPUT_NUMS = 2;
+constexpr uint32_t MATMAL_INPUT_NUM = 2;
 constexpr uint32_t S1CV_RATIO_DEFAULT = 1;
 constexpr uint32_t S2CV_RATIO_DEFAULT = 8;
 constexpr uint32_t CV_RATIO_2 = 2;
@@ -104,8 +104,8 @@ constexpr int64_t TND_S2_AVG_128 = 128;
 constexpr int64_t TND_S2_AVG_70 = 70;
 constexpr int64_t TND_S2_AVG_80 = 80;
 constexpr int64_t TND_S2_CV_128 = 128;
-constexpr int64_t TND_D_128 = 128;
-constexpr int64_t TND_NZ_IN_MAX_D = 256;
+constexpr int64_t TND_D_VALUE = 128;
+constexpr int64_t TND_NZ_IN_MAX_VALUE = 256;
 const char* templateNameS1S2 = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2";
 
 bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::IsCapable()
@@ -124,7 +124,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetTilingKey() const
     } else {
         dtypeValue = DtypeEnum::FLOAT16_PRECISION;
     }
-    auto attenMaskCfg = fBaseParams.attenMaskOptional == EMPTY_TENSOR ? OptionEnum::DISABLE : OptionEnum::ENABLE;
+    auto attenMaskCfg = fBaseParams.attenMaskOptional == EMPTY_TENSOR_INDEX ? OptionEnum::DISABLE : OptionEnum::ENABLE;
     LayoutEnum inputLayout = LayoutEnum::BSND;
     if (fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D) {        // 0
         inputLayout = LayoutEnum::BNSD;                          // 2
@@ -136,7 +136,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetTilingKey() const
         inputLayout = LayoutEnum::TND;                           // 3
     }
 
-    auto pseValue = fBaseParams.pseOptional == NORMAL_TENSOR ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+    auto pseValue = fBaseParams.pseOptional == NORMAL_TENSOR_INDEX ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto dropValue = fBaseParams.keepProb < 1 ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto mm1IsNZOut =
         fBaseParams.mm1IsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
@@ -274,7 +274,7 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetSparseParams()
         return true;
     }
 
-    if (fBaseParams.sparseMode == ALL_MASK || fBaseParams.attenMaskOptional == EMPTY_TENSOR) {
+    if (fBaseParams.sparseMode == ALL_MASK || fBaseParams.attenMaskOptional == EMPTY_TENSOR_INDEX) {
         OPS_LOG_D(context_, "in the ALL_MASK or attenMask is none scenario, isSparse is false");
         return false;
     }
@@ -325,8 +325,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseNormal(cons
     bool isBN1S = (dim0 == fBaseParams.b && dim1 == fBaseParams.n1 && dim2 == 1 && dim3 == fBaseParams.s2);
     bool isBNSS = (dim0 == fBaseParams.b && dim1 == fBaseParams.n1 && dim2 == fBaseParams.s1 && dim3 == fBaseParams.s2);
     bool is1NSS = (dim0 == 1 && dim1 == fBaseParams.n1 && dim2 == fBaseParams.s1 && dim3 == fBaseParams.s2);
-    bool isAlibiPse = (dim1 == fBaseParams.n1 && dim2 == MAX_BASIC_BLOCK_SIZE && dim3 == fBaseParams.s2);
-    bool isPse = (fBaseParams.s1 == fBaseParams.s2 && fBaseParams.s1 >= MAX_BASIC_BLOCK_SIZE &&
+    bool isAlibiPse = (dim1 == fBaseParams.n1 && dim2 == MAX_BASIC_BLOCK_SIZES && dim3 == fBaseParams.s2);
+    bool isPse = (fBaseParams.s1 == fBaseParams.s2 && fBaseParams.s1 >= MAX_BASIC_BLOCK_SIZES &&
                   fBaseParams.s1 <= fBaseParams.s1Token && fBaseParams.s2Token == 0);
     bool isTnd = strcmp(inputLayout, "TND") == 0;
     bool isTndPse = isTnd && fBaseParams.s1 <= fBaseParams.s1Token && fBaseParams.s2Token == 0;
@@ -370,11 +370,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const 
     auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
     // 同样的疑问，这是标量tensor的判断方法
     if (pseShape == nullptr || pseShape->GetStorageShape().GetDimNum() == 0) {
-        fBaseParams.pseOptional = EMPTY_TENSOR;
+        fBaseParams.pseOptional = EMPTY_TENSOR_INDEX;
         return ge::GRAPH_SUCCESS;
     }
 
-    fBaseParams.pseOptional = NORMAL_TENSOR;
+    fBaseParams.pseOptional = NORMAL_TENSOR_INDEX;
     auto pse = context_->GetOptionalInputDesc(PSE_SHIFT);
     OPS_ERR_IF(pse == nullptr,
                OPS_REPORT_VECTOR_INNER_ERR(context_, "InputDesc of pse is nullptr."),
@@ -397,14 +397,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const 
     if (fBaseParams.pseType == PSE_INNER_MUL_ADD_TYPE ||
         fBaseParams.pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
         // 输入为[N1]或者[B, N1]
-        if (pseShapeDim == PSE_DIM_NUM_1) {
+        if (pseShapeDim == PSE_DIMNUM_1) {
             auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
             OPS_ERR_IF(dim0 != fBaseParams.n1,
                    OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid pse shape %ld, should be same with n1 %ld",
                    dim0, fBaseParams.n1),
                    return ge::GRAPH_FAILED);
             fBaseParams.pseShapeType = PSE_1_N2_G_SLOPE;
-        } else if (pseShapeDim == PSE_DIM_NUM_2) {
+        } else if (pseShapeDim == PSE_DIMNUM_2) {
             auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
             auto dim1 = pseShape->GetStorageShape().GetDim(DIM_1);
             OPS_ERR_IF(dim0 != fBaseParams.b || dim1 != fBaseParams.n1,
@@ -435,7 +435,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const 
                 }
             }
         }
-    } else if (pseShapeDim == PSE_DIM_NUM_1 && isTnd) {
+    } else if (pseShapeDim == PSE_DIMNUM_1 && isTnd) {
         auto dim0 = pseShape->GetStorageShape().GetDim(DIM_0);
         bool isTndPseBN1S = isTnd && (dim0 == fBaseParams.t2 * fBaseParams.n1);
         bool isTndPseBNSS = isTnd && (dim0 == fBaseParams.sumS1S2Product * fBaseParams.n1);
@@ -486,7 +486,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::CheckAttenMaskShape()
 
     // check atten_mask shape when enable atten_mask_compress
     if (fBaseParams.attenMaskCompressMode == 0) {
-        bool invalid = fBaseParams.attenMaskOptional != EMPTY_TENSOR &&
+        bool invalid = fBaseParams.attenMaskOptional != EMPTY_TENSOR_INDEX &&
                        fBaseParams.layoutType != INPUT_FORMAT_TND &&
                        (fBaseParams.attenMaskS1Size != fBaseParams.s1 ||
                         fBaseParams.attenMaskS2Size != fBaseParams.s2);
@@ -544,7 +544,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessSparseModeInfo
     auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);
     // 此处的GetDimNum是为了判断是否为空tensor？这个条件不能作为是否是空tensor的判断标准（这是标量tensor）
     if (attenMaskShape == nullptr || attenMaskShape->GetStorageShape().GetDimNum() == 0) {
-        fBaseParams.attenMaskOptional = EMPTY_TENSOR;
+        fBaseParams.attenMaskOptional = EMPTY_TENSOR_INDEX;
         return ge::GRAPH_SUCCESS;
     }
 
@@ -558,7 +558,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessSparseModeInfo
         fBaseParams.attenMaskCompressMode = PREFIX_COMPRESS_MODE;
     }
 
-    fBaseParams.attenMaskOptional = NORMAL_TENSOR;
+    fBaseParams.attenMaskOptional = NORMAL_TENSOR_INDEX;
     auto attenMask = context_->GetOptionalInputDesc(ATTEN_MASK);
     if (attenMask != nullptr) {
         auto attenMaskType = attenMask->GetDataType();
@@ -815,8 +815,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
     const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
 
     fBaseParams.n1 = fBaseParams.n2 * fBaseParams.g;
-    fBaseParams.s1Align = (fBaseParams.s1 + INPUT_ALIGN - 1) / INPUT_ALIGN * INPUT_ALIGN;
-    fBaseParams.s2Align = (fBaseParams.s2 + INPUT_ALIGN - 1) / INPUT_ALIGN * INPUT_ALIGN;
+    fBaseParams.s1Align = (fBaseParams.s1 + INPUT_ALIGN_VALUE - 1) / INPUT_ALIGN_VALUE * INPUT_ALIGN_VALUE;
+    fBaseParams.s2Align = (fBaseParams.s2 + INPUT_ALIGN_VALUE - 1) / INPUT_ALIGN_VALUE * INPUT_ALIGN_VALUE;
 
     if (strcmp(inputLayout, "TND") == 0) {
         fBaseParams.qSize = fBaseParams.t1 * fBaseParams.n2 * fBaseParams.g * fBaseParams.d;
@@ -842,13 +842,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
         fBaseParams.calBlockNum = FP32_BLOCK_NUMS;
     } else {
         fBaseParams.dataTypeSize = FP16_BYTES;
-        fBaseParams.dataBlockNum = FP16_BLOCK_NUMS;
+        fBaseParams.dataBlockNum = FP16_BLOCK_NUM;
         fBaseParams.calTypeSize = FP32_BYTES;
         fBaseParams.calBlockNum = FP32_BLOCK_NUMS;
     }
 
     fBaseParams.mm1IsNZOut = (fBaseParams.s2 % S2_NZ_SIZE != 0 && fBaseParams.s2 < MM12_ND2NZ_SIZE
-            && queryType != ge::DT_FLOAT && fBaseParams.d <= TND_NZ_IN_MAX_D);
+            && queryType != ge::DT_FLOAT && fBaseParams.d <= TND_NZ_IN_MAX_VALUE);
     fBaseParams.mm2IsNZOut =  queryType != ge::DT_FLOAT && ((fBaseParams.d == 72) || (fBaseParams.d == 80)
         || (fBaseParams.d == 88) || (fBaseParams.d == 96));  // d为72, 80, 88, 96时支持NZ输出
     fBaseParams.dataBlockNum = BYTE_BLOCK / fBaseParams.dataTypeSize;
@@ -968,7 +968,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSplit()
     int64_t s1Avg = (fBaseParams.t1 + fBaseParams.b - 1) / fBaseParams.b;
     // TND 下按照S2大小进行调整CV配比，改变Cube基本块大小
     if (fBaseParams.layoutType == INPUT_FORMAT_TND && (s1Avg >= TND_CV_MIN_S1_AVG_2K)
-        && (s2Avg <= TND_CV_MAX_S2_AVG_256) && (fBaseParams.queryType != ge::DT_FLOAT) && (fBaseParams.d <= TND_D_128)) {
+        && (s2Avg <= TND_CV_MAX_S2_AVG_256) && (fBaseParams.queryType != ge::DT_FLOAT) && (fBaseParams.d <= TND_D_VALUE)) {
         if (s2Avg < TND_S2_AVG_70 || (s2Avg >= TND_S2_AVG_80 && s2Avg <= TND_S2_AVG_128)) {
             // (512 : 128)
             fBaseParams.s1CvRatio = CV_RATIO_4;
@@ -1086,8 +1086,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSparse()
 
 std::tuple<uint32_t, uint32_t, uint32_t> FlashAttentionScoreGradTilingS1s2Bn2gs1s2::FuzzyForBestSplit()
 {
-    uint32_t s1Inner = std::min(INITIAL_S1_SPLIT_NUM, fBaseParams.s1Align);
-    uint32_t s2Inner = std::min(INITIAL_S2_SPLIT_NUM, fBaseParams.s2Align);
+    uint32_t s1Inner = std::min(INITIAL_S1_SPLIT_NUMS, fBaseParams.s1Align);
+    uint32_t s2Inner = std::min(INITIAL_S2_SPLIT_NUMS, fBaseParams.s2Align);
 
     bool left = true;
     while (!CheckFuzzyArgsLegal(s1Inner, s2Inner)) {
@@ -1144,10 +1144,10 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::CheckFuzzyArgsLegal(uint32_t s1I
     uint32_t cvS2Inner = s2Inner * fBaseParams.s2CvRatio;
     uint32_t s2VSize = cvS2Inner > 256 ? 256 : cvS2Inner;
     // ascend api attenmask and dropout last dim 32 align
-    if ((fBaseParams.attenMaskOptional == NORMAL_TENSOR) || (fBaseParams.keepProb < 1)) {
+    if ((fBaseParams.attenMaskOptional == NORMAL_TENSOR_INDEX) || (fBaseParams.keepProb < 1)) {
         s2VSize = (s2VSize + API_BOOL_ALIGN - 1) / API_BOOL_ALIGN * API_BOOL_ALIGN;
     }
-    uint32_t s1VecSize = std::min(((INITIAL_S1_SPLIT_NUM * INITIAL_S2_SPLIT_NUM + s2VSize - 1) / s2VSize), s1Inner);
+    uint32_t s1VecSize = std::min(((INITIAL_S1_SPLIT_NUMS * INITIAL_S2_SPLIT_NUMS + s2VSize - 1) / s2VSize), s1Inner);
 
     auto softmaxShape = ge::Shape({s1VecSize, s2VSize});
     auto dropoutShape = ge::Shape({s1VecSize, s2VSize});
@@ -1255,7 +1255,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     mm2.SetBias(false);
 
     if (fBaseParams.mm2IsNZOut && fBaseParams.layoutType == INPUT_FORMAT_TND) {
-        int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+        int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUM - 1) / FP16_BLOCK_NUM * FP16_BLOCK_NUM;
         uint32_t minBaseN = std::min(static_cast<uint32_t>(dAlign), FIX_BASEMN_256);
         mm2.SetFixSplit(-1, minBaseN, -1);
     } else {
@@ -1287,7 +1287,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
                  fBaseParams.s2Inner * fBaseParams.s2CvRatio);
     mm3.SetBias(false);
     if (fBaseParams.mm1IsNZOut && fBaseParams.mm2IsNZOut) {
-        int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+        int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUM - 1) / FP16_BLOCK_NUM * FP16_BLOCK_NUM;
         uint32_t minBaseN = std::min(static_cast<uint32_t>(dAlign), FIX_BASEMN_256);
         mm3.SetFixSplit(-1, minBaseN, -1);
     } else {
@@ -1301,7 +1301,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
     uint32_t cvS2Inner = fBaseParams.s2Inner * fBaseParams.s2CvRatio;
     uint32_t s2VSize = cvS2Inner > 256 ? 256 : cvS2Inner;
     uint32_t s1VecSize =
-        std::min(((INITIAL_S1_SPLIT_NUM * INITIAL_S2_SPLIT_NUM + s2VSize - 1) / s2VSize), fBaseParams.s1Inner);
+        std::min(((INITIAL_S1_SPLIT_NUMS * INITIAL_S2_SPLIT_NUMS + s2VSize - 1) / s2VSize), fBaseParams.s1Inner);
 
     auto softmaxShape = ge::Shape({s1VecSize, s2VSize});
     AscendC::SoftMaxTilingFunc(softmaxShape, fBaseParams.calTypeSize, fBaseParams.tmpBufferSize,
@@ -1322,46 +1322,46 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetMatmulTilingBufferInfo(TCubeT
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
 {
     size_t *workspaces = context_->GetWorkspaceSizes(1);
-    size_t workspaceSize = MUL_CORE_SYNC_BUFFER;
-    uint32_t s1Inner = std::min(INITIAL_S1_SPLIT_NUM, fBaseParams.s1Align);
+    size_t workspaceSize = MULCORE_SYNC_BUFFER;
+    uint32_t s1Inner = std::min(INITIAL_S1_SPLIT_NUMS, fBaseParams.s1Align);
 
     // matmal3 q
     workspaceSize =
-        (workspaceSize + static_cast<size_t>(fBaseParams.qSizeAlign) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+        (workspaceSize + static_cast<size_t>(fBaseParams.qSizeAlign) * FP32_BYTES + GM_ALIGN_VALUE) / GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     // matmal3 k
     workspaceSize =
-        (workspaceSize + static_cast<size_t>(fBaseParams.kvSizeAlign) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+        (workspaceSize + static_cast<size_t>(fBaseParams.kvSizeAlign) * FP32_BYTES + GM_ALIGN_VALUE) / GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     // matmal3 v
     workspaceSize =
-        (workspaceSize + static_cast<size_t>(fBaseParams.kvSizeAlign) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+        (workspaceSize + static_cast<size_t>(fBaseParams.kvSizeAlign) * FP32_BYTES + GM_ALIGN_VALUE) / GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     // mask bool workspace size
     if (fBaseParams.dropoutIsDivisibleBy8 == 0) {
         workspaceSize =
-            (workspaceSize + static_cast<size_t>(fBaseParams.dropMaskSize) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+            (workspaceSize + static_cast<size_t>(fBaseParams.dropMaskSize) + GM_ALIGN_VALUE) / GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     }
 
     // matmal1/matmal2 workspace size
     size_t vectorCoreNum = fBaseParams.coreNum;
     workspaceSize = (workspaceSize +
                      vectorCoreNum * fBaseParams.s1CvRatio * fBaseParams.s2CvRatio * fBaseParams.baseMN * FP32_BYTES *
-                         MATMAL_INPUT_NUMS +
-                     GM_ALIGN) /
-                    GM_ALIGN * GM_ALIGN;
+                         MATMAL_INPUT_NUM +
+                     GM_ALIGN_VALUE) /
+                    GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     // CV ratio workspace size fp16
     // drop workspace size
     workspaceSize = (workspaceSize +
                      vectorCoreNum * fBaseParams.s1CvRatio * fBaseParams.s2CvRatio * fBaseParams.baseMN *
                      fBaseParams.dataTypeSize *
                          2 // 2 means pingpong
-                     + GM_ALIGN) /
-                    GM_ALIGN * GM_ALIGN;
+                     + GM_ALIGN_VALUE) /
+                    GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     // mul workspace size
     workspaceSize = (workspaceSize +
                      vectorCoreNum * fBaseParams.s1CvRatio * fBaseParams.s2CvRatio * fBaseParams.baseMN *
                      fBaseParams.dataTypeSize *
                          2 // 2 means pingpong
-                     + GM_ALIGN) /
-                    GM_ALIGN * GM_ALIGN;
+                     + GM_ALIGN_VALUE) /
+                    GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     workspaceSize += WORKSPACE_BUFFER;
     workspaces[0] = workspaceSize;
 
@@ -1385,7 +1385,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetWorkspaceSize()
             }
             fBaseParams.pseAlibiBaseS1 = s1Inner;
         }
-        int64_t pseAlibiBytes = AlignUp(fBaseParams.pseAlibiBaseS2 * fBaseParams.pseAlibiBaseS1 * 2, GM_ALIGN) * fBaseParams.coreNum;
+        int64_t pseAlibiBytes = AlignUp(fBaseParams.pseAlibiBaseS2 * fBaseParams.pseAlibiBaseS1 * 2, GM_ALIGN_VALUE) * fBaseParams.coreNum;
         workspaces[0] += pseAlibiBytes;
     }
     return ge::GRAPH_SUCCESS;
@@ -1511,7 +1511,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessTokensInfo()
         fBaseParams.s2Token = fBaseParams.s2Token - fBaseParams.s1 + fBaseParams.s2;
     }
 
-    if (fBaseParams.sparseMode == ALL_MASK || fBaseParams.attenMaskOptional == EMPTY_TENSOR) {
+    if (fBaseParams.sparseMode == ALL_MASK || fBaseParams.attenMaskOptional == EMPTY_TENSOR_INDEX) {
         fBaseParams.s1Token = INT32_MAX;
         fBaseParams.s2Token = INT32_MAX;
     }
@@ -2295,7 +2295,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoPreTiling()
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoPostTiling()
 {
-    int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+    int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUM - 1) / FP16_BLOCK_NUM * FP16_BLOCK_NUM;
     int64_t curPostCoexNode = fBaseParams.mm2IsNZOut ? POST_NZ_COEX_NODE : POST_COEX_NODE;
     int64_t nzReservedSize = fBaseParams.mm2IsNZOut ? dAlign / C0_SIZE * BLOCK_SIZE * POST_NZ_RESERVED_N : 0;
     int64_t postUbBaseSize = (fBaseParams.ubSize - 2 * nzReservedSize) / curPostCoexNode / BUFFER_NUM /  // 开DB预留2份nzReservedSize
@@ -2342,13 +2342,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoPostTiling()
     tilingData.postTilingData.set_kvPostTailNum(kvPostTailNum);
     tilingData.postTilingData.set_kvSizeAlign(fBaseParams.kvSizeAlign);
 
-    int64_t workspaceOffsets = MUL_CORE_SYNC_BUFFER;
+    int64_t workspaceOffsets = MULCORE_SYNC_BUFFER;
     tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceOffsets);
 
-    workspaceOffsets = (workspaceOffsets + fBaseParams.qSizeAlign * sizeof(float) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+    workspaceOffsets = (workspaceOffsets + fBaseParams.qSizeAlign * sizeof(float) + GM_ALIGN_VALUE) / GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     tilingData.postTilingData.set_dkWorkSpaceOffset(workspaceOffsets);
 
-    workspaceOffsets = (workspaceOffsets + fBaseParams.kvSizeAlign * sizeof(float) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+    workspaceOffsets = (workspaceOffsets + fBaseParams.kvSizeAlign * sizeof(float) + GM_ALIGN_VALUE) / GM_ALIGN_VALUE * GM_ALIGN_VALUE;
     tilingData.postTilingData.set_dvWorkSpaceOffset(workspaceOffsets);
 
     tilingData.postTilingData.set_b(fBaseParams.b);

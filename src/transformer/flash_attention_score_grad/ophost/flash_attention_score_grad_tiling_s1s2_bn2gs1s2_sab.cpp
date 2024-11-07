@@ -19,8 +19,8 @@
 
 namespace optiling {
 
-constexpr uint32_t INITIAL_S1_SPLIT_NUM = 128; // to avoid repeat max value 255
-constexpr uint32_t INITIAL_S2_SPLIT_NUM = 64;
+constexpr uint32_t INITIAL_S1_SPLIT_NUMS = 128; // to avoid repeat max value 255
+constexpr uint32_t INITIAL_S2_SPLIT_NUMS = 64;
 constexpr uint32_t MUL_CORE_SYNC_BUFFER = 64 * 1024;
 
 constexpr uint32_t EMPTY_TENSOR = 0;
@@ -50,7 +50,7 @@ constexpr uint32_t INPUT_ALIGN = 16;
 constexpr uint32_t WORKSPACE_NUM_ALIGN = 256;
 constexpr int64_t GM_ALIGN = 512;
 
-constexpr uint32_t CALCULATED_BLOCK_DIMENSION = 4;
+constexpr uint32_t CALC_BLOCK_DIM = 4;
 constexpr uint32_t BASIC_BLOCK_MULTIPLE = 15;
 constexpr uint32_t POST_NZ_RESERVED_N = 4;
 constexpr uint32_t POST_NZ_COEX_NODE = 10;
@@ -64,15 +64,15 @@ constexpr uint32_t FP32_BLOCK_NUMS = 8;
 constexpr uint32_t SHAPE_INFO = 32;
 constexpr uint32_t C0_SIZE = 16;
 constexpr uint32_t BLOCK_SIZE = 32;
-constexpr uint32_t DB_NUM = 2;
+constexpr uint32_t DB_NUMS = 2;
 
 constexpr uint32_t SAMEAB_S1_BASE = 512;
 constexpr uint32_t SAMEAB_S1_256 = 256;
 constexpr uint32_t SAMEAB_S2_BASE = 512;
-constexpr uint32_t MATMUL_INPUT_NUMS = 2;
+constexpr uint32_t MATMUL_INPUT_NUM = 2;
 constexpr uint32_t WORKSPACE_BUFFER = 20 * 1024 * 1024;
 constexpr uint32_t PSE_ALIBI_S2_LIMIT_SIZE = 1024;
-constexpr uint32_t BIT_NUMS = 8;
+constexpr uint32_t BIT_NUM = 8;
 constexpr uint32_t S2_NZ_SIZE = 128;
 constexpr uint32_t S1_NZ_SIZE = 128;
 constexpr uint32_t MM12_ND2NZ_SIZE = 5000;
@@ -767,7 +767,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::ProcessDropInfo
         dropMaskShapeSize *= dimValue;
     }
 
-    auto shapeSize = AlignUp(fBaseParams.dropMaskSize, static_cast<int64_t>(BIT_NUMS)) / BIT_NUMS;
+    auto shapeSize = AlignUp(fBaseParams.dropMaskSize, static_cast<int64_t>(BIT_NUM)) / BIT_NUM;
     if (dropMaskShapeSize < shapeSize) {
         OPS_LOG_E(context_, "FAG Input dropMask shapeSize is invalid, it should not be less than %ld, but got %ld",
                   shapeSize, dropMaskShapeSize);
@@ -776,13 +776,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::ProcessDropInfo
 
     if (strcmp(inputLayout, "TND") == 0) {
         for (int64_t i = 0; i < fBaseParams.b; i++) {
-            if (fBaseParams.actualSeqKvlen[i] % BIT_NUMS != 0) {
+            if (fBaseParams.actualSeqKvlen[i] % BIT_NUM != 0) {
                 fBaseParams.dropoutIsDivisibleBy8 = 0;
                 break;
             }
         }
     } else {
-        if (fBaseParams.s2 % BIT_NUMS != 0) {
+        if (fBaseParams.s2 % BIT_NUM != 0) {
             fBaseParams.dropoutIsDivisibleBy8 = 0;
         }
     }
@@ -1035,8 +1035,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoSplit()
 
     OPS_LOG_D(context_, "FAGTiling sameAB s1CvInner is %u s2CvInner is %u.", fBaseParams.s1CvInner, fBaseParams.s2CvInner);
 
-    uint32_t s1Inner = INITIAL_S1_SPLIT_NUM;
-    uint32_t s2Inner = INITIAL_S2_SPLIT_NUM;
+    uint32_t s1Inner = INITIAL_S1_SPLIT_NUMS;
+    uint32_t s2Inner = INITIAL_S2_SPLIT_NUMS;
 
     uint32_t tmpBufferSize =
         (fBaseParams.ubSize - s1Inner * s2Inner * BASIC_BLOCK_MULTIPLE - s1Inner * SHAPE_INFO * fBaseParams.calTypeSize) /
@@ -1188,7 +1188,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoLibApiTiling(
     uint32_t cvS2Inner = fBaseParams.s2CvInner;
     uint32_t s2VSize = cvS2Inner > 256 ? 256 : cvS2Inner;
     uint32_t s1VecSize =
-        std::min(((INITIAL_S1_SPLIT_NUM * INITIAL_S2_SPLIT_NUM + s2VSize - 1) / s2VSize), fBaseParams.s1Inner);
+        std::min(((INITIAL_S1_SPLIT_NUMS * INITIAL_S2_SPLIT_NUMS + s2VSize - 1) / s2VSize), fBaseParams.s1Inner);
 
     auto softmaxShape = ge::Shape({s1VecSize, s2VSize});
     AscendC::SoftMaxTilingFunc(softmaxShape, fBaseParams.calTypeSize, fBaseParams.tmpBufferSize,
@@ -1211,7 +1211,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetWorkspaceSiz
                OPS_REPORT_VECTOR_INNER_ERR(context_, "GetWorkspaceSizes is nullptr."),
                return ge::GRAPH_FAILED);
     size_t workspaceSize = MUL_CORE_SYNC_BUFFER;
-    uint32_t s1Inner = std::min(INITIAL_S1_SPLIT_NUM, fBaseParams.s1Align);
+    uint32_t s1Inner = std::min(INITIAL_S1_SPLIT_NUMS, fBaseParams.s1Align);
 
     // matmal3 q
     workspaceSize =
@@ -1236,7 +1236,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetWorkspaceSiz
     size_t vectorCoreNum = fBaseParams.coreNum;
     workspaceSize = (workspaceSize +
                      vectorCoreNum * fBaseParams.s1CvInner * fBaseParams.s2CvInner * FP32_BYTES *
-                         MATMUL_INPUT_NUMS +
+                         MATMUL_INPUT_NUM +
                      GM_ALIGN) /
                     GM_ALIGN * GM_ALIGN;
 
@@ -1270,9 +1270,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetWorkspaceSiz
     if (context_->GetDeterministic() == 1) {
         int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
         int64_t cvS2Inner = fBaseParams.s2CvInner;
-        workspaces[0] += AlignUp(fBaseParams.s1CvInner * dAlign * FP32_BYTES * fBaseParams.coreNum / 2 * DB_NUM, GM_ALIGN);
-        workspaces[0] += AlignUp(cvS2Inner * dAlign * FP32_BYTES * fBaseParams.coreNum / 2 * DB_NUM, GM_ALIGN);
-        workspaces[0] += AlignUp(cvS2Inner * dAlign * FP32_BYTES * fBaseParams.coreNum / 2 * DB_NUM, GM_ALIGN);
+        workspaces[0] += AlignUp(fBaseParams.s1CvInner * dAlign * FP32_BYTES * fBaseParams.coreNum / 2 * DB_NUMS, GM_ALIGN);
+        workspaces[0] += AlignUp(cvS2Inner * dAlign * FP32_BYTES * fBaseParams.coreNum / 2 * DB_NUMS, GM_ALIGN);
+        workspaces[0] += AlignUp(cvS2Inner * dAlign * FP32_BYTES * fBaseParams.coreNum / 2 * DB_NUMS, GM_ALIGN);
     }
 
     return ge::GRAPH_SUCCESS;

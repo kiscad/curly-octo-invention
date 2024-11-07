@@ -481,8 +481,6 @@ protected:
     bool isPingLast{false};
     bool isPongLast{false};
     bool isLeftRightBandCausal{false};
-    event_t pingID{EVENT_ID6};
-    event_t pongID{EVENT_ID7};
     DropMaskInfo dropMaskInfo = {0};
 
     int64_t mm1PingAddr{0};
@@ -1382,6 +1380,11 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     auto attentionT2Tensor = vecQue.GetWithOffset<T2>(32 * 1024 / sizeof(T2), 64 * 1024); // 64K~96K
     auto helpTensor = vecQue.GetWithOffset<uint8_t>(64 * 1024, 96 * 1024);                // 96K~160K
 
+    event_t mte2WaitVPing = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
+    event_t mte2WaitVPong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
+    event_t vWaitMte2Ping = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
+    event_t vWaitMte2Pong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
+
     for (uint32_t loop = 0; loop < times_; loop++) {
         auto parTensor = dstTensor[loop * sft.baseM * 8];
         parTensor.SetSize(s1Inner_ * calcBlockNum);
@@ -1393,7 +1396,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 
         // operation
         if (loop > 0) {
-            wait_flag(PIPE_V, PIPE_MTE2, EVENT_ID7);
+            wait_flag(PIPE_V, PIPE_MTE2, mte2WaitVPong);
         }
         if constexpr (!IsSameType<T1, float>::value) {
             dyT1Tensor.SetSize(s1Inner_ * dAlign_);
@@ -1403,13 +1406,13 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             dyT2Tensor.SetSize(s1Inner_ * dAlign_);
             MTE2_STFGrad(dyGm, dyGmAddr, dyT2Tensor, dimD, s1Inner_);
         }
-        set_flag(PIPE_MTE2, PIPE_V, EVENT_ID7);
-        wait_flag(PIPE_MTE2, PIPE_V, EVENT_ID7);
+        set_flag(PIPE_MTE2, PIPE_V, vWaitMte2Pong);
+        wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2Pong);
 
         if constexpr (!IsSameType<T1, float>::value) {
             CastTo32(dyT2Tensor, dyT1Tensor, s1Inner_ * dAlign_);
             if (loop < times_ - 1) {
-                set_flag(PIPE_V, PIPE_MTE2, EVENT_ID7);
+                set_flag(PIPE_V, PIPE_MTE2, mte2WaitVPong);
             }
         }
 
@@ -1418,7 +1421,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 
         // operation
         if (loop > 0) {
-            wait_flag(PIPE_V, PIPE_MTE2, EVENT_ID6);
+            wait_flag(PIPE_V, PIPE_MTE2, mte2WaitVPing);
         }
         if constexpr (!IsSameType<T1, float>::value) {
             attentionT1Tensor.SetSize(s1Inner_ * dAlign_);
@@ -1428,12 +1431,12 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             attentionT2Tensor.SetSize(s1Inner_ * dAlign_);
             MTE2_STFGrad(attentionInGm, attentionInGmAddr, attentionT2Tensor, dimD, s1Inner_);
         }
-        set_flag(PIPE_MTE2, PIPE_V, EVENT_ID6);
-        wait_flag(PIPE_MTE2, PIPE_V, EVENT_ID6);
+        set_flag(PIPE_MTE2, PIPE_V, vWaitMte2Ping);
+        wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2Ping);
         if constexpr (!IsSameType<T1, float>::value) {
             CastTo32(attentionT2Tensor, attentionT1Tensor, s1Inner_ * dAlign_);
             if (loop < times_ - 1) {
-                set_flag(PIPE_V, PIPE_MTE2, EVENT_ID6);
+                set_flag(PIPE_V, PIPE_MTE2, mte2WaitVPing);
             }
         } else {
             pipe_barrier(PIPE_V);
@@ -1458,14 +1461,18 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 
         if constexpr (IsSameType<T1, float>::value) {
             if (loop < times_ - 1) {
-                set_flag(PIPE_V, PIPE_MTE2, EVENT_ID6);
+                set_flag(PIPE_V, PIPE_MTE2, mte2WaitVPing);
             }
 
             if (loop < times_ - 1) {
-                set_flag(PIPE_V, PIPE_MTE2, EVENT_ID7);
+                set_flag(PIPE_V, PIPE_MTE2, mte2WaitVPong);
             }
         }
     }
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(mte2WaitVPing);
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(mte2WaitVPong);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(vWaitMte2Ping);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(vWaitMte2Pong);
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat MM_OUT_FORMAT, const uint64_t PSE_CFG,
@@ -2173,13 +2180,29 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     auto mm2Addr = mm2PingAddr;
     auto mm4Addr = mm4PingAddr;
     auto emitInsn = pingEI;
-    auto pipeID = pingID;
     auto lowerMask = pingLowerMask;
     auto highMask = pingHighMask;
     auto isLast = isPingLast;
     auto isFirst = isPingFirst;
     AttenMaskCompress AttenBandMode = AttenBandPingMode;
     bool prefixCompressCanSimplify = rp.vPingPrefixCompressCanSimplify;
+
+    event_t mte2WaitVPing = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
+    event_t mte2WaitVPong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
+    event_t vWaitMte2Ping = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
+    event_t vWaitMte2Pong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
+    event_t mte2WaitMte3Ping = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+    event_t mte2WaitMte3Pong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+    event_t vWaitMte3Ping = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_V>());
+    event_t vWaitMte3Pong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_V>());
+    event_t mte3WaitVPing = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE3>());
+    event_t mte3WaitVPong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE3>());
+
+    auto eventIdMte2WaitV = mte2WaitVPing;
+    auto eventIdVWaitMte2 = vWaitMte2Ping;
+    auto eventIdMte2WaitMte3 = mte2WaitMte3Ping;
+    auto eventIdVWaitMte3 = vWaitMte3Ping;
+    auto eventIdMte3WaitV = mte3WaitVPing;
 
     if constexpr (PSE_CFG != 0) {
         pseInfo.boIdx = bIndex;
@@ -2210,7 +2233,13 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             mm2Addr = mm2PongAddr;
             mm4Addr = mm4PongAddr;
             emitInsn = pongEI;
-            pipeID = pongID;
+
+            eventIdMte2WaitV = mte2WaitVPong;
+            eventIdVWaitMte2 = vWaitMte2Pong;
+            eventIdMte2WaitMte3 = mte2WaitMte3Pong;
+            eventIdVWaitMte3 = vWaitMte3Pong;
+            eventIdMte3WaitV = mte3WaitVPong;
+
             lowerMask = pongLowerMask;
             highMask = pongHighMask;
             isLast = isPongLast;
@@ -2221,18 +2250,18 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
 
         // [MTE2][PSE][ATMASK][SUM/MAX][DROPOUT][MM2]
         if (!isFirst) {
-            wait_flag(PIPE_V, PIPE_MTE2, pipeID); // x3
+            wait_flag(PIPE_V, PIPE_MTE2, eventIdMte2WaitV); // x3
         }
 
         LocalTensor<half> pseTensorHalf = pseTensor.template ReinterpretCast<half>();
 
         if (IsSameType<T1, float>::value && !isFirst && PSE_CFG == 0) {
-            wait_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x3
+            wait_flag(PIPE_MTE3, PIPE_MTE2, eventIdMte2WaitMte3); // x3
         }
 
         if constexpr (PSE_CFG != 0) {
             if (!isFirst) {
-                wait_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
+                wait_flag(PIPE_MTE3, PIPE_MTE2, eventIdMte2WaitMte3);
             }
             if constexpr (LAYOUT == TND) {
                 pseInfo.bSSOffset = seqS1S2ProductSum;
@@ -2285,8 +2314,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             MTE2ForMM2(mm2Tensor, mm2Addr, emitInsn);
         }
 
-        set_flag(PIPE_MTE2, PIPE_V, pipeID);
-        wait_flag(PIPE_MTE2, PIPE_V, pipeID);
+        set_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
+        wait_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
 
         // [VEC][NZ2ND][PSE][ATMASK][SFTMAX][DROPOUT]
         if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
@@ -2303,8 +2332,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
                 if constexpr (!IsSameType<T1, float>::value) {
                     CastTo32(b32Node0, pseTensor, count);
                 } else {
-                    set_flag(PIPE_V, PIPE_MTE2, pipeID);
-                    wait_flag(PIPE_V, PIPE_MTE2, pipeID);
+                    set_flag(PIPE_V, PIPE_MTE2, eventIdMte2WaitV);
+                    wait_flag(PIPE_V, PIPE_MTE2, eventIdMte2WaitV);
                     if constexpr (LAYOUT == TND) {
                         PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_TND, true>(b32Node0, b32Node0, this->pseShiftGm,
                                                                             this->pseInfo);
@@ -2312,8 +2341,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
                         PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(b32Node0, b32Node0, this->pseShiftGm,
                                                                             this->pseInfo);
                     }
-                    set_flag(PIPE_MTE2, PIPE_V, pipeID);
-                    wait_flag(PIPE_MTE2, PIPE_V, pipeID);
+                    set_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
+                    wait_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
                 }
             } else {
                 PseSlopeCast<T2, true>(b32Node0, pseTensorHalf, pseSlope, pseInfo);
@@ -2330,7 +2359,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         }
 
         if (PSE_CFG == 0 && !isFirst) {
-            wait_flag(PIPE_MTE3, PIPE_V, pipeID); // x4
+            wait_flag(PIPE_MTE3, PIPE_V, eventIdVWaitMte3); // x4
         }
 
         if constexpr (ATTEN_MASK_CFG != 0) {
@@ -2340,12 +2369,12 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
                         (emitInsn.s2Inner + 31) / 32 * 32; // attenmask做pad时会32对齐，故加31/32做ceil
                     int32_t maskNum = emitInsn.s1Inner * s2InnerAlign / 2; // 除2数据量按照uint16类型折半
 
-                    set_flag(PIPE_V, PIPE_MTE2, pipeID);
-                    wait_flag(PIPE_V, PIPE_MTE2, pipeID);
+                    set_flag(PIPE_V, PIPE_MTE2, eventIdMte2WaitV);
+                    wait_flag(PIPE_V, PIPE_MTE2, eventIdMte2WaitV);
                     MTE2_ATMask(attenmaskPreTensor, attenmaskPreAddr, emitInsn);
 
-                    set_flag(PIPE_MTE2, PIPE_V, pipeID);
-                    wait_flag(PIPE_MTE2, PIPE_V, pipeID);
+                    set_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
+                    wait_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
                     auto attenmaskTensorTmp = attenmaskTensor.ReinterpretCast<uint16_t>();
                     auto attenmaskPreTensorTmp = attenmaskPreTensor.ReinterpretCast<uint16_t>();
                     And(attenmaskTensorTmp, attenmaskPreTensorTmp, attenmaskTensorTmp, maskNum);
@@ -2361,11 +2390,12 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             }
 
             if ((compressMode == BAND_MODE || unpadUseBand) && AttenBandMode == AttenMaskCompress::All) {
-                set_flag(PIPE_V, PIPE_MTE2, pipeID);
-                wait_flag(PIPE_V, PIPE_MTE2, pipeID);
+                set_flag(PIPE_V, PIPE_MTE2, eventIdMte2WaitV);
+                wait_flag(PIPE_V, PIPE_MTE2, eventIdMte2WaitV);
                 MTE2_ATMask(attenmaskTensor, attenmaskPreAddr, emitInsn);
-                set_flag(PIPE_MTE2, PIPE_V, pipeID);
-                wait_flag(PIPE_MTE2, PIPE_V, pipeID);
+                event_t vWaitMte2Stage1 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
+                set_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
+                wait_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
                 DoMaskU8(mm2Tensor, attenmaskTensor, b8Node0, emitInsn, 1);
             }
         }
@@ -2401,10 +2431,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             }
 
             // [MTE3]
-            set_flag(PIPE_V, PIPE_MTE3, pipeID);
-            wait_flag(PIPE_V, PIPE_MTE3, pipeID);
+            set_flag(PIPE_V, PIPE_MTE3, eventIdMte3WaitV);
+            wait_flag(PIPE_V, PIPE_MTE3, eventIdMte3WaitV);
             CopyoutWorkspace(mm4InputWorkspaceGm[mm4Addr], pseTensor, emitInsn);
-            set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x1
+            set_flag(PIPE_MTE3, PIPE_MTE2, eventIdMte2WaitMte3); // x1
         } else {
              if constexpr (DROPOUT_CFG != 0) {
                 // for compute dropout mask
@@ -2438,15 +2468,15 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             }
 
             // [MTE3]
-            set_flag(PIPE_V, PIPE_MTE3, pipeID);
-            wait_flag(PIPE_V, PIPE_MTE3, pipeID);
+            set_flag(PIPE_V, PIPE_MTE3, eventIdMte3WaitV);
+            wait_flag(PIPE_V, PIPE_MTE3, eventIdMte3WaitV);
             if constexpr (DROPOUT_CFG != 0) {
                 CopyoutWorkspace(mm4InputWorkspaceGm[mm4Addr], b32Node0, emitInsn);
             } else {
                 CopyoutWorkspace(mm4InputWorkspaceGm[mm4Addr], mm2Tensor, emitInsn);
             }
 
-            set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x1
+            set_flag(PIPE_MTE3, PIPE_MTE2, eventIdMte2WaitMte3); // x1
         }
     }
 
@@ -2460,11 +2490,16 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     auto mm3Addr = mm3PingAddr;
     dropmaskAddr = dropmaskPingAddress;
     emitInsn = pingEI;
-    pipeID = pingID;
     lowerMask = pingLowerMask;
     highMask = pingHighMask;
     isLast = isPingLast;
     isFirst = isPingFirst;
+
+    eventIdMte2WaitV = mte2WaitVPing;
+    eventIdVWaitMte2 = vWaitMte2Ping;
+    eventIdMte2WaitMte3 = mte2WaitMte3Ping;
+    eventIdVWaitMte3 = vWaitMte3Ping;
+    eventIdMte3WaitV = mte3WaitVPing;
 
     for (int i = 0; i <= 1; i++) {
         if ((i == 0 && !pingOK) || (i == 1 && !pongOK)) {
@@ -2480,7 +2515,13 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
             mm3Addr = mm3PongAddr;
             dropmaskAddr = dropmaskPongAddress;
             emitInsn = pongEI;
-            pipeID = pongID;
+
+            eventIdMte2WaitV = mte2WaitVPong;
+            eventIdVWaitMte2 = vWaitMte2Pong;
+            eventIdMte2WaitMte3 = mte2WaitMte3Pong;
+            eventIdVWaitMte3 = vWaitMte3Pong;
+            eventIdMte3WaitV = mte3WaitVPong;
+
             lowerMask = pongLowerMask;
             highMask = pongHighMask;
             isLast = isPongLast;
@@ -2488,7 +2529,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         }
 
         // [MTE2][MM2]
-        wait_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x1
+        wait_flag(PIPE_MTE3, PIPE_MTE2, eventIdMte2WaitMte3); // x1
         if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
             NZCopyIn(mm1Addr, mm1, mm1WorkspaceGm, mm1Tensor, emitInsn);
         } else {
@@ -2498,8 +2539,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         DropOutCopy(dropmaskTensor, emitInsn);
 
         // [VEC][NZ2ND][DROPOUT]
-        set_flag(PIPE_MTE2, PIPE_V, pipeID);
-        wait_flag(PIPE_MTE2, PIPE_V, pipeID);
+        set_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
+        wait_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
         if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
             NZ2ND(mm1Tensor, b32Node0, emitInsn);
         }
@@ -2522,7 +2563,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         }
 
         if (!isLast) {
-            set_flag(PIPE_V, PIPE_MTE2, pipeID); // x3
+            set_flag(PIPE_V, PIPE_MTE2, eventIdMte2WaitV); // x3
         }
 
         if (lowerMask != 0) {
@@ -2549,8 +2590,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         }
 
         // [MTE3]
-        set_flag(PIPE_V, PIPE_MTE3, pipeID);
-        wait_flag(PIPE_V, PIPE_MTE3, pipeID);
+        set_flag(PIPE_V, PIPE_MTE3, eventIdMte3WaitV);
+        wait_flag(PIPE_V, PIPE_MTE3, eventIdMte3WaitV);
         if constexpr (!IsSameType<T1, float>::value) {
             CopyoutWorkspace(mm3InputWorkspaceGm[mm3Addr], pseTensor, emitInsn);
         } else {
@@ -2559,18 +2600,28 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
 
         if constexpr (!IsSameType<T1, float>::value) {
             if (PSE_CFG != 0 && !isLast) {
-                set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
+                set_flag(PIPE_MTE3, PIPE_MTE2, eventIdMte2WaitMte3); // x2
             }
         } else {
             if (!isLast) {
-                set_flag(PIPE_MTE3, PIPE_MTE2, pipeID); // x2
+                set_flag(PIPE_MTE3, PIPE_MTE2, eventIdMte2WaitMte3); // x2
             }
         }
 
         if (PSE_CFG == 0 && !isLast) {
-            set_flag(PIPE_MTE3, PIPE_V, pipeID); // x4
+            set_flag(PIPE_MTE3, PIPE_V, eventIdVWaitMte3); // x4
         }
     }
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(mte2WaitVPing);
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(mte2WaitVPong);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(vWaitMte2Ping);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(vWaitMte2Pong);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitMte3Ping);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitMte3Pong);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_V>(vWaitMte3Ping);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_V>(vWaitMte3Pong);
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE3>(mte3WaitVPing);
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE3>(mte3WaitVPong);
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat MM_OUT_FORMAT, const uint64_t PSE_CFG,
