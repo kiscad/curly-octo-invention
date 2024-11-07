@@ -2699,20 +2699,20 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     "preTokens and nextokens cannot neither be negative number, preTokens = %d, nextTokens = %d.", sparsePreTokens, sparseNextTokens),
 		            return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF((sparseNextTokens * (-1)) > sparsePreTokens,
+    OPS_ERR_IF((*nextTokens * (-1)) > *preTokens,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "nexttoken line should be higher than pretoken line."),
 		            return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(isDefaultMode && (sparseNextTokens < 0) && (sparseNextTokens * (-1)) >= (int32_t)s,
+    OPS_ERR_IF(isDefaultMode && (*nextTokens < 0) && (*nextTokens * (-1)) >= (int32_t)s,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "nextTokens absolute value should be smaller than length of q, nextTokens = %d, length of q = %u.", sparseNextTokens, s),
+                    "nextTokens absolute value should be smaller than length of q, nextTokens = %ld, length of q = %u.", *nextTokens, s),
                     return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(isDefaultMode && (sparsePreTokens < 0) && (sparsePreTokens * (-1) >= ((int32_t)tmpS2 + (int32_t)actualSharedPrefixLen)),
+    OPS_ERR_IF(isDefaultMode && (*preTokens < 0) && (*preTokens * (-1) >= ((int32_t)tmpS2 + (int32_t)actualSharedPrefixLen)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "preToken absolute value should be smaller than length of k and v (length of k and v + length of prefix when enable prefix), "
-                    "preTokens = %d, seqLengthKV = %u, actualSharedPrefixLen = %u", sparsePreTokens, tmpS2, actualSharedPrefixLen),
+                    "preTokens = %ld, seqLengthKV = %u, actualSharedPrefixLen = %u", *preTokens, tmpS2, actualSharedPrefixLen),
                     return ge::GRAPH_FAILED);
 
     size_t lenDims = b; // The current length of the actSeqLen array is equal to batch size b.
@@ -2746,10 +2746,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                                       static_cast<uint32_t>(tempData->GetData<int64_t>()[0]);
                 if (actualSeqLengths[i] != s) {
                     needInit = 1;
-                    OPS_ERR_IF(isDefaultMode && sparseNextTokens < 0 && sparseNextTokens * (-1) >= (int32_t)actualSeqLengths[i],
+                    OPS_ERR_IF(isDefaultMode && *nextTokens < 0 && *nextTokens * (-1) >= (int32_t)actualSeqLengths[i],
                                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                                     "nexttoken absolute value should be smaller than actual length of q, "
-                                    "nextTokens = %d, actualSeqLengthsQ = %ld", sparseNextTokens, actualSeqLengths[i]),
+                                    "nextTokens = %ld, actualSeqLengthsQ = %ld", *nextTokens, actualSeqLengths[i]),
                                     return ge::GRAPH_FAILED);
                 }
                 middleActualSeqLengths += actualSeqLengths[i];
@@ -2771,11 +2771,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     needInit = 1;
                 }
             }
-            OPS_ERR_IF(isDefaultMode && sparsePreTokens < 0 && \
-                        (sparsePreTokens * (-1) >= (actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen)),
+            OPS_ERR_IF(isDefaultMode && *preTokens < 0 && \
+                        (*preTokens * (-1) >= (actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen)),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "preToken absolute value should be smaller than actual length of k and v "
-                        "(actual length of k and v + length of prefix when enable prefix), preToken = %d, actual length of k and v = %ld, actual prefix len = %u.",
-                        sparsePreTokens, actualSeqLengthsKV[i], actualSharedPrefixLen),
+                        "(actual length of k and v + length of prefix when enable prefix), preToken = %ld, actual length of k and v = %ld, actual prefix len = %u.",
+                        *preTokens, actualSeqLengthsKV[i], actualSharedPrefixLen),
                         return ge::GRAPH_FAILED);
             if (sparseModeVal == SPARSE_MODE_RIGHT_DOWN) {
                 preTokensPerbatch = SPARSE_MODE_INT_MAX;
@@ -2807,16 +2807,16 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 actualSeqLengths[i] = actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen + (int64_t)sparsePreTokens;
             }
 
-            OPS_ERR_IF((isBandMode && (sparseNextTokens < 0) && (sparseNextTokens * (-1) >= actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen)),
+            OPS_ERR_IF((isBandMode && (*nextTokens < 0) && (*nextTokens * (-1) >= actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen)),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                         "nextTokens absolute value should be smaller than actual length of k and v in band mode (actual length of k and v + length of "
-                        "prefix when enable prefix), nextTokens = %d, actual length of k and v = %ld, prefix length = %u",
-                        sparseNextTokens, actualSeqLengthsKV[i], actualSharedPrefixLen),
+                        "prefix when enable prefix), nextTokens = %ld, actual length of k and v = %ld, prefix length = %u",
+                        *nextTokens, actualSeqLengthsKV[i], actualSharedPrefixLen),
                         return ge::GRAPH_FAILED);
 
-            OPS_ERR_IF((isBandMode && (sparsePreTokens < 0) && (sparsePreTokens * (-1) >= actualSeqLengths[i])),
+            OPS_ERR_IF((isBandMode && (*preTokens < 0) && (*preTokens * (-1) >= actualSeqLengths[i])),
                             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                            "preTokens absolute value should be smaller than actual length of q in band mode, preTokens = %d, actual length of q = %ld", sparsePreTokens, actualSeqLengths[i]),
+                            "preTokens absolute value should be smaller than actual length of q in band mode, preTokens = %ld, actual length of q = %ld", *preTokens, actualSeqLengths[i]),
                             return ge::GRAPH_FAILED);
 
             if(isBandMode && actualSeqLengths[i] > actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen + preTokensPerbatch){
