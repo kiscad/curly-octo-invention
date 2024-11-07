@@ -53,7 +53,7 @@ constexpr uint32_t BUFFER_NUM = 1;
 constexpr int64_t S_LEN_64 = 64;
 constexpr int64_t S_LEN_512 = 512;
 constexpr int64_t S_LEN_1024 = 1024;
-constexpr int64_t FP16_BLOCK_NUM = 16;
+constexpr int64_t FP16_BLOCK_NUMS = 16;
 constexpr uint64_t B4_L2_CACHESIZE = 96 * 1024 * 1024;
 constexpr int64_t SAMEAB_MIN_S_THRESHOLD = 768;
 
@@ -1882,7 +1882,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm4TilingData(uint32_t
     mm4.SetOrgShape(m, n, ka, kb);
     mm4.SetBias(false);
 
-    int64_t dAlign = (td_.opInfo.get_D() + FP16_BLOCK_NUM - 1) / FP16_BLOCK_NUM * FP16_BLOCK_NUM;
+    int64_t dAlign = (td_.opInfo.get_D() + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
     int64_t minBaseN = std::min(BASE_LEN_128, static_cast<uint32_t>(dAlign));
     if (tmpData_.isMM345NZOut) {
         minBaseN = std::min(BASE_LEN_256, static_cast<uint32_t>(dAlign));
