@@ -807,6 +807,14 @@ ge::graphStatus PromptFlashAttentionTiling::CheckKeyValueParamsConsistency(const
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                         "tensor key shape (%u) do not equal to tensor value shape(%u) in dim %u", tmpKeyDim, tmpValueDim, i),
                         return ge::GRAPH_FAILED);
+        OPS_ERR_IF(tmpKeyDim <= 0,
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "tensor key shape (%u) must bigger than 0 in dim %u", tmpKeyDim, i),
+                        return ge::GRAPH_FAILED);
+        OPS_ERR_IF(tmpValueDim <= 0,
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "tensor value shape (%u) must bigger than 0 in dim %u", tmpValueDim, i),
+                        return ge::GRAPH_FAILED); 
     }
     return ge::GRAPH_SUCCESS;
 }
