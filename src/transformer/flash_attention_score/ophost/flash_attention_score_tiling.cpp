@@ -92,6 +92,10 @@ static ge::graphStatus CheckParams(const gert::TilingContext *context)
                            return ge::GRAPH_FAILED);
             } else {
                 if (inputLayout[0] == 'T') { // TND  N1 != N2
+                    // q_D != k_D
+                    OPS_ERR_IF((queryShape.GetDim(2) != keyShape.GetDim(2)),
+                               OPS_REPORT_VECTOR_INNER_ERR(context, "query or key shape is invalid"),
+                               return ge::GRAPH_FAILED);
                     return ge::SUCCESS;
                 }
                 // layout is SBH
