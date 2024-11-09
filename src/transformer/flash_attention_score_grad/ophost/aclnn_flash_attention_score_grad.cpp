@@ -117,7 +117,7 @@ static int64_t GetSumIntArrayMaxValue(const aclIntArray *intArrayValue) {
 }
 
 bool CheckTndIsNeedPad(const FagInShapeInfo &fagShape, const aclIntArray *actualSeqQLenOptional,
-                       const aclIntArray *actualSeqKvLenOptional, int64_t dDim)
+                       const aclIntArray *actualSeqKvLenOptional, int64_t dDim, double keepProbOptional)
 {
     int64_t sKvLenMax = 0;
     int64_t sQLenSum = 0;
@@ -146,7 +146,8 @@ bool CheckTndIsNeedPad(const FagInShapeInfo &fagShape, const aclIntArray *actual
 
     OP_LOGD("Fag aclnn TND case deterministic: %ld, s2 max: %ld, dDim: %ld, s1 sum: %ld.", deterministicValue,
             sKvLenMax, dDim, sQLenSum);
-    if ((sKvLenMax <= TND_MAX_S2) && (dDim < TND_MAX_DDIM) && (sQLenSum < TND_MAX_S1_SUM)) {
+    bool notHasDropMask = ((!(keepProbOptional < 1.0)) && (!(keepProbOptional > 1.0)));
+    if ((sKvLenMax <= TND_MAX_S2) && (dDim < TND_MAX_DDIM) && (sQLenSum < TND_MAX_S1_SUM) && notHasDropMask) {
         // 去除pad
         OP_LOGD("Fag aclnn TND case do not do pad dimD operation.");
         return false;
@@ -177,7 +178,8 @@ static aclnnStatus InvalidTensorDimCheck(const aclTensor *query, const aclTensor
 static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *key, int64_t headNum,
                                      const char *inputLayout, FagInShapeInfo &fagShape,
                                      const aclIntArray *actualSeqQLenOptional,
-                                     const aclIntArray *actualSeqKvLenOptional)
+                                     const aclIntArray *actualSeqKvLenOptional,
+                                     double keepProbOptional)
 {
     auto queryShape = query->GetViewShape();
     auto kvShape = key->GetViewShape();
@@ -255,7 +257,7 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
     fagShape.needTranspose = needTranspose;
 
     if (!CheckIsNeedPad(fagShape) ||
-        !CheckTndIsNeedPad(fagShape, actualSeqQLenOptional, actualSeqKvLenOptional, fagShape.dDim)) {
+        !CheckTndIsNeedPad(fagShape, actualSeqQLenOptional, actualSeqKvLenOptional, fagShape.dDim, keepProbOptional)) {
         fagShape.needPadDimD = false;
     }
 
@@ -789,7 +791,8 @@ static aclnnStatus FlashAttentionScoreGradGetWorkspace(
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
     // 获取基本参数
     FagInShapeInfo fagShape;
-    ret = GetInputShapeInfo(query, key, headNum, inputLayout, fagShape, actualSeqQLenOptional, actualSeqKvLenOptional);
+    ret = GetInputShapeInfo(query, key, headNum, inputLayout, fagShape, actualSeqQLenOptional, actualSeqKvLenOptional,
+        keepProbOptional);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
     // 输入连续性转换
@@ -1003,7 +1006,8 @@ static aclnnStatus FlashAttentionScoreGradV2GetWorkspace(
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
     // 获取基本参数
     FagInShapeInfo fagShape;
-    ret = GetInputShapeInfo(query, key, headNum, inputLayout, fagShape, actualSeqQLenOptional, actualSeqKvLenOptional);
+    ret = GetInputShapeInfo(query, key, headNum, inputLayout, fagShape, actualSeqQLenOptional, actualSeqKvLenOptional,
+        keepProbOptional);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
     // 输入连续性转换
