@@ -102,7 +102,8 @@ public:
     matmul::Matmul<a1Type, b1Type, c1NzType, bias1Type, GetMmCfg(enableL1Reuse)> bmm1Nz;
 
     // define batchmatmul
-    using a2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T>;
+    using a2Type = typename AscendC::Conditional<(IsSameType<T, INPUT_T>::value == true),
+            MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T>, MatmulType<TPosition::GM, bmm1Format, INPUT_T>>::type;
     using a2TypeNz = MatmulType<TPosition::GM, CubeFormat::NZ, INPUT_T>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, enableL1Reuse>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
@@ -184,10 +185,6 @@ protected:
     // BNG 外循环
     int64_t bngStartIdx;
     int64_t bngEndIdx;
-
-    // s2方向的尾块，包含N:1配比
-    int64_t lastS2RealSize = INVALID_OFFSET;
-    int64_t bmm2LastS2RealSize = INVALID_OFFSET;
 
     // L1Reuse场景vector核是否是奇数核
     int64_t l1ReuseBlockMod2 = 0;
@@ -366,17 +363,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 
     // NZND场景，stage1Result不与bmm1Result共用空间，需要占用1倍mmNRatioOffset空间
     if constexpr (bmm1Format == CubeFormat::NZ) {
-        if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
-            vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
-            vector1OffsetPong = vector1OffsetPing + mmNRatioOffset / 2;
-            bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 1;
-        } else {
-            if (this->tilingData->inputParams.s2Size % 64 != 0) {
-                vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
-                vector1OffsetPong = vector1OffsetPing + mmNRatioOffset / 2;
-                bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 1;
-            }
-        }
+        vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
+        vector1OffsetPong = vector1OffsetPing + mmNRatioOffset / 2;
+        bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 1;
     }
 
     // FP32场景，stage1Result不与bmm1Result共用空间，需要占用2倍mmNRatioOffset空间
@@ -386,11 +375,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 2;
     }
 
-    int64_t totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * GM_DOUBLE_BUFFER;
-    if (dSizeAlign16 > 64 || layOutType == LayOutTypeEnum::LAYOUT_TND) {
-        totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2 * GM_DOUBLE_BUFFER;
-    }
-
+    int64_t totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2 * GM_DOUBLE_BUFFER;
     int64_t pseInnerAlibiSize = this->tilingData->coreParams.pseAlibiBaseS1 *
                                 this->tilingData->coreParams.pseAlibiBaseS2 * sizeof(half);
     int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;
@@ -414,14 +399,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 
     uint64_t pseAlibiAddr = this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + 2 * mm2Offset;
 
-    // vec2阶段，占用2倍mmOffset空间，仅在D轴大于64的情况下出现
-    if (dSizeAlign16 > 64 || layOutType == LayOutTypeEnum::LAYOUT_TND) {
-        this->vec2Res[0].SetGlobalBuffer(
-            (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2));
-        this->vec2Res[1].SetGlobalBuffer(
-            (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 3));
-        pseAlibiAddr = this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + 4 * mm2Offset;
-    }
+    // vec2阶段，占用2倍mmOffset空间
+    this->vec2Res[0].SetGlobalBuffer(
+        (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2));
+    this->vec2Res[1].SetGlobalBuffer(
+        (__gm__ T *)(workspace + this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 3));
+    pseAlibiAddr = this->blockIdx * totalOffset + mmNRatioOffset * bmm1AndVec1Ratio + 4 * mm2Offset;
     this->pseAlibiGm.SetGlobalBuffer((__gm__ half*)(workspace + pseAlibiAddr));
     if constexpr (IsSameType<T, half>::value) {
         this->negativeIntScalar = NEGATIVE_MIN_VAULE_FP16;
@@ -986,7 +969,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         extraInfo.s2AlignedSize = Align(extraInfo.s2RealSize);
     }
 
-    extraInfo.vec1S1BaseSize = Min(s2BaseNratioSize / extraInfo.s2AlignedSize * 8, extraInfo.s1RealSize);
+    extraInfo.vec1S1BaseSize = Min(1024 / extraInfo.s2AlignedSize * 8, extraInfo.s1RealSize);
     extraInfo.realSplitN = CeilDiv(extraInfo.s1RealSize, extraInfo.vec1S1BaseSize);
 
     if (dSizeAlign16 > 64) {
@@ -1010,15 +993,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                               enableL1Reuse>::IterateBmm1(SplitExtraInfo &extraInfo,
                                                           matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1)
 {
-    if constexpr (layOutType != LayOutTypeEnum::LAYOUT_TND) {
-        if (extraInfo.s2RealSize != this->lastS2RealSize || this->tilingData->inputParams.sparseType > 0) {
-            bmm1.SetOrgShape(extraInfo.s1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
-            this->lastS2RealSize = extraInfo.s2RealSize;
-        }
-    } else {
-        bmm1.SetOrgShape(extraInfo.s1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
-    }
-
+    bmm1.SetOrgShape(extraInfo.s1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
     this->Bmm1SetTensorA(extraInfo, bmm1);
     this->SetBmm1TensorB(extraInfo, bmm1);
     if constexpr (enableL1Reuse) {
@@ -1397,13 +1372,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             }
             Cast(stage1CastTensor, stage1PingTensor, RoundMode::CAST_ROUND,
                  extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
-            if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
-                LocalTensor<INPUT_T> stage1NzTensor = this->commonTBuf.template Get<INPUT_T>();
+            if constexpr (bmm1Format == CubeFormat::NZ) {
+                LocalTensor<INPUT_T> stage1NzTensor = this->stage2TBuf.template Get<INPUT_T>();
                 NdToNz(extraInfo, stage1NzTensor, stage1CastTensor, loopIdx);
             } else {
                 SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
                 WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-
                 DataCopy(
                     this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.vec1S1BaseSize * extraInfo.s2AlignedSize],
                     stage1CastTensor, extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
@@ -2040,17 +2014,8 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     }
 
     int64_t vCoreOffset = bOffset + n2Offset + s2Offset;
-    if constexpr (layOutType != LayOutTypeEnum::LAYOUT_TND) {
-        if (extraInfo.s2AlignedSize != bmm2LastS2RealSize || this->tilingData->inputParams.sparseType > 0) {
-            this->bmm2.SetOrgShape(extraInfo.s1Size, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
-            bmm2LastS2RealSize = extraInfo.s2AlignedSize;
-        }
-    } else {
-        this->bmm2.SetOrgShape(extraInfo.s1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
-    }
-
+    this->bmm2.SetOrgShape(extraInfo.s1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
     this->bmm2.SetTensorA(this->stage1Res[extraInfo.taskIdMod2]);
-
     this->bmm2.SetTensorB(this->valueGm[vCoreOffset]);
     this->bmm2.SetTail(extraInfo.s1RealSize, this->dSize, extraInfo.s2RealSize);
 
@@ -2136,11 +2101,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             }
         }
 
-        if (vec2LoopLimit > 1) {
-            SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            DataCopy(bmm2ResUb, this->vec2Res[extraInfo.multiCoreInnerIdxMod2][mm2ResOffset], mm2ResCalcSize);
-        }
+        SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+        WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+        DataCopy(bmm2ResUb, this->vec2Res[extraInfo.multiCoreInnerIdxMod2][mm2ResOffset], mm2ResCalcSize);
 
         SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
@@ -2159,7 +2122,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             event_t eventIdMte3ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
             SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
             WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
-        } else if (vec2LoopLimit > 1) {
+        } else {
             SetFlag<HardEvent::MTE2_MTE3>(eventIdMte2ToMte3);
             WaitFlag<HardEvent::MTE2_MTE3>(eventIdMte2ToMte3);
             SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
