@@ -58,7 +58,7 @@ __aicore__ inline void DataCopyOut(const __gm__ void *gm, const LocalTensor<int8
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK = 0, const uint32_t IS_PSE = 1,
           const uint32_t IS_DROP = 1, const CubeFormat MM_OUT_FORMAT = CubeFormat::ND, const uint32_t INPUT_LAYOUT = 0,
-          const CubeFormat MM2_OUT_FORMAT = CubeFormat::NZ>
+          const CubeFormat MM2_OUT_FORMAT = CubeFormat::NZ, const uint32_t TND_S1_PP = 0>
 class FlashAttentionScoreGradS1s2Bn2gs1s2 {
 public:
     __aicore__ inline FlashAttentionScoreGradS1s2Bn2gs1s2(){};
@@ -75,6 +75,8 @@ public:
                                              int64_t softmaxGradOffset, uint32_t s1Extend, uint32_t dExtend,
                                              uint32_t dExtendAlign);
     __aicore__ inline void CalcSoftMaxGrad(LocalTensor<float> &sfmgClc3, int64_t aTensorOffset, uint32_t s1Extend);
+    __aicore__ inline void CalcSoftMaxGradPingPong(int64_t outerPingPong, int64_t aTensorOffset, uint32_t s1Extend,
+                                                   EvenvIdList &eventIdList);
     __aicore__ inline void CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend, uint32_t softMaxOffset);
     __aicore__ inline void CalcSoftMax(LocalTensor<T2> &dstTensor, LocalTensor<float> &srcTensor, uint32_t s1Extend,
                                        uint32_t s2Extend, uint32_t s2ExtendAlign, const SoftMaxTiling &tiling);
@@ -109,6 +111,8 @@ public:
     __aicore__ inline void SyncALLCores();
     __aicore__ inline bool CheckIsValidBlock(int64_t baseIdx, int64_t s1oDimIdx, int64_t s2oCvDimIdx, int64_t curBIdx);
     __aicore__ inline void GetSeqQlenKvlenByBidx(int64_t bIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen);
+    __aicore__ inline void LocalAllocEventID(EvenvIdList &eventIdList);
+    __aicore__ inline void LocalReleaseEventID(EvenvIdList &eventIdList);
 
     using aType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1>;
     using bType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true>;
@@ -300,6 +304,10 @@ protected:
     constexpr static uint32_t PSE_PERFORMANCE_MODE = 0x12;
     constexpr static uint32_t PREFIX_COMPRESS_CAUSAL_S_SIZE = 2048;
     constexpr static uint32_t PREFIX_COMPRESS_ALL_MASK_S1_SIZE = 1024;
+    constexpr static uint32_t SFMG_RESULT_DB_SIZE = 4 * 1024;
+    // SFMG_DB_SIZE = 18 + 18 + 9+ 9 + 18 = 72K（GraphAB的DB是74K）, CLC1占用18K
+    constexpr static uint32_t SFMG_DB_INPUT_UBSIZE = 18 * 1024;
+    constexpr static uint32_t SFMG_S1_ALIGN_NUM = 8;
 
     constexpr static uint32_t VEC_S2_LEN = 256;
     enum class AttenMaskCompress {
@@ -312,10 +320,10 @@ protected:
 };
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-    MM2_OUT_FORMAT>::Init(__gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dx, __gm__ uint8_t *query,
+    MM2_OUT_FORMAT, TND_S1_PP>::Init(__gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dx, __gm__ uint8_t *query,
                           __gm__ uint8_t *pse_shift, __gm__ uint8_t *drop_mask, __gm__ uint8_t *atten_mask,
                           __gm__ uint8_t *forward_res, __gm__ uint8_t *softmax_max, __gm__ uint8_t *softmax_sum,
                           __gm__ uint8_t *prefixN, __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
@@ -518,10 +526,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::GetSeqQlenKvlenByBidx(int64_t bIdx,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::GetSeqQlenKvlenByBidx(int64_t bIdx,
                                                                             int64_t &actualSeqQlen,
                                                                             int64_t &actualSeqKvlen)
 {
@@ -538,10 +546,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CopyInSoftMaxGrad(LocalTensor<T1> &dstTensor,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CopyInSoftMaxGrad(LocalTensor<T1> &dstTensor,
                                                                        LocalTensor<T1> &dstTensor2,
                                                                        int64_t softmaxGradFrontOffset,
                                                                        uint32_t s1Extend, uint32_t dExtend,
@@ -558,7 +566,8 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         transpse_stride = (n2 * g * d - dExtend) * sizeof(T1);
     }
 
-    if (transpse_stride == 0) {
+    // 如果n2*g*d = dExtend,但是不对齐，理应走DataCopyPad给后面补0
+    if (transpse_stride == 0 && (dExtend % 16 == 0)) {
         DataCopy(dstTensor, forwardResGm[softmaxGradFrontOffset], s1Extend * dExtend);
         DataCopy(dstTensor2, dxGm[softmaxGradFrontOffset], s1Extend * dExtend);
     } else {
@@ -574,10 +583,82 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CalcSoftMaxGrad(LocalTensor<float> &sfmgClc3,
+    MM2_OUT_FORMAT, TND_S1_PP>::CalcSoftMaxGradPingPong(int64_t outerPingPong, int64_t aTensorOffset,
+        uint32_t s1Extend, EvenvIdList &eventIdList)
+{
+    event_t curEventIdMte2WaitMte3 = ((outerPingPong % 2) == 0) ?
+                                     eventIdList.structMte2WaitMte3Ping : eventIdList.structMte2WaitMte3Pong;
+    // SFMG加入到PingPong循环中，这里需要等待GraphB中的set的MTE3、2；
+    if (outerPingPong > 1) {
+        wait_flag(PIPE_MTE3, PIPE_MTE2, curEventIdMte2WaitMte3);
+    }
+
+    int64_t sfmgResultOffset = ((outerPingPong % 2) == 0) ? 0 : SFMG_RESULT_DB_SIZE;
+    int64_t pongOffset = ((outerPingPong % 2) == 0) ? 0 : DbBegin;
+    LocalTensor<float> sfmgClc3 = vecClc3.GetWithOffset<float>(SFMG_RESULT_DB_SIZE / sizeof(float), sfmgResultOffset);
+
+    // sfmg的两个直接输入各占用18K
+    LocalTensor<float> sfmgClc1 = ubBuffer.GetWithOffset<float>(18 * 1024 / sizeof(T2), pongOffset + 0);
+    LocalTensor<float> sfmgClc2 = ubBuffer.GetWithOffset<float>(18 * 1024 / sizeof(T2), pongOffset + 18 * 1024);
+    Duplicate<float>(sfmgClc3, 0.0, s1Extend * 32 / sizeof(float));
+
+    LocalTensor<T1> vecInBuffer;
+    LocalTensor<T1> vecInBuffer2;
+    // 传入的sfmg的两个输入（非FP32时）各占用9K
+    if constexpr (!IsSameType<T1, float>::value) {
+        vecInBuffer = ubBuffer.GetWithOffset<T1>(9 * 1024 / sizeof(T1), pongOffset + 36 * 1024);
+        vecInBuffer2 = ubBuffer.GetWithOffset<T1>(9 * 1024 / sizeof(T1), pongOffset + 45 * 1024);
+    }
+    // sfmg的所需的临时空间18K
+    LocalTensor<uint8_t> vecOutBuffer = ubBuffer.GetWithOffset<uint8_t>(18 * 1024 / sizeof(uint8_t), pongOffset + 54 * 1024);
+    int64_t softmaxGradFrontOffset = aTensorOffset;
+    uint32_t dExtend = sfmgdTail;
+    uint32_t dExtendAlign = sfmgdTailAlign;
+    bool isBasicBlock = (s1Extend % 8 == 0) && (dExtend % 64 == 0);
+
+    if constexpr (!IsSameType<T1, float>::value) {
+        CopyInSoftMaxGrad(vecInBuffer, vecInBuffer2, softmaxGradFrontOffset, s1Extend, dExtend, dExtendAlign);
+    } else {
+        CopyInSoftMaxGrad(sfmgClc1, sfmgClc2, softmaxGradFrontOffset, s1Extend, dExtend, dExtendAlign);
+    }
+    event_t vWaitMte2Pingpong = ((outerPingPong % 2) == 0) ?
+                        eventIdList.structVWaitMte2Ping : eventIdList.structVWaitMte2Pong;
+    set_flag(PIPE_MTE2, PIPE_V, vWaitMte2Pingpong);
+    wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2Pingpong);
+    if constexpr (!IsSameType<T1, float>::value) {
+        Cast(sfmgClc1, vecInBuffer, RoundMode::CAST_NONE, s1Extend * dExtendAlign);
+        Cast(sfmgClc2, vecInBuffer2, RoundMode::CAST_NONE, s1Extend * dExtendAlign);
+        pipe_barrier(PIPE_V);
+    }
+    uint32_t shapeArray[2];
+    shapeArray[0] = s1Extend;
+    shapeArray[1] = dExtendAlign;
+    sfmgClc1.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
+    sfmgClc2.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
+    uint32_t shapeArrayResult[2];
+    shapeArrayResult[0] = s1Extend;
+    shapeArrayResult[1] = 32 / sizeof(float);
+
+    sfmgClc3.SetShapeInfo(ShapeInfo(2, shapeArrayResult, DataFormat::ND));
+
+    if (isBasicBlock) {
+        SoftmaxGradFront<float, true>(sfmgClc3, sfmgClc1, sfmgClc2, vecOutBuffer, TilingData->softmaxGradTilingData);
+    } else {
+        SoftmaxGradFront<float, false>(sfmgClc3, sfmgClc1, sfmgClc2, vecOutBuffer, TilingData->softmaxGradTilingData);
+    }
+    event_t mte2WaitVSfmg2A = ((outerPingPong % 2) == 0) ?
+                              eventIdList.structMte2WaitVPing : eventIdList.structMte2WaitVPong;
+    set_flag(PIPE_V, PIPE_MTE2, mte2WaitVSfmg2A);
+}
+
+template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
+__aicore__ inline void
+FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CalcSoftMaxGrad(LocalTensor<float> &sfmgClc3,
                                                                      int64_t aTensorOffset, uint32_t s1Extend)
 {
     LocalTensor<float> sfmgClc1 = ubBuffer.GetWithOffset<float>(32 * 1024 / sizeof(T2), 0);
@@ -643,10 +724,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend,
                                                                    uint32_t softMaxOffset)
 {
     DataCopyPad(dstTensor, softmaxSumGm[softMaxOffset], {1, static_cast<uint16_t>(s1Extend * 32), 0, 0},
@@ -656,10 +737,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CalcSoftMax(LocalTensor<T2> &dstTensor,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CalcSoftMax(LocalTensor<T2> &dstTensor,
                                                                  LocalTensor<float> &srcTensor, uint32_t s1Extend,
                                                                  uint32_t s2Extend, uint32_t s2ExtendAlign,
                                                                  const SoftMaxTiling &tiling)
@@ -700,10 +781,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CopyInAttenMaskBool(LocalTensor<uint8_t> &dstTensor,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CopyInAttenMaskBool(LocalTensor<uint8_t> &dstTensor,
                                                                          int64_t attenMaskOffset, uint32_t s1Extend,
                                                                          uint32_t s2Extend)
 {
@@ -714,10 +795,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CalcAttenMaskBool(LocalTensor<T2> &dstTensor,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CalcAttenMaskBool(LocalTensor<T2> &dstTensor,
                                                                        LocalTensor<uint8_t> srcTensor,
                                                                        uint32_t s1Extend, uint32_t s2Extend,
                                                                        uint8_t maskType)
@@ -747,9 +828,9 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT>::Process()
+                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, TND_S1_PP>::Process()
 {
     if (isSparse) {
         int64_t preIndex = blockStarts[cBlockIdx];
@@ -804,10 +885,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline bool
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CheckIsValidBlock(int64_t baseIdx, int64_t s1oDimIdx,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CheckIsValidBlock(int64_t baseIdx, int64_t s1oDimIdx,
                                                                        int64_t s2oCvDimIdx, int64_t curBIdx)
 {
     int64_t S1 = static_cast<int64_t>(s1);
@@ -843,9 +924,9 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT>::UpdateToken(int64_t bIdx)
+                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, TND_S1_PP>::UpdateToken(int64_t bIdx)
 {
     // sparse_mode =4 (band)时 或者sparse_mode ==3 (RIGHT_DOWN_CAUSAL) 时，token以右下角为基准，需要校正
     if constexpr (IS_ATTEN_MASK != ENABLE) {
@@ -871,10 +952,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
 
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline bool
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::IsCubeBlockNeedCompute(int64_t baseIdx)
+                                    MM2_OUT_FORMAT, TND_S1_PP>::IsCubeBlockNeedCompute(int64_t baseIdx)
 {
     if constexpr (INPUT_LAYOUT == TND) {
         // 安全防护，baseIdx不可小于0，防止gDimTail、s2oCvDimIdx等出现除0
@@ -960,10 +1041,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CalcAttenMaskOffset(int64_t &attenMaskOffset, const int64_t delta,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CalcAttenMaskOffset(int64_t &attenMaskOffset, const int64_t delta,
                                                                          uint32_t s1VSize, uint32_t s2VSize)
 {
     if (delta == 0) {
@@ -985,10 +1066,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CalcAttenMaskOffsetForPrefixCompressMode(int64_t &attenMaskOffset,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CalcAttenMaskOffsetForPrefixCompressMode(int64_t &attenMaskOffset,
                                                                                               int64_t &attenMaskOffset2,
                                                                                               const int64_t delta,
                                                                                               uint32_t s1VSize,
@@ -1058,10 +1139,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-    MM2_OUT_FORMAT>::CalcAttenMaskOffsetWithSparseModeForUnpad(int64_t &attenMaskOffset, int64_t &attenMaskOffset2,
+    MM2_OUT_FORMAT, TND_S1_PP>::CalcAttenMaskOffsetWithSparseModeForUnpad(int64_t &attenMaskOffset, int64_t &attenMaskOffset2,
                                                                uint32_t s1VSize, uint32_t s2VSize, int64_t curS1Idx,
                                                                uint32_t s2VBegin, bool unpadUseBand, bool &canSimplify)
 {
@@ -1124,10 +1205,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CalcAttenMaskOffsetWithSparseMode(int64_t &attenMaskOffset,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CalcAttenMaskOffsetWithSparseMode(int64_t &attenMaskOffset,
                                                                                        int64_t &attenMaskOffset2,
                                                                                        uint32_t s1VSize,
                                                                                        uint32_t s2VSize,
@@ -1180,10 +1261,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::NZCopyIn(int64_t mmAddr, GlobalTensor<T2> &mmWspGm,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::NZCopyIn(int64_t mmAddr, GlobalTensor<T2> &mmWspGm,
                                                               LocalTensor<T2> &mmTensorCurr, uint32_t s1VecSize,
                                                               uint32_t s2VecSize)
 {
@@ -1200,10 +1281,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::NZ2ND(LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::NZ2ND(LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor,
                                                            uint32_t s1VecSize, uint32_t s2VecSize)
 {
     /*
@@ -1236,10 +1317,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::ND2NZ(LocalTensor<T1> &mmTensorCurr, LocalTensor<T1> &tmpTensor,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::ND2NZ(LocalTensor<T1> &mmTensorCurr, LocalTensor<T1> &tmpTensor,
                                                            uint32_t s1VecSize, uint32_t s2VecSize)
 {
     /*
@@ -1272,9 +1353,9 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT>::InitIndex(int64_t index)
+                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, TND_S1_PP>::InitIndex(int64_t index)
 {
     if constexpr (INPUT_LAYOUT == TND) {
         // 安全防护，index不可小于0，防止n2DimIdx、gDimIdx等出现除0
@@ -1318,10 +1399,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::CalcAttenBandMode(int64_t compressMode, int64_t causal_delta)
+                                    MM2_OUT_FORMAT, TND_S1_PP>::CalcAttenBandMode(int64_t compressMode, int64_t causal_delta)
 {
     int64_t actualS1Len;
     int64_t actualS2Len;
@@ -1360,10 +1441,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::DropOutCopy(LocalTensor<uint8_t> &vecInDropBuffer,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::DropOutCopy(LocalTensor<uint8_t> &vecInDropBuffer,
                                                                  int64_t curS1Idx, int64_t s2VBegin)
 {
     // for compute dropout mask offset
@@ -1375,10 +1456,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
                                     EvenvIdList &eventIdList)
 {
     int64_t actualS1Len;
@@ -1388,11 +1469,17 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
     uint32_t s2VBegin = preS2CvBegin + curS2Idx * s2VecSize;
 
     event_t curEventIdMte2WaitMte3 = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte2WaitMte3Pong : eventIdList.structMte2WaitMte3Ping;
+                                     eventIdList.structMte2WaitMte3Ping : eventIdList.structMte2WaitMte3Pong;
     uint32_t ubBufferOffset = ((curIdx % 2) == 0) ? 0 : DbBegin;
 
-    if (curIdx > 1) {
-        wait_flag(PIPE_MTE3, PIPE_MTE2, curEventIdMte2WaitMte3);
+    if constexpr (TND_S1_PP == ENABLE) {
+        event_t mte2WaitVSfmg2A = ((curIdx % 2) == 0) ?
+                                  eventIdList.structMte2WaitVPing : eventIdList.structMte2WaitVPong;
+        wait_flag(PIPE_V, PIPE_MTE2, mte2WaitVSfmg2A);
+    } else {
+        if (curIdx > 1) {
+            wait_flag(PIPE_MTE3, PIPE_MTE2, curEventIdMte2WaitMte3);
+        }
     }
 
     LocalTensor<float> vecInBuffer3 =
@@ -1497,14 +1584,14 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                         {false, 0, 0, 0});
         }
         event_t vWaitMte2 = ((curIdx % 2) == 0) ?
-                                     eventIdList.structVWaitMte2Pong : eventIdList.structVWaitMte2Ping;
+                                     eventIdList.structVWaitMte2Ping : eventIdList.structVWaitMte2Pong;
         set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
         wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     } else {
         int64_t mmAddr = curS1Idx * s1VecSize * C0_SIZE + curS2Idx * s1CvExtend * s2VecSizeAlign;
         NZCopyIn(mmAddr, mm2WorkspaceGm, vecClc2Buffer, s1VecSize, s2ExtendAlign);
         event_t vWaitMte2 = ((curIdx % 2) == 0) ?
-                                     eventIdList.structVWaitMte2Pong : eventIdList.structVWaitMte2Ping;
+                                     eventIdList.structVWaitMte2Ping : eventIdList.structVWaitMte2Pong;
         set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
         wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
         auto tmpTensor = tmpBuffer.Get<T2>();
@@ -1537,7 +1624,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                 pipe_barrier(PIPE_V);
             } else {
                 event_t mte2WaitV = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte2WaitVPong : eventIdList.structMte2WaitVPing;
+                                     eventIdList.structMte2WaitVPing : eventIdList.structMte2WaitVPong;
                 set_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
                 wait_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
                 if constexpr (INPUT_LAYOUT == TND) {
@@ -1546,7 +1633,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                     PseCopyIn<T1, T2, LayOutTypeEnum::LAYOUT_BNSD, true>(castTensor, castTensor, this->pseGm, pseInfo);
                 }
                 event_t vWaitMte2 = ((curIdx % 2) == 0) ?
-                                     eventIdList.structVWaitMte2Pong : eventIdList.structVWaitMte2Ping;
+                                     eventIdList.structVWaitMte2Ping : eventIdList.structVWaitMte2Pong;
                 set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
                 wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
             }
@@ -1579,13 +1666,13 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                 int32_t maskNum = s1ExtendSubGraph * s2ExtendPadAlign / 2; // 除2数据量按照uint16类型折半
 
                 event_t mte2WaitV = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte2WaitVPong : eventIdList.structMte2WaitVPing;
+                                     eventIdList.structMte2WaitVPing : eventIdList.structMte2WaitVPong;
                 set_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
                 wait_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
                 CopyInAttenMaskBool(attenMaskUbPreuint8, attenMaskOffsetPre, s1ExtendSubGraph, s2Extend);
 
                 event_t vWaitMte2 = ((curIdx % 2) == 0) ?
-                                     eventIdList.structVWaitMte2Pong : eventIdList.structVWaitMte2Ping;
+                                     eventIdList.structVWaitMte2Ping : eventIdList.structVWaitMte2Pong;
                 set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
                 wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
                 auto attenMaskUbuint8Tmp = attenMaskUbuint8.ReinterpretCast<uint16_t>();
@@ -1605,12 +1692,12 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 
         if ((compressMode == 3 || unpadUseBand) && AttenBandMode == AttenMaskCompress::All) { // 3: band
             event_t mte2WaitV = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte2WaitVPong : eventIdList.structMte2WaitVPing;
+                                     eventIdList.structMte2WaitVPing : eventIdList.structMte2WaitVPong;
             set_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
             wait_flag(PIPE_V, PIPE_MTE2, mte2WaitV);
             CopyInAttenMaskBool(attenMaskUbuint8, attenMaskOffsetPre, s1ExtendSubGraph, s2Extend);
             event_t vWaitMte2 = ((curIdx % 2) == 0) ?
-                                     eventIdList.structVWaitMte2Pong : eventIdList.structVWaitMte2Ping;
+                                     eventIdList.structVWaitMte2Ping : eventIdList.structVWaitMte2Pong;
             set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
             wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
             CalcAttenMaskBool(vecClc2Buffer, attenMaskUbuint8, s1ExtendSubGraph, s2ExtendAlign, 1);
@@ -1660,7 +1747,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
             ND2NZ(vecOut1Buffer1, tmpTensor, s1ExtendSubGraph, s2ExtendAlign);
 
             event_t mte3WaitV = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte3WaitVPong : eventIdList.structMte3WaitVPing;
+                                     eventIdList.structMte3WaitVPing : eventIdList.structMte3WaitVPong;
             set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
             wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
             DataCopyPad(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
@@ -1675,7 +1762,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
             ND2NZ(vecDropBuffer, tmpTensor, s1ExtendSubGraph, s2ExtendAlign);
 
             event_t mte3WaitV = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte3WaitVPong : eventIdList.structMte3WaitVPing;
+                                     eventIdList.structMte3WaitVPing : eventIdList.structMte3WaitVPong;
             set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
             wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
             DataCopyPad(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN +
@@ -1687,7 +1774,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         }
     } else {
         event_t mte3WaitV = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte3WaitVPong : eventIdList.structMte3WaitVPing;
+                                     eventIdList.structMte3WaitVPing : eventIdList.structMte3WaitVPong;
         set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
         wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
         if constexpr (!IsSameType<T1, float>::value) {
@@ -1708,14 +1795,14 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT>::SubGrapB(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
+                                    MM2_OUT_FORMAT, TND_S1_PP>::SubGrapB(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
                                     EvenvIdList &eventIdList)
 {
     event_t curEventId = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte2WaitMte3Pong : eventIdList.structMte2WaitMte3Ping;
+                                     eventIdList.structMte2WaitMte3Ping : eventIdList.structMte2WaitMte3Pong;
     uint32_t ubBufferOffset = ((curIdx % 2) == 0) ? 0 : DbBegin;
     s2Extend = (curS2Idx == s2VecLoop - 1) ? (s2CvExtend - (s2VecLoop - 1) * s2VecSize) : s2VecSize;
     s2ExtendAlign = (s2Extend + 15) / 16 * 16;
@@ -1744,14 +1831,14 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                         {false, 0, 0, 0});
         }
         event_t vWaitMte2 = ((curIdx % 2) == 0) ?
-                                     eventIdList.structVWaitMte2Pong : eventIdList.structVWaitMte2Ping;
+                                     eventIdList.structVWaitMte2Ping : eventIdList.structVWaitMte2Pong;
         set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
         wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     } else {
         int64_t mmAddr = curS1Idx * s1VecSize * C0_SIZE + curS2Idx * s1CvExtend * s2VecSizeAlign;
         NZCopyIn(mmAddr, mm1WorkspaceGm, vecClc1Buffer, s1VecSize, s2ExtendAlign);
         event_t vWaitMte2 = ((curIdx % 2) == 0) ?
-                                     eventIdList.structVWaitMte2Pong : eventIdList.structVWaitMte2Ping;
+                                     eventIdList.structVWaitMte2Ping : eventIdList.structVWaitMte2Pong;
         set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
         wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
         auto tmpTensor = tmpBuffer.Get<T2>();
@@ -1777,7 +1864,15 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
     ///////////////////////////////////////////////////////////////
     uint32_t sub_block_cout = (s2ExtendAlign + cal_repeat_num - 1) / cal_repeat_num;
     uint32_t sfmgStartIndex = s1CvRatio > 1 ? 0 : curS1Idx * s1VecSize * 8;
-    LocalTensor<float> sfmgClc3 = vecClc3.Get<float>();
+
+    LocalTensor<float> sfmgClc3;
+    if constexpr (TND_S1_PP == ENABLE) {
+        sfmgClc3 = vecClc3.GetWithOffset<float>(SFMG_RESULT_DB_SIZE / sizeof(float),
+            ((curIdx % 2) == 0) ? 0 : SFMG_RESULT_DB_SIZE);
+    } else {
+        sfmgClc3 = vecClc3.Get<float>();
+    }
+
     pipe_barrier(PIPE_V);
     for (uint32_t subIdx = 0; subIdx < sub_block_cout; subIdx++) {
         uint32_t subMaskCout =
@@ -1815,7 +1910,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         }
 
         event_t mte3WaitV = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte3WaitVPong : eventIdList.structMte3WaitVPing;
+                                     eventIdList.structMte3WaitVPing : eventIdList.structMte3WaitVPong;
         set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
         wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
 
@@ -1836,7 +1931,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
         }
     } else {
         event_t mte3WaitV = ((curIdx % 2) == 0) ?
-                                     eventIdList.structMte3WaitVPong : eventIdList.structMte3WaitVPing;
+                                     eventIdList.structMte3WaitVPing : eventIdList.structMte3WaitVPong;
         set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
         wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
 
@@ -1861,9 +1956,9 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT>::Compute(int64_t preIndex,
+                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, TND_S1_PP>::Compute(int64_t preIndex,
                                                                                                   int64_t nextIndex)
 {
     pingpongIdx = 1 - pingpongIdx;
@@ -1981,10 +2076,32 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
         s2VecSizeAlign = (s2VecSize + 15) / 16 * 16;
     }
 
-    s1VecSize = baseMN / s2VecSizeAlign;
-    s1VecSize = s1VecSize < s1CvExtend ? s1VecSize : s1CvExtend;
-    s1VecSize = s1VecSize > 128 ? 128 : s1VecSize;
-    s1VecLoop = (s1CvExtend + s1VecSize - 1) / s1VecSize;
+    if constexpr (TND_S1_PP == ENABLE) {
+        // sfmg不切D,针对于Vector计算，重新计算s1VecSize（sfmgdInner不能超过4608）
+        s1VecSize = SFMG_DB_INPUT_UBSIZE / calDtypeBytes / sfmgdInner;
+        // SFMG计算时输入的数据行数，尽量是8的倍数，否则SoftmaxGradFront接口中会存在 scalar等
+        // vector的wait等待，导致SFMG pingpong不起来，存在串行时序；
+        s1VecSize = s1VecSize / SFMG_S1_ALIGN_NUM * SFMG_S1_ALIGN_NUM;
+        s1VecSize = s1VecSize < s1CvExtend ? s1VecSize : s1CvExtend;
+        s1VecSize = s1VecSize > SFMG_S1_ALIGN_NUM ? s1VecSize / SFMG_S1_ALIGN_NUM * SFMG_S1_ALIGN_NUM : s1VecSize;
+
+        // 计算GraphAB过程中可以支持的最大s1VecSize，相较于sfmg计算出来的s1VecSize，取其较小值，并尽可能保证8对齐；
+        uint32_t s1VecSizeGraphAB = baseMN / s2VecSizeAlign;
+        s1VecSizeGraphAB = s1VecSizeGraphAB < s1CvExtend ? s1VecSizeGraphAB : s1CvExtend;
+        s1VecSizeGraphAB = s1VecSizeGraphAB > 128 ? 128 : s1VecSizeGraphAB;
+        s1VecSizeGraphAB = s1VecSizeGraphAB > SFMG_S1_ALIGN_NUM ? s1VecSizeGraphAB /
+            SFMG_S1_ALIGN_NUM * SFMG_S1_ALIGN_NUM : s1VecSizeGraphAB;
+
+        s1VecSize = s1VecSizeGraphAB < s1VecSize ? s1VecSizeGraphAB : s1VecSize;
+        // 除零保护
+        s1VecSize = s1VecSize == 0 ? 1 : s1VecSize;
+        s1VecLoop = (s1CvExtend + s1VecSize - 1) / s1VecSize;
+    } else {
+        s1VecSize = baseMN / s2VecSizeAlign;
+        s1VecSize = s1VecSize < s1CvExtend ? s1VecSize : s1CvExtend;
+        s1VecSize = s1VecSize > 128 ? 128 : s1VecSize;
+        s1VecLoop = (s1CvExtend + s1VecSize - 1) / s1VecSize;
+    }
 
     dropMaskInfo.splitS1BaseSize = s1VecSize;
     if constexpr (INPUT_LAYOUT == TND) {
@@ -2027,96 +2144,146 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     mm1.WaitIterateAll();
     mm1.WaitIterateAll();
 
-    uint32_t curIdxPing = 0;
-    uint32_t curIdxPong = 0;
-    uint32_t curS2IdxPing = 0;
-    uint32_t curS2IdxPong = 0;
-    for (uint32_t curS1Idx = 0; curS1Idx < s1VecLoop; curS1Idx++) {
-        s1ExtendSubGraph = (curS1Idx == s1VecLoop - 1) ? (s1CvExtend - (s1VecLoop - 1) * s1VecSize) : s1VecSize;
-        dropMaskInfo.s1CopySize = s1ExtendSubGraph;
-        if (s1CvRatio > 1) {
-            pipe_barrier(PIPE_ALL);
-            int64_t sfmgOffset = 0;
-            if constexpr (INPUT_LAYOUT == TND) {
+    if constexpr (TND_S1_PP == ENABLE) {
+        uint32_t curIdxPing = 0;
+        uint32_t curIdxPong = 0;
+        uint32_t curS1IdxPing = 0;
+        uint32_t curS1IdxPong = 0;
+
+        for (uint32_t curS2Idx = 0; curS2Idx < s2VecLoop; curS2Idx++) {
+            EvenvIdList eventIdList;
+            LocalAllocEventID(eventIdList);
+
+            for (uint32_t curS1Idx = 0; curS1Idx < s1VecLoop; curS1Idx = curS1Idx + 2) {
+                curS1IdxPing = curS1Idx;
+                curS1IdxPong = curS1Idx + 1;
+                curIdxPing = curS2Idx * s1VecLoop + curS1IdxPing;
+                curIdxPong = curS2Idx * s1VecLoop + curS1IdxPong;
+
+                s1ExtendSubGraph = (curS1IdxPing == s1VecLoop - 1) ? (s1CvExtend - (s1VecLoop - 1) * s1VecSize) :
+                    s1VecSize;
+                int64_t sfmgOffset = 0;
                 if (bDimIdxTmp > 0) {
-                    sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;;
+                    sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;
                 }
-                sfmgOffset +=
-                    (((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1Idx * s1VecSize) * n2 + n2DimIdxTmp) * g +
-                     gDimIdxTmp) *
-                    d;
-            } else {
-                if constexpr (INPUT_LAYOUT == BNGSD) {
-                    sfmgOffset = (((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * g + gDimIdx) * s1 +
-                                  s1oDimIdx * s1CvInner + curS1Idx * s1VecSize) *
-                                 d;
-                } else if constexpr (INPUT_LAYOUT == SBNGD) {
-                    sfmgOffset =
-                        ((((static_cast<int64_t>(s1oDimIdx) * s1CvInner + curS1Idx * s1VecSize) * b + bDimIdx) * n2 +
-                          n2DimIdx) *
-                             g +
-                         gDimIdx) *
-                        d;
-                } else if constexpr (INPUT_LAYOUT == BSNGD) {
-                    sfmgOffset =
-                        (((static_cast<int64_t>(bDimIdx) * s1 + s1oDimIdx * s1CvInner + curS1Idx * s1VecSize) * n2 +
-                          n2DimIdx) *
-                             g +
-                         gDimIdx) *
-                        d;
+                sfmgOffset += (((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1IdxPing * s1VecSize) * n2 +
+                    n2DimIdxTmp) * g + gDimIdxTmp) * d;
+                CalcSoftMaxGradPingPong(curIdxPing, sfmgOffset, s1ExtendSubGraph, eventIdList);
+
+                if (curS1IdxPong < s1VecLoop) {
+                    s1ExtendSubGraph = (curS1IdxPong == s1VecLoop - 1) ? (s1CvExtend - (s1VecLoop - 1) * s1VecSize) :
+                        s1VecSize;
+                    int64_t sfmgOffset = 0;
+                    if (bDimIdxTmp > 0) {
+                        sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;
+                    }
+                    sfmgOffset += (((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1IdxPong * s1VecSize) * n2 +
+                        n2DimIdxTmp) * g + gDimIdxTmp) * d;
+                    CalcSoftMaxGradPingPong(curIdxPong, sfmgOffset, s1ExtendSubGraph, eventIdList);
+                }
+
+                s1ExtendSubGraph = (curS1IdxPing == s1VecLoop - 1) ? (s1CvExtend - (s1VecLoop - 1) * s1VecSize) :
+                    s1VecSize;
+                dropMaskInfo.s1CopySize = s1ExtendSubGraph;
+                dropMaskInfo.s1InnerIdx = curS1IdxPing;
+                dropMaskInfo.firstAxis = s1ExtendSubGraph;
+                SubGrapA(curIdxPing, curS1IdxPing, curS2Idx, eventIdList);
+                if (curS1IdxPong < s1VecLoop) {
+                    s1ExtendSubGraph = (curS1IdxPong == s1VecLoop - 1) ? (s1CvExtend - (s1VecLoop - 1) * s1VecSize) :
+                        s1VecSize;
+                    dropMaskInfo.s1CopySize = s1ExtendSubGraph;
+                    dropMaskInfo.s1InnerIdx = curS1IdxPong;
+                    dropMaskInfo.firstAxis = s1ExtendSubGraph;
+                    SubGrapA(curIdxPong, curS1IdxPong, curS2Idx, eventIdList);
+                }
+
+                s1ExtendSubGraph = (curS1IdxPing == s1VecLoop - 1) ? (s1CvExtend - (s1VecLoop - 1) * s1VecSize) :
+                    s1VecSize;
+                dropMaskInfo.s1CopySize = s1ExtendSubGraph;
+                dropMaskInfo.s1InnerIdx = curS1IdxPing;
+                dropMaskInfo.firstAxis = s1ExtendSubGraph;
+
+                SubGrapB(curIdxPing, curS1IdxPing, curS2Idx, eventIdList);
+                if (curS1IdxPong < s1VecLoop) {
+                    s1ExtendSubGraph = (curS1IdxPong == s1VecLoop - 1) ? (s1CvExtend - (s1VecLoop - 1) * s1VecSize) :
+                        s1VecSize;
+                    dropMaskInfo.s1CopySize = s1ExtendSubGraph;
+                    dropMaskInfo.s1InnerIdx = curS1IdxPong;
+                    dropMaskInfo.firstAxis = s1ExtendSubGraph;
+                    SubGrapB(curIdxPong, curS1IdxPong, curS2Idx, eventIdList);
                 }
             }
-            LocalTensor<float> sfmgClc3 = vecClc3.Get<float>();
-            CalcSoftMaxGrad(sfmgClc3, sfmgOffset, s1ExtendSubGraph);
+            LocalReleaseEventID(eventIdList);
         }
-
-        // for compute dropout mask offset
-        dropMaskInfo.s1InnerIdx = curS1Idx;
-        // for compute dropout mask
-        dropMaskInfo.firstAxis = s1ExtendSubGraph;
-
-        event_t vWaitMte2Ping = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
-        event_t vWaitMte2Pong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
-        event_t mte2WaitMte3Ping = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
-        event_t mte2WaitMte3Pong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
-        event_t mte3WaitVPing = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE3>());
-        event_t mte3WaitVPong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE3>());
-        event_t mte2WaitVPing = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
-        event_t mte2WaitVPong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
-
-        EvenvIdList eventIdList;
-        eventIdList.structVWaitMte2Ping = vWaitMte2Ping;
-        eventIdList.structVWaitMte2Pong = vWaitMte2Pong;
-        eventIdList.structMte2WaitMte3Ping = mte2WaitMte3Ping;
-        eventIdList.structMte2WaitMte3Pong = mte2WaitMte3Pong;
-        eventIdList.structMte3WaitVPing = mte3WaitVPing;
-        eventIdList.structMte3WaitVPong = mte3WaitVPong;
-        eventIdList.structMte2WaitVPing = mte2WaitVPing;
-        eventIdList.structMte2WaitVPong = mte2WaitVPong;
-
-        for (uint32_t curS2Idx = 0; curS2Idx < s2VecLoop; curS2Idx = curS2Idx + 2) {
-            curS2IdxPing = curS2Idx;
-            curS2IdxPong = curS2Idx + 1;
-            curIdxPing = curS1Idx * s2VecLoop + curS2IdxPing;
-            curIdxPong = curS1Idx * s2VecLoop + curS2IdxPong;
-            SubGrapA(curIdxPing, curS1Idx, curS2IdxPing, eventIdList);
-            if (curS2IdxPong < s2VecLoop) {
-                SubGrapA(curIdxPong, curS1Idx, curS2IdxPong, eventIdList);
+    } else {
+        uint32_t curIdxPing = 0;
+        uint32_t curIdxPong = 0;
+        uint32_t curS2IdxPing = 0;
+        uint32_t curS2IdxPong = 0;
+        for (uint32_t curS1Idx = 0; curS1Idx < s1VecLoop; curS1Idx++) {
+            s1ExtendSubGraph = (curS1Idx == s1VecLoop - 1) ? (s1CvExtend - (s1VecLoop - 1) * s1VecSize) : s1VecSize;
+            dropMaskInfo.s1CopySize = s1ExtendSubGraph;
+            if (s1CvRatio > 1) {
+                pipe_barrier(PIPE_ALL);
+                int64_t sfmgOffset = 0;
+                if constexpr (INPUT_LAYOUT == TND) {
+                    if (bDimIdxTmp > 0) {
+                        sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;;
+                    }
+                    sfmgOffset +=
+                        (((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1Idx * s1VecSize) * n2 + n2DimIdxTmp) * g +
+                        gDimIdxTmp) *
+                        d;
+                } else {
+                    if constexpr (INPUT_LAYOUT == BNGSD) {
+                        sfmgOffset = (((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * g + gDimIdx) * s1 +
+                                    s1oDimIdx * s1CvInner + curS1Idx * s1VecSize) *
+                                    d;
+                    } else if constexpr (INPUT_LAYOUT == SBNGD) {
+                        sfmgOffset =
+                            ((((static_cast<int64_t>(s1oDimIdx) * s1CvInner + curS1Idx * s1VecSize) * b + bDimIdx) * n2 +
+                            n2DimIdx) *
+                                g +
+                            gDimIdx) *
+                            d;
+                    } else if constexpr (INPUT_LAYOUT == BSNGD) {
+                        sfmgOffset =
+                            (((static_cast<int64_t>(bDimIdx) * s1 + s1oDimIdx * s1CvInner + curS1Idx * s1VecSize) * n2 +
+                            n2DimIdx) *
+                                g +
+                            gDimIdx) *
+                            d;
+                    }
+                }
+                LocalTensor<float> sfmgClc3 = vecClc3.Get<float>();
+                CalcSoftMaxGrad(sfmgClc3, sfmgOffset, s1ExtendSubGraph);
             }
 
-            SubGrapB(curIdxPing, curS1Idx, curS2IdxPing, eventIdList);
-            if (curS2IdxPong < s2VecLoop) {
-                SubGrapB(curIdxPong, curS1Idx, curS2IdxPong, eventIdList);
+            // for compute dropout mask offset
+            dropMaskInfo.s1InnerIdx = curS1Idx;
+            // for compute dropout mask
+            dropMaskInfo.firstAxis = s1ExtendSubGraph;
+
+            EvenvIdList eventIdList;
+            LocalAllocEventID(eventIdList);
+
+            for (uint32_t curS2Idx = 0; curS2Idx < s2VecLoop; curS2Idx = curS2Idx + 2) {
+                curS2IdxPing = curS2Idx;
+                curS2IdxPong = curS2Idx + 1;
+                curIdxPing = curS1Idx * s2VecLoop + curS2IdxPing;
+                curIdxPong = curS1Idx * s2VecLoop + curS2IdxPong;
+                SubGrapA(curIdxPing, curS1Idx, curS2IdxPing, eventIdList);
+                if (curS2IdxPong < s2VecLoop) {
+                    SubGrapA(curIdxPong, curS1Idx, curS2IdxPong, eventIdList);
+                }
+
+                SubGrapB(curIdxPing, curS1Idx, curS2IdxPing, eventIdList);
+                if (curS2IdxPong < s2VecLoop) {
+                    SubGrapB(curIdxPong, curS1Idx, curS2IdxPong, eventIdList);
+                }
             }
+            LocalReleaseEventID(eventIdList);
         }
-        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(vWaitMte2Ping);
-        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(vWaitMte2Pong);
-        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitMte3Ping);
-        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitMte3Pong);
-        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte3WaitVPing);
-        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte3WaitVPong);
-        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitVPing);
-        GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitVPong);
     }
 
     uint32_t preS1Extend = s1CvExtend;
@@ -2297,9 +2464,39 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT>
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT>::SyncALLCores()
+                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, TND_S1_PP>::LocalAllocEventID(EvenvIdList &eventIdList)
+{
+    eventIdList.structVWaitMte2Ping = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
+    eventIdList.structVWaitMte2Pong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
+    eventIdList.structMte2WaitMte3Ping = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+    eventIdList.structMte2WaitMte3Pong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
+    eventIdList.structMte3WaitVPing = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE3>());
+    eventIdList.structMte3WaitVPong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE3>());
+    eventIdList.structMte2WaitVPing = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
+    eventIdList.structMte2WaitVPong = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>());
+}
+
+template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
+                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, TND_S1_PP>::LocalReleaseEventID(EvenvIdList &eventIdList)
+{
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdList.structVWaitMte2Ping);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdList.structVWaitMte2Pong);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdList.structMte2WaitMte3Ping);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdList.structMte2WaitMte3Pong);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdList.structMte3WaitVPing);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdList.structMte3WaitVPong);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdList.structMte2WaitVPing);
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(eventIdList.structMte2WaitVPong);
+}
+
+template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
+          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t TND_S1_PP>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
+                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, TND_S1_PP>::SyncALLCores()
 {
     SyncAll();
 }

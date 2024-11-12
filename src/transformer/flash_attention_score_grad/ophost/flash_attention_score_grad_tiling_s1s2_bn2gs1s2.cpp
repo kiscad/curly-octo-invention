@@ -95,6 +95,8 @@ constexpr uint32_t S1OUTER_IDX = 0;
 constexpr uint32_t S2OUTER_IDX = 1;
 constexpr uint32_t S1TAIL_IDX = 2;
 constexpr uint32_t S2TAIL_IDX = 3;
+// SFMG_DB_SIZE = 18 + 18 + 9+ 9 + 18 = 72K（GraphAB的DB是74K）, CLC1占用18K
+constexpr uint32_t SFMG_DB_CLC1_UBSIZE = 18 * 1024;
 constexpr int64_t S2_BALANCE_ALIGN = 128;
 constexpr int64_t S1_BALANCE_ALIGN = 64;
 constexpr int64_t TND_CV_MIN_S1_AVG_2K = 2048;
@@ -136,11 +138,13 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetTilingKey() const
 
     auto pseValue = fBaseParams.pseOptional == NORMAL_TENSOR ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto dropValue = fBaseParams.keepProb < 1 ? OptionEnum::ENABLE : OptionEnum::DISABLE;
-    auto mm1IsNZOut =
-        fBaseParams.mm1IsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+    auto mm1IsNZOut = fBaseParams.mm1IsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     auto mm2IsNZOut = fBaseParams.mm2IsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+    auto tndS1Pingpong = fBaseParams.isTndS1PingPong ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+    // tilingKey的12,13位为SameAB模板的标识占位
     uint64_t tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::S2, dtypeValue, inputLayout,
-                                       SparseEnum::ALL, dropValue, pseValue, attenMaskCfg, mm1IsNZOut, mm2IsNZOut);
+                                       SparseEnum::ALL, dropValue, pseValue, attenMaskCfg, mm1IsNZOut, mm2IsNZOut,
+                                       OptionEnum::DISABLE, OptionEnum::DISABLE, tndS1Pingpong);
     OPS_LOG_I(context_, "FAGTiling S1s2Bn2gs1s2 DoTiling success, tiling is %lu.", tilingKey);
     return tilingKey;
 }
@@ -979,6 +983,13 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSplit()
         fBaseParams.isSplitBalance = true;
     }
 
+    // 使能Tnd sfmg S1 pingpong的条件是S1cv配比大于1，TND，非FP32，无PSE，无AttenMask；
+    fBaseParams.isTndS1PingPong = (fBaseParams.s1CvRatio != S1CV_RATIO_DEFAULT) &&
+        (fBaseParams.layoutType == INPUT_FORMAT_TND) &&
+        (fBaseParams.queryType != ge::DT_FLOAT) &&
+        (fBaseParams.pseOptional == EMPTY_TENSOR) &&
+        (fBaseParams.attenMaskOptional == EMPTY_TENSOR);
+
     std::tuple<uint32_t, uint32_t, uint32_t> bestSplitRes = FuzzyForBestSplit();
     uint32_t s1Inner = std::get<0>(bestSplitRes);
     uint32_t s1CvInner = s1Inner * fBaseParams.s1CvRatio;
@@ -1016,6 +1027,12 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoSplit()
         return ge::GRAPH_FAILED);
 
     uint32_t sfmgdInner = std::get<2>(bestSplitRes);
+
+    if (fBaseParams.isTndS1PingPong) {
+        // 此场景不切d，保证sfmg过程的性能
+        sfmgdInner = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
+    }
+
     OPS_ERR_IF(sfmgdInner == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context_, "divisor sfmgdInner is 0."),
                return ge::GRAPH_FAILED);
@@ -1306,6 +1323,22 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoLibApiTiling()
                                tilingData.softmaxTilingData);
     AscendC::SoftMaxGradTilingFunc(softmaxShape, fBaseParams.calTypeSize, fBaseParams.tmpBufferSize,
                                    tilingData.softmaxGradTilingData, true);
+    if (fBaseParams.isTndS1PingPong) {
+        uint32_t dAlignTmp = fBaseParams.sfmgdInner;
+        uint32_t s1VecSize1 = SFMG_DB_CLC1_UBSIZE / FP32_BYTES / dAlignTmp;
+        OPS_ERR_IF(s1VecSize1 == 0,
+             OPS_REPORT_VECTOR_INNER_ERR(context_, "enable tnd s1pingpong sfmgDInner [%u] is larger than [%u].",
+                dAlignTmp, SFMG_DB_CLC1_UBSIZE / FP32_BYTES), return ge::GRAPH_FAILED);
+        // SFMG计算时输入的数据行数，尽量是8的倍数，否则SoftmaxGradFront接口中会存在 scalar等vector的wait等待，导致SFMG pingpong不起来，存在串行时序；
+        s1VecSize1 = s1VecSize1 > 8 ? s1VecSize1 / 8 * 8 : s1VecSize1;
+
+        auto softmaxShape1 = ge::Shape({s1VecSize1, dAlignTmp});
+        AscendC::SoftMaxGradTilingFunc(softmaxShape1, fBaseParams.calTypeSize, fBaseParams.tmpBufferSize,
+                                    tilingData.softmaxGradTilingData, true);
+    } else {
+        AscendC::SoftMaxGradTilingFunc(softmaxShape, fBaseParams.calTypeSize, fBaseParams.tmpBufferSize,
+                                    tilingData.softmaxGradTilingData, true);
+    }
 
     return ge::GRAPH_SUCCESS;
 }
@@ -2053,7 +2086,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::FillS1s2WeightVec(std::vector<st
 
 bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::CoreLoadBalancingForUnpad(
     int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM],
-    int64_t fusedOuter, int64_t splitCounter) {
+    int64_t splitCounter) {
     // 暂时支持不带sparse的
     if (fBaseParams.sparseMode == NO_MASK && fBaseParams.s1 <= fBaseParams.s1Token &&
         fBaseParams.s2 <= fBaseParams.s2Token && fBaseParams.isSplitBalance) {
@@ -2206,7 +2239,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetSparseUnpadBlockIn
     std::copy(std::begin(blockStarts), std::end(blockStarts), std::begin(fBaseParams.blockStarts));
     std::copy(std::begin(blockEnds), std::end(blockEnds), std::begin(fBaseParams.blockEnds));
 
-    if (CoreLoadBalancingForUnpad(blockStarts, blockEnds, fusedOuter, blockEnds[blockOuter - 1])) {
+    if (CoreLoadBalancingForUnpad(blockStarts, blockEnds, blockEnds[blockOuter - 1])) {
         for (int64_t c = 0; c < blockOuter; c++) {
             OPS_LOG_D(context_, "new blockNum[%d], new blockStarts = %d , new blockEnds = %d ", c, blockStarts[c],
                       blockEnds[c]);

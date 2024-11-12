@@ -112,6 +112,7 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
     bool mm1IsNZOut;
     bool mm2IsNZOut;
     bool isSplitBalance = false;
+    bool isTndS1PingPong = false;
 
     uint32_t tmpBufferSize = 0;
 
@@ -161,7 +162,7 @@ protected:
     void FillEveryBlockInfo(std::vector<std::vector<int64_t>> &everyBlockInfo);
     void FillS1s2WeightVec(std::vector<std::vector<int64_t>> &everyBlockInfo, std::vector<int64_t> &s1s2Weight);
     bool CoreLoadBalancingForUnpad(int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM],
-                                   int64_t fusedOuter, int64_t splitCounter);
+                                   int64_t splitCounter);
 
     void FillBlockInfo(std::vector<std::vector<std::vector<int64_t>>> &calculatedBlockInfo,
                        std::vector<std::vector<int64_t>> &totalBlockInfo);

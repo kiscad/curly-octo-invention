@@ -24,7 +24,50 @@ TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention, Tc_BatchCase)
 }
 
 const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
+    FagCase("Fag_UnpaddedAttention_Case_TND_S1_pingpong_000", true,             /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000010001000033434UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(2, 1, 1, 2050, 130, 64,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.125f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 1,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::NONE,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {2050, 2050},                             /* ActualSeqQLenList */
+                    {130, 130}),                               /* ActualSeqKVLenList */
 
+            FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_UnpaddedAttention_Case_TND_S1_pingpong_001", true,             /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000010001001033434UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(2, 1, 1, 2050, 130, 64,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.125f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 1,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::NONE,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {2050, 2050},                             /* ActualSeqQLenList */
+                    {130, 130}),                               /* ActualSeqKVLenList */
+
+            FaCase::kTilingTemplatePriority_Invalid /* TilingTemplatePriority */
+            ),
     FagCase("Fag_UnpaddedAttention_Case_TND_000", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
