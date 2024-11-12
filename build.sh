@@ -23,6 +23,7 @@ CHECK_COMPATIBLE="true"
 ASAN="false"
 UBSAN="false"
 COV="false"
+CLANG="false"
 VERBOSE="false"
 
 PR_CHANGED_FILES=""  # PR场景, 修改文件清单, 可用于标识是否PR场景
@@ -200,7 +201,6 @@ while [[ $# -gt 0 ]]; do
         else
             TEST="all"
         fi
-        BUILD=ops_test_utest
         ;;
     -e|--example)
         shift
@@ -216,7 +216,6 @@ while [[ $# -gt 0 ]]; do
         else
             EXAMPLE="all"
         fi
-        BUILD=ops_test_example
         ;;
     -f|--changed_list)
         PR_CHANGED_FILES="$2"
@@ -252,6 +251,10 @@ while [[ $# -gt 0 ]]; do
         ;;
     --cov)
         COV="true"
+        shift
+        ;;
+    --clang)
+        CLANG="true"
         shift
         ;;
     --tiling-key|--tiling_key)
@@ -299,22 +302,44 @@ if [ -n "${TEST}" ];then
         CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST_CI_PR=ON"
     fi
     CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_UT_OPS_TEST=${TEST}"
-fi
 
-if [ "${ASAN}" == "true" ];then
-    CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_ASAN=true"
-fi
+    if [ "${CLANG}" == "true" ];then
+        CLANG_C_COMPILER="$(which clang)"
+        if [ -z "${CLANG_C_COMPILER}" ];then
+            log "Error: Can't find clang path ${CLANG_C_COMPILER}"
+            exit 1
+        fi
+        CLANG_CXX_COMPILER="$(which clang++)"
+        if [ -z "${CLANG_CXX_COMPILER}" ];then
+            log "Error: Can't find clang++ path ${CLANG_CXX_COMPILER}"
+            exit 1
+        fi
+        CUSTOM_OPTION="${CUSTOM_OPTION} -DCMAKE_C_COMPILER=${CLANG_C_COMPILER} -DCMAKE_CXX_COMPILER=${CLANG_CXX_COMPILER}"
+    fi
 
-if [ "${UBSAN}" == "true" ];then
-    CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_UBSAN=true"
-fi
+    if [ "${ASAN}" == "true" ];then
+        CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_ASAN=true"
+    fi
 
-if [ "${COV}" == "true" ];then
-    CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_GCOV=true"
+    if [ "${UBSAN}" == "true" ];then
+        CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_UBSAN=true"
+    fi
+
+    if [ "${COV}" == "true" ];then
+        if [ "${CLANG}" == "true" ];then
+            log "Warning: GCOV only supported in gnu compiler."
+        else
+            CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_GCOV=true"
+        fi
+    fi
+
+    BUILD=ops_test_utest
 fi
 
 if [ -n "${EXAMPLE}" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DTESTS_EXAMPLE_OPS_TEST=${EXAMPLE}"
+
+    BUILD=ops_test_example
 fi
 
 if [ -n "${TILING_KEY}" ];then

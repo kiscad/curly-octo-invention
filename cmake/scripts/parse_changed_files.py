@@ -62,15 +62,19 @@ class Module:
                     continue
             return False
 
+        related_options: List[str] = []
         for s in self.src_files + self.tests_ut_ops_test_src_files:
             if is_excluded(e_f=f):
                 continue
             try:
                 if f.relative_to(s):
-                    return self.tests_ut_ops_test_options
+                    # 当同一个修改文件需要触发多个 Options 时, 需要把这些 Options 全部添加
+                    related_options.extend(self.tests_ut_ops_test_options)
             except ValueError:
                 continue
-        return []
+        # 关联 Options 去重
+        related_options = list(set(related_options))
+        return related_options
 
     def print_details(self):
         dbg_str = (f"Name={self.name} SrcLen={len(self.src_files)} "

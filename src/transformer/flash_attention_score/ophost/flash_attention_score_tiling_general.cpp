@@ -65,7 +65,6 @@ constexpr int64_t COF[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 9
 constexpr int64_t SORA_TND_CASE_T1 = 10000;
 constexpr int64_t NUM_5 = 5L;
 constexpr int64_t NUM_1024 = 1024L;
-constexpr int64_t NUM_128 = 128L;
 constexpr int64_t NUM_512 = 512L;
 const int64_t BMM1_BASICBLOCK_M_128 = 128L;
 const int64_t BMM1_BASICBLOCK_N_256 = 256L;
@@ -3100,7 +3099,7 @@ protected:
             int64_t baseN = std::min(BMM1_BASICBLOCK_N_128, AlignUp(s2Size, FRACTAL_NUM));
             bmm1.SetFixSplit(baseM, baseN, alignedD);
         }
-         
+
         if (IsSpecialShape()) {
             if (bmm1.SetFixSplit(BMM1_BASICBLOCK_M_128, BMM1_BASICBLOCK_N_256, BMM1_BASICBLOCK_K_64) != 0) {
                 return false;
@@ -3154,7 +3153,7 @@ protected:
         }
         if (dSize % FRACTAL_NUM != 0 && s2Size < s2sizeLimitMin && s2Size >= S2_REUSE_SIZE_512) {
             isSameAB = true;
-            return true;           
+            return true;
         }
         if (s2Size > s2sizeLimitMin && dSize > SAMEAB_D_LImit_128 && dSize < SAMEAB_D_LImit_196) {
             isSameAB = true;

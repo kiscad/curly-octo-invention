@@ -2375,11 +2375,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
 
                     set_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
                     wait_flag(PIPE_MTE2, PIPE_V, eventIdVWaitMte2);
-                    auto attenmaskTensorTmp = attenmaskTensor.ReinterpretCast<uint16_t>();
-                    auto attenmaskPreTensorTmp = attenmaskPreTensor.ReinterpretCast<uint16_t>();
+                    auto attenmaskTensorTmp = attenmaskTensor.template ReinterpretCast<uint16_t>();
+                    auto attenmaskPreTensorTmp = attenmaskPreTensor.template ReinterpretCast<uint16_t>();
                     And(attenmaskTensorTmp, attenmaskPreTensorTmp, attenmaskTensorTmp, maskNum);
                     pipe_barrier(PIPE_V);
-                    attenmaskTensor = attenmaskTensorTmp.ReinterpretCast<uint8_t>();
+                    attenmaskTensor = attenmaskTensorTmp.template ReinterpretCast<uint8_t>();
                 }
             }
 

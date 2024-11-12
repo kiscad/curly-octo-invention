@@ -2144,7 +2144,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 {
     pipe_barrier(PIPE_V);
     LocalTensor<T> expUb;
-    expUb = softmaxExpBuf[extraInfo.taskIdMod2].Get<T>();
+    expUb = softmaxExpBuf[extraInfo.taskIdMod2].template Get<T>();
 
     BinaryRepeatParams repeatParams;
     repeatParams.src0BlkStride = 0;
@@ -2195,7 +2195,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     int32_t remain = dSizeAlign16 % repeatMaxSize;
 
     LocalTensor<float> sumUb;
-    sumUb = softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].Get<float>();
+    sumUb = softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<float>();
 
     // 用optionalInputQueue的queue
     pipe_barrier(PIPE_V);

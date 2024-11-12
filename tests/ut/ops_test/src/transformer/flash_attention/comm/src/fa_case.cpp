@@ -89,8 +89,7 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreGradTilingFuncStub(gert::Til
 } // namespace
 
 /**
- * 以下函数声明需要保持与 CMakeList.txt 中调用 OpsTest_Level2_AddOp 函数时 KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT
- * 参数所控制的 Kernel 入口一致.
+ * 以下参数宏声明要与 FA/FAG Kernel 入口函数保持一致.
  */
 #define FAS_KERNEL_PARAM                                                                                               \
     (__gm__ uint8_t * query, __gm__ uint8_t * key, __gm__ uint8_t * value, __gm__ uint8_t * pse,                       \
@@ -111,12 +110,20 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreGradTilingFuncStub(gert::Til
 typedef void(*FasKernelFunc) FAS_KERNEL_PARAM;
 typedef void(*FagKernelFunc) FAG_KERNEL_PARAM;
 
+/**
+ * 以下函数声明需要保持与 CMakeList.txt 中调用 OpsTest_Level2_AddOp 函数时 KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT
+ * 参数所控制的 Kernel 入口一致.
+ */
+#ifdef TESTS_UT_OPS_TEST_FAS
 extern "C" __global__ __aicore__ void flash_attention_score_fp16 FAS_KERNEL_PARAM;
 extern "C" __global__ __aicore__ void flash_attention_score_fp32 FAS_KERNEL_PARAM;
 extern "C" __global__ __aicore__ void flash_attention_score_bf16 FAS_KERNEL_PARAM;
+#endif
+#ifdef TESTS_UT_OPS_TEST_FAG
 extern "C" __global__ __aicore__ void flash_attention_score_grad_fp16 FAG_KERNEL_PARAM;
 extern "C" __global__ __aicore__ void flash_attention_score_grad_fp32 FAG_KERNEL_PARAM;
 extern "C" __global__ __aicore__ void flash_attention_score_grad_bf16 FAG_KERNEL_PARAM;
+#endif
 
 using namespace ops::adv::tests::fa;
 using TensorIntf = ops::adv::tests::utils::TensorIntf;
@@ -198,18 +205,22 @@ bool FaCase::Run()
     if (!mEnable) {
         return true;
     }
+#ifdef TESTS_UT_OPS_TEST_FAS
     if (!mForward.ProcessTiling(mName)) {
         return false;
     }
     if (!mForward.ProcessKernel(mName)) {
         return false;
     }
+#endif
+#ifdef TESTS_UT_OPS_TEST_FAG
     if (!mReverse.ProcessTiling(mName)) {
         return false;
     }
     if (!mReverse.ProcessKernel(mName)) {
         return false;
     }
+#endif
     return true;
 }
 
@@ -223,15 +234,24 @@ bool FaCase::InitParam()
 
 bool FaCase::InitOpInfo()
 {
-    auto *fasKernelFunc = (void *)flash_attention_score_bf16;
-    auto *fagKernelFunc = (void *)flash_attention_score_grad_bf16;
+    void *fasKernelFunc = nullptr;
+    void *fagKernelFunc = nullptr;
+#ifdef TESTS_UT_OPS_TEST_FAS
+    fasKernelFunc = (void *)flash_attention_score_bf16;
     if (mParam.dtype == ge::DataType::DT_FLOAT16) {
         fasKernelFunc = (void *)flash_attention_score_fp16;
-        fagKernelFunc = (void *)flash_attention_score_grad_fp16;
     } else if (mParam.dtype == ge::DataType::DT_FLOAT) {
         fasKernelFunc = (void *)flash_attention_score_fp32;
+    }
+#endif
+#ifdef TESTS_UT_OPS_TEST_FAG
+    fagKernelFunc = (void *)flash_attention_score_grad_bf16;
+    if (mParam.dtype == ge::DataType::DT_FLOAT16) {
+        fagKernelFunc = (void *)flash_attention_score_grad_fp16;
+    } else if (mParam.dtype == ge::DataType::DT_FLOAT) {
         fagKernelFunc = (void *)flash_attention_score_grad_fp32;
     }
+#endif
 
     bool rst = mForwardCtx.SetOpName(mForward.mName.c_str());
     rst = rst && mForwardCtx.SetDeterministic(mForward.mCtr.mDeterministic);

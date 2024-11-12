@@ -271,7 +271,7 @@ protected:
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, CubeFormat bmm1Format>
 __aicore__ inline void
-FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, 
+FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format>::Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
                                                    __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
                                                    __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix,
@@ -723,7 +723,7 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, CubeFormat bmm1Format>
 __aicore__ inline void
-FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, 
+FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format>::SetExtraInfo(SplitSameABExtraInfo &extraInfo, int64_t taskId,
                                                            int64_t s2LoopCount, int64_t s2LoopLimit,
                                                            int64_t multiCoreInnerIdx)
@@ -1829,7 +1829,7 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
                                                            LocalTensor<T> &bmm2ResUb, int64_t s1oIdx)
 {
     pipe_barrier(PIPE_V);
-    LocalTensor<T> expUb = softmaxExpBuf[extraInfo.taskIdMod2].Get<T>();
+    LocalTensor<T> expUb = softmaxExpBuf[extraInfo.taskIdMod2].template Get<T>();
 
     BinaryRepeatParams repeatParams;
     repeatParams.src0BlkStride = 0;
@@ -1868,7 +1868,7 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     int32_t loop = dSizeAlign16 / repeatMaxSize;
     int32_t remain = dSizeAlign16 % repeatMaxSize;
 
-    LocalTensor<float> sumUb = softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].Get<float>();
+    LocalTensor<float> sumUb = softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<float>();
     int32_t calcSize = sumUb.GetSize();
     // 用optionalInputQueue的queue
     pipe_barrier(PIPE_V);
@@ -1876,7 +1876,8 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
         LocalTensor<float> commonBufTensor = this->commonTBuf.template Get<float>();
         Copy(commonBufTensor, sumUb, 64, calcSize / 64, {2, 1, 16, 8});
         Copy(commonBufTensor[8], sumUb, 64, calcSize / 64, {2, 1, 16, 8});
-        LocalTensor<T> sumCastTensor = softmaxExpBuf[0].Get<T>(this->tilingData->tensorSizeParams.softmaxExpUbSize);
+        LocalTensor<T> sumCastTensor =
+            softmaxExpBuf[0].template Get<T>(this->tilingData->tensorSizeParams.softmaxExpUbSize);
 
         Cast(sumCastTensor, commonBufTensor, RoundMode::CAST_ROUND, 2 * sumUb.GetSize());
         for (int i = 0; i < loop; i++) {

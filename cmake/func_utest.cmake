@@ -56,6 +56,7 @@ target_compile_options(_OpsTestUt_OpKernel_Wno
             -Wno-sign-compare
             -Wno-unused-macros
             -Wno-unused-variable
+            -Wno-unused-but-set-variable
             $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-but-set-variable>
             $<$<CXX_COMPILER_ID:GNU>:-Wno-duplicated-branches>
             -Wno-extra
@@ -520,13 +521,16 @@ endfunction()
   multi_value_keywords:
       COMMON_PRIVATE_INCLUDES_EXT         : 可选参数, 额外头文件搜索路径 (Common)
       COMMON_PRIVATE_LINK_LIBRARIES_EXT   : 可选参数, 额外链接库 (Common)
+      COMMON_PRIVATE_COMPILE_DEFINITIONS  : 可选参数, 额外的编译宏定义 (Common)
       SOURCES_EXT                         : 可选参数, 额外源文件 (UTest)
       SOURCES_EXT_FORCE                   : 可选参数, 强制使用 SOURCES_EXT 指定的额外源文件 (UTest), 不再自动寻找 utest 下源文件
       PRIVATE_INCLUDES_EXT                : 可选参数, 额外头文件搜索路径 (UTest)
       PRIVATE_LINK_LIBRARIES_EXT          : 可选参数, 额外链接库 (UTest)
+      PRIVATE_COMPILE_DEFINITIONS         : 可选参数, 额外的编译宏定义 (UTest)
       ACLNN_SOURCES_EXT                   : 可选参数, 额外源文件 (UTest_Aclnn)
       ACLNN_SOURCES_EXT_FORCE             : 可选参数, 强制使用 ACLNN_SOURCES_EXT 指定的额外源文件 (UTest_Aclnn), 不再自动寻找 utest_aclnn 下源文件
       ACLNN_PRIVATE_INCLUDES_EXT          : 可选参数, 额外头文件搜索路径 (UTest_Aclnn)
+      ACLNN_PRIVATE_COMPILE_DEFINITIONS   : 可选参数, 额外的编译宏定义 (UTest_Aclnn)
       ACLNN_PRIVATE_LINK_LIBRARIES_EXT    : 可选参数, 额外链接库 (UTest_Aclnn)
 
 备注说明:
@@ -541,7 +545,7 @@ function(OpsTest_Level1_AddUTestCaseStatic)
             TMP
             ""
             "BRIEF;SNAKE"
-            "COMMON_PRIVATE_INCLUDES_EXT;COMMON_PRIVATE_LINK_LIBRARIES_EXT;SOURCES_EXT;SOURCES_EXT_FORCE;PRIVATE_INCLUDES_EXT;PRIVATE_LINK_LIBRARIES_EXT;ACLNN_SOURCES_EXT;ACLNN_SOURCES_EXT_FORCE;ACLNN_PRIVATE_INCLUDES_EXT;ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
+            "COMMON_PRIVATE_INCLUDES_EXT;COMMON_PRIVATE_LINK_LIBRARIES_EXT;COMMON_PRIVATE_COMPILE_DEFINITIONS;SOURCES_EXT;SOURCES_EXT_FORCE;PRIVATE_INCLUDES_EXT;PRIVATE_LINK_LIBRARIES_EXT;PRIVATE_COMPILE_DEFINITIONS;ACLNN_SOURCES_EXT;ACLNN_SOURCES_EXT_FORCE;ACLNN_PRIVATE_INCLUDES_EXT;ACLNN_PRIVATE_COMPILE_DEFINITIONS;ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
             ""
             ${ARGN}
     )
@@ -575,6 +579,10 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                     ${ASCEND_CANN_PACKAGE_PATH}/include
                     ${TMP_COMMON_PRIVATE_INCLUDES_EXT}
         )
+        target_compile_definitions(${_Target_UTest_Common}
+                PRIVATE
+                    ${TMP_COMMON_PRIVATE_COMPILE_DEFINITIONS}
+        )
         target_link_libraries(${_Target_UTest_Common}
                 PRIVATE
                     ${_PrivateLinkLibraries}
@@ -599,6 +607,10 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                     ${ASCEND_CANN_PACKAGE_PATH}/include
                     ${TMP_PRIVATE_INCLUDES_EXT}
                     ${CMAKE_CURRENT_SOURCE_DIR}/utest
+        )
+        target_compile_definitions(${_Target_UTest}
+                PRIVATE
+                    ${TMP_PRIVATE_COMPILE_DEFINITIONS}
         )
         target_link_libraries(${_Target_UTest}
                 PRIVATE
@@ -627,6 +639,10 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                     ${ASCEND_CANN_PACKAGE_PATH}/include
                     ${TMP_ACLNN_PRIVATE_INCLUDES_EXT}
                     ${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn
+        )
+        target_compile_definitions(${_Target_UTest_Aclnn}
+                PRIVATE
+                    ${TMP_ACLNN_PRIVATE_COMPILE_DEFINITIONS}
         )
         target_link_libraries(${_Target_UTest_Aclnn}
                 PRIVATE
@@ -661,14 +677,17 @@ endfunction()
       KERNEL_TILING_DATA_DEF_H                  : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelStatic 函数说明
       KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT    : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelStatic 函数说明
       UTEST_COMMON_PRIVATE_INCLUDES_EXT         : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
+      UTEST_COMMON_PRIVATE_COMPILE_DEFINITIONS  : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT   : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_SOURCES_EXT                         : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_SOURCES_EXT_FORCE                   : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_PRIVATE_INCLUDES_EXT                : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
+      UTEST_PRIVATE_COMPILE_DEFINITIONS         : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_PRIVATE_LINK_LIBRARIES_EXT          : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_ACLNN_SOURCES_EXT                   : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_ACLNN_SOURCES_EXT_FORCE             : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_ACLNN_PRIVATE_INCLUDES_EXT          : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
+      UTEST_ACLNN_PRIVATE_COMPILE_DEFINITIONS   : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
       UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT    : 透传参数, 详情参见 OpsTest_Level1_AddUTestCaseStatic 函数说明
 ]]
 function(OpsTest_Level2_AddOp)
@@ -676,7 +695,7 @@ function(OpsTest_Level2_AddOp)
             TMP
             ""
             "SUB_SYSTEM;BRIEF;SNAKE"
-            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;PROTO_SOURCES_EXT;PROTO_PRIVATE_INCLUDES_EXT;PROTO_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;UTEST_COMMON_PRIVATE_INCLUDES_EXT;UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT;UTEST_SOURCES_EXT;UTEST_SOURCES_EXT_FORCE;UTEST_PRIVATE_INCLUDES_EXT;UTEST_PRIVATE_LINK_LIBRARIES_EXT;UTEST_ACLNN_SOURCES_EXT;UTEST_ACLNN_SOURCES_EXT_FORCE;UTEST_ACLNN_PRIVATE_INCLUDES_EXT;UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
+            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;PROTO_SOURCES_EXT;PROTO_PRIVATE_INCLUDES_EXT;PROTO_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;UTEST_COMMON_PRIVATE_INCLUDES_EXT;UTEST_COMMON_PRIVATE_COMPILE_DEFINITIONS;UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT;UTEST_SOURCES_EXT;UTEST_SOURCES_EXT_FORCE;UTEST_PRIVATE_INCLUDES_EXT;UTEST_PRIVATE_COMPILE_DEFINITIONS;UTEST_PRIVATE_LINK_LIBRARIES_EXT;UTEST_ACLNN_SOURCES_EXT;UTEST_ACLNN_SOURCES_EXT_FORCE;UTEST_ACLNN_PRIVATE_INCLUDES_EXT;UTEST_ACLNN_PRIVATE_COMPILE_DEFINITIONS;UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
             ""
             ${ARGN}
     )
@@ -717,14 +736,17 @@ function(OpsTest_Level2_AddOp)
             BRIEF                                   ${TMP_BRIEF}
             SNAKE                                   ${TMP_SNAKE}
             COMMON_PRIVATE_INCLUDES_EXT             ${TMP_UTEST_COMMON_PRIVATE_INCLUDES_EXT}
+            COMMON_PRIVATE_COMPILE_DEFINITIONS      ${TMP_UTEST_COMMON_PRIVATE_COMPILE_DEFINITIONS}
             COMMON_PRIVATE_LINK_LIBRARIES_EXT       ${TMP_UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT}
             SOURCES_EXT                             ${TMP_UTEST_SOURCES_EXT}
             SOURCES_EXT_FORCE                       ${TMP_UTEST_SOURCES_EXT_FORCE}
             PRIVATE_INCLUDES_EXT                    ${TMP_UTEST_PRIVATE_INCLUDES_EXT}
+            PRIVATE_COMPILE_DEFINITIONS             ${TMP_UTEST_PRIVATE_COMPILE_DEFINITIONS}
             PRIVATE_LINK_LIBRARIES_EXT              ${TMP_UTEST_PRIVATE_LINK_LIBRARIES_EXT}
             ACLNN_SOURCES_EXT                       ${TMP_UTEST_ACLNN_SOURCES_EXT}
             ACLNN_SOURCES_EXT_FORCE                 ${TMP_UTEST_ACLNN_SOURCES_EXT_FORCE}
             ACLNN_PRIVATE_INCLUDES_EXT              ${TMP_UTEST_ACLNN_PRIVATE_INCLUDES_EXT}
+            ACLNN_PRIVATE_COMPILE_DEFINITIONS       ${TMP_UTEST_ACLNN_PRIVATE_COMPILE_DEFINITIONS}
             ACLNN_PRIVATE_LINK_LIBRARIES_EXT        ${TMP_UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT}
     )
 endfunction()
@@ -744,8 +766,6 @@ function(OpsTest_RunLaunch)
     if (NOT UT_NO_EXEC)
         set(LD_LIBRARY_PATH_ "LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}:${ASCEND_CANN_PACKAGE_PATH}/compiler/lib64:${ASCEND_CANN_PACKAGE_PATH}/toolkit/tools/simulator/Ascend910B1/lib")
         if (ENABLE_ASAN OR ENABLE_UBSAN)
-            # 采用链接 ASAN/MSAN 动态库方式执行, 受 SAN 机制限制, 若采用静态库, 则会导致如 OpTiling/OpProto 内 SAN 功能失效.
-            message(STATUS "${SAN_LD_PRELOAD}")
             if (ENABLE_ASAN)
                 # 谨慎修改 ASAN_OPTIONS_ 取值, 当前出现告警会使 UT 失败.
                 # halt_on_error=1, 出现告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
@@ -755,16 +775,20 @@ function(OpsTest_RunLaunch)
                 # strict_string_checks, 检查字符串参数是否正确以 null 终止
                 # detect_leaks=1, 内存泄漏检测
                 set(ASAN_OPTIONS_ "ASAN_OPTIONS=halt_on_error=1,detect_stack_use_after_return=1,check_initialization_order=1,strict_init_order=1,strict_string_checks=1,detect_leaks=1")
-                message(STATUS "${ASAN_OPTIONS_}")
+                message(STATUS "${TMP_EXECUTABLE}: ${ASAN_OPTIONS_}")
             endif ()
             if (ENABLE_UBSAN)
                 # 谨慎修改 UBSAN_OPTIONS_ 取值, 当前出现告警会使 UT 失败.
                 # halt_on_error=1, 出现告警时停止运行进而触发构建失败, 避免主进程或 CPU孪生调试 fork 出的子进程出现错误无法发现的情况
                 # print_stacktrace=1, 出错时打印调用栈
                 set(UBSAN_OPTIONS_ "UBSAN_OPTIONS=halt_on_error=1,print_stacktrace=1")
-                message(STATUS "${UBSAN_OPTIONS_}")
+                message(STATUS "${TMP_EXECUTABLE}: ${UBSAN_OPTIONS_}")
             endif ()
             # 用例执行
+            # 采用链接 ASAN/MSAN 动态库方式执行, 受 SAN 机制限制, 若采用静态库, 则会导致如 OpTiling/OpProto 内 SAN 功能失效.
+            if (NOT "${SAN_LD_PRELOAD}" STREQUAL "")
+                message(STATUS "${SAN_LD_PRELOAD}")
+            endif ()
             if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
                 add_custom_command(
                         TARGET ${TMP_EXECUTABLE} POST_BUILD
@@ -958,6 +982,7 @@ function(OpsTestUt_AddSubdirectory)
             TMP
             ""
             ""
+            "CLANG_NOT_SUPPORTED_OP_LIST"
             ""
             ${ARGN}
     )
@@ -968,6 +993,11 @@ function(OpsTestUt_AddSubdirectory)
         file(GLOB sub_dirs ${CMAKE_CURRENT_SOURCE_DIR}/*)
         foreach (_dir ${sub_dirs})
             if (IS_DIRECTORY ${_dir})
+                get_filename_component(_op_type ${_dir} NAME)
+                if ("${CMAKE_C_COMPILER_ID}" STREQUAL "Clang" AND "${_op_type}" IN_LIST TMP_CLANG_NOT_SUPPORTED_OP_LIST)
+                    message(STATUS "The UTest of ${_op_type} don't supported clang compiler yet.")
+                    continue()
+                endif ()
                 add_subdirectory(${_dir})
             endif ()
         endforeach ()
@@ -980,6 +1010,10 @@ function(OpsTestUt_AddSubdirectory)
             if (NOT "${_op_type}" IN_LIST _added_op_type_list)
                 set(_dir ${CMAKE_CURRENT_SOURCE_DIR}/${_op_type})
                 if (IS_DIRECTORY ${_dir})
+                    if ("${CMAKE_C_COMPILER_ID}" STREQUAL "Clang" AND "${_op_type}" IN_LIST TMP_CLANG_NOT_SUPPORTED_OP_LIST)
+                        message(STATUS "The UTest of ${_op_type} don't supported clang compiler yet.")
+                        continue()
+                    endif ()
                     add_subdirectory(${_dir})
                     list(APPEND _added_op_type_list ${_op_type})
                 endif ()

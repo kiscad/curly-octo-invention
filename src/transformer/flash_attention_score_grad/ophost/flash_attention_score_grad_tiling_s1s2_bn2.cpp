@@ -50,7 +50,6 @@ constexpr uint32_t VEC_REPEAT_LIMIT = 255;
 constexpr uint32_t BAND_MODE = 3;
 constexpr uint32_t POST_COEX_NODE = 3;
 constexpr uint32_t BUFFER_NUM = 1;
-constexpr int64_t S_LEN_64 = 64;
 constexpr int64_t S_LEN_512 = 512;
 constexpr int64_t S_LEN_1024 = 1024;
 constexpr int64_t FP16_BLOCK_NUMS = 16;

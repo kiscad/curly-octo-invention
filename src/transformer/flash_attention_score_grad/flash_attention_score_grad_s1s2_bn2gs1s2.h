@@ -1885,7 +1885,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     int64_t s1StrideSize = 0;
     int64_t s2StrideSize = 0;
     int64_t dAlign = (d + 15) / 16 * 16;
-    int64_t actualS1Len;
+    int64_t actualS1Len = 0;
     int64_t actualS2Len;
     if constexpr (INPUT_LAYOUT == TND) {
         UpdateToken(bDimIdxTmp);
@@ -2103,7 +2103,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
             if (curS2IdxPong < s2VecLoop) {
                 SubGrapA(curIdxPong, curS1Idx, curS2IdxPong, eventIdList);
             }
- 
+
             SubGrapB(curIdxPing, curS1Idx, curS2IdxPing, eventIdList);
             if (curS2IdxPong < s2VecLoop) {
                 SubGrapB(curIdxPong, curS1Idx, curS2IdxPong, eventIdList);

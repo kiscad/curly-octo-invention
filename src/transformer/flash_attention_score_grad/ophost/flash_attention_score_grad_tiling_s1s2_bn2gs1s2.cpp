@@ -83,7 +83,6 @@ constexpr uint32_t WORKSPACE_BUFFER = 20 * 1024 * 1024;
 constexpr uint32_t PSE_ALIBI_S2_LIMIT_SIZE = 1024;
 constexpr uint32_t BIT_NUMS = 8;
 constexpr uint32_t S2_NZ_SIZE = 128;
-constexpr uint32_t S1_NZ_SIZE = 128;
 constexpr uint32_t MM12_ND2NZ_SIZE = 5000;
 constexpr uint32_t ASCENDC_API_TEMP_BUFFER = 32 * 1024 + 1024; // ND2ND NEED ANOTHER 1K
 constexpr uint32_t API_BOOL_ALIGN = 32;                        // ASCEND API ATTENMASK OR DROPOUT LAST DIM ALIGN
@@ -103,7 +102,6 @@ constexpr int64_t TND_CV_MAX_S2_AVG_256 = 256;
 constexpr int64_t TND_S2_AVG_128 = 128;
 constexpr int64_t TND_S2_AVG_70 = 70;
 constexpr int64_t TND_S2_AVG_80 = 80;
-constexpr int64_t TND_S2_CV_128 = 128;
 constexpr int64_t TND_D_128 = 128;
 constexpr int64_t TND_NZ_IN_MAX_D = 256;
 const char* templateNameS1S2 = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2";
@@ -2014,7 +2012,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::FillS1s2WeightVec(std::vector<st
         for (int64_t ngIndex = 0; ngIndex < fBaseParams.g * fBaseParams.n2; ngIndex++) {
             for (int64_t s2OuterIndex = 0; s2OuterIndex < everyBlockInfo[bIndex][S2OUTER_IDX]; s2OuterIndex++) {
                 for (int64_t s1OuterIndex = 0; s1OuterIndex < everyBlockInfo[bIndex][S1OUTER_IDX]; s1OuterIndex++) {
-                    int64_t preX1 = ((s2OuterIndex + 1) == everyBlockInfo[bIndex][S2OUTER_IDX]) ? 
+                    int64_t preX1 = ((s2OuterIndex + 1) == everyBlockInfo[bIndex][S2OUTER_IDX]) ?
                         s2OuterIndex * fBaseParams.cvS2Inner + everyBlockInfo[bIndex][S2TAIL_IDX] :
                         (s2OuterIndex + 1) * fBaseParams.cvS2Inner;
                     int64_t preY1 = s1OuterIndex * fBaseParams.s1CvInner;
@@ -2022,8 +2020,8 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2::FillS1s2WeightVec(std::vector<st
                     int64_t dart1 = preY1 - preX1 - actualCalcS1Token; // <0
 
                     int64_t nextX1 = s2OuterIndex * fBaseParams.cvS2Inner;
-                    int64_t nextY1 = (s1OuterIndex + 1) == everyBlockInfo[bIndex][S1OUTER_IDX] ? 
-                        s1OuterIndex * fBaseParams.s1CvInner + everyBlockInfo[bIndex][S1TAIL_IDX] : 
+                    int64_t nextY1 = (s1OuterIndex + 1) == everyBlockInfo[bIndex][S1OUTER_IDX] ?
+                        s1OuterIndex * fBaseParams.s1CvInner + everyBlockInfo[bIndex][S1TAIL_IDX] :
                         (s1OuterIndex + 1) * fBaseParams.s1CvInner;
                     // nextToken直线 y = x - actualCalcS2Token
                     int64_t dart2 = nextY1 - nextX1 + actualCalcS2Token; // >0

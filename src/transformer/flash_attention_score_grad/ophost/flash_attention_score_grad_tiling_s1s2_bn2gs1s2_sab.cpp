@@ -50,7 +50,6 @@ constexpr uint32_t INPUT_ALIGN = 16;
 constexpr uint32_t WORKSPACE_NUM_ALIGN = 256;
 constexpr int64_t GM_ALIGN = 512;
 
-constexpr uint32_t CALC_BLOCK_DIM = 4;
 constexpr uint32_t BASIC_BLOCK_MULTIPLE = 15;
 constexpr uint32_t POST_NZ_RESERVED_N = 4;
 constexpr uint32_t POST_NZ_COEX_NODE = 10;
@@ -954,7 +953,7 @@ float FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::CalculateMaskRatio()
         } else {
             realS1 = fBaseParams.s1Token >= fBaseParams.s1 ? fBaseParams.s1 : fBaseParams.s1Token;
             return (realS1 + fBaseParams.s2Token) / static_cast<float>(fBaseParams.s1);
-        } 
+        }
     } else if (fBaseParams.sparseMode == ALL_MASK) {
         return 1.0f;
     } else if (fBaseParams.sparseMode == LEFT_UP_CAUSAL) {
@@ -1003,7 +1002,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::AdjustCvInner()
         uint32_t s1Ratio = (fBaseParams.s1 + baseS1 - 1) / baseS1;
         if (fBaseParams.s1 % s1Ratio == 0) {
             // adjust s1CvInner smaller for balance
-            baseS1 = ((fBaseParams.s1 / s1Ratio) + step - 1) / step * step; 
+            baseS1 = ((fBaseParams.s1 / s1Ratio) + step - 1) / step * step;
         }
 
         int64_t alignS1 = (fBaseParams.s1 + step - 1) / step * step;

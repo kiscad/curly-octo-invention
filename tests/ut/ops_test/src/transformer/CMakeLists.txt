@@ -9,9 +9,13 @@
 
 set(flash_attention_score_alias flash_attention)
 set(flash_attention_score_grad_alias flash_attention)
-set(ffn_alias ffn)
-set(incre_flash_attention incre_flash_attention)
-set(prompt_flash_attention prompt_flash_attention)
-set(prompt_flash_attention_rectification prompt_flash_attention_rectification)
-set(fused_infer_attention_score fused_infer_attention_score)
-OpsTestUt_AddSubdirectory()
+
+set(_CLANG_NOT_SUPPORTED_OP_LIST
+        ffn
+        incre_flash_attention
+        prompt_flash_attention
+        prompt_flash_attention_rectification
+        fused_infer_attention_score
+)
+
+OpsTestUt_AddSubdirectory(CLANG_NOT_SUPPORTED_OP_LIST ${_CLANG_NOT_SUPPORTED_OP_LIST})
