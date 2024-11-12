@@ -38,6 +38,7 @@ using namespace ge;
 using namespace AscendC;
 using namespace matmul_tiling;
 namespace optiling {
+#ifdef PFA_SRC
 constexpr uint32_t BYTE_BLOCK = 32; // The block size of datacopy, which moves data at the block granularity.
 constexpr uint32_t SOFTMAX_BUFFER_NUM = 3;
 
@@ -3916,8 +3917,9 @@ ge::graphStatus PromptFlashAttentionTiling::AdjustCVTilingCVDiffRectification(in
 
     return ge::GRAPH_SUCCESS;
 }
-
+#endif
 PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttentionRectification(gert::TilingContext* context) {
+#ifdef PFA_SRC
     if (context == nullptr) {
         OPS_LOG_E("PromptFlashAttention", "tiling context is nullptr!");
         return ge::GRAPH_FAILED;
@@ -4021,5 +4023,8 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttentionRectification(gert::Tilin
     context->SetBlockDim(blockDimToBeSet);
     flashTiling.PromptFlashAttentionSetTilingDataRectification(context, tilingData);
     return ret;
+#else
+    return ge::GRAPH_SUCCESS;
+#endif
 }
 }

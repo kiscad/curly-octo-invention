@@ -128,6 +128,7 @@ constexpr uint32_t COMPUTELINE_FOR_BIG_D = 1;
 constexpr uint32_t MAX_COMPUTELINES = 16;
 constexpr uint32_t UB_SIZE_FOR_1_K = 1024;
 constexpr uint32_t MSD_BIG_D = 256;
+constexpr uint32_t CV_RATIO = 2;
 
 static const std::unordered_map<ge::DataType, string> g_strDataTypePfa = {
     {ge::DT_FLOAT, "DT_FLOAT"},
@@ -364,8 +365,8 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
         tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0; // When the output dtype is bf16, tilingKey should increase by 10000.
         tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0; // 20000: The situation of outputDataType == ge::DT_INT8
         tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;   // When the inputLayout is BSH, SH or BSND, plus 100000.
-        tilingKey += (!enableSplitSeqOneN && enableMatmulNorm ? 1000000 : 0);  // Only enable matmul tiling optimization, do not enable l1reuse, add 1000000, mutually exclusive with the following situation of 2000000.
-        tilingKey += (enableSplitSeqOneN ? 2000000 : 0);   // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above.
+        tilingKey += ((splitCoreMode != SplitCoreMode::SPLIT_NBS_CUBE && splitCoreMode != SplitCoreMode::SPLIT_ONEN_CUBE) && enableMatmulNorm ? 1000000 : 0);  // Only enable matmul tiling optimization, do not enable l1reuse, add 1000000, mutually exclusive with the following situation of 2000000.
+        tilingKey += ((splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE || splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) ? 2000000 : 0);   // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above.
         UpdateTilingKeyFlag(contextKeyParams, tilingKey);         // Determine whether to perform inverse quantization and generate a binary number by combining it with the remaining reserved bits, and take its decimal representation.
     }
 
@@ -487,6 +488,12 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     PromptAttentionSeqParams* seqParams = &tilingData.promptAttentionSeqParams;
 
     uint32_t arrayLen = baseParams->get_dimNumOfseq();
+    uint32_t sOuterSize = singleCoreParams->get_singleProcessSOuterSize();
+    uint32_t sInnerSize = singleCoreParams->get_singleProcessSInnerSize();
+    if (splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE) {
+        sOuterSize = sOuterSize * CV_RATIO;
+        curCoreNum = curCoreNum / CV_RATIO;
+    }
 
     std::vector<uint32_t> accumSOuterTilingNums(static_cast<size_t>(arrayLen), 0U);
     std::vector<uint32_t> sInnerLoopTimes(static_cast<size_t>(arrayLen), 0U);
@@ -508,15 +515,12 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     uint32_t preAccumSOuterNum = 0U;
     uint32_t multiSmaxsInnerLoopTimes = 0U;
     int nextTokensPerBatch = 0;
-    uint32_t sInnerPrefixLoopTimes = (actualSharedPrefixLen + singleCoreParams->get_singleProcessSInnerSize() - 1)
-                                     / (singleCoreParams->get_singleProcessSInnerSize());
+    uint32_t sInnerPrefixLoopTimes = (actualSharedPrefixLen + sInnerSize - 1) / sInnerSize;
     for (uint32_t i = LOOP_BEGIN_NUM; i < arrayLen; i++) {
         int seqLen = actualSeqLengths[i];
         int subSeqInnerLen = actualSeqLengthsKV[i];
-        sOuterBlockNums[i] = (seqLen + singleCoreParams->get_singleProcessSOuterSize() - 1)
-                                / (singleCoreParams->get_singleProcessSOuterSize());
-        sInnerLoopTimes[i] = (subSeqInnerLen + singleCoreParams->get_singleProcessSInnerSize() - 1)
-                                / (singleCoreParams->get_singleProcessSInnerSize()) + sInnerPrefixLoopTimes;
+        sOuterBlockNums[i] = (seqLen + sOuterSize - 1) / sOuterSize;
+        sInnerLoopTimes[i] = (subSeqInnerLen + sInnerSize - 1) / sInnerSize + sInnerPrefixLoopTimes;
         accumSOuterTilingNums[i] = (sOuterBlockNums[i] * baseParams->get_headNumSize()) + preAccumSOuterNum;
         preAccumSOuterNum = accumSOuterTilingNums[i];
 
@@ -528,10 +532,10 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
             nextTokensPerBatch = baseParams->get_nextTokens();
         }
 
-        if (seqLen % singleCoreParams->get_singleProcessSOuterSize() != 0) {
+        if (seqLen % sOuterSize != 0) {
             isSOuterNoTail = false;
         }
-        if (subSeqInnerLen % singleCoreParams->get_singleProcessSInnerSize() != 0) {
+        if (subSeqInnerLen % sInnerSize != 0) {
             isSInnerNoTail = false;
         }
         totalOuterBlockNum += sOuterBlockNums[i];
@@ -606,7 +610,11 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     seqParams->set_coreSeqPosEnd(coreSposEnd.data());
 
     singleCoreParams->set_multiSmaxsInnerLoopTimes(multiSmaxsInnerLoopTimes);
-    singleCoreParams->set_actualCoreNums(curCore + 1);
+    uint32_t actualCoreNums = curCore + 1;
+    if (splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE) {
+        actualCoreNums = actualCoreNums * CV_RATIO;
+    }
+    singleCoreParams->set_actualCoreNums(actualCoreNums);
 }
 
 void PromptFlashAttentionTiling::GetPreNextTokensLeftUp(PromptFlashAttentionTilingData& tilingData,
@@ -626,32 +634,48 @@ void PromptFlashAttentionTiling::GetPreNextTokensLeftUp(PromptFlashAttentionTili
     }
 }
 
-bool PromptFlashAttentionTiling::EnableSplitSeqOneN(PromptFlashAttentionTilingData& tilingData, const ContextParamsForPFATiling& contextKeyParams, uint32_t hDivN) {
+void PromptFlashAttentionTiling::SetSplitCoreMode(PromptFlashAttentionTilingData& tilingData, uint32_t sOuterFactor) {
     PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
+
     uint32_t actualSeqLength = baseParams->get_seqSize();
     uint32_t actualSeqLengthKV = baseParams->get_seqInnerSize();
     uint32_t b = baseParams->get_dimNumOfseq();
     uint32_t n = baseParams->get_headNumSize();
-    const int64_t seq8K = 8 * 1024;
-    const int64_t seq16K = 16 * 1024;
+    uint32_t d = baseParams->get_headSize();
+    uint32_t sOuterSizeByCube = sOuterFactor * CV_RATIO;
+    uint32_t sOuterLoopByCube = (actualSeqLength + sOuterSizeByCube - 1) / sOuterSizeByCube;
+    const int64_t seq3K = 3 * 1024;   // 3 * 1024 : 3K.
+    const int64_t seq8K = 8 * 1024;   // 8 * 1024 : 8K.
+    const int64_t seq16K = 16 * 1024;  // 16 * 1024 : 16K.
     int64_t preTokensLeftUp = 0;
     int64_t nextTokensLeftUp = 0;
 
-    bool enableLeftPadding = ((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr));
-    bool enableRingAttention = (contextKeyParams.isSoftMaxLseEnable == true);
+    bool enableLeftPadding = ((contextKeyParamsPtr->queryPaddingSize != nullptr) || (contextKeyParamsPtr->kvPaddingSize != nullptr));
+    bool enableRingAttention = (contextKeyParamsPtr->isSoftMaxLseEnable == true);
 
     GetPreNextTokensLeftUp(tilingData, actualSeqLength, actualSeqLengthKV, preTokensLeftUp, nextTokensLeftUp);
-    bool baseCond = (hDivN == MATMUL_NORM_MIN_HEADSIZE) && (inputType == ge::DT_FLOAT16) && (contextKeyParams.kDataType == ge::DT_FLOAT16) &&
-                    (outputType == ge::DT_FLOAT16) && (usePseShift == 0) && (inputLayout == InputLayout::BNSD);
-    bool seqMode0 = (baseParams->get_sparseMode() == SPARSE_MODE_BAND) && (contextKeyParams.maskDataType == ge::DT_BOOL) && (nextTokensLeftUp == 0) && actualSeqLength >= seq16K && (b * n >= 12);
-    bool seqMode1 = (baseParams->get_sparseMode() == SPARSE_MODE_NO_MASK && contextKeyParams.attentionMask == nullptr) && actualSeqLength >= seq8K;
-    if (baseCond && !isKVHasPrefix && !enableLeftPadding && !enableRingAttention && (seqMode0 || seqMode1) &&
-        (baseParams->get_isActualSeqLengthsNull() == 1) && (baseParams->get_isActualSeqLengthsKVNull() == 1) &&
-        (contextKeyParams.isKvContinuous == 1) && (actualSeqLength == actualSeqLengthKV)) {
-        enableSplitSeqOneN = true;
+    bool inputTypeFp16 = (inputType == ge::DT_FLOAT16) && (contextKeyParamsPtr->kDataType == ge::DT_FLOAT16) && (outputType == ge::DT_FLOAT16);
+    bool inputTypeBf16 = (inputType == ge::DT_BF16) && (contextKeyParamsPtr->kDataType == ge::DT_BF16) && (outputType == ge::DT_BF16);
+    bool baseCond = (d == MATMUL_NORM_MIN_HEADSIZE) && (inputTypeFp16 || inputTypeBf16) && (usePseShift == 0) && !isKVHasPrefix &&
+        !enableLeftPadding && !enableRingAttention && (baseParams->get_isActualSeqLengthsNull() == 1) && (baseParams->get_isActualSeqLengthsKVNull() == 1) && 
+        (contextKeyParamsPtr->isKvContinuous == 1) && (actualSeqLength == actualSeqLengthKV) && (tilingMod == TilingMod::CVDIFF);
+    bool enableOneNByCubeToken = true;
+    bool enableNBSByCubeToken = true;
+    if (contextKeyParamsPtr->attentionMask != nullptr) {
+        enableOneNByCubeToken = (preTokensLeftUp >= actualSeqLength && nextTokensLeftUp >= actualSeqLengthKV) ||
+                                (nextTokensLeftUp == 0);  // When mask exists, only support nextTokens is 0 or all data are calculated.
+        enableNBSByCubeToken = ((preTokensLeftUp >= actualSeqLength) &&
+                                (nextTokensLeftUp >= actualSeqLengthKV || nextTokensLeftUp == 0));  // When mask exists, only support the triangle scene or all data are calculated.
     }
-
-    return enableSplitSeqOneN;
+    bool enableOneNByCubeSeqMode = actualSeqLength >= seq16K && (b * n >= 12);  // 12 : b * n should be more than 12.
+    bool enableNBSByCubeSeqMode = actualSeqLength >= seq3K && (b * n * sOuterLoopByCube >= coreNum);
+    bool noBalance = (baseParams->get_headNumRatio() != 1 || b != 1 || tilingData.promptAttentionInitOutputParams.get_needInit()) || 
+                     (actualSeqLength >= seq8K && contextKeyParamsPtr->attentionMask == nullptr);
+    if (baseCond && enableOneNByCubeToken && enableOneNByCubeSeqMode) {
+        splitCoreMode = SplitCoreMode::SPLIT_ONEN_CUBE;
+    } else if (baseCond && enableNBSByCubeToken && enableNBSByCubeSeqMode && noBalance) {
+        splitCoreMode = SplitCoreMode::SPLIT_NBS_CUBE;
+    }
 }
 
 void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAttentionTilingData& tilingData,
@@ -892,7 +916,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm1(PromptFlashAttent
 
     ret = bmm1.GetTiling(bmm1TilingData);
     if (autoBaseMNK) {
-        if (enableMatmulNorm || enableSplitSeqOneN) {
+        if (enableMatmulNorm || splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE || splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) {
             uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
             uint32_t baseN = std::min(uint32_t(128), sInnerFactor);
             uint32_t baseK = 128U;
@@ -1031,7 +1055,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionCheckBmm2(PromptFlashAttent
     }
 
     if (autoBaseMNK) {
-        if (enableMatmulNorm || enableSplitSeqOneN) {
+        if (enableMatmulNorm || splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE || splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) {
             uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
             uint32_t baseN = std::min(uint32_t(128), tilingData.promptAttentionBaseParams.get_headSize());
             uint32_t baseK = 128U;
@@ -2968,7 +2992,6 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
               inputLayout, innerPrecise, *scaleValue, *preTokens, *nextTokens);
     // Infering whether the tiling mode is D-axis split, S2 full load, CV diff, and whether to use the matmul norm template.
     InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
-    EnableSplitSeqOneN(tilingData, contextKeyParams, hDivN);
 
     if (enableMsd) {
         if (s > CVDIFF_SMALL_QS_THRESHOLDS) {
@@ -3025,9 +3048,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     tilingData.promptAttentionBaseParams.set_isSoftMaxLseEnable(contextKeyParams.isSoftMaxLseEnable);
 
     // Compute tiling data.
-    if (enableSplitSeqOneN && (tilingMod == TilingMod::CVDIFF)) {
+    if (splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) {  // Enable N split kernel mode from the perspective of cube in long sequence scenes.
+        tilingData.promptAttentionInitOutputParams.set_isOneN(1);
         PromptFlashAttentionSplitSeqOneN(tilingData, coreNum, false);
     } else {
+        tilingData.promptAttentionInitOutputParams.set_isOneN(0);
         if (useNewTiling) {
             PromptFlashAttentionSplitNSNew(contextKeyParams, tilingData, coreNum, actualSeqLengths, actualSeqLengthsKV, actualSharedPrefixLen, useBalanceTiling);
         } else {
@@ -3615,6 +3640,7 @@ bool PromptFlashAttentionTiling::PromptFlashAttentionComputeCVDiffParams(PromptF
     }
 
     const uint32_t dSplitFactorBmm2 = 128U;
+    SetSplitCoreMode(tilingData, sOuterFactor);
     res = PromptFlashAttentionCheckBmm1(tilingData, tilingData.bmm1TilingDataRect,
             l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor, true, true);
     OPS_ERR_IF(res == false,

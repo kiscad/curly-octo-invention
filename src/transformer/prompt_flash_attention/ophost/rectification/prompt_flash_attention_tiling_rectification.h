@@ -12,8 +12,8 @@
  * \file prompt_flash_attention_tiling.h
  * \brief
  */
-#ifndef AIR_CXX_RUNTIME_V2_OP_IMPL_PROMPTFLASHATTENTION_H_RECTIFICATION
-#define AIR_CXX_RUNTIME_V2_OP_IMPL_PROMPTFLASHATTENTION_H_RECTIFICATION
+#ifndef AIR_CXX_RUNTIME_V2_OP_IMPL_PROMPTFLASHATTENTION_RECTIFICATION_H
+#define AIR_CXX_RUNTIME_V2_OP_IMPL_PROMPTFLASHATTENTION_RECTIFICATION_H
 #include <cstdint>
 #include <vector>
 #include <queue>
@@ -37,6 +37,7 @@
 
 namespace optiling { 
 
+#ifdef PFA_SRC
 enum class InputLayout {
     SH,
     BSH,
@@ -51,7 +52,7 @@ enum class TilingMod {
     CVSAME = 0,
     CVDIFF,
 };
-
+#endif
 struct PromptFlashAttentionCompileInfo {
     uint32_t aivNum;
     uint32_t aicNum;
@@ -63,7 +64,7 @@ struct PromptFlashAttentionCompileInfo {
     size_t defaultSysWorkspaceSize;
     platform_ascendc::SocVersion socShortName;
 };
-
+#ifdef PFA_SRC
 
 constexpr uint32_t INT8SIZE = 1;
 constexpr uint32_t UINT8SIZE = 1;
@@ -312,7 +313,6 @@ END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(PromptFlashAttention, PromptFlashAttentionTilingData)
 
-
 class PromptFlashAttentionTiling {
 public:
     PromptFlashAttentionTiling(fe::PlatFormInfos* platFormInfo): ascendcPlatform(platFormInfo) {}
@@ -474,6 +474,7 @@ protected:
         matmul_tiling::PlatformInfo ascendPlatformInfo;
     };
     // end of class PromptFlashAttention
+#endif
   PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttentionRectification(gert::TilingContext* context);
 }
 

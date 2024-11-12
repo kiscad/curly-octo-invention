@@ -19,7 +19,7 @@
 #include <register/op_impl_registry.h>
 #include "tests/utils/log.h"
 #include "tests/utils/platform.h"
-#include "tiling/pfa/tiling_data.h"
+#include "tiling/pfa_rectification/tiling_data.h"
 
 /**
  * 以下函数声明需要保持与 CMakeList.txt 中调用 OpsTest_Level2_AddOp 函数时 KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT
@@ -131,7 +131,7 @@ bool PfaCase::InitParam()
 
 bool PfaCase::InitOpInfo()
 {
-    bool rst = mCtx.SetOpName("PromptFlashAttention");
+    bool rst = mCtx.SetOpName("PromptFlashAttentionRectification");
     rst = rst && mCtx.SetDeterministic(false);
     rst = rst && mCtx.SetInputs({&query, &key, &value, &pseShift, &attenMask, &actualSeqLengths, &actualSeqLengthsKV,
                                  &deqScale1, &quantScale1, &deqScale2, &quantScale2, &quantOffset2});
@@ -159,7 +159,7 @@ bool PfaCase::InitOpInfo()
         LOG_ERR("Can't get origin tiling func, pfa(%p)",pfaTilingFunc);
         return false;
     }
-    IMPL_OP(PromptFlashAttention).Tiling(TilingPromptFlashAttentionStub);
+    IMPL_OP(PromptFlashAttentionRectification).Tiling(TilingPromptFlashAttentionStub);
     return rst;
 }
 
@@ -186,7 +186,7 @@ bool PfaCase::Run()
 PfaCase::PfaCase(const char *name, bool enable, const char *dbgInfo, OpInfo prompt, Param param)
     : Case(name, enable, dbgInfo), mOpInfo(std::move(prompt)), mParam(std::move(param))
 {
-    this->mOpInfo.mName = "PromptFlashAttention";
+    this->mOpInfo.mName = "PromptFlashAttentionRectification";
 }
 
 PfaCase::PfaCase()

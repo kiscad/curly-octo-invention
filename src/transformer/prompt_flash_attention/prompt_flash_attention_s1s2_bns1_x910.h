@@ -623,7 +623,7 @@ protected:
         PFAComputeParam *params = this->headParams;
 
         uint32_t mm2KaStride = params->mm1SingleCoreN;
-        if constexpr (PFAT::MM_TYPE == MatMulType::MM_IBSHARE_NORM && PFAT::calcMode == Mode::HighPerformance) {
+        if constexpr (PFAT::MM_TYPE == MatMulType::MM_IBSHARE_NORM && (IsSameType<T, half>::value && PFAT::calcMode == Mode::HighPerformance)) {
             mm2KaStride = params->isLastInnerIter && params->singleProcessSInnerBmmTail <= SINGLE_PROCESS_SINNER_BMMTAIL_LIMIT 
                         ? params->mm2SingleKAlign 
                         : params->mm1SingleCoreN;
@@ -809,7 +809,11 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Process() {
     AllocGlobalResources();
 
     if constexpr (PFAT::MM_TYPE == MatMulType::MM_IBSHARE_NORM) {
-        ComputeEachCoreSplitSeqOneN(this->tmp_block_idx);
+        if (this->tilingData->promptAttentionInitOutputParams.isOneN) {
+            ComputeEachCoreSplitSeqOneN(this->tmp_block_idx);
+        } else {
+            ComputeEachCore(this->tmp_block_idx);
+        }
     } else {
         if (this->headNumRatio != 1 || this->tilingData->promptAttentionInitOutputParams.needInit ||
             this->tilingData->promptAttentionBaseParams.batchSize != 1) {
@@ -2207,26 +2211,30 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSI
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCore(uint32_t coreIdx) {
     int64_t blockNum = GetBlockNum() * GetTaskRation();
-
     InitEachCoreWorkspace(coreIdx, blockNum);
-
     int actualCoreNums = this->tilingData->promptAttentionSingleCoreParams.actualCoreNums;
     if (g_coreType == AIV && coreIdx >= actualCoreNums) {
         return;
     }
     int sNum = this->tilingData->promptAttentionBaseParams.dimNumOfseq;
-
+    uint32_t sOuterCoreIdx = coreIdx;
+    uint32_t sOuterSize = this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize;
+    if constexpr (PFAT::MM_TYPE == MatMulType::MM_IBSHARE_NORM) {
+        // If enable cube split, the coreIdx should be cube index and sOuterSize should be the sum of two vecters.
+        sOuterCoreIdx = coreIdx / 2;  // C : V = 1 : 2, so need to divide 2 to get cube index.
+        sOuterSize = sOuterSize * 2;  // 2 : Multiply by 2 to get the cube sOuterSize.
+    }
     // Temporary reuse
     // CoreHeadNumTail to coreNStart
     // actualS1 to coreNEnd
     // actualCoreNums to coreSidStart
     // singleCoreHeadNumSize to coreSidEnd
-    int sIdStart = this->tilingData->promptAttentionSeqParams.actualCoreNums[coreIdx];
-    int sIdEnd = this->tilingData->promptAttentionSeqParams.singleCoreHeadNumSize[coreIdx];
-    int outerLoopStart = this->tilingData->promptAttentionSeqParams.coreSeqPosStart[coreIdx];
-    int outerLoopEnd = this->tilingData->promptAttentionSeqParams.coreSeqPosEnd[coreIdx];
-    int nLoopStart = this->tilingData->promptAttentionSeqParams.CoreHeadNumTail[coreIdx];
-    int nLoopEnd = this->tilingData->promptAttentionSeqParams.actualS1[coreIdx];
+    int sIdStart = this->tilingData->promptAttentionSeqParams.actualCoreNums[sOuterCoreIdx];
+    int sIdEnd = this->tilingData->promptAttentionSeqParams.singleCoreHeadNumSize[sOuterCoreIdx];
+    int outerLoopStart = this->tilingData->promptAttentionSeqParams.coreSeqPosStart[sOuterCoreIdx];
+    int outerLoopEnd = this->tilingData->promptAttentionSeqParams.coreSeqPosEnd[sOuterCoreIdx];
+    int nLoopStart = this->tilingData->promptAttentionSeqParams.CoreHeadNumTail[sOuterCoreIdx];
+    int nLoopEnd = this->tilingData->promptAttentionSeqParams.actualS1[sOuterCoreIdx];
     int64_t preTokens = (int32_t)(this->tilingData->promptAttentionBaseParams.preTokens);
     int64_t nextTokens = (int32_t)(this->tilingData->promptAttentionBaseParams.nextTokens);
 
@@ -2242,7 +2250,6 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCore(u
     } else {
         this->actualKVPrefixLen = 0;
     }
-
     for (uint32_t loopNIdx = nLoopStart; loopNIdx < nLoopEnd; loopNIdx++) {
         params->batchNOffset = loopNIdx;
         this->CalPrefixCoreOffset(params);
@@ -2268,8 +2275,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCore(u
             this->GetSingleCoreParam(sIdx);
             this->GetSparseParam(&preTokens, &nextTokens, sIdx, params);
 
-            int sOuterBlockNum = (params->actualSeqLengthPerBatch + this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize - 1) /
-                                  this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize;
+            int sOuterBlockNum = (params->actualSeqLengthPerBatch + sOuterSize - 1) / sOuterSize;
 
             if (this->tilingData->promptAttentionBaseParams.isLayoutSH) {    // SH format offset
                 params->multiSeqOffset = 0;
@@ -2287,18 +2293,38 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCore(u
                 tmpOuterLoopEnd = sOuterBlockNum;
             }
             for (uint32_t sOuterLoopIdx = outerLoopStart; sOuterLoopIdx < tmpOuterLoopEnd; sOuterLoopIdx++) {
-                if (sOuterLoopIdx == sOuterBlockNum - 1) {
-                    params->singleProcessSOuterSize = this->singleProcessSOuterSizeTail;
+                int64_t sInnerFirstToken;
+                int64_t sInnerLastToken;
+                if constexpr (PFAT::MM_TYPE == MatMulType::MM_IBSHARE_NORM) {  // Processing from the perspective of cube to enable L1 reuse.
+                    int64_t sOuterOffsetByCube = (int64_t)sOuterLoopIdx * (int64_t)sOuterSize;
+                    if (unlikely(sOuterLoopIdx == sOuterBlockNum - 1)) {
+                        uint32_t singleProcessSOuterSizeTailByCube = (params->actualSeqLengthPerBatch % sOuterSize != 0) ?
+                                                                    params->actualSeqLengthPerBatch % sOuterSize : sOuterSize;
+                        uint32_t singleProcessSOuterSizeTailV0 = (singleProcessSOuterSizeTailByCube + 1) / 2;  // Tail is divided into two vectors.
+                        uint32_t singleProcessSOuterSizeTailV1 = singleProcessSOuterSizeTailByCube - singleProcessSOuterSizeTailV0;
+                        params->singleProcessSOuterSize = (coreIdx % 2 == 0) ? singleProcessSOuterSizeTailV0 : singleProcessSOuterSizeTailV1;  // 2 : Get whether the vector is odd or even.
+                        params->sOuterOffset = sOuterOffsetByCube + ((coreIdx % 2 == 0) ? 0 : (int64_t)singleProcessSOuterSizeTailV0);  // 2 : Get whether the vector is odd or even.
+                    } else {
+                        params->singleProcessSOuterSize = this->singleProcessSOuterSizeWhole;
+                        params->sOuterOffset = sOuterOffsetByCube + ((coreIdx % 2 == 0) ? 0 : (int64_t)this->singleProcessSOuterSizeWhole);  // 2 : Get whether the vector is odd or even.
+                    }
+                    params->fakeMsg = (params->singleProcessSOuterSize == 0);
+                    sInnerFirstToken = ClipSInnerToken(sOuterOffsetByCube - preTokens, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
+                    sInnerLastToken = ClipSInnerToken(sOuterOffsetByCube + nextTokens + (int64_t)sOuterSize, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
                 } else {
-                    params->singleProcessSOuterSize = this->singleProcessSOuterSizeWhole;
+                    if (sOuterLoopIdx == sOuterBlockNum - 1) {
+                        params->singleProcessSOuterSize = this->singleProcessSOuterSizeTail;
+                    } else {
+                        params->singleProcessSOuterSize = this->singleProcessSOuterSizeWhole;
+                    }
+                    params->sOuterOffset = sOuterLoopIdx * this->singleProcessSOuterSizeWhole;
+                    if (nextTokens < 0 && params->sOuterOffset < ((nextTokens * (-1)) /
+                        this->singleProcessSOuterSizeWhole * this->singleProcessSOuterSizeWhole)) {
+                            continue;
+                    }
+                    sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - (int64_t)preTokens, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
+                    sInnerLastToken = ClipSInnerToken(params->sOuterOffset + (int64_t)nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
                 }
-                params->sOuterOffset = sOuterLoopIdx * this->singleProcessSOuterSizeWhole;
-                if (nextTokens < 0 && params->sOuterOffset < ((nextTokens * (-1)) /
-                    this->singleProcessSOuterSizeWhole * this->singleProcessSOuterSizeWhole)) {
-                        continue;
-                }
-                int64_t sInnerFirstToken = ClipSInnerToken(params->sOuterOffset - (int64_t)preTokens, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
-                int64_t sInnerLastToken = ClipSInnerToken(params->sOuterOffset + (int64_t)nextTokens + params->singleProcessSOuterSize, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
                 if (sInnerLastToken <= sInnerFirstToken) {
                     continue;
                 }
@@ -2518,8 +2544,15 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSp
 
         uint32_t cubeSOuterSize = this->tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize * 2;
         int sOuterBlockNum = (params->actualSeqLengthPerBatch + cubeSOuterSize - 1) / cubeSOuterSize;
-        params->multiSeqOffset = sIdx * this->tilingData->promptAttentionBaseParams.seqSize * this->MultiHeadQ;
-
+        if (this->tilingData->promptAttentionBaseParams.isLayoutSH) {    // SH format offset
+            params->multiSeqOffset = 0;
+            for (int i = 0; i < sIdx; i++) {
+                params->multiSeqOffset += this->actualSeqLengthsGm.GetValue(i);
+            }
+            params->multiSeqOffset *= this->MultiHeadQ;
+        } else {    // no SH format offset
+            params->multiSeqOffset = this->CalMultiSeqOffset(sIdx);
+        }
         for (uint32_t loopNIdx = 0; loopNIdx < headNum; loopNIdx++) {
             params->batchNOffset = loopNIdx;
             // In order to make the amount of computation as uniform as possible on each kernel.
@@ -2529,22 +2562,21 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ComputeEachCoreSp
             int outerLoopEnd = this->tilingData->promptAttentionSeqParams.coreSeqPosEnd[sOutPolicyIdx];
             for (uint32_t sOuterLoopIdxByCube = outerLoopStart; sOuterLoopIdxByCube < outerLoopEnd; sOuterLoopIdxByCube++) {
                 uint32_t singleProcessSOuterSizeByCube = this->singleProcessSOuterSizeWhole * 2;  // 2 : cube sOuterSize
-                uint32_t sOuterOffsetByCube = sOuterLoopIdxByCube * singleProcessSOuterSizeByCube;
+                int64_t sOuterOffsetByCube = (int64_t)sOuterLoopIdxByCube * (int64_t)singleProcessSOuterSizeByCube;
                 if (unlikely(sOuterLoopIdxByCube == sOuterBlockNum - 1)) {
                     uint32_t singleProcessSOuterSizeTailByCube = (params->actualSeqLengthPerBatch % singleProcessSOuterSizeByCube != 0) ?
                                                                   params->actualSeqLengthPerBatch % singleProcessSOuterSizeByCube : singleProcessSOuterSizeByCube;
                     uint32_t singleProcessSOuterSizeTailV0 = (singleProcessSOuterSizeTailByCube + 1) / 2;
                     uint32_t singleProcessSOuterSizeTailV1 = singleProcessSOuterSizeTailByCube - singleProcessSOuterSizeTailV0;
                     params->singleProcessSOuterSize = (coreIdx % 2 == 0) ? singleProcessSOuterSizeTailV0 : singleProcessSOuterSizeTailV1;
-                    params->fakeMsg = (coreIdx % 2 == 0) ? false : (singleProcessSOuterSizeTailV1 == 0);
-                    params->sOuterOffset = sOuterOffsetByCube + ((coreIdx % 2 == 0) ? 0 : singleProcessSOuterSizeTailV0);
+                    params->sOuterOffset = sOuterOffsetByCube + ((coreIdx % 2 == 0) ? 0 : (int64_t)singleProcessSOuterSizeTailV0);
                 } else {
                     params->singleProcessSOuterSize = this->singleProcessSOuterSizeWhole;
-                    params->sOuterOffset = sOuterOffsetByCube + ((coreIdx % 2 == 0) ? 0 : this->singleProcessSOuterSizeWhole);
-                    params->fakeMsg = false;
+                    params->sOuterOffset = sOuterOffsetByCube + ((coreIdx % 2 == 0) ? 0 : (int64_t)this->singleProcessSOuterSizeWhole);
                 }
+                params->fakeMsg = (params->singleProcessSOuterSize == 0);
                 int64_t sInnerFirstToken = ClipSInnerToken(sOuterOffsetByCube - preTokens, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
-                int64_t sInnerLastToken = ClipSInnerToken(sOuterOffsetByCube + nextTokens + singleProcessSOuterSizeByCube, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
+                int64_t sInnerLastToken = ClipSInnerToken(sOuterOffsetByCube + nextTokens + (int64_t)singleProcessSOuterSizeByCube, 0, params->actualSeqLengthKVPerBatch + this->actualKVPrefixLen);
                 if (sInnerLastToken <= sInnerFirstToken) {
                     continue;
                 }

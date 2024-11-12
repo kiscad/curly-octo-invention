@@ -1673,11 +1673,13 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::Init(__gm__ u
     value_ptr = value;
 
     // For small B*N perform skip core optimization
-    if (tilingData->promptAttentionSingleCoreParams.actualCoreNums <= (GetBlockNum() * GetTaskRation() / 2 + 1)) {
-        if (tmp_block_idx & 0x1) {
-            tmp_block_idx = (tmp_block_idx + GetBlockNum() * GetTaskRation()) / 2;
-        } else {
-            tmp_block_idx = tmp_block_idx / 2;
+    if constexpr (PFAT::MM_TYPE != MatMulType::MM_IBSHARE_NORM) {
+        if (tilingData->promptAttentionSingleCoreParams.actualCoreNums <= (GetBlockNum() * GetTaskRation() / 2 + 1)) {
+            if (tmp_block_idx & 0x1) {
+                tmp_block_idx = (tmp_block_idx + GetBlockNum() * GetTaskRation()) / 2;
+            } else {
+                tmp_block_idx = tmp_block_idx / 2;
+            }
         }
     }
 

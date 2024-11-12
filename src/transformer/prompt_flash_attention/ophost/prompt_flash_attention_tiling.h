@@ -164,6 +164,7 @@ BEGIN_TILING_DATA_DEF(PromptAttentionInitOutputParams)
   TILING_DATA_FIELD_DEF(int64_t, totalOutputSize);
   TILING_DATA_FIELD_DEF(int64_t, totalSoftMaxLseOutputSize);
   TILING_DATA_FIELD_DEF(uint32_t, needInit);
+  TILING_DATA_FIELD_DEF(uint32_t, isOneN);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionInitOutputParamsOp, PromptAttentionInitOutputParams)
 
@@ -203,7 +204,7 @@ protected:
     void PromptFlashAttentionSplitNSNew(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData, uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths,
                                                     std::vector<int64_t>& actualSeqLengthsKV, int64_t actualSharedPrefixLen, bool useBalanceTiling);
     void GetPreNextTokensLeftUp(PromptFlashAttentionTilingData& tilingData, uint32_t actualSeqLength, uint32_t actualSeqLengthKV, int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp);
-    bool EnableSplitSeqOneN(PromptFlashAttentionTilingData& tilingData, const ContextParamsForPFATiling& contextKeyParams, uint32_t hDivN);
+    void SetSplitCoreMode(PromptFlashAttentionTilingData& tilingData, uint32_t sOuterFactor);
     void PromptFlashAttentionSplitSeqOneN(PromptFlashAttentionTilingData& tilingData, uint32_t curCoreNum, bool isVectorCore);
     bool EnableMTE2BmmPipe(PromptFlashAttentionTilingData& tilingData, matmul_tiling::MatmulApiTiling& bmm,
                            TCubeTiling& bmmTilingData, uint32_t sOuterFactor, uint32_t sInnerFactor);
@@ -305,7 +306,6 @@ protected:
         bool enableQuantBF16 = false;
         bool enableMatmulNorm = false;
         bool enablePA = false;
-        bool enableSplitSeqOneN = false;
         bool isKVHasPrefix = false;
         InputLayout inputLayout = InputLayout::BSH;
         ge::DataType inputType{ge::DT_FLOAT16};
@@ -339,6 +339,7 @@ protected:
         uint32_t PAlayoutType = 0;
         platform_ascendc::PlatformAscendC ascendcPlatform;
         TilingMod tilingMod = TilingMod::CVSAME;
+        SplitCoreMode splitCoreMode = SplitCoreMode::SPLIT_NBS_VECTOR;
         uint32_t splitD = 0;
         uint32_t splitS2 = 1; // It can only be 0 when the D axis is split
         uint64_t innerPrecise = HIGH_PERFORMANCE;

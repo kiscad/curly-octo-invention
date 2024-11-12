@@ -32,8 +32,8 @@ set(_PFA_CompileDefintions
 )
 OpsTest_Level2_AddOp(
         SUB_SYSTEM                              transformer
-        BRIEF                                   Pfa
-        SNAKE                                   prompt_flash_attention
+        BRIEF                                   Pfa_rectification
+        SNAKE                                   prompt_flash_attention_rectification
         KERNEL_TILING_DATA_DEF_H                ${_PFA_KernelTilingDataDefH}
         KERNEL_SOURCES_EXT                      ${_PFA_KernelSourcesExt}
         KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT  ${_PFA_CompileDefintions}

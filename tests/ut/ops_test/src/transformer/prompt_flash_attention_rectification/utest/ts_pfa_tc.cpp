@@ -14,14 +14,14 @@
  */
 
 #include "ts_pfa.h"
-class Ts_Pfa_Ascend910B2_Case : public Ts_Pfa_WithParam_Ascend910B2 {};
-class Ts_Pfa_Ascend310P3_Case : public Ts_Pfa_WithParam_Ascend310P3 {};
-TEST_P(Ts_Pfa_Ascend910B2_Case, general_case)
+class Ts_Pfa_Ascend910B2_Case_rectification : public Ts_Pfa_WithParam_Ascend910B2_rectification {};
+class Ts_Pfa_Ascend310P3_Case_rectification : public Ts_Pfa_WithParam_Ascend310P3_rectification {};
+TEST_P(Ts_Pfa_Ascend910B2_Case_rectification, general_case)
 {
     ASSERT_TRUE(case_->Init());
     ASSERT_TRUE(case_->Run());
 }
-TEST_P(Ts_Pfa_Ascend310P3_Case, general_case)
+TEST_P(Ts_Pfa_Ascend310P3_Case_rectification, general_case)
 {
     ASSERT_TRUE(case_->Init());
     ASSERT_TRUE(case_->Run());
@@ -33,10 +33,10 @@ const auto Tc_Pfa_General_Case =
                                                                           ExpectInfo::kInvalidTilingBlockDim)),
                               PfaCase::Param(1, 4, 1024, 128, "BSH", 4, 4, 1.0f, 0, 1, 0, 524288, 0)));
 
-INSTANTIATE_TEST_SUITE_P(Pfa, Ts_Pfa_Ascend910B2_Case, Tc_Pfa_General_Case);
-INSTANTIATE_TEST_SUITE_P(Pfa, Ts_Pfa_Ascend310P3_Case, Tc_Pfa_General_Case);
+INSTANTIATE_TEST_SUITE_P(Pfa_rectification, Ts_Pfa_Ascend910B2_Case_rectification, Tc_Pfa_General_Case);
+INSTANTIATE_TEST_SUITE_P(Pfa_rectification, Ts_Pfa_Ascend310P3_Case_rectification, Tc_Pfa_General_Case);
 
-TEST_F(Ts_Pfa_Ascend910B2, case_empty_query)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_empty_query)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -53,7 +53,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_empty_query)
 }
 
 
-TEST_F(Ts_Pfa_Ascend910B2, case_empty_query_bf16)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_empty_query_bf16)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -71,7 +71,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_empty_query_bf16)
 }
 
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_int8_in_fp16_out)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_int8_in_fp16_out)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -87,7 +87,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_int8_in_fp16_out)
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_BNSD_attenMask_sparse_mode4_case0)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_BNSD_attenMask_sparse_mode4_case0)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -103,7 +103,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_BNSD_attenMask_sparse_mode4_ca
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_BNSD_attenMask_sparse_mode4_case1)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_BNSD_attenMask_sparse_mode4_case1)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -119,7 +119,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_BNSD_attenMask_sparse_mode4_ca
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_BNSD_attenMask_sparse_mode4_case2)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_BNSD_attenMask_sparse_mode4_case2)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -135,7 +135,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_BNSD_attenMask_sparse_mode4_ca
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_bf16)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_bf16)
 {
     PfaCase cs;
     cs.mParam.b = 2;
@@ -151,7 +151,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_bf16)
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_3)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_3)
 {
     PfaCase cs;
     cs.mParam.b = 2;
@@ -167,7 +167,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_3)
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_int8_in_int8_out)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_int8_in_int8_out)
 {
     PfaCase cs;
     cs.mParam.b = 2;
@@ -183,7 +183,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_int8_in_int8_out)
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_4)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_4)
 {
     PfaCase cs;
     cs.mParam.b = 2;
@@ -199,7 +199,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_4)
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_5)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_5)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -215,7 +215,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_5)
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_6)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_6)
 {
     PfaCase cs;
     cs.mParam.b = 2;
@@ -231,7 +231,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_6)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_7)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_7)
 {
     PfaCase cs;
     cs.mParam.b = 2;
@@ -248,7 +248,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_7)
 }
 
 
-TEST_F(Ts_Pfa_Ascend910B2, case_empty_key)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_empty_key)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -266,7 +266,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_empty_key)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_invalid_quant_1)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_invalid_quant_1)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -285,7 +285,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_invalid_quant_1)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_invalid_atten_mask_1)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_invalid_atten_mask_1)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -302,7 +302,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_invalid_atten_mask_1)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_invalid_hd)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_invalid_hd)
 {
     PfaCase cs;
     cs.mParam.b = 4;
@@ -323,7 +323,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_invalid_hd)
 }
 
 
-TEST_F(Ts_Pfa_Ascend910B2, case_atten_mask_2)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_atten_mask_2)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -338,7 +338,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_atten_mask_2)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_BN_greater_than_core_number)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_BN_greater_than_core_number)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -353,7 +353,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_BN_greater_than_core_number)
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
-TEST_F(Ts_Pfa_Ascend910B2, case_quant_1)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_quant_1)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -369,7 +369,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_quant_1)
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
-TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_1)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiQuant_1)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -385,7 +385,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_1)
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
-TEST_F(Ts_Pfa_Ascend310P3, case_kvAntiQuant_1)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, case_kvAntiQuant_1)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -401,7 +401,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_kvAntiQuant_1)
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
-TEST_F(Ts_Pfa_Ascend310P3, case_kvAntiQuant_1_01)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, case_kvAntiQuant_1_01)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -422,7 +422,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_kvAntiQuant_1_01)
         Tensor("attentionOut", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "NSD", cs.mParam.outDataType, ge::FORMAT_ND);
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
-TEST_F(Ts_Pfa_Ascend310P3, case_kvAntiQuant_1_02)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, case_kvAntiQuant_1_02)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -444,7 +444,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_kvAntiQuant_1_02)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_qunat_kvAntiQuant_1)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_qunat_kvAntiQuant_1)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -463,7 +463,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_qunat_kvAntiQuant_1)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_bf16)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiQuant_bf16)
 {
     PfaCase cs;
     cs.mParam.b = 5;
@@ -483,7 +483,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_bf16)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_bf16_01)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiQuant_bf16_01)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -504,7 +504,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_bf16_01)
 }
 
 
-TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_unflash_splitB_largeS)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiQuant_unflash_splitB_largeS)
 {
     PfaCase cs;
     cs.mParam.b = 96;
@@ -523,7 +523,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiQuant_unflash_splitB_largeS)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_empty_kvPadding)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_empty_kvPadding)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -539,7 +539,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_empty_kvPadding)
     ASSERT_TRUE(cs.Run());
 }
 
-TEST_F(Ts_Pfa_Ascend310P3, case_empty_kvPadding)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, case_empty_kvPadding)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -555,7 +555,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_empty_kvPadding)
     ASSERT_TRUE(cs.Run());
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_kvPadding)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvPadding)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -571,7 +571,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvPadding)
     ASSERT_TRUE(cs.Run());
 }
 
-TEST_F(Ts_Pfa_Ascend310P3, case_kvPadding)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, case_kvPadding)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -587,7 +587,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_kvPadding)
     ASSERT_TRUE(cs.Run());
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_kvPadding_no_act_sqe_len)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvPadding_no_act_sqe_len)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -602,7 +602,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvPadding_no_act_sqe_len)
     ASSERT_TRUE(cs.Run());
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_bf16_quant_scale2_type_3)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiquant_bf16_quant_scale2_type_3)
 {
     PfaCase cs;
     cs.mParam.b = 5;
@@ -622,7 +622,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_bf16_quant_scale2_type_3)
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
-TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB_largeS)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiquant_workspace_opt_unflashSplitB_largeS)
 {
     PfaCase cs;
     cs.mParam.b = 96;
@@ -642,7 +642,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB_largeS)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiquant_workspace_opt_unflashSplitB)
 {
     PfaCase cs;
     cs.mParam.b = 96;
@@ -662,7 +662,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_kvAntiquant_workspace_opt_unflashSplitB)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_invalid_hn_bsh)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_invalid_hn_bsh)
 {
     PfaCase cs;
     cs.mParam.b = 4;
@@ -680,7 +680,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_invalid_hn_bsh)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_attenmask_fp16)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_attenmask_fp16)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -699,7 +699,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_attenmask_fp16)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_pfa_1)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_pfa_1)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -717,7 +717,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_pfa_1)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend310P3, case_pfa_2)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, case_pfa_2)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -733,7 +733,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_pfa_2)
     ASSERT_TRUE(cs.Run());
 }
 
-TEST_F(Ts_Pfa_Ascend310P3, case_pfa_3)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, case_pfa_3)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -754,7 +754,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_pfa_3)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend310P3, case_pfa_4)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, case_pfa_4)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -775,7 +775,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_pfa_4)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_pfa_5)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_pfa_5)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -791,7 +791,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_pfa_5)
     ASSERT_TRUE(cs.Run());
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_pfa_6)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_pfa_6)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -812,7 +812,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_pfa_6)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_pfa_7)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_pfa_7)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -833,7 +833,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_pfa_7)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend310P3, prompt_flash_attention_tiling_8)
+TEST_F(Ts_Pfa_Ascend310P3_rectification, prompt_flash_attention_tiling_8)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -856,7 +856,7 @@ TEST_F(Ts_Pfa_Ascend310P3, prompt_flash_attention_tiling_8)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_9)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_9)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -873,7 +873,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_9)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_10)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_10)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -889,7 +889,7 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_10)
     ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_attenmask_fp16_wrong)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_attenmask_fp16_wrong)
 {
     PfaCase cs;
     cs.mParam.b = 1;
@@ -909,7 +909,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_attenmask_fp16_wrong)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_invalid_bf16_post_quant)
+TEST_F(Ts_Pfa_Ascend910B2_rectification, case_invalid_bf16_post_quant)
 {
     PfaCase cs;
     cs.mParam.b = 1;

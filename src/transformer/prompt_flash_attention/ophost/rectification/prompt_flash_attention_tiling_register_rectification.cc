@@ -49,7 +49,7 @@ static ge::graphStatus TilingPrepareForPromptFlashAttention(gert::TilingParseCon
 
     return ge::GRAPH_SUCCESS;
 }
-IMPL_OP_OPTILING(PromptFlashAttention)
+IMPL_OP_OPTILING(PromptFlashAttentionRectification)
     .TilingInputsDataDependency({ACTUAL_SEQ_Q_INDEX_PFA, ACTUAL_SEQ_KV_INDEX_PFA})
     .Tiling(TilingPromptFlashAttentionRectification)
     .TilingParse<PromptFlashAttentionCompileInfo>(TilingPrepareForPromptFlashAttention); // Register entrance functions to the framework
