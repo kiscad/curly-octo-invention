@@ -299,6 +299,7 @@ BEGIN_TILING_DATA_DEF(PostParams)
 TILING_DATA_FIELD_DEF(uint32_t, coreNum);
 TILING_DATA_FIELD_DEF(float, scaleValue);
 TILING_DATA_FIELD_DEF(uint32_t, postUbBaseSize);
+TILING_DATA_FIELD_DEF(uint32_t, postMaxDataSize);
 TILING_DATA_FIELD_DEF(uint32_t, nzReservedSize);
 TILING_DATA_FIELD_DEF(uint32_t, qPostBlockFactor);
 TILING_DATA_FIELD_DEF(uint64_t, qPostBlockTotal);

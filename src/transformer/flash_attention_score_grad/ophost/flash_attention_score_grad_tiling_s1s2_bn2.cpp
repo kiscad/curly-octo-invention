@@ -1209,9 +1209,21 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoCastTiling()
     int64_t kvPostBlockOuterTotal = (kvPostBlockTotal + kvPostBaseNum - 1) / kvPostBaseNum;
     int64_t kvPostBlockFactor = (kvPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
 
+    int64_t vecQueUbSize = 183 * 1024; //与kernel vecQue共用ub空间，最大只有183K
+    int64_t totalDtypeSize = 0;
+    uint32_t postMaxDataSize = 0;
+
+    if (!tmpData_.isMM345NZOut){
+        totalDtypeSize = tmpData_.queryType == ge::DT_FLOAT ? B32 + B32 : B16 + B32;
+    }else{
+        totalDtypeSize = tmpData_.queryType == ge::DT_FLOAT ? B32 + B32 : B16 + B16 + B32;
+    }
+    postMaxDataSize = vecQueUbSize / totalDtypeSize;
+
     td_.postTilingData.set_coreNum(usedCoreNum);
     td_.postTilingData.set_scaleValue(td_.opInfo.get_scaleValue());
     td_.postTilingData.set_postUbBaseSize(postUbBaseSize);
+    td_.postTilingData.set_postMaxDataSize(postMaxDataSize);
     td_.postTilingData.set_qPostBlockFactor(qPostBlockFactor);
     td_.postTilingData.set_qPostBlockTotal(qPostBlockTotal);
     td_.postTilingData.set_qPostBaseNum(qPostBaseNum);
