@@ -830,14 +830,6 @@ ge::graphStatus PromptFlashAttentionTiling::CheckKeyValueParamsConsistency(const
         OPS_ERR_IF(tmpKeyDim != tmpValueDim,
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                         "tensor key shape (%u) do not equal to tensor value shape(%u) in dim %u", tmpKeyDim, tmpValueDim, i),
-                        return ge::GRAPH_FAILED);
-        OPS_ERR_IF(tmpKeyDim <= 0,
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "tensor key shape (%u) must bigger than 0 in dim %u", tmpKeyDim, i),
-                        return ge::GRAPH_FAILED);
-        OPS_ERR_IF(tmpValueDim <= 0,
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "tensor value shape (%u) must bigger than 0 in dim %u", tmpValueDim, i),
                         return ge::GRAPH_FAILED); 
     }
     return ge::GRAPH_SUCCESS;
@@ -2400,8 +2392,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                    return ge::GRAPH_FAILED);
         PromptFlashAttentionInitOutputSplit(outShape->GetStorageShape().GetShapeSize(), tilingData, coreNum);
         tilingData.promptAttentionInitOutputParams.set_needInit(1);
-
-        blockDimToBeSet = ascendcPlatform.CalcTschBlockDim(coreNum, aicNum, coreNum);
+        // core need to be full
+        PromptAttentionInitOutputParams *initParams = &tilingData.promptAttentionInitOutputParams;
+        uint32_t singleCoreSize = initParams->get_singleCoreSize();
+        uint32_t actualCore = (singleCoreSize > 0) ? (outShape->GetStorageShape().GetShapeSize() + singleCoreSize - 1) / singleCoreSize : coreNum;
+        blockDimToBeSet = ascendcPlatform.CalcTschBlockDim(actualCore, aicNum, coreNum);
 
         size_t* workspace = contextKeyParams.workspaceSize;
         const size_t sysWorkspaceSize = 16 * 1024 * 1024;  // workspace needs at least this much
