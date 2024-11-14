@@ -279,6 +279,7 @@ TILING_DATA_FIELD_DEF(uint32_t, inputBufferLen);
 TILING_DATA_FIELD_DEF(uint32_t, castBufferLen);
 TILING_DATA_FIELD_DEF(uint32_t, outputBufferLen);
 TILING_DATA_FIELD_DEF(uint32_t, tempBufferLen);
+TILING_DATA_FIELD_DEF(uint32_t, rsv1);
 TILING_DATA_FIELD_DEF(int64_t, singleLoopNBurstNum);
 TILING_DATA_FIELD_DEF(int64_t, normalCoreLoopTimes);
 TILING_DATA_FIELD_DEF(int64_t, tailCoreLoopTimes);
