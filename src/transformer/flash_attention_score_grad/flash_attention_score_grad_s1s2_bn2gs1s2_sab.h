@@ -718,9 +718,10 @@ __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
       s1IdxUp = s2oCvDimIdx * s2CvInner < curPrefixN ? 0 : s1IdxUp;
     }
 
-    // s2token 保护
-    if (s1IdxUp > actualSeqQlen) {
-        baseIdx += (s1Outer - s1oDimIdx);
+    // s2token 保护: 1、sparse场景，基本块无效。2、s1==0 or s2==0 场景，无基本块。跳过
+    if (s1IdxUp > actualSeqQlen || actualSeqKvlen == 0) {
+        // 当出现s2==0的空Tensor场景时，不进行基本块编号
+        baseIdx += actualSeqKvlen ? (s1Outer - s1oDimIdx) : 0;
         UpdateIndex();
         return false;
     }
