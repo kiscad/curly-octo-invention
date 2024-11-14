@@ -56,8 +56,8 @@ target_compile_options(_OpsTestUt_OpKernel_Wno
             -Wno-sign-compare
             -Wno-unused-macros
             -Wno-unused-variable
-            -Wno-unused-but-set-variable
             $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-but-set-variable>
+            $<$<CXX_COMPILER_ID:Clang>:$<$<VERSION_GREATER_EQUAL:${CMAKE_C_COMPILER_VERSION},15.0.4>:-Wno-unused-but-set-variable>>
             $<$<CXX_COMPILER_ID:GNU>:-Wno-duplicated-branches>
             -Wno-extra
             -Wno-float-conversion

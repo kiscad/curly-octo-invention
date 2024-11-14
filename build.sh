@@ -305,16 +305,21 @@ if [ -n "${TEST}" ];then
 
     if [ "${CLANG}" == "true" ];then
         CLANG_C_COMPILER="$(which clang)"
-        if [ -z "${CLANG_C_COMPILER}" ];then
+        if [ ! -f "${CLANG_C_COMPILER}" ];then
             log "Error: Can't find clang path ${CLANG_C_COMPILER}"
             exit 1
         fi
-        CLANG_CXX_COMPILER="$(which clang++)"
-        if [ -z "${CLANG_CXX_COMPILER}" ];then
-            log "Error: Can't find clang++ path ${CLANG_CXX_COMPILER}"
-            exit 1
-        fi
+
+        CLANG_PATH=$(dirname "${CLANG_C_COMPILER}")
+        CLANG_CXX_COMPILER="${CLANG_PATH}/clang++"
+        CLANG_LINKER="${CLANG_PATH}/lld"
+        CLANG_AR="${CLANG_PATH}/llvm-ar"
+        CLANG_STRIP="${CLANG_PATH}/llvm-strip"
+        CLANG_OBJCOPY="${CLANG_PATH}/llvm-objcopy"
+
         CUSTOM_OPTION="${CUSTOM_OPTION} -DCMAKE_C_COMPILER=${CLANG_C_COMPILER} -DCMAKE_CXX_COMPILER=${CLANG_CXX_COMPILER}"
+        CUSTOM_OPTION="${CUSTOM_OPTION} -DCMAKE_LINKER=${CLANG_LINKER} -DCMAKE_AR=${CLANG_AR} -DCMAKE_STRIP=${CLANG_STRIP}"
+        CUSTOM_OPTION="${CUSTOM_OPTION} -DCMAKE_OBJCOPY=${CLANG_OBJCOPY}"
     fi
 
     if [ "${ASAN}" == "true" ];then

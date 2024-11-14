@@ -3722,7 +3722,6 @@ protected:
     {
         uint8_t sparseType = tilingData.inputParams.get_sparseType();
         auto &coreParams = tilingData.coreParams;
-        int64_t localAccumS1BlockNum = 0;
         for (int32_t i = 0; i < bSize; i++) {
             int64_t n2G = coreParams.get_n2OuterSize() * coreParams.get_gOuterSize();
             int64_t s1BlockNum = CeilDivision(actualSeqLenData[i], s1BasicBlock);
@@ -3740,7 +3739,6 @@ protected:
                     sparseValidArray.emplace_back(s1RealSize * s2RealSize);
                 }
             }
-            localAccumS1BlockNum += (s1BlockNum * n2G);
         }
 
         return true;
