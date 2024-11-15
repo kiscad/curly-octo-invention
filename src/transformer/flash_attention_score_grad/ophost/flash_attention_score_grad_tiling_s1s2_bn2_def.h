@@ -42,7 +42,7 @@ TILING_DATA_FIELD_DEF(uint32_t, maskDataType);
 TILING_DATA_FIELD_DEF(uint32_t, maskShapeType);
 TILING_DATA_FIELD_DEF(uint32_t, pseShapeType);
 TILING_DATA_FIELD_DEF(uint32_t, pseType);
-TILING_DATA_FIELD_DEF(uint32_t, resv1);
+TILING_DATA_FIELD_DEF(uint32_t, unpadEmptyInput);
 TILING_DATA_FIELD_DEF(int64_t, qStartIdx);
 TILING_DATA_FIELD_DEF(int64_t, kvStartIdx);
 TILING_DATA_FIELD_DEF(int64_t, pseAlibiBaseS1);

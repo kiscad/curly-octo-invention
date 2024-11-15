@@ -375,6 +375,7 @@ protected:
     bool unpadUseLeftUpCasual{0};
     bool unpadUseRightDownCasual{0};
     bool unpadUseBand{0};
+    bool unpadEmptyInput{false};
 
     // attr
     float scaleValue;
@@ -603,7 +604,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 
     InitCastWorkspace(workspace);
 
-    if (isSparse == 1) {
+    if (isSparse == 1 || unpadEmptyInput) {
         AtomicClean();
     }
 
@@ -729,6 +730,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     dkWorkspaceLen = tilingData->opInfo.dkWorkspaceLen;
     dvWorkspaceLen = tilingData->opInfo.dvWorkspaceLen;
     dropoutWorkspaceLen = tilingData->opInfo.dropoutWorkspaceLen;
+    unpadEmptyInput = static_cast<bool>(tilingData->opInfo.unpadEmptyInput);
 
     if constexpr (PSE_CFG != 0) {
         pseInfo.s2Size = dimS2;
@@ -3575,6 +3577,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             } else {
                 realS1 = seqS1Current;
                 realS2 = seqS2Current;
+            }
+            if (realS1 == 0 || realS2 == 0) {
+                continue;
             }
             if (tilingData->opInfo.sparseMode == BAND || tilingData->opInfo.sparseMode == 7 ||
                 tilingData->opInfo.sparseMode == 8) {

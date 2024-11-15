@@ -207,7 +207,7 @@ const auto Tc_Fag_Ungs1s2Bbn_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Ungs1s2Bbn_TilingFailed_Case_002", true,           /* CaseName, Enable */
             "atten mask shape error",                               /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                    ExpectInfo(false,                                /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */

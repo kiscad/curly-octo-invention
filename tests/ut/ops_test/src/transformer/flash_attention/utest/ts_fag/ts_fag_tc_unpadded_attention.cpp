@@ -578,6 +578,27 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     {128}),                                  /* ActualSeqKVLenList */
 
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2 /* TilingTemplatePriority */
+            ),
+   FagCase("Fag_UnpaddedAttention_Case_TND_019", true,              /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, true, true),                   /* RunTiling, RunKernel, Deterministic */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(3, 1, 1, 2, 2, 64,                              /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 0.8f, 65535, 65535,                   /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 1,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                    PaddingMaskShapeType::S1_S2,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {2,2,2},                                        /* ActualSeqQTensorData */
+                    {2,0,0}),                                       /* ActualSeqKVTensorData */
+            FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             )
 
 );

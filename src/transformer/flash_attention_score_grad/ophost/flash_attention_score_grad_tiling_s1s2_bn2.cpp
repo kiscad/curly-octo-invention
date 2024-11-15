@@ -1580,6 +1580,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
             for (int64_t n2 = 0; n2 < tempN2; n2++) {
                 tmpData_.s1s2Weight.push_back(s1s2ProductAlign);
             }
+            if (qSeqLen == 0 || kvSeqLen == 0) {
+                tndEmptyTensorFlag = true;
+                OPS_LOG_I(context_, "TND EmptyInput detected, tndEmptyTensorFlag is set to True");
+            }
         }
 
         tmpData_.t1 = qValue[seqQShapeSize - 1];
@@ -1602,6 +1606,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
         OPS_LOG_W(context_, "inputLayout is invalid");
         return ge::GRAPH_PARAM_INVALID;
     }
+    td_.opInfo.set_unpadEmptyInput(static_cast<uint32_t>(tndEmptyTensorFlag));
     tmpData_.b = td_.opInfo.get_B();
     tmpData_.n2 = td_.opInfo.get_N2();
     tmpData_.g = td_.opInfo.get_G();
