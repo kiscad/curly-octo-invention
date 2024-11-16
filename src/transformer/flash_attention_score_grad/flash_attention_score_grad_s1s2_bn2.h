@@ -899,7 +899,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     dkvSize = (dkvSize + B32_BLOCK_NUM - 1) / B32_BLOCK_NUM * B32_BLOCK_NUM;
     dqSize = (dqSize + B32_BLOCK_NUM - 1) / B32_BLOCK_NUM * B32_BLOCK_NUM;
     if constexpr (sizeof(T1) == sizeof(float)) {
-        DumpGmZero(dvGm, dkvSize);
+        int64_t dvGmRealSize = dimB * dimN2 * dimS2 * dimD;
+        DumpGmZero(dvGm, dvGmRealSize);
         DumpGmZero(dqWorkspaceGm, dqSize);
         DumpGmZero(dkWorkspaceGm, dkvSize);
     } else {
