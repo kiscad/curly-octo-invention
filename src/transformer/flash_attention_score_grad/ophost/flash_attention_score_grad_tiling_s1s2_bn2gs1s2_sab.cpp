@@ -68,6 +68,7 @@ constexpr uint32_t DB_NUM = 2;
 constexpr uint32_t SAMEAB_S1_BASE = 512;
 constexpr uint32_t SAMEAB_S1_256 = 256;
 constexpr uint32_t SAMEAB_S2_BASE = 512;
+constexpr uint32_t TOTAL_BLOCK_PIPELINE = 64;
 constexpr uint32_t MATMUL_INPUT_NUM = 2;
 constexpr uint32_t WORKSPACE_BUFFER = 20 * 1024 * 1024;
 constexpr uint32_t PSE_ALIBI_S2_LIMIT_SIZE = 1024;
@@ -1018,7 +1019,10 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::AdjustCvInner()
         return;
     }
 
-    if (fBaseParams.s1 != fBaseParams.s2 && (CalculateMaskRatio() - 0.3) <= 1E-6) { // S不等长且有效基本块个数占全计算比例小于0.3
+    uint32_t s1Outer = (fBaseParams.s1 + SAMEAB_S1_BASE - 1) / SAMEAB_S1_BASE;
+    uint32_t s2Outer = (fBaseParams.s2 + SAMEAB_S2_BASE - 1) / SAMEAB_S2_BASE;
+
+    if (fBaseParams.s1 != fBaseParams.s2 && (CalculateMaskRatio() - 0.23) <= 1E-6 && (s1Outer * s2Outer) < TOTAL_BLOCK_PIPELINE){ // S不等长且有效基本块个数占全计算比例小于0.23
         fBaseParams.s1CvInner = SAMEAB_S1_256;
         fBaseParams.s2CvInner = SAMEAB_S1_BASE;
         return;
