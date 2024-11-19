@@ -3307,13 +3307,19 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     uint32_t dstStride = 0;
     uint64_t dataSize = procS * dimDAlign;
     uint16_t blockCount = procS;
+    uint8_t rightPadding = 0;
+    bool isPad = false;
 
     if constexpr (LAYOUT == BSNGD){
         srcStride = (dimN2 * G * dimD - dimD) * sizeof(float);
         dstStride = (dimN2 * G * dimD - dimD) * sizeof(T1);
+        rightPadding = dimDAlign - dimD;
+        isPad = rightPadding != 0;
     }else if constexpr (LAYOUT == SBNGD) {
         srcStride = (dimB * dimN2 * G * dimD - dimD) * sizeof(float);
         dstStride = (dimB * dimN2 * G * dimD - dimD) * sizeof(T1);
+        rightPadding = dimDAlign - dimD;
+        isPad = rightPadding != 0;
     }else if constexpr (LAYOUT == BNGSD){
         srcStride = 0;
         dstStride = 0;
@@ -3322,7 +3328,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
         blockCount = 1;
     }
 
-    DataCopyPadExtParams<float> padExtParams{ false, 0, 0, 0 };
+    DataCopyPadExtParams<float> padExtParams{ isPad, 0, rightPadding, 0 };
     DataCopyExtParams extParams{ blockCount, inBlockLen, srcStride, 0, 0 };
     DataCopyPad(postInBuf, workspaceGm[gmOffset], extParams, padExtParams);
 
