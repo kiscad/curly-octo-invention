@@ -787,6 +787,13 @@ bool FlashAttentionScoreTilingBase::SetPseAlibiParams()
     if (pseShape == nullptr) {
         return true;
     }
+    if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+        if (s1Size != s2Size) {
+            OPS_LOG_E(context_, "INNER Pse alibi is supported only when s1Size and s2Size are equal.");
+            return false;
+        }
+        return true;
+    }
     auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
     auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
     if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE && pseS2Size == s2Size) {
@@ -3105,11 +3112,15 @@ protected:
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             pseAlibiBaseS2 = s2sizeLimitMin;
-            int64_t s2Tail = s2Size % s2sizeLimitMin;
-            if (s2Tail != 0) {
-                pseAlibiBaseS1 = std::min(s1BasicBlock, UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
+            if (tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::ALL)) {
+                pseAlibiBaseS1 = s1BasicBlock;
             } else {
-                pseAlibiBaseS1 = std::min(s1BasicBlock, UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
+                int64_t s2Tail = s2Size % s2sizeLimitMin;
+                if (s2Tail != 0) {
+                    pseAlibiBaseS1 = std::min(s1BasicBlock, UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
+                } else {
+                    pseAlibiBaseS1 = std::min(s1BasicBlock, UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
+                }
             }
             pseAlibiBaseS1 = std::max(pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1BasicBlock);
         }
@@ -3132,6 +3143,10 @@ protected:
             return true;
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            if (s1Size != s2Size) {
+                OPS_LOG_E(context_, "INNER Pse alibi is supported only when s1Size and s2Size are equal.");
+                return false;
+            }
             return true;
         }
         // 2: pre last axiss
@@ -3334,13 +3349,17 @@ protected:
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             pseAlibiBaseS2 = s2sizeLimitMin;
-            int64_t s2Tail = s2Size % s2sizeLimitMin;
-            if (s2Tail != 0) {
-                pseAlibiBaseS1 = std::min(s1VecBasicBlock, UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
+            if (tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::ALL)) {
+                pseAlibiBaseS1 = s1VecBasicBlock;
             } else {
-                pseAlibiBaseS1 = std::min(s1VecBasicBlock, UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
+                int64_t s2Tail = s2Size % s2sizeLimitMin;
+                if (s2Tail != 0) {
+                    pseAlibiBaseS1 = std::min(s1VecBasicBlock, UB_BASIC_LIMIT_SIZE / AlignUp(s2Tail, FRACTAL_NUM));
+                } else {
+                    pseAlibiBaseS1 = std::min(s1VecBasicBlock, UB_BASIC_LIMIT_SIZE / pseAlibiBaseS2);
+                }
+                pseAlibiBaseS1 = std::max(pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1VecBasicBlock);
             }
-            pseAlibiBaseS1 = std::max(pseAlibiBaseS1, UB_BASIC_LIMIT_SIZE / s1VecBasicBlock);
         }
 
         return ge::GRAPH_SUCCESS;
@@ -3361,6 +3380,10 @@ protected:
             return true;
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
+            if (s1Size != s2Size) {
+                OPS_LOG_E(context_, "INNER Pse alibi is supported only when s1Size and s2Size are equal.");
+                return false;
+            }
             return true;
         }
         // 2: pre last axiss
