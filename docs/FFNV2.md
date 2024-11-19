@@ -4,8 +4,8 @@
 
 ## 支持的产品型号
 
-- Atlas A2 训练系列产品
-- Atlas 推理系列产品（Ascend 310P处理器）中的加速卡
+- Atlas 800I A2推理产品
+- Atlas 推理系列加速卡产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -72,39 +72,71 @@ y = FFN(x, weight1, weight2, tokens, bias1, bias2, activateType)  # 具体参数
 - 若开发者不使用算子执行接口的调用算子，也可以定义基于Ascend IR的算子描述文件，通过ATC工具编译获得算子om文件，然后加载模型文件执行算子，详细调用方法可参见《应用开发指南》的[单算子调用 > 单算子模型执行](https://hiascend.com/document/redirect/CannCommunityCppOpcall)章节。
 
 ### aclnnFFNV2GetWorkspaceSize
+  **说明：** 下述参数说明中涉及到的变量说明
+
+    M表示token个数，对应transform中的BS（B：Batch，表示输入样本批量大小，S：Seq-Length，表示输入样本序列长度）；K1表示第一个matmul的输入通道数，对应transform中的H（Head-Size，表示隐藏层的大小）；N1表示第一个matmul的输出通道数；K2表示第二个matmul的输入通道数；N2表示第二个matmul的输出通道数，对应transform中的H。
+    - Atlas 800I A2推理产品：E表示有专家场景的专家数；G表示伪量化per-in-group场景下，antiquantOffset、antiquantScale的组数。
 
 - **参数说明：**
 
-  - x（aclTensor\*，计算输入）：必选参数，Device侧的aclTensor，公式中的输入x，数据类型支持FLOAT16、BFLOAT16、INT8，[数据格式](common/数据格式.md)支持ND，支持输入的维度最少是2维[M, K1]，最多是8维。
-  - weight1（aclTensor\*，计算输入）：必选参数，Device侧的aclTensor，专家的权重数据，公式中的W1，数据类型支持FLOAT16、BFLOAT16、INT8、INT4，[数据格式](common/数据格式.md)支持ND，输入在有/无专家时分别为[E, K1, N1]/[K1, N1]。
-  - weight2（aclTensor\*，计算输入）：必选参数，Device侧的aclTensor，专家的权重数据，公式中的W2，数据类型支持FLOAT16、BFLOAT16、INT8、INT4，[数据格式](common/数据格式.md)支持ND，输入在有/无专家时分别为[E, K2, N2]/[K2, N2]。
-
-    **说明：**
-    M表示token个数，对应transform中的BS（B：Batch，表示输入样本批量大小，S：Seq-Length，表示输入样本序列长度）；K1表示第一个matmul的输入通道数，对应transform中的H（Head-Size，表示隐藏层的大小）；N1表示第一个matmul的输出通道数；K2表示第二个matmul的输入通道数；N2表示第二个matmul的输出通道数，对应transform中的H；E表示有专家场景的专家数。
-  - expertTokens（aclIntArray\*，计算输入）：可选参数，Host侧的aclIntArray类型，代表各专家的token数，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，若不为空时可支持的最大长度为256个。
-  - bias1（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，权重数据修正值，公式中的b1，数据类型支持FLOAT16、FLOAT32、INT32，[数据格式](common/数据格式.md)支持ND，输入在有/无专家时分别为[E, N1]/[N1]。
-  - bias2（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，权重数据修正值，公式中的b2，数据类型支持FLOAT16、FLOAT32、INT32，[数据格式](common/数据格式.md)支持ND，输入在有/无专家时分别为[E, N2]/[N2]。
-  - scale（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，量化参数，量化缩放系数，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，per-tensor下输入在有/无专家时均为一维向量，输入元素个数在有/无专家时分别为[E]/[1]；per-channel下输入在有/无专家时为二维向量/一维向量，输入元素个数在有/无专家时分别为[E, N1]/[N1]。
-  - offset（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，量化参数，量化偏移量，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，一维向量，输入元素个数在有/无专家时分别为[E]/[1]。
-  - deqScale1（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，量化参数，第一个matmul的反量化缩放系数，数据类型支持UINT64、INT64、FLOAT32、BFLOAT16，[数据格式](common/数据格式.md)支持ND，输入在有/无专家时分别为[E, N1]/[N1]。
-  - deqScale2（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，量化参数，第二个matmul的反量化缩放系数，数据类型支持UINT64、INT64、FLOAT32、BFLOAT16，[数据格式](common/数据格式.md)支持ND，输入在有/无专家时分别为[E, N2]/[N2]。
-  - antiquantScale1（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，伪量化参数，第一个matmul的缩放系数，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，per-channel下输入在有/无专家时分别为[E, N1]/[N1]，per-in-group下输入在有/无专家时分别为[E, G, N1]/[G, N1]。
-  - antiquantScale2（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，伪量化参数，第二个matmul的缩放系数，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，per-channel下输入在有/无专家时分别为[E, N2]/[N2]，per-in-group下输入在有/无专家时分别为[E, G, N2]/[G, N2]。
-  - antiquantOffset1（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，伪量化参数，第一个matmul的偏移量，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，per-channel下输入在有/无专家时分别为[E, N1]/[N1]，per-in-group下输入在有/无专家时分别为[E, G, N1]/[G, N1]。
-  - antiquantOffset2（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，伪量化参数，第二个matmul的偏移量，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，per-channel下输入在有/无专家时分别为[E, N2]/[N2]，per-in-group下输入在有/无专家时分别为[E, G, N2]/[G, N2]。
-
-    **说明：**
-    G表示伪量化per-in-group场景下，antiquantOffset、antiquantScale的组数。
-  - activation（char\*，计算输入）：必选参数，Host侧的属性值，代表使用的激活函数，公式中的activation，当前支持fastgelu/gelu/relu/silu以及geglu/swiglu/reglu。
-  - innerPrecise（int64\_t，计算输入）：可选参数，Host侧的int，表示高精度或者高性能选择。数据类型支持INT64。该参数仅对FLOAT16生效，BFLOAT16和INT8不区分高精度和高性能。
-
-    - innerPrecise为0时，代表开启高精度模式，算子内部采用FLOAT32数据类型计算。
-    - innerPrecise为1时，代表高性能模式。
+  - x（aclTensor\*，计算输入）：必选参数，Device侧的aclTensor，公式中的输入x，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、BFLOAT16、INT8，支持输入的维度最少是2维[M, K1]，最多是8维。
+      - Atlas 推理系列加速卡产品：数据类型支持FLOAT16，支持输入的维度是2维[M, K1]。
+  - weight1（aclTensor\*，计算输入）：必选参数，Device侧的aclTensor，专家的权重数据，公式中的W1，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、INT4，输入在有/无专家时分别为[E, K1, N1]/[K1, N1]。
+      - Atlas 推理系列加速卡产品：数据类型支持FLOAT16，支持输入的维度是2维[K1, N1]。
+  - weight2（aclTensor\*，计算输入）：必选参数，Device侧的aclTensor，专家的权重数据，公式中的W2，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、INT4，输入在有/无专家时分别为[E, K2, N2]/[K2, N2]。
+      - Atlas 推理系列加速卡产品：数据类型支持FLOAT16，支持输入的维度是2维[K2, N2]。
+  - expertTokens（aclIntArray\*，计算输入）：可选参数，Host侧的aclIntArray类型，代表各专家的token数，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：若不为空时可支持的最大长度为256个。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+  - bias1（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，权重数据修正值，公式中的b1，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、FLOAT32、INT32，输入在有/无专家时分别为[E, N1]/[N1]。
+      - Atlas 推理系列加速卡产品：数据类型支持FLOAT16，支持输入的维度是1维[N1]。
+  - bias2（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，权重数据修正值，公式中的b2，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、FLOAT32、INT32，输入在有/无专家时分别为[E, N2]/[N2]。
+      - Atlas 推理系列加速卡产品：数据类型支持FLOAT16，支持输入的维度是1维[N2]。
+  - scale（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，量化参数，量化缩放系数，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT32，per-tensor下输入在有/无专家时均为一维向量，输入元素个数在有/无专家时分别为[E]/[1]；per-channel下输入在有/无专家时为二维向量/一维向量，输入元素个数在有/无专家时分别为[E, N1]/[N1]。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+  - offset（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，量化参数，量化偏移量，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT32，一维向量，输入元素个数在有/无专家时分别为[E]/[1]。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+  - deqScale1（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，量化参数，第一个matmul的反量化缩放系数，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持UINT64、INT64、FLOAT32、BFLOAT16，输入在有/无专家时分别为[E, N1]/[N1]。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+  - deqScale2（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，量化参数，第二个matmul的反量化缩放系数，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持UINT64、INT64、FLOAT32、BFLOAT16，输入在有/无专家时分别为[E, N2]/[N2]。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+  - antiquantScale1（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，伪量化参数，第一个matmul的缩放系数，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、BFLOAT16，per-channel下输入在有/无专家时分别为[E, N1]/[N1]，per-in-group下输入在有/无专家时分别为[E, G, N1]/[G, N1]。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+  - antiquantScale2（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，伪量化参数，第二个matmul的缩放系数，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、BFLOAT16，per-channel下输入在有/无专家时分别为[E, N2]/[N2]，per-in-group下输入在有/无专家时分别为[E, G, N2]/[G, N2]。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+  - antiquantOffset1（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，伪量化参数，第一个matmul的偏移量，[数据格式](common/数据格式.md)支持ND。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、BFLOAT16，per-channel下输入在有/无专家时分别为[E, N1]/[N1]，per-in-group下输入在有/无专家时分别为[E, G, N1]/[G, N1]。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+  - antiquantOffset2（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor，伪量化参数，第二个matmul的偏移量，[数据格式](common/数据格式.md)支持ND，。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、BFLOAT16，per-channel下输入在有/无专家时分别为[E, N2]/[N2]，per-in-group下输入在有/无专家时分别为[E, G, N2]/[G, N2]。
+      - Atlas 推理系列加速卡产品：只支持传空指针。
+    
+  - activation（char\*，计算输入）：必选参数，Host侧的属性值，代表使用的激活函数，公式中的activation。
+      - Atlas 800I A2推理产品：当前支持fastgelu/gelu/relu/silu以及geglu/swiglu/reglu。
+      - Atlas 推理系列加速卡产品：当前支持fastgelu/gelu/relu/silu。
+  - innerPrecise（int64\_t，计算输入）：可选参数，Host侧的int，表示高精度或者高性能选择。数据类型支持INT64。
+      - innerPrecise为0时，代表开启高精度模式，非量化场景下必选参数都为FLOAT16时，算子内部激活层输入输出都采用FLOAT32数据类型计算。
+      - innerPrecise为1时，代表高性能模式。
+      - Atlas 800I A2推理产品：该参数仅在非量化场景下必选参数都为FLOAT16时生效，其余场景不区分高精度和高性能。
+      - Atlas 推理系列加速卡产品：只支持传1。
   - tokensIndexFlag（bool，计算输入）：可选参数，Host侧的bool，指示expertTokens是否为索引值，数据类型支持bool。
 
     - tokensIndexFlag为true时，表示expertTokens为索引值。
     - tokensIndexFlag为false时，表示expertTokens为各专家的token数。
-  - y（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出y，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，输出维度与x一致。
+  - y（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出y，[数据格式](common/数据格式.md)支持ND，输出维度与x一致。
+      - Atlas 800I A2推理产品：数据类型支持FLOAT16、BFLOAT16。
+      - Atlas 推理系列加速卡产品：数据类型支持FLOAT16。
   - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
 - **返回值：**
@@ -130,29 +162,31 @@ y = FFN(x, weight1, weight2, tokens, bias1, bias2, activateType)  # 具体参数
   返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
 
 ## 约束与限制
-
-- 含BFLOAT16数据类型的场景仅支持Atlas A2 训练系列产品。
-- 有专家时，专家数据的总数需要与x的M保持一致。
-- 激活层为geglu/swiglu/reglu时，仅支持无专家分组时的FLOAT16高性能场景（FLOAT16场景指类型为aclTensor的必选参数数据类型都为FLOAT16的场景），且N1=2\*K2。
-- 激活层为gelu/fastgelu/relu/silu时，支持有专家或无专家分组的FLOAT16高精度及高性能场景、BFLOAT16场景、量化场景及伪量化场景，且N1=K2。
 - 所有场景下需满足K1=N2, K1<65536, K2<65536, M轴在32Byte对齐后小于INT32的最大值。
-- 非量化场景不能输入量化参数和伪量化参数，量化场景不能输入伪量化参数，伪量化场景不能输入量化参数。
-- 量化场景参数类型：x为INT8、weight为INT8、bias为INT32、scale为FLOAT32、offset为FLOAT32，其余参数类型根据y不同分两种情况：
-  - y为FLOAT16，deqScale支持数据类型：UINT64、INT64、FLOAT32；
-  - y为BFLOAT16，deqScale支持数据类型：BFLOAT16；
-  - 要求deqScale1与deqScale2的数据类型保持一致。
-- 量化场景支持scale的per-channel模式参数类型：x为INT8、weight为INT8、bias为INT32、scale为FLOAT32、offset为FLOAT32，其余参数类型根据y不同分两种情况：
-  - y为FLOAT16，deqScale支持数据类型：UINT64、INT64；
-  - y为BFLOAT16，deqScale支持数据类型：BFLOAT16；
-  - 要求deqScale1与deqScale2的数据类型保持一致。
-- 伪量化场景支持两种不同参数类型：
-  - y为FLOAT16、x为FLOAT16、bias为FLOAT16，antiquantScale为FLOAT16、antiquantOffset为FLOAT16，weight支持数据类型INT8和INT4。
-  - y为BFLOAT16、x为BFLOAT16、bias为FLOAT32，antiquantScale为BFLOAT16、antiquantOffset为BFLOAT16，weight支持数据类型INT8和INT4。
-- 当weight1/weight2的数据类型为INT4时，其shape最后一维必须为偶数。
-- 伪量化场景，per-in-group下，antiquantScale1和antiquantOffset1中的组数G要能被K1整除，antiquantScale2和antiquantOffset2中的组数G要能被K2整除。
-- innerPrecise参数在BFLOAT16非量化场景，只能配置为0；FLOAT16非量化场景，可以配置为0或者1；量化或者伪量化场景，0和1都可配置，但是配置后不生效。
-- tokensIndexFlag为true且有专家（expertTokens不为空）时，expertTokens中的数值必须满足：如果i和j都是expertTokens中有效的数组索引，且j大于i，那么expertTokens中第j个元素的数值大于或者等于expertTokens中第i个元素的数值。
-- Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持无专家场景非量化高性能模式，x和y仅支持2维，输入输出数据类型均为FLOAT16，激活层仅支持gelu/fastgelu/relu/silu。
+- Atlas 800I A2推理产品：
+  - 有专家时，专家数据的总数需要与x的M保持一致。
+  - 激活层为geglu/swiglu/reglu时，仅支持无专家分组时的FLOAT16高性能场景（FLOAT16场景指类型为aclTensor的必选参数数据类型都为FLOAT16的场景），且N1=2\*K2。
+  - 激活层为gelu/fastgelu/relu/silu时，支持有专家或无专家分组的FLOAT16高精度及高性能场景、BFLOAT16场景、量化场景及伪量化场景，且N1=K2。
+  - 非量化场景不能输入量化参数和伪量化参数，量化场景不能输入伪量化参数，伪量化场景不能输入量化参数。
+  - 量化场景参数类型：x为INT8、weight为INT8、bias为INT32、scale为FLOAT32、offset为FLOAT32，其余参数类型根据y不同分两种情况：
+    - y为FLOAT16，deqScale支持数据类型：UINT64、INT64、FLOAT32；
+    - y为BFLOAT16，deqScale支持数据类型：BFLOAT16；
+    - 要求deqScale1与deqScale2的数据类型保持一致。
+  - 量化场景支持scale的per-channel模式参数类型：x为INT8、weight为INT8、bias为INT32、scale为FLOAT32、offset为FLOAT32，其余参数类型根据y不同分两种情况：
+    - y为FLOAT16，deqScale支持数据类型：UINT64、INT64；
+    - y为BFLOAT16，deqScale支持数据类型：BFLOAT16；
+    - 要求deqScale1与deqScale2的数据类型保持一致。
+  - 伪量化场景支持两种不同参数类型：
+    - y为FLOAT16、x为FLOAT16、bias为FLOAT16，antiquantScale为FLOAT16、antiquantOffset为FLOAT16，weight支持数据类型INT8和INT4。
+    - y为BFLOAT16、x为BFLOAT16、bias为FLOAT32，antiquantScale为BFLOAT16、antiquantOffset为BFLOAT16，weight支持数据类型INT8和INT4。
+  - 当weight1/weight2的数据类型为INT4时，其shape最后一维必须为偶数。
+  - 伪量化场景，per-in-group下，antiquantScale1和antiquantOffset1中的组数G要能被K1整除，antiquantScale2和antiquantOffset2中的组数G要能被K2整除。
+  - innerPrecise参数在BFLOAT16非量化场景，只能配置为0；FLOAT16非量化场景，可以配置为0或者1；量化或者伪量化场景，0和1都可配置，但是配置后不生效。
+  - tokensIndexFlag为true且有专家（expertTokens不为空）时，expertTokens中的数值必须满足：如果i和j都是expertTokens中有效的数组索引，且j大于i，那么expertTokens中第j个元素的数值大于或者等于expertTokens中第i个元素的数值。
+  
+- Atlas 推理系列加速卡产品:
+  - 只支持无专家场景。
+  - 需满足N1=K2。
 
 ## 算子原型
 
