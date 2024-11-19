@@ -442,20 +442,20 @@ ge::graphStatus FFNTiling::TilingCalcAndSetting(const gert::TilingContext *conte
 {
     if (is310P) {
         OPS_ERR_IF(CalMM1TilingBaseMNKBasicBlock(context, platInfo) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "Calculate mm1 baseMNK failed!"), return ge::GRAPH_FAILED);
+                   OPS_LOG_W(context, "Calculate mm1 baseMNK failed!"), return ge::GRAPH_FAILED);
         OPS_ERR_IF(CalMM2TilingBaseMNKBasicBlock(context, platInfo) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "Calculate mm2 baseMNK failed!"), return ge::GRAPH_FAILED);
+                   OPS_LOG_W(context, "Calculate mm2 baseMNK failed!"), return ge::GRAPH_FAILED);
     } else {
         OPS_ERR_IF(CalMM1TilingBaseMNK(context, platInfo) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "Calculate mm1 baseMNK failed!"), return ge::GRAPH_FAILED);
+                   OPS_LOG_W(context, "Calculate mm1 baseMNK failed!"), return ge::GRAPH_FAILED);
         OPS_ERR_IF(CalMM2TilingBaseMNK(platInfo) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "Calculate mm2 baseMNK failed!"), return ge::GRAPH_FAILED);
+                   OPS_LOG_W(context, "Calculate mm2 baseMNK failed!"), return ge::GRAPH_FAILED);
     }
 
     OPS_ERR_IF(FFNSetMM1Tiling(context, platInfo, matmulDtype) != ge::GRAPH_SUCCESS,
-               OPS_REPORT_VECTOR_INNER_ERR(context, "Set mm1 tiling failed!"), return ge::GRAPH_FAILED);
+               OPS_LOG_W(context, "Set mm1 tiling failed!"), return ge::GRAPH_FAILED);
     OPS_ERR_IF(FFNSetMM2Tiling(context, platInfo, matmulDtype) != ge::GRAPH_SUCCESS,
-               OPS_REPORT_VECTOR_INNER_ERR(context, "Set mm2 tiling failed!"), return ge::GRAPH_FAILED);
+               OPS_LOG_W(context, "Set mm2 tiling failed!"), return ge::GRAPH_FAILED);
 
     OPS_LOG_I(context, "Calc tiling success!");
     isTilingDataValid = true;
@@ -898,7 +898,7 @@ ge::graphStatus FFNTiling::CalMM1BaseM(const gert::TilingContext *context, const
         return ge::GRAPH_FAILED;
     }
     OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, baseM) != ge::GRAPH_SUCCESS,
-               OPS_REPORT_VECTOR_INNER_ERR(context, "calculate ub failed."), return ge::GRAPH_FAILED);
+               OPS_LOG_W(context, "calculate ub failed."), return ge::GRAPH_FAILED);
 
     uint32_t maxBaseM = std::min<uint32_t>(SixteenAlign(maxTokens), MAX_BASEM);
     baseM = std::min<uint32_t>(mm1VaildUbBytes / baseN, baseM);
@@ -924,7 +924,7 @@ ge::graphStatus FFNTiling::CalMM1TilingBaseMNBasicBlock(const gert::TilingContex
     float lastRatio = 0.f;
     for (uint32_t tmpBaseN = baseN; tmpBaseN >= SMALL_TOKEN_BOUND; tmpBaseN -= TINY_TOKEN_BOUND) {
         OPS_ERR_IF(CalMM1BaseM(context, tmpBaseN, l0CSize, mm1VaildUbBytes, baseM) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "calculate mm1 baseM failed."), return ge::GRAPH_FAILED);
+                   OPS_LOG_W(context, "calculate mm1 baseM failed."), return ge::GRAPH_FAILED);
         uint32_t blockDimN = Ceil(n1, tmpBaseN);
         uint64_t curBasicBlkOperTimes = Ceil(Ceil(maxTokens, baseM) * blockDimN, coreNum) * coreNum;
         if (curBasicBlkOperTimes < basicBlkOperTimes) {
@@ -1002,9 +1002,9 @@ ge::graphStatus FFNTiling::CalMM1TilingBaseMNKBasicBlock(const gert::TilingConte
     uint32_t baseN = std::min<uint32_t>(SixteenAlign(n1), BEST_BASEN);
 
     OPS_ERR_IF(FFNSetUbDivideBlk() != ge::GRAPH_SUCCESS,
-               OPS_REPORT_VECTOR_INNER_ERR(context, "set ub device block failed."), return ge::GRAPH_FAILED);
+               OPS_LOG_W(context, "set ub device block failed."), return ge::GRAPH_FAILED);
     OPS_ERR_IF(CalMM1BaseM(context, baseN, platInfo.l0CSize, mm1VaildUbBytes, baseM1_) != ge::GRAPH_SUCCESS,
-               OPS_REPORT_VECTOR_INNER_ERR(context, "calculate mm1 baseM failed."), return ge::GRAPH_FAILED);
+               OPS_LOG_W(context, "calculate mm1 baseM failed."), return ge::GRAPH_FAILED);
     uint32_t blockDimM = Ceil(maxTokens, baseM1_);
     uint64_t blockDim = blockDimM * Ceil(n1, baseN);
     uint64_t basicBlkOperTimes = Ceil(blockDim, coreNum) * coreNum;
@@ -1018,11 +1018,11 @@ ge::graphStatus FFNTiling::CalMM1TilingBaseMNKBasicBlock(const gert::TilingConte
         } else {
             OPS_ERR_IF(CalMM1TilingBaseMNBasicBlock(context, platInfo.l0CSize, mm1VaildUbBytes, basicBlkOperTimes,
                                                     baseN) != ge::GRAPH_SUCCESS,
-                       OPS_REPORT_VECTOR_INNER_ERR(context, "mm1 calculate baseMN failed."), return ge::GRAPH_FAILED);
+                       OPS_LOG_W(context, "mm1 calculate baseMN failed."), return ge::GRAPH_FAILED);
         }
     } else {
         OPS_ERR_IF(CalMMTilingBaseMNBasicBlock(basicBlkOperTimes, n1, baseM1_, baseN) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "mm1 calculate baseMN failed."), return ge::GRAPH_FAILED);
+                   OPS_LOG_W(context, "mm1 calculate baseMN failed."), return ge::GRAPH_FAILED);
     }
 
     // calculate baseK in considering l0B double buffer, so divide 2
@@ -1075,7 +1075,7 @@ ge::graphStatus FFNTiling::CalMM1TilingBaseMNK(const gert::TilingContext *contex
     uint32_t baseM = mm1VaildUbBytes / (baseN * xDataTypeSize);
     if (FFNSetUbDivideBlk() == ge::GRAPH_SUCCESS) {
         OPS_ERR_IF(FFNCalUbSize(baseN, ubDivideBlkNum, ubIoBlkNum, baseM) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "calculate ub failed."), return ge::GRAPH_FAILED);
+                   OPS_LOG_W(context, "calculate ub failed."), return ge::GRAPH_FAILED);
     }
     baseM = SixteenAlign(baseM);
     if (baseM == 0) {
@@ -1108,7 +1108,7 @@ ge::graphStatus FFNTiling::CalMM2TilingBaseMNKBasicBlock(const gert::TilingConte
     uint64_t blockDim = Ceil(maxTokens, baseM) * Ceil(n2, baseN);
     uint64_t basicBlkOperTimes = Ceil(blockDim, coreNum) * coreNum;
     OPS_ERR_IF(CalMMTilingBaseMNBasicBlock(basicBlkOperTimes, n2, baseM, baseN) != ge::GRAPH_SUCCESS,
-               OPS_REPORT_VECTOR_INNER_ERR(context, "mm2 calculate baseMN failed."), return ge::GRAPH_FAILED);
+               OPS_LOG_W(context, "mm2 calculate baseMN failed."), return ge::GRAPH_FAILED);
 
     // calculate baseK in considering l0B double buffer, so divide 2
     baseK2_ = (platInfo.l0BSize / CONSTANT_TWO) / (baseN * xDataTypeSize);
