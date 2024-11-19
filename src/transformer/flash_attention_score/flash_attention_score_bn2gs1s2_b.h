@@ -15,9 +15,17 @@
 
 #ifndef FLASH_ATTENTION_SCORE_BN2GS1S2_B_H
 #define FLASH_ATTENTION_SCORE_BN2GS1S2_B_H
+#define FA_BN2GS1S2B_FUNCTION_TEMPLATE                                                                                 \
+    template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop,              \
+              typename INPUT_T, typename T, bool isBasicBlock, LayoutMode layout, STemplateType s1TemplateType,        \
+              STemplateType s2TemplateType, DTemplateType dTemplateType>
+#define FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE                                                                          \
+    implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, layout, s1TemplateType, s2TemplateType, \
+    dTemplateType
 
 #include "util.h"
 #include "dropmask.h"
+#include "flash_attention_score_common.h"
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 #include "lib/matmul_intf.h"
@@ -48,10 +56,43 @@ struct SplitBNz2NdInfo {
     int64_t bmmResOffset;
 };
 
+template <STemplateType s1TemplateType, STemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ const constexpr MatmulConfig GetBn2gs1s2BMm1Config()
+{
+    constexpr uint32_t baseM = static_cast<uint32_t>(s1TemplateType);
+    constexpr uint32_t baseN = static_cast<uint32_t>(s2TemplateType);
+    constexpr uint32_t baseK = static_cast<uint32_t>(dTemplateType);
+    return MatmulConfig{true,  false, false, baseM, baseN,
+                        baseK, false, false, false, false,
+                        0,     0,     0,     0,     0,
+                        0,     0,     0,     true,  false,
+                        false, false, false, true,  BatchMode::BATCH_LESS_THAN_L1,
+                        true,  true,  false, false, false,
+                        false};
+}
+
+template <STemplateType s1TemplateType, STemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ const constexpr MatmulConfig GetBn2gs1s2BMm2Config()
+{
+    constexpr uint32_t baseM = static_cast<uint32_t>(s1TemplateType);
+    constexpr uint32_t baseN = static_cast<uint32_t>(dTemplateType);
+    constexpr uint32_t baseK = static_cast<uint32_t>(s2TemplateType);
+    return MatmulConfig{true,  false, false, baseM, baseN,
+                        baseK, false, false, false, false,
+                        0,     0,     0,     0,     0,
+                        0,     0,     0,     true,  false,
+                        false, false, false, true,  BatchMode::BATCH_LESS_THAN_L1,
+                        true,  true,  false, false, false,
+                        false};
+}
+
 // INPUT_T - means data type for input
 // T       - means data type when calc
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T = INPUT_T, bool isBasicBlock = false, LayoutMode layout = LayoutMode::BNGS1S2>
+          typename T = INPUT_T, bool isBasicBlock = false, LayoutMode layout = LayoutMode::BNGS1S2,
+          STemplateType s1TemplateType = STemplateType::STemplateUnknow,
+          STemplateType s2TemplateType = STemplateType::STemplateUnknow,
+          DTemplateType dTemplateType = DTemplateType::DTemplateUnknow>
 class FlashAttentionScoreBn2gs1s2B {
 public:
     __aicore__ inline FlashAttentionScoreBn2gs1s2B(){};
@@ -67,16 +108,34 @@ public:
     using b1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, true, layout>;
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, float, false, LayoutMode::BNGS1S2>;
     using c1Type = MatmulType<TPosition::GM, CubeFormat::ND, T, false, LayoutMode::BNGS1S2>;
-    matmul::Matmul<a1Type, b1Type, c1Type, bias1Type> bmm1;
+    constexpr static MatmulConfig mm1Config = GetBn2gs1s2BMm1Config<s1TemplateType, s2TemplateType, dTemplateType>();
+    constexpr static MatmulApiStaticTiling stcMm1Tiling =
+        matmul::GetMatmulApiTiling<a1Type, b1Type, c1Type, bias1Type>(mm1Config);
+    using modeTypeMm1 = typename AscendC::Conditional<
+        (s1TemplateType == STemplateType::STemplateUnknow),
+        matmul::Matmul<a1Type, b1Type, c1Type, bias1Type>,
+        matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, stcMm1Tiling>>::type;
+    modeTypeMm1 bmm1;
 
     using a2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::BNGS1S2>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, layout>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float, false, layout>;
     using c2Type = MatmulType<TPosition::GM, CubeFormat::ND, T, false, LayoutMode::BNGS1S2>;
-    matmul::Matmul<a2Type, b2Type, c2Type, bias2Type> bmm2;
+    constexpr static MatmulConfig mm2Config = GetBn2gs1s2BMm2Config<s1TemplateType, s2TemplateType, dTemplateType>();
+    constexpr static MatmulApiStaticTiling stcMm2Tiling =
+        matmul::GetMatmulApiTiling<a2Type, b2Type, c2Type, bias2Type>(mm2Config);
+    using modeTypeMm2 = typename AscendC::Conditional<
+        (s1TemplateType == STemplateType::STemplateUnknow),
+        matmul::Matmul<a2Type, b2Type, c2Type, bias2Type>,
+        matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2Tiling>>::type;
+    modeTypeMm2 bmm2;
 
     using c2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T, false, LayoutMode::BNGS1S2>;
-    matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type> bmm2Nz;
+    using modeTypeMm2Nz = typename AscendC::Conditional<
+        (s1TemplateType == STemplateType::STemplateUnknow),
+        matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type>,
+        matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, stcMm2Tiling>>::type;
+    modeTypeMm2Nz bmm2Nz;
 
 protected:
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
@@ -86,12 +145,12 @@ protected:
                                      __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
                                      const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void WaitBmm1Result();
-    template <typename T2, const MatmulConfig &MM_CFG>
-    __aicore__ inline void WaitBmm2Result(matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2);
+    template <typename T2, const auto &TILING>
+    __aicore__ inline void WaitBmm2Result(matmul::Matmul<a2Type, b2Type, T2, bias2Type, TILING> &bmm2);
     __aicore__ inline void IterateBmm1(SplitBExtraInfo &extraInfo);
-    template <typename T2, const MatmulConfig &MM_CFG>
+    template <typename T2, const auto &TILING>
     __aicore__ inline void IterateBmm2(SplitBExtraInfo &extraInfo,
-                                       matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2);
+                                       matmul::Matmul<a2Type, b2Type, T2, bias2Type, TILING> &bmm2);
     __aicore__ inline void NzToNd(SplitBNz2NdInfo &nz2NdInfo, const GlobalTensor<T> &bmmResGm,
                                   LocalTensor<T> &tempUb, LocalTensor<T> &bmmResUb);
     __aicore__ inline void AtenmaskBoolCopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTensor<uint8_t> &srcTensor,
@@ -234,14 +293,13 @@ protected:
     DropMaskInfo dropMaskInfo = {0};
 };
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, layout>::Init(
-    __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
-    __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix, __gm__ uint8_t *attenMask, __gm__ uint8_t *softmaxMax,
-    __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
-    const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::Init(
+                                __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
+                                __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix,
+                                __gm__ uint8_t *attenMask, __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum,
+                                __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
+                                const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe)
 {
     this->InitInput(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
                     softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
@@ -257,25 +315,25 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-                             layout>::SetTiling(const FlashAttentionScoreGeneralTilingData *__restrict tilingData)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::SetTiling(
+    const FlashAttentionScoreGeneralTilingData *__restrict tilingData)
 {
     // copy base params
     this->tilingData = tilingData;
 };
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
 __aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::InitInput(
-    __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
-    __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix, __gm__ uint8_t *attenMask, __gm__ uint8_t *softmaxMax,
-    __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
-    const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe)
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::InitInput(
+                                                __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
+                                                __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
+                                                __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix,
+                                                __gm__ uint8_t *attenMask, __gm__ uint8_t *softmaxMax,
+                                                __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut,
+                                                __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
+                                                const FlashAttentionScoreGeneralTilingData *__restrict tiling,
+                                                TPipe *tPipe)
 {
     this->blockIdx = GetBlockIdx();
     this->pipe = tPipe;
@@ -360,10 +418,8 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     this->attenMaskCompressMode = this->tilingData->inputParams.attenMaskCompressMode;
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                    isBasicBlock, layout>::ComputeConstexpr()
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ComputeConstexpr()
 {
     // 计算轴的乘积
     this->s1S2 = this->tilingData->inputParams.s1Size * this->tilingData->inputParams.s2Size;
@@ -415,10 +471,8 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                    isBasicBlock, layout>::RefreshConstexpr()
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::RefreshConstexpr()
 {
     if (this->blockIdx == this->tilingData->multiCoreParams.coreNum - 1 &&
         this->boIdx == this->tilingData->coreParams.bOuterSize - 1) {
@@ -452,22 +506,16 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-                             layout>::CalBatchSize()
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::CalBatchSize()
 {
     this->tensorABatchSize =
         this->bBaseSize * this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize;
     this->tensorBBatchSize = this->bBaseSize * this->tilingData->inputParams.n2Size;
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-                             layout>::InitBuffer()
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::InitBuffer()
 {
     this->pipe->InitBuffer(this->maskTBufPing, 11 * 1024);             // 可以给attenmask 11k
     this->pipe->InitBuffer(this->maskTBufPong, 16 * 1024);             // 可以给dropoutmask和pse 16k
@@ -487,11 +535,8 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     this->pipe->InitBuffer(this->vecOut, 16384); // 16k
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-                             layout>::Process()
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::Process()
 {
     int64_t multiCoreInnerOffset = this->blockIdx * this->tilingData->multiCoreParams.splitFactorSize;
     int64_t multiCoreInnerLimit = multiCoreInnerOffset + this->tilingData->multiCoreParams.splitFactorSize;
@@ -554,20 +599,16 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                    isBasicBlock, layout>::WaitBmm1Result()
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::WaitBmm1Result()
 {
     bmm1.WaitIterateBatch();
     bmm1.End();
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::SetExtraInfo(SplitBExtraInfo &extraInfo, int64_t taskId, int64_t multiCoreInnerIdx)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::SetExtraInfo(
+    SplitBExtraInfo &extraInfo, int64_t taskId, int64_t multiCoreInnerIdx)
 {
     extraInfo.boIdx = multiCoreInnerIdx;
     extraInfo.taskId = taskId;
@@ -582,11 +623,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     extraInfo.softmaxCopyOutSize = Min(this->s1OuterSize, extraInfo.softmaxCopyOutLimit) * this->s1BaseSize;
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
 __aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::IterateBmm1(SplitBExtraInfo &extraInfo)
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::IterateBmm1(SplitBExtraInfo &extraInfo)
 {
     int64_t qCoreOffset = this->ComputeQCoreOffset(extraInfo);
     int64_t kvCoreOffset = this->ComputeKVCoreOffset(extraInfo);
@@ -602,23 +641,19 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-template <typename T2, const MatmulConfig &MM_CFG>
-__aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                    isBasicBlock, layout>::WaitBmm2Result(
-                                                            matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+template <typename T2, const auto &TILING>
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::WaitBmm2Result(
+    matmul::Matmul<a2Type, b2Type, T2, bias2Type, TILING> &bmm2)
 {
     bmm2.WaitIterateBatch();
     bmm2.End();
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-template <typename T2, const MatmulConfig &MM_CFG>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::IterateBmm2(SplitBExtraInfo &extraInfo, matmul::Matmul<a2Type, b2Type, T2, bias2Type, MM_CFG> &bmm2)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+template <typename T2, const auto &TILING>
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::IterateBmm2(
+    SplitBExtraInfo &extraInfo, matmul::Matmul<a2Type, b2Type, T2, bias2Type, TILING> &bmm2)
 {
     int64_t kvCoreOffset = this->ComputeKVCoreOffset(extraInfo);
 
@@ -637,10 +672,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::ComputeQCoreOffset(SplitBExtraInfo &extraInfo)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ComputeQCoreOffset(SplitBExtraInfo &extraInfo)
 {
     // 计算gm上的offset
     int64_t qBOffset = 0;
@@ -659,10 +693,9 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
     return qBOffset;
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::ComputeKVCoreOffset(SplitBExtraInfo &extraInfo)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ComputeKVCoreOffset(SplitBExtraInfo &extraInfo)
 {
     // 计算gm上的offset
     int64_t kvBOffset = 0;
@@ -680,11 +713,10 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
 
     return kvBOffset;
 }
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::GetBmm1Result(SplitBExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb, int64_t loopIdx)
+
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::GetBmm1Result(
+    SplitBExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb, int64_t loopIdx)
 {
     int32_t dtypeSize = sizeof(T);
     int32_t s2Align8 = (this->s2Size + 7) / 8 * 8;
@@ -734,11 +766,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     bmm1ResUb.SetShapeInfo(ShapeInfo(2, bmm1ResUbShape, DataFormat::ND));
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
 __aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::ProcessVec1(SplitBExtraInfo &extraInfo)
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(SplitBExtraInfo &extraInfo)
 {
     LocalTensor<T> stage1PingTensor = this->stage1PingBuf.template Get<T>(); // t.a 32k
     LocalTensor<T> stage1PongTensor = this->stage1PongBuf.template Get<T>(); // i.a 32k
@@ -812,8 +842,8 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
             SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
             WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
             if (this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
-                  Muls(stage1PongTensor, stage1PongTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
-                       extraInfo.vecS1BaseSize * extraInfo.s2AlignSize);
+                Muls(stage1PongTensor, stage1PongTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
+                     extraInfo.vecS1BaseSize * extraInfo.s2AlignSize);
             }
             if constexpr (hasPse == true) {
                 pipe_barrier(PIPE_V);
@@ -979,12 +1009,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     return;
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::NzToNd(SplitBNz2NdInfo &nz2NdInfo, const GlobalTensor<T> &bmmResGm, LocalTensor<T> &tempUb,
-                    LocalTensor<T> &bmmResUb)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::NzToNd(
+    SplitBNz2NdInfo &nz2NdInfo, const GlobalTensor<T> &bmmResGm, LocalTensor<T> &tempUb, LocalTensor<T> &bmmResUb)
 {
     // 1.将bmm1结果由GM搬至UB，每块数据在UB上间隔1个block，防止BANK冲突
     DataCopyParams dataCopyParams;
@@ -1045,11 +1072,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     bmmResUb.SetShapeInfo(ShapeInfo(2, bmm1ResUbShape, DataFormat::ND));
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
 __aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::ProcessVec2(SplitBExtraInfo &extraInfo)
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ProcessVec2(SplitBExtraInfo &extraInfo)
 {
     int64_t dAlign8 = (this->dSize + 7) / 8 * 8;
     event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
@@ -1130,12 +1155,10 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     return;
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::Bmm2ResultDiv(SplitBExtraInfo &extraInfo, int64_t vec2S1Idx, LocalTensor<T> &bmm2Res,
-    LocalTensor<T> &sumTensor, int64_t vec2S1BaseSize)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::Bmm2ResultDiv(
+    SplitBExtraInfo &extraInfo, int64_t vec2S1Idx, LocalTensor<T> &bmm2Res, LocalTensor<T> &sumTensor,
+    int64_t vec2S1BaseSize)
 {
     BinaryRepeatParams repeatParams;
     repeatParams.src0BlkStride = 1;
@@ -1222,11 +1245,9 @@ FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, IN
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::Bmm2DataCopyOut(SplitBExtraInfo &extraInfo, int64_t vec2S1Idx, LocalTensor<T> &bmm2Res,
-    LocalTensor<INPUT_T> &attentionOut)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::Bmm2DataCopyOut(
+    SplitBExtraInfo &extraInfo, int64_t vec2S1Idx, LocalTensor<T> &bmm2Res, LocalTensor<INPUT_T> &attentionOut)
 {
     uint32_t calcSize = bmm2Res.GetSize();
     pipe_barrier(PIPE_V);
@@ -1291,10 +1312,10 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::CopyInAttenMask(SplitBExtraInfo &extraInfo, int64_t maskOffset)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::CopyInAttenMask(SplitBExtraInfo &extraInfo,
+                                                                                     int64_t maskOffset)
 {
     if constexpr (hasAtten == true) {
         LocalTensor<uint8_t> attenMaskUb = this->maskTBufPing.template Get<uint8_t>();
@@ -1312,11 +1333,9 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::ComputeOffsetForCausal(const int64_t &delta, const uint32_t &s1BaseSize,
-                                                  const uint32_t &s2BaseSize, const uint32_t &attenMaskS2Size)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ComputeOffsetForCausal(
+    const int64_t &delta, const uint32_t &s1BaseSize, const uint32_t &s2BaseSize, const uint32_t &attenMaskS2Size)
 {
     if constexpr (hasAtten == true) {
         if (delta <= 0) {
@@ -1327,11 +1346,10 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::ComputeOffsetForPrefixRectangle(const int64_t &delta, const uint32_t &s2BaseSize,
-                                                           const uint32_t &attenMaskS2Size)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ComputeOffsetForPrefixRectangle(
+    const int64_t &delta, const uint32_t &s2BaseSize, const uint32_t &attenMaskS2Size)
 {
     if constexpr (hasAtten == true) {
         // attenMask S1 is same to S2
@@ -1345,10 +1363,9 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::ComputeAttenMaskOffset(SplitBExtraInfo &extraInfo)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ComputeAttenMaskOffset(SplitBExtraInfo &extraInfo)
 {
     if constexpr (hasAtten == true) {
         int64_t deltaCausalOrNext = 0;
@@ -1385,10 +1402,10 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::ComputeOffsetForNoCompress(SplitBExtraInfo &extraInfo)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ComputeOffsetForNoCompress(
+    SplitBExtraInfo &extraInfo)
 {
     if constexpr (hasAtten == true) {
         int64_t bOffset = 0;
@@ -1411,11 +1428,10 @@ __aicore__ inline int64_t FlashAttentionScoreBn2gs1s2B<implMode, layOutType, has
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::AtenmaskBoolCopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTensor<uint8_t> &srcTensor,
-    int64_t offset, SplitBExtraInfo &extraInfo, int32_t s2Size, int64_t totalS2Size)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::AtenmaskBoolCopyIn(
+    LocalTensor<uint8_t> &dstTensor, GlobalTensor<uint8_t> &srcTensor, int64_t offset, SplitBExtraInfo &extraInfo,
+    int32_t s2Size, int64_t totalS2Size)
 {
     extraInfo.s2AlignBlockSize = CeilDiv(s2Size, blockBytes) * blockBytes;
     uint32_t shapeArray[] = {static_cast<uint32_t>(extraInfo.vecS1BaseSize),
@@ -1440,11 +1456,9 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
     }
 }
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-    isBasicBlock, layout>::ComputeAttenMask(SplitBExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb,
-	const uint8_t maskType)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ComputeAttenMask(
+    SplitBExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb, const uint8_t maskType)
 {
     if constexpr (hasAtten == true) {
         LocalTensor<uint8_t> attenMaskUb = this->maskTBufPing.template Get<uint8_t>();
@@ -1469,11 +1483,9 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse
 }
 
 
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, LayoutMode layout>
-__aicore__ inline void
-FlashAttentionScoreBn2gs1s2B<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-    layout>::SoftMaxCompute(SplitBExtraInfo &extraInfo, LocalTensor<T> &srcTensor, int64_t loopIdx)
+FA_BN2GS1S2B_FUNCTION_TEMPLATE
+__aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::SoftMaxCompute(
+    SplitBExtraInfo &extraInfo, LocalTensor<T> &srcTensor, int64_t loopIdx)
 {
     uint32_t bmm1ResUbShape[] = {static_cast<uint32_t>(extraInfo.vecS1BaseSize),
                                  static_cast<uint32_t>(extraInfo.s2AlignSize)};

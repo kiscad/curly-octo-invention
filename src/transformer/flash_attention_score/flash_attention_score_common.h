@@ -105,6 +105,26 @@ enum class AttenMaskComputeMode {
     PREFIX_N_COMPUTE_MODE
 };
 
+// scalar 常量化枚举
+enum class STemplateType {
+    STemplateUnknow = 0,
+    Aligned16 = 16,
+    Aligned32 = 32,
+    Aligned48 = 48,
+    Aligned64 = 64,
+    Aligned80 = 80,
+    Aligned96 = 96,
+    Aligned112 = 112,
+    Aligned128 = 128,
+};
+
+enum class DTemplateType {
+    DTemplateUnknow = 0,
+    Aligned80 = 80,
+    Aligned96 = 96,
+    Aligned128 = 128,
+};
+
 struct Nz2NdInfo {
     int64_t ndFirstAxisRealSize = 0;
     int64_t ndFirstAxisBaseSize = 0;

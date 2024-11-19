@@ -169,6 +169,34 @@ enum PseEncodeType : uint8_t {
     PSE_ENCODE_ALIBI_S2_FULL = 0x11, // shape: (1024, S2)
 };
 
+enum class STemplateType : uint8_t {
+    STemplateUnknow = 0,
+    Aligned16 = 1,
+    Aligned32 = 2,
+    Aligned48 = 3,
+    Aligned64 = 4,
+    Aligned80 = 5,
+    Aligned96 = 6,
+    Aligned112 = 7,
+    Aligned128 = 8,
+};
+
+enum class DTemplateType : uint8_t {
+    DTemplateUnknow = 0,
+    Aligned80 = 5,
+    Aligned96 = 6,
+    Aligned128 = 8,
+};
+
+struct MatmulConstParams {
+    int32_t baseM;
+    int32_t baseN;
+    int32_t baseK;
+    STemplateType s1Type;
+    STemplateType s2Type;
+    DTemplateType dType;
+};
+
 template <typename T> static T AlignUp(T num1, T num2)
 {
     if (num2 == 0) {
@@ -357,6 +385,10 @@ protected:
     virtual void SetTensorSizeParams();
     virtual void SetSparseParams();
     virtual bool SetPseAlibiParams();
+    void SetScalarConst();
+    virtual void SetMatmulConstArr();
+    virtual bool CheckScalarConstCondation();
+    virtual bool MatchMatmulConst(MatmulConstParams &matmulConst);
     virtual bool InitSparseValidArray(std::vector<int64_t> &sparseValidArray, int64_t bIdx);
     virtual bool SetSparseStartIdx(const std::vector<int64_t> &sparseValidArray, MultiCoreParams &multiCoreParams);
     void SetPrefixSparseStartIdx(const std::vector<std::vector<int64_t>> &sparseValidArray,
@@ -446,6 +478,17 @@ protected:
     const int64_t *prefixNData;
     TemplateType expectTemplate;
     TemplateType actualTemplate;
+
+    int32_t mm1BaseM;
+    int32_t mm1BaseN;
+    int32_t mm1BaseK;
+    int32_t mm2BaseM;
+    int32_t mm2BaseN;
+    int32_t mm2BaseK;
+    STemplateType s1TemplateType = STemplateType::STemplateUnknow;
+    STemplateType s2TemplateType = STemplateType::STemplateUnknow;
+    DTemplateType dTemplateType = DTemplateType::DTemplateUnknow;
+    std::vector<MatmulConstParams> matmulConstArr = {};
 
     bool isSparseValidSizeAligned = false;
     bool hasPse = false;
@@ -1703,6 +1746,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::DoLibApiTiling()
     }
     SetSoftMaxTiling();
     SetDataCopyTransposeTiling();
+    SetScalarConst();
     return ge::GRAPH_SUCCESS;
 }
 
@@ -1796,6 +1840,13 @@ bool FlashAttentionScoreTilingBase::SetMatMulTiling(int64_t tmpS1BasicBlock, int
     tilingData.bmm2TilingData.set_shareMode(0);
     tilingData.bmm2TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.bmm2TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
+
+    mm1BaseM = bmm1.GetBaseM();
+    mm1BaseN = bmm1.GetBaseN();
+    mm1BaseK = bmm1.GetBaseK();
+    mm2BaseM = bmm2.GetBaseM();
+    mm2BaseN = bmm2.GetBaseN();
+    mm2BaseK = bmm2.GetBaseK();
 
     return true;
 }
@@ -2172,6 +2223,43 @@ void FlashAttentionScoreTilingBase::SetSparseParams()
     }
 }
 
+/* 在子类中设置matmulConstArr列表 */
+void FlashAttentionScoreTilingBase::SetMatmulConstArr()
+{
+    return;
+}
+
+/* 检查是否满足进行matmul常量化的基本条件 */
+bool FlashAttentionScoreTilingBase::CheckScalarConstCondation()
+{
+    return false;
+}
+
+/* 检查当前tiling中的baseMNK是否与子类枚举的常量化参数匹配 */
+bool FlashAttentionScoreTilingBase::MatchMatmulConst(MatmulConstParams &matmulConst)
+{
+    return mm1BaseM == matmulConst.baseM && mm1BaseN == matmulConst.baseN && mm1BaseK == matmulConst.baseK;
+}
+
+/* 从子类常量化枚举列表中查找匹配的参数组合 */
+void FlashAttentionScoreTilingBase::SetScalarConst()
+{
+    SetMatmulConstArr();
+    if (!(CheckScalarConstCondation())) {
+        return;
+    }
+    for (auto &matmulConst : matmulConstArr) {
+        if (MatchMatmulConst(matmulConst)) {
+            s1TemplateType = matmulConst.s1Type;
+            s2TemplateType = matmulConst.s2Type;
+            dTemplateType = matmulConst.dType;
+            break;
+        }
+    }
+    OPS_LOG_I(context_, "SetScalarConst_[s1TemplateType: %d, s2TemplateType: %d, dTemplateType: %d]",
+              s1TemplateType, s2TemplateType, dTemplateType);
+}
+
 ge::graphStatus FlashAttentionScoreTilingBase::GetWorkspaceSize()
 {
     auto &tensorSizeParams = tilingData.tensorSizeParams;
@@ -2440,12 +2528,41 @@ protected:
         return true;
     }
 
+     void SetMatmulConstArr() override
+    {
+        matmulConstArr = {
+            {128, 128, 80, STemplateType::Aligned128, STemplateType::Aligned128, DTemplateType::Aligned80},
+            {128, 128, 96, STemplateType::Aligned128, STemplateType::Aligned128, DTemplateType::Aligned96},
+            {128, 128, 128, STemplateType::Aligned128, STemplateType::Aligned128, DTemplateType::Aligned128}};
+    }
+
+    bool CheckScalarConstCondation() override
+    {
+        if (mm1BaseM == mm2BaseM && mm1BaseN == mm2BaseK && mm1BaseK == mm2BaseN && hasDropOut == false &&
+            hasAttenMask == false && hasPse == false && tilingKeyDType == DtypeEnum::BFLOAT16) {
+            if (tilingKeyLayout == LayoutType::LAYOUT_BSH ||
+                (tilingKeyLayout == LayoutType::LAYOUT_SBH &&
+                 mm1BaseK == static_cast<int64_t>(DTemplateType::Aligned96) * FRACTAL_NUM)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool MatchMatmulConst(MatmulConstParams &matmulConst) override
+    {
+        if (enableL1Reuse == true) {
+            return false;
+        }
+        return mm1BaseM == matmulConst.baseM && mm1BaseN == matmulConst.baseN && mm1BaseK == matmulConst.baseK;
+    }
+
     uint64_t GetTilingKey() const override
     {
         return GET_TILINGKEY(AxisEnum::S1, AxisEnum::D, AxisEnum::NONE, implMode, tilingKeyDType, tilingKeyLayout,
                              tilingKeyBmm1Format, tilingKeyBmm2Source, SparseEnum::ANY,
                              PerformanceOrientedEnum::BIG_DOUBLE_BUFFER, hasDropOut, hasAttenMask, hasPse,
-                             enableL1Reuse);
+                             enableL1Reuse, s1TemplateType, s2TemplateType, dTemplateType);
     }
 
     ge::graphStatus GetWorkspaceSize() override
@@ -2662,11 +2779,32 @@ protected:
         return true;
     }
 
+    void SetMatmulConstArr() override
+    {
+        matmulConstArr = {
+            {16, 16, 80, STemplateType::Aligned16, STemplateType::Aligned16, DTemplateType::Aligned80},
+            {32, 32, 80, STemplateType::Aligned32, STemplateType::Aligned32, DTemplateType::Aligned80},
+            {48, 48, 80, STemplateType::Aligned48, STemplateType::Aligned48, DTemplateType::Aligned80},
+            {64, 64, 80, STemplateType::Aligned64, STemplateType::Aligned64, DTemplateType::Aligned80},
+            {16, 16, 96, STemplateType::Aligned16, STemplateType::Aligned16, DTemplateType::Aligned96},
+            {32, 32, 96, STemplateType::Aligned32, STemplateType::Aligned32, DTemplateType::Aligned96}};
+    }
+
+    bool CheckScalarConstCondation() override
+    {
+        if (mm1BaseM == mm2BaseM && mm1BaseN == mm2BaseK && mm1BaseK == mm2BaseN &&
+            tilingKeyDType == DtypeEnum::BFLOAT16 && tilingKeyLayout == LayoutType::LAYOUT_BSH &&
+            hasDropOut == false && hasAttenMask == false && hasPse == false) {
+            return true;
+        }
+        return false;
+    }
+
     uint64_t GetTilingKey() const override
     {
         return GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, implMode, tilingKeyDType, tilingKeyLayout,
                              SparseEnum::NONE, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER, hasDropOut, hasAttenMask,
-                             hasPse);
+                             hasPse, s1TemplateType, s2TemplateType, dTemplateType);
     }
 
     bool IsCapable() override
