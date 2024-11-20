@@ -78,8 +78,8 @@ Atlas A2 训练系列产品
     | 2           | 内部生成pse 先mul再add              | - |
     | 3           | 内部生成pse 先mul再add再sqrt         | - |
 
-  - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]。[数据格式](common/数据格式.md)支持ND。
-  - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]。[数据格式](common/数据格式.md)支持ND。
+  - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]，注：T=B*S。[数据格式](common/数据格式.md)支持ND。
+  - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]，注：T=B*S。[数据格式](common/数据格式.md)支持ND。
   - softmaxOutOut（aclTensor\*，计算输出）：预留参数，暂未使用。
   - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型和shape类型与query保持一致，[数据格式](common/数据格式.md)支持ND。
   - workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
@@ -114,13 +114,12 @@ Atlas A2 训练系列产品
 - 输入query、key、value的D：Head-Dim必须相等。
 - 输入query、key、value的input_layout必须一致。
 - 输入key/value的shape必须一致。
-- 关于数据shape的约束，以inputLayout的TND为例，其中：
-
+- 关于数据shape的约束，其中：
+    -   T(B*S)：取值范围为1\~1M。
     -   B：取值范围为1\~2K。带prefixOptional的时候B最大支持1K。
     -   N：取值范围为1\~256。
     -   S：取值范围为1\~1M。
     -   D：取值范围为1\~512。
-    -   T(B*S)：取值范围为1\~1M。
 - 部分场景下，如果计算量过大可能会导致算子执行超时(aicore error类型报错，errorStr为：timeout or trap error)，此时建议做轴切分处理，注：这里的计算量会受B、S、N、D等参数的影响，值越大计算量越大。
 - band场景，preTokensOptional和nextTokensOptional之间必须要有交集。
 - prefixOptional稀疏计算场景即sparseModeOptional=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。

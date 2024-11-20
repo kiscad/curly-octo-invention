@@ -85,9 +85,9 @@ Atlas A2 训练系列产品
 
   - sparseModeOptional（int64\_t，计算输入）：Host侧的int64_t，表示sparse的模式，可选参数 。数据类型支持INT64。默认配置为0即可，支持配置值为0、1、2、3、4、6、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
-  - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]。[数据格式](common/数据格式.md)支持ND。
+  - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]。[数据格式](common/数据格式.md)支持ND。
 
-  - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]。[数据格式](common/数据格式.md)支持ND。
+  - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]。[数据格式](common/数据格式.md)支持ND。
 
   - softmaxOutOut（aclTensor\*，计算输出）：预留参数，暂未使用。
 
@@ -128,7 +128,7 @@ Atlas A2 训练系列产品
 - 输入query、key、value、realShiftOptional的数据类型必须一致。
 - 输入key/value的shape必须一致。
 - 支持输入query的N和key/value的N不相等，但必须成比例关系，即Nq/Nkv必须是非0整数，Nq取值范围1~256。当Nq/Nkv > 1时，即为GQA(grouped-query attention)；当Nkv=1时，即为MQA(multi-query attention)。本文如无特殊说明，N表示的是Nq。
-- 关于数据shape的约束，以inputLayout的TND为例，其中：
+- 关于数据shape的约束，其中：
     - T(B*S)：取值范围为1\~1M。
     - B：取值范围为1\~2K。带prefixOptional的时候B最大支持1K。
     - N：取值范围为1\~256。
