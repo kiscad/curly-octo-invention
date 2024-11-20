@@ -2019,6 +2019,28 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     {},                                      /* qStartIdxTensorData */
                     {})                                      /* kvStartIdxTensorData */
             ),
+    FasCase("Fas_Redline_SpecCore_Case_run_kernel_tnd_basicBlock1", true,           /* CaseName, Enable */
+            "",                                              /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
+                   ExpectInfo(true,                          /* ExpectSuccess */
+                              10000000000022410943UL,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)),    /* ExpectTilingBlockDim */
+            FaParam(2, 1, 1, 1, 64, 72,                    /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT, LayoutType::TND, /* Dtype, Layout */
+                    0.08838f, 0.9f, 65535, 65535,                /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 0, 1,                                 /* InnerPrecise, SparseMode, pseType */
+                    PseShapeType::NONE,                /* PseShapeType */
+                    DropMaskShapeType::NONE,                 /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,              /* PaddingMaskShapeType */
+                    AttenMaskShapeType::NONE,      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                   /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                   /* PrefixShapeType */
+                    {},                                      /* PrefixTensorData */
+                    {10001, 9, 1},                            /* ActualSeqQLenList */
+                    {64, 23, 513},                                    /* ActualSeqKVLenList */
+                    {},                                      /* qStartIdxTensorData */
+                    {})                                      /* kvStartIdxTensorData */
+            ),
     FasCase("Fas_Redline_SpecCore_Case_run_kernel_tnd_basicBlock2", true,           /* CaseName, Enable */
             "",                                              /* DebugInfo */
             OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */

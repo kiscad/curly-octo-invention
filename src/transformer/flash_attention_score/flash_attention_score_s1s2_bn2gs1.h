@@ -65,7 +65,6 @@ constexpr int64_t GM_DOUBLE_BUFFER = 2;
 constexpr int64_t INVALID_OFFSET = INT64_MIN;
 constexpr int64_t SPLIT_S2_SIZE_LIMIT = 1024;
 constexpr AscendC::SoftmaxConfig SOFTMAX_DEFAULT_CFG = {false};
-constexpr AscendC::SoftmaxConfig SOFTMAX_REDUCE_CFG = {false, 0, 0, AscendC::SoftmaxMode::SOFTMAX_OUTPUT_WITHOUT_BRC};
 
 __aicore__ const constexpr MatmulConfig &GetMmCfg(bool enableL1Reuse)
 {
@@ -1850,7 +1849,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                                                                                 sizeof(T),
                                                                                 apiTmpBuffer.GetSize() / sizeof(T),
                                                                                 false, true, false, true);
-                SoftmaxFlashV2<T, false, true, true, false, SOFTMAX_REDUCE_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                SoftmaxFlashV2<T, false, true, true, false, SOFTMAX_DEFAULT_CFG, true>(srcTensor, sumUb, maxUb, srcTensor, expUb,
                                                                                        sumUb, maxUb, apiTmpBuffer, newTiling);
             } else {
                 SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
@@ -1868,7 +1867,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                                                                             sizeof(T),
                                                                             apiTmpBuffer.GetSize() / sizeof(T),
                                                                             false, false, false, true);
-            SoftmaxFlashV2<T, false, true, false, false, SOFTMAX_REDUCE_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+            SoftmaxFlashV2<T, false, true, false, false, SOFTMAX_DEFAULT_CFG, true>(srcTensor, sumUb, maxUb, srcTensor, expUb,
                                                                              sumUb, maxUb, apiTmpBuffer, newTiling);
             } else {
                 SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize,
@@ -1886,7 +1885,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                 SoftMaxTiling newTiling =
                     AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vec1S1RealSize, extraInfo.s2AlignedSize, sizeof(T),\
                     sizeof(T), apiTmpBuffer.GetSize() / sizeof(T), true, true, false, true);
-                SoftmaxFlashV2<T, true, true, true, false, SOFTMAX_REDUCE_CFG>(
+                SoftmaxFlashV2<T, true, true, true, false, SOFTMAX_DEFAULT_CFG, true>(
                     srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer, newTiling);
             } else {
                 SoftMaxTiling newTiling =
@@ -1902,7 +1901,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                     AscendC::SoftMaxFlashV2TilingFuncImpl(
                         extraInfo.vec1S1RealSize, extraInfo.s2AlignedSize, sizeof(T), sizeof(T),\
                         apiTmpBuffer.GetSize() / sizeof(T), true, false, false, true);
-                SoftmaxFlashV2<T, true, true, false, false, SOFTMAX_REDUCE_CFG>(
+                SoftmaxFlashV2<T, true, true, false, false, SOFTMAX_DEFAULT_CFG, true>(
                     srcTensor, sumUb, maxUb, srcTensor, expUb, sumUb, maxUb, apiTmpBuffer, newTiling);
             } else {
                 SoftMaxTiling newTiling =
