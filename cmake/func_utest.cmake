@@ -885,7 +885,7 @@ function(OpsTest_AddLaunch)
     set(_UTest_OpTilingLibrary)
     set(_UTest_Main)                     # UTest 用例可执行程序(常规)
     set(_UTest_Main_Aclnn)               # UTest 用例可执行程序(Aclnn)
-    set(_Utest_Executable)               # 避免底仓资源抢占, 串行执行每个可执行文件
+    set(_Utest_Executable)               # 为提高PR场景执行效率, PR场景各可执行文件并行执行, 否则串行执行
     add_custom_target(ops_test_utest)
 
     # OpApi 动态库(可选)
@@ -926,7 +926,11 @@ function(OpsTest_AddLaunch)
             )
             add_dependencies(${_UTest_Main} ${_UTest_OpTilingLibrary})
             add_dependencies(ops_test_utest ${_UTest_Main})
-            list(APPEND _Utest_Executable ${_UTest_Main})
+            if (TESTS_UT_OPS_TEST_CI_PR)
+                OpsTest_RunLaunch(TARGET ${_UTest_Main} EXECUTABLE ${_UTest_Main})
+            else ()
+                list(APPEND _Utest_Executable ${_UTest_Main})
+            endif ()
         endforeach ()
     endif ()
 
@@ -974,13 +978,19 @@ function(OpsTest_AddLaunch)
         )
         add_dependencies(${_UTest_Main_Aclnn} ${_UTest_OpProtoLibrary} ${_UTest_OpTilingLibrary})
         add_dependencies(ops_test_utest ${_UTest_Main_Aclnn})
-        list(APPEND _Utest_Executable ${_UTest_Main_Aclnn})
+        if (TESTS_UT_OPS_TEST_CI_PR)
+            OpsTest_RunLaunch(TARGET ${_UTest_Main_Aclnn} EXECUTABLE ${_UTest_Main_Aclnn})
+        else ()
+            list(APPEND _Utest_Executable ${_UTest_Main_Aclnn})
+        endif ()
     endif ()
 
-    # 串行执行各个可执行文件
-    foreach (_Exe ${_Utest_Executable})
-        OpsTest_RunLaunch(TARGET ops_test_utest EXECUTABLE ${_Exe})
-    endforeach ()
+    # 为提高PR场景执行效率, PR场景各可执行文件并行执行, 否则串行执行
+    if (NOT TESTS_UT_OPS_TEST_CI_PR)
+        foreach (_Exe ${_Utest_Executable})
+            OpsTest_RunLaunch(TARGET ops_test_utest EXECUTABLE ${_Exe})
+        endforeach ()
+    endif ()
 
     # 生成覆盖率
     set(_FilterDirectories)
