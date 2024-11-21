@@ -420,19 +420,21 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessPseInfo(const 
             return ge::GRAPH_FAILED;
         }
         OPS_ERR_IF(fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND,
-                OPS_REPORT_VECTOR_INNER_ERR(context_, "INNER Pse alibi only support BAND_LEFT_UP_CAUSAL sparse type."), return ge::GRAPH_FAILED);
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "INNER Pse dose not support sparse mode 7."), return ge::GRAPH_FAILED);
         if (fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL) {
             for (int64_t i = 0; i < fBaseParams.b; i++) {
                 if (i == 0) {
-                    if (fBaseParams.actualSeqQlen[i] - fBaseParams.actualSeqKvlen[i] + fBaseParams.qStartIdx - fBaseParams.kvStartIdx == 0) {
+                    if (fBaseParams.actualSeqQlen[0] - fBaseParams.actualSeqKvlen[0] + fBaseParams.qStartIdx - fBaseParams.kvStartIdx == 0) {
                         continue;
                     } else {
-                        OPS_LOG_E(context_, "INNER Pse alibi only support when actualSeqQLen and actualSeqKvLen are equal.");
+                        OPS_LOG_E(context_, "INNER Pse sparse mode 8 is only supported when actualSeqQlen[0] %ld + qStartIdx %ld - actualSeqKvlen[0] %ld - kvStartIdx %ld == 0.",
+                        fBaseParams.actualSeqQlen[0], fBaseParams.qStartIdx, fBaseParams.actualSeqKvlen[0], fBaseParams.kvStartIdx);
                         return ge::GRAPH_FAILED;
                     }
                 }
                 if (fBaseParams.actualSeqQlen[i]  != fBaseParams.actualSeqKvlen[i]) {
-                    OPS_LOG_E(context_, "INNER Pse alibi only support when actualSeqQLen and actualSeqKvLen are equal.");
+                    OPS_LOG_E(context_, "INNER Pse sparse mode 8 is only supported when actualSeqQLen[%ld] %ld and actualSeqKvLen[%ld] %ld are equal.",
+                     i, fBaseParams.actualSeqQlen[i], i, fBaseParams.actualSeqKvlen[i]);
                     return ge::GRAPH_FAILED;
                 }
             }
@@ -907,6 +909,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetShapeAttrsInfo()
         return ret;
     }
 
+    SetQKVStartIdx();
     ret = ProcessPseInfo(inputLayout);
     if (ret != ge::GRAPH_SUCCESS) {
         PrintShapeInfo();
@@ -944,7 +947,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::DoOpTiling()
                OPS_LOG_W(context_, "get DoPreTiling fail."),
                return ret);
 
-    SetQKVStartIdx();
     ret = DoPostTiling();
     OPS_ERR_IF(ret != ge::GRAPH_SUCCESS,
                OPS_LOG_W(context_, "get DoPostTiling fail."),

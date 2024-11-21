@@ -336,6 +336,58 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    {4, 6, 5, 3},                                   /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
                    {})                                             /* KVStartIdxTensorData */
+           ),
+    FaCase("Fa_Pse_Tc_012", true,                                  /* CaseName, Enable */
+           "",                                                     /* DebugInfo */
+           OpInfo(ControlInfo(false, false),                       /* RunTiling, RunKernel */
+                  ExpectInfo(false,                                /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfo(false,                                /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           FaParam(3, 1, 1, 32, 32, 16,                            /* B, N2, G, S1, S2, D */
+                   ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                   0.08838f, 1.0f, 65535, 65536,                   /* Scale, KeepProb, PreTokens, NxtTokens */
+                   0, 8, 2,                                        /* InnerPrecise, SparseMode, PseType */
+                   PseShapeType::SLOPE_B_N1,                       /* PseShapeType */
+                   DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                   PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                   AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                   ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                   PrefixShapeType::NONE,                          /* PrefixShapeType */
+                   {},                                             /* PrefixTensorData */
+                   {4, 4, 2, 4},                                   /* ActualSeqQLenTensorData */
+                   {4, 6, 1, 3},                                   /* actualSeqKVLenTensorData */
+                   {},                                             /* QStartIdxTensorData */
+                   {})                                             /* KVStartIdxTensorData */
+           ),
+    FaCase("Fa_Pse_Tc_013", true,                                  /* CaseName, Enable */
+           "",                                                     /* DebugInfo */
+           OpInfo(ControlInfo(false, false),                       /* RunTiling, RunKernel */
+                  ExpectInfo(false,                                /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfo(false,                                /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           FaParam(3, 1, 1, 32, 32, 16,                            /* B, N2, G, S1, S2, D */
+                   ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                   0.08838f, 1.0f, 65535, 65536,                   /* Scale, KeepProb, PreTokens, NxtTokens */
+                   0, 8, 3,                                        /* InnerPrecise, SparseMode, PseType */
+                   PseShapeType::SLOPE_N1,                         /* PseShapeType */
+                   DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                   PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                   AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                   ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                   PrefixShapeType::NONE,                          /* PrefixShapeType */
+                   {},                                             /* PrefixTensorData */
+                   {5, 4, 2, 4},                                   /* ActualSeqQLenTensorData */
+                   {4, 6, 2, 3},                                   /* actualSeqKVLenTensorData */
+                   {},                                             /* QStartIdxTensorData */
+                   {})                                             /* KVStartIdxTensorData */
            )
 
 );
