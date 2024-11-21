@@ -365,12 +365,16 @@ bool Context::DetectPosit(char **bgn, char **end, const char *fPrefix, const cha
 
 void Context::DetectValue(std::string &sub, int64_t &value)
 {
-    value = std::stoll(sub);
+    if (!sub.empty()) {
+        value = std::stoll(sub);
+    }
 }
 
 void Context::DetectValue(std::string &sub, uint64_t &value)
 {
-    value = std::stoul(sub);
+    if (!sub.empty()) {
+        value = std::stoul(sub);
+    }
 }
 
 void Context::DetectValue(std::string &sub, bool &value)

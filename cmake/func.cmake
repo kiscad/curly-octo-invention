@@ -236,7 +236,7 @@ function(add_opc_config)
     endif()
 
     string(REPLACE "," ";" OP_COMPILE_CONFIG_LIST "${OP_COMPILE_CONFIG}")
-    
+
     set(_OPC_CONFIG)
 
     foreach(_option ${OP_COMPILE_CONFIG_LIST})
@@ -280,11 +280,13 @@ function(add_ops_src_copy)
         endif ()
     endif ()
 
+    file(GLOB SRC_FILES ${SRC_COPY_SRC}/*)
+    list(FILTER SRC_FILES EXCLUDE REGEX "ophost")
     if (NOT TARGET ${SRC_COPY_TARGET_NAME})
         set(_BUILD_FLAG ${SRC_COPY_DST}/${SRC_COPY_TARGET_NAME}.done)
         add_custom_command(OUTPUT ${_BUILD_FLAG}
                 COMMAND mkdir -p ${SRC_COPY_DST}
-                COMMAND cp -rf ${SRC_COPY_SRC}/*.* ${SRC_COPY_DST}
+                COMMAND cp -rf ${SRC_FILES} ${SRC_COPY_DST}
                 COMMAND touch ${_BUILD_FLAG}
         )
 

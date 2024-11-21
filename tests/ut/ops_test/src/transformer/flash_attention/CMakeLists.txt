@@ -66,9 +66,9 @@ set(_FA_OpKernelTilingDataDefH
 set(_FA_OpKernelSourcesExt)
 
 set(_FA_OpKernelPrivateCompileDefinitionsExt
-        KernelCtrlParam flash_attention_score,flash_attention_score_grad fp16 ORIG_DTYPE_QUERY=DT_FLOAT16 DTYPE_DQ=half
-        KernelCtrlParam flash_attention_score,flash_attention_score_grad bf16 ORIG_DTYPE_QUERY=DT_BF16    DTYPE_DQ=bfloat16_t
-        KernelCtrlParam flash_attention_score,flash_attention_score_grad fp32 ORIG_DTYPE_QUERY=DT_FLOAT   DTYPE_DQ=float
+        KernelCtrlParam flash_attention_score,flash_attention_score_grad fp16 ORIG_DTYPE_QUERY=DT_FLOAT16 DTYPE_DQ=half       KFC_L1_RESERVER_SIZE=0
+        KernelCtrlParam flash_attention_score,flash_attention_score_grad bf16 ORIG_DTYPE_QUERY=DT_BF16    DTYPE_DQ=bfloat16_t KFC_L1_RESERVER_SIZE=0
+        KernelCtrlParam flash_attention_score,flash_attention_score_grad fp32 ORIG_DTYPE_QUERY=DT_FLOAT   DTYPE_DQ=float      KFC_L1_RESERVER_SIZE=0
 )
 set(_FA_UTestCommonPrivateIncludeExt)
 set(_FA_UTestCommonPrivateLinkLibrariesExt

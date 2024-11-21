@@ -46,7 +46,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_empty_query)
     cs.mParam.layout = "BNSD";
     cs.mParam.numHeads = 40;
     cs.mParam.scaleValue = 1.0f;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -64,7 +63,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_empty_query_bf16)
     cs.mParam.numHeads = 40;
     cs.mParam.scaleValue = 1.0f;
     cs.mParam.qDataType = ge::DT_BF16;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -225,7 +223,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_6)
     cs.mParam.layout = "NSD";
     cs.mParam.numHeads = 40;
     cs.mParam.scaleValue = 1.0f;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {cs.mParam.n, cs.mParam.s, cs.mParam.d}, "NSD", cs.mParam.qDataType, ge::FORMAT_ND);
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -241,7 +238,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_7)
     cs.mParam.layout = "SH";
     cs.mParam.numHeads = 40;
     cs.mParam.scaleValue = 1.0f;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {256, 5120}, "SH", cs.mParam.qDataType, ge::FORMAT_ND);
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -296,7 +292,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_invalid_atten_mask_1)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.actualSeqLength = {1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.attenMask = Tensor("attenMask", {2, 40, 1, 1000}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -313,7 +308,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_invalid_hd)
     cs.mParam.numHeads = 11;
     cs.mParam.scaleValue = 1.0f;
     cs.mParam.attenMaskType = AttenMaskShapeType::B_1_S;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {4, 1, 10}, "BSH", cs.mParam.qDataType, ge::FORMAT_ND);
     cs.key = Tensor("key", {4, 1, 10}, "BSH", cs.mParam.qDataType, ge::FORMAT_ND);
@@ -333,7 +327,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_atten_mask_2)
     cs.mParam.layout = "BNSD";
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -349,7 +342,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_BN_greater_than_core_number)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.numHeads = 49;
     cs.mParam.kvNumHeads = 1;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -381,7 +373,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiQuant_1)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.actualSeqLength = {1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -397,7 +388,6 @@ TEST_F(Ts_Pfa_Ascend310P3_rectification, case_kvAntiQuant_1)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.actualSeqLength = {1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -458,7 +448,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_qunat_kvAntiQuant_1)
     cs.mParam.quantType = QuantShapeType::POST_1;
     cs.mParam.actualSeqLength = {1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -478,7 +467,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiQuant_bf16)
     cs.mParam.quantType = QuantShapeType::POST_1;
     cs.mParam.actualSeqLength = {1000,1000,1000,1000,1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -498,7 +486,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiQuant_bf16_01)
     cs.mParam.quantType = QuantShapeType::POST_1;
     cs.mParam.actualSeqLength = {1000,1000,1000,1000,1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -518,7 +505,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiQuant_unflash_splitB_largeS)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_1_S;
     cs.mParam.numHeads = 11;
     cs.mParam.kvNumHeads=1;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -618,7 +604,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiquant_bf16_quant_scale2_type
     cs.mParam.outDataType = ge::DT_INT8;
     cs.mParam.actualSeqLength = {1};
     cs.mParam.quantType = QuantShapeType::POST_1;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -637,7 +622,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiquant_workspace_opt_unflashS
     cs.mParam.kvDataType = ge::DT_INT8;
     cs.mParam.outDataType = ge::DT_BF16;
     cs.mParam.actualSeqLength = {1};
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -657,7 +641,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_kvAntiquant_workspace_opt_unflashS
     cs.mParam.kvDataType = ge::DT_INT8;
     cs.mParam.outDataType = ge::DT_BF16;
     cs.mParam.actualSeqLength = {1};
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
@@ -676,7 +659,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_invalid_hn_bsh)
     cs.key = Tensor("key", {4, 2048, 10}, "BSH", cs.mParam.kvDataType, ge::FORMAT_ND);
     cs.value = Tensor("value", {4, 2048, 10}, "BSH", cs.mParam.kvDataType, ge::FORMAT_ND);
     cs.attentionOut = Tensor("attentionOut", {4, 1, 10}, "BSH", cs.mParam.outDataType, ge::FORMAT_ND);
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
@@ -693,7 +675,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_attenmask_fp16)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.pseShiftType = PseShiftShapeType::B_1_N_S;
     cs.mParam.qDataType = ge::DT_BF16;
-    cs.mOpInfo.mExp.mSuccess = false;
     cs.pseShift = Tensor("pseShift", {cs.mParam.b, cs.mParam.n, 1, cs.mParam.s}, "B_1_N_S", cs.mParam.qDataType, ge::FORMAT_ND);
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -713,7 +694,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_pfa_1)
     cs.mParam.qDataType = ge::DT_BF16;
     cs.pseShift = Tensor("pseShift", {cs.mParam.b, cs.mParam.n, 1, cs.mParam.s}, "B_1_N_S", cs.mParam.qDataType, ge::FORMAT_ND);
     ASSERT_TRUE(cs.Init());
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
@@ -750,7 +730,6 @@ TEST_F(Ts_Pfa_Ascend310P3_rectification, case_pfa_3)
     cs.key = Tensor("key", {4096, 32}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
     cs.value = Tensor("value", {4096, 32}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
     cs.attentionOut = Tensor("attentionOut", {4096, 320}, "SH", cs.mParam.outDataType, ge::FORMAT_ND);
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
@@ -808,7 +787,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_pfa_6)
     cs.key = Tensor("key", {4096, 32}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
     cs.value = Tensor("value", {4096, 32}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
     cs.attentionOut = Tensor("attentionOut", {4096, 320}, "SH", cs.mParam.outDataType, ge::FORMAT_ND);
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
@@ -867,7 +845,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, prompt_flash_attention_tiling_9)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.actualSeqLength = {1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.attenMask = Tensor("attenMask", {2, 40, 1, 1000}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -902,7 +879,6 @@ TEST_F(Ts_Pfa_Ascend910B2_rectification, case_attenmask_fp16_wrong)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.pseShiftType = PseShiftShapeType::B_1_N_S;
     cs.mParam.qDataType = ge::DT_BF16;
-    cs.mOpInfo.mExp.mSuccess = false;
     cs.pseShift = Tensor("pseShift", {cs.mParam.b, cs.mParam.n, 1, cs.mParam.s}, "B_1_N_S", ge::DT_FLOAT16,
     ge::FORMAT_ND);
     ASSERT_TRUE(cs.Init());

@@ -758,7 +758,7 @@ function(OpsTest_RunLaunch)
     cmake_parse_arguments(
             TMP
             ""
-            "EXECUTABLE"
+            "TARGET;EXECUTABLE"
             ""
             ""
             ${ARGN}
@@ -791,13 +791,13 @@ function(OpsTest_RunLaunch)
             endif ()
             if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
                 add_custom_command(
-                        TARGET ${TMP_EXECUTABLE} POST_BUILD
+                        TARGET ${TMP_TARGET} POST_BUILD
                         COMMAND export ${LD_LIBRARY_PATH_} && ulimit -s 32768 && ${ASAN_OPTIONS_} ${UBSAN_OPTIONS_} ./${TMP_EXECUTABLE}
                         COMMENT "Run ${TMP_EXECUTABLE} with Sanitizer, ASAN(${ENABLE_ASAN}), UBSAN(${ENABLE_UBSAN})"
                 )
             else ()
                 add_custom_command(
-                        TARGET ${TMP_EXECUTABLE} POST_BUILD
+                        TARGET ${TMP_TARGET} POST_BUILD
                         COMMAND export ${LD_LIBRARY_PATH_} && export ${SAN_LD_PRELOAD} && ulimit -s 32768 && ${ASAN_OPTIONS_} ${UBSAN_OPTIONS_} ./${TMP_EXECUTABLE}
                         COMMENT "Run ${TMP_EXECUTABLE} with Sanitizer, ASAN(${ENABLE_ASAN}), UBSAN(${ENABLE_UBSAN})"
                 )
@@ -805,7 +805,7 @@ function(OpsTest_RunLaunch)
         else()
             # 用例执行
             add_custom_command(
-                    TARGET ${TMP_EXECUTABLE} POST_BUILD
+                    TARGET ${TMP_TARGET} POST_BUILD
                     COMMAND export ${LD_LIBRARY_PATH_} && ./${TMP_EXECUTABLE}
                     COMMENT "Run ${TMP_EXECUTABLE}"
             )
@@ -885,6 +885,7 @@ function(OpsTest_AddLaunch)
     set(_UTest_OpTilingLibrary)
     set(_UTest_Main)                     # UTest 用例可执行程序(常规)
     set(_UTest_Main_Aclnn)               # UTest 用例可执行程序(Aclnn)
+    set(_Utest_Executable)               # 避免底仓资源抢占, 串行执行每个可执行文件
     add_custom_target(ops_test_utest)
 
     # OpApi 动态库(可选)
@@ -898,28 +899,35 @@ function(OpsTest_AddLaunch)
 
     # UTest 用例可执行程序(常规)
     if (_OpsTestUt_UTestCaseLibraries)
-        set(_UTest_Main ${UTest_NamePrefix}_Main_Normal)
-        add_executable(${_UTest_Main})
-        target_sources(${_UTest_Main} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/framework/main.cpp)
-        target_compile_options(${_UTest_Main} PRIVATE -fPIC)
-        target_link_libraries(${_UTest_Main}
-                PRIVATE
-                    -Wl,--no-as-needed
-                    -Wl,--whole-archive
-                    $<BUILD_INTERFACE:intf_pub_utest>
-                    GTest::gtest
-                    $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
-                    ${_OpsTestUt_UTestCaseLibraries}
-                    ${UTest_NamePrefix}_Stubs
-                    ${UTest_NamePrefix}_Utils
-                    ${_UTest_OpApiLibrary}   # 若算子在 UTest_{Op}_Common 内实现 Aclnn 相关执行逻辑, 则需要连接
-                    -Wl,--as-needed
-                    -Wl,--no-whole-archive
-                    c_sec
-        )
-        add_dependencies(${_UTest_Main} ${_UTest_OpTilingLibrary})
-        add_dependencies(ops_test_utest ${_UTest_Main})
-        OpsTest_RunLaunch(EXECUTABLE ${_UTest_Main})
+        # 支持按算子分离可执行文件, 便于彼此冲突的 Kernel 侧编译宏设置
+        foreach (_OpsTestUt_UTestCaseLibrary ${_OpsTestUt_UTestCaseLibraries})
+            # 获取算子工程名
+            string(REPLACE "_UTest_Case" "" _OpBrief ${_OpsTestUt_UTestCaseLibrary})
+            string(REPLACE "UTest_" "" _OpBrief ${_OpBrief})
+
+            set(_UTest_Main ${UTest_NamePrefix}_Main_Normal_${_OpBrief})
+            add_executable(${_UTest_Main})
+            target_sources(${_UTest_Main} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/framework/main.cpp)
+            target_compile_options(${_UTest_Main} PRIVATE -fPIC)
+            target_link_libraries(${_UTest_Main}
+                    PRIVATE
+                        -Wl,--no-as-needed
+                        -Wl,--whole-archive
+                        $<BUILD_INTERFACE:intf_pub_utest>
+                        GTest::gtest
+                        $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
+                        ${_OpsTestUt_UTestCaseLibrary}
+                        ${UTest_NamePrefix}_Stubs
+                        ${UTest_NamePrefix}_Utils
+                        ${_UTest_OpApiLibrary}   # 若算子在 UTest_{Op}_Common 内实现 Aclnn 相关执行逻辑, 则需要连接
+                        -Wl,--as-needed
+                        -Wl,--no-whole-archive
+                        c_sec
+            )
+            add_dependencies(${_UTest_Main} ${_UTest_OpTilingLibrary})
+            add_dependencies(ops_test_utest ${_UTest_Main})
+            list(APPEND _Utest_Executable ${_UTest_Main})
+        endforeach ()
     endif ()
 
     # UTest 用例可执行程序(Aclnn)
@@ -966,8 +974,13 @@ function(OpsTest_AddLaunch)
         )
         add_dependencies(${_UTest_Main_Aclnn} ${_UTest_OpProtoLibrary} ${_UTest_OpTilingLibrary})
         add_dependencies(ops_test_utest ${_UTest_Main_Aclnn})
-        OpsTest_RunLaunch(EXECUTABLE ${_UTest_Main_Aclnn})
+        list(APPEND _Utest_Executable ${_UTest_Main_Aclnn})
     endif ()
+
+    # 串行执行各个可执行文件
+    foreach (_Exe ${_Utest_Executable})
+        OpsTest_RunLaunch(TARGET ops_test_utest EXECUTABLE ${_Exe})
+    endforeach ()
 
     # 生成覆盖率
     set(_FilterDirectories)
