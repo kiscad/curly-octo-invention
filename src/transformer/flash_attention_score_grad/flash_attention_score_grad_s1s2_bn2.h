@@ -906,14 +906,15 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     dqSize = (dqSize + B32_BLOCK_NUM - 1) / B32_BLOCK_NUM * B32_BLOCK_NUM;
     if constexpr (sizeof(T1) == sizeof(float)) {
         int64_t dvGmRealSize = dimB * dimN2 * dimS2 * dimD;
+        if constexpr (LAYOUT == TND) {
+            dvGmRealSize = dimT_kv * dimN2 * dimD;
+        }
         DumpGmZero(dvGm, dvGmRealSize);
-        DumpGmZero(dqWorkspaceGm, dqSize);
-        DumpGmZero(dkWorkspaceGm, dkvSize);
     } else {
         DumpGmZero(dvWorkspaceGm, dkvSize); // FP32 FUNC:T1 FP16
-        DumpGmZero(dqWorkspaceGm, dqSize);
-        DumpGmZero(dkWorkspaceGm, dkvSize);
     }
+    DumpGmZero(dqWorkspaceGm, dqSize);
+    DumpGmZero(dkWorkspaceGm, dkvSize);
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat MM_OUT_FORMAT, const uint64_t PSE_CFG,
