@@ -286,6 +286,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetAttenMaskInfo()
             attenMaskCompressMode = BAND_MODE;
         } else if (sparseMode == PREFIX_COMPRESS) {
             attenMaskCompressMode = PREFIX_COMPRESS_MODE;
+        } else if (sparseMode == RIGHT_DOWN_CASUAL_BAND) {
+            attenMaskCompressMode = RIGHT_DOWN_CASUAL_BAND_MODE;
+        } else if (sparseMode == BAND_LEFT_UP_CASUAL) {
+            attenMaskCompressMode = BAND_LEFT_UP_CASUAL_MODE;
         }
         auto attenMaskDesc = context_->GetOptionalInputDesc(ATTEN_MASK);
         if (attenMaskDesc != nullptr) {
@@ -914,7 +918,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::CheckAttenMaskShape()
     // check atten_mask shape when enable atten_mask_compress
     if (attenMaskCompressMode == NO_COMPRESS_MODE) {
         bool invalid = td_.opInfo.get_existAttenMask() != 0 &&
-                       tmpData_.layout != static_cast<uint32_t>(InputLayout::TND) &&
                        (attenMaskS1Size != tmpData_.s1 || attenMaskS2Size != tmpData_.s2);
         if (invalid) {
             OPS_LOG_E(context_, "atten mask shape [%ld,%ld] is invalid.",

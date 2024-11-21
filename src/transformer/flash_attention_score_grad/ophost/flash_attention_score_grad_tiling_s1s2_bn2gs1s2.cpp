@@ -489,7 +489,6 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::CheckAttenMaskShape()
     // check atten_mask shape when enable atten_mask_compress
     if (fBaseParams.attenMaskCompressMode == 0) {
         bool invalid = fBaseParams.attenMaskOptional != EMPTY_TENSOR &&
-                       fBaseParams.layoutType != INPUT_FORMAT_TND &&
                        (fBaseParams.attenMaskS1Size != fBaseParams.s1 ||
                         fBaseParams.attenMaskS2Size != fBaseParams.s2);
         if (invalid) {
@@ -558,6 +557,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::ProcessSparseModeInfo
         fBaseParams.attenMaskCompressMode = BAND_EQUAL_S_MODE;
     } else if (fBaseParams.sparseMode == PREFIX_COMPRESS) {
         fBaseParams.attenMaskCompressMode = PREFIX_COMPRESS_MODE;
+    } else if (fBaseParams.sparseMode == RIGHT_DOWN_CASUAL_BAND) {
+            fBaseParams.attenMaskCompressMode = RIGHT_DOWN_CASUAL_BAND_MODE;
+    } else if (fBaseParams.sparseMode == BAND_LEFT_UP_CASUAL) {
+        fBaseParams.attenMaskCompressMode = BAND_LEFT_UP_CASUAL_MODE;
     }
 
     fBaseParams.attenMaskOptional = NORMAL_TENSOR;
