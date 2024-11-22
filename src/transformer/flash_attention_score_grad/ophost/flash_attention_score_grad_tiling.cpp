@@ -74,7 +74,7 @@ public:
         }
         OPS_ERR_IF(aivNum == 0, OPS_REPORT_VECTOR_INNER_ERR("flash_attention_score_grad", "num of aiv is 0."),
                    return GRAPH_FAILED);
-        uint64_t dqNum = context->GetOutputShape(OUTPUT_IDX_DQ)->GetStorageShape().GetShapeSize();
+        uint64_t dqNum = static_cast<uint64_t>(context->GetOutputShape(OUTPUT_IDX_DQ)->GetStorageShape().GetShapeSize());
         if (dqNum % aivNum == 0) {
             tilingData.emptyTensorTilingData.set_formerDqNum(aivNum);
             tilingData.emptyTensorTilingData.set_singleCoreDqNum(dqNum / aivNum);
@@ -84,7 +84,7 @@ public:
             tilingData.emptyTensorTilingData.set_singleCoreDqNum(dqNum / aivNum + 1);
             tilingData.emptyTensorTilingData.set_tailCoreDqNum(dqNum / aivNum);
         }
-        uint64_t dkNum = context->GetOutputShape(OUTPUT_IDX_DK)->GetStorageShape().GetShapeSize();
+        uint64_t dkNum = static_cast<uint64_t>(context->GetOutputShape(OUTPUT_IDX_DK)->GetStorageShape().GetShapeSize());
         if (dkNum % aivNum == 0) {
             tilingData.emptyTensorTilingData.set_formerDkNum(aivNum);
             tilingData.emptyTensorTilingData.set_singleCoreDkNum(dkNum / aivNum);
@@ -95,7 +95,7 @@ public:
             tilingData.emptyTensorTilingData.set_tailCoreDkNum(dkNum / aivNum);
         }
         const gert::StorageShape *dpseShape = context->GetOutputShape(OUTPUT_IDX_DPSE);
-        uint64_t dpseNum = (dpseShape == nullptr) ? 0 : dpseShape->GetStorageShape().GetShapeSize();
+        uint64_t dpseNum = (dpseShape == nullptr) ? 0 : static_cast<uint64_t>(dpseShape->GetStorageShape().GetShapeSize());
         if (dpseNum % aivNum == 0) {
             tilingData.emptyTensorTilingData.set_formerDpseNum(aivNum);
             tilingData.emptyTensorTilingData.set_singleCoreDpseNum(dpseNum / aivNum);

@@ -306,7 +306,7 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::SetSparseParams()
             OPS_LOG_W(context_, "FAG sameAB sparseMode is prefix, but prefixN data is null pointer!");
             return false;
         }
-        const size_t shapeSize = prefixNTensor->GetShapeSize();
+        const size_t shapeSize = static_cast<size_t>(prefixNTensor->GetShapeSize());
         for (size_t i = 0; i < shapeSize; i++) {
             fBaseParams.prefixN.push_back(value[i]);
         }
@@ -709,8 +709,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetBaseShapeInf
             OPS_LOG_E(context_, "actualSeqQlenTensor or actualSeqKvlenTensor is nullptr");
             return ge::GRAPH_FAILED;
         }
-        const size_t seqQShapeSize = actualSeqQlenTensor->GetShapeSize();
-        const size_t kvSeqShapeSize = actualSeqKvlenTensor->GetShapeSize();
+        const size_t seqQShapeSize = static_cast<size_t>(actualSeqQlenTensor->GetShapeSize());
+        const size_t kvSeqShapeSize = static_cast<size_t>(actualSeqKvlenTensor->GetShapeSize());
         OPS_ERR_IF((seqQShapeSize != kvSeqShapeSize),
             OPS_REPORT_VECTOR_INNER_ERR(context_, "actualSeqQlenTensor shapeSize is not equal actualSeqKvlenTensor"),
             return ge::GRAPH_FAILED);
@@ -1728,7 +1728,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoPostTiling()
 
 void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoPreSfmgTiling()
 {
-    int64_t dAlign = AlignTo(fBaseParams.d, static_cast<int64_t>(fBaseParams.dataBlockNum));
+    int64_t dAlign = (fBaseParams.d + FP16_BLOCK_NUMS - 1) / FP16_BLOCK_NUMS * FP16_BLOCK_NUMS;
     uint32_t inputBufferLen = 24 * 1024; // castBuffer 24K*2=48K
     uint32_t castBufferLen = 48 * 1024; // castBuffer 48K*2=96K
     uint32_t outputBufferLen = CeilCommon(castBufferLen, dAlign) * 8; // 输出(s1,8)

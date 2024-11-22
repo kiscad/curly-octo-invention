@@ -63,19 +63,19 @@ constexpr uint32_t MAX_KV_SEQLEN = 1536;
 const int64_t BEST_BASIC_BLOCK_SIZE = 32768; // 64 * 128 * 4 == s1 * s2 * 4 B
 
 struct TempParamsUngs1s2Bbn {
-    uint32_t dataType;
-    uint32_t precisionMode;
-    uint32_t attenMaskCompressMode;
+    uint32_t dataType = 0;
+    uint32_t precisionMode = 0;
+    uint32_t attenMaskCompressMode = 0;
     int64_t attenMaskS1Size = 0;
     int64_t attenMaskS2Size = 0;
-    uint32_t layout;
-    int64_t ubSizeRemain;
-    bool mmPreIsNZOut;
-    bool mmNextIsNZOut;
-    int64_t b;
-    int64_t n;
-    int64_t sQ;
-    int64_t d;
+    uint32_t layout = 0;
+    int64_t ubSizeRemain = 0;
+    bool mmPreIsNZOut = false;
+    bool mmNextIsNZOut = false;
+    int64_t b = 0;
+    int64_t n = 0;
+    int64_t sQ = 0;
+    int64_t d = 0;
 };
 
 class FlashAttentionScoreGradUngs1s2BbnTiling : public TilingBaseClass {

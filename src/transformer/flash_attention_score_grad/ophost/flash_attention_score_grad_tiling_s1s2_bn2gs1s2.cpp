@@ -257,7 +257,7 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2::SetSparseParams()
             OPS_LOG_W(context_, "FAG S1s2Bn2gs1s2 sparseMode is prefix, but prefixN data is null pointer!");
             return false;
         }
-        const size_t shapeSize = prefixNTensor->GetShapeSize();
+        const size_t shapeSize = static_cast<size_t>(prefixNTensor->GetShapeSize());
         for (size_t i = 0; i < shapeSize; i++) {
             fBaseParams.prefixN.push_back(value[i]);
         }
@@ -680,8 +680,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
             OPS_LOG_E(context_, "actualSeqQlenTensor or actualSeqKvlenTensor is nullptr");
             return ge::GRAPH_FAILED;
         }
-        const size_t seqQShapeSize = actualSeqQlenTensor->GetShapeSize();
-        const size_t kvSeqShapeSize = actualSeqKvlenTensor->GetShapeSize();
+        const size_t seqQShapeSize = static_cast<size_t>(actualSeqQlenTensor->GetShapeSize());
+        const size_t kvSeqShapeSize = static_cast<size_t>(actualSeqKvlenTensor->GetShapeSize());
         // b不能等于0
         OPS_ERR_IF((seqQShapeSize != kvSeqShapeSize || seqQShapeSize < 1),
             OPS_REPORT_VECTOR_INNER_ERR(context_, "seqQShapeSize shapeSize is not equal kvSeqShapeSize or is 0."),

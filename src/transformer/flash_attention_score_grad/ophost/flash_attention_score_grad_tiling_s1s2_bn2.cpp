@@ -1012,7 +1012,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoBlockTiling()
 
     td_.opInfo.set_formerCoreNum(aicoreParams_.blockDim - remainCoreNum);
     td_.opInfo.set_formerCoreProcessNNum(formerCoreProcessNNums);
-    td_.opInfo.set_remainCoreProcessNNum(formerCoreProcessNNums - 1);
+    td_.opInfo.set_remainCoreProcessNNum(static_cast<uint32_t>(formerCoreProcessNNums - 1));
 
     // 确定性计算下的TND对应的分核策略
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
@@ -1554,8 +1554,8 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
                    OPS_LOG_W(context_, "actualSeqQlenTensor or actualSeqKvlenTensor is nullptr."),
                    return ge::GRAPH_PARAM_INVALID);
 
-        const size_t seqQShapeSize = actualSeqQlenTensor->GetShapeSize();
-        const size_t kvSeqShapeSize = actualSeqKvlenTensor->GetShapeSize();
+        const size_t seqQShapeSize = static_cast<size_t>(actualSeqQlenTensor->GetShapeSize());
+        const size_t kvSeqShapeSize = static_cast<size_t>(actualSeqKvlenTensor->GetShapeSize());
         OPS_ERR_IF((seqQShapeSize != kvSeqShapeSize),
                    OPS_LOG_W(context_, "actualSeqQlenTensor shapeSize is not equal actualSeqKvlenTensor."),
                    return ge::GRAPH_PARAM_INVALID);
