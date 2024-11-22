@@ -42,6 +42,8 @@ const size_t FAS_KV_START_IDX_INPUT_INDEX = 11UL;
 const size_t FAG_PREFIX_INPUT_INDEX = 12UL;
 const size_t FAG_ACTUAL_SEQ_LENGTH_INPUT_INDEX = 13UL;
 const size_t FAG_ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX = 14UL;
+const size_t FAG_Q_START_IDX_INPUT_INDEX = 15UL;
+const size_t FAG_KV_START_IDX_INPUT_INDEX = 16UL;
 
 ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreTilingFuncStub(gert::TilingContext *context)
 {
@@ -78,6 +80,8 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreGradTilingFuncStub(gert::Til
             const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAG_ACTUAL_SEQ_LENGTH_INPUT_INDEX));
         p.actSeqKVLenTensor =
             const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAG_ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX));
+        p.qStartIdxTensor = const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAG_Q_START_IDX_INPUT_INDEX));
+        p.kvStartIdxTensor = const_cast<gert::Tensor *>(context->GetOptionalInputTensor(FAG_KV_START_IDX_INPUT_INDEX));
         if (faCase->DoOpTiling(p)) {
             return p.ret;
         }
