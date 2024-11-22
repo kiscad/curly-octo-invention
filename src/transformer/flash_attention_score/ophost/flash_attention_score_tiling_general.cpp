@@ -46,6 +46,7 @@ const int64_t MAX_AIV_NUM = 48L;
 const int64_t MAX_AIC_NUM = 24L;
 const int64_t DROP_MASK_ALIGN_UNIT = 256L; // input bits, and align to 32B in UB
 const int64_t HIGH_PERF_BUFFER_NUM = 6L;
+const int64_t HIGH_PERF_SUPPORT_S1_BASIC = 128L;
 const int64_t HIGH_PERF_SUPPORT_S2_BASIC = 128L;
 const int64_t HIGH_PERF_API_BUFFER_MULTIPLE = 2L;
 const int64_t HIGH_PERF_BLOCK_SIZE = 128L;
@@ -75,6 +76,8 @@ const int64_t S2_NZTOND_SIZE_64 = 64L;
 const int64_t SPACE_NUM_2 = 2L;
 const int64_t SPACE_NUM_3 = 3L;
 const int64_t SPACE_NUM_4 = 4L;
+const int64_t BMM2_BASICBLOCK_M_128 = 128L;
+const int64_t BMM2_BASICBLOCK_N_128 = 128L;
 const int64_t BMM2_BASICBLOCK_M_64 = 64L;
 const int64_t BMM2_BASICBLOCK_N_64 = 64L;
 const int64_t BMM2_BASICBLOCK_K_256 = 256L;
@@ -100,6 +103,7 @@ const int64_t DATA_TYPE_FP16 = 2L;
 const int64_t DATA_TYPE_FP32 = 4L;
 const int64_t SAMEAB_D_LImit_128 = 128L;
 const int64_t SAMEAB_D_LImit_196 = 196L;
+const int64_t SAMEAB_D_LImit_192 = 192L;
 const int64_t TND_S1_BASICBLOCK_128 = 128L;
 const int64_t TND_S1_BASICBLOCK_256 = 256L;
 const int64_t TND_S1_BASICBLOCK_512 = 512L;
@@ -196,6 +200,11 @@ struct MatmulConstParams {
     STemplateType s2Type;
     DTemplateType dType;
 };
+
+enum MatmulPolicyType : uint8_t{
+    MATMUL_POLICY_NORMAL = 0,
+    MATMUL_POLICY_UNSPLITK = 1
+ };
 
 template <typename T> static T AlignUp(T num1, T num2)
 {
@@ -456,6 +465,7 @@ protected:
     uint8_t pseExistFlag;
     uint8_t attenMaskExistFlag;
     uint8_t dropMaskExistFlag;
+    uint8_t matmulPolicyType = MATMUL_POLICY_NORMAL;
 
     int64_t alignedS1;
     int64_t alignedS2;
@@ -1835,6 +1845,11 @@ bool FlashAttentionScoreTilingBase::SetMatMulTiling(int64_t tmpS1BasicBlock, int
         tilingData.bmm1TilingData.set_depthA1(3);
     }
 
+    // 当D > 128，由于L0 DB开启的限制，在设置tiling时把baseK切小，在MatmulPolicy中仍然按照不切K搬运
+    if (matmulPolicyType == MATMUL_POLICY_UNSPLITK) {
+        tilingData.bmm1TilingData.set_baseK(AlignUp(dSize / 2, FRACTAL_NUM));
+    }
+
     tilingData.bmm1TilingData.set_shareMode(0);
     tilingData.bmm1TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.bmm1TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
@@ -3184,7 +3199,6 @@ public:
 protected:
     int64_t s2sizeLimitMin = 1024;
     int64_t dAlignSize = 16;
-    bool enableL1Reuse = false;
 
     int64_t GetNRatio() override
     {
@@ -3247,7 +3261,8 @@ protected:
         if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
             return false;
         }
-        if (dSize > BMM1_BASICBLOCK_K_64 && dSize <= BMM1_BASICBLOCK_K_128) {
+        if ((dSize > BMM1_BASICBLOCK_K_64 && dSize <= BMM1_BASICBLOCK_K_128) ||
+             matmulPolicyType == MATMUL_POLICY_UNSPLITK) {
             int64_t baseM = std::min(BMM1_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
             int64_t baseN = std::min(BMM1_BASICBLOCK_N_128, AlignUp(s2Size, FRACTAL_NUM));
             bmm1.SetFixSplit(baseM, baseN, alignedD);
@@ -3277,9 +3292,14 @@ protected:
             return false;
         }
         if (dSize > BMM1_BASICBLOCK_K_64 && dSize <= BMM1_BASICBLOCK_K_128) {
-            int64_t baseM = std::min(BMM1_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
-            int64_t baseN = std::min(BMM1_BASICBLOCK_N_128, AlignUp(dSize, FRACTAL_NUM));
+            int64_t baseM = std::min(BMM2_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
+            int64_t baseN = std::min(BMM2_BASICBLOCK_N_128, AlignUp(dSize, FRACTAL_NUM));
             bmm2.SetFixSplit(baseM, baseN);
+        }
+        if (matmulPolicyType == MATMUL_POLICY_UNSPLITK) {
+            int64_t baseM = std::min(BMM2_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
+            int64_t baseN = AlignUp(dSize, FRACTAL_NUM);
+            bmm2.SetFixSplit(baseM, baseN);            
         }
         if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
             tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::ALL) &&
@@ -3296,7 +3316,7 @@ protected:
         // not care about layout in tiling key, pass BSND(enum value is 0)
         return GET_TILINGKEY(AxisEnum::S1, AxisEnum::NONE, AxisEnum::NONE, implMode, tilingKeyDType, tilingKeyLayout,
                              tilingKeyBmm1Format, SparseEnum::ANY, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER,
-                             hasDropOut, hasAttenMask, hasPse);
+                             hasDropOut, hasAttenMask, hasPse, matmulPolicyType);
     }
 
     bool IsCapable() override
@@ -3310,6 +3330,11 @@ protected:
         }
         if (s2Size > s2sizeLimitMin && dSize > SAMEAB_D_LImit_128 && dSize < SAMEAB_D_LImit_196) {
             isSameAB = true;
+            if (dSize == SAMEAB_D_LImit_192 && s1Size % HIGH_PERF_SUPPORT_S1_BASIC == 0 &&
+                s2Size % HIGH_PERF_SUPPORT_S2_BASIC == 0 && inputLayout[0] == 'B' &&
+                inputLayout[1] == 'N' && inputLayout[2] == 'S' && inputLayout[3] == 'D') {
+                matmulPolicyType = MATMUL_POLICY_UNSPLITK;
+            }   
             return true;
         }
         return false;

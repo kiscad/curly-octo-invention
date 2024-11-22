@@ -2322,6 +2322,23 @@ const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
                     ge::DataType::DT_BOOL,                              /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                              /* PrefixShapeType */
             ),
+    FasCase("Fas_Redline_SpecCore_Case_run_kernel_sameAB_matmul_policy", true, /* CaseName, Enable */
+            "",                                                                /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                                    /* RunTiling, RunKernel */
+                   ExpectInfo(true,                                            /* ExpectSuccess */
+                              10000001000220320993UL,                          /* ExpectTilingKey */
+                              1)),                                             /* ExpectTilingBlockDim */
+            FaParam(1, 1, 1, 256, 1152, 192,                                   /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_BF16, LayoutType::BNSD,                   /* Dtype, Layout */
+                    0.08838f, 1.0f, 65535, 65535,                              /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 0,                                                      /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                                        /* PseShapeType */
+                    DropMaskShapeType::NONE,                                   /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                                /* PaddingMaskShapeType */
+                    AttenMaskShapeType::NONE,                                  /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                                     /* AttentionMaskDtype */
+                    PrefixShapeType::NONE)                                     /* PrefixShapeType */
+            ),
     FasCase("Fas_Redline_SpecCore_Case_run_kernel_s1s2_d_unAlign", /* CaseName*/
             true, "",                                              /* Enable, DebugInfo */
             OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */

@@ -19,6 +19,7 @@
 #include "util.h"
 #include "dropmask.h"
 #include "flash_attention_score_common.h"
+#include "fa_custom_matmul_policy_s1s2_bn2gs1_sab.h"
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 #include "lib/matmul_intf.h"
@@ -62,12 +63,31 @@ struct SplitSameABExtraInfo {
     int64_t vecCoreOffset;
 };
 
+enum class MmPolicyType {
+    NORMAL = 0,
+    UNSPLITK = 1
+};
+
 constexpr int64_t VEC_BUFFER_SIZE = 8 * 1024;
+
+// L1 extension
+template<MmPolicyType mmPolicyType>
+struct MatmulPolicySelector {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : matmul::MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+};
+
+template<>
+struct MatmulPolicySelector<MmPolicyType::UNSPLITK> {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : matmul::FaMatmulPolicyUnsplitK<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+};
 
 // INPUT_T - means data type for input
 // T       - means data type when calc
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T = INPUT_T, CubeFormat bmm1Format = CubeFormat::ND>
+          typename T = INPUT_T, CubeFormat bmm1Format = CubeFormat::ND,
+          MmPolicyType mmPolicyType = MmPolicyType::NORMAL>
 class FlashAttentionScoreS1s2Bn2gs1SameAB {
 public:
     __aicore__ inline FlashAttentionScoreS1s2Bn2gs1SameAB(){};
@@ -84,17 +104,23 @@ public:
     using b1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, true,  LayoutMode::NONE, true>;
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c1Type = MatmulType<TPosition::GM, CubeFormat::ND, T>;
-    matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, CFG_EXCEED> bmm1;
+    matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, CFG_EXCEED,
+                   matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                   MatmulPolicySelector<mmPolicyType>::template Result> bmm1;
 
     using c1NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
-    matmul::Matmul<a1Type, b1Type, c1NzType, bias1Type, CFG_EXCEED> bmm1Nz;
+    matmul::Matmul<a1Type, b1Type, c1NzType, bias1Type, CFG_EXCEED,
+                   matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                   MatmulPolicySelector<mmPolicyType>::template Result> bmm1Nz;
 
     // define batchmatmul
     using a2Type = MatmulType<TPosition::GM, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
-    matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED> bmm2;
+    matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED,
+                   matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                   MatmulPolicySelector<mmPolicyType>::template Result> bmm2;
 
 protected:
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
@@ -105,9 +131,10 @@ protected:
                                      const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void WaitBmm1Result(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void WaitBmm2Result(SplitSameABExtraInfo &extraInfo);
-    template <typename T2, const MatmulConfig &MM_CFG>
     __aicore__ inline void IterateBmm2(SplitSameABExtraInfo &extraInfo,
-                                       matmul::Matmul<T2, b2Type, c2NzType, bias2Type, MM_CFG> &bmm2);
+                                       matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED,
+                                       matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                                       MatmulPolicySelector<mmPolicyType>::template Result> &bmm2);
     __aicore__ inline void NdToNz(SplitSameABExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
                                   LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx);
     __aicore__ inline void SetExtraInfo(SplitSameABExtraInfo &extraInfo, int64_t taskId, int64_t s2LoopCount,
@@ -116,15 +143,21 @@ protected:
     __aicore__ inline void InitBuffer();
     __aicore__ inline void ComputeConstexpr();
     __aicore__ inline void ComputeAxisIdx(int64_t multiCoreInnerIdx);
-    template <typename T2, const MatmulConfig &MM_CFG>
+    template <typename T2>
     __aicore__ inline void IterateBmm1(SplitSameABExtraInfo &extraInfo,
-                                       matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1);
-    template <typename T2, const MatmulConfig &MM_CFG>
+                                       matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
+                                       matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                                       MatmulPolicySelector<mmPolicyType>::template Result> &bmm1);
+    template <typename T2>
     __aicore__ inline void Bmm1SetTensorA(SplitSameABExtraInfo &extraInfo,
-                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1);
-    template <typename T2, const MatmulConfig &MM_CFG>
+                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
+                                          matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                                          MatmulPolicySelector<mmPolicyType>::template Result> &bmm1);
+    template <typename T2>
     __aicore__ inline void SetBmm1TensorB(SplitSameABExtraInfo &extraInfo,
-                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1);
+                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
+                                          matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                                          MatmulPolicySelector<mmPolicyType>::template Result> &bmm1);
     __aicore__ inline void ComputeBmm1Tail(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void ProcessVec1(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void CopyInAttenMask(SplitSameABExtraInfo &extraInfo, int64_t loopIdx, int64_t maskOffset,
@@ -269,10 +302,10 @@ protected:
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                 bmm1Format>::Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
+                                 bmm1Format, mmPolicyType>::Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
                                                    __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
                                                    __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix,
                                                    __gm__ uint8_t *attenMask, __gm__ uint8_t *softmaxMax,
@@ -299,10 +332,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                 bmm1Format>::InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key,
+                                 bmm1Format, mmPolicyType>::InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key,
                                                         __gm__ uint8_t *value, __gm__ uint8_t *pse,
                                                         __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask,
                                                         __gm__ uint8_t *prefix, __gm__ uint8_t *attenMask,
@@ -348,18 +381,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     int64_t vector1OffsetPing = 0;
     int64_t vector1OffsetPong = mmNRatioOffset;
 
-    // bmm1、bmm2 NZ场景，stage1Result不与bmm1Result共用空间，需要占用1倍mmNRatioOffset空间
+    // bmm1、bmm2 NZ场景，stage1Result不与bmm1Result共用空间，需要占用2倍mmNRatioOffset空间
     vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
     vector1OffsetPong = vector1OffsetPing + mmNRatioOffset / 2;
     bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 1;
-
-
-    // FP32场景，stage1Result不与bmm1Result共用空间，需要占用2倍mmNRatioOffset空间
-    if constexpr (IsSameType<INPUT_T, float>::value) {
-        vector1OffsetPing = mmNRatioOffset * GM_DOUBLE_BUFFER;
-        vector1OffsetPong = vector1OffsetPing + mmNRatioOffset;
-        bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 2;
-    }
 
     int64_t totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * GM_DOUBLE_BUFFER;
     if (dSizeAlign16 > 64) {
@@ -405,9 +430,9 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                            bmm1Format>::SetTiling(const FlashAttentionScoreGeneralTilingData *__restrict tilingData)
+                            bmm1Format, mmPolicyType>::SetTiling(const FlashAttentionScoreGeneralTilingData *__restrict tilingData)
 {
     // copy base params
     this->tilingData = tilingData;
@@ -419,9 +444,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                        bmm1Format>::InitBuffer()
+                            bmm1Format, mmPolicyType>::InitBuffer()
 {
     uint64_t stage1Size = 8 * 1024;
     uint64_t stage1AttenSize = 9 * 1024;
@@ -447,9 +472,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                        bmm1Format>::ComputeConstexpr()
+                                                        bmm1Format, mmPolicyType>::ComputeConstexpr()
 {
     // 计算轴的乘积
     this->s1OuterSize = this->tilingData->coreParams.s1OuterSize;
@@ -533,10 +558,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
 
 // sparse functions
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                 bmm1Format>::GetS1LoopRange(int64_t &multiCoreInnerOffset,
+                                 bmm1Format, mmPolicyType>::GetS1LoopRange(int64_t &multiCoreInnerOffset,
                                                              int64_t &multiCoreInnerLimit)
 {
     // 计算sparse场景下s1的循环范围
@@ -562,10 +587,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::GetS2LoopRange()
+                                bmm1Format, mmPolicyType>::GetS2LoopRange()
 {
     // 计算S2的循环范围相关参数: 后续可 使用static_cast<uint32_t>优化scale性能
     if (this->tilingData->inputParams.sparseType == static_cast<uint8_t>(SparseModeEnum::CAUSAL)) { // 下三角
@@ -606,9 +631,9 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                        bmm1Format>::Process()
+                                                        bmm1Format, mmPolicyType>::Process()
 {
     // 确定核内切分起点
     int64_t multiCoreInnerOffset = this->cubeBlockIdx * this->tilingData->multiCoreParams.splitFactorSize;
@@ -689,10 +714,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::ComputeAxisIdx(int64_t multiCoreInnerIdx)
+                                bmm1Format, mmPolicyType>::ComputeAxisIdx(int64_t multiCoreInnerIdx)
 {
     // 计算轴的idx
     this->boIdx = multiCoreInnerIdx / this->n2GS1o;
@@ -704,10 +729,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::WaitBmm1Result(SplitSameABExtraInfo &extraInfo)
+                                bmm1Format, mmPolicyType>::WaitBmm1Result(SplitSameABExtraInfo &extraInfo)
 {
     if constexpr (bmm1Format == CubeFormat::NZ) {
         if (extraInfo.needNz2Nd == 1) {
@@ -721,10 +746,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                 bmm1Format>::SetExtraInfo(SplitSameABExtraInfo &extraInfo, int64_t taskId,
+                                 bmm1Format, mmPolicyType>::SetExtraInfo(SplitSameABExtraInfo &extraInfo, int64_t taskId,
                                                            int64_t s2LoopCount, int64_t s2LoopLimit,
                                                            int64_t multiCoreInnerIdx)
 {
@@ -758,10 +783,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::ComputeBmm1Tail(SplitSameABExtraInfo &extraInfo)
+                                bmm1Format, mmPolicyType>::ComputeBmm1Tail(SplitSameABExtraInfo &extraInfo)
 {
     extraInfo.s2RealSize = this->s2BaseNratioSize;
     extraInfo.s2AlignedSize = extraInfo.s2RealSize;
@@ -787,13 +812,18 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
-template <typename T2, const MatmulConfig &MM_CFG>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
+template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                 bmm1Format>::IterateBmm1(SplitSameABExtraInfo &extraInfo, matmul::Matmul<a1Type,
-                                                          b1Type, T2, bias1Type, MM_CFG> &bmm1)
+                                 bmm1Format, mmPolicyType>::IterateBmm1(SplitSameABExtraInfo &extraInfo, 
+                                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
+                                                          matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                                                          MatmulPolicySelector<mmPolicyType>::template Result> &bmm1)
 {
+    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
+        bmm1.SetSelfDefineData(matmul::MM1_INDEX);
+    }
     if constexpr (layOutType != LayOutTypeEnum::LAYOUT_TND) {
         bmm1.SetOrgShape(extraInfo.cubeS1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
     } else {
@@ -806,12 +836,14 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
-template <typename T2, const MatmulConfig &MM_CFG>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
+template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                 bmm1Format>::Bmm1SetTensorA(SplitSameABExtraInfo &extraInfo, matmul::Matmul<a1Type,
-                                                             b1Type, T2, bias1Type, MM_CFG> &bmm1)
+                                 bmm1Format, mmPolicyType>::Bmm1SetTensorA(SplitSameABExtraInfo &extraInfo,
+                                                             matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
+                                                             matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                                                             MatmulPolicySelector<mmPolicyType>::template Result> &bmm1)
 {
     // 计算gm上的offset
     int64_t bOffset = 0;
@@ -850,12 +882,14 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
-template <typename T2, const MatmulConfig &MM_CFG>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
+template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                 bmm1Format>::SetBmm1TensorB(SplitSameABExtraInfo &extraInfo, matmul::Matmul<a1Type,
-                                                             b1Type, T2, bias1Type, MM_CFG> &bmm1)
+                                 bmm1Format, mmPolicyType>::SetBmm1TensorB(SplitSameABExtraInfo &extraInfo,
+                                                             matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
+                                                             matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                                                             MatmulPolicySelector<mmPolicyType>::template Result> &bmm1)
 {
     // 计算gm上的offset
     int64_t bOffset = 0;
@@ -887,10 +921,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::NdToNz(SplitSameABExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
+                                bmm1Format, mmPolicyType>::NdToNz(SplitSameABExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
                                                     LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx)
 {
     auto nzResUbTmp = nzResUb.template ReinterpretCast<half>();
@@ -949,10 +983,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::ProcessVec1(SplitSameABExtraInfo &extraInfo)
+                                bmm1Format, mmPolicyType>::ProcessVec1(SplitSameABExtraInfo &extraInfo)
 {
     LocalTensor<T> stage1PingTensor = this->stage1PingBuf.template Get<T>(); // t.a 32k
     LocalTensor<T> stage1PongTensor = this->stage1PongBuf.template Get<T>(); // i.a 32k
@@ -1197,10 +1231,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::CopyInAttenMask(SplitSameABExtraInfo &extraInfo, int64_t loopIdx,
+                                bmm1Format, mmPolicyType>::CopyInAttenMask(SplitSameABExtraInfo &extraInfo, int64_t loopIdx,
                                                              int64_t maskOffset, bool secondTime)
 {
     if constexpr (hasAtten == true) {
@@ -1241,10 +1275,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline int64_t
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::ComputeAttenMaskOffset(SplitSameABExtraInfo &extraInfo, int64_t loopIdx)
+                                bmm1Format, mmPolicyType>::ComputeAttenMaskOffset(SplitSameABExtraInfo &extraInfo, int64_t loopIdx)
 {
     if constexpr (hasAtten == true) {
         if (this->tilingData->inputParams.attenMaskCompressMode ==
@@ -1355,10 +1389,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::GetAttenMaskComputeMode(int64_t deltaCausalOrNext, int64_t deltaPre,
+                                bmm1Format, mmPolicyType>::GetAttenMaskComputeMode(int64_t deltaCausalOrNext, int64_t deltaPre,
                                                                      int64_t s1Offset, SplitSameABExtraInfo &extraInfo)
 {
     if constexpr (hasAtten == true) {
@@ -1412,10 +1446,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline int64_t
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                            bmm1Format>::ComputeOffsetForNoCompress(SplitSameABExtraInfo &extraInfo, int64_t loopIdx)
+                            bmm1Format, mmPolicyType>::ComputeOffsetForNoCompress(SplitSameABExtraInfo &extraInfo, int64_t loopIdx)
 {
     if constexpr (hasAtten == true) {
         int64_t bOffset = 0;
@@ -1444,10 +1478,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                    bmm1Format>::GetBmm1Result(SplitSameABExtraInfo &extraInfo,
+                    bmm1Format, mmPolicyType>::GetBmm1Result(SplitSameABExtraInfo &extraInfo,
                                                LocalTensor<T> &bmm1ResUb, int64_t loopIdx)
 {
     if constexpr (bmm1Format == CubeFormat::NZ) {
@@ -1497,10 +1531,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::ComputeAttenMask(SelectWithBytesMaskShapeInfo &shapeInfo,
+                                bmm1Format, mmPolicyType>::ComputeAttenMask(SelectWithBytesMaskShapeInfo &shapeInfo,
                                                               LocalTensor<T> &bmm1ResUb,
                                                               LocalTensor<uint8_t> &attenMaskUb,
                                                               const uint8_t maskType, event_t vWaitMte2)
@@ -1524,10 +1558,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                            bmm1Format>::SoftMaxCheckResCompress(SplitSameABExtraInfo &extraInfo,
+                            bmm1Format, mmPolicyType>::SoftMaxCheckResCompress(SplitSameABExtraInfo &extraInfo,
                                                                  int64_t vec1S1realSplitN)
 {
     if constexpr (implMode == ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION) {
@@ -1549,10 +1583,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::InvalidLineSplitS2Process(SplitSameABExtraInfo &extraInfo,
+                                bmm1Format, mmPolicyType>::InvalidLineSplitS2Process(SplitSameABExtraInfo &extraInfo,
                                                                        LocalTensor<T> &srcTensor,
                                                                        LocalTensor<T> &maxUb, int64_t loopIdx)
 {
@@ -1589,10 +1623,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                            bmm1Format>::SoftMaxCompute(SplitSameABExtraInfo &extraInfo,
+                            bmm1Format, mmPolicyType>::SoftMaxCompute(SplitSameABExtraInfo &extraInfo,
                                                         LocalTensor<T> &srcTensor, int64_t loopIdx)
 {
     uint32_t bmm1ResUbShape[] = {static_cast<uint32_t>(extraInfo.vec1S1RealSize),
@@ -1691,21 +1725,25 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                    bmm1Format>::WaitBmm2Result(SplitSameABExtraInfo &extraInfo)
+                                                    bmm1Format, mmPolicyType>::WaitBmm2Result(SplitSameABExtraInfo &extraInfo)
 {
     this->bmm2.WaitIterateAll();
     this->bmm2.End();
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
-template <typename T2, const MatmulConfig &MM_CFG>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                        bmm1Format>::IterateBmm2(SplitSameABExtraInfo &extraInfo,
-                                        matmul::Matmul<T2, b2Type, c2NzType, bias2Type, MM_CFG> &bmm2)
+                                        bmm1Format, mmPolicyType>::IterateBmm2(SplitSameABExtraInfo &extraInfo,
+                                            matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED,
+                                            matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+                                            MatmulPolicySelector<mmPolicyType>::template Result> &bmm2)
 {
+    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
+        bmm2.SetSelfDefineData(matmul::MM2_INDEX);
+    }
     int64_t bOffset = 0;
     int64_t n2Offset = 0;
     int64_t s2Offset = 0;
@@ -1748,10 +1786,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::ProcessVec2(SplitSameABExtraInfo &extraInfo)
+                                bmm1Format, mmPolicyType>::ProcessVec2(SplitSameABExtraInfo &extraInfo)
 {
     // 获取缓存bmm2的计算结果
     LocalTensor<T> bmm2ResUb = this->stage2TBuf.template Get<T>();
@@ -1822,10 +1860,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::Bmm2ResultMul(SplitSameABExtraInfo &extraInfo,
+                                bmm1Format, mmPolicyType>::Bmm2ResultMul(SplitSameABExtraInfo &extraInfo,
                                                            LocalTensor<T> &bmm2ResUb, int64_t s1oIdx)
 {
     pipe_barrier(PIPE_V);
@@ -1852,10 +1890,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::Bmm2ResultDiv(SplitSameABExtraInfo &extraInfo, int64_t s1oIdx)
+                                bmm1Format, mmPolicyType>::Bmm2ResultDiv(SplitSameABExtraInfo &extraInfo, int64_t s1oIdx)
 {
     LocalTensor<T> bmm2ResUb = this->stage2TBuf.template Get<T>();
 
@@ -1901,10 +1939,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::Bmm2DataCopyOut(SplitSameABExtraInfo &extraInfo, int64_t s1oIdx,
+                                bmm1Format, mmPolicyType>::Bmm2DataCopyOut(SplitSameABExtraInfo &extraInfo, int64_t s1oIdx,
                                                              int64_t mm2ResCalcSize)
 {
     LocalTensor<T> bmm2ResUb = this->stage2TBuf.template Get<T>();
@@ -1968,10 +2006,10 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format>
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format>::SoftmaxDataCopyOut(SplitSameABExtraInfo &extraInfo)
+                                bmm1Format, mmPolicyType>::SoftmaxDataCopyOut(SplitSameABExtraInfo &extraInfo)
 {
     LocalTensor<float> sumTensor = this->softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<float>();
     DataCopy(this->softmaxSumGm[extraInfo.softmaxMaxOffset], sumTensor, extraInfo.s1RealSize * fp32BaseSize);

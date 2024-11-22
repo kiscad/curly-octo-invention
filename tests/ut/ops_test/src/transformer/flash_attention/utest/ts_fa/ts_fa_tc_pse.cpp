@@ -339,7 +339,7 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_012", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(false, false),                       /* RunTiling, RunKernel */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                   ExpectInfo(false,                                /* ExpectSuccess */
                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -365,7 +365,7 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_013", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(false, false),                       /* RunTiling, RunKernel */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                   ExpectInfo(false,                                /* ExpectSuccess */
                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
