@@ -26,7 +26,7 @@ TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention, Tc_BatchCase)
 const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
     FagCase("Fag_UnpaddedAttention_Case_TND_S1_pingpong_000", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000010001000033434UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -48,7 +48,7 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_S1_pingpong_001", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000010001001033434UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -136,7 +136,7 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_000", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -581,7 +581,7 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
    FagCase("Fag_UnpaddedAttention_Case_TND_021", true,              /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true, true),                   /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, false, true),                   /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */

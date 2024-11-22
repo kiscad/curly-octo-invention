@@ -20,6 +20,7 @@
 #include "lib/matmul_intf.h"
 #include "pse.h"
 #include "dropmask.h"
+#include "matmul_modules/policys/fag_custom_matmul_policy_s1s2_bn2gs1s2_sab.h"
 
 using namespace matmul;
 
@@ -64,7 +65,7 @@ __aicore__ inline void DataCopyOutForNz(const __gm__ void *gm, const LocalTensor
                                    const void *dataCopyOutParams, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
     const DataCopyOutParams *param = reinterpret_cast<const DataCopyOutParams *>(dataCopyOutParams);
-    uint64_t dstStride = dataPtr * 16 / 8 - param->burstLen;
+    uint64_t dstStride = tilingPtr * 16 / 8 - param->burstLen;
     FixpipeParams<float> fixpipeParams(param->cBurstNum, param->burstLen, param->srcStride,
                                        static_cast<uint32_t>(dstStride));
 
@@ -77,9 +78,30 @@ __aicore__ inline void DataCopyOutForNz(const __gm__ void *gm, const LocalTensor
     Fixpipe(tmpGm, tmpLocal, fixpipeParams);
 }
 
+// FAGType define
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK = 0, const uint32_t IS_PSE = 1,
           const uint32_t IS_DROP = 1, const CubeFormat MM_OUT_FORMAT = CubeFormat::ND, const uint32_t INPUT_LAYOUT = 0,
-          const CubeFormat MM2_OUT_FORMAT = CubeFormat::NZ, const uint32_t IS_DTM = 0>
+          const CubeFormat MM2_OUT_FORMAT = CubeFormat::NZ, const uint32_t IS_DTM = 0,
+          const STemplateType S1TEMPLATETYPE = STemplateType::NotAligned,
+          const STemplateType S2TEMPLATETYPE = STemplateType::NotAligned,
+          const DTemplateType DTEMPLATETYPE = DTemplateType::NotAligned,
+          typename... Args>
+struct FAGType {
+    using t1 = T1;
+    using t2 = T2;
+    static constexpr uint32_t isAttenMask = IS_ATTEN_MASK;
+    static constexpr uint32_t isPse = IS_PSE;
+    static constexpr uint32_t isDrop = IS_DROP;
+    static constexpr CubeFormat mmOutFormat = MM_OUT_FORMAT;
+    static constexpr uint32_t inputLayout = INPUT_LAYOUT;
+    static constexpr CubeFormat mm2OutFormat = MM2_OUT_FORMAT;
+    static constexpr uint32_t isDtm = IS_DTM;
+    static constexpr STemplateType s1TemplateType = S1TEMPLATETYPE;
+    static constexpr STemplateType s2TemplateType = S2TEMPLATETYPE;
+    static constexpr DTemplateType dTemplateType = DTEMPLATETYPE;
+};
+
+template <typename FAGT>
 class FlashAttentionScoreGradS1s2Bn2gs1s2SameAB {
 public:
     __aicore__ inline FlashAttentionScoreGradS1s2Bn2gs1s2SameAB(){};
@@ -91,6 +113,20 @@ public:
                                 __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse,
                                 __gm__ uint8_t *workspace,
                                 const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb *__restrict ordTilingData);
+
+    using T1 = typename FAGT::t1;
+    using T2 = typename FAGT::t2;
+    static constexpr uint32_t IS_ATTEN_MASK = FAGT::isAttenMask;
+    static constexpr uint32_t IS_PSE = FAGT::isPse;
+    static constexpr uint32_t IS_DROP = FAGT::isDrop;
+    static constexpr CubeFormat MM_OUT_FORMAT = FAGT::mmOutFormat;
+    static constexpr uint32_t INPUT_LAYOUT = FAGT::inputLayout;
+    static constexpr CubeFormat MM2_OUT_FORMAT = FAGT::mm2OutFormat;
+    static constexpr uint32_t IS_DTM = FAGT::isDtm;
+    static constexpr STemplateType S1TEMPLATETYPE = FAGT::s1TemplateType;
+    static constexpr STemplateType S2TEMPLATETYPE = FAGT::s2TemplateType;
+    static constexpr DTemplateType DTEMPLATETYPE = FAGT::dTemplateType;
+
     __aicore__ inline void InitBuffer(TPipe *pipe_in);
     __aicore__ inline void CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend, uint32_t softMaxOffset);
     __aicore__ inline void CalcSoftMax(LocalTensor<T2> &dstTensor, LocalTensor<float>& src0Tensor, LocalTensor<float>& src1Tensor, uint32_t s1Extend,
@@ -137,18 +173,23 @@ public:
     using cType2 = MatmulType<TPosition::GM, MM2_OUT_FORMAT, float>;
     using biasType2 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
 
-    Matmul<aType1, bType1, cType1, biasType1, SAB_NORM_DISABLE_INIT> mm1;
+    // policy 自定义
+    Matmul<aType1, bType1, cType1, biasType1, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+           MM12ConstPolicySelector<DTEMPLATETYPE>::template Result> mm1;
     using modeTypeMm = typename AscendC::Conditional<
         (MM2_OUT_FORMAT == CubeFormat::NZ),
-        Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<DataCopyOutForNz>>,
-        Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT>>::type;
+        Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<DataCopyOutForNz>,
+               MMDkvConstPolicySelector<DTEMPLATETYPE>::template Result>,
+        Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+               MMDkvConstPolicySelector<DTEMPLATETYPE>::template Result>>::type;
     modeTypeMm mm3;
 
     using modeTypeMm4 = typename AscendC::Conditional<
         (MM2_OUT_FORMAT == CubeFormat::NZ),
-        Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<DataCopyOutForNz>>,
-        Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT>>::type;
-
+        Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<DataCopyOutForNz>,
+               MMDqConstPolicySelector<DTEMPLATETYPE>::template Result>,
+        Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+               MMDqConstPolicySelector<DTEMPLATETYPE>::template Result>>::type;
     modeTypeMm4 mm4;
 
     __aicore__ inline void NZCopyIn(int64_t mmAddr, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr,
@@ -324,11 +365,9 @@ protected:
     AttenMaskCompress AttenBandMode = AttenMaskCompress::All;
 };
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<
-    T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-    MM2_OUT_FORMAT, IS_DTM>::Init(__gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dx, __gm__ uint8_t *query,
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::Init(
+                          __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dx, __gm__ uint8_t *query,
                           __gm__ uint8_t *pse_shift, __gm__ uint8_t *drop_mask, __gm__ uint8_t *atten_mask,
                           __gm__ uint8_t *forward_res, __gm__ uint8_t *softmax_max, __gm__ uint8_t *softmax_sum,
                           __gm__ uint8_t *prefixN, __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
@@ -491,11 +530,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<
-    T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-    MM2_OUT_FORMAT, IS_DTM>::InitBuffer(TPipe *pipe_in)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::InitBuffer(TPipe *pipe_in)
 {
     pipe = pipe_in;
     pipe->InitBuffer(unifiedBuffer, TOTAL_SIZE);
@@ -536,13 +572,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<
     SyncAll();  //保证清零完成
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::GetSeqQlenKvlenByBidx(int64_t bIdx,
-                                                                            int64_t &actualSeqQlen,
-                                                                            int64_t &actualSeqKvlen)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::GetSeqQlenKvlenByBidx(int64_t bIdx,
+                                                                       int64_t &actualSeqQlen,
+                                                                       int64_t &actualSeqKvlen)
 {
     if (unlikely(bIdx == 0)) {
         actualSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[0];
@@ -556,12 +590,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     return;
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend,
-                                                                   uint32_t softMaxOffset)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend,
+                                                               uint32_t softMaxOffset)
 {
     DataCopyPad(dstTensor, softmaxSumGm[softMaxOffset], {1, static_cast<uint16_t>(s1Extend * 32), 0, 0},
                 {false, 0, 0, 0});
@@ -569,11 +601,9 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
                 {1, static_cast<uint16_t>(s1Extend * 32), 0, 0}, {false, 0, 0, 0});
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::CalcSoftMax(
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcSoftMax(
     LocalTensor<T2>& dstTensor, LocalTensor<float>& src0Tensor, LocalTensor<float>& src1Tensor, uint32_t s1Extend, uint32_t s2Extend,
     uint32_t s2ExtendAlign, const SoftMaxTiling& tiling) {
   bool isBasicBlock = (s1Extend % 8 == 0) && (s2Extend % 64 == 0);
@@ -612,13 +642,11 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
   }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::CopyInAttenMaskBool(LocalTensor<uint8_t> &dstTensor,
-                                                                         int64_t attenMaskOffset, uint32_t s1Extend,
-                                                                         uint32_t s2Extend)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CopyInAttenMaskBool(LocalTensor<uint8_t> &dstTensor,
+                                                                     int64_t attenMaskOffset, uint32_t s1Extend,
+                                                                     uint32_t s2Extend)
 {
     DataCopyPad(dstTensor, attenMaskU8Gm[attenMaskOffset],
                 {static_cast<uint16_t>(s1Extend), static_cast<uint16_t>(s2Extend * sizeof(uint8_t)),
@@ -626,14 +654,12 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
                 {false, 0, 0, 0});
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::CalcAttenMaskBool(LocalTensor<T2> &dstTensor,
-                                                                       LocalTensor<uint8_t> srcTensor,
-                                                                       uint32_t s1Extend, uint32_t s2Extend,
-                                                                       uint8_t maskType)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcAttenMaskBool(LocalTensor<T2> &dstTensor,
+                                                                   LocalTensor<uint8_t> srcTensor,
+                                                                   uint32_t s1Extend, uint32_t s2Extend,
+                                                                   uint8_t maskType)
 {
     LocalTensor<uint8_t> tmpUbBuffer = unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
 
@@ -659,10 +685,8 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::UpdateIndex()
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::UpdateIndex()
 {
     s1oDimIdx = 0;
     if (gDimIdx < g - 1) {
@@ -684,11 +708,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::CalcValidBlock(
-                                                            int64_t& baseIdx, int64_t& startCoreId, DBParams& dbParam)
+template <typename FAGT>
+__aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcValidBlock(
+    int64_t& baseIdx, int64_t& startCoreId, DBParams& dbParam)
 {
     if (bDimIdx >= b) {
         if (cCubeBlockIdx >= startCoreId) {
@@ -828,10 +850,8 @@ __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::ComputeMM1(DBParams& dbParam)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeMM1(DBParams& dbParam)
 {
     pingpongIdx = dbParam.taskId % 2;
     dbParam.actualS1Len = s1;
@@ -877,22 +897,25 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
         s1_size = dbParam.s1CvExtendAlign;
     }
 
+    // mm-dyv
+    mm1.SetSelfDefineData(MM_DYV_INDEX * 10 + pingpongIdx);
     mm1.SetOrgShape(s1_size, dbParam.actualS2Len, dbParam.s1Stride, dbParam.s2Stride, dbParam.s2CvExtendAlign);
     mm1.SetTail(dbParam.s1CvExtend, dbParam.s2CvExtend, d); // M N K
     mm1.SetTensorA(dxGm[dbParam.aTensorOffsetCv]);
     mm1.SetTensorB(valueGm[dbParam.bTensorOffsetCv], true);
     mm1.template IterateAll<false>(mm1WorkspaceGm[pingpongIdx * cubeBaseMN], false, false, true);
 
+    // mm-qk
+    mm1.SetSelfDefineData(MM_QK_INDEX * 10 + pingpongIdx);
     mm1.SetTail(dbParam.s1CvExtend, dbParam.s2CvExtend, d); // M N K
     mm1.SetTensorA(queryGm[dbParam.aTensorOffsetCv]);
     mm1.SetTensorB(keyGm[dbParam.bTensorOffsetCv], true);
     mm1.template IterateAll<false>(mm2WorkspaceGm[pingpongIdx * cubeBaseMN], false, false, true);
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::DTMComputeMMDqkv(DBParams& dbParam, int64_t nextBlockId)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::DTMComputeMMDqkv(
+    DBParams& dbParam, int64_t nextBlockId)
 {
     pingpongIdx = dbParam.taskId % 2;
     int64_t dqOffset = 0;
@@ -945,7 +968,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     ///////////////////////////////////////////////////////////////
     // left [B, N2, G, S1, s2] right [B, N2, 1, S2, D] output [B, N2, G, S1, D]
     if (MM2_OUT_FORMAT == CubeFormat::NZ) {
-        mm4.SetSelfDefineData(dqOutMStride);
+        mm4.SetUserDefInfo(dqOutMStride);
     }
 
     mm4.SetOrgShape(s1_size, dbParam.s2Stride, s2_size, dbParam.actualS2Len, dqKc);
@@ -964,7 +987,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     ///////////////////////////////////////////////////////////////
     // left [B, N2, G, S1, S2] right [B, N2, 1, S1, D] output [B, N2, G, S2, D]
     if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-        mm3.SetSelfDefineData(dkvOutMStride);
+        mm3.SetUserDefInfo(dkvOutMStride);
     }
 
     mm3.SetOrgShape(s2_size, dbParam.s1Stride, s1_size, dbParam.actualS1Len, dkvKc);
@@ -997,10 +1020,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     mm3.End();
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::ComputeMMDqkv(DBParams& dbParam, int64_t nextBlockId)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeMMDqkv(
+    DBParams& dbParam, int64_t nextBlockId)
 {
     pingpongIdx = dbParam.taskId % 2;
     int64_t dqOffset = 0;
@@ -1040,9 +1062,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     ///////////////////////////////////////////////////////////////
     // left [B, N2, G, S1, s2] right [B, N2, 1, S2, D] output [B, N2, G, S1, D]
     if (MM2_OUT_FORMAT == CubeFormat::NZ) {
-        mm4.SetSelfDefineData(dbParam.actualS1Len);
+        mm4.SetUserDefInfo(dbParam.actualS1Len);
     }
-
+    mm4.SetSelfDefineData(MM_DQ_INDEX * 10 + pingpongIdx);
     mm4.SetOrgShape(s1_size, dbParam.s2Stride, s2_size, dbParam.actualS2Len, dqKc);
     mm4.SetTail(dbParam.s1CvExtend, -1, dbParam.s2CvExtend); // M N K
     mm4.SetTensorA(mulWorkSpaceGm[pingpongIdx * cubeBaseMN * 2]);  //todo offset
@@ -1056,8 +1078,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     // left [B, N2, G, S1, S2] right [B, N2, 1, S1, D] output [B, N2, G, S2, D]
 
     if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
-        mm3.SetSelfDefineData(dbParam.actualS2Len);
+        mm3.SetUserDefInfo(dbParam.actualS2Len);
     }
+    mm3.SetSelfDefineData(MM_DK0_INDEX * 10 + pingpongIdx);
     mm3.SetOrgShape(s2_size, dbParam.s1Stride, s1_size, dbParam.actualS1Len, dkvKc);
     mm3.SetTail(dbParam.s2CvExtend, -1, dbParam.s1CvExtend);
     mm3.SetTensorA(mulWorkSpaceGm[pingpongIdx * cubeBaseMN * 2], true);
@@ -1069,6 +1092,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     // Matmal5 dv
     ///////////////////////////////////////////////////////////////
     // left [B, N2, G, S1, S2] right [B, N2, G, S1, D] output [B, N2, 1, S2, D]
+    mm3.SetSelfDefineData(MM_DV_INDEX * 10 + pingpongIdx);
     mm3.SetTail(dbParam.s2CvExtend, -1, dbParam.s1CvExtend);
     mm3.SetTensorA(dropWorkSpaceGm[pingpongIdx * cubeBaseMN * 2], true);
     mm3.SetTensorB(dxGm[dbParam.aTensorOffsetCv]);
@@ -1088,11 +1112,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     mm3.End();
 }
 
-
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                        INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::GetIndex(int64_t baseIdx, IndexParams& idx)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::GetIndex(int64_t baseIdx, IndexParams& idx)
 {
     if constexpr(INPUT_LAYOUT == TND) {
         int64_t actualSeqQlen = 0;
@@ -1128,10 +1149,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                        INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::CalcDkvReduce(DBParams& dbParam,
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcDkvReduce(DBParams& dbParam,
                                             GlobalTensor<float> &srcTensor, GlobalTensor<float> &dstTensor)
 {
     pingpongIdx = dbParam.taskId % 2;
@@ -1269,10 +1288,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                        INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::CalcDqReduce(DBParams& dbParam)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcDqReduce(DBParams& dbParam)
 {
     pingpongIdx = dbParam.taskId % 2;
     // 整块切分
@@ -1411,10 +1428,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                        INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::ComputeVecAdd(DBParams& dbParam)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeVecAdd(DBParams& dbParam)
 {
     int64_t s1CalcInner = (s1CvInner + vecBlockNum - 1) / vecBlockNum;
     int64_t s2CalcInner = (s2CvInner + vecBlockNum - 1) / vecBlockNum;
@@ -1435,10 +1450,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::ProcessFirstMM()
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ProcessFirstMM()
 {
     bool isFinish = false;
     int64_t startCoreId = 0;
@@ -1451,10 +1464,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::Process()
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::Process()
 {
     int64_t taskId = 1;
     // 确定性计算多两个循环，非确定性计算多一个循环
@@ -1468,7 +1479,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     GM_ADDR startGmAddr = workspaceAddr;
     GroupBarrier<PipeMode::MTE3_MODE> blockBar(startGmAddr + startOffset, 2, 2);
 
-    while(extraLoopNum >= 0) {
+    while (extraLoopNum >= 0) {
         bool isFinish = false;
         int64_t startCoreId = 0;
         while (!isFinish) {    // 计算分核
@@ -1522,10 +1533,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::UpdateToken(int64_t bIdx)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::UpdateToken(int64_t bIdx)
 {
     // sparse_mode =4 (band)时 或者sparse_mode ==3 (RIGHT_DOWN_CAUSAL) 时，token以右下角为基准，需要校正
     if constexpr (IS_ATTEN_MASK != ENABLE) {
@@ -1549,12 +1558,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::CalcAttenMaskOffset(int64_t &attenMaskOffset, const int64_t delta,
-                                                                         uint32_t s1VSize, uint32_t s2VSize)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcAttenMaskOffset(int64_t &attenMaskOffset, const int64_t delta,
+                                                                     uint32_t s1VSize, uint32_t s2VSize)
 {
     if (delta == 0) {
         attenMaskOffset = 0;
@@ -1573,18 +1580,11 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     }
 }
 
-
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::CalcAttenMaskOffsetForPrefixCompressMode(int64_t &attenMaskOffset,
-                                                                                              int64_t &attenMaskOffset2,
-                                                                                              const int64_t delta,
-                                                                                              uint32_t s1VSize,
-                                                                                              uint32_t s2VSize,
-                                                                                              uint32_t s2VBegin,
-                                                                                              bool &canSimplify, DBParams& dbParam)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcAttenMaskOffsetForPrefixCompressMode(int64_t &attenMaskOffset,
+    int64_t &attenMaskOffset2, const int64_t delta, uint32_t s1VSize, uint32_t s2VSize, uint32_t s2VBegin,
+    bool &canSimplify, DBParams& dbParam)
 {
     /*
       prefix压缩attenmask形状:
@@ -1647,13 +1647,11 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     attenMaskOffset2 = (delta2 > 0) ? (offsetStartPos - delta2 + 1) : offsetStartPos;
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<
-    T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-    MM2_OUT_FORMAT, IS_DTM>::CalcAttenMaskOffsetWithSparseModeForUnpad(int64_t &attenMaskOffset, int64_t &attenMaskOffset2,
-                                                               uint32_t s1VSize, uint32_t s2VSize, int64_t curS1Idx,
-                                                               uint32_t s2VBegin, bool unpadUseBand, bool &canSimplify, DBParams &dbParam)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcAttenMaskOffsetWithSparseModeForUnpad(
+    int64_t &attenMaskOffset, int64_t &attenMaskOffset2,
+    uint32_t s1VSize, uint32_t s2VSize, int64_t curS1Idx,
+    uint32_t s2VBegin, bool unpadUseBand, bool &canSimplify, DBParams &dbParam)
 {
     int64_t actualS1Len;
     int64_t actualS2Len;
@@ -1709,17 +1707,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::CalcAttenMaskOffsetWithSparseMode(int64_t &attenMaskOffset,
-                                                                                       int64_t &attenMaskOffset2,
-                                                                                       uint32_t s1VSize,
-                                                                                       uint32_t s2VSize,
-                                                                                       int64_t curS1Idx,
-                                                                                       uint32_t s2VBegin,
-                                                                                       bool &canSimplify, DBParams &dbParam)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcAttenMaskOffsetWithSparseMode(int64_t &attenMaskOffset,
+    int64_t &attenMaskOffset2, uint32_t s1VSize, uint32_t s2VSize, int64_t curS1Idx, uint32_t s2VBegin,
+    bool &canSimplify, DBParams &dbParam)
 {
     uint64_t compressMode = TilingData->s1s2BNGS1S2BaseParams.attenMaskCompressMode;
     int64_t causal_delta =
@@ -1763,13 +1755,11 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::NZCopyIn(int64_t mmAddr, GlobalTensor<T2> &mmWspGm,
-                                                              LocalTensor<T2> &mmTensorCurr, uint32_t s1VecSize,
-                                                              uint32_t s2VecSize, uint32_t s1CvInner)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::NZCopyIn(int64_t mmAddr, GlobalTensor<T2> &mmWspGm,
+                                                          LocalTensor<T2> &mmTensorCurr, uint32_t s1VecSize,
+                                                          uint32_t s2VecSize, uint32_t s1CvInner)
 {
     /*
     Func:
@@ -1783,12 +1773,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     DataCopy(mmTensorCurr, mmWspGm[mmAddr], intriParams);
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::NZ2ND(LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor,
-                                                           uint32_t s1VecSize, uint32_t s2VecSize)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::NZ2ND(LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor,
+                                                       uint32_t s1VecSize, uint32_t s2VecSize)
 {
     /*
     Func:
@@ -1819,12 +1807,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     pipe_barrier(PIPE_V);
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::ND2NZ(LocalTensor<T1> &mmTensorCurr, LocalTensor<T1> &tmpTensor,
-                                                           uint32_t s1VecSize, uint32_t s2VecSize)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ND2NZ(LocalTensor<T1> &mmTensorCurr, LocalTensor<T1> &tmpTensor,
+                                                       uint32_t s1VecSize, uint32_t s2VecSize)
 {
     /*
     Func:
@@ -1855,11 +1841,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
 }
 
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::CalcAttenBandMode(int64_t compressMode, int64_t causal_delta, DBParams &dbParam)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcAttenBandMode(
+    int64_t compressMode, int64_t causal_delta, DBParams &dbParam)
 {
     int64_t actualS1Len;
     int64_t actualS2Len;
@@ -1895,12 +1880,10 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::DropOutCopy(LocalTensor<uint8_t> &vecInDropBuffer,
-                                                                 int64_t curS1Idx, int64_t s2VBegin)
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::DropOutCopy(LocalTensor<uint8_t> &vecInDropBuffer,
+                                                             int64_t curS1Idx, int64_t s2VBegin)
 {
     // for compute dropout mask offset
     dropMaskInfo.s2StartIdx = s2VBegin;
@@ -1910,11 +1893,9 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     CopyInDropMask<true>(vecInDropBuffer, maskWorkSpaceGm, dropMaskGm, this->dropMaskInfo);
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::SubGrapA(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
                                     DBParams& dbParam, event_t mte2WaitMte3A)
 {
     pingpongIdx = dbParam.taskId % 2;
@@ -2134,7 +2115,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     // simpleSoftMax
     ///////////////////////////////////////////////////////////////
     pipe_barrier(PIPE_V);
-    LocalTensor<float> simpleSoftmaxResBuf = unifiedBuffer.GetWithOffset<float>(32 * 1024 / sizeof(T2), DbBegin);
+    LocalTensor<float> simpleSoftmaxResBuf = unifiedBuffer.GetWithOffset<float>(33 * 1024 / sizeof(T2), DbBegin);
     CalcSoftMax(simpleSoftmaxResBuf, vecClc2Buffer, vecInBuffer3, s1ExtendSubGraph, s2Extend, s2ExtendAlign, TilingData->softmaxTilingData);
 
     ///////////////////////////////////////////////////////////////
@@ -2142,7 +2123,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     ///////////////////////////////////////////////////////////////
     LocalTensor<T2> vecDropBuffer = simpleSoftmaxResBuf;
     if constexpr (IS_DROP == ENABLE) {
-        vecDropBuffer = unifiedBuffer.GetWithOffset<T2>(32 * 1024 / sizeof(T2), TMP_UB_OFFSET);
+        vecDropBuffer = unifiedBuffer.GetWithOffset<T2>(33 * 1024 / sizeof(T2), TMP_UB_OFFSET);
         pipe_barrier(PIPE_V);
         LocalTensor<uint8_t> tmpDropBuffer =
             unifiedBuffer.GetWithOffset<uint8_t>(32 * 1024 / sizeof(uint8_t), ubBufferOffset + T1Begin);
@@ -2161,7 +2142,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     ///////////////////////////////////////////////////////////////
     LocalTensor<T1> vecCopyOutBuffer = vecDropBuffer.template ReinterpretCast<T1>();
     if constexpr (!IsSameType<T1, float>::value) {
-        vecCopyOutBuffer = unifiedBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
+        vecCopyOutBuffer = unifiedBuffer.GetWithOffset<T1>(17 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
         pipe_barrier(PIPE_V);
         Cast(vecCopyOutBuffer, vecDropBuffer, RoundMode::CAST_ROUND, s1ExtendSubGraph * s2ExtendAlign);
     }
@@ -2201,11 +2182,9 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
+template <typename FAGT>
 __aicore__ inline void
-FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT, INPUT_LAYOUT,
-                                    MM2_OUT_FORMAT, IS_DTM>::SubGrapB(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
+FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::SubGrapB(int64_t curIdx, int64_t curS1Idx, int64_t curS2Idx,
                                     DBParams& dbParam, event_t mte2WaitMte3B)
 {
     pingpongIdx = dbParam.taskId % 2;
@@ -2233,7 +2212,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
         }
     }
 
-    LocalTensor<T2> vecClc1Buffer = unifiedBuffer.GetWithOffset<T2>(32 * 1024 / sizeof(T2), ubBufferOffset + T1Begin);
+    LocalTensor<T2> vecClc1Buffer = unifiedBuffer.GetWithOffset<T2>(33 * 1024 / sizeof(T2), ubBufferOffset + T1Begin);
     if constexpr (MM_OUT_FORMAT == CubeFormat::ND) {
         if (s2VecLoop == 1) {
             DataCopy(vecClc1Buffer, mm1WorkspaceGm[pingpongIdx * cubeBaseMN + curS1Idx * s1VecSize * s2ExtendAlign],
@@ -2295,7 +2274,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     Mul(vecClc1Buffer, vecClc1Buffer, simpleSoftmaxResBuf, s1ExtendSubGraph * s2ExtendAlign);
     LocalTensor<T1> vecCopyOutBuffer = vecClc1Buffer.template ReinterpretCast<T1>();
     if constexpr (!IsSameType<T1, float>::value) {
-        vecCopyOutBuffer = unifiedBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
+        vecCopyOutBuffer = unifiedBuffer.GetWithOffset<T1>(17 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
         pipe_barrier(PIPE_V);
         Cast(vecCopyOutBuffer, vecClc1Buffer, RoundMode::CAST_ROUND, s1ExtendSubGraph * s2ExtendAlign);
     }
@@ -2337,10 +2316,8 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::ComputeVec(DBParams& dbParam)
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeVec(DBParams& dbParam)
 {
     int64_t actualS1Len;
     int64_t actualS2Len;
@@ -2454,10 +2431,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTE
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
-          const CubeFormat MM_OUT_FORMAT, const uint32_t INPUT_LAYOUT, const CubeFormat MM2_OUT_FORMAT, const uint32_t IS_DTM>
-__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,
-                                                           INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>::SyncALLCores()
+template <typename FAGT>
+__aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::SyncALLCores()
 {
     SyncAll();
 }

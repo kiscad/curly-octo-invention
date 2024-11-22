@@ -79,6 +79,23 @@ constexpr uint32_t MM12_ND2NZ_SIZE = 5000;
 constexpr float HALF = 0.5f;
 const char* TEMPLATE_NAME_SAME_AB = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb";
 
+enum class STemplateTypeSab {
+    NonAligned = 0,
+    Aligned512 = 1,
+    STemplateBottom
+};
+
+enum class DTemplateTypeSab {
+    NonAligned = 0,
+    NonAligned72 = 1,
+    Aligned80 = 2,
+    NonAligned88 = 3,
+    Aligned96 = 4,
+    Aligned128 = 5,
+    Aligned192 = 6,
+    DTemplateBottom
+};
+
 bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::IsCapable()
 {
     // fp32不支持
@@ -152,8 +169,31 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetTilingKey() const
     }
     auto isSameAb = 1;
 
+    // l1 custom + constant propagation
+    STemplateTypeSab s1TemplateType = STemplateTypeSab::NonAligned;
+    STemplateTypeSab s2TemplateType = STemplateTypeSab::NonAligned;
+    DTemplateTypeSab dTemplateType = DTemplateTypeSab::NonAligned;
+    if (fBaseParams.enableL1Custom) {
+        s1TemplateType = STemplateTypeSab::Aligned512;
+        s2TemplateType = STemplateTypeSab::Aligned512;
+        if (fBaseParams.d == 72) {
+            dTemplateType = DTemplateTypeSab::NonAligned72;
+        } else if (fBaseParams.d == 80) {
+            dTemplateType = DTemplateTypeSab::Aligned80;
+        } else if (fBaseParams.d == 88) {
+            dTemplateType = DTemplateTypeSab::NonAligned88;
+        } else if (fBaseParams.d == 96) {
+            dTemplateType = DTemplateTypeSab::Aligned96;
+        } else if (fBaseParams.d == 128) {
+            dTemplateType = DTemplateTypeSab::Aligned128;
+        } else if (fBaseParams.d == 192) {
+            dTemplateType = DTemplateTypeSab::Aligned192;
+        }
+    }
+
     uint64_t tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::S2, dtypeValue, inputLayout,
-            SparseEnum::ALL, dropValue, pseValue, attenMaskCfg, mm1IsNZOut, mm2IsNZOut, isDeterministic, isSameAb);
+            SparseEnum::ALL, dropValue, pseValue, attenMaskCfg, mm1IsNZOut, mm2IsNZOut, isDeterministic, isSameAb,
+            s1TemplateType, s2TemplateType, dTemplateType);
     OPS_LOG_I(context_, "FAGTiling sameAB DoTiling success, tiling is %lu.", tilingKey);
     return tilingKey;
 }
@@ -1032,12 +1072,45 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::AdjustCvInner()
     }
 }
 
+void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::ChooseL1Custom()
+{
+    // enable L1 custom + constant propagation
+    // disable: pse, drop, dtm, fp32, tnd
+    // support: long sequence, s1/s2CvInner=512, special d
+    bool shapeCond = (fBaseParams.s1 % 128 == 0 && fBaseParams.s2 % 128 == 0) &&
+                     (fBaseParams.s1 >= 512 && fBaseParams.s2 >= 512); // long sequence
+    bool inputCond = fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D && fBaseParams.queryType == ge::DT_BF16;
+    bool optionalInputCond = fBaseParams.pseOptional != NORMAL_TENSOR && fBaseParams.keepProb >= 1 &&
+                             fBaseParams.attenMaskOptional != EMPTY_TENSOR; // no pse, no drop, attenmask
+    bool dtmCond = context_->GetDeterministic() != 1;
+    bool splitCond = fBaseParams.s1CvInner == 512 && fBaseParams.s2CvInner == 512;
+    if (shapeCond && inputCond && optionalInputCond && dtmCond && splitCond) {
+        if (fBaseParams.d == 192) {
+            fBaseParams.enableL1Custom = true;
+            fBaseParams.mm1IsNZOut = true;
+            fBaseParams.mm2IsNZOut = false;
+        }
+        OPS_LOG_D(context_, "FAGTiling sameAB enable L1 custom is %d, mm1IsNZOut is %d, mm2IsNZOut is %d.", 
+                  fBaseParams.enableL1Custom, fBaseParams.mm1IsNZOut, fBaseParams.mm2IsNZOut);
+    }
+
+    // update nz out, update q/kvSizeAlign
+    if (fBaseParams.mm2IsNZOut) {
+        fBaseParams.qSizeAlign =
+            fBaseParams.qSize / fBaseParams.d * ((fBaseParams.d + C0_SIZE - 1) / C0_SIZE * C0_SIZE);
+        fBaseParams.kvSizeAlign =
+            fBaseParams.kvSize / fBaseParams.d * ((fBaseParams.d + C0_SIZE - 1) / C0_SIZE * C0_SIZE);
+    }
+}
+
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoSplit()
 {
     fBaseParams.s1CvInner = SAMEAB_S1_BASE;
     fBaseParams.s2CvInner = SAMEAB_S2_BASE;
 
     AdjustCvInner();
+
+    ChooseL1Custom();
 
     OPS_LOG_D(context_, "FAGTiling sameAB s1CvInner is %u s2CvInner is %u.", fBaseParams.s1CvInner, fBaseParams.s2CvInner);
 
@@ -1130,11 +1203,24 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoLibApiTiling(
     uint32_t baseBlockSize = 128;
     uint32_t baseM = std::min(fBaseParams.s1CvInner, baseBlockSize);
     uint32_t baseN = fBaseParams.d > 64 ? 128 : 256;
-    baseN = std::min(fBaseParams.s2CvInner, baseN);
-    mm1.SetFixSplit(baseM, baseN, -1);
-    OPS_ERR_IF(mm1.GetTiling(tilingData.mm1TilingData) != 0,
-              OPS_REPORT_VECTOR_INNER_ERR(context_, "matmul1 tilingData get fail."),
-              return ge::GRAPH_FAILED);
+    if (fBaseParams.enableL1Custom) {
+        mm1.SetFixSplit(baseM, baseN, -1);
+        OPS_ERR_IF(mm1.GetTiling(tilingData.mm1TilingData) != 0,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "l1 custom matmul1 tilingData get fail."),
+                return ge::GRAPH_FAILED);
+        if (fBaseParams.d == 192) {
+            tilingData.mm1TilingData.set_baseK(96);
+            tilingData.mm1TilingData.set_stepM(2);
+            tilingData.mm1TilingData.set_stepN(1);
+            tilingData.mm1TilingData.set_iterateOrder(1);
+        }
+    } else {
+        baseN = std::min(fBaseParams.s2CvInner, baseN);
+        mm1.SetFixSplit(baseM, baseN, -1);
+        OPS_ERR_IF(mm1.GetTiling(tilingData.mm1TilingData) != 0,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "matmul1 tilingData get fail."),
+                return ge::GRAPH_FAILED);
+    }
     SetMatmulTilingBufferInfo(tilingData.mm1TilingData);
 
     // format left[B, N2, G, S1, S2] right[B, N2, G, S1, D] result[B, N2, G, S2, D]
@@ -1159,10 +1245,23 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoLibApiTiling(
     mm2.SetShape(fBaseParams.s2CvInner, fBaseParams.d, fBaseParams.s1CvInner);
     mm2.SetBias(false);
     uint32_t mm2BaseN = std::min(static_cast<uint32_t>(256), static_cast<uint32_t>((fBaseParams.d + 15) / 16 * 16));
-    mm2.SetFixSplit(-1, mm2BaseN, -1);
-    OPS_ERR_IF(mm2.GetTiling(tilingData.mm2TilingData) != 0,
-              OPS_REPORT_VECTOR_INNER_ERR(context_, "matmul2 tilingData get fail."),
-              return ge::GRAPH_FAILED);
+    if (fBaseParams.enableL1Custom) {
+        mm2BaseN = std::min(static_cast<uint32_t>(128), static_cast<uint32_t>((fBaseParams.d + 15) / 16 * 16));
+        mm2.SetFixSplit(baseM, mm2BaseN, -1);
+        OPS_ERR_IF(mm2.GetTiling(tilingData.mm2TilingData) != 0,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "l1 custom matmul2 tilingData get fail."),
+                return ge::GRAPH_FAILED);
+        if (fBaseParams.d == 192) {
+            tilingData.mm2TilingData.set_stepM(1);
+            tilingData.mm2TilingData.set_stepN(1);
+            tilingData.mm2TilingData.set_iterateOrder(1);
+        }
+    } else {
+        mm2.SetFixSplit(-1, mm2BaseN, -1);
+        OPS_ERR_IF(mm2.GetTiling(tilingData.mm2TilingData) != 0,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "l1 custom matmul2 tilingData get fail."),
+                return ge::GRAPH_FAILED);
+    }
     SetMatmulTilingBufferInfo(tilingData.mm2TilingData);
 
     // format left[B, N2, G, S1, S2] right[B, N2, 1, S2, D] result[B, N2, G, S1, D]
@@ -1188,6 +1287,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoLibApiTiling(
     OPS_ERR_IF(mm3.GetTiling(tilingData.mm3TilingData) != 0,
               OPS_REPORT_VECTOR_INNER_ERR(context_, "matmul3 tilingData get fail."),
               return ge::GRAPH_FAILED);
+    if (fBaseParams.enableL1Custom && fBaseParams.d == 192) {
+        tilingData.mm3TilingData.set_stepM(1);
+        tilingData.mm3TilingData.set_stepN(1);
+        tilingData.mm3TilingData.set_iterateOrder(1);
+    }
     SetMatmulTilingBufferInfo(tilingData.mm3TilingData);
 
     // 这里是否需要修改为与kernel一致

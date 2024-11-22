@@ -12,6 +12,12 @@
  * \file flash_attention_score_grad.cpp
  * \brief
  */
+#ifdef KFC_L1_RESERVER_SIZE
+#undef KFC_L1_RESERVER_SIZE
+#define KFC_L1_RESERVER_SIZE 0 // only support Gm in and Gm out
+#else
+#define KFC_L1_RESERVER_SIZE 0 // only support Gm in and Gm out
+#endif
 
 #include "kernel_operator.h"
 #include "flash_attention_score_grad_empty_tensor.h"
@@ -76,8 +82,8 @@ constexpr static const uint32_t TND = 3;
         opPost.Process();                                                                                              \
     } while (0)
 
-#define INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_IMPL(INPUT_TYPE, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,        \
-                                              INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM)                                    \
+#define INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(INPUT_TYPE, IS_ATTEN_MASK, IS_PSE, IS_DROP,             \
+    MM_OUT_FORMAT, INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM, S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE)                \
     do {                                                                                                               \
         GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, tiling_data_in, tiling_data); \
         const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb *__restrict tilingData = &tiling_data_in;            \
@@ -97,8 +103,53 @@ constexpr static const uint32_t TND = 3;
             pipeSfmg.Destroy();                                                                                        \
         }                                                                                                              \
         TPipe pipeBase;                                                                                                \
-        FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<INPUT_TYPE, float, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_OUT_FORMAT,    \
-                                            INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM> op;                                  \
+        FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGType<INPUT_TYPE, float, IS_ATTEN_MASK, IS_PSE, IS_DROP,           \
+            MM_OUT_FORMAT, INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM,                                                       \
+            S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE>> op;                                                        \
+        GlobalTscmArray tscmArray[TOTAL_L1_BUF_NUMS];                                                                  \
+        tscmGlobal = tscmArray;                                                                                        \
+        InitTscmBuffer<INPUT_TYPE, S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE>(&pipeBase, tscmGlobal);              \
+        REGIST_MATMUL_OBJ(&pipeBase, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm3, bmm2tiling, op.mm4,             \
+                          bmm3tiling);                                                                                 \
+        op.Init(key, value, dy, query, pse_shift, drop_mask, atten_mask, attention_in, softmax_max, softmax_sum,       \
+                prefix, actual_seq_qlen, actual_seq_kvlen, dq, dk, dv, dpse, user, tilingData);                        \
+        op.ProcessFirstMM();                                                                                           \
+        op.InitBuffer(&pipeBase);                                                                                      \
+        op.Process();                                                                                                  \
+        op.SyncALLCores();                                                                                             \
+        pipeBase.Destroy();                                                                                            \
+        TPipe pipePost;                                                                                                \
+        constexpr static uint32_t input_format = (MM2_OUT_FORMAT == MM_NZ_OUT_FORMAT) ? NZ : ND;                       \
+        FlashAttentionScoreGradPost<INPUT_TYPE, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, true, INPUT_LAYOUT,\
+                                    input_format>                                                                      \
+            opPost;                                                                                                    \
+        opPost.Init(dq, dk, dv, actual_seq_qlen, actual_seq_kvlen, user, tilingData, &pipePost);                       \
+        opPost.Process();                                                                                              \
+    } while (0)
+
+#define INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_IMPL(INPUT_TYPE, IS_ATTEN_MASK, IS_PSE, IS_DROP,                       \
+    MM_OUT_FORMAT, INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM)                                                               \
+    do {                                                                                                               \
+        GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, tiling_data_in, tiling_data); \
+        const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb *__restrict tilingData = &tiling_data_in;            \
+        const TCubeTiling *__restrict bmm1tiling = &(tilingData->mm1TilingData);                                       \
+        const TCubeTiling *__restrict bmm2tiling = &(tilingData->mm2TilingData);                                       \
+        const TCubeTiling *__restrict bmm3tiling = &(tilingData->mm3TilingData);                                       \
+        FlashAttentionScoreGradPre<INPUT_TYPE, float, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, true> opPre;\
+        opPre.Init(dq, dk, dv, drop_mask, user, tilingData, &pipeIn);                                                  \
+        opPre.Process();                                                                                               \
+        pipeIn.Destroy();                                                                                              \
+        if ASCEND_IS_AIV {                                                                                             \
+            TPipe pipeSfmg;                                                                                            \
+            FlashAttentionScoreGradSfmg<INPUT_TYPE, float, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb,        \
+                INPUT_LAYOUT> opSfmg;                                                                                  \
+            opSfmg.Init(dy, attention_in, actual_seq_qlen, dq, dk, dv, drop_mask, user, tilingData, &pipeSfmg);        \
+            opSfmg.Process();                                                                                          \
+            pipeSfmg.Destroy();                                                                                        \
+        }                                                                                                              \
+        TPipe pipeBase;                                                                                                \
+        FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGType<INPUT_TYPE, float, IS_ATTEN_MASK, IS_PSE, IS_DROP,           \
+            MM_OUT_FORMAT, INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM>> op;                                                  \
         REGIST_MATMUL_OBJ(&pipeBase, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm3, bmm2tiling, op.mm4,             \
                           bmm3tiling);                                                                                 \
         op.Init(key, value, dy, query, pse_shift, drop_mask, atten_mask, attention_in, softmax_max, softmax_sum,       \
@@ -295,6 +346,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
 // --------------------------------------------float16 tilingkey------------------------------------------------------
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16)
     // -----------------------SameAB start---------------------------------
+    // normal sameAB
     if (TILING_KEY_IS(10000001000111003434UL)) {
         // attention_mask:1, pse:1, drop:1, mm_out:nd
         INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_IMPL(half, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN, BSNGD,
@@ -2370,8 +2422,15 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
 
 // --------------------------------------------bfloat16 tilingkey------------------------------------------------------
 #if (ORIG_DTYPE_QUERY == DT_BF16)
+    // L1 custom sameAB
+    if (TILING_KEY_IS(10006111001100022434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
+            MM_ND_OUT_NOALIGN, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned192);
+        return;
+    }
     // -------------------SameAB----------------
-    if (TILING_KEY_IS(10000001000111002434UL)) {
+    else if (TILING_KEY_IS(10000001000111002434UL)) {
         // attention_mask:1, pse:1, drop:1, mm_out:nd
         INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, MM_ND_OUT_NOALIGN,
                                               BSNGD, MM_ND_OUT_NOALIGN, INPUT_DISABLE);

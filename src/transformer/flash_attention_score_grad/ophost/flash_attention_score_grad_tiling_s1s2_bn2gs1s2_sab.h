@@ -103,6 +103,7 @@ struct SameAbFuzzyBaseInfoParams { // 频繁使用的基础参数
     bool mm1IsNZOut;
     bool mm2IsNZOut;
     bool isDeterministic;
+    bool enableL1Custom{false};
 
     uint32_t tmpBufferSize = 0;
 
@@ -145,6 +146,7 @@ protected:
     ge::graphStatus GetBaseShapeInfo();
     void DoPreSfmgTiling();
     void AdjustCvInner();
+    void ChooseL1Custom();
     float CalculateMaskRatio();
 
 private:

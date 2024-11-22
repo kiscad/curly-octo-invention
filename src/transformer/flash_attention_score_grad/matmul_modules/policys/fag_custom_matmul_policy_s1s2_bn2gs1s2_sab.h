@@ -1,0 +1,95 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/*!
+ * \file fag_custom_matmul_policy_s1s2_bn2gs1s2_sab.h
+ * \brief
+ */
+
+#ifndef FAG_CUSTOM_MATMUL_POLICY_S1S2_BN2GS1S2_SAB_KERNEL_H_
+#define FAG_CUSTOM_MATMUL_POLICY_S1S2_BN2GS1S2_SAB_KERNEL_H_
+
+#include "kernel_operator.h"
+#include "lib/matmul_intf.h"
+#include "../fag_data_common.h"
+#include "../copy_in_buffer/fag_copy_in_buffer_base.h"
+#include "../copy_cube_in/fag_copy_cube_in_base.h"
+#include "../copy_cube_in/fag_s1s2_bn2gs1s2_sab/fag_copy_cube_in_mm_512_512_192.h"
+
+namespace matmul {
+using namespace AscendC;
+
+// ---------------------------------------------------policys-----------------------------------------------------------
+
+// -------------------------------------------D=192---------------------------------------------------------------------
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FagMatmulPolicyMM1HeadDim192 : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>
+{
+public:
+    using CopyCubeInA = FagCopyCubeInMM1HeadDim192<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = FagCopyCubeInMM1HeadDim192<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferA = FagCubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferB = FagCubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using Context = matmul::FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+};
+
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FagMatmulPolicyMM2HeadDim192 : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>
+{
+public:
+    using CopyCubeInA = FagCopyCubeInMM2HeadDim192<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = FagCopyCubeInMM2HeadDim192<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferA = FagCubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferB = FagCubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using Context = matmul::FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+};
+
+// ------------------------------------------------selectors------------------------------------------------------------
+/////////////////////////////////////////////////////
+// mm-dyv/qk L1 custom policy selector
+/////////////////////////////////////////////////////
+template <DTemplateType dTemplateType> struct MM12ConstPolicySelector {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
+template <> struct MM12ConstPolicySelector<DTemplateType::Aligned192> {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FagMatmulPolicyMM1HeadDim192<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
+/////////////////////////////////////////////////////
+// mm-dq L1 custom policy selector
+/////////////////////////////////////////////////////
+template <DTemplateType dTemplateType> struct MMDqConstPolicySelector {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
+template <> struct MMDqConstPolicySelector<DTemplateType::Aligned192> {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FagMatmulPolicyMM2HeadDim192<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
+/////////////////////////////////////////////////////
+// mm-dkv L1 custom policy selector
+/////////////////////////////////////////////////////
+template <DTemplateType dTemplateType> struct MMDkvConstPolicySelector {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
+template <> struct MMDkvConstPolicySelector<DTemplateType::Aligned192> {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FagMatmulPolicyMM2HeadDim192<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
+}
+#endif // FAG_CUSTOM_MATMUL_POLICY_S1S2_BN2GS1S2_SAB_KERNEL_H_
