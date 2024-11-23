@@ -145,8 +145,8 @@ void AnalysisAxisForBnsd(const Shape &qShape, const Shape &kShape, FaShapeInfo &
 aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, const char *inputLayout, int64_t headNum,
                          FaShapeInfo &shapeInfo)
 {
-    Shape kShape = key->GetViewShape();
     Shape qShape = query->GetViewShape();
+    Shape kShape = key->GetViewShape();
     shapeInfo.dimNum = qShape.GetDimNum();
 
     // 记录轴的长度 b, n2, g, s1, s2, d
@@ -305,10 +305,10 @@ aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const 
                 op::ToString(DataType(vDtype)).GetString());
         return ACLNN_ERR_PARAM_INVALID;
     }
-    if (pseTypeOptional == PSE_INNER_MUL_ADD || pseTypeOptional == PSE_INNER_MUL_ADD_SQRT)
-    { // Inner pse alibi, dtype must be fp32
+    if (pseTypeOptional == PSE_INNER_MUL_ADD || pseTypeOptional == PSE_INNER_MUL_ADD_SQRT) {
+        // Inner pse alibi, dtype must be fp32
         if (realShiftOptional == nullptr) {
-            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "When the pse type is 2 or 3, the pse input must be passed");
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "When pseType is 2 or 3, pseShape cannot be null.");
             return ACLNN_ERR_PARAM_INVALID;
         }
         auto pseDtype = realShiftOptional->GetDataType();
@@ -320,7 +320,7 @@ aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const 
         }
         return ACLNN_SUCCESS;
     }
-    if (realShiftOptional) {
+    if (realShiftOptional != nullptr) {
         auto pseDtype = realShiftOptional->GetDataType();
         if (pseDtype != qDtype) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID,
@@ -357,8 +357,7 @@ aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, char *in
     }
 
     int64_t alignDim = (shapeInfo.axes.d < PAD_LOWER_BOUND_196 || shapeInfo.axes.d == PAD_ALIGN_SPL_SHAPE) ?
-                           PAD_BASIC_BLOCK :
-                           PAD_ALIGN_128;
+                        PAD_BASIC_BLOCK : PAD_ALIGN_128;
     if (shapeInfo.axes.d % alignDim != 0) {
         shapeInfo.needPad = true;
         shapeInfo.padNum = (shapeInfo.axes.d + alignDim - 1) / alignDim * alignDim - shapeInfo.axes.d;
@@ -380,7 +379,7 @@ aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, char *in
         }
     }
 
-    OP_LOGD("Analysis input success. The analysis result: [needReshape]: %d, [needPad]: %d, [padNum]: %lu,"
+    OP_LOGD("Analysis input success. Analysis result: [needReshape]: %d, [needPad]: %d, [padNum]: %lu,"
             "[needTranspose]: %d.",
             shapeInfo.needReshape, shapeInfo.needPad, shapeInfo.padNum, shapeInfo.needTranspose);
     return ACLNN_SUCCESS;

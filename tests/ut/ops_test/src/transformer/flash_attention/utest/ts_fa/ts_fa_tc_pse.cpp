@@ -256,8 +256,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    {},                                             /* PrefixTensorData */
                    {10, 23, 31},                                   /* ActualSeqQLenList */
                    {11, 24, 32},                                   /* ActualSeqKVLenList */
-                   {},                                            /* QStartIdxTensorData */
-                   {})                                            /* KVStartIdxTensorData */
+                   {},                                             /* QStartIdxTensorData */
+                   {})                                             /* KVStartIdxTensorData */
            ),
     FaCase("Fa_Pse_Tc_009", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
@@ -361,8 +361,8 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    {3, 52, 77, 125},                               /* ActualSeqQLenList */
                    {4, 52, 77, 125},                               /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
-                   {})                                             /* KVStartIdxTensorData */
-           ),
+                   {})                                             /* KVStartIdxTensorData */ 
+                 ),
     FaCase("Fa_Pse_Tc_013", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
