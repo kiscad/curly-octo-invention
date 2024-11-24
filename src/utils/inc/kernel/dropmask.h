@@ -78,16 +78,16 @@ __aicore__ inline int64_t ComputeDropOffset(DropMaskInfo &dropMaskInfo)
 
 template <bool hasDrop>
 __aicore__ inline void CopyInDropMask(LocalTensor<uint8_t>&dstTensor, GlobalTensor<uint8_t>& srcBoolTensor,
-    GlobalTensor<uint8_t>& srcByteTensor, DropMaskInfo &dropMaskInfo)
+    GlobalTensor<uint8_t>& srcByteTensor, DropMaskInfo &dropMaskInfo, int64_t alignedSize = blockBytes)
 {
     if constexpr (hasDrop == true) {
         int64_t dropMaskOffset = ComputeDropOffset<hasDrop>(dropMaskInfo);
         if (unlikely(dropMaskInfo.boolMode)) {
             BoolCopyIn(dstTensor, srcBoolTensor, dropMaskOffset,
-                       dropMaskInfo.s1CopySize, dropMaskInfo.s2CopySize, dropMaskInfo.s2TotalSize);
+                       dropMaskInfo.s1CopySize, dropMaskInfo.s2CopySize, dropMaskInfo.s2TotalSize, alignedSize);
         } else {
             Bit2Int8CopyIn(dstTensor, srcByteTensor, dropMaskOffset, 1,
-                           dropMaskInfo.s1CopySize, dropMaskInfo.s2CopySize, dropMaskInfo.s2TotalSize);
+                           dropMaskInfo.s1CopySize, dropMaskInfo.s2CopySize, dropMaskInfo.s2TotalSize, alignedSize);
         }
         return;
     }

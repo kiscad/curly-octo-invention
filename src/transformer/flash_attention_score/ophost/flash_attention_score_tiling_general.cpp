@@ -2687,11 +2687,11 @@ protected:
         coreParams.set_s1SparseValidSize(s1SparseValidSize);
         coreParams.set_s2SparseValidSize(s2SparseValidSize);
         batchBasic = coreParams.get_bBaseSize() * n2 * g;
-        OPS_LOG_D(context_, "[b:%ld, n2:%ld, g:%ld, s1:%ld, s2:%ld, batchBasic:%ld].", b, n2, g, s1,
+        OPS_LOG_D(context_, "[b:%ld, n2:%ld, g:%ld, s1:%ld, s2:%ld, batchBasic: %ld].", b, n2, g, s1,
                   inputParams.get_s2Size(), batchBasic);
-        OPS_LOG_D(context_, "[bBaseSize:%d, bBaseTailSize:%d, bOuterSize:%ld].", coreParams.get_bBaseSize(),
+        OPS_LOG_D(context_, "[bBaseSize:%d, bBaseTailSize:%d, bOuterSize: %ld].", coreParams.get_bBaseSize(),
                   coreParams.get_bBaseTailSize(), coreParams.get_bOuterSize());
-        OPS_LOG_D(context_, "[s1BaseSize:%d, s1BaseTailSize:%d, s1OuterSize:%ld].", coreParams.get_s1BaseSize(),
+        OPS_LOG_D(context_, "[s1BaseSize:%d, s1BaseTailSize:%d, s1OuterSize: %ld].", coreParams.get_s1BaseSize(),
                   coreParams.get_s1BaseTailSize(), coreParams.get_s1OuterSize());
         OPS_LOG_D(context_, "[s1Vec2BaseSize:%d, s1Vec2BaseTailSize:%d, s1Vec2OuterSize:%ld].",
                   coreParams.get_s1Vec2BaseSize(), coreParams.get_s1Vec2BaseTailSize(),

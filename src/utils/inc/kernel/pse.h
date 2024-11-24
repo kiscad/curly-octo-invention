@@ -85,24 +85,17 @@ __aicore__ inline void DataCopyInCommon(LocalTensor<INPUT_T> &dstTensor, GlobalT
         DataCopyParams dataCopyParams;
         dataCopyParams.blockCount = s1Size;
         dataCopyParams.blockLen = CeilDiv(s2Size * dtypeSize, blockBytes); // 单位32B
-        dataCopyParams.dstStride = 0;                                      // gap
-        if (actualS2Len * 2 % blockBytes == 0) {
+        dataCopyParams.dstStride = alignedS2Size * dtypeSize / blockBytes - dataCopyParams.blockLen;                                      // gap
+        if (actualS2Len * dtypeSize % blockBytes == 0) {
             dataCopyParams.srcStride =
                 (actualS2Len * dtypeSize - dataCopyParams.blockLen * blockBytes) / blockBytes; // srcGap
             DataCopy(dstTensor, srcTensor[offset], dataCopyParams);
         } else {
             dataCopyParams.blockLen = s2Size * dtypeSize; // 单位Byte
             dataCopyParams.srcStride = (actualS2Len * dtypeSize - dataCopyParams.blockLen);
-            dataCopyParams.dstStride = 0;
+            dataCopyParams.dstStride = (alignedS2Size - s2Size) * dtypeSize / blockBytes;
             DataCopyPadParams dataCopyPadParams;
-            dataCopyPadParams.rightPadding = alignedS2Size - s2Size;
-            if constexpr (IsSameType<INPUT_T, float>::value) {
-                if (dataCopyPadParams.rightPadding > blockSize) {
-                    // 8对齐场景，vector需要16对齐，在data copy的时候需要手动补0
-                    dataCopyPadParams.rightPadding -= blockSize;
-                    dataCopyParams.dstStride = 1;
-                }
-            }
+            dataCopyPadParams.isPad = false;
             DataCopyPad(dstTensor, srcTensor[offset], dataCopyParams, dataCopyPadParams);
         }
     }
@@ -110,11 +103,11 @@ __aicore__ inline void DataCopyInCommon(LocalTensor<INPUT_T> &dstTensor, GlobalT
 
 template <typename INPUT_T, bool hasPse>
 __aicore__ inline void DataCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<INPUT_T> &srcTensor, int64_t offset,
-                                  int64_t s1Size, int64_t s2Size, int64_t actualS2Len)
+                                  int64_t s1Size, int64_t s2Size, int64_t actualS2Len, int64_t alignedSize = 16)
 {
     if constexpr (hasPse == true) {
         int32_t dtypeSize = sizeof(INPUT_T);
-        int32_t alignedS2Size = Align(s2Size);
+        int32_t alignedS2Size = CeilDiv(s2Size, alignedSize) * alignedSize;
         DataCopyInCommon<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, s2Size,
             actualS2Len, dtypeSize, alignedS2Size);
     }
@@ -290,7 +283,7 @@ template <bool hasPse> __aicore__ inline bool NeedPseAlibiCompute(PseInfo &pseIn
 
 template <typename INPUT_T, typename T, LayOutTypeEnum layOutType, bool hasPse>
 __aicore__ inline void PseAlibiCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INPUT_T> &tmpTensor,
-                                      GlobalTensor<INPUT_T> &srcTensor, PseInfo &pseInfo)
+                                      GlobalTensor<INPUT_T> &srcTensor, PseInfo &pseInfo, int64_t alignedSize = 16)
 {
     if constexpr (hasPse == true) {
         if (!NeedPseAlibiCompute<hasPse>(pseInfo)) {
@@ -300,7 +293,7 @@ __aicore__ inline void PseAlibiCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INP
         if constexpr (IsSameType<INPUT_T, T>::value) {
             if (!pseInfo.align8){
                 DataCopyIn<INPUT_T, hasPse>(dstTensor, srcTensor, offset, pseInfo.vec1S1RealSize, pseInfo.readS2Size,
-                                        pseInfo.pseS2Size);
+                                        pseInfo.pseS2Size, alignedSize);
             } else {
                 DataCopyInAlign8<INPUT_T, hasPse>(dstTensor, srcTensor, offset, pseInfo.vec1S1RealSize,
                         pseInfo.readS2Size, pseInfo.pseS2Size);
@@ -309,7 +302,7 @@ __aicore__ inline void PseAlibiCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INP
         }
 
         DataCopyIn<INPUT_T, hasPse>(tmpTensor, srcTensor, offset, pseInfo.vec1S1RealSize, pseInfo.readS2Size,
-                                    pseInfo.pseS2Size);
+                                    pseInfo.pseS2Size, alignedSize);
         if (pseInfo.needCast) {
             event_t eventIdMte2ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
             SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
@@ -322,7 +315,8 @@ __aicore__ inline void PseAlibiCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INP
 
 template <typename T, bool hasPse>
 __aicore__ inline void PseSlopeCopyIn(LocalTensor<T> &dstTensor, LocalTensor<half> &helpTensor,
-                                      __gm__ uint8_t *pseSlope, GlobalTensor<half> &alibiGm, PseInfo &pseInfo) {
+                                      __gm__ uint8_t *pseSlope, GlobalTensor<half> &alibiGm, PseInfo &pseInfo,
+                                      int64_t alignedSize = 16) {
     if constexpr (hasPse == true) {
         int64_t bOffset = 0;
         int64_t n2Offset = pseInfo.n2oIdx * pseInfo.gSize;
@@ -334,7 +328,7 @@ __aicore__ inline void PseSlopeCopyIn(LocalTensor<T> &dstTensor, LocalTensor<hal
         int64_t offset = bOffset + n2Offset + gOffset;
 
         DataCopyIn<half, hasPse>(helpTensor, alibiGm, 0, pseInfo.vec1S1RealSize,
-                                 pseInfo.s2RealSize, pseInfo.pseAlibiBaseS2);
+                                 pseInfo.s2RealSize, pseInfo.pseAlibiBaseS2, alignedSize);
         event_t eventIdMte2ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
         SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
@@ -403,11 +397,11 @@ __aicore__ inline void PseSlopeCast(LocalTensor<T> &dstTensor, LocalTensor<half>
 
 template <typename INPUT_T, typename T, LayOutTypeEnum layOutType, bool hasPse>
 __aicore__ inline void PseCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INPUT_T> &tmpTensor,
-                                 GlobalTensor<INPUT_T> &srcTensor, PseInfo &pseInfo)
+                                 GlobalTensor<INPUT_T> &srcTensor, PseInfo &pseInfo, int64_t alignedSize = 16)
 {
     if constexpr (hasPse == true) {
         if (pseInfo.pseEncodeType == pseEncodeALibiS2Full) {
-            return PseAlibiCopyIn<INPUT_T, T, layOutType, hasPse>(dstTensor, tmpTensor, srcTensor, pseInfo);
+            return PseAlibiCopyIn<INPUT_T, T, layOutType, hasPse>(dstTensor, tmpTensor, srcTensor, pseInfo, alignedSize);
         }
         int64_t offset = PseComputeOffset<hasPse>(pseInfo);
         int64_t s1Size = pseInfo.pseShapeType == pse1S2 ? (pseInfo.blockCount == 0 ? 1 : pseInfo.blockCount) :
@@ -415,13 +409,15 @@ __aicore__ inline void PseCopyIn(LocalTensor<T> &dstTensor, LocalTensor<INPUT_T>
 
         if constexpr (IsSameType<INPUT_T, T>::value) {
             if (!pseInfo.align8){
-                DataCopyIn<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize, pseInfo.s2Size);
+                DataCopyIn<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize,
+                                            pseInfo.s2Size, alignedSize);
             } else {
                 DataCopyInAlign8<INPUT_T, hasPse>(dstTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize, pseInfo.s2Size);
             }
             return;
         }
-        DataCopyIn<INPUT_T, hasPse>(tmpTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize, pseInfo.s2Size);
+        DataCopyIn<INPUT_T, hasPse>(tmpTensor, srcTensor, offset, s1Size, pseInfo.s2RealSize, pseInfo.s2Size,
+                                    alignedSize);
         if (pseInfo.needCast) {
             event_t eventIdMte2ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
             SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);

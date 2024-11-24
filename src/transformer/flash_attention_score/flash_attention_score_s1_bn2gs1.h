@@ -51,6 +51,9 @@ struct SplitS1dExtraInfo {
     int64_t s2RealSizeAlign8;
     int64_t s2RealSizeAlign16;
     int64_t s2RealSizeAlign32;
+    int64_t s2RealSizeAlign64 = 0;
+    uint64_t duplicateMask = 0;
+    int64_t s2RealSizeFloorAlign8 = 0;
 
     int64_t vecS1BaseSize;
     int64_t vecS1TailSize;
@@ -59,7 +62,7 @@ struct SplitS1dExtraInfo {
     int64_t realSplitN;
     int64_t softmaxOutOffset = 0;
     int64_t s1BaseTimesS2Align16;
-
+    int64_t s1BaseTimesS2Align64;
     int64_t qCoreOffset;
     int64_t multiCoreInnerIdx;
     int64_t softmaxCopyOutLimit;
@@ -797,10 +800,12 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec2(S
 
     // 使用common buf作为最后的输出的ping和pong，可以在common buf往外搬出的时候，用pseBuf向内搬运
     // 最后的输出结果是16KB，fp16，ping和pong分别是8192个fp32数
-    LocalTensor<INPUT_T> attentionOutUb[2] = {this->commonTBuf.template Get<INPUT_T>(),
-                                              this->commonTBuf.template Get<INPUT_T>()[8192]};
+    LocalTensor<INPUT_T> attentionOutUb[2];
+    attentionOutUb[0] = this->commonTBuf.template Get<INPUT_T>();
     if constexpr (IsSameType<INPUT_T, float>::value) {
         attentionOutUb[1] = this->commonTBuf.template Get<INPUT_T>()[4096];
+    } else {
+        attentionOutUb[1] = this->commonTBuf.template Get<INPUT_T>()[8192];
     }
     int64_t vec2LoopLimit = CeilDiv(extraInfo.s1RealSize, extraInfo.vec2S1BaseSize);
     event_t eventIdVToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
@@ -1025,12 +1030,20 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ComputeBmm1Ta
     extraInfo.s2RealSizeAlign8 = CeilDiv(extraInfo.s2RealSize, 8) * 8;
     extraInfo.s2RealSizeAlign16 = this->Align(extraInfo.s2RealSize);
     extraInfo.s2RealSizeAlign32 = CeilDiv(extraInfo.s2RealSize, 32) * 32;
-    extraInfo.vecS1BaseSize = 8192 / extraInfo.s2RealSizeAlign16; // 基本块为8 * 1024大小
+    extraInfo.s2RealSizeAlign64 = CeilDiv(extraInfo.s2RealSize, 64) * 64;
+    extraInfo.s2RealSizeFloorAlign8 = extraInfo.s2RealSize / 8 * 8;
+    extraInfo.vecS1BaseSize = 1024 / extraInfo.s2RealSizeAlign64 * 8; // 基本块为8 * 1024大小
     // s1 尽量用8对齐来提升softmax的性能
-    extraInfo.vecS1BaseSize = extraInfo.vecS1BaseSize / 8 * 8;
     extraInfo.vecS1BaseSize = Min(extraInfo.vecS1BaseSize, this->s1BaseSize);
     extraInfo.vecS1BaseSize = Min(extraInfo.vecS1BaseSize, this->softmaxBufSize);
     extraInfo.s1BaseTimesS2Align16 = extraInfo.vecS1BaseSize * extraInfo.s2RealSizeAlign16;
+    extraInfo.s1BaseTimesS2Align64 = extraInfo.vecS1BaseSize * extraInfo.s2RealSizeAlign64;
+    extraInfo.duplicateMask = (((uint64_t)1 << (extraInfo.s2RealSizeAlign64 - extraInfo.s2RealSizeFloorAlign8)) - 1) &
+        (~(((uint64_t)1 << (extraInfo.s2RealSize - extraInfo.s2RealSizeFloorAlign8)) - 1));
+    if (extraInfo.s2RealSizeAlign64 - extraInfo.s2RealSizeFloorAlign8 == 64) {
+        extraInfo.duplicateMask = 0xffffffffffffffff &
+            (~(((uint64_t)1 << (extraInfo.s2RealSize - extraInfo.s2RealSizeFloorAlign8)) - 1));
+    }
     // vec计算循环次数
     extraInfo.realSplitN = CeilDiv(extraInfo.s1RealSize, extraInfo.vecS1BaseSize);
 
@@ -1182,7 +1195,7 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(S
             this->pseInfo.loopIdx = loopIdx;
             this->pseInfo.vec1S1RealSize = extraInfo.vecS1TailSize;
             this->pseInfo.s2RealSize = extraInfo.s2RealSize;
-            this->pseInfo.s2AlignedSize = extraInfo.s2RealSizeAlign16;
+            this->pseInfo.s2AlignedSize = extraInfo.s2RealSizeAlign64;
             this->pseInfo.s2StartIdx = extraInfo.s2StartIdx;
             this->pseInfo.bSSOffset = extraInfo.boIdx * this->s1S2;
             this->pseInfo.s2SizeAcc = extraInfo.boIdx * pseInfo.s2Size;
@@ -1196,10 +1209,10 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(S
             if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
                 this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
                 LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
-                PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
+                PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo, 64);
             } else {
                 LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
-                PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
+                PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo, 64);
                 if constexpr (IsSameType<INPUT_T, float>::value) {
                     SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
                     WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
@@ -1211,7 +1224,7 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(S
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         if (this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
             Muls(stage1PingTensor, actualUseTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
-                 extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+                 extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign64);
         }
         if constexpr (hasPse == true) {
             pipe_barrier(PIPE_V);
@@ -1222,7 +1235,7 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(S
         if (this->tilingData->inputParams.pseType == (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
             pipe_barrier(PIPE_V);
             Muls(stage1PingTensor, actualUseTensor, static_cast<T>(this->tilingData->inputParams.scaleValue),
-                 extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+                 extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign64);
         }
         SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
@@ -1291,7 +1304,7 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(S
             this->dropMaskInfo.s2CopySize = static_cast<uint32_t>(extraInfo.s2RealSize);
             this->dropMaskInfo.s2TotalSize = this->tilingData->inputParams.s2Size;
             this->dropMaskInfo.boolMode = this->dropMaskUnAligned;
-            CopyInDropMask<hasDrop>(dropMaskUb, this->dropMaskGm, this->dropMaskGm, this->dropMaskInfo);
+            CopyInDropMask<hasDrop>(dropMaskUb, this->dropMaskGm, this->dropMaskGm, this->dropMaskInfo, 64);
         }
 
         this->SoftMaxCompute(extraInfo, stage1PingTensor, loopIdx);
@@ -1303,7 +1316,7 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(S
             SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
             WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
             this->dropMaskInfo.firstAxis = static_cast<uint32_t>(extraInfo.vecS1TailSize);
-            this->dropMaskInfo.lstAxis = static_cast<uint32_t>(extraInfo.s2RealSizeAlign16);
+            this->dropMaskInfo.lstAxis = static_cast<uint32_t>(extraInfo.s2RealSizeAlign64);
             this->dropMaskInfo.maskLstAxis = this->dropMaskInfo.lstAxis;
             this->dropMaskInfo.keepProb = this->tilingData->inputParams.keepProb;
             ComputeDropMask<T, hasDrop>(stage1PingTensor, stage1PingTensor, dropMaskUb, apiTmpBuffer,
@@ -1323,23 +1336,33 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(S
                 LocalTensor<INPUT_T> stage1NzTensor = this->vecOut.template Get<INPUT_T>();
                 LocalTensor<INPUT_T> stage1CastTensor = this->stage1PingBuf.template Get<INPUT_T>();
                 Cast(stage1CastTensor, stage1PingTensor, RoundMode::CAST_ROUND,
-                     extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+                     extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign64);
                 NdToNz(extraInfo, stage1NzTensor, stage1CastTensor, loopIdx);
             } else {
                 LocalTensor<INPUT_T> stage1CastTensor = this->vecOut.template Get<INPUT_T>();
                 Cast(stage1CastTensor, stage1PingTensor, RoundMode::CAST_ROUND,
-                     extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+                     extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign64);
                 SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
                 WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+                DataCopyParams dataCopyParams;
+                dataCopyParams.blockCount = extraInfo.vecS1TailSize;
+                dataCopyParams.blockLen = extraInfo.s2RealSizeAlign16 / 16;
+                dataCopyParams.srcStride = (extraInfo.s2RealSizeAlign64 - extraInfo.s2RealSizeAlign16) / 16;
+                dataCopyParams.dstStride = 0;
                 DataCopy(this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.s1BaseTimesS2Align16],
-                         stage1CastTensor, extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+                         stage1CastTensor, dataCopyParams);
                 pipe_barrier(PIPE_V);
             }
         } else {
             SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
             WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+            DataCopyParams dataCopyParams;
+            dataCopyParams.blockCount = extraInfo.vecS1TailSize;
+            dataCopyParams.blockLen = extraInfo.s2RealSizeAlign16 / 8;
+            dataCopyParams.srcStride = (extraInfo.s2RealSizeAlign64 - extraInfo.s2RealSizeAlign16) / 8;
+            dataCopyParams.dstStride = 0;
             DataCopy(this->stage1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.s1BaseTimesS2Align16], stage1PingTensor,
-                     extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+                     dataCopyParams);
         }
         if (loopIdx < extraInfo.realSplitN - 1) {
             SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
@@ -1374,7 +1397,7 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::CopyInAttenMa
             attenMaskUb = this->maskTBufPing.template Get<uint8_t>();
         }
         BoolCopyIn(attenMaskUb, this->attenMaskGmInt, maskOffset, extraInfo.vecS1TailSize, extraInfo.s2RealSize,
-                   this->tilingData->inputParams.attenMaskS2Size);
+                   this->tilingData->inputParams.attenMaskS2Size, 64);
         return;
     }
 }
@@ -1468,11 +1491,11 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_T
     CopyRepeatParams repeatParams;
     repeatParams.srcStride = 1;
     repeatParams.dstStride = extraInfo.vecS1TailSize + 1; // 防止bank冲突，所以+1
-    repeatParams.srcRepeatSize = extraInfo.s2RealSizeAlign16 / 16;
+    repeatParams.srcRepeatSize = extraInfo.s2RealSizeAlign64 / 16;
     repeatParams.dstRepeatSize = 1;
     int32_t s1OuterLoop = extraInfo.vecS1TailSize / this->repeatMaxTimes;
     int32_t s1OuterRemain = extraInfo.vecS1TailSize % this->repeatMaxTimes;
-    int32_t s1OuterBmm1Offset = this->repeatMaxTimes * extraInfo.s2RealSizeAlign16;
+    int32_t s1OuterBmm1Offset = this->repeatMaxTimes * extraInfo.s2RealSizeAlign64;
     int32_t s1OuterTempOffset = this->repeatMaxTimes * 16;
     int64_t vecS1BaseSizeTime16 = extraInfo.vecS1BaseSize * 16;
     int64_t offsetJ = 8 * extraInfo.vecS1TailSize * 16 + 128;
@@ -1523,40 +1546,31 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_T
         nz2NdInfo.ndFirstAxisRealSize = extraInfo.s1RealSize;
         nz2NdInfo.ndFirstAxisBaseSize = extraInfo.vecS1BaseSize;
         nz2NdInfo.ndFirstAxisLoopSize = extraInfo.vecS1TailSize;
-        nz2NdInfo.ndLastAxis = extraInfo.s2RealSizeAlign16;
+        nz2NdInfo.ndLastAxis = extraInfo.s2RealSizeAlign64;
         nz2NdInfo.loopIdx = loopIdx;
         LocalTensor<T> tempUb = this->stage1PongBuf.template Get<T>();
         NzToNd(nz2NdInfo, this->mm1Res[extraInfo.taskIdMod2], tempUb, bmm1ResUb);
         return;
     } else {
-        if (extraInfo.s2RealSizeAlign16 == extraInfo.s2RealSize) {
+        if (extraInfo.s2RealSizeAlign64 == extraInfo.s2RealSize) {
             // 16对齐场景，使用DataCopy提升性能
-            DataCopy(bmm1ResUb, this->mm1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.s1BaseTimesS2Align16],
-                     extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+            DataCopy(bmm1ResUb, this->mm1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.s1BaseTimesS2Align64],
+                     extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign64);
         } else {
             DataCopyParams dataCopyParams;
             dataCopyParams.blockCount = extraInfo.vecS1TailSize;
             dataCopyParams.blockLen = extraInfo.s2RealSize * sizeof(T);
-            dataCopyParams.dstStride = 0;
+            dataCopyParams.dstStride = (extraInfo.s2RealSizeAlign64 - extraInfo.s2RealSize) / 8;
             dataCopyParams.srcStride = 0;
 
             DataCopyPadParams padParams;
-            padParams.isPad = true;
-            padParams.rightPadding = extraInfo.s2RealSizeAlign16 - extraInfo.s2RealSize;
-            padParams.paddingValue = 0;
-            if (padParams.rightPadding > this->blockSize) {
-                // 8对齐场景，内部vector需要16对齐，在data copy的时候需要手动补0
-                padParams.rightPadding -= this->blockSize;
-                dataCopyParams.dstStride = 1;
-                Duplicate<T>(bmm1ResUb[extraInfo.s2RealSizeAlign8], 0, this->blockSize, extraInfo.vecS1TailSize, 0,
-                             extraInfo.s2RealSizeAlign16 * sizeof(T) / this->blockBytes);
-            }
+            padParams.isPad = false;
             DataCopyPad(bmm1ResUb,
                         this->mm1Res[extraInfo.taskIdMod2][loopIdx * extraInfo.vecS1BaseSize * extraInfo.s2RealSize],
                         dataCopyParams, padParams);
         }
         uint32_t bmm1ResUbShape[] = {static_cast<uint32_t>(extraInfo.vecS1TailSize),
-                                     static_cast<uint32_t>(extraInfo.s2RealSizeAlign16)};
+                                     static_cast<uint32_t>(extraInfo.s2RealSizeAlign64)};
         bmm1ResUb.SetShapeInfo(ShapeInfo(2, bmm1ResUbShape, DataFormat::ND));
     }
 }
@@ -1567,15 +1581,15 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_T
 {
     if constexpr (hasAtten == true) {
         LocalTensor<uint8_t> attenMaskUb = this->maskTBufPing.template Get<uint8_t>();
-        int32_t alignedS2Size = CeilDiv(extraInfo.s2RealSize, this->blockBytes) * this->blockBytes;
+        int32_t alignedS2Size = extraInfo.s2RealSizeAlign64;
         uint32_t shapeArray[] = {static_cast<uint32_t>(extraInfo.vecS1TailSize), static_cast<uint32_t>(alignedS2Size)};
         attenMaskUb.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
         attenMaskUb.SetSize(extraInfo.vecS1TailSize * alignedS2Size);
-        bmm1ResUb.SetSize(extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign16);
+        bmm1ResUb.SetSize(extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign64);
         LocalTensor<uint8_t> apiTmpBuffer = commonTBuf.template Get<uint8_t>();
         SelectWithBytesMaskShapeInfo shapeInfo;
         shapeInfo.firstAxis = extraInfo.vecS1TailSize;
-        shapeInfo.srcLastAxis = extraInfo.s2RealSizeAlign16;
+        shapeInfo.srcLastAxis = extraInfo.s2RealSizeAlign64;
         shapeInfo.maskLastAxis = alignedS2Size;
 
         if (maskType == 0) {
@@ -1591,13 +1605,27 @@ FA_S1BN2GS1_FUNCTION_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::SoftMaxCompute(
     SplitS1dExtraInfo &extraInfo, LocalTensor<T> &srcTensor, int64_t loopIdx)
 {
-    uint32_t bmm1ResUbShape[] = {static_cast<uint32_t>(extraInfo.vecS1TailSize),
-                                 static_cast<uint32_t>(extraInfo.s2RealSizeAlign16)};
-    uint32_t bmm1ResOriginShape[] = {static_cast<uint32_t>(extraInfo.vecS1TailSize),
-                                     static_cast<uint32_t>(extraInfo.s2RealSize)};
-    srcTensor.SetShapeInfo(ShapeInfo(2, bmm1ResUbShape, 2, bmm1ResOriginShape, DataFormat::ND));
+    int64_t vecS1TailSize = CeilDiv(extraInfo.vecS1TailSize, 8) * 8;
+    uint32_t bmm1ResUbShape[] = {static_cast<uint32_t>(vecS1TailSize),
+                                 static_cast<uint32_t>(extraInfo.s2RealSizeAlign64)};
+    uint32_t bmm1ResOriginShape[] = {static_cast<uint32_t>(vecS1TailSize),
+                                     static_cast<uint32_t>(extraInfo.s2RealSizeAlign64)};
 
-    uint32_t maxSumShape[] = {static_cast<uint32_t>(extraInfo.vecS1TailSize),
+    if constexpr (hasAtten == false) {
+        uint64_t mask[2] = {extraInfo.duplicateMask, 0};
+        Duplicate<T>(srcTensor[extraInfo.s2RealSizeFloorAlign8], this->negativeFloatScalar, mask, vecS1TailSize,
+                     1, extraInfo.s2RealSizeAlign64 * sizeof(T) / this->blockBytes);
+    } else if (this->tilingData->inputParams.attenMaskCompressMode !=
+               static_cast<uint8_t>(AttenMaskCompressMode::NO_COMPRESS_MODE) || extraInfo.s2RealSize < 64) {
+        uint64_t mask[2] = {extraInfo.duplicateMask, 0};
+        Duplicate<T>(srcTensor[extraInfo.s2RealSizeFloorAlign8], this->negativeFloatScalar, mask, vecS1TailSize,
+                     1, extraInfo.s2RealSizeAlign64 * sizeof(T) / this->blockBytes);
+    }
+
+    srcTensor.SetShapeInfo(ShapeInfo(2, bmm1ResUbShape, 2, bmm1ResOriginShape, DataFormat::ND));
+    srcTensor.SetSize(vecS1TailSize * extraInfo.s2RealSizeAlign64);
+
+    uint32_t maxSumShape[] = {static_cast<uint32_t>(vecS1TailSize),
                               static_cast<uint32_t>(this->fp32BaseSize)};
     LocalTensor<T> sumUb;
     LocalTensor<T> maxUb;
@@ -1610,7 +1638,7 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_T
     sumUb.SetShapeInfo(ShapeInfo(2, maxSumShape, DataFormat::ND));
     maxUb.SetShapeInfo(ShapeInfo(2, maxSumShape, DataFormat::ND));
 
-    uint32_t expShape[] = {static_cast<uint32_t>(extraInfo.vecS1TailSize),
+    uint32_t expShape[] = {static_cast<uint32_t>(vecS1TailSize),
                            static_cast<uint32_t>(this->blockBytes / sizeof(T))};
     LocalTensor<T> expUb = this->softmaxExpBuf.template Get<T>()[0];
     expUb.SetShapeInfo(ShapeInfo(2, expShape, DataFormat::ND));
@@ -1618,28 +1646,18 @@ __aicore__ inline void FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_T
     LocalTensor<uint8_t> apiTmpBuffer = this->commonTBuf.template Get<uint8_t>();
     pipe_barrier(PIPE_V);
 
-    if (IsBasicBlockInSoftMax(extraInfo.vecS1TailSize, extraInfo.s2RealSize)) {
-        SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vecS1TailSize,
-                                                                        extraInfo.s2RealSizeAlign16, sizeof(T),
-                                                                        sizeof(T),
-                                                                        apiTmpBuffer.GetSize() / sizeof(T),
-                                                                        false, true);
-        SoftmaxFlashV2<T, false, true, true, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
-                                                                         sumUb, maxUb, apiTmpBuffer, newTiling);
-    } else {
-        SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(extraInfo.vecS1TailSize,
-                                                                        extraInfo.s2RealSizeAlign16, sizeof(T),
-                                                                        sizeof(T),
-                                                                        apiTmpBuffer.GetSize() / sizeof(T),
-                                                                        false, false);
-        SoftmaxFlashV2<T, false, true, false, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
-                                                                          sumUb, maxUb, apiTmpBuffer, newTiling);
-    }
+    SoftMaxTiling newTiling = AscendC::SoftMaxFlashV2TilingFuncImpl(vecS1TailSize,
+                                                                    extraInfo.s2RealSizeAlign64, sizeof(T),
+                                                                    sizeof(T),
+                                                                    apiTmpBuffer.GetSize() / sizeof(T),
+                                                                    false, true);
+    SoftmaxFlashV2<T, false, true, true, false, SOFTMAX_DEFAULT_CFG>(srcTensor, sumUb, maxUb, srcTensor, expUb,
+                                                                     sumUb, maxUb, apiTmpBuffer, newTiling);
 
     if constexpr (implMode == ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION) {
         SoftMaxShapeInfo softmaxShapeInfo{
-            static_cast<uint32_t>(extraInfo.vecS1TailSize), static_cast<uint32_t>(extraInfo.s2RealSizeAlign16),
-            static_cast<uint32_t>(extraInfo.vecS1TailSize), static_cast<uint32_t>(extraInfo.s2RealSize)};
+            static_cast<uint32_t>(vecS1TailSize), static_cast<uint32_t>(extraInfo.s2RealSizeAlign64),
+            static_cast<uint32_t>(vecS1TailSize), static_cast<uint32_t>(extraInfo.s2RealSizeAlign64)};
         AdjustSoftMaxRes<T, T>(srcTensor, maxUb, this->negativeIntScalar, 0.0, softmaxShapeInfo);
         if (loopIdx == extraInfo.realSplitN - 1 || (loopIdx + 1) % extraInfo.softmaxCopyOutLimit == 0) {
             LocalTensor<T> maxTensor;

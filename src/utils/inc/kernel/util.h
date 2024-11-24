@@ -78,16 +78,21 @@ __aicore__ inline T1 Min(T1 a, T2 b)
 }
 
 __aicore__ inline void BoolCopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTensor<uint8_t> &srcTensor,
-    int64_t srcOffset, uint32_t s1Size, uint32_t s2Size, int64_t totalS2Size)
+    int64_t srcOffset, uint32_t s1Size, uint32_t s2Size, int64_t totalS2Size, int64_t alignedSize = blockBytes)
 {
-    uint32_t alignedS2Size = CeilDiv(s2Size, blockBytes) * blockBytes;
+    uint32_t alignedS2Size = CeilDiv(s2Size, alignedSize) * alignedSize;
     uint32_t shapeArray[] = {s1Size, alignedS2Size};
     dstTensor.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
     dstTensor.SetSize(s1Size * alignedS2Size);
     DataCopyParams dataCopyParams;
     dataCopyParams.blockCount = s1Size;
     dataCopyParams.dstStride = 0;
-    if (totalS2Size % blockBytes == 0) {
+    if (totalS2Size == blockBytes && alignedSize == 64) { // totalS2Size < 64 && totalS2Size % blockBytes == 0
+        dataCopyParams.dstStride = 1;
+        alignedSize = blockBytes;
+        alignedS2Size = CeilDiv(s2Size, blockBytes) * blockBytes;
+    }
+    if (totalS2Size % alignedSize == 0) {
         dataCopyParams.blockLen = alignedS2Size / blockBytes;
         dataCopyParams.srcStride = (totalS2Size - alignedS2Size) / blockBytes;
         DataCopy(dstTensor, srcTensor[srcOffset], dataCopyParams);
@@ -96,16 +101,17 @@ __aicore__ inline void BoolCopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTensor<
         dataCopyParams.srcStride = totalS2Size - s2Size;
         DataCopyPadParams dataCopyPadParams;
         dataCopyPadParams.isPad = true;
-        dataCopyPadParams.rightPadding = alignedS2Size - s2Size;
-        dataCopyPadParams.paddingValue = 0;
+        dataCopyPadParams.rightPadding = Min(alignedS2Size - s2Size, blockBytes);
+        dataCopyPadParams.paddingValue = 1;
         DataCopyPad(dstTensor, srcTensor[srcOffset], dataCopyParams, dataCopyPadParams);
     }
 }
 
 __aicore__ inline void Bit2Int8CopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTensor<uint8_t> &srcTensor,
-    int64_t srcOffset, uint32_t batchSize, uint32_t s1BaseSize, uint32_t s2BaseSize, int64_t s2TotalSize)
+    int64_t srcOffset, uint32_t batchSize, uint32_t s1BaseSize, uint32_t s2BaseSize, int64_t s2TotalSize,
+    int64_t alignedSize = blockBytes)
 {
-    uint32_t alignedS2Size = CeilDiv(s2BaseSize / byteBitRatio, blockBytes) * blockBytes;
+    uint32_t alignedS2Size = CeilDiv(s2BaseSize / byteBitRatio, alignedSize) * alignedSize;
     uint32_t shapeArray[] = {batchSize * s1BaseSize, alignedS2Size};
     dstTensor.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
     dstTensor.SetSize(batchSize * s1BaseSize * alignedS2Size);
@@ -113,7 +119,7 @@ __aicore__ inline void Bit2Int8CopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTen
     dataCopyParams.blockCount = batchSize * s1BaseSize;
     dataCopyParams.blockLen = CeilDiv(s2BaseSize / byteBitRatio, blockBytes);
     dataCopyParams.dstStride = 0;
-    if (s2TotalSize / byteBitRatio % blockBytes == 0 && s2BaseSize / byteBitRatio % blockBytes == 0) {
+    if (s2TotalSize / byteBitRatio % alignedSize == 0 && s2BaseSize / byteBitRatio % alignedSize == 0) {
         dataCopyParams.srcStride =
             (s2TotalSize / byteBitRatio - dataCopyParams.blockLen * blockBytes) / blockBytes;
         DataCopy(dstTensor, srcTensor[srcOffset / byteBitRatio], dataCopyParams);
