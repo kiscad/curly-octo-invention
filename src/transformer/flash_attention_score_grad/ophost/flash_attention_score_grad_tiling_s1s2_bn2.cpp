@@ -1051,6 +1051,22 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoBlockTiling()
             }
             tmpData_.bN2idxEnds[coreIdxEnd] = tmpData_.s1s2Weight.size() - 1;
         }
+        int64_t maxCoreNum = std::min(nNums, static_cast<int64_t>(aicoreParams_.blockDim));
+        if (tndEmptyTensorFlag) {
+            for (int64_t coreIdx = 0; coreIdx < maxCoreNum; ++coreIdx) {
+                int64_t idx = tmpData_.bN2idxEnds[coreIdx];
+                while (idx >= tmpData_.bN2idxStarts[coreIdx]) {
+                    if (tmpData_.s1s2Weight[idx] != 0) {
+                        tmpData_.bN2idxEnds[coreIdx] = idx;
+                        if (coreIdx < maxCoreNum - 1) {
+                            tmpData_.bN2idxStarts[coreIdx + 1] = idx + 1;
+                        }
+                        break;
+                    }
+                    --idx;
+                }
+            }
+        }
         td_.tndSplitCoreParams.set_bN2idxStarts(tmpData_.bN2idxStarts);
         td_.tndSplitCoreParams.set_bN2idxEnds(tmpData_.bN2idxEnds);
     }
