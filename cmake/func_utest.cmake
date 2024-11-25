@@ -934,6 +934,8 @@ endfunction()
 #[[
 ]]
 function(OpsTest_AddLaunch)
+    add_custom_target(ops_test_utest)
+
     if (NOT _OpsTestUt_UTestCaseLibraries AND NOT _OpsTestUt_UTestAclnnCaseLibraries)
         # 当 _OpsTestUt_UTestCaseLibraries 与 _OpsTestUt_UTestAclnnCaseLibraries 都为空时
         # 说明区分领域的 TESTS_UT_OPS_TEST 选项被错误设置, 需排查对应触发 ut 的 python 脚本逻辑及 build.sh.
@@ -949,7 +951,6 @@ function(OpsTest_AddLaunch)
     set(_UTest_Main)                     # UTest 用例可执行程序(常规)
     set(_UTest_Main_Aclnn)               # UTest 用例可执行程序(Aclnn)
     set(_Utest_Executable)               # 为提高PR场景执行效率, PR场景各可执行文件并行执行, 否则串行执行
-    add_custom_target(ops_test_utest)
 
     # OpApi 动态库(可选)
     OpsTest_AddOpApiShared()
