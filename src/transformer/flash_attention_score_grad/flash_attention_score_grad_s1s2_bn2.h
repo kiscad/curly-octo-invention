@@ -522,6 +522,7 @@ protected:
     int64_t softmaxMaxSumPongAddress{0};
 
     // post data
+    bool isLastWorkSpaceFinished{false};
     uint32_t postUbBaseSize{0};
     int64_t postCalCnt{0};
     int64_t postCalConsum{0};
@@ -560,9 +561,10 @@ protected:
     constexpr static uint32_t PREFIX_COMPRESS_CAUSAL_S_SIZE = 2048;
     constexpr static uint32_t PREFIX_COMPRESS_ALL_MASK_S1_SIZE = 1024;
 
-    constexpr static uint32_t typeQ = 0;
-    constexpr static uint32_t typeK = 1;
-    constexpr static uint32_t typeV = 2;
+    constexpr static uint32_t TYPE_Q = 0;
+    constexpr static uint32_t TYPE_K = 1;
+    constexpr static uint32_t TYPE_V = 2;
+    constexpr static uint32_t MAX_STORE_POST_INDEX = 2;
 
     // attenmask
     enum class AttenMaskCompress {
@@ -3028,6 +3030,10 @@ __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG, LAYOUT,
     MM2_OUT_FORMAT, POST>::SavePostBNIdx()
 {
+    if(!isLastWorkSpaceFinished){
+        return;
+    }
+
     if(postCalCnt % 2  == 0){
         savedIndices0.bIndex = lastIndices.bIndex;
         savedIndices0.n2Index = lastIndices.n2Index;
@@ -3037,6 +3043,8 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         savedIndices1.n2Index = lastIndices.n2Index;
         savedIndices1.gIndex = lastIndices.gIndex;
     }
+    postCalCnt++;
+    isLastWorkSpaceFinished = false;
 }
 
 template <typename T1, typename T2, const MatmulConfig& MM_CFG, const CubeFormat MM_OUT_FORMAT, const uint64_t PSE_CFG,
@@ -3084,7 +3092,8 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
             wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
         }
     }
-
+    // update used data
+    postCalConsum++;
     GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(vWaitMte2);
     GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_MTE2>(mte2WaitMte3);
     GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE3>(mte3WaitV);
@@ -3133,7 +3142,7 @@ __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG, LAYOUT,
     MM2_OUT_FORMAT, POST>::PostProcessNZ(GlobalTensor<float> &workspaceGm, GlobalTensor<T1> &outGm, const uint32_t &type)
 {
-    uint64_t S = type == typeQ ? dimS1 : dimS2;
+    uint64_t S = type == TYPE_Q ? dimS1 : dimS2;
 
     // tiling S
     uint64_t maxS = postUbBaseSize / dimDAlign;
@@ -3171,10 +3180,10 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 {
     uint64_t calBIndex = calIndices.bIndex;
     uint64_t calN2Index = calIndices.n2Index;
-    uint64_t S = type == typeQ ? dimS1 : dimS2;
-    uint64_t G = type == typeQ ? dimG : 1;
-    uint64_t gIdx = type == typeQ ? calIndices.gIndex : 0;
-    bool needMuls = type == typeV ? false : true;
+    uint64_t S = type == TYPE_Q ? dimS1 : dimS2;
+    uint64_t G = type == TYPE_Q ? dimG : 1;
+    uint64_t gIdx = type == TYPE_Q ? calIndices.gIndex : 0;
+    bool needMuls = type == TYPE_V ? false : true;
 
     uint64_t C0Num = dimDAlign / C0_SIZE;
     uint64_t inGmOffset =
@@ -3252,9 +3261,9 @@ template <typename T1, typename T2, const MatmulConfig& MM_CFG, const CubeFormat
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG,
     DROPOUT_CFG, LAYOUT, MM2_OUT_FORMAT, POST>::PostProcessND(GlobalTensor<float> &workspaceGm, GlobalTensor<T1> &outGm, const int64_t &type)
 {
-    uint64_t S = type == typeQ ? dimS1 : dimS2;
-    uint64_t G = type == typeQ ? dimG : 1;
-    uint64_t gIdx = type == typeQ ? calIndices.gIndex : 0;
+    uint64_t S = type == TYPE_Q ? dimS1 : dimS2;
+    uint64_t G = type == TYPE_Q ? dimG : 1;
+    uint64_t gIdx = type == TYPE_Q ? calIndices.gIndex : 0;
 
     //tiling S
     uint64_t calBIndex = calIndices.bIndex;
@@ -3298,8 +3307,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     DROPOUT_CFG, LAYOUT, MM2_OUT_FORMAT, POST>::PostCalND(GlobalTensor<float> &workspaceGm, GlobalTensor<T1> &outGm, const uint16_t &procS, 
                                                           const int64_t  &gmOffset , const int64_t &type)
 {   
-    uint64_t G = type == typeQ ? dimG : 1;
-    bool needMuls = type == typeV ? false : true;
+    uint64_t G = type == TYPE_Q ? dimG : 1;
+    bool needMuls = type == TYPE_V ? false : true;
 
     uint32_t inBlockLen = dimD * sizeof(float);
     uint32_t outBlockLen = dimD * sizeof(T1);
@@ -3424,28 +3433,15 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         if (currentLoop > 0) {
             kvAtomic = lastGIdx == 0 && lastS1OO == 0 ? 0 : 1; // first GS1, no atomic for kv
             qAtomic = lastS2OO == 0 ? 0 : 1; // first S2, no atomic for q
-            bool sync = false;
-            if constexpr (POST){
-                sync = (s1_o_o == 0 && s2_o_o == 0) ? true : false;
-            }
+
             SendMatmulDV(lastRealProcessN, b16LastRealAlignProcessN, lastProcessM, lastMM4InputWorkspaceAddr,
                          last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, false, kvAtomic);
             SendMatmulDQ(lastRealProcessN, b16LastRealAlignProcessN, lastProcessM, lastMM3InputWorkspaceAddr,
-                         last_mm3_4_tensor_1_s2_addr, last_mm3_4_out_g_s1_addr, sync, qAtomic);
+                         last_mm3_4_tensor_1_s2_addr, last_mm3_4_out_g_s1_addr, isLastWorkSpaceFinished, qAtomic);
             SendMatmulDK(lastRealProcessN, b16LastRealAlignProcessN, lastProcessM, lastMM3InputWorkspaceAddr,
-                         last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, sync, kvAtomic);
+                         last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, isLastWorkSpaceFinished, kvAtomic);
             if constexpr (POST){
-                if(sync){
-                    SavePostBNIdx();
-                    postCalCnt++;
-                }
-            }
-        }
-
-        if constexpr (POST){
-            if((postCalCnt - postCalConsum) >= 2){
-                PostProcess(false);
-                postCalConsum++;
+                SavePostBNIdx();
             }
         }
 
@@ -3473,10 +3469,16 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     }
 
     if constexpr (POST){
+        // process data when store full
+        if(postCalCnt - postCalConsum == MAX_STORE_POST_INDEX){
+            PostProcess(false);
+        }
+
         if(isLastSingleM && isLastSingleN){
             lastIndices.bIndex = bIndex;
             lastIndices.n2Index = n2Index;
             lastIndices.gIndex = gIndex;
+            isLastWorkSpaceFinished = true;
         }
     }
 
@@ -3492,9 +3494,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         SendMatmulDK(realProcessN, b16AlignProcessN, lastProcessM, mm3InputWorkspaceAddr, mm3_4_tensor_g_s1_addr,
                      mm3_4_out_1_s2_addr, true, kvAtomic);
         if constexpr (POST){
-            if((postCalCnt - postCalConsum) > 0){
+            // process data not be used
+            while(postCalCnt - postCalConsum > 0){
                 PostProcess(false);
-                postCalConsum++;
             }
             PostProcess(true);
         }
