@@ -199,7 +199,11 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
         fagShape.h1Dim = queryShape.GetDim(2); // 2:h1
         fagShape.h2Dim = kvShape.GetDim(2);    // 2:h2
         fagShape.dDim = fagShape.h1Dim / headNum;
-        CHECK_RET(fagShape.dDim != 0, ACLNN_ERR_PARAM_INVALID);
+        if (fagShape.dDim == 0) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "The dimension of D is zero.");
+            return ACLNN_ERR_PARAM_INVALID;
+        }
+
         fagShape.n1Dim = headNum;
         fagShape.n2Dim = fagShape.h2Dim / fagShape.dDim;
         fagShape.s1Dim = (fagShape.inputLayoutStr == "BSH") ? queryShape.GetDim(1) : queryShape.GetDim(0);
@@ -798,7 +802,10 @@ static aclnnStatus FlashAttentionScoreGradGetWorkspace(
     FagInShapeInfo fagShape;
     ret = GetInputShapeInfo(query, key, headNum, inputLayout, fagShape, actualSeqQLenOptional, actualSeqKvLenOptional,
         keepProbOptional);
-    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+    if (ret != ACLNN_SUCCESS) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, pls check input shape.");
+        return ret;
+    }
 
     // 输入连续性转换
     const aclTensor *queryCngs = nullptr;
@@ -1013,7 +1020,10 @@ static aclnnStatus FlashAttentionScoreGradV2GetWorkspace(
     FagInShapeInfo fagShape;
     ret = GetInputShapeInfo(query, key, headNum, inputLayout, fagShape, actualSeqQLenOptional, actualSeqKvLenOptional,
         keepProbOptional);
-    CHECK_RET(ret == ACLNN_SUCCESS, ret);
+    if (ret != ACLNN_SUCCESS) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, pls check input shape.");
+        return ret;
+    }
 
     // 输入连续性转换
     const aclTensor *queryCngs = nullptr;

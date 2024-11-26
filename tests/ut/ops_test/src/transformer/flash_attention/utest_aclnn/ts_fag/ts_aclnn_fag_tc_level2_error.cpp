@@ -445,3 +445,51 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err013)
 
     ASSERT_EQ(cs.Run(), false);
 }
+
+TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err014)
+{
+    AclnnFagCase cs("Test_014", true,                                       /* CaseName,Enable */
+                    "",                                                     /* DebugInfo */
+                    OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                           ExpectInfo(false,                                /* ExpectSuccess */
+                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    AclnnFaParam(1, 1, 1, 1024, 1024, 1,                    /* B,N2,G,S1,S2,D */
+                                 ge::DataType::DT_FLOAT16, LayoutType::SBH, /* Dtype,Layout */
+                                 0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
+                                 0, 0, 1,                                   /* InnerPrecise,SparseMode,pseType */
+                                 PseShapeType::NONE,                        /* PseShapeType */
+                                 DropMaskShapeType::B_N1_S1_S2DIV8,         /* DropMaskShapeType */
+                                 PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
+                                 AttenMaskShapeType::NONE,                  /* AttentionMaskShapeType */
+                                 ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
+                                 PrefixShapeType::NONE)                     /* PrefixShapeType */
+    );
+    ASSERT_TRUE(cs.Init());
+    cs.mAclnnParam.n1 = 100;
+    ASSERT_EQ(cs.Run(), false);
+}
+
+TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err015)
+{
+    AclnnFagCase cs("Test_015", true,                                       /* CaseName,Enable */
+                    "",                                                     /* DebugInfo */
+                    OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                           ExpectInfo(false,                                /* ExpectSuccess */
+                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    AclnnFaParam(1, 1, 1, 1024, 1024, 1,                    /* B,N2,G,S1,S2,D */
+                                 ge::DataType::DT_FLOAT16, LayoutType::SBH, /* Dtype,Layout */
+                                 0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
+                                 0, 0, 2,                                   /* InnerPrecise,SparseMode,pseType */
+                                 PseShapeType::NONE,                        /* PseShapeType */
+                                 DropMaskShapeType::B_N1_S1_S2DIV8,         /* DropMaskShapeType */
+                                 PaddingMaskShapeType::NONE,                /* PaddingMaskShapeType */
+                                 AttenMaskShapeType::NONE,                  /* AttentionMaskShapeType */
+                                 ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
+                                 PrefixShapeType::NONE)                     /* PrefixShapeType */
+    );
+    ASSERT_TRUE(cs.Init());
+    cs.mAclnnParam.n1 = 100;
+    ASSERT_EQ(cs.Run(), false);
+}
