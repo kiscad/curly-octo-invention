@@ -1325,6 +1325,9 @@ ge::graphStatus IFATiling::SplitBNS()
 
     usedCoreNum_ = bn * kvSplitPart_;
     uint32_t computeSeqSize = (seqSize_ + (kvSplitPart_ - 1)) / kvSplitPart_;
+    if (pageAttentionFlag_) {
+        computeSeqSize = Align(computeSeqSize, blockSize_);
+    }
     if (inputKvType_ == ge::DT_INT4) {
         computeSeqSize = Align(computeSeqSize, 2U);
     }
@@ -1522,6 +1525,11 @@ void IFATiling::FillTilingSplitKV()
 {
     tilingData_->splitKVParams.set_s2(kvSplitPart_);
     uint32_t sInnerLoopSize_ = (maxActualseq_ + (kvSplitPart_ - 1)) / kvSplitPart_;
+    if (pageAttentionFlag_) {
+        sInnerLoopSize_ = Align(sInnerLoopSize_, blockSize_);
+        OPS_LOG_D(context_->opName, "PA FlashDecode is enabled, sInnerLoopSize is %d, blockSize is %d",
+                  sInnerLoopSize_, blockSize_);
+    }
     if (inputKvType_ == ge::DT_INT4) {
         sInnerLoopSize_ = Align(sInnerLoopSize_, 2U);
     }

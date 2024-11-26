@@ -153,7 +153,7 @@ public:
         bmm1LocalInfo.SetGlobalBuffer((__gm__ uint32_t *)dataPtr, 8);
         uint32_t bmm1BIdx = bmm1LocalInfo.GetValue(0);
         uint32_t bmm1N2Idx = bmm1LocalInfo.GetValue(1);
-        uint32_t bmm1SInnerLoopIdx = bmm1LocalInfo.GetValue(2);
+        uint32_t s2BatchOffset = bmm1LocalInfo.GetValue(2);
         // DataCopy 不支持64位拷贝，2个gm地址需在V侧设置时拆分，在回调里拼接
         uint32_t bmm1TensorBAddrHigh = bmm1LocalInfo.GetValue(3);
         uint32_t bmm1TensorBAddrLow = bmm1LocalInfo.GetValue(4);
@@ -164,7 +164,6 @@ public:
         uint64_t bmm1BlockTableAddr =
             (static_cast<uint64_t>(bmm1BlockTableAddrHigh) << 32) | static_cast<uint64_t>(bmm1BlockTableAddrLow);
 
-        uint64_t s2BatchOffset = bmm1SInnerLoopIdx * singleProcessSInnerSize; // single块在当前batch的s2方向起始位置
         uint32_t startRow = col * bmm1BaseN;                                  // 在single块内偏移
         uint64_t curSeqIdx = s2BatchOffset + startRow;
         uint32_t copyFinishRowCnt = 0;
@@ -258,7 +257,7 @@ public:
 
         uint32_t bmm2BIdx = bmm2LocalInfo.GetValue(0);
         uint32_t bmm2N2Idx = bmm2LocalInfo.GetValue(1);
-        uint32_t bmm2SInnerLoopIdx = bmm2LocalInfo.GetValue(2);
+        uint32_t s2BatchOffset = bmm2LocalInfo.GetValue(2);
         // DataCopy 不支持64位拷贝，2个gm地址需在V侧设置时拆分，在回调里拼接
         uint32_t bmm2TensorBAddrHigh = bmm2LocalInfo.GetValue(3);
         uint32_t bmm2TensorBAddrLow = bmm2LocalInfo.GetValue(4);
@@ -269,7 +268,6 @@ public:
         uint64_t bmm2BlockTableAddr =
             (static_cast<uint64_t>(bmm2BlockTableAddrHigh) << 32) | static_cast<uint64_t>(bmm2BlockTableAddrLow);
 
-        uint64_t s2BatchOffset = bmm2SInnerLoopIdx * singleProcessSInnerSize;
         uint32_t startRow = row * bmm2BaseK;
         uint64_t curSeqIdx = s2BatchOffset + startRow;
         uint32_t copyFinishRowCnt = 0;
@@ -2376,7 +2374,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm1Compute
         bmm1PageAttentionDataUb = bmm1PageAttentionDataBuff.Get<uint32_t>();
         bmm1PageAttentionDataUb.SetValue(0, bIdx);
         bmm1PageAttentionDataUb.SetValue(1, n2Idx);
-        bmm1PageAttentionDataUb.SetValue(2, sInnerLoopIdx);
+        bmm1PageAttentionDataUb.SetValue(2, sInnerLoopIdx * singleProcessSInnerSize + s2Idx * sInnerLoopSize);
         // DataCopy 不支持64位拷贝，2个gm地址需在V侧设置时拆分，在回调里拼接
         bmm1PageAttentionDataUb.SetValue(3, (uint32_t)((reinterpret_cast<uint64_t>(key_) >> 32) & 0x00000000ffffffff));
         bmm1PageAttentionDataUb.SetValue(4, (uint32_t)(reinterpret_cast<uint64_t>(key_)));
@@ -2450,7 +2448,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2Compute
         bmm2PageAttentionDataUb = bmm2PageAttentionDataBuff.Get<uint32_t>();
         bmm2PageAttentionDataUb.SetValue(0, bIdx);
         bmm2PageAttentionDataUb.SetValue(1, n2Idx);
-        bmm2PageAttentionDataUb.SetValue(2, sInnerLoopIdx);
+        bmm2PageAttentionDataUb.SetValue(2, sInnerLoopIdx * singleProcessSInnerSize + s2Idx * sInnerLoopSize);
         // DataCopy 不支持64位拷贝，2个gm地址需在V侧设置时拆分，在回调里拼接
         bmm2PageAttentionDataUb.SetValue(3,
                                          (uint32_t)((reinterpret_cast<uint64_t>(value_) >> 32) & 0x00000000ffffffff));

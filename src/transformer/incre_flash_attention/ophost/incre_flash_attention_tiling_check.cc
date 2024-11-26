@@ -699,10 +699,6 @@ ge::graphStatus IFATiling::CheckUbSpace()
 
 bool IFATiling::IsFlashDecode() const
 {
-    if (pageAttentionFlag_ && socVersion_ == IfaSocVersion::SOC_ASCEND_910B) {
-        return false;
-    }
-
     float flashDecodeBNRatio = static_cast<float>(0.4); // 0.4, 经验值
     if (perfMode_ == IfaPerfMode::BMM_ALL_BY_VEC) {
         flashDecodeBNRatio = 0.5; // 0.5, 全V模板可以按0.5切分
