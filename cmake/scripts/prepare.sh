@@ -65,6 +65,10 @@ while [[ $# -gt 0 ]]; do
         ASCEND_COMPUTE_UNIT="$2"
         shift 2
         ;;
+    --ascend-op_name)
+        ASCEND_OP_NAME="$2"
+        shift 2
+        ;;
     --op_debug_config)
         OP_DEBUG_CONFIG="$2"
         shift 2
@@ -94,6 +98,8 @@ function set_env() {
     CONVERT_OPS_COMPILE_OPTIONS="$(convert_string ${OPS_COMPILE_OPTIONS})"
 
     CONVERT_ASCEND_COMPUTE_UNIT="$(convert_string ${ASCEND_COMPUTE_UNIT})"
+
+    CONVERT_ASCEND_OP_NAME="$(convert_string ${ASCEND_OP_NAME})"
 }
 
 function build() {
@@ -111,6 +117,7 @@ function build() {
         -DTILING_KEY="${CONVERT_TILING_KEY}" \
         -DOPS_COMPILE_OPTIONS="${CONVERT_OPS_COMPILE_OPTIONS}" \
         -DASCEND_COMPUTE_UNIT=${CONVERT_ASCEND_COMPUTE_UNIT} \
+        -DASCEND_OP_NAME=${CONVERT_ASCEND_OP_NAME} \
         -DOP_DEBUG_CONFIG=${OP_DEBUG_CONFIG}
 
     make ${JOB_NUM} prepare_build

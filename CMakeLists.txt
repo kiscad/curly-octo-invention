@@ -55,6 +55,16 @@ if (BUILD_OPEN_PROJECT)
 
     # op api
     add_library(opapi SHARED)
+    # When compiling a specified operator, there is an operator without aclnn src.
+    if(NOT "${ASCEND_OP_NAME}" STREQUAL "ALL")
+        add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/opapi_stub.cpp
+                COMMAND touch ${CMAKE_CURRENT_BINARY_DIR}/opapi_stub.cpp
+        )
+    
+        target_sources(opapi PRIVATE
+                ${CMAKE_CURRENT_BINARY_DIR}/opapi_stub.cpp
+        )
+    endif()
     target_compile_options(opapi PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
     )
