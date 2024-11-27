@@ -25,7 +25,7 @@ class FagCopyCubeInMM1HeadDim192 : public FagCopyCubeIn<IMPL, INPUT_TYPE, MM_CFG
     MATMUL_USE_MODULE_ON(CubeInBuffer, INPUT_TYPE::TAG);
     MATMUL_USE_MODULE_ON(CopyCubeInParams, INPUT_TYPE::TAG);
     MATMUL_USE_MODULE_ON(MatmulTensorInfo, INPUT_TYPE::TAG);
-    MATMUL_USE_MODULE_ON(MatmulShapeInfo, INPUT_TYPE::TAG);
+    MATMUL_USE_MODULE(MatmulShapeInfo);
     MATMUL_USE_MODULE_ON(DataCopyUtils, INPUT_TYPE::TAG);
 
     using TransT = typename INPUT_TYPE::TRANS_T;
@@ -63,7 +63,7 @@ public:
          */
         uint8_t tscmIndex = BUF_0;
         MATMUL_MODULE(Context)->tscmIndexA = tscmIndex;
-        int32_t cacheBaseBlockNum = MATMUL_MODULE(MatmulShapeInfo)->GetTotalCol();
+        int32_t cacheBaseBlockNum = MATMUL_MODULE(CopyCubeInParams)->GetTotalCol();
 
         MATMUL_MODULE(Context)->needAllocA = MATMUL_MODULE(Context)->isFirstBaseBlockA &&
                                              MATMUL_MODULE(Context)->isFirstBaseBlockB;
@@ -86,7 +86,7 @@ public:
             curRow,
             curCol,
             tileHeight,
-            MATMUL_MODULE(MatmulShapeInfo)->GetSingleWidth()
+            MATMUL_MODULE(CopyCubeInParams)->GetSingleWidth()
         );
 
         if (posL1 == 0) {
@@ -120,7 +120,7 @@ public:
         MATMUL_MODULE(Context)->needFreeB = MATMUL_MODULE(Context)->isLastBaseBlockA &&
                                             MATMUL_MODULE(Context)->isLastBaseBlockB;
 
-        int32_t cacheBaseBlockNum = MATMUL_MODULE(MatmulShapeInfo)->GetTotalRow();
+        int32_t cacheBaseBlockNum = MATMUL_MODULE(CopyCubeInParams)->GetTotalRow();
 
         bool cacheHit = posL1 < tscmGlobal[tscmIndex].cacheSize || posL1 % cacheBaseBlockNum != 0;
         if (cacheHit) {
@@ -140,7 +140,7 @@ public:
             MATMUL_MODULE(Context)->CurrentTensorB,
             curRow,
             curCol,
-            MATMUL_MODULE(MatmulShapeInfo)->GetSingleHeight(),
+            MATMUL_MODULE(CopyCubeInParams)->GetSingleHeight(),
             tileWidth
         );
         
@@ -164,7 +164,7 @@ class FagCopyCubeInMM2HeadDim192 : public FagCopyCubeIn<IMPL, INPUT_TYPE, MM_CFG
     MATMUL_USE_MODULE_ON(CubeInBuffer, INPUT_TYPE::TAG);
     MATMUL_USE_MODULE_ON(CopyCubeInParams, INPUT_TYPE::TAG);
     MATMUL_USE_MODULE_ON(MatmulTensorInfo, INPUT_TYPE::TAG);
-    MATMUL_USE_MODULE_ON(MatmulShapeInfo, INPUT_TYPE::TAG);
+    MATMUL_USE_MODULE(MatmulShapeInfo);
     MATMUL_USE_MODULE_ON(DataCopyUtils, INPUT_TYPE::TAG);
 
     using TransT = typename INPUT_TYPE::TRANS_T;

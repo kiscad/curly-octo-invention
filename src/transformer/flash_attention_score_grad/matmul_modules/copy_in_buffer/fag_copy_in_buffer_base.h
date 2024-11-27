@@ -22,7 +22,7 @@ using namespace AscendC;
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
 class FagCubeInBuffer {
     MATMUL_USE_MODULE(Context);
-    MATMUL_USE_MODULE_ON(MatmulShapeInfo, INPUT_TYPE::TAG);
+    MATMUL_USE_MODULE_ON(CopyCubeInParams, INPUT_TYPE::TAG);
 
     using SrcT = typename INPUT_TYPE::TRANS_T;
 
@@ -58,10 +58,10 @@ public:
         // 获取当前base块在A/B矩阵中的位置
         int32_t iterIndex = 0;
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
-            iterIndex = curRow * MATMUL_MODULE(MatmulShapeInfo)->GetTotalCol() + curCol;
+            iterIndex = curRow * MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() + curCol;
         }
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::B) {
-            iterIndex = curCol * MATMUL_MODULE(MatmulShapeInfo)->GetTotalRow() + curRow;
+            iterIndex = curCol * MATMUL_MODULE(CopyCubeInParams)->GetTotalRow() + curRow;
         }
         return iterIndex;
     }
@@ -70,10 +70,10 @@ public:
     {
         int32_t iterIndex = 0;
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
-            iterIndex = curCol * MATMUL_MODULE(MatmulShapeInfo)->GetTotalRow() + curRow;
+            iterIndex = curCol * MATMUL_MODULE(CopyCubeInParams)->GetTotalRow() + curRow;
         }
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::B) {
-            iterIndex = curRow * MATMUL_MODULE(MatmulShapeInfo)->GetTotalCol() + curCol;
+            iterIndex = curRow * MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() + curCol;
         }
         return iterIndex;
     }

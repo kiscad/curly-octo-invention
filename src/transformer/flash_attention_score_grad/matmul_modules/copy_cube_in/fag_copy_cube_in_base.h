@@ -26,7 +26,8 @@ class FagCopyCubeIn {
     MATMUL_USE_MODULE_ON(CopyCubeInParams, INPUT_TYPE::TAG);
     MATMUL_USE_MODULE_ON(DataCopyUtils, INPUT_TYPE::TAG);
     MATMUL_USE_MODULE_ON(MatmulTensorInfo, INPUT_TYPE::TAG);
-    MATMUL_USE_MODULE_ON(MatmulShapeInfo, INPUT_TYPE::TAG);
+    MATMUL_USE_MODULE(MatmulShapeInfo);
+    MATMUL_USE_MODULE(MatmulUserDefineInfo);
 
     using TransT = typename INPUT_TYPE::TRANS_T;
     using SrcT = typename INPUT_TYPE::T;
@@ -38,12 +39,12 @@ public:
 
     __aicore__ inline void Init() {}
 
-    __aicore__ inline void SetInput(const TBuffAddr& address, bool isTranspose) {}
+    __aicore__ inline void SetInput(const LocalTensor<SrcT>& localMatrix, bool isTranspose) {}
 
-    __aicore__ inline void SetInput(__gm__ SrcT* srcGlobalAddr, bool isTranspose)
+    __aicore__ inline void SetInput(const GlobalTensor<SrcT>& globalMatrix, bool isTranspose)
     {
         // do Set Global Input here
-        MATMUL_MODULE(MatmulTensorInfo)->template SetGlobalAddr<false>(srcGlobalAddr, isTranspose);
+        MATMUL_MODULE(MatmulTensorInfo)->template SetGlobalTensor<false>(globalMatrix, isTranspose);
     }
 
     __aicore__ inline LocalTensor<TransT> LoadData(int32_t curRow, int32_t curCol,
@@ -85,14 +86,14 @@ public:
     __aicore__ inline void InitLoadDataParams(int32_t curRow, int32_t curCol, int32_t tileHeight, int32_t tileWidth)
     {
        // 获取用户设置的自定义数据
-        uint64_t flagData = MATMUL_MODULE(MatmulTensorInfo)->GetSelfDefineData();
+        uint64_t flagData = MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData();
         mmIdx = flagData / NUM_10;
         pingPongIdx = flagData % NUM_10; // 暂时不使用了
 
         baseBlockSize = MATMUL_MODULE(CopyCubeInParams)->GetBufferSize();
         bool isFirstBaseBlock = curRow == 0 && curCol == 0;
-        bool isLastBaseBlock = (curRow == MATMUL_MODULE(MatmulShapeInfo)->GetTotalRow() - 1) &&
-                               (curCol == MATMUL_MODULE(MatmulShapeInfo)->GetTotalCol() - 1);
+        bool isLastBaseBlock = (curRow == MATMUL_MODULE(CopyCubeInParams)->GetTotalRow() - 1) &&
+                               (curCol == MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() - 1);
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
             MATMUL_MODULE(Context)->baseBlockSizeA = baseBlockSize;
             // 记录当前pos是本次计算的首块还是末块
@@ -171,8 +172,8 @@ public:
 
         // buffer放不下整个矩阵A,需要重新alloc+Free
         int32_t baseBlockNum = tscmGlobal[tscmIndex].bufferSize / baseBlockSize;
-        int32_t maxCacheSize = baseBlockNum / MATMUL_MODULE(MatmulShapeInfo)->GetTotalCol() *
-                               MATMUL_MODULE(MatmulShapeInfo)->GetTotalCol();
+        int32_t maxCacheSize = baseBlockNum / MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() *
+                               MATMUL_MODULE(CopyCubeInParams)->GetTotalCol();
         MATMUL_MODULE(Context)->maxCacheSizePartA = maxCacheSize; // LoadPartDataA阶段设置，LoadDataB阶段使用，设置FreeA
         if (MATMUL_MODULE(Context)->isLastBaseBlockB && tscmGlobal[tscmIndex].cacheSize == maxCacheSize) {
             MATMUL_MODULE(Context)->needAllocA = true;

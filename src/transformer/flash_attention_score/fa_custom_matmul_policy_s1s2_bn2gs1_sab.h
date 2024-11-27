@@ -54,7 +54,8 @@ template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
 class FaCopyCubeIn {
   MATMUL_USE_MODULE(Context);
   MATMUL_USE_MODULE_ON(MatmulTensorInfo, INPUT_TYPE::TAG);
-  MATMUL_USE_MODULE_ON(MatmulShapeInfo, INPUT_TYPE::TAG);
+  MATMUL_USE_MODULE(MatmulShapeInfo);
+  MATMUL_USE_MODULE(MatmulUserDefineInfo);
   MATMUL_USE_MODULE_ON(CubeInBuffer, INPUT_TYPE::TAG);
   MATMUL_USE_MODULE_ON(CopyCubeInParams, INPUT_TYPE::TAG);
   MATMUL_USE_MODULE_ON(DataCopyUtils, INPUT_TYPE::TAG);
@@ -69,17 +70,17 @@ public:
 
   __aicore__ inline void Init()
   {
-    singleHeight_ = MATMUL_MODULE(MatmulShapeInfo)->GetSingleHeight();
-    singleWidth_ = MATMUL_MODULE(MatmulShapeInfo)->GetSingleWidth();
-    orgWidth_ = MATMUL_MODULE(MatmulShapeInfo)->GetOrgWidth();
+    singleHeight_ = MATMUL_MODULE(CopyCubeInParams)->GetSingleHeight();
+    singleWidth_ = MATMUL_MODULE(CopyCubeInParams)->GetSingleWidth();
+    orgWidth_ = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
   }
 
-  __aicore__ inline void SetInput(const TBuffAddr& address, bool isTranspose) {}
+  __aicore__ inline void SetInput(const LocalTensor<SrcT>& localMatrix, bool isTranspose) {}
 
-  __aicore__ inline void SetInput(__gm__ SrcT* srcGlobalAddr, bool isTranspose)
+  __aicore__ inline void SetInput(const GlobalTensor<SrcT>& globalMatrix, bool isTranspose)
   {
-    MATMUL_MODULE(MatmulTensorInfo)->template SetGlobalAddr<false>(srcGlobalAddr, isTranspose);
-    srcGlobalAddr_ = srcGlobalAddr;
+    MATMUL_MODULE(MatmulTensorInfo)->template SetGlobalTensor<false>(globalMatrix, isTranspose);
+    srcGlobalAddr_ = globalMatrix.address_;
   }
 
   // L1可以容纳整个A矩阵，全局alloc一次，free一次，K方向全载
@@ -237,9 +238,9 @@ public:
     int32_t posL1 = 0;
     int32_t baseBlockSize = MATMUL_MODULE(CopyCubeInParams)->GetBufferSize();
     bool isFirstBaseBlock = curRow == 0 && curCol == 0;
-    bool isLastBaseBlock = (curRow == MATMUL_MODULE(MatmulShapeInfo)->GetTotalRow() - 1) &&
-                           (curCol == MATMUL_MODULE(MatmulShapeInfo)->GetTotalCol() - 1);
-    MATMUL_MODULE(Context)->mmIdx = static_cast<int32_t>(MATMUL_MODULE(MatmulTensorInfo)->GetSelfDefineData());
+    bool isLastBaseBlock = (curRow == MATMUL_MODULE(CopyCubeInParams)->GetTotalRow() - 1) &&
+                           (curCol == MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() - 1);
+    MATMUL_MODULE(Context)->mmIdx = static_cast<int32_t>(MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData());
 
     if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
       MATMUL_MODULE(Context)->baseBlockSizeA = baseBlockSize;
@@ -247,7 +248,7 @@ public:
       MATMUL_MODULE(Context)->isLastBaseBlockA = isLastBaseBlock;
       MATMUL_MODULE(Context)->needAllocA = MATMUL_MODULE(Context)->isFirstBaseBlockA &&
                                            MATMUL_MODULE(Context)->isFirstBaseBlockB;
-      posL1 = curRow * MATMUL_MODULE(MatmulShapeInfo)->GetTotalCol() + curCol;
+      posL1 = curRow * MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() + curCol;
       l1Index = Q_VEC1_INDEX;
       if (MATMUL_MODULE(Context)->mmIdx == MM1_INDEX) {
         return LoadFullDataA(curRow, curCol, tileHeight, tileWidth, l1Index, posL1, baseBlockSize);
@@ -262,7 +263,7 @@ public:
       MATMUL_MODULE(Context)->baseBlockSizeB = baseBlockSize;
       MATMUL_MODULE(Context)->isFirstBaseBlockB = isFirstBaseBlock;
       MATMUL_MODULE(Context)->isLastBaseBlockB = isLastBaseBlock;
-      posL1 = curCol * MATMUL_MODULE(MatmulShapeInfo)->GetTotalRow() + curRow;
+      posL1 = curCol * MATMUL_MODULE(CopyCubeInParams)->GetTotalRow() + curRow;
       l1Index = K_V_INDEX;
       MATMUL_MODULE(Context)->needFreeA = MATMUL_MODULE(Context)->isLastBaseBlockA &&
                                           MATMUL_MODULE(Context)->isLastBaseBlockB;
