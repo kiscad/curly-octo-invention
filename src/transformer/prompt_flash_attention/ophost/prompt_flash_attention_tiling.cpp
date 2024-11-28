@@ -340,6 +340,7 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
         tilingKey = 12288; // 12288: 310p tiling
         tilingKey += (inputLayout == InputLayout::BNSD) ? 0 : 10000;  // 10000 : BSH/BSND 22288
+        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // innerPrecise 0, add 600
         return ge::GRAPH_SUCCESS;
     }
     tilingKey = 0U;
@@ -781,13 +782,17 @@ void PromptFlashAttentionTiling::EnableBmmDoubleBuffer(TCubeTiling& bmmTilingDat
 
 void PromptFlashAttentionTiling::PromptFlashAttention310PSetBmm1(matmul_tiling::MatmulApiTiling& bmm1)
 {
+    matmul_tiling::DataType mmOutputType = matmul_tiling::DataType::DT_FLOAT16;
+    if (inputType == ge::DT_FLOAT16 && innerPrecise == HIGH_PRECISION) {
+        mmOutputType = matmul_tiling::DataType::DT_FLOAT;
+    } 
     // 310p mm1: A gm ND, B gm ND, C vec NZ
     bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
                   matmul_tiling::DataType::DT_FLOAT16, false);
     bmm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
                   matmul_tiling::DataType::DT_FLOAT16, true);
     bmm1.SetCType(matmul_tiling::TPosition::VECCALC, matmul_tiling::CubeFormat::NZ,
-                  matmul_tiling::DataType::DT_FLOAT16);
+                  mmOutputType);
 }
 
 void PromptFlashAttentionTiling::PromptFlashAttention310PSetBmm2(matmul_tiling::MatmulApiTiling& bmm2)
@@ -2228,8 +2233,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     innerPrecise = innerPrecisePtr ? *innerPrecisePtr : HIGH_PERFORMANCE; // 910B defaults to high-performance, while 310P's high performance refers to high accuracy (without using approximate calculations).
 
-    if (innerPrecise >= 4) { // 0: Invalid plural number; 4: Invalid if greater than or equal to 4; 0,1,2,3 are effective values for innerPrecise.
-        OPS_LOG_W(contextKeyParams.opName, "innerPrecise [%d] should be 0,1,2,3, please check.", innerPrecise);
+    if (innerPrecise > 4) { // 0: Invalid plural number; 4: Invalid if greater than or equal to 4; 0,1,2,3 are effective values for innerPrecise; 4 for approxiate 
+        OPS_LOG_W(contextKeyParams.opName, "innerPrecise [%d] should be 0,1,2,3,4 please check.", innerPrecise);
     }
     // Determine if the bit1 bit of innerPrecise requires invalid correction.
     if ((innerPrecise >> 1) & 1) {
@@ -2238,10 +2243,12 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         tilingData.promptAttentionBaseParams.set_isRowInvalid(0U);
     }
     // Determine the bit0 bit of innerPrecise, high-performance or high-precision mode.
-    innerPrecise = ((innerPrecise >> 0) & 1) ? HIGH_PERFORMANCE : HIGH_PRECISION;
-    OPS_ERR_IF(((innerPrecise != HIGH_PERFORMANCE) && (innerPrecise != HIGH_PRECISION)),
+    if (innerPrecise != APPROXIMATE_COMPUTATION) {
+        innerPrecise = ((innerPrecise >> 0) & 1) ? HIGH_PERFORMANCE : HIGH_PRECISION;
+    }
+    OPS_ERR_IF(((innerPrecise != HIGH_PERFORMANCE) && (innerPrecise != HIGH_PRECISION) && (innerPrecise != APPROXIMATE_COMPUTATION)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "precision mode[%lu] should be 0 or 1", innerPrecise),
+                    "precision mode[%lu] should be 0 or 1 or 4", innerPrecise),
                     return ge::GRAPH_FAILED); // Currently only supports high-precision 0 and high-performance 1
     if (inputType != ge::DT_FLOAT16) {
         OPS_LOG_W(contextKeyParams.opName,
@@ -2284,9 +2291,17 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     return ge::GRAPH_FAILED);
     }
 
-    if ((curShortSocName == platform_ascendc::SocVersion::ASCEND310P) && innerPrecise == HIGH_PRECISION) {
+  
+    if ((curShortSocName == platform_ascendc::SocVersion::ASCEND310P) && innerPrecise == APPROXIMATE_COMPUTATION) { 
+        // 310p sets the softmaxDataType to FP16 for approximate computationsss
         softmaxDataTypeNZ_ = FLOAT16SIZE;
-        innerPrecise = HIGH_PERFORMANCE;
+        softmaxDataTypeSize = FLOAT16SIZE;
+    }
+    if ((curShortSocName == platform_ascendc::SocVersion::ASCEND910B)) {
+        OPS_ERR_IF(innerPrecise == APPROXIMATE_COMPUTATION,
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                "not support APPROXIMATE_COMPUTATION when curShortSocName is ASCEND910B"),
+                return ge::GRAPH_FAILED);
     }
     if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PERFORMANCE)) ||
         (inputType == ge::DT_INT8)) {
@@ -2967,7 +2982,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         && noInputActualSeqKV) {
         useNewTiling = false;
     }
-    if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || (enablePA)) {
+    if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || (enablePA) || ((inputType == ge::DT_FLOAT16) && (innerPrecise == APPROXIMATE_COMPUTATION))) {
         useNewTiling = true; // High-precision mode does not follow the old template.
     }
 

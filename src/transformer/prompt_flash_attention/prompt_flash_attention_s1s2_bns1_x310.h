@@ -16,7 +16,7 @@
 #define PROMPT_FLASH_ATTENTION_S1S2_BNS1_X310_H
 
 #include "prompt_flash_attention_s1s2_bns1_x310_base.h"
-
+#include "kernel_operator.h"
 using namespace matmul;
 template<typename PFAT>
 class PromptFlashAttentionS1s2Bns1X310 : public PromptFlashAttentionS1s2Bns1X310Base<PFAT> {
@@ -28,6 +28,7 @@ public:
     using mmInputType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::mmInputType;
     using mmBiasType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::mmBiasType;
     using mmOutputType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::mmOutputType;
+    using mm1OutputType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::mm1OutputType;
     using softmaxType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::softmaxType;
     __aicore__ inline PromptFlashAttentionS1s2Bns1X310() {};
     __aicore__ inline void Process();
@@ -39,7 +40,7 @@ protected:
 
     __aicore__ inline void ComputeEachCore(uint32_t coreIdx);
 
-    __aicore__ inline void ComputeSoftmax(LocalTensor<mmOutputType>& bmm2ResUb, LocalTensor<mmOutputType>& mmResUb, bool isInnerLoopStart);
+    __aicore__ inline void ComputeSoftmax(LocalTensor<mm1OutputType>& mmResUb, bool isInnerLoopStart);
 };
 
 template<typename PFAT>
@@ -61,7 +62,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::SInnerLoopFunc(in
 }
 
 template<typename PFAT>
-__aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeSoftmax(LocalTensor<mmOutputType>& bmm2ResUb, LocalTensor<mmOutputType>& mmResUb,
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeSoftmax(LocalTensor<mm1OutputType>& mmResUb,
     bool isInnerLoopStart) {
     LocalTensor<uint8_t> sharedTmpUb = this->tmpSoftmaxFlashV2Ub_.template Get<uint8_t>(this->softMaxV2Size_);
 
@@ -72,15 +73,17 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeSoftmax(Lo
     softmaxShapeInfo.oriSrcM = this->isOuterTail_ ? this->singleProcessSOuterSizeTail : this->singleProcessSOuterSize;
     softmaxShapeInfo.oriSrcK = this->isInnerLoopLast_ ? this->singleProcessSInnerSizeTail : this->singleProcessSInnerSize;
 
-    if (!this->isHighPrecision_) {
+    if (!this->isHighPrecision_){
+        LocalTensor<mmOutputType> tmpResUb = mmResUb.template ReinterpretCast<mmOutputType>();
         this->softmaxMaxUb16_ = this->softmaxOutQueue.template AllocTensor<mmOutputType>();
         this->softmaxSumUb16_ = this->softmaxMaxUb16_[this->softmaxMaxSize];
+        this->softmaxExpUb16_ =  this->softmaxExpUb.template ReinterpretCast<mmOutputType>();
         if (isInnerLoopStart) {
-            this->SoftmaxBasicComputeFirstTailTmp(mmResUb, this->softmaxMaxUb16_, this->softmaxSumUb16_, this->softmaxExpUb,
+            this->SoftmaxBasicComputeFirstTailTmp(tmpResUb, this->softmaxMaxUb16_, this->softmaxSumUb16_, this->softmaxExpUb16_,
                 sharedTmpUb, softmaxShapeInfo);
         } else {
-            this->SoftmaxBasicComputeTailTmp(mmResUb, this->softmaxMaxUb16_, this->softmaxSumUb16_, this->softmaxExpUb,
-                sharedTmpUb, softmaxShapeInfo);
+            this->SoftmaxBasicComputeTailTmp(tmpResUb, this->softmaxMaxUb16_, this->softmaxSumUb16_, this->softmaxExpUb16_,
+                  sharedTmpUb, softmaxShapeInfo);
         }
     } else {
         this->softmaxMaxUb32_ = this->softmaxOutQueue.template AllocTensor<float>();
@@ -98,8 +101,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeSoftmax(Lo
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeEachCoreSInnerLoop(uint32_t startIndex,
                                                                                 uint32_t endIndex) {
-    this->a1Local_ = this->a1Buf_.template Get<mmOutputType>();
-    this->b1Local_ = this->b1Buf_.template Get<mmOutputType>();
+    this->a1Local_ = this->a1Buf_.template Get<mmInputType>();
+    this->b1Local_ = this->b1Buf_.template Get<mmInputType>();
     int32_t outerSize, innerSize;
     /* step 1 fetch and compute bmm1*/
     if (this->isOuterLoopStart_) {
@@ -122,7 +125,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeEachCoreSI
     for (int64_t sInnerLoopIdx = startIndex; sInnerLoopIdx < endIndex; sInnerLoopIdx++) {
         this->isInnerLoopLast_ = sInnerLoopIdx == endIndex - 1;
         this->isNextInnerLoopLast_ = (endIndex - startIndex == 1) || ((endIndex - startIndex) > 1 && (sInnerLoopIdx == endIndex - 2));
-        LocalTensor<mmOutputType> mmResUb = this->Bmm1Queue.template AllocTensor<mmOutputType>();
+        LocalTensor<mm1OutputType> mmResUb = this->Bmm1Queue.template AllocTensor<mm1OutputType>();
 
         this->maskCopyInCol = this->singleProcessSInnerSize;
 
@@ -137,7 +140,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeEachCoreSI
         /* softmax compute*/
         bool isInnerLoopStart = sInnerLoopIdx == startIndex;
         this->ComputeOffset(sInnerLoopIdx, this->isInnerLoopLast_);
-        this->ComputeSoftmax(mmResUb, mmResUb, isInnerLoopStart);
+        this->ComputeSoftmax(mmResUb, isInnerLoopStart);
+     
         LocalTensor<mmOutputType> bmm2ResUb;
         if (isInnerLoopStart) {
             bmm2ResUb = this->tempBmm2Ub.template Get<mmOutputType>(this->bmm2ResUbSize);
@@ -156,10 +160,25 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310<PFAT>::ComputeEachCoreSI
         SetFlag<HardEvent::V_MTE3>(eventID);
         WaitFlag<HardEvent::V_MTE3>(eventID);
         // Copy valueGM to L1
-        this->c1Local_ = this->c1Buf_.template Get<mmOutputType>();
+        this->c1Local_ = this->c1Buf_.template Get<mmInputType>();
         this->CopyND2NZOnTheFly(this->c1Local_, this->valueGm[this->valueOffset], innerSize, 
             this->tilingData->promptAttentionBaseParams.headSize, this->keyValueStride, true);
-        this->Bmm2Compute(mmResUb);
+        
+        if constexpr (IsSameType<mm1OutputType, float>::value) {
+            event_t eventIDV_MTE1 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE1));
+           
+            LocalTensor<mmOutputType> tmpSoftmaxResUb = mmResUb.template ReinterpretCast<mmOutputType>();
+            Cast(tmpSoftmaxResUb, mmResUb, RoundMode::CAST_NONE, tmpSoftmaxResUb.GetSize());
+            pipe_barrier(PIPE_V);
+            SetFlag<HardEvent::V_MTE1>(eventIDV_MTE1);
+            WaitFlag<HardEvent::V_MTE1>(eventIDV_MTE1);
+            this->Bmm2Compute(tmpSoftmaxResUb);
+            event_t eventIDMTE1_MTE3= static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE1_MTE3));
+            SetFlag<HardEvent::MTE1_MTE3>(eventIDMTE1_MTE3);
+            WaitFlag<HardEvent::MTE1_MTE3>(eventIDMTE1_MTE3);
+        } else{
+            this->Bmm2Compute(mmResUb);
+        }
         this->bmm2.template Iterate<false>();
         this->bmm2.template GetTensorC<false>(bmm2ResUb, false, true);
         this->Bmm1Queue.FreeTensor(mmResUb);

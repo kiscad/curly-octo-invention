@@ -36,7 +36,7 @@ enum class PFALayoutNZ {
     BNSD,
 };
 
-template <PFALayoutNZ L, typename T, typename U, typename O = T, typename KV_T = T, ModeNZ M = ModeNZ::HighPrecisionNZ, typename...Args>
+template <PFALayoutNZ L, typename T, typename U, typename O = T, typename KV_T = T, ModeNZ M = ModeNZ::HighPerformanceNZ, typename...Args>
 struct PFATypeNZ {
     using inputType = T;
     using maskType = U;
@@ -46,13 +46,14 @@ struct PFATypeNZ {
     static constexpr ModeNZ calcMode = M;
 };
 
-template<typename T, ModeNZ M = ModeNZ::HighPrecisionNZ>
+template<typename T, ModeNZ M = ModeNZ::HighPerformanceNZ>
 struct PromptFlashAttentionTypeTraitsNZ
 {
     using mmInputType = T;
     using mmBiasType = T;
     using mmOutputType = T;
-    using softmaxType = T;
+    using softmaxType = std::conditional_t<M == ModeNZ::HighPrecisionNZ, float, T>;
+    using mm1OutputType = std::conditional_t<M == ModeNZ::HighPrecisionNZ, float, T>;
 };
 
 constexpr uint32_t BOOLBYTENUM_NZ = 32U;
@@ -80,12 +81,13 @@ public:
     using mmInputType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::mmInputType;
     using mmBiasType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::mmBiasType;
     using mmOutputType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::mmOutputType;
+    using mm1OutputType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::mm1OutputType;
     using softmaxType = typename PromptFlashAttentionTypeTraitsNZ<T, PFAT::calcMode>::softmaxType;
     // define matmul
     using a1Type = MatmulType<TPosition::A1, CubeFormat::NZ, mmInputType, false>;
     using b1Type = MatmulType<TPosition::A1, CubeFormat::NZ, mmInputType, true>;
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, mmBiasType>;
-    using c1Type = MatmulType<TPosition::VECCALC, CubeFormat::NZ, mmOutputType>;
+    using c1Type = MatmulType<TPosition::VECCALC, CubeFormat::NZ, mm1OutputType>;
     Matmul<a1Type, b1Type, c1Type, bias1Type> mm;
     // define batchmatmul
     using a2Type = MatmulType<TPosition::VECCALC, CubeFormat::NZ, mmInputType, false>;
@@ -117,11 +119,11 @@ protected:
 
     TBuf<> tmpSoftmaxFlashV2Ub_;
     TBuf<> tmpmm2Ub_;
-
+    LocalTensor<mmOutputType> softmaxExpUb16_;
     LocalTensor<softmaxType> softmaxExpUb;
-    LocalTensor<mmOutputType> a1Local_;
-    LocalTensor<mmOutputType> b1Local_;
-    LocalTensor<mmOutputType> c1Local_;
+    LocalTensor<mmInputType> a1Local_;
+    LocalTensor<mmInputType> b1Local_;
+    LocalTensor<mmInputType> c1Local_;
 
     LocalTensor<mmOutputType> softmaxMaxUb16_;
     LocalTensor<mmOutputType> softmaxSumUb16_;
@@ -239,27 +241,27 @@ protected:
     uint32_t queryStride;
     uint32_t keyValueStride;
 
-    __aicore__ inline void ElewiseCompute310P(LocalTensor<mmOutputType>& mmResUb, uint32_t SInnerSize, uint32_t SOuterSize);
+    __aicore__ inline void ElewiseCompute310P(LocalTensor<mm1OutputType>& mmResUb, uint32_t SInnerSize, uint32_t SOuterSize);
 
     __aicore__ inline void AttenMaskCopyIn(uint64_t offset, uint32_t sinnerSize, uint32_t sInnerIdx);
 
     __aicore__ inline void AttenMaskTransND2NZ(uint32_t SInnerSize, uint32_t SOuterSize);
 
-    __aicore__ inline void SoftmaxBasicComputeFirstTail(LocalTensor<mmOutputType>& mmResUb,
+    __aicore__ inline void SoftmaxBasicComputeFirstTail(LocalTensor<mm1OutputType>& mmResUb,
                                                           LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
                                                           LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
                                                           const SoftMaxShapeInfo &softmaxShapeInfo);
-    __aicore__ inline void SoftmaxBasicComputeTail(LocalTensor<mmOutputType>& mmResUb,
+    __aicore__ inline void SoftmaxBasicComputeTail(LocalTensor<mm1OutputType>& mmResUb,
                                                      LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
                                                      LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
                                                      const SoftMaxShapeInfo &softmaxShapeInfo);
     __aicore__ inline void SoftmaxBasicComputeFirstTailTmp(LocalTensor<mmOutputType>& mmResUb,
                                                           LocalTensor<mmOutputType>& softmaxMaxUb, LocalTensor<mmOutputType>& softmaxSumUb,
-                                                          LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
+                                                          LocalTensor<mmOutputType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
                                                           const SoftMaxShapeInfo &softmaxShapeInfo);
     __aicore__ inline void SoftmaxBasicComputeTailTmp(LocalTensor<mmOutputType>& mmResUb,
                                                      LocalTensor<mmOutputType>& softmaxMaxUb, LocalTensor<mmOutputType>& softmaxSumUb,
-                                                     LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
+                                                     LocalTensor<mmOutputType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
                                                      const SoftMaxShapeInfo &softmaxShapeInfo);
     __aicore__ inline void QuantCompute(LocalTensor<int8_t> quantResUb, LocalTensor<mmOutputType> mmResUb, float scale, float offset, uint32_t computeSize);
 
@@ -298,7 +300,7 @@ protected:
 
     __aicore__ inline void InitOutputSingleCore();
 
-    __aicore__ inline void Bmm1Compute(LocalTensor<mmOutputType>& a1Local, LocalTensor<mmOutputType>& b1Local, int32_t singleM, int32_t singleN, int32_t singleK);
+    __aicore__ inline void Bmm1Compute(LocalTensor<mmInputType>& a1Local, LocalTensor<mmInputType>& b1Local, int32_t singleM, int32_t singleN, int32_t singleK);
 };
 
 template<typename PFAT>
@@ -381,12 +383,12 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Init(__gm__ u
                                 tilingData->promptAttentionBaseParams.batchSize != 1) ?
                                 0 : accumSOuterTilingNums[0];
 
-    if (tilingData->promptAttentionBaseParams.sparseMode == 99) { // approximate calculation
+    if (tilingData->promptAttentionBaseParams.sparseMode == 99 && PFAT::calcMode == ModeNZ::HighPerformanceNZ) { // approximate calculation
         isHighPrecision_ = false;
     }
-    pipe->InitBuffer(a1Buf_, tilingData->promptAttentionTensorSizeRect.scmTmpSize * sizeof(mmOutputType));
-    pipe->InitBuffer(b1Buf_, tilingData->promptAttentionTensorSizeRect.scmTmpSize * sizeof(mmOutputType));
-    pipe->InitBuffer(c1Buf_, tilingData->promptAttentionTensorSizeRect.scmTmpSize * sizeof(mmOutputType));
+    pipe->InitBuffer(a1Buf_, tilingData->promptAttentionTensorSizeRect.scmTmpSize * sizeof(mmInputType));
+    pipe->InitBuffer(b1Buf_, tilingData->promptAttentionTensorSizeRect.scmTmpSize * sizeof(mmInputType));
+    pipe->InitBuffer(c1Buf_, tilingData->promptAttentionTensorSizeRect.scmTmpSize * sizeof(mmInputType));
     pipe->InitBuffer(attenMaskUb_, 2 * (tilingData->promptAttentionTensorSizeRect.attenMaskUbSize) * sizeof(U));
     if (!isHighPrecision_) {
         pipe->InitBuffer(softmaxOutQueue, 1, 2 * tilingData->promptAttentionTensorSizeRect.softmaxMaxSize * sizeof(mmOutputType));
@@ -399,7 +401,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Init(__gm__ u
     pipe->InitBuffer(tempBmm2Ub, tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize * sizeof(mmOutputType));
     pipe->InitBuffer(tempBmm2Queue, 1, tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize * sizeof(mmOutputType));
 
-    pipe->InitBuffer(Bmm1Queue, 1, tilingData->promptAttentionTensorSizeRect.mmResUbSize * sizeof(mmOutputType));
+    pipe->InitBuffer(Bmm1Queue, 1, tilingData->promptAttentionTensorSizeRect.mmResUbSize * sizeof(mm1OutputType));
     if ((tilingData->promptAttentionTensorSizeRect.tmpSoftMaxV2Size) != 0 && (tilingData->promptAttentionTensorSizeRect.mm2TmpUbSize != 0)) {
         pipe->InitBuffer(tmpSoftmaxFlashV2Ub_, tilingData->promptAttentionTensorSizeRect.tmpSoftMaxV2Size / UB_ALIGN_NZ * UB_ALIGN_NZ * sizeof(uint8_t));
         pipe->InitBuffer(tmpmm2Ub_, tilingData->promptAttentionTensorSizeRect.softmaxExpSize * sizeof(mmOutputType) * 2);
@@ -529,19 +531,30 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::AttenMaskTran
 }
 
 template<typename PFAT>
-__aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::ElewiseCompute310P(LocalTensor<mmOutputType>& mmResUb, uint32_t SInnerSize, uint32_t SOuterSize) {
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::ElewiseCompute310P(LocalTensor<mm1OutputType>& mmResUb, uint32_t SInnerSize, uint32_t SOuterSize) {
     uint32_t computeSize = SInnerSize * SOuterSize;
-    Muls(mmResUb, mmResUb, static_cast<mmOutputType>(tilingData->promptAttentionBaseParams.scaleValue), computeSize);
+    
+    Muls(mmResUb, mmResUb, static_cast<mm1OutputType>(tilingData->promptAttentionBaseParams.scaleValue), computeSize);
     pipe_barrier(PIPE_V);
     if (needCalMask_) {
-        LocalTensor<mmOutputType> tmpUb = this->attenMaskUb_.template Get<mmOutputType>(this->attenMaskUbSize);
-        Add(mmResUb, mmResUb, tmpUb, computeSize);
-        pipe_barrier(PIPE_V);
+        if constexpr (IsSameType<mm1OutputType, float>::value) {
+            LocalTensor<mmOutputType> attenMaskUb = this->attenMaskUb_.template Get<mmOutputType>(this->attenMaskUbSize);
+            LocalTensor<mm1OutputType> tmpUb = this->tmpSoftmaxFlashV2Ub_.template Get<mm1OutputType>(this->attenMaskUbSize);
+            Cast(tmpUb, attenMaskUb, RoundMode::CAST_NONE, tmpUb.GetSize());
+            pipe_barrier(PIPE_V);
+            Add(mmResUb, mmResUb, tmpUb, computeSize);
+            pipe_barrier(PIPE_V);     
+        }
+        else{
+            LocalTensor<mmOutputType> tmpUb = this->attenMaskUb_.template Get<mmOutputType>(this->attenMaskUbSize);
+            Add(mmResUb, mmResUb, tmpUb, computeSize);
+            pipe_barrier(PIPE_V);
+        }   
     }
 }
 
 template<typename PFAT>
-__aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicComputeFirstTail(LocalTensor<mmOutputType>& mmResUb,
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicComputeFirstTail(LocalTensor<mm1OutputType>& mmResUb,
                                                         LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
                                                         LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
                                                         const SoftMaxShapeInfo &softmaxShapeInfo) {
@@ -554,13 +567,13 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicC
             static_cast<uint32_t>(tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize),
             static_cast<uint32_t>(tilingData->promptAttentionSingleCoreParams.singleProcessSInnerSize)
         };
-        this->isSoftmaxResNeedUpdate = AdjustSoftMaxRes<mmOutputType, float, true>(mmResUb,
+        this->isSoftmaxResNeedUpdate = AdjustSoftMaxRes<mm1OutputType, float, true>(mmResUb,
             softmaxMaxUb, this->negativeScalar, 0.0, softmaxShapeInfo);
     }
 }
 
 template<typename PFAT>
-__aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicComputeTail(LocalTensor<mmOutputType>& mmResUb,
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicComputeTail(LocalTensor<mm1OutputType>& mmResUb,
                                                     LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
                                                     LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
                                                     const SoftMaxShapeInfo &softmaxShapeInfo) {
@@ -575,16 +588,16 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicC
             static_cast<uint32_t>(tilingData->promptAttentionSingleCoreParams.singleProcessSInnerSize)
         };
         // Invokes the AdjustSoftMaxRes function to update the softmax results
-        this->isSoftmaxResNeedUpdate = AdjustSoftMaxRes<mmOutputType, float, true>(mmResUb,
+        this->isSoftmaxResNeedUpdate = AdjustSoftMaxRes<mm1OutputType, float, true>(mmResUb,
             softmaxMaxUb, this->negativeScalar, 0.0, softmaxShapeInfo);
     }
                                                     }
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicComputeFirstTailTmp(LocalTensor<mmOutputType>& mmResUb,
                                                         LocalTensor<mmOutputType>& softmaxMaxUb, LocalTensor<mmOutputType>& softmaxSumUb,
-                                                        LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
+                                                        LocalTensor<mmOutputType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
                                                         const SoftMaxShapeInfo &softmaxShapeInfo) {
-    SoftmaxFlashV2Tmp<softmaxType, false, true, true, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
+    SoftmaxFlashV2Tmp<mmOutputType, false, true, true, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
                                          mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, sharedTmpUb, softmaxFlashTilingData, softmaxShapeInfo);
     if (this->isSoftmaxResNeedUpdate) {
         SoftMaxShapeInfo softmaxShapeInfo{
@@ -604,9 +617,9 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicC
 template<typename PFAT>
 __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::SoftmaxBasicComputeTailTmp(LocalTensor<mmOutputType>& mmResUb,
                                                     LocalTensor<mmOutputType>& softmaxMaxUb, LocalTensor<mmOutputType>& softmaxSumUb,
-                                                    LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
+                                                    LocalTensor<mmOutputType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
                                                     const SoftMaxShapeInfo &softmaxShapeInfo) {
-    SoftmaxFlashV2Tmp<softmaxType, true, true, true, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
+    SoftmaxFlashV2Tmp<mmOutputType, true, true, true, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
                                         mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, sharedTmpUb, softmaxFlashTilingData, softmaxShapeInfo);
     if (this->isSoftmaxResNeedUpdate) {
         SoftMaxShapeInfo softmaxShapeInfo{
@@ -638,15 +651,14 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Bmm2UpdateDiv
     int32_t loop = tilingData->promptAttentionBaseParams.headSize / BLOCK_CUBE;
     int32_t outerSize = isOuterTail_ ? singleProcessSOuterSizeTailAlign : singleProcessSOuterSize;
     int32_t repeat = 16 * outerSize * sizeof(mmOutputType) / 256;
-    if constexpr (IsSameType<softmaxType, half>::value) {
-        constexpr int32_t FP32_BLOCK_NUM = 8;
-        int32_t calcSize = outerSize * FP32_BLOCK_NUM;
-        LocalTensor<float> tmpBuffer = tmpmm2Ub_.template Get<float>();
-
-        // softmaxsumub s 128*8, need to convert to 128*16 then cast, cause type block need 32byte
-        DataCopy(tmpBuffer, softmaxSumUb, {static_cast<uint16_t>(outerSize), 1, 0, 1});
-        DataCopy(tmpBuffer[FP32_BLOCK_NUM], softmaxSumUb, {static_cast<uint16_t>(outerSize), 1, 0, 1});
-        pipe_barrier(PIPE_V);
+	
+	constexpr int32_t FP32_BLOCK_NUM = 8;
+    int32_t calcSize = outerSize * FP32_BLOCK_NUM;
+    LocalTensor<float> tmpBuffer = tmpmm2Ub_.template Get<float>();
+	DataCopy(tmpBuffer, softmaxSumUb, {static_cast<uint16_t>(outerSize), 1, 0, 1});
+    DataCopy(tmpBuffer[FP32_BLOCK_NUM], softmaxSumUb, {static_cast<uint16_t>(outerSize), 1, 0, 1});    
+    pipe_barrier(PIPE_V);
+	if constexpr (IsSameType<softmaxType, half>::value) {
         Cast(softmaxExpUb, tmpBuffer, RoundMode::CAST_ODD, calcSize * 2);
         pipe_barrier(PIPE_V);
 
@@ -654,6 +666,16 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Bmm2UpdateDiv
             pipe_barrier(PIPE_V);
             Div(bmm2ResPreUb[i * BLOCK_CUBE * outerSize], bmm2ResPreUb[i * BLOCK_CUBE * outerSize], softmaxExpUb,
                 REPEAT_DATA_NUM, repeat, repeatParams);
+            pipe_barrier(PIPE_V);
+        }
+
+    } else if constexpr (IsSameType<softmaxType, float>::value){
+        LocalTensor<half> tmpSoftmaxSum = tmpmm2Ub_.template Get<half>(); 
+        Cast(tmpSoftmaxSum, tmpBuffer, RoundMode::CAST_NONE, calcSize * 2);
+        pipe_barrier(PIPE_V);
+        for (int i = 0; i < loop; i++) {
+            pipe_barrier(PIPE_V);
+            Div(bmm2ResPreUb[i * BLOCK_CUBE * outerSize], bmm2ResPreUb[i * BLOCK_CUBE * outerSize], tmpSoftmaxSum, BLOCK_CUBE * outerSize);
             pipe_barrier(PIPE_V);
         }
     }
@@ -716,11 +738,30 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::UpdateVmul(Lo
     int32_t numOneRep = 256 / sizeof(softmaxType);
     int32_t loop = tilingData->promptAttentionBaseParams.headSize / BLOCK_CUBE;
 
-    for (int i = 0; i < loop; i++) {
+    if constexpr (IsSameType<softmaxType, float>::value) {
+        constexpr int32_t FP32_BLOCK_NUM = 8;
+        int32_t calcSize = outerSize * FP32_BLOCK_NUM;
+        LocalTensor<float> tmpBuffer = tmpmm2Ub_.template Get<float>();
+        LocalTensor<half> tmpSoftmaxExp = tmpmm2Ub_.template Get<half>(); 
+        DataCopy(tmpBuffer, softmaxExpUb, {static_cast<uint16_t>(outerSize), 1, 0, 1});
+        DataCopy(tmpBuffer[FP32_BLOCK_NUM], softmaxExpUb, {static_cast<uint16_t>(outerSize), 1, 0, 1});
         pipe_barrier(PIPE_V);
-        Mul(bmm2ResPreUb[i * BLOCK_CUBE * outerSize], softmaxExpUb, bmm2ResPreUb[i * BLOCK_CUBE * outerSize],
-            REPEAT_DATA_NUM, repeat, repeatParams);
+        Cast(tmpSoftmaxExp, tmpBuffer, RoundMode::CAST_ODD, calcSize * 2);
         pipe_barrier(PIPE_V);
+       
+ 
+        for (int i = 0; i < loop; i++) {
+            pipe_barrier(PIPE_V);
+            Mul(bmm2ResPreUb[i * BLOCK_CUBE * outerSize], tmpSoftmaxExp, bmm2ResPreUb[i * BLOCK_CUBE * outerSize], BLOCK_CUBE * outerSize);
+            pipe_barrier(PIPE_V);
+        }
+    } else {
+        for (int i = 0; i < loop; i++) {
+            pipe_barrier(PIPE_V);
+            Mul(bmm2ResPreUb[i * BLOCK_CUBE * outerSize], softmaxExpUb, bmm2ResPreUb[i * BLOCK_CUBE * outerSize],
+                REPEAT_DATA_NUM, repeat, repeatParams);
+            pipe_barrier(PIPE_V);
+        }
     }
 }
 
@@ -788,8 +829,8 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::DataCopyTrans
 }
 
 template<typename PFAT>
-__aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Bmm1Compute(LocalTensor<mmOutputType>& a1Local,
-    LocalTensor<mmOutputType>& b1Local, int32_t singleM, int32_t singleN, int32_t singleK) {
+__aicore__ inline void PromptFlashAttentionS1s2Bns1X310Base<PFAT>::Bmm1Compute(LocalTensor<mmInputType>& a1Local,
+    LocalTensor<mmInputType>& b1Local, int32_t singleM, int32_t singleN, int32_t singleK) {
     mm.SetTensorA(a1Local);
     mm.SetTensorB(b1Local, true);
     mm.SetOrgShape(singleM, singleN, singleK);

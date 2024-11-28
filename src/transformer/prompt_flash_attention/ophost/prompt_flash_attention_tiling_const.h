@@ -26,6 +26,7 @@ constexpr uint32_t BOOLSIZE = 1;
 
 constexpr int HIGH_PRECISION = 0;
 constexpr int HIGH_PERFORMANCE = 1;
+constexpr int APPROXIMATE_COMPUTATION = 4;
 constexpr uint32_t MSD_HIGH_PERFORMANCE_EXPEND_NUM = 2;
 constexpr uint32_t MSD_HIGH_PRECISION_EXPEND_NUM = 3;
 
