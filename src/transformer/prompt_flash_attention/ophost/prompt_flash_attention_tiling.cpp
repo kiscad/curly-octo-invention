@@ -2442,8 +2442,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     const float* scaleValue = contextKeyParams.scaleValue;
     const int32_t* blockSize = contextKeyParams.blockSize;
 
-    int32_t sparsePreTokens;
-    int32_t sparseNextTokens;
+    int64_t sparsePreTokens;
+    int64_t sparseNextTokens;
     int32_t sparseModeVal = 0;
     // KV consistency check.
     OPS_ERR_IF(CheckKeyValueParamsConsistency(contextKeyParams) != ge::GRAPH_SUCCESS,
@@ -2661,17 +2661,8 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         }
     }
 
-    if (*preTokens > SPARSE_MODE_INT_MAX) {
-        sparsePreTokens = static_cast<int32_t>(SPARSE_MODE_INT_MAX);
-    } else {
-        sparsePreTokens = static_cast<int32_t>(*preTokens);
-    }
-
-    if (*nextTokens > SPARSE_MODE_INT_MAX) {
-        sparseNextTokens = static_cast<int32_t>(SPARSE_MODE_INT_MAX);
-    } else {
-        sparseNextTokens = static_cast<int32_t>(*nextTokens);
-    }
+    sparsePreTokens = static_cast<int64_t>(*preTokens);
+    sparseNextTokens = static_cast<int64_t>(*nextTokens);
 
     uint32_t attenMaskBatch = 1U;
     bool isBandMode = false;
@@ -2738,25 +2729,31 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     }
     OPS_ERR_IF((sparsePreTokens < 0) && (sparseNextTokens < 0),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "preTokens and nextokens cannot neither be negative number, preTokens = %d, nextTokens = %d.", sparsePreTokens, sparseNextTokens),
+                    "preTokens and nextokens cannot neither be negative number, preTokens = %ld, nextTokens = %ld.", sparsePreTokens, sparseNextTokens),
 		            return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF((*nextTokens * (-1)) > *preTokens,
+    OPS_ERR_IF((sparseNextTokens * (-1)) > sparsePreTokens,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "nexttoken line should be higher than pretoken line."),
 		            return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(isDefaultMode && (*nextTokens < 0) && (*nextTokens * (-1)) >= (int32_t)s,
+    OPS_ERR_IF(isDefaultMode && (sparseNextTokens < 0) && (sparseNextTokens * (-1)) >= (int32_t)s,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "nextTokens absolute value should be smaller than length of q, nextTokens = %ld, length of q = %u.", *nextTokens, s),
+                    "nextTokens absolute value should be smaller than length of q, nextTokens = %ld, length of q = %u.", sparseNextTokens, s),
                     return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(isDefaultMode && (*preTokens < 0) && (*preTokens * (-1) >= ((int32_t)tmpS2 + (int32_t)actualSharedPrefixLen)),
+    OPS_ERR_IF(isDefaultMode && (sparsePreTokens < 0) && (sparsePreTokens * (-1) >= ((int32_t)tmpS2 + (int32_t)actualSharedPrefixLen)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "preToken absolute value should be smaller than length of k and v (length of k and v + length of prefix when enable prefix), "
-                    "preTokens = %ld, seqLengthKV = %u, actualSharedPrefixLen = %u", *preTokens, tmpS2, actualSharedPrefixLen),
+                    "preTokens = %ld, seqLengthKV = %u, actualSharedPrefixLen = %u", sparsePreTokens, tmpS2, actualSharedPrefixLen),
                     return ge::GRAPH_FAILED);
 
+    if (*preTokens > SPARSE_MODE_INT_MAX) {
+        sparsePreTokens = static_cast<int32_t>(SPARSE_MODE_INT_MAX);
+    }
+    if (*nextTokens > SPARSE_MODE_INT_MAX) {
+        sparseNextTokens = static_cast<int32_t>(SPARSE_MODE_INT_MAX);
+    }
     size_t lenDims = b; // The current length of the actSeqLen array is equal to batch size b.
     uint32_t isLayoutSH = (inputLayout == InputLayout::SH) ? 1U : 0U;
 
@@ -2776,7 +2773,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 
     OPS_ERR_IF((outputType == ge::DT_INT8 && isBandMode && ((sparsePreTokens < 0) || sparseNextTokens < 0)),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "When output type is int8, sparse mode = 4, preTokens (%d) or nextTokens (%d) cannot be negative.",  sparsePreTokens, sparseNextTokens),
+                        "When output type is int8, sparse mode = 4, preTokens (%ld) or nextTokens (%ld) cannot be negative.",  sparsePreTokens, sparseNextTokens),
                         return ge::GRAPH_FAILED);
     if (contextKeyParams.fromTilingSink == 0) {
         for (size_t i = LOOP_BEGIN_NUM; i < lenDims; i++) {
@@ -2788,10 +2785,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                                       static_cast<uint32_t>(tempData->GetData<int64_t>()[0]);
                 if (actualSeqLengths[i] != s) {
                     needInit = 1;
-                    OPS_ERR_IF(isDefaultMode && *nextTokens < 0 && *nextTokens * (-1) >= (int32_t)actualSeqLengths[i],
+                    OPS_ERR_IF(isDefaultMode && sparseNextTokens < 0 && sparseNextTokens * (-1) >= (int32_t)actualSeqLengths[i],
                                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                                     "nexttoken absolute value should be smaller than actual length of q, "
-                                    "nextTokens = %ld, actualSeqLengthsQ = %ld", *nextTokens, actualSeqLengths[i]),
+                                    "nextTokens = %ld, actualSeqLengthsQ = %ld", sparseNextTokens, actualSeqLengths[i]),
                                     return ge::GRAPH_FAILED);
                 }
                 middleActualSeqLengths += actualSeqLengths[i];
@@ -2813,11 +2810,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     needInit = 1;
                 }
             }
-            OPS_ERR_IF(isDefaultMode && *preTokens < 0 && \
-                        (*preTokens * (-1) >= (actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen)),
+            OPS_ERR_IF(isDefaultMode && sparsePreTokens < 0 && \
+                        (sparsePreTokens * (-1) >= (actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen)),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "preToken absolute value should be smaller than actual length of k and v "
                         "(actual length of k and v + length of prefix when enable prefix), preToken = %ld, actual length of k and v = %ld, actual prefix len = %u.",
-                        *preTokens, actualSeqLengthsKV[i], actualSharedPrefixLen),
+                        sparsePreTokens, actualSeqLengthsKV[i], actualSharedPrefixLen),
                         return ge::GRAPH_FAILED);
             if (sparseModeVal == SPARSE_MODE_RIGHT_DOWN) {
                 preTokensPerbatch = SPARSE_MODE_INT_MAX;
@@ -2869,7 +2866,6 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     i, actualSeqLengths[i], i, actualSeqLengthsKV[i], actualSharedPrefixLen, needInit);
         }
     }
-
     uint32_t hDivN = h / *n; // dims: d = h / n
     // Intercepting high-precision mode does not support shape currently.
     const uint32_t precisionBlockEleCut = BYTE_BLOCK / FLOAT16SIZE; // High-precision currently only supports FP16, aligned at 32/2=16.
