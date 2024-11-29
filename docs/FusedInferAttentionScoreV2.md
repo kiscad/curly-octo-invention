@@ -4,7 +4,7 @@
 
 ## 支持的芯片型号
 
-- Atlas A2 训练系列产品
+- Atlas A2 训练系列产品 / Atlas 800I A2 推理产品
 
   产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -154,6 +154,8 @@
     ```
     第一段接口完成入参校验，若出现以下错误码，则对应原因为：
     -  返回161001（ACLNN_ERR_PARAM_NULLPTR）：传入的query、key、value、attentionOut是空指针。
+    -  返回161002（ACLNN_ERR_PARAM_INVALID）：query、key、value、pseShift、attenMask、attentionOut的数据类型和数据格式不在支持的范围内。
+    -  返回361001（ACLNN_ERR_RUNTIME_ERROR）：API内存调用npu runtime的接口异常。
     ```
 
 ## aclnnFusedInferAttentionScoreV2

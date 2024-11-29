@@ -4,8 +4,8 @@
 
 ## 支持的产品型号
 
-- Atlas A2 训练系列产品
-- Atlas 推理系列产品（Ascend 310P处理器）中的加速卡
+- Atlas A2 训练系列产品 / Atlas 800I A2推理产品
+- Atlas 推理系列产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -59,17 +59,40 @@
 ## aclnnIncreFlashAttentionV4GetWorkspaceSize
 
 - **参数说明：**
-  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持FLOAT16**。
-  - key（aclTensorList\*，计算输入）：Device侧的aclTensorList，公式中的输入K，数据类型支持FLOAT16、INT8、BFLOAT16，[数据格式](common/数据格式.md)支持ND，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持FLOAT16**。
-  - value（aclTensorList\*，计算输入）：Device侧的aclTensorList，公式中的输入V，数据类型支持FLOAT16、INT8、BFLOAT16 ，[数据格式](common/数据格式.md)支持ND，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持FLOAT16**。
+  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，[数据格式](common/数据格式.md)支持ND。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16
+    - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
+
+  - key（aclTensorList\*，计算输入）：Device侧的aclTensorList，公式中的输入K，[数据格式](common/数据格式.md)支持ND。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
+    - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
+
+  - value（aclTensorList\*，计算输入）：Device侧的aclTensorList，公式中的输入V，[数据格式](common/数据格式.md)支持ND。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
+    - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
+
   - pseShift（aclTensor\*，计算输入）：Device侧的aclTensor，可选参数，位置编码参数，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，输入shape为(1,N,1,S)或(B,N,1,S)。如不使用该功能时可传入nullptr。
   - attenMask（aclTensor\*，计算输入）：Device侧的aclTensor，可选参数，表示attention掩码矩阵，数据类型支持BOOL、INT8、UINT8，[数据格式](common/数据格式.md)支持ND。
   - actualSeqLengths（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，表示key和value的S轴实际长度，数据类型支持INT64。
-  - dequantScale1（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持UINT64、FLOAT32，[数据格式](common/数据格式.md)支持ND，表示BMM1后面反量化的量化因子，支持per-tensor（scalar）。 如不使用该参数可传入nullptr，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持nullptr**。
-  - quantScale1（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，表示BMM2前面量化的量化因子，支持per-tensor（scalar）。 如不使用该参数可传入nullptr，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持nullptr**。
-  - dequantScale2（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持UINT64、FLOAT32，[数据格式](common/数据格式.md)支持ND，表示BMM2后面量化的量化因子，支持per-tensor（scalar）。 如不使用该参数可传入nullptr，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持nullptr**。
-  - quantScale2（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT32、BFLOAT16，[数据格式](common/数据格式.md)支持ND，表示输出量化的量化因子，支持per-tensor，per-channel。 如不使用该参数可传入nullptr，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持nullptr**。
-  - quantOffset2（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT32、BFLOAT16，[数据格式](common/数据格式.md)支持ND，表示输出量化的量化偏移，支持per-tensor，per-channel。 如不使用该参数可传入nullptr，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持nullptr**。
+  - dequantScale1（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM1后面反量化的量化因子，支持per-tensor（scalar）。 如不使用该参数可传入nullptr。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持UINT64、FLOAT32
+    - Atlas 推理系列加速卡产品：仅支持nullptr
+
+  - quantScale1（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM2前面量化的量化因子，支持per-tensor（scalar）。 如不使用该参数可传入nullptr。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT32
+    - Atlas 推理系列加速卡产品：仅支持nullptr
+
+  - dequantScale2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM2后面量化的量化因子，支持per-tensor（scalar）。 如不使用该参数可传入nullptr。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持UINT64、FLOAT32
+    - Atlas 推理系列加速卡产品：仅支持nullptr
+
+  - quantScale2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示输出量化的量化因子，支持per-tensor，per-channel。 如不使用该参数可传入nullptr。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT32、BFLOAT16
+    - Atlas 推理系列加速卡产品：仅支持nullptr
+
+  - quantOffset2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示输出量化的量化偏移，支持per-tensor，per-channel。 如不使用该参数可传入nullptr。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT32、BFLOAT16
+    - Atlas 推理系列加速卡产品：仅支持nullptr
   - antiquantScale（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，表示量化因子，支持per-tensor，per-channel，per-token。综合约束请见**约束与限制**。如不使用该功能时可传入nullptr。
   - antiquantOffset（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32 。[数据格式](common/数据格式.md)支持ND，表示量化偏移，支持per-tensor，per-channel，per-token。综合约束请见**约束与限制**。如不使用该功能时可传入nullptr。
   - blocktable（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持INT32，[数据格式](common/数据格式.md)支持ND，表示page attention中KV存储使用的block映射表。 如不使用该功能时可传入nullptr。
@@ -81,10 +104,14 @@
     **说明：** 
     query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
 
-  - numKeyValueHeads（int64\_t，计算输入 ）：Host侧的int64\_t，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景，默认为0，表示和query的head个数相等；numHeads与numKeyValueHeads的比值不能大于64；数据类型支持INT64，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持默认值0**。
+  - numKeyValueHeads（int64\_t，计算输入 ）：Host侧的int64\_t，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景，默认为0，表示和query的head个数相等；numHeads与numKeyValueHeads的比值不能大于64。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持INT64
+    - Atlas 推理系列加速卡产品：仅支持默认值0
   - blockSize （int64\_t，计算输入）：Host侧的int64\_t，page attention中KV存储每个block中最大的token个数，默认为0，数据类型支持INT64。
   - innerPrecise （int64\_t，计算输入）：Host侧的int64\_t，代表高精度/高性能选择，0代表高精度，1代表高性能，默认值为1， 数据类型支持INT64，当前仅支持高精度和高性能两种模式。
-  - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，数据类型支持FLOAT16、INT8、BFLOAT16，[数据格式](common/数据格式.md)支持ND，**Atlas 推理系列产品（Ascend 310P处理器）中的加速卡仅支持FLOAT16**。
+  - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，[数据格式](common/数据格式.md)支持ND。
+    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
+    - Atlas 推理系列加速卡产品：数据类型支持FLOAT16
   - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
 
@@ -95,6 +122,8 @@
   ```
   第一段接口完成入参校验，若出现以下错误码，则对应原因为：
   - 返回161001（ACLNN_ERR_PARAM_NULLPTR）：如果传入参数是必选输入，输出或者必选属性，且是空指针，则返回161001。
+  - 返回161002（ACLNN_ERR_PARAM_INVALID）：query、key、value、pseShift、attenMask、attentionOut的数据类型和数据格式不在支持的范围内。
+  - 返回361001（ACLNN_ERR_RUNTIME_ERROR）：API内存调用npu runtime的接口异常。
   ```
 
 ## aclnnIncreFlashAttentionV4
@@ -116,8 +145,15 @@
 -   参数query中的N和numHeads值相等，key、value的N和numKeyValueHeads值相等，并且numHeads是numKeyValueHeads的倍数关系。
 -   非连续场景下，参数key、value的tensorlist中tensor的个数等于query的B，shape除S外需要完全一致，且batch只能为1。
 -   query，key，value输入，功能使用限制如下：
-    -   Atlas A2 训练系列产品支持B轴小于等于65536，支持N轴小于等于256，支持D轴小于等于512。
-    -   Atlas 推理系列产品（Ascend 310P处理器）中的加速卡支持B轴小于等于256，支持N轴小于等于256，支持D轴小于等于512，支持key、value的S轴小于等于65536。
+    -   Atlas A2 训练系列产品 / Atlas 800I A2推理产品：
+        - 支持B轴小于等于65536；
+        - 支持N轴小于等于256；
+        - 支持D轴小于等于512；
+    -   Atlas 推理系列加速卡产品：
+        - 支持B轴小于等于256；
+        - 支持N轴小于等于256；
+        - 支持D轴小于等于512；
+        - 支持key、value的S轴小于等于65536；
     -   query、key、value输入均为INT8的场景暂不支持。
     -   仅支持query的S轴等于1。
 -   INT8量化相关入参数量与输入、输出数据格式的综合限制：
