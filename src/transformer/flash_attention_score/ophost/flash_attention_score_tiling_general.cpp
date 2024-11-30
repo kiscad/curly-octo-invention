@@ -1428,8 +1428,12 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
                        attenMaskDim3Size == s2Size) {
                 attenMaskShapeType = ATTEN_B_N2_G_S1_S2;
             } else {
-                OPS_LOG_E(context_, "get unsupported atten_mask shape, the shape is [%ld, %ld, %ld, %ld]",
-                          attenMaskDim0Size, attenMaskDim1Size, attenMaskDim2Size, attenMaskDim3Size);
+                OPS_LOG_E(context_,
+                          "get unsupported atten_mask shape, the shape is [%ld, %ld, %ld, %ld]. B=[%ld], N=[%ld], "
+                          "Sq=[%ld], Skv=[%ld], supported atten_mask shape can be [B, N, Sq, Skv], [B, 1, Sq, Skv] and "
+                          "[1, 1, Sq, Skv].",
+                          attenMaskDim0Size, attenMaskDim1Size, attenMaskDim2Size, attenMaskDim3Size, bSize, n1Size,
+                          s1Size, s2Size);
                 return false;
             }
         } else if (attenMaskDimNum == ATTENTION_MASK_DIM_NUM_2) {
@@ -1441,8 +1445,10 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
             } else if (attenMaskDim0Size == accumS1 && attenMaskDim1Size == accumS2) {
                 attenMaskShapeType = ATTEN_1_1_1_T_T;
             } else {
-                OPS_LOG_E(context_, "get unsupported atten_mask shape, the shape is [%ld, %ld]", attenMaskDim0Size,
-                          attenMaskDim1Size);
+                OPS_LOG_E(context_,
+                          "get unsupported atten_mask shape, the shape is [%ld, %ld]. Sq=[%ld], Skv=[%ld], "
+                          "supported atten_mask shape is [Sq, Skv].",
+                          attenMaskDim0Size, attenMaskDim1Size, s1Size, s2Size);
                 return false;
             }
         } else {
