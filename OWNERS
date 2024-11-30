@@ -24,6 +24,8 @@ approvers:
 - monologue815
 - zhangtj0209
 - turingcomplete
+- zhanglei_hw
+- songkai-huawei
 
 reviewers:
 - li-xulong
@@ -54,6 +56,8 @@ reviewers:
 - GodantShen
 - Liexss
 - fzzach
+- zhanglei_hw
+- songkai-huawei
 
 files:
   "blacklist.txt":
