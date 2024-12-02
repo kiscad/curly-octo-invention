@@ -64,7 +64,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_001)
     FasCase cs("Fas_Redline_Pse_001", true,                         /* CaseName, Enable */
                "",                                                  /* DebugInfo */
                OpInfo(ControlInfo(true, false),                     /* RunTiling, RunKernel */
-                      ExpectInfo(true,                              /* ExpectSuccess */
+                      ExpectInfo(false,                             /* ExpectSuccess */
                                  10000000011022430943UL,            /* ExpectTilingKey */
                                  ExpectInfo::kFullTilingBlockDim)), /* ExpectTilingBlockDim */
                FaParam(3, 40, 1, 2048, 2048, 128,                   /* B, N2, G, S1, S2, D */
@@ -92,7 +92,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Redline_Pse_002)
     FasCase cs("Fas_Redline_Pse_002", true,                         /* CaseName, Enable */
                "",                                                  /* DebugInfo */
                OpInfo(ControlInfo(true, false),                     /* RunTiling, RunKernel */
-                      ExpectInfo(true,                              /* ExpectSuccess */
+                      ExpectInfo(false,                             /* ExpectSuccess */
                                  10000000011022430943UL,            /* ExpectTilingKey */
                                  ExpectInfo::kFullTilingBlockDim)), /* ExpectTilingBlockDim */
                FaParam(3, 40, 1, 2048, 2048, 128,                   /* B, N2, G, S1, S2, D */

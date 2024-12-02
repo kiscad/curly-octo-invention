@@ -369,6 +369,50 @@ const auto Tc_Fag_PseInnerGenerate_Case = ::testing::Values(
                     {1},                                            /* qStartIdxTensorData */
                     {2}),                                           /* kvStartIdxTensorData */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2              /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_PseInnerGenerate_Case_015", true,                  /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(false,                                /* ExpectSuccess */
+                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(3, 1, 1, 125, 125, 64,                          /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 8, 3,                                        /* InnerPrecise, SparseMode, PseType */
+                    PseShapeType::SLOPE_N1,                         /* PseShapeType */
+                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {4, 51, 77, 125},                               /* ActualSeqQLenList */
+                    {4, 52, 77, 125},                               /* ActualSeqKVLenList */
+                    {},                                             /* QStartIdxTensorData */
+                    {})                                             /* KVStartIdxTensorData */
+            ),
+    FagCase("Fag_PseInnerGenerate_Case_016", true,                  /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfo(false,                                /* ExpectSuccess */
+                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(3, 1, 1, 125, 125, 64,                          /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
+                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 8, 3,                                        /* InnerPrecise, SparseMode, PseType */
+                    PseShapeType::SLOPE_N1,                         /* PseShapeType */
+                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                    AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {3, 51, 76, 125},                               /* ActualSeqQLenList */
+                    {4, 52, 77, 125},                               /* ActualSeqKVLenList */
+                    {2},                                            /* QStartIdxTensorData */
+                    {1})                                            /* KVStartIdxTensorData */
             )
 
 );

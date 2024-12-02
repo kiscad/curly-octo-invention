@@ -794,7 +794,7 @@ bool FlashAttentionScoreTilingBase::SetPseAlibiParams()
     auto &inputParams = tilingData.inputParams;
     inputParams.set_pseEncodeType(PES_ENCODE_NONE);
     auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
-    if (pseShape == nullptr) {
+    if (pseShape == nullptr || pseShape->GetStorageShape().GetDimNum() == 0) {
         return true;
     }
     if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
@@ -803,6 +803,11 @@ bool FlashAttentionScoreTilingBase::SetPseAlibiParams()
             return false;
         }
         return true;
+    }
+    if (pseShape->GetStorageShape().GetDimNum() < 2) {  // 2 is min dim num of legal pse
+        OPS_LOG_E(context_, "Invalid Pse DimNum(%zu), PseType(%ld).",
+                  pseShape->GetStorageShape().GetDimNum(), pseType);
+        return false;
     }
     auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
     auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
@@ -3160,7 +3165,7 @@ protected:
     bool SetPseAlibiParams() override
     {
         auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
-        if (pseShape == nullptr) {
+        if (pseShape == nullptr || pseShape->GetStorageShape().GetDimNum() == 0) {
             return true;
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
@@ -3171,6 +3176,11 @@ protected:
             return true;
         }
         // 2: pre last axiss
+        if (pseShape->GetStorageShape().GetDimNum() < 2) {  // 2 is min dim num of legal pse
+            OPS_LOG_E(context_, "Invalid Pse DimNum(%zu), PseType(%ld).",
+                      pseShape->GetStorageShape().GetDimNum(), pseType);
+            return false;
+        }
         auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
         auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
 
@@ -3305,7 +3315,7 @@ protected:
         if (matmulPolicyType == MATMUL_POLICY_UNSPLITK) {
             int64_t baseM = std::min(BMM2_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
             int64_t baseN = AlignUp(dSize, FRACTAL_NUM);
-            bmm2.SetFixSplit(baseM, baseN);            
+            bmm2.SetFixSplit(baseM, baseN);
         }
         if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
             tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::ALL) &&
@@ -3340,7 +3350,7 @@ protected:
                 s2Size % HIGH_PERF_SUPPORT_S2_BASIC == 0 && inputLayout[0] == 'B' &&
                 inputLayout[1] == 'N' && inputLayout[2] == 'S' && inputLayout[3] == 'D') {
                 matmulPolicyType = MATMUL_POLICY_UNSPLITK;
-            }   
+            }
             return true;
         }
         return false;
@@ -3407,7 +3417,7 @@ protected:
     bool SetPseAlibiParams() override
     {
         auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
-        if (pseShape == nullptr) {
+        if (pseShape == nullptr || pseShape->GetStorageShape().GetDimNum() == 0) {
             return true;
         }
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
@@ -3418,6 +3428,11 @@ protected:
             return true;
         }
         // 2: pre last axiss
+        if (pseShape->GetStorageShape().GetDimNum() < 2) {  // 2 is min dim num of legal pse
+            OPS_LOG_E(context_, "Invalid Pse DimNum(%zu), PseType(%ld).",
+                      pseShape->GetStorageShape().GetDimNum(), pseType);
+            return false;
+        }
         auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
         auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
 
@@ -3528,7 +3543,7 @@ protected:
     {
         OPS_LOG_D(context_, "Set pseAlibiParams begin.");
         auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
-        if (pseShape == nullptr) {
+        if (pseShape == nullptr || pseShape->GetStorageShape().GetDimNum() == 0) {
             OPS_LOG_D(context_, "SetPseAlibiParams pseShape == nullptr.");
             return true;
         }
@@ -3555,6 +3570,11 @@ protected:
             return true;
         }
         // 2: pre last axiss
+        if (pseShape->GetStorageShape().GetDimNum() < 2) {  // 2 is min dim num of legal pse
+            OPS_LOG_E(context_, "Invalid Pse DimNum(%zu), PseType(%ld).",
+                      pseShape->GetStorageShape().GetDimNum(), pseType);
+            return false;
+        }
         auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
         auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
 

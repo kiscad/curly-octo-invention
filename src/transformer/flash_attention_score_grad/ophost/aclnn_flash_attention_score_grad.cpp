@@ -408,10 +408,10 @@ static void GetInputAndOutputReshapeArray(const aclTensor *query, const aclTenso
 
     auto queryShape = query->GetViewShape();
     auto keyShape = key->GetViewShape();
-    FVector<int64_t> queryReshapeList;
-    FVector<int64_t> keyReshapeList;
-    FVector<int64_t> dqReshapeList;
-    FVector<int64_t> dkReshapeList;
+    FVector<int64_t, 0> queryReshapeList;
+    FVector<int64_t, 0> keyReshapeList;
+    FVector<int64_t, 0> dqReshapeList;
+    FVector<int64_t, 0> dkReshapeList;
     for (size_t i = 0; i < 3; i++) { // 3: sizeof("BSH")
         dqReshapeList.emplace_back(queryShape.GetDim(i));
         dkReshapeList.emplace_back(keyShape.GetDim(i));
@@ -448,10 +448,10 @@ static void GetInputAndOutputBackwordReshapeArrayForSBH(const aclTensor *query, 
     }
     auto queryShape = query->GetViewShape();
     auto keyShape = key->GetViewShape();
-    FVector<int64_t> queryReshapeList;
-    FVector<int64_t> keyReshapeList;
-    FVector<int64_t> dqReshapeList;
-    FVector<int64_t> dkReshapeList;
+    FVector<int64_t, 0> queryReshapeList;
+    FVector<int64_t, 0> keyReshapeList;
+    FVector<int64_t, 0> dqReshapeList;
+    FVector<int64_t, 0> dkReshapeList;
     for (size_t i = 0; i < 2; i++) { // 2: get SBH pre shape size 'SB'
         queryReshapeList.emplace_back(queryShape.GetDim(i));
         dqReshapeList.emplace_back(queryShape.GetDim(i));

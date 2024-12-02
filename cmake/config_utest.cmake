@@ -14,13 +14,6 @@
 # 所使用的产品类型
 set(OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE ascend910B1)
 
-if ("${CMAKE_C_COMPILER_ID}" STREQUAL "Clang")
-    if (ENABLE_ASAN OR ENABLE_UBSAN)
-        message(WARNING "Asan(${ENABLE_ASAN}) or Ubsan(${ENABLE_UBSAN}) not supported in Clang, auto turn off.")
-    endif ()
-    set(ENABLE_ASAN OFF)
-    set(ENABLE_UBSAN OFF)
-endif ()
 
 ########################################################################################################################
 # 环境检查

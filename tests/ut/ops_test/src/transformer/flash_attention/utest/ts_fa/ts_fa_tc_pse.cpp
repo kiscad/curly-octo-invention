@@ -361,7 +361,7 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    {3, 52, 77, 125},                               /* ActualSeqQLenList */
                    {4, 52, 77, 125},                               /* ActualSeqKVLenList */
                    {},                                             /* QStartIdxTensorData */
-                   {})                                             /* KVStartIdxTensorData */ 
+                   {})                                             /* KVStartIdxTensorData */
                  ),
     FaCase("Fa_Pse_Tc_013", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
@@ -388,58 +388,7 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                    {4, 52, 77, 125},                               /* ActualSeqKVLenList */
                    {2},                                            /* QStartIdxTensorData */
                    {1})                                            /* KVStartIdxTensorData */
-           ),
-    FaCase("Fa_Pse_Tc_014", true,                                  /* CaseName, Enable */
-           "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                       /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           FaParam(3, 1, 1, 125, 125, 64,                          /* B, N2, G, S1, S2, D */
-                   ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
-                   0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
-                   0, 8, 3,                                        /* InnerPrecise, SparseMode, PseType */
-                   PseShapeType::SLOPE_N1,                         /* PseShapeType */
-                   DropMaskShapeType::NONE,                        /* DropMaskShapeType */
-                   PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                   AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
-                   ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
-                   PrefixShapeType::NONE,                          /* PrefixShapeType */
-                   {},                                             /* PrefixTensorData */
-                   {4, 51, 77, 125},                               /* ActualSeqQLenList */
-                   {4, 52, 77, 125},                               /* ActualSeqKVLenList */
-                   {},                                             /* QStartIdxTensorData */
-                   {})                                             /* KVStartIdxTensorData */
-           ),
-    FaCase("Fa_Pse_Tc_015", true,                                  /* CaseName, Enable */
-           "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                       /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           FaParam(3, 1, 1, 125, 125, 64,                          /* B, N2, G, S1, S2, D */
-                   ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
-                   0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
-                   0, 8, 3,                                        /* InnerPrecise, SparseMode, PseType */
-                   PseShapeType::SLOPE_N1,                         /* PseShapeType */
-                   DropMaskShapeType::NONE,                        /* DropMaskShapeType */
-                   PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
-                   AttenMaskShapeType::SPARSE,                     /* AttentionMaskShapeType */
-                   ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
-                   PrefixShapeType::NONE,                          /* PrefixShapeType */
-                   {},                                             /* PrefixTensorData */
-                   {3, 51, 76, 125},                               /* ActualSeqQLenList */
-                   {4, 52, 77, 125},                               /* ActualSeqKVLenList */
-                   {2},                                            /* QStartIdxTensorData */
-                   {1})                                            /* KVStartIdxTensorData */
            )
+
 );
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fa_Ascend910B2_Pse, Tc_Fa_Pse_Case);
