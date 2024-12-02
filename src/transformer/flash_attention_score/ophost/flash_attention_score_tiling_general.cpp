@@ -1435,8 +1435,8 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
             } else {
                 OPS_LOG_E(context_,
                           "get unsupported atten_mask shape, the shape is [%ld, %ld, %ld, %ld]. B=[%ld], N=[%ld], "
-                          "Sq=[%ld], Skv=[%ld], supported atten_mask shape can be [B, N, Sq, Skv], [B, 1, Sq, Skv] and "
-                          "[1, 1, Sq, Skv].",
+                          "Sq=[%ld], Skv=[%ld], supported atten_mask shape can be [B, N, Sq, Skv], [B, 1, Sq, Skv], "
+                          "[1, 1, Sq, Skv] and [Sq, Skv].",
                           attenMaskDim0Size, attenMaskDim1Size, attenMaskDim2Size, attenMaskDim3Size, bSize, n1Size,
                           s1Size, s2Size);
                 return false;
@@ -1450,10 +1450,19 @@ bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
             } else if (attenMaskDim0Size == accumS1 && attenMaskDim1Size == accumS2) {
                 attenMaskShapeType = ATTEN_1_1_1_T_T;
             } else {
-                OPS_LOG_E(context_,
-                          "get unsupported atten_mask shape, the shape is [%ld, %ld]. Sq=[%ld], Skv=[%ld], "
-                          "supported atten_mask shape is [Sq, Skv].",
-                          attenMaskDim0Size, attenMaskDim1Size, s1Size, s2Size);
+                if (tilingData.inputParams.get_layoutType() == LAYOUT_TND) {
+                    OPS_LOG_E(context_,
+                              "get unsupported atten_mask shape, the shape is [%ld, %ld]. MaxSq=[%ld],  MaxSkv=[%ld], "
+                              "when input_layout is TND, the supported atten_mask shape is [MaxSq, MaxSkv].",
+                              attenMaskDim0Size, attenMaskDim1Size, s1Size, s2Size);
+                } else {
+                    OPS_LOG_E(
+                        context_,
+                        "get unsupported atten_mask shape, the shape is [%ld, %ld]. B=[%ld], N=[%ld], Sq=[%ld], "
+                        "Skv=[%ld], supported atten_mask shape can be [B, N, Sq, Skv], [B, 1, Sq, Skv], [1, 1, Sq, "
+                        "Skv] and [Sq, Skv].",
+                        attenMaskDim0Size, attenMaskDim1Size, bSize, n1Size, s1Size, s2Size);
+                }
                 return false;
             }
         } else {

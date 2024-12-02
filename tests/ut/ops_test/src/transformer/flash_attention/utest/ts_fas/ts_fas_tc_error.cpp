@@ -375,6 +375,35 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_AttenMask_Case_004)
     ASSERT_EQ(cs.Run(), cs.mForward.mExp.mSuccess);
 }
 
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_AttenMask_Case_005)
+{
+    FasCase cs("Tc_Fas_Invalid_AttenMask_Case_005", true,              /* CaseName, Enable */
+               "",                                                     /* DebugInfo */
+               OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                      ExpectInfo(false,                                /* ExpectSuccess */
+                                 ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                 ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+               FaParam(3, 10, 1, 2048, 1024, 128,                      /* B, N2, G, S1, S2, D */
+                       ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, LayoutType */
+                       0.08838f, 0.9f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                       0, 0,                                           /* InnerPrecise, SparseMode */
+                       PseShapeType::NONE,                             /* PseShapeType */
+                       DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                       PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                       AttenMaskShapeType::PREFIXCOMPRESS,             /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                       PrefixShapeType::B,                             /* PrefixShapeType */
+                       {4096, 512, 512},                               /* PrefixTensorData */
+                       {2048, 2048, 2048},                             /* ActualSeqQLenList */
+                       {1024, 1024, 1024})                             /* ActualSeqKVLenList */
+    );
+
+    ASSERT_TRUE(cs.Init());
+    cs.mParam.attenMask = Tensor("atten_mask", {512, 1020}, "AttenMaskInvalidShape",
+                                 cs.mParam.attenMaskDtype, ge::FORMAT_ND);
+    ASSERT_EQ(cs.Run(), cs.mForward.mExp.mSuccess);
+}
+
 TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_Pse_Case_001)
 {
     FasCase cs("Tc_Fas_Invalid_Pse_Case_001", true,                    /* CaseName, Enable */
