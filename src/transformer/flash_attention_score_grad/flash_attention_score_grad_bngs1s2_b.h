@@ -470,6 +470,10 @@ __aicore__ inline void
     } else {
         pseInputNum = n * g * pseSq * sKVAlign;
     }
+    auto bestBasicBlockSize = BEST_BASIC_BLOCK_SIZE;
+    if (MMPre_OUT_FORMAT == CubeFormat::NZ) {
+        bestBasicBlockSize = BEST_BASIC_BLOCK_SIZE / 4 * 3;
+    }
 
     // queue len: 16k
     pipe->InitBuffer(vecInQue1, 1, vecQueIn1Size);
@@ -480,9 +484,9 @@ __aicore__ inline void
     // 16k
     pipe->InitBuffer(softmaxGradQue, 1, vecQueIn1Size);
     // 8k
-    pipe->InitBuffer(dropoutQue, 1, BEST_BASIC_BLOCK_SIZE / 4);
+    pipe->InitBuffer(dropoutQue, 1, bestBasicBlockSize / 4);
     // 32k
-    pipe->InitBuffer(maxSumQue, 1, BEST_BASIC_BLOCK_SIZE);
+    pipe->InitBuffer(maxSumQue, 1, bestBasicBlockSize);
     pipe->InitBuffer(vecOutQue1, 1, apiClcQueueSize);
 
     // drop workspace offset

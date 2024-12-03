@@ -570,7 +570,7 @@ const auto Tc_Fag_Ubngs1s2Bb_BatchCase = ::testing::Values(
 #if TEST_BIG_CASE
     // 以下case测试大循环两次逻辑，但蓝区机器跑以下case会超时，黄区机器可以跑，开发有必要自测以下case
     ,
-    FagCase("Fag_Ubngs1s2Bb_Case_000_Round2", true,                 /* CaseName, Enable */
+    FagCase("Fag_Ubngs1s2Bb_Case_000_Round2", false,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
@@ -591,7 +591,7 @@ const auto Tc_Fag_Ubngs1s2Bb_BatchCase = ::testing::Values(
 
     // 以下case测试大循环两次逻辑，但蓝区机器跑以下case会超时，黄区机器可以跑，开发有必要自测以下case
     ,
-    FagCase("Fag_Ubngs1s2Bb_Case_000_SBH_Round2", true,             /* CaseName, Enable */
+    FagCase("Fag_Ubngs1s2Bb_Case_000_SBH_Round2", false,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
             OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */

@@ -212,8 +212,13 @@ public:
             }
         }
 
+        auto bestBasicBlockNum = BEST_BASIC_BLOCK_NUM;
+        if (td_.opInfo.get_sQ() >= 4 ? true : false) {
+            bestBasicBlockNum = BEST_BASIC_BLOCK_NUM / 4 * 3;
+        }
+
         if ((td_.opInfo.get_n() * td_.opInfo.get_g() * Align(td_.opInfo.get_sQ(), FP16_BLOCK_ELES) *
-             Align(td_.opInfo.get_sKV(), FP16_BLOCK_ELES)) <= BEST_BASIC_BLOCK_NUM) {
+             Align(td_.opInfo.get_sKV(), FP16_BLOCK_ELES)) <= bestBasicBlockNum) {
             OPS_LOG_D(context_, "Ubngs1s2Bb isCapable check true.");
             return true;
         }
@@ -542,18 +547,24 @@ public:
     {
         int64_t sQ = td_.opInfo.get_sQ();
         int64_t sKVAlign = td_.opInfo.get_sKVAlign();
+        // s大于等于4性能才有收益，此处先判断mmPreIsNZOut是否为true
+        // mmPreIsNZOut若为ture，需要扩大部分UB，缩小部分UB
+        auto bestBasicBlockSize = BEST_BASIC_BLOCK_SIZE;
+        if (td_.opInfo.get_sQ() >= 4 ? true : false) {
+            bestBasicBlockSize = BEST_BASIC_BLOCK_SIZE / 4 * 3;
+        }
         // 计算vecIn1和vecIn2的d轴需要限制，如果d轴大于128，这里仍然使用128计算，并做切分，否则
         // 在fp32场景下只能使用 32 * 32 的基本块；
         // 在fp16场景下只能用 64 * 64 的基本块
         // 在bf16场景下仍然可以用 64 * 128 的基本块
         // 由于d轴在softmaxgrad计算之后可以reduce掉，我们默认会对超过128的d轴做核内切分
-        int64_t vecInQue1Size = BEST_BASIC_BLOCK_SIZE / 2;
+        int64_t vecInQue1Size = bestBasicBlockSize / 2;
 
         /* Bf16下使用fp32进行vector计算，这一步已经在vecCalcDTypeSize的计算中区分。 */
-        int64_t vecClc1Size = BEST_BASIC_BLOCK_SIZE;
-        int64_t softmaxGradQueSize = BEST_BASIC_BLOCK_SIZE / 2;
-        int64_t dropoutQueSize = BEST_BASIC_BLOCK_SIZE / 4;
-        int64_t maxSumQueSize = BEST_BASIC_BLOCK_SIZE;
+        int64_t vecClc1Size = bestBasicBlockSize;
+        int64_t softmaxGradQueSize = bestBasicBlockSize / 2;
+        int64_t dropoutQueSize = bestBasicBlockSize / 4;
+        int64_t maxSumQueSize = bestBasicBlockSize;
         // bmm的TensorA + TensorB < 512KB (L1_Size)
         int64_t inputDTypeSize = td_.opInfo.get_inputDTypeSize();
         CHECK_ZERO_FALSE(inputDTypeSize);
@@ -724,11 +735,17 @@ public:
      * 64的拼凑方式。 */
     ge::graphStatus DoCoresSplitTiling()
     {
+        auto bestBasicBlockSize = BEST_BASIC_BLOCK_SIZE;
+        auto bestBasicBlockNum = BEST_BASIC_BLOCK_NUM;
+        if (td_.opInfo.get_sQ() >= 4 ? true : false) {
+            bestBasicBlockSize = BEST_BASIC_BLOCK_SIZE / 4 * 3;
+            bestBasicBlockNum = BEST_BASIC_BLOCK_NUM / 4 * 3;
+        }
         int64_t nGSqSkvAlign =
             td_.opInfo.get_n() * td_.opInfo.get_g() * td_.opInfo.get_sQ() * td_.opInfo.get_sKVAlign();
         CHECK_ZERO(nGSqSkvAlign);
         CHECK_ZERO(td_.opInfo.get_vecCalcDTypeSize());
-        int64_t bIn = BEST_BASIC_BLOCK_SIZE / (nGSqSkvAlign * td_.opInfo.get_vecCalcDTypeSize());
+        int64_t bIn = bestBasicBlockSize / (nGSqSkvAlign * td_.opInfo.get_vecCalcDTypeSize());
         int64_t b = td_.opInfo.get_b();
         if (bIn > b) {
             bIn = b;
@@ -750,7 +767,7 @@ public:
         int64_t inputDTypeSize = td_.opInfo.get_inputDTypeSize();
         int64_t bInNGSq = bIn * td_.opInfo.get_n() * td_.opInfo.get_g() * td_.opInfo.get_sQ();
         CHECK_ZERO(bInNGSq);
-        int64_t dMaxAlign = Align(BEST_BASIC_BLOCK_NUM / bInNGSq, FP16_BLOCK_ELES);
+        int64_t dMaxAlign = Align(bestBasicBlockNum / bInNGSq, FP16_BLOCK_ELES);
 
         uint32_t clcDInner = FP16_BLOCK_ELES;
         // 最大不能超过32k，所以需要减16B
