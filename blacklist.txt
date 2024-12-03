@@ -83,5 +83,6 @@ src/transformer/fused_infer_attention_score/ophost/fused_infer_attention_score_t
 src/transformer/fused_infer_attention_score/ophost/fallback_fused_infer_attention_score.cpp
 src/transformer/fused_infer_attention_score/fused_infer_attention_score.cpp
 src/transformer/incre_flash_attention/ophost/aclnn_incre_flash_attention_v2.h
+src/transformer/flash_attention_score_grad/flash_attention_score_grad_constant_propagation.h
 OWNERS
 cmake/OWNERS

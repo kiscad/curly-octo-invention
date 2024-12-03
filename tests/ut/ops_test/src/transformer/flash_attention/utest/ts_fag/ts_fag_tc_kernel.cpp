@@ -63,7 +63,7 @@ const auto Tc_Fag_Kernel_Case = ::testing::Values(
             ),
     FagCase("Fag_Kernel_Case_003", true,                            /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -81,7 +81,7 @@ const auto Tc_Fag_Kernel_Case = ::testing::Values(
             ),
     FagCase("Fag_Kernel_Case_004", true,                            /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true, true),                   /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */

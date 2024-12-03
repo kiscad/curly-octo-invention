@@ -52,6 +52,28 @@ constexpr uint32_t BASE_LEN_256 = 256;
 constexpr uint32_t WORKSPACE_ALIGN_SIZE = 512;
 constexpr uint32_t BUFFER_NUM = 1;
 constexpr uint32_t SYNC_LEN = 3200;
+constexpr uint32_t D_SIZE_72 = 72;
+constexpr uint32_t D_SIZE_88 = 88;
+constexpr uint32_t S_SIZE_15 = 15;
+constexpr uint32_t S_SIZE_16 = 16;
+
+enum class DTemplateType {
+    NonAligned = 0,
+    NonAligned72 = 3,
+    NonAligned88 = 4,
+    Aligned80 = 5,
+    Aligned96 = 6,
+    DTemplateBottom
+};
+
+enum class STemplateType {
+    NonAligned = 0,
+    Aligned16 = 1,
+    Aligned32 = 2,
+    NonAligned15 = 3,
+    NonAligned30 = 4,
+    DTemplateBottom
+};
 
 #define CHECK_ZERO(num)                                                                                                \
     do {                                                                                                               \
@@ -108,10 +130,12 @@ public:
 
     uint64_t GetTilingKey() const override
     {
-        uint64_t normalTilingKey = 0;
-        uint64_t specMMTilingKey = 0;
         uint64_t tilingKey = 0;
         auto dtype = DtypeEnum::FLOAT16;
+        STemplateType s1TemplateType = STemplateType::NonAligned;
+        STemplateType s2TemplateType = STemplateType::NonAligned;
+        DTemplateType dTemplateType = DTemplateType::NonAligned;
+        
         if (basicParams.dataType == static_cast<uint32_t>(ge::DT_FLOAT16)) {
             dtype = DtypeEnum::FLOAT16_PRECISION;
         } else if (basicParams.dataType == static_cast<uint32_t>(ge::DT_BF16)) {
@@ -124,20 +148,50 @@ public:
         auto mmNextIsNZOut = basicParams.mmNextIsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
         auto unique = OptionEnum::DISABLE;
 
-        normalTilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, dtype,
-                                        basicParams.layout, SparseEnum::NONE, unique, mmPreIsNZOut, mmNextIsNZOut);
-        specMMTilingKey = GET_B_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, dtype,
-                                          basicParams.layout, SparseEnum::NONE, MatmulConfig::NORMAL_CONFIG, mmPreIsNZOut, mmNextIsNZOut);
-
-        tilingKey = normalTilingKey;
-        if (basicParams.layout == static_cast<uint32_t>(InputLayout::SBH) &&
-            basicParams.b * basicParams.n * basicParams.d > MAX_STRIDE_LIMIT) {
+        if (basicParams.layout == static_cast<uint32_t>(InputLayout::SBH) && basicParams.b * basicParams.n * basicParams.d > MAX_STRIDE_LIMIT) {
             // SBH: BND > 65535
-            tilingKey = specMMTilingKey;
+            tilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, dtype,
+                                basicParams.layout, SparseEnum::NONE, MatmulConfig::NORMAL_CONFIG, mmPreIsNZOut,
+                                mmNextIsNZOut, s1TemplateType, s2TemplateType, dTemplateType);
+            return tilingKey;
+        } else {
+            // SBH: BND <= 65535
+            if (unique == OptionEnum::DISABLE && mmPreIsNZOut == OptionEnum::ENABLE && mmNextIsNZOut == OptionEnum::DISABLE
+            && dtype == DtypeEnum::BFLOAT16 && basicParams.layout == static_cast<uint32_t>(InputLayout::BSH)) {
+                if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_15) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::NonAligned15;
+                    s2TemplateType = STemplateType::NonAligned15;
+                } else if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_16) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::Aligned16;
+                    s2TemplateType = STemplateType::Aligned16;
+                } else if (basicParams.d == D_SIZE_88 && basicParams.sQ == S_SIZE_16) {
+                    dTemplateType = DTemplateType::NonAligned88;
+                    s1TemplateType = STemplateType::Aligned16;
+                    s2TemplateType = STemplateType::Aligned16;
+                }
+            } else if (unique == OptionEnum::DISABLE && mmPreIsNZOut == OptionEnum::ENABLE && mmNextIsNZOut == OptionEnum::DISABLE
+            && dtype == DtypeEnum::BFLOAT16 && basicParams.layout == static_cast<uint32_t>(InputLayout::BSND)) {
+                if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_15) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::NonAligned15;
+                    s2TemplateType = STemplateType::NonAligned15;
+                } else if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_16) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::Aligned16;
+                    s2TemplateType = STemplateType::Aligned16;
+                } else if (basicParams.d == D_SIZE_88 && basicParams.sQ == S_SIZE_16) {
+                    dTemplateType = DTemplateType::NonAligned88;
+                    s1TemplateType = STemplateType::Aligned16;
+                    s2TemplateType = STemplateType::Aligned16;
+                }
+            }
+            tilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::B, dtype,
+                                basicParams.layout, SparseEnum::NONE, unique, mmPreIsNZOut,
+                                mmNextIsNZOut, s1TemplateType, s2TemplateType, dTemplateType);
             return tilingKey;
         }
-        // SBH: BND <= 65535
-        return tilingKey;
     }
 
     bool IsCapable() override

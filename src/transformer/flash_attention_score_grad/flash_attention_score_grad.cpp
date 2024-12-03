@@ -20,6 +20,7 @@
 #endif
 
 #include "kernel_operator.h"
+#include "flash_attention_score_grad_constant_propagation.h"
 #include "flash_attention_score_grad_empty_tensor.h"
 #include "flash_attention_score_grad_post.h"
 #include "flash_attention_score_grad_s1s2_bn2gs1s2.h"
@@ -272,7 +273,7 @@ constexpr static const uint32_t TND = 3;
     } while (0)
 
 #define INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(INPUT_TYPE, INPUT_LAYOUT, layout, MM_CONFIG, MM_OUT_FORMAT,             \
-                                               MM2_OUT_FORMAT)                                                         \
+                                               MM2_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType)          \
     do {                                                                                                               \
         GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradUbngs1s2BbTilingData, tiling_data_in, tiling_data);         \
         const FlashAttentionScoreGradUbngs1s2BbTilingData *__restrict tilingData = &tiling_data_in;                    \
@@ -285,7 +286,8 @@ constexpr static const uint32_t TND = 3;
         const TCubeTiling *__restrict bmm1tiling = &(tilingData->mm1AndMm2TilingData);                                 \
         const TCubeTiling *__restrict bmm3tiling = &(tilingData->mm31TilingData);                                      \
         const TCubeTiling *__restrict bmm4tiling = &(tilingData->mm32AndMm4TilingData);                                \
-        FlashAttentionScoreGradUngs1s2Bb<INPUT_TYPE, float, MM_CONFIG, INPUT_LAYOUT, MM_OUT_FORMAT, MM2_OUT_FORMAT> op;\
+        FlashAttentionScoreGradUngs1s2Bb<INPUT_TYPE, float, MM_CONFIG, INPUT_LAYOUT, MM_OUT_FORMAT, MM2_OUT_FORMAT,    \
+                                        s1TemplateType, s2TemplateType, dTemplateType> op;                             \
         REGIST_MATMUL_OBJ(&pipeOp, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm31, bmm3tiling,                      \
                           op.mm32, bmm4tiling, op.mm4, bmm4tiling);                                                    \
         op.Init(key, value, dy, query, pse_shift, drop_mask, atten_mask, attention_in, softmax_max, softmax_sum, dq,   \
@@ -301,7 +303,8 @@ constexpr static const uint32_t TND = 3;
         pipeMuls.Destroy();                                                                                            \
     } while (0)
 
-#define INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(INPUT_TYPE, INPUT_LAYOUT, layout, MM_CONFIG, MM_OUT_FORMAT, MM2_OUT_FORMAT)  \
+#define INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(INPUT_TYPE, INPUT_LAYOUT, layout, MM_CONFIG, MM_OUT_FORMAT, MM2_OUT_FORMAT,  \
+                                                                    s1TemplateType, s2TemplateType, dTemplateType)     \
     do {                                                                                                               \
         GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradTilingDataUngs1s2Bbn, tiling_data_in, tiling_data);         \
         const FlashAttentionScoreGradTilingDataUngs1s2Bbn *__restrict tilingData = &tiling_data_in;                    \
@@ -315,7 +318,7 @@ constexpr static const uint32_t TND = 3;
         const TCubeTiling *__restrict bmm3tiling = &(tilingData->mm31TilingData);                                      \
         const TCubeTiling *__restrict bmm4tiling = &(tilingData->mm32AndMm4TilingData);                                \
         FlashAttentionScoreGradUngs1s2Bbn<INPUT_TYPE, float, MM_CONFIG, true, INPUT_LAYOUT, MM_OUT_FORMAT,             \
-                                          MM2_OUT_FORMAT> op;                                                          \
+                                          MM2_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType> op;           \
         REGIST_MATMUL_OBJ(&pipeOp, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm31, bmm3tiling,                      \
                           op.mm32, bmm4tiling, op.mm4, bmm4tiling);                                                    \
         op.Init(key, value, dy, query, pse_shift, drop_mask, atten_mask, attention_in, softmax_max, softmax_sum, dq,   \
@@ -2263,70 +2266,86 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // -----------------------3.1 start---------------------------------
     } else if (TILING_KEY_IS(10000000000000003199UL)) { // BSH BSNGD & FLOAT16_PRECISION
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000013199UL)) { // SBNGD & FLOAT16_PRECISION
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000023199UL)) { // BNGSD & FLOAT16_PRECISION
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000001013199UL)) { // SBNGD & FLOAT16_PRECISION & speical MM tilingkey
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm12 nzout
     } else if (TILING_KEY_IS(10000000000010003199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010013199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010023199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000011013199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm345 nzout
     } else if (TILING_KEY_IS(10000000000100003199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100013199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100023199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000101013199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm all nzout
     } else if (TILING_KEY_IS(10000000000110003199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110013199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110023199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000111013199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
 
         // -----------------------3.1 end---------------------------------
@@ -2334,86 +2353,106 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // -----------------------4.1 start---------------------------------
     } else if (TILING_KEY_IS(10000000000000103099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000113099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000123099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000133099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000001113099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm12 nzout
     } else if (TILING_KEY_IS(10000000000010103099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010113099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010123099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010133099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000011113099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm345 nzout
     } else if (TILING_KEY_IS(10000000000100103099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100113099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100123099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100133099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000101113099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm all nzout
     } else if (TILING_KEY_IS(10000000000110103099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110113099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110123099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110133099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000111113099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(half, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     }
         // -----------------------4.1 end---------------------------------
@@ -4335,157 +4374,260 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // -----------------------3.1 start---------------------------------
     } else if (TILING_KEY_IS(10000000000000002199UL)) { // BSH BSNGD & BFLOAT16
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000012199UL)) { // SBNGD & BFLOAT16
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000022199UL)) { // BNGSD & BFLOAT16
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000001012199UL)) { // SBNGD & BFLOAT16  & speical MM tilingkey
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm12 nzout
     } else if (TILING_KEY_IS(10000000000010002199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010012199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010022199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000011012199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm345 nzout
     } else if (TILING_KEY_IS(10000000000100002199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100012199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100022199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000101012199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                          MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm all nzout
     } else if (TILING_KEY_IS(10000000000110002199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110012199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110022199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000111012199UL)) {
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                          MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
-
+    /* -----------------------3.1 constant propagation----------------------- */
+    } else if (TILING_KEY_IS(10000000311010002199UL)){
+        /* D72 S48 */
+        INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::Aligned48,
+                                          S2TemplateType::Aligned48, DTemplateType::NotAligned72);
+        return;
+    } else if (TILING_KEY_IS(10000000333010002199UL)){
+        /* D72 S60 */
+        INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned60,
+                                          S2TemplateType::NotAligned60, DTemplateType::NotAligned72);
+        return;
+    } else if (TILING_KEY_IS(10000000322010002199UL)){
+        /* D72 S64 */
+        INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::Aligned64,
+                                          S2TemplateType::Aligned64, DTemplateType::NotAligned72);
+        return;
+    } else if (TILING_KEY_IS(10000000355010002199UL)){
+        /* D72 S30 */
+        INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned30,
+                                          S2TemplateType::NotAligned30, DTemplateType::NotAligned72);
+        return;
+    } else if (TILING_KEY_IS(10000000344010002199UL)){
+        /* D72 S32 */
+        INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                          MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::Aligned32,
+                                          S2TemplateType::Aligned32, DTemplateType::NotAligned72);
+        return;
         // -----------------------3.1 end---------------------------------
 
         // -----------------------4.1 start---------------------------------
     } else if (TILING_KEY_IS(10000000000000102099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000112099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000122099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000132099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000001112099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm12 nzout
     } else if (TILING_KEY_IS(10000000000010102099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010112099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010122099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000010132099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000011112099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN);
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm345 nzout
     } else if (TILING_KEY_IS(10000000000100102099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100112099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100122099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000100132099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000101112099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT);
+                                               MM_ND_OUT_NOALIGN, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     // mm all nzout
     } else if (TILING_KEY_IS(10000000000110102099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110112099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110122099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BNGS1S2, BNGSD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000110132099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000111112099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::SBNGD, SBNGD, MM_CFG_EXCEED,
-                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT);
+                                               MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
+                                               S2TemplateType::NotAligned, DTemplateType::NotAligned);
+        return;
+    /* -----------------------4.1 constant propagation----------------------- */
+    } else if (TILING_KEY_IS(10000000333010102099UL)) {
+        /* D72 S15 */
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned15,
+                                               S2TemplateType::NotAligned15, DTemplateType::NotAligned72);
+        return;
+    } else if (TILING_KEY_IS(10000000311010102099UL)) {
+        /* D72 S16 */
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::Aligned16,
+                                               S2TemplateType::Aligned16, DTemplateType::NotAligned72);
+        return;
+    } else if (TILING_KEY_IS(10000000411010102099UL)) {
+        /* D88 S16 */
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::Aligned16,
+                                               S2TemplateType::Aligned16, DTemplateType::NotAligned88);
+        return;
+    } else if (TILING_KEY_IS(10000000333010132099UL)) {
+        /* D72 S15 */
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned15,
+                                               S2TemplateType::NotAligned15, DTemplateType::NotAligned72);
+        return;
+    } else if (TILING_KEY_IS(10000000311010132099UL)) {
+        /* D72 S16 */
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::Aligned16,
+                                               S2TemplateType::Aligned16, DTemplateType::NotAligned72);
+        return;
+    } else if (TILING_KEY_IS(10000000411010132099UL)) {
+        /* D88 S16 */
+        INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
+                                               MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::Aligned16,
+                                               S2TemplateType::Aligned16, DTemplateType::NotAligned88);
         return;
     }
         // -----------------------4.1 end---------------------------------
@@ -4863,11 +5005,13 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // -----------------------1.2 end---------------------------------
     } else if (TILING_KEY_IS(10000000000000001199UL)) { // BSH BSNGD & FLOAT16_PRECISION
         INVOKE_FAG_GENERAL_NGS1S2_BN_IMPL(float, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                          MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     } else if (TILING_KEY_IS(10000000000000101099UL)) {
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(float, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
-                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN);
+                                               MM_ND_OUT_NOALIGN, MM_ND_OUT_NOALIGN, S1TemplateType::NotAligned,
+                                          S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     }
 #endif

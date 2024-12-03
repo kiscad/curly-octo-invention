@@ -177,5 +177,20 @@ REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000111099, FlashAt
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000001111099, FlashAttentionScoreGradUbngs1s2BbTilingData)
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000121099, FlashAttentionScoreGradUbngs1s2BbTilingData)
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000000000131099, FlashAttentionScoreGradUbngs1s2BbTilingData)
-
+// constant propagation bfloat16 BSH
+/* D72 S15 */
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000333010102099, FlashAttentionScoreGradUbngs1s2BbTilingData)
+/* D72 S16 */
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000311010102099, FlashAttentionScoreGradUbngs1s2BbTilingData)
+/* D72 S30 */
+/* D72 S32 */
+/* D88 S16 */
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000411010102099, FlashAttentionScoreGradUbngs1s2BbTilingData)
+// constant propagation bfloat16 BSND
+/* D72 S15 */
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000333010132099, FlashAttentionScoreGradUbngs1s2BbTilingData)
+/* D72 S16 */
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000311010132099, FlashAttentionScoreGradUbngs1s2BbTilingData)
+/* D88 S16 */
+REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGrad_10000000411010132099, FlashAttentionScoreGradUbngs1s2BbTilingData)
 } // namespace optiling

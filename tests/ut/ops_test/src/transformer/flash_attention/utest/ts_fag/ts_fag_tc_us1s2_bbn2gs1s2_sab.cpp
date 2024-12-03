@@ -273,7 +273,7 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Sab_Case_009", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false, true),       /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, false, true),                   /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -291,7 +291,7 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Sab_Case_010", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false, true),       /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, false, true),                   /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */

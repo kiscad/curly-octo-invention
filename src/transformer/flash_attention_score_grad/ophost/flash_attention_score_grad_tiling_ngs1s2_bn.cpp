@@ -44,6 +44,30 @@ constexpr uint32_t POST_COEX_NODE = 3;
 constexpr uint32_t BASE_LEN_256 = 256;
 constexpr uint32_t BUFFER_NUM = 1;
 constexpr uint32_t MAX_KV_SEQLEN = 1536;
+constexpr uint32_t D_SIZE_72 = 72;
+constexpr uint32_t S_SIZE_60 = 60;
+constexpr uint32_t S_SIZE_48 = 48;
+constexpr uint32_t S_SIZE_64 = 64;
+constexpr uint32_t S_SIZE_30 = 30;
+constexpr uint32_t S_SIZE_32 = 32;
+
+enum class DTemplateType {
+    NonAligned = 0,
+    NonAligned72 = 3,
+    Aligned80 = 5,
+    Aligned96 = 6,
+    DTemplateBottom
+};
+
+enum class STemplateType {
+    NonAligned = 0,
+    Aligned48 = 1,
+    Aligned64 = 2,
+    NonAligned60 = 3,
+    Aligned32 = 4,
+    NonAligned30 = 5,
+    DTemplateBottom
+};
 
 #define CHECK_ZERO(num)                                                                                                \
     do {                                                                                                               \
@@ -52,9 +76,6 @@ constexpr uint32_t MAX_KV_SEQLEN = 1536;
             return ge::GRAPH_PARAM_INVALID;                                                                            \
         }                                                                                                              \
     } while (0)
-
-#define NGS1S2BN_TILINGKEY(ub2, ub1, block, dtype, layout, sparse, mmCfg, mm1NzOut, mm2NzOut)                          \
-    (GET_TILINGKEY(ub2, ub1, block, dtype, layout, sparse, mmCfg, mm1NzOut, mm2NzOut))
 
 /* 这里的基本块和矩阵乘法的基本块定义有所区别（这里表示单次搬运和vector计算一次使用的数据量,
  * 原来表示一次matmul计算用到的数据量），
@@ -98,8 +119,9 @@ public:
     uint64_t GetTilingKey() const override
     {
         uint64_t tilingKey = 0;
-        uint64_t normalTilingKey = 0;
-        uint64_t specMMTilingKey = 0;
+        STemplateType s1TemplateType = STemplateType::NonAligned;
+        STemplateType s2TemplateType = STemplateType::NonAligned;
+        DTemplateType dTemplateType = DTemplateType::NonAligned;
         optiling::LayoutEnum layout = optiling::LayoutEnum::BSND;
         if (basicParams.layout == static_cast<uint32_t>(InputLayout::BNSD)) {
             layout = LayoutEnum::BNSD;
@@ -121,21 +143,46 @@ public:
         auto mmPreIsNZOut = basicParams.mmPreIsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
         auto mmNextIsNZOut = basicParams.mmNextIsNZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
         auto unique = OptionEnum::DISABLE;
-
-        normalTilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::N2, dtype, layout, SparseEnum::ALL, unique, mmPreIsNZOut, mmNextIsNZOut);
-        specMMTilingKey = NGS1S2BN_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::N2, dtype, layout, SparseEnum::ALL, MatmulConfig::NORMAL_CONFIG, mmPreIsNZOut, mmNextIsNZOut);
-
-        if (basicParams.layout == static_cast<uint32_t>(InputLayout::SBH) &&
-            basicParams.b * basicParams.n * basicParams.d > MM_MAX_STRIDE_LIMIT) {
+        
+        if (basicParams.layout == static_cast<uint32_t>(InputLayout::SBH) && basicParams.b * basicParams.n * basicParams.d > MM_MAX_STRIDE_LIMIT) {
             // SBH: B*H > 65535
-            tilingKey = specMMTilingKey;
+            tilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::N2, dtype, layout,
+                                        SparseEnum::ALL, MatmulConfig::NORMAL_CONFIG, mmPreIsNZOut, mmNextIsNZOut,
+                                        s1TemplateType, s2TemplateType, dTemplateType);
+            OPS_LOG_D(context_, "Ungs1s2Bbn tilingKey is %lu.", tilingKey);
+            return tilingKey;
         } else {
             // SBH: B*H <= 65535
-            tilingKey = normalTilingKey;
+            if (unique == OptionEnum::DISABLE && mmPreIsNZOut == OptionEnum::ENABLE && mmNextIsNZOut == OptionEnum::DISABLE
+            && dtype == DtypeEnum::BFLOAT16 && layout == optiling::LayoutEnum::BSND) {
+                if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_60) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::NonAligned60;
+                    s2TemplateType = STemplateType::NonAligned60;
+                } else if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_48) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::Aligned48;
+                    s2TemplateType = STemplateType::Aligned48;
+                } else if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_64) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::Aligned64;
+                    s2TemplateType = STemplateType::Aligned64;
+                } else if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_30) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::NonAligned30;
+                    s2TemplateType = STemplateType::NonAligned30;
+                } else if (basicParams.d == D_SIZE_72 && basicParams.sQ == S_SIZE_32) {
+                    dTemplateType = DTemplateType::NonAligned72;
+                    s1TemplateType = STemplateType::Aligned32;
+                    s2TemplateType = STemplateType::Aligned32;
+                }
+            }
+            tilingKey = GET_TILINGKEY(AxisEnum::NONE, AxisEnum::NONE, AxisEnum::N2, dtype, layout,
+                                        SparseEnum::ALL, unique, mmPreIsNZOut, mmNextIsNZOut,
+                                        s1TemplateType, s2TemplateType, dTemplateType);
+            OPS_LOG_D(context_, "Ungs1s2Bbn tilingKey is %lu.", tilingKey);
+            return tilingKey;
         }
-
-        OPS_LOG_D(context_, "Ungs1s2Bbn tilingKey is %lu.", tilingKey);
-        return tilingKey;
     }
 
     bool IsCapable() override

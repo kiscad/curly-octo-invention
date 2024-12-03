@@ -19,24 +19,6 @@
 namespace matmul {
 using namespace AscendC;
 
-enum class STemplateType {
-    Aligned512 = 512,
-    NotAligned,
-};
-
-enum class DTemplateType {
-    NotAligned72 = 72,
-    Aligned80 = 80,
-    NotAligned88 = 88,
-    Aligned96 = 96,
-    Aligned128 = 128,
-    Aligned160 = 160,
-    Aligned192 = 192,
-    Aligned256 = 256,
-    Aligned512 = 512,
-    NotAligned,
-};
-
 constexpr uint32_t NUM_10 = 10;
 constexpr uint32_t NUM_128 = 128;
 constexpr uint32_t NUM_256 = 256;

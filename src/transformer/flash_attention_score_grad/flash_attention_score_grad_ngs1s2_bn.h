@@ -26,6 +26,102 @@ constexpr uint32_t BN_DROPOUT4BIT_LEN = 16;
 using matmul::Matmul;
 using matmul::MatmulType;
 
+__aicore__ const constexpr MatmulConfig GetMm1Cfg31(S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType) {
+    if (dTemplateType == DTemplateType::NotAligned72) {
+        if (s1TemplateType == S1TemplateType::Aligned48 && s2TemplateType == S2TemplateType::Aligned48) {
+            // FAG_CP_CFG_31_D72_S1S2_48_MM1_MM2;
+            return MatmulConfig{true, false, false, 48, 48, 80, false, false, false, false,
+                                0, 48, 48, 72, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::NotAligned60 && s2TemplateType == S2TemplateType::NotAligned60) {
+            // FAG_CP_CFG_31_D72_S1S2_60_MM1_MM2;
+            return MatmulConfig{true, false, false, 64, 64, 80, false, false, false, false,
+                                0, 60, 60, 72, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::Aligned64 && s2TemplateType == S2TemplateType::Aligned64) {
+            // FAG_CP_CFG_31_D72_S1S2_64_MM1_MM2;
+            return MatmulConfig{true, false, false, 64, 64, 80, false, false, false, false,
+                                0, 64, 64, 72, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::NotAligned30 && s2TemplateType == S2TemplateType::NotAligned30) {
+            // FAG_CP_CFG_31_D72_S1S2_30_MM1_MM2;
+            return MatmulConfig{true, false, false, 32, 32, 80, false, false, false, false,
+                                0, 30, 30, 72, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::Aligned32 && s2TemplateType == S2TemplateType::Aligned32) {
+            // FAG_CP_CFG_31_D72_S1S2_32_MM1_MM2;
+            return MatmulConfig{true, false, false, 32, 32, 80, false, false, false, false,
+                                0, 32, 32, 72, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        }
+    }
+    return FAG_CP_CFG_31_41_DEFAULT;
+}
+
+__aicore__ const constexpr MatmulConfig GetMm2Cfg31(S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType) {
+    if (dTemplateType == DTemplateType::NotAligned72) {
+        if (s1TemplateType == S1TemplateType::Aligned48 && s2TemplateType == S2TemplateType::Aligned48) {
+            // FAG_CP_CFG_31_D72_S1S2_48_MM31;
+            return MatmulConfig{true, false, false, 48, 80, 48, false, false, false, false,
+                                0, 48, 72, 48, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::NotAligned60 && s2TemplateType == S2TemplateType::NotAligned60) {
+            // FAG_CP_CFG_31_D72_S1S2_60_MM31;
+            return MatmulConfig{true, false, false, 64, 80, 64, false, false, false, false,
+                                0, 60, 72, 60, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::Aligned64 && s2TemplateType == S2TemplateType::Aligned64) {
+            // FAG_CP_CFG_31_D72_S1S2_64_MM31;
+            return MatmulConfig{true, false, false, 64, 80, 64, false, false, false, false,
+                                0, 64, 72, 64, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::NotAligned30 && s2TemplateType == S2TemplateType::NotAligned30) {
+            // FAG_CP_CFG_31_D72_S1S2_30_MM31;
+            return MatmulConfig{true, false, false, 32, 80, 32, false, false, false, false,
+                                0, 30, 72, 30, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::Aligned32 && s2TemplateType == S2TemplateType::Aligned32) {
+            // FAG_CP_CFG_31_D72_S1S2_32_MM31;
+            return MatmulConfig{true, false, false, 32, 80, 32, false, false, false, false,
+                                0, 32, 72, 32, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        }
+    }
+    return FAG_CP_CFG_31_41_DEFAULT;
+}
+
+__aicore__ const constexpr MatmulConfig GetMm3Cfg31(S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType) {
+    if (dTemplateType == DTemplateType::NotAligned72) {
+        if (s1TemplateType == S1TemplateType::Aligned48 && s2TemplateType == S2TemplateType::Aligned48) {
+            // FAG_CP_CFG_31_D72_S1S2_48_MM32_MM4;
+            return MatmulConfig{true, false, false, 48, 80, 48, false, false, false, false,
+                                0, 48, 72, 48, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::NotAligned60 && s2TemplateType == S2TemplateType::NotAligned60) {
+            // FAG_CP_CFG_31_D72_S1S2_60_MM32_MM4;
+            return MatmulConfig{true, false, false, 64, 80, 64, false, false, false, false,
+                                0, 60, 72, 60, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::Aligned64 && s2TemplateType == S2TemplateType::Aligned64) {
+            // FAG_CP_CFG_31_D72_S1S2_64_MM32_MM4;
+            return MatmulConfig{true, false, false, 64, 80, 64, false, false, false, false,
+                                0, 64, 72, 64, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::NotAligned30 && s2TemplateType == S2TemplateType::NotAligned30) {
+            // FAG_CP_CFG_31_D72_S1S2_30_MM32_MM4;
+            return MatmulConfig{true, false, false, 32, 80, 32, false, false, false, false,
+                                0, 30, 72, 30, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        } else if (s1TemplateType == S1TemplateType::Aligned32 && s2TemplateType == S2TemplateType::Aligned32) {
+            // FAG_CP_CFG_31_D72_S1S2_32_MM32_MM4;
+            return MatmulConfig{true, false, false, 32, 80, 32, false, false, false, false,
+                                0, 32, 72, 32, 0, 0, 0, 0, true, false, false, false, false, true,
+                                BatchMode::BATCH_LESS_THAN_L1, true, true, true, false, true, false};
+        }
+    }
+    return FAG_CP_CFG_31_41_DEFAULT;
+}
+
 #if __CCE_KT_TEST__
 #define MIX_LOG1(...)                                                                                                  \
     do {                                                                                                               \
@@ -41,7 +137,10 @@ using matmul::MatmulType;
 // T1 for data, T2 for vecClc
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16 = false,
           LayoutMode layout = LayoutMode::BNGS1S2, const CubeFormat MMPre_OUT_FORMAT = CubeFormat::ND,
-          const CubeFormat MMNext_OUT_FORMAT = CubeFormat::ND>
+          const CubeFormat MMNext_OUT_FORMAT = CubeFormat::ND,
+          S1TemplateType s1TemplateType = S1TemplateType::NotAligned,
+          S2TemplateType s2TemplateType = S2TemplateType::NotAligned,
+          DTemplateType dTemplateType = DTemplateType::NotAligned>
 class FlashAttentionScoreGradUngs1s2Bbn {
 public:
     __aicore__ inline FlashAttentionScoreGradUngs1s2Bbn(){};
@@ -53,6 +152,13 @@ public:
                                 TPipe *pipe_in);
 
     __aicore__ inline void Process();
+
+    constexpr static MatmulConfig MM_1_2_CONFIG31 = 
+        GetMm1Cfg31(s1TemplateType, s2TemplateType, dTemplateType);
+    constexpr static MatmulConfig MM_31_CONFIG31 = 
+        GetMm2Cfg31(s1TemplateType, s2TemplateType, dTemplateType);
+    constexpr static MatmulConfig MM_32_4_CONFIG31 = 
+        GetMm3Cfg31(s1TemplateType, s2TemplateType, dTemplateType);
 
     using biasType = MatmulType<TPosition::GM, CubeFormat::ND, float>;
 
@@ -69,19 +175,29 @@ public:
 
     using GmT1FalseBNS2 = MatmulType<TPosition::GM, CubeFormat::ND, T1, false, layout>;
 
-    Matmul<GmT1FalseLayout, GmT1TrueLayout, GmT2FalseBNSS, biasType, MM_CFG> mm1;
+    // matmul 1 2 config
+    constexpr MatmulApiStaticTiling static CFG_NORM_TILING_MM1 = GetMatmulApiTiling<GmT1FalseLayout, GmT1TrueLayout, GmT2FalseBNSS, biasType>(MM_1_2_CONFIG31);
+    Matmul<GmT1FalseLayout, GmT1TrueLayout, GmT2FalseBNSS, biasType, CFG_NORM_TILING_MM1> mm1;
+
+    // matmul 31 config
+    constexpr MatmulApiStaticTiling static CFG_NORM_TILING_MM31 = GetMatmulApiTiling<GmT1FalseBNSS, GmT1FalseLayout, GmT2FalseBNSS0, biasType>(MM_31_CONFIG31);
     using modeTypeMmDq = typename AscendC::Conditional<
         (MMNext_OUT_FORMAT == CubeFormat::NZ),
-        Matmul<GmT1FalseBNSS, GmT1FalseLayout, GmT2FalseBNSS0, biasType, MM_CFG>,
-        Matmul<GmT1FalseBNSS, GmT1FalseLayout, GmT2FalseBNSS1, biasType, MM_CFG>>::type;
+        Matmul<GmT1FalseBNSS, GmT1FalseLayout, GmT2FalseBNSS0, biasType, CFG_NORM_TILING_MM31>,
+        Matmul<GmT1FalseBNSS, GmT1FalseLayout, GmT2FalseBNSS1, biasType, CFG_NORM_TILING_MM31>>::type;
     modeTypeMmDq mm31;
 
+    // matmul 32 config
+    constexpr MatmulApiStaticTiling static CFG_NORM_TILING_MM32 = GetMatmulApiTiling<GmT1TrueBNSS, GmT1FalseLayout, GmT2FalseBNSS0, biasType>(MM_32_4_CONFIG31);
     using modeTypeMmDk = typename AscendC::Conditional<
         (MMNext_OUT_FORMAT == CubeFormat::NZ),
-        Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT2FalseBNSS0, biasType, MM_CFG>,
-        Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT2FalseBNSS1, biasType, MM_CFG>>::type;
+        Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT2FalseBNSS0, biasType, CFG_NORM_TILING_MM32>,
+        Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT2FalseBNSS1, biasType, CFG_NORM_TILING_MM32>>::type;
     modeTypeMmDk mm32;
-    Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT1FalseBNS2, biasType, MM_CFG> mm4;
+
+    // matmul 4 config
+    constexpr MatmulApiStaticTiling static CFG_NORM_TILING_MM4 = GetMatmulApiTiling<GmT1TrueBNSS, GmT1FalseLayout, GmT1FalseBNS2, biasType>(MM_32_4_CONFIG31);
+    Matmul<GmT1TrueBNSS, GmT1FalseLayout, GmT1FalseBNS2, biasType, CFG_NORM_TILING_MM4> mm4;
 
 protected:
     /* define the que */
@@ -336,9 +452,10 @@ inline void Ngs1s2BnRightPad(const LocalTensor<T1> global, int64_t dim1, int64_t
 #endif // __CCE_KT_TEST__
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::Init(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::Init(
     __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dx, __gm__ uint8_t *query, __gm__ uint8_t *pse_shift,
     __gm__ uint8_t *drop_mask, __gm__ uint8_t *atten_mask, __gm__ uint8_t *forward_res, __gm__ uint8_t *softmax_max,
     __gm__ uint8_t *softmax_sum, __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *workspace,
@@ -510,9 +627,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::CopyInSoftMaxGrad(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void 
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::CopyInSoftMaxGrad(
     LocalTensor<T1> &dxInner, const GlobalTensor<T1> &dxGmIn, LocalTensor<T1> &forwardResInner,
     const GlobalTensor<T1> &forwardResGmIn, int64_t thisDAlign, int64_t thisD, int64_t dAlignOffset)
 {
@@ -550,9 +668,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::SetFrontClcShape(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::SetFrontClcShape(
     LocalTensor<T2> &sftFrontResUb, LocalTensor<T2> &frontResUb, LocalTensor<uint8_t> &dpMaskUb)
 {
     uint32_t innerFrontReClcShape[2] = {static_cast<uint32_t>(sQ), static_cast<uint32_t>(nIn * g * (32 / sizeof(T2)))};
@@ -563,9 +682,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 
 /* D不切分 直接复用softmaxGradOutUb结果内存，计算的结果放在softmaxGradOutUb */
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcSoftMaxGrad(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcSoftMaxGrad(
     LocalTensor<T2> &softmaxGradOutUb, LocalTensor<T1> &dxUb, LocalTensor<T1> &attentionInUb, int64_t thisDAlign)
 {
     vecInQue1.DeQue<T1>(); // deque一把等待数据copy完，dxUb和dxUb同一个que的，共用一个deque操作
@@ -605,9 +725,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::HandleSoftMaxGrad(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::HandleSoftMaxGrad(
     const int64_t &batchSqLoopOffset, LocalTensor<T2> &softmaxGradOutUb)
 {
     LocalTensor<T1> attentionInUb = vecInQue1.AllocTensor<T1>();
@@ -630,9 +751,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcSoftMaxGradSplitD(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcSoftMaxGradSplitD(
     LocalTensor<T2> &softmaxGradOutUb, LocalTensor<T1> &dxUb, LocalTensor<T1> &attentionInUb, int64_t thisDAlign)
 {
     vecInQue1.DeQue<T1>(); // deque一吧等待数据copyin完，dxUb和dxUb同一个que的，共用一个deque操作
@@ -678,9 +800,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::HandleSoftMaxGradSplitD(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::HandleSoftMaxGradSplitD(
     const int64_t &batchSqLoopOffset, LocalTensor<T2> &softmaxGradOutUb)
 {
     int64_t softmaxGradInputNum = 0;
@@ -719,9 +842,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
 __aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcSub(
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcSub(
     LocalTensor<T2> &frontResInner, LocalTensor<T2> &dpResInner, LocalTensor<T2> &sftFrontResInner)
 {
     // [m,n] - [m,16] -> [m,n] 按n轴的block数repeat，每个指令repeat算[m,16] - [m,16], subRange循环处理 超过mask情况
@@ -743,9 +867,10 @@ __aicore__ inline void
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
 __aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::SetReClcShape(
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::SetReClcShape(
     LocalTensor<T2> &mulResInner, LocalTensor<float> &maxInner, LocalTensor<float> &sumInner,
     LocalTensor<T2> &dvDropResInner)
 {
@@ -756,9 +881,10 @@ __aicore__ inline void
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
 __aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::CopyInSoftMax(
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::CopyInSoftMax(
     LocalTensor<float> &maxInner, const GlobalTensor<float> &softmaxMaxGmIn, LocalTensor<float> &sumInner,
     const GlobalTensor<float> &softmaxSumGmIn)
 {
@@ -769,9 +895,11 @@ __aicore__ inline void
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline bool FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::CopyInAttenMask(const int64_t &attenMaskOffset)
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline bool
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::CopyInAttenMask(
+    const int64_t &attenMaskOffset)
 {
     if (hasAttenMask != 1) {
         return false;
@@ -794,9 +922,11 @@ __aicore__ inline bool FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcAttenMask(LocalTensor<T2> &mmResUb)
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcAttenMask(
+    LocalTensor<T2> &mmResUb)
 {
     LocalTensor<uint8_t> attenMaskUb = vecInQue2.DeQue<uint8_t>();
     LocalTensor<uint8_t> ubWorkspace = apiClcQue.AllocTensor<uint8_t>();
@@ -822,9 +952,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
 __aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcSoftMax(
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcSoftMax(
     LocalTensor<T2> &softmaxResInner, LocalTensor<T2> &reMatmulResInner, LocalTensor<float> &maxInner,
     LocalTensor<float> &sumInner)
 {
@@ -844,9 +975,10 @@ __aicore__ inline void
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
 __aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::FrontCompute(
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::FrontCompute(
     const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset, const int64_t &dropMaskOffset,
     const int64_t &nCvIndex)
 {
@@ -931,9 +1063,10 @@ __aicore__ inline void
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
 __aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::CopyToWorkspace(
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::CopyToWorkspace(
     const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset, LocalTensor<T2> &mulResInner,
     LocalTensor<T2> &dvDropResInner, const int64_t &nCvIndex)
 {
@@ -973,9 +1106,10 @@ __aicore__ inline void
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::CalcAttenMaskOffset(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::CalcAttenMaskOffset(
     int64_t &attenMaskOffset, const int64_t delta)
 {
     if (delta == 0) {
@@ -996,18 +1130,20 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::CalcCausalAttenMaskOffset(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::CalcCausalAttenMaskOffset(
     int64_t &attenMaskOffset, const int64_t delta)
 {
     CalcAttenMaskOffset(attenMaskOffset, delta);
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
 __aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::NZCopyIn(
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::NZCopyIn(
     int64_t mmOffset, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr, int64_t sQ, int64_t sKVAlign)
 {
     DataCopyParams intriParams;
@@ -1019,10 +1155,11 @@ __aicore__ inline void
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::NZ2ND(LocalTensor<T2> &mmTensorCurr,
-    LocalTensor<T2> &tmpTensor, int64_t sQ, int64_t sKVAlign, int64_t srcBatchOffset, int64_t dstBatchOffset)
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::NZ2ND(
+    LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor, int64_t sQ, int64_t sKVAlign, int64_t srcBatchOffset, int64_t dstBatchOffset)
 {
     CopyRepeatParams nz2ndParams;
     nz2ndParams.srcStride = sQ * C0_SIZE / CAL_BLOCK_NUM + 1;
@@ -1051,9 +1188,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ReCompute(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ReCompute(
     const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset, const int64_t &attenMaskOffset,
     const int64_t &dropMaskOffset, const int64_t &batchSoftmaxInputOffset, const int64_t &nCvIndex)
 {
@@ -1188,9 +1326,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcMm1(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcMm1(
     const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset)
 {
     mm1.SetTensorA(dxGm[batchSqLoopOffset]);
@@ -1199,9 +1338,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcMm2(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcMm2(
     const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset)
 {
     mm1.SetTensorA(queryGm[batchSqLoopOffset]);
@@ -1210,9 +1350,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcMm31(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcMm31(
     const int64_t &cvMulOffset, const int64_t &batchSqLoopOffset,
     const int64_t &batchSkvLoopOffset, const bool &isSync)
 {
@@ -1228,9 +1369,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcMm32(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcMm32(
     const int64_t &cvMulOffset, const int64_t &batchSqLoopOffset,
     const int64_t &batchSkvLoopOffset, const bool &isSync)
 {
@@ -1246,9 +1388,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::ClcMm4(
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::ClcMm4(
     const int64_t &cvMulOffset, const int64_t &batchSqLoopOffset,
     const int64_t &batchSkvLoopOffset, const bool &isSync)
 {
@@ -1264,9 +1407,10 @@ __aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
 
 // T1 INPUT_T, T2 CALC_T
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradUngs1s2Bbn<
-    T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT>::Process()
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
+          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+__aicore__ inline void
+    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::Process()
 {
     if (g_coreType == AIV && mBlockIdx >= usedCoreNum) {
         SyncAll();
