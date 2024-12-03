@@ -30,6 +30,10 @@ constexpr uint32_t K_V_INDEX = 1;
 constexpr uint32_t MM1_INDEX = 1;
 constexpr uint32_t MM2_INDEX = 2;
 constexpr uint32_t L1_BUF_NUM = 2;
+constexpr uint32_t NUM_2 = 2;
+constexpr uint32_t NUM_4 = 4;
+constexpr uint32_t CACHE_SIZE = 2;
+constexpr uint32_t BLOCK_CEILDIV_NUM = 15;
 
 // 定义L1 buffer全局管理结构体
 struct GlobalL1Array {
@@ -157,7 +161,7 @@ public:
 
     // k方向一次搬运两份
     MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, curRow, curCol,
-                                                 tileHeight, tileWidth * 2);
+                                                 tileHeight, tileWidth * NUM_2);
     
     if (posL1 == 0) {
       l1Global[l1Index].srcAddr = MATMUL_MODULE(Context)->CurrentTensorA.address_;
@@ -165,7 +169,7 @@ public:
     }
 
     //一次搬运两份，缓存个数加2
-    l1Global[l1Index].cacheSize += 2;
+    l1Global[l1Index].cacheSize += CACHE_SIZE;
 
     l1Global[l1Index].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorA);
     l1Global[l1Index].localQue.DeQue<TransT>();
@@ -205,14 +209,14 @@ public:
       GlobalTensor<TransT> bGlobal;
       bGlobal.SetGlobalBuffer(srcGlobalAddr_ + curRow * tileHeight * orgWidth_);
       Nd2NzParams nd2nzParams;
-      nd2nzParams.ndNum = 2;
+      nd2nzParams.ndNum = NUM_2;
       nd2nzParams.nValue = tileHeight;
       nd2nzParams.dValue = tileWidth;
       nd2nzParams.srcNdMatrixStride = tileHeight * tileWidth;
       nd2nzParams.srcDValue = orgWidth_;
-      nd2nzParams.dstNzC0Stride = (tileHeight + 15) >> 4 << 4; // 向上16对齐
+      nd2nzParams.dstNzC0Stride = (tileHeight + BLOCK_CEILDIV_NUM) >> NUM_4 << NUM_4; // 向上16对齐
       nd2nzParams.dstNzNStride = 1;
-      nd2nzParams.dstNzMatrixStride = tileHeight * ((tileWidth + 15) >> 4 << 4);
+      nd2nzParams.dstNzMatrixStride = tileHeight * ((tileWidth + BLOCK_CEILDIV_NUM) >> NUM_4 << NUM_4);
       DataCopy(MATMUL_MODULE(Context)->CurrentTensorB, bGlobal, nd2nzParams);
     }
 

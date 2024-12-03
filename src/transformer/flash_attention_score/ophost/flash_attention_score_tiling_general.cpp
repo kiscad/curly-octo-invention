@@ -44,6 +44,7 @@ const size_t ATTENTION_MASK_DIM_NUM_2 = 2UL;
 const int64_t BMM_SOFTMAX_RATIO = 4L;
 const int64_t MAX_AIV_NUM = 48L;
 const int64_t MAX_AIC_NUM = 24L;
+const int64_t AIV_AIC_NUM_RATIO = 2L;
 const int64_t DROP_MASK_ALIGN_UNIT = 256L; // input bits, and align to 32B in UB
 const int64_t HIGH_PERF_BUFFER_NUM = 6L;
 const int64_t HIGH_PERF_SUPPORT_S1_BASIC = 128L;
@@ -64,9 +65,12 @@ const int64_t D_SPECIFIC_SIZE = 64L;
 const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
 constexpr int64_t COF[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
 constexpr int64_t SORA_TND_CASE_T1 = 10000;
+constexpr int64_t NUM_2 = 2L;
 constexpr int64_t NUM_5 = 5L;
 constexpr int64_t NUM_1024 = 1024L;
 constexpr int64_t NUM_512 = 512L;
+const int64_t BMM1_DEPTH_A1_2 = 2L;
+const int64_t BMM1_DEPTH_A1_3 = 3L;
 const int64_t BMM1_BASICBLOCK_M_128 = 128L;
 const int64_t BMM1_BASICBLOCK_N_256 = 256L;
 const int64_t BMM1_BASICBLOCK_N_128 = 128L;
@@ -101,9 +105,9 @@ const int64_t INVALID_ROW_SPARSE_RATIO = 6L;
 const int64_t HEAD_DIM_MAX_VALUE = 512L;
 const int64_t DATA_TYPE_FP16 = 2L;
 const int64_t DATA_TYPE_FP32 = 4L;
-const int64_t SAMEAB_D_LImit_128 = 128L;
-const int64_t SAMEAB_D_LImit_196 = 196L;
-const int64_t SAMEAB_D_LImit_192 = 192L;
+const int64_t SAMEAB_D_LIMIT_128 = 128L;
+const int64_t SAMEAB_D_LIMIT_196 = 196L;
+const int64_t SAMEAB_D_LIMIT_192 = 192L;
 const int64_t TND_S1_BASICBLOCK_128 = 128L;
 const int64_t TND_S1_BASICBLOCK_256 = 256L;
 const int64_t TND_S1_BASICBLOCK_512 = 512L;
@@ -174,22 +178,22 @@ enum PseEncodeType : uint8_t {
 };
 
 enum class STemplateType : uint8_t {
-    STemplateUnknow = 0,
-    Aligned16 = 1,
-    Aligned32 = 2,
-    Aligned48 = 3,
-    Aligned64 = 4,
-    Aligned80 = 5,
-    Aligned96 = 6,
-    Aligned112 = 7,
-    Aligned128 = 8,
+    S_TEMPLATE_UNKNOW = 0,
+    ALIGNED_16 = 1,
+    ALIGNED_32 = 2,
+    ALIGNED_48 = 3,
+    ALIGNED_64 = 4,
+    ALIGNED_80 = 5,
+    ALIGNED_96 = 6,
+    ALIGNED_112 = 7,
+    ALIGNED_128 = 8,
 };
 
 enum class DTemplateType : uint8_t {
-    DTemplateUnknow = 0,
-    Aligned80 = 5,
-    Aligned96 = 6,
-    Aligned128 = 8,
+    D_TEMPLATE_UNKNOW = 0,
+    ALIGNED_80 = 5,
+    ALIGNED_96 = 6,
+    ALIGNED_128 = 8,
 };
 
 struct MatmulConstParams {
@@ -495,9 +499,9 @@ protected:
     int32_t mm2BaseM;
     int32_t mm2BaseN;
     int32_t mm2BaseK;
-    STemplateType s1TemplateType = STemplateType::STemplateUnknow;
-    STemplateType s2TemplateType = STemplateType::STemplateUnknow;
-    DTemplateType dTemplateType = DTemplateType::DTemplateUnknow;
+    STemplateType s1TemplateType = STemplateType::S_TEMPLATE_UNKNOW;
+    STemplateType s2TemplateType = STemplateType::S_TEMPLATE_UNKNOW;
+    DTemplateType dTemplateType = DTemplateType::D_TEMPLATE_UNKNOW;
     std::vector<MatmulConstParams> matmulConstArr = {};
 
     bool isSparseValidSizeAligned = false;
@@ -1861,13 +1865,13 @@ bool FlashAttentionScoreTilingBase::SetMatMulTiling(int64_t tmpS1BasicBlock, int
     }
 
     if (isSameAB && tilingData.bmm1TilingData.get_baseK() >= tilingData.bmm1TilingData.get_singleCoreK() &&
-        tilingData.bmm1TilingData.get_depthA1() == 2) {
-        tilingData.bmm1TilingData.set_depthA1(3);
+        tilingData.bmm1TilingData.get_depthA1() == BMM1_DEPTH_A1_2) {
+        tilingData.bmm1TilingData.set_depthA1(BMM1_DEPTH_A1_3);
     }
 
     // 当D > 128，由于L0 DB开启的限制，在设置tiling时把baseK切小，在MatmulPolicy中仍然按照不切K搬运
     if (matmulPolicyType == MATMUL_POLICY_UNSPLITK) {
-        tilingData.bmm1TilingData.set_baseK(AlignUp(dSize / 2, FRACTAL_NUM));
+        tilingData.bmm1TilingData.set_baseK(AlignUp(dSize / NUM_2, FRACTAL_NUM));
     }
 
     tilingData.bmm1TilingData.set_shareMode(0);
@@ -2058,7 +2062,7 @@ void FlashAttentionScoreTilingBase::SetPrefixSparseStartIdx(const std::vector<st
 {
     int64_t validCoreNum;
     if (isSameAB) {
-        validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum() / 2), MAX_AIC_NUM);
+        validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum() / AIV_AIC_NUM_RATIO), MAX_AIC_NUM);
     } else {
         validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
     }
@@ -2132,7 +2136,7 @@ bool FlashAttentionScoreTilingBase::SetSparseStartIdx(const std::vector<int64_t>
     // to avoid buffer overflow, or maybe sometimes we want to only verify single core
     int64_t validCoreNum;
     if (isSameAB) {
-        validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum() / 2), MAX_AIC_NUM);
+        validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum() / AIV_AIC_NUM_RATIO), MAX_AIC_NUM);
     } else {
         validCoreNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
     }
@@ -2573,9 +2577,9 @@ protected:
      void SetMatmulConstArr() override
     {
         matmulConstArr = {
-            {128, 128, 80, STemplateType::Aligned128, STemplateType::Aligned128, DTemplateType::Aligned80},
-            {128, 128, 96, STemplateType::Aligned128, STemplateType::Aligned128, DTemplateType::Aligned96},
-            {128, 128, 128, STemplateType::Aligned128, STemplateType::Aligned128, DTemplateType::Aligned128}};
+            {128, 128, 80, STemplateType::ALIGNED_128, STemplateType::ALIGNED_128, DTemplateType::ALIGNED_80},
+            {128, 128, 96, STemplateType::ALIGNED_128, STemplateType::ALIGNED_128, DTemplateType::ALIGNED_96},
+            {128, 128, 128, STemplateType::ALIGNED_128, STemplateType::ALIGNED_128, DTemplateType::ALIGNED_128}};
     }
 
     bool CheckScalarConstCondation() override
@@ -2584,7 +2588,7 @@ protected:
             hasAttenMask == false && hasPse == false && tilingKeyDType == DtypeEnum::BFLOAT16) {
             if (tilingKeyLayout == LayoutType::LAYOUT_BSH ||
                 (tilingKeyLayout == LayoutType::LAYOUT_SBH &&
-                 mm1BaseK == static_cast<int64_t>(DTemplateType::Aligned96) * FRACTAL_NUM)) {
+                 mm1BaseK == static_cast<int64_t>(DTemplateType::ALIGNED_96) * FRACTAL_NUM)) {
                 return true;
             }
         }
@@ -2824,12 +2828,12 @@ protected:
     void SetMatmulConstArr() override
     {
         matmulConstArr = {
-            {16, 16, 80, STemplateType::Aligned16, STemplateType::Aligned16, DTemplateType::Aligned80},
-            {32, 32, 80, STemplateType::Aligned32, STemplateType::Aligned32, DTemplateType::Aligned80},
-            {48, 48, 80, STemplateType::Aligned48, STemplateType::Aligned48, DTemplateType::Aligned80},
-            {64, 64, 80, STemplateType::Aligned64, STemplateType::Aligned64, DTemplateType::Aligned80},
-            {16, 16, 96, STemplateType::Aligned16, STemplateType::Aligned16, DTemplateType::Aligned96},
-            {32, 32, 96, STemplateType::Aligned32, STemplateType::Aligned32, DTemplateType::Aligned96}};
+            {16, 16, 80, STemplateType::ALIGNED_16, STemplateType::ALIGNED_16, DTemplateType::ALIGNED_80},
+            {32, 32, 80, STemplateType::ALIGNED_32, STemplateType::ALIGNED_32, DTemplateType::ALIGNED_80},
+            {48, 48, 80, STemplateType::ALIGNED_48, STemplateType::ALIGNED_48, DTemplateType::ALIGNED_80},
+            {64, 64, 80, STemplateType::ALIGNED_64, STemplateType::ALIGNED_64, DTemplateType::ALIGNED_80},
+            {16, 16, 96, STemplateType::ALIGNED_16, STemplateType::ALIGNED_16, DTemplateType::ALIGNED_96},
+            {32, 32, 96, STemplateType::ALIGNED_32, STemplateType::ALIGNED_32, DTemplateType::ALIGNED_96}};
     }
 
     bool CheckScalarConstCondation() override
@@ -3239,7 +3243,7 @@ protected:
     {
         s1BasicBlock = std::min(256L, alignedS1);
         s2BasicBlock = std::min(128L, alignedS2);
-        s1VecBasicBlock = s1BasicBlock / 2;
+        s1VecBasicBlock = s1BasicBlock / AIV_AIC_NUM_RATIO;
         if (s2Size % S2_NZTOND_SIZE_64 != 0) {
             tilingKeyBmm1Format = CubeFormatEnum::NZ;
         }
@@ -3261,7 +3265,7 @@ protected:
         multiCoreParams.set_splitFactorSize(CeilDivision(totalSize, actualUsedAicNum));
         multiCoreParams.set_splitFactorTailSize(CalcTailSize(totalSize, multiCoreParams.get_splitFactorSize()));
         actualUsedAicNum = CeilDivision(totalSize, multiCoreParams.get_splitFactorSize());
-        multiCoreParams.set_coreNum(static_cast<int32_t>(actualUsedAicNum * 2));
+        multiCoreParams.set_coreNum(static_cast<int32_t>(actualUsedAicNum * AIV_AIC_NUM_RATIO));
     }
 
     bool IsSpecialShape()
@@ -3353,9 +3357,9 @@ protected:
             isSameAB = true;
             return true;
         }
-        if (s2Size > s2sizeLimitMin && dSize > SAMEAB_D_LImit_128 && dSize < SAMEAB_D_LImit_196) {
+        if (s2Size > s2sizeLimitMin && dSize > SAMEAB_D_LIMIT_128 && dSize < SAMEAB_D_LIMIT_196) {
             isSameAB = true;
-            if (dSize == SAMEAB_D_LImit_192 && s1Size % HIGH_PERF_SUPPORT_S1_BASIC == 0 &&
+            if (dSize == SAMEAB_D_LIMIT_192 && s1Size % HIGH_PERF_SUPPORT_S1_BASIC == 0 &&
                 s2Size % HIGH_PERF_SUPPORT_S2_BASIC == 0 && inputLayout[0] == 'B' &&
                 inputLayout[1] == 'N' && inputLayout[2] == 'S' && inputLayout[3] == 'D') {
                 matmulPolicyType = MATMUL_POLICY_UNSPLITK;

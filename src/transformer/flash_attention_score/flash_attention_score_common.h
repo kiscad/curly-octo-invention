@@ -107,22 +107,22 @@ enum class AttenMaskComputeMode {
 
 // scalar 常量化枚举
 enum class STemplateType {
-    STemplateUnknow = 0,
-    Aligned16 = 16,
-    Aligned32 = 32,
-    Aligned48 = 48,
-    Aligned64 = 64,
-    Aligned80 = 80,
-    Aligned96 = 96,
-    Aligned112 = 112,
-    Aligned128 = 128,
+    S_TEMPLATE_UNKNOW = 0,
+    ALIGNED_16 = 16,
+    ALIGNED_32 = 32,
+    ALIGNED_48 = 48,
+    ALIGNED_64 = 64,
+    ALIGNED_80 = 80,
+    ALIGNED_96 = 96,
+    ALIGNED_112 = 112,
+    ALIGNED_128 = 128,
 };
 
 enum class DTemplateType {
-    DTemplateUnknow = 0,
-    Aligned80 = 80,
-    Aligned96 = 96,
-    Aligned128 = 128,
+    D_TEMPLATE_UNKNOW = 0,
+    ALIGNED_80 = 80,
+    ALIGNED_96 = 96,
+    ALIGNED_128 = 128,
 };
 
 struct Nz2NdInfo {

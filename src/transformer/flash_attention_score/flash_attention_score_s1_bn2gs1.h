@@ -93,9 +93,9 @@ __aicore__ const constexpr MatmulConfig GetS1Bn2gs1Mm2Config()
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T = INPUT_T, bool isBasicBlock = false, CubeFormat bmm1Format = CubeFormat::ND,
           TPosition bmm2Source = TPosition::GM, CubeFormat bmm2SourceFormat = CubeFormat::ND,
-          bool enableL1Reuse = false, STemplateType s1TemplateType = STemplateType::STemplateUnknow,
-          STemplateType s2TemplateType = STemplateType::STemplateUnknow,
-          DTemplateType dTemplateType = DTemplateType::DTemplateUnknow>
+          bool enableL1Reuse = false, STemplateType s1TemplateType = STemplateType::S_TEMPLATE_UNKNOW,
+          STemplateType s2TemplateType = STemplateType::S_TEMPLATE_UNKNOW,
+          DTemplateType dTemplateType = DTemplateType::D_TEMPLATE_UNKNOW>
 class FlashAttentionScoreS1Bn2gs1 {
 public:
     __aicore__ inline FlashAttentionScoreS1Bn2gs1(){};
@@ -116,7 +116,7 @@ public:
     constexpr static MatmulApiStaticTiling stcMm1Tiling =
         matmul::GetMatmulApiTiling<a1Type, b1Type, c1Type, bias1Type>(mm1Config);
     using modeTypeMm1 =
-        typename AscendC::Conditional<(s1TemplateType == STemplateType::STemplateUnknow),
+        typename AscendC::Conditional<(s1TemplateType == STemplateType::S_TEMPLATE_UNKNOW),
                                       matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, GetMmCfg(enableL1Reuse)>,
                                       matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, stcMm1Tiling>>::type;
     modeTypeMm1 bmm1;
@@ -132,7 +132,7 @@ public:
     constexpr static MatmulApiStaticTiling stcMm2Tiling =
         matmul::GetMatmulApiTiling<a2Type, b2Type, c2Type, bias2Type>(mm2Config);
     using modeTypeMm2 =
-        typename AscendC::Conditional<(s1TemplateType == STemplateType::STemplateUnknow),
+        typename AscendC::Conditional<(s1TemplateType == STemplateType::S_TEMPLATE_UNKNOW),
                                       matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, GetMmCfg(enableL1Reuse)>,
                                       matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2Tiling>>::type;
     modeTypeMm2 bmm2;
@@ -141,7 +141,7 @@ public:
     constexpr static MatmulApiStaticTiling stcMm2NzTiling =
         matmul::GetMatmulApiTiling<a2Type, b2Type, c2NzType, bias2Type>(mm2Config);
     using modeTypeMm2Nz =
-        typename AscendC::Conditional<(s1TemplateType == STemplateType::STemplateUnknow),
+        typename AscendC::Conditional<(s1TemplateType == STemplateType::S_TEMPLATE_UNKNOW),
                                       matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, GetMmCfg(enableL1Reuse)>,
                                       matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, stcMm2NzTiling>>::type;
     modeTypeMm2Nz bmm2Nz;

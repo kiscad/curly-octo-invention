@@ -90,9 +90,9 @@ __aicore__ const constexpr MatmulConfig GetBn2gs1s2BMm2Config()
 // T       - means data type when calc
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T = INPUT_T, bool isBasicBlock = false, LayoutMode layout = LayoutMode::BNGS1S2,
-          STemplateType s1TemplateType = STemplateType::STemplateUnknow,
-          STemplateType s2TemplateType = STemplateType::STemplateUnknow,
-          DTemplateType dTemplateType = DTemplateType::DTemplateUnknow>
+          STemplateType s1TemplateType = STemplateType::S_TEMPLATE_UNKNOW,
+          STemplateType s2TemplateType = STemplateType::S_TEMPLATE_UNKNOW,
+          DTemplateType dTemplateType = DTemplateType::D_TEMPLATE_UNKNOW>
 class FlashAttentionScoreBn2gs1s2B {
 public:
     __aicore__ inline FlashAttentionScoreBn2gs1s2B(){};
@@ -112,7 +112,7 @@ public:
     constexpr static MatmulApiStaticTiling stcMm1Tiling =
         matmul::GetMatmulApiTiling<a1Type, b1Type, c1Type, bias1Type>(mm1Config);
     using modeTypeMm1 = typename AscendC::Conditional<
-        (s1TemplateType == STemplateType::STemplateUnknow),
+        (s1TemplateType == STemplateType::S_TEMPLATE_UNKNOW),
         matmul::Matmul<a1Type, b1Type, c1Type, bias1Type>,
         matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, stcMm1Tiling>>::type;
     modeTypeMm1 bmm1;
@@ -125,14 +125,14 @@ public:
     constexpr static MatmulApiStaticTiling stcMm2Tiling =
         matmul::GetMatmulApiTiling<a2Type, b2Type, c2Type, bias2Type>(mm2Config);
     using modeTypeMm2 = typename AscendC::Conditional<
-        (s1TemplateType == STemplateType::STemplateUnknow),
+        (s1TemplateType == STemplateType::S_TEMPLATE_UNKNOW),
         matmul::Matmul<a2Type, b2Type, c2Type, bias2Type>,
         matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2Tiling>>::type;
     modeTypeMm2 bmm2;
 
     using c2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T, false, LayoutMode::BNGS1S2>;
     using modeTypeMm2Nz = typename AscendC::Conditional<
-        (s1TemplateType == STemplateType::STemplateUnknow),
+        (s1TemplateType == STemplateType::S_TEMPLATE_UNKNOW),
         matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type>,
         matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, stcMm2Tiling>>::type;
     modeTypeMm2Nz bmm2Nz;
