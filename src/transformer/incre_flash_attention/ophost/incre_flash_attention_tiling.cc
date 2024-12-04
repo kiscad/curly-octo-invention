@@ -301,38 +301,50 @@ void IFATiling::UpdatePerfMode()
     }
 }
 
+ge::graphStatus IFATiling::ProcessPageAttentionFlag() {
+    maxBlockNumPerBatch_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
+    sMax_ = maxBlockNumPerBatch_ * blockSize_;
+    seqSize_ = sMax_;
+    uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
+    if (kDimNum == 3U) { // BSH
+        inputLayout_ = IfaLayout::BSH_BSND;
+    } else { // BNSD
+        inputLayout_ = IfaLayout::BNSD;
+    }
+    const std::string inputLayoutStr = context_->layOut;
+    OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayoutStr != "BNSD"),
+               OPS_LOG_E(context_->opName, "when Page Attention scene, kvcache is BNBD, query layout must be BNSD"),
+               return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus IFATiling::KvShapePostProcess()
 {
     if (pageAttentionFlag_) {
-        maxBlockNumPerBatch_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
-        sMax_ = maxBlockNumPerBatch_ * blockSize_;
-        seqSize_ = sMax_;
-        uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
-        if (kDimNum == 3U) { // BSH
-            inputLayout_ = IfaLayout::BSH_BSND;
-        } else { // BNSD
-            inputLayout_ = IfaLayout::BNSD;
-        }
-        const std::string inputLayoutStr = context_->layOut;
-        OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayoutStr != "BNSD"),
-                   OPS_LOG_E(context_->opName, "when Page Attention scene, kvcache is BNBD, query layout must be BNSD"),
-                   return ge::GRAPH_FAILED);
-        return ge::GRAPH_SUCCESS;
+        return ProcessPageAttentionFlag();
     }
+
+    auto batchOfQuery = context_->query.shape->GetStorageShape().GetDim(0);
+    auto batchOfKey = context_->key.shape->GetStorageShape().GetDim(0);
 
     for (size_t i = 0; i < context_->kCache.size(); i++) {
         auto keyShape = context_->kCache[i];
         auto valueShape = context_->vCache[i];
 
-        OPS_ERR_IF((keyShape == nullptr || valueShape == nullptr),
-                   OPS_LOG_E(context_->opName, "tensor shape of list[%zu] is nullptr", i), return ge::GRAPH_FAILED);
+        if ((keyShape == nullptr) || (valueShape == nullptr)) {
+            OPS_LOG_E("context_->opName",
+                        "kv tensor list length should be greater than or equal to q batch, "
+                        "kv tensor list index[%ld] is null, q batch: %ld",
+                        i, batchOfQuery);
+            return ge::GRAPH_FAILED;
+        }
 
         if (!ShapeEqual(keyShape->GetStorageShape(), valueShape->GetStorageShape())) {
             OPS_LOG_E(context_->opName, "k v shape shoud be same ");
             return ge::GRAPH_FAILED;
         }
 
-        if (CheckKVShape() != ge::GRAPH_SUCCESS ||
+        if ((!(pageAttentionFlag_ || batchOfQuery == batchOfKey) && CheckKVShape(i, keyShape, valueShape) != ge::GRAPH_SUCCESS) ||
             CheckKeyShapeTensor(keyShape->GetStorageShape()) != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;
         }

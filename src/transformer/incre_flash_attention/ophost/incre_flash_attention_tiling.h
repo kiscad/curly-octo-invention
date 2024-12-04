@@ -308,9 +308,10 @@ private:
     ge::graphStatus CheckBaseInputsNull();
     ge::graphStatus InputAttrsPreProcess();
     ge::graphStatus QKVPreProcess();
+    ge::graphStatus ProcessPageAttentionFlag();
     ge::graphStatus KvShapePostProcess();
-    ge::graphStatus CheckKVHeadNum(gert::StorageShape *inputShape);
-    ge::graphStatus CheckKVShape();
+    ge::graphStatus CheckKVHeadNum(const gert::StorageShape *inputShape);
+    ge::graphStatus CheckKVShape(const size_t &size, const gert::StorageShape *keyTensorInList, const gert::StorageShape *valueTensorInList);
     ge::graphStatus CheckQKOutShape();
     ge::graphStatus CheckKeyShapeTensor(const gert::Shape &aShape);
     ge::graphStatus ZeroTensorProcess();
