@@ -1273,7 +1273,7 @@ FlashAttentionScoreS1Bn2gs1<FA_S1BN2GS1_FUNCTION_PARAMS_TEMPLATE>::ProcessVec1(S
                 auto attenmaskTensorTmp = attenMaskUb.ReinterpretCast<uint16_t>();
                 auto attenmaskPreTensorTmp = attenMaskUbTmp.ReinterpretCast<uint16_t>();
 
-                int32_t maskNum = extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign32 / 2;
+                int32_t maskNum = extraInfo.vecS1TailSize * extraInfo.s2RealSizeAlign64 / 2;
                 And(attenmaskTensorTmp, attenmaskTensorTmp, attenmaskPreTensorTmp, maskNum);
 
                 attenMaskUb = attenmaskTensorTmp.ReinterpretCast<uint8_t>();
