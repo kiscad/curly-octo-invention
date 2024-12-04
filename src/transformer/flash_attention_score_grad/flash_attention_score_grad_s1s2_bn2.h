@@ -3147,7 +3147,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     // tiling S
     uint64_t maxS = postUbBaseSize / dimDAlign;
     uint64_t procS = maxS > S ? S : maxS;
-    uint64_t remainS = S % maxS;
+    uint64_t remainS = (S % maxS == 0) ? maxS : (S % maxS);
     uint64_t processLoop = (S + maxS - 1) / maxS;
     uint64_t SIdx = 0;
 
