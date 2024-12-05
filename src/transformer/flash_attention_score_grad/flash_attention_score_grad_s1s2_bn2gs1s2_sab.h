@@ -648,10 +648,13 @@ FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CopyInAttenMaskBool(LocalTensor
                                                                      int64_t attenMaskOffset, uint32_t s1Extend,
                                                                      uint32_t s2Extend)
 {
-    DataCopyPad(dstTensor, attenMaskU8Gm[attenMaskOffset],
-                {static_cast<uint16_t>(s1Extend), static_cast<uint16_t>(s2Extend * sizeof(uint8_t)),
-                 static_cast<uint16_t>((attenMaskDimS2 - s2Extend) * sizeof(uint8_t)), 0},
-                {false, 0, 0, 0});
+    AscendC::DataCopyExtParams intriParams;
+    intriParams.blockCount = s1Extend;
+    intriParams.blockLen = s2Extend * sizeof(uint8_t);
+    intriParams.srcStride = (attenMaskDimS2 - s2Extend) * sizeof(uint8_t);
+    intriParams.dstStride = 0;
+    intriParams.rsv = 0;
+    DataCopyPad(dstTensor, attenMaskU8Gm[attenMaskOffset], intriParams, {false, 0, 0, 0});
 }
 
 template <typename FAGT>
