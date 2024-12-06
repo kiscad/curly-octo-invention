@@ -3145,10 +3145,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     uint64_t S = type == TYPE_Q ? dimS1 : dimS2;
 
     // tiling S
-    uint64_t maxS = postUbBaseSize / dimDAlign;
-    uint64_t procS = maxS > S ? S : maxS;
-    uint64_t remainS = (S % maxS == 0) ? maxS : (S % maxS);
-    uint64_t processLoop = (S + maxS - 1) / maxS;
+    uint64_t procS = postUbBaseSize / dimDAlign;
+    uint64_t remainS = (S % procS == 0) ? procS : (S % procS);
+    uint64_t processLoop = (S + procS - 1) / procS;
     uint64_t SIdx = 0;
 
     for (uint64_t i = 0; i < processLoop; i++) {
@@ -3269,7 +3268,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     uint64_t calBIndex = calIndices.bIndex;
     uint64_t calN2Index = calIndices.n2Index;
     uint64_t gmOffset = 0;
+
     uint16_t procS = postUbBaseSize / dimDAlign;
+    uint64_t remainS = (S % procS == 0) ? procS : (S % procS);
     uint64_t loop = (S + procS - 1) / procS;
     uint64_t loopOffset = 0;
     
@@ -3285,12 +3286,13 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FOR
     }
 
     for (uint64_t i = 0; i < loop; ++i) {
+        if (i == loop - 1) {
+            procS = remainS;
+        }
         if (i > 0) {
             wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
         }
-        if (i == loop - 1) {
-            procS = S % procS;
-        }
+
         PostCalND(workspaceGm, outGm, procS, gmOffset, type);
 
         if (i < loop - 1) {
