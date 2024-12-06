@@ -14,29 +14,11 @@
  */
 
 #include "tests/utils/platform.h"
+#include "platform/platform_info.h"
 
 using Platform = ops::adv::tests::utils::Platform;
 
 namespace fe {
-enum class LocalMemType {
-    L0_A = 0,
-    L0_B = 1,
-    L0_C = 2,
-    L1 = 3,
-    L2 = 4,
-    UB = 5,
-    HBM = 6,
-    RESERVED
-};
-
-class PlatFormInfos {
-public:
-    uint32_t GetCoreNum(void) const;
-    bool GetPlatformRes(const std::string &label, const std::string &key, std::string &val);
-    bool GetPlatformResWithLock(const std::string &label, const std::string &key, std::string &val);
-    void GetLocalMemSize(const LocalMemType &mem_type, uint64_t &size);
-    void GetLocalMemBw(const LocalMemType &mem_type, uint64_t &bw_size);
-};
 
 uint32_t PlatFormInfos::GetCoreNum(void) const
 {
@@ -86,12 +68,12 @@ void PlatFormInfos::GetLocalMemBw(const LocalMemType &mem_type, uint64_t &bw_siz
     }
 }
 
-class PlatformInfoManager {
-    uint32_t GetPlatformInstanceByDevice(unsigned int const &, fe::PlatFormInfos &);
-    uint32_t InitializePlatformInfo();
-};
+PlatformInfoManager& PlatformInfoManager::Instance() {
+    static PlatformInfoManager pf;
+    return pf;
+}
 
-uint32_t PlatformInfoManager::GetPlatformInstanceByDevice(unsigned int const &, fe::PlatFormInfos &)
+uint32_t PlatformInfoManager::GetPlatformInstanceByDevice(const uint32_t &device_id, PlatFormInfos &platform_infos)
 {
     return 0;
 }
@@ -100,6 +82,15 @@ uint32_t PlatformInfoManager::InitializePlatformInfo()
 {
     return 0;
 }
+
+uint32_t PlatformInfoManager::GetPlatformInfoWithOutSocVersion(PlatformInfo &platform_info,
+                                                               OptionalInfo &opti_info) {
+    opti_info.soc_version = "910B";
+    return 0;
+}
+
+PlatformInfoManager::PlatformInfoManager() {}
+PlatformInfoManager::~PlatformInfoManager() {}
 
 } // namespace fe
 
@@ -114,6 +105,7 @@ enum class SocVersion {
 class PlatformInfo {
 public:
     SocVersion GetSocVersion() const;
+    fe::PlatFormInfos *GetPlatformInfos() const;
 };
 
 SocVersion PlatformInfo::GetSocVersion() const
@@ -133,5 +125,10 @@ static PlatformInfo platformInfo;
 
 const PlatformInfo &GetCurrentPlatformInfo() {
     return platformInfo;
+}
+
+fe::PlatFormInfos *PlatformInfo::GetPlatformInfos() const {
+    fe::PlatFormInfos *platformOriInfo = nullptr;
+    return platformOriInfo;
 }
 } // namespace op

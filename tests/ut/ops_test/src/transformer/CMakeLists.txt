@@ -12,6 +12,7 @@ set(flash_attention_score_grad_alias flash_attention)
 
 set(_CLANG_NOT_SUPPORTED_OP_LIST
         ffn
+        grouped_matmul
         incre_flash_attention
         prompt_flash_attention
         prompt_flash_attention_rectification

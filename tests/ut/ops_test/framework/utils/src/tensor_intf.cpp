@@ -83,7 +83,7 @@ std::string TensorIntf::GetTilingStr() const
                   R"(", )" + R"("shape": )" + TensorIntf::ToString(this->shapes_[i]) + R"(, )" + R"("ori_shape": )" +
                   TensorIntf::ToString(this->shapes_[i]) + R"( })";
             finalStr += str;
-            finalStr += ";";
+            finalStr += ",";
         }
         str = R"({ )"
               R"("name": ")" +
@@ -110,6 +110,11 @@ const gert::Shape &TensorIntf::Shape() const
 const std::vector<int64_t> &TensorIntf::ShapeView() const
 {
     return shapeView_;
+}
+
+const std::vector<std::vector<int64_t>> &TensorIntf::ShapesView() const
+{
+    return shapesView_;
 }
 
 const std::string &TensorIntf::ShapeType() const

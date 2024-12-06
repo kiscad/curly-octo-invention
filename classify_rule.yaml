@@ -93,6 +93,18 @@ src:
             options:
               - ffn
 
+    grouped_matmul:
+      module: True
+      src:
+        - src/transformer/grouped_matmul
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/grouped_matmul
+            options:
+              - grouped_matmul
+
     incre_flash_attention:
       module: True
       src:

@@ -61,6 +61,8 @@ public:
     const std::string &Name() const;
     const gert::Shape &Shape() const;
     const std::vector<int64_t> &ShapeView() const;
+    const std::vector<std::vector<int64_t>> &ShapesView() const;
+
     const std::string &ShapeType() const;
     ge::DataType GetDataType() const;
     ge::Format GetFormat() const;
