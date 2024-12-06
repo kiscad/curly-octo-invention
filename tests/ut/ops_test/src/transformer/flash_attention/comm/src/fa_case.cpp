@@ -213,21 +213,17 @@ bool FaCase::Run()
     if (!mForward.ProcessTiling(mName)) {
         return false;
     }
-#ifndef __clang__   // Clang 编译器暂不支持Kernel侧用例执行
     if (!mForward.ProcessKernel(mName)) {
         return false;
     }
-#endif
 #endif
 #ifdef TESTS_UT_OPS_TEST_FAG
     if (!mReverse.ProcessTiling(mName)) {
         return false;
     }
-#ifndef __clang__   // Clang 编译器暂不支持Kernel侧用例执行
     if (!mReverse.ProcessKernel(mName)) {
         return false;
     }
-#endif
 #endif
     return true;
 }

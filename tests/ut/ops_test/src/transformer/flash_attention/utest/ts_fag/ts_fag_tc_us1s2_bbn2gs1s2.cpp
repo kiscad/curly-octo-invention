@@ -47,11 +47,9 @@ public:
                 return false;
             }
         }
-#ifndef __clang__   // Clang 编译器暂不支持Kernel侧用例执行
         if (!mReverse.ProcessKernel(mName)) {
             return false;
         }
-#endif
         return true;
     }
 };
