@@ -39,6 +39,7 @@ cmake:
     - README.md
     - cmake/OWNERS
     - cmake/func_utest.cmake
+    - cmake/intf_pub_utest.cmake
   tests:
     ut:
       ops_test:
@@ -167,7 +168,7 @@ src:
             src:
               - tests/ut/ops_test/src/transformer/moe_init_routing_v2
             options:
-              - moe_init_routing_v2          
+              - moe_init_routing_v2
 
   utils:
     module: True
