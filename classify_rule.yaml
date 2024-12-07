@@ -38,6 +38,7 @@ cmake:
     - OWNERS
     - README.md
     - cmake/OWNERS
+    - cmake/func_utest.cmake
   tests:
     ut:
       ops_test:
