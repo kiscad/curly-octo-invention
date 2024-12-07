@@ -23,6 +23,22 @@
 #include <exe_graph/runtime/tiling_context.h>
 #include <register/op_impl_registry.h>
 
+/**
+ * 以下参数宏声明要与 FA/FAG Kernel 入口函数保持一致.
+ */
+#define FAS_KERNEL_PARAM                                                                                               \
+    (uint8_t * query, uint8_t * key, uint8_t * value, uint8_t * pse, uint8_t * dropMask, uint8_t * paddingMask,        \
+     uint8_t * attenMask, uint8_t * prefix, uint8_t * actualSeqLengths, uint8_t * actualSeqLengthsKv,                  \
+     uint8_t * qStartIdx, uint8_t * kvStartIdx, uint8_t * softmaxMax, uint8_t * softmaxSum, uint8_t * softmaxOut,      \
+     uint8_t * attentionOut, uint8_t * workspace, uint8_t * tiling)
+
+#define FAG_KERNEL_PARAM                                                                                               \
+    (uint8_t * query, uint8_t * key, uint8_t * value, uint8_t * dy, uint8_t * pse_shift, uint8_t * drop_mask,          \
+     uint8_t * padding_mask, uint8_t * atten_mask, uint8_t * softmax_max, uint8_t * softmax_sum, uint8_t * softmax_in, \
+     uint8_t * attention_in, uint8_t * prefix, uint8_t * actual_seq_qlen, uint8_t * actual_seq_kvlen,                  \
+     uint8_t * q_start_idx, uint8_t * kv_start_idx, uint8_t * dq, uint8_t * dk, uint8_t * dv, uint8_t * dpse,          \
+     uint8_t * workspace, uint8_t * tiling_data)
+
 namespace ops::adv::tests::fa {
 
 /**
@@ -33,6 +49,9 @@ public:
     using OpInfo = ops::adv::tests::utils::OpInfo;
     using Context = ops::adv::tests::utils::Context;
     using FaParam = ops::adv::tests::fa::FaParam;
+
+    typedef void(*FasKernelFunc) FAS_KERNEL_PARAM;
+    typedef void(*FagKernelFunc) FAG_KERNEL_PARAM;
 
     class DoTilingParam {
     public:
@@ -77,8 +96,15 @@ public:
     static void PreTilingRunCbf_SetPlatformInfoNull(FaCase::DoTilingParam &tilingParam);
 
 protected:
+    std::string mFasOriginTilingFuncName;
+    std::string mFagOriginTilingFuncName;
+    void *mFasKernelFunc = nullptr;
+    void *mFagKernelFunc = nullptr;
+
+protected:
     bool InitParam() override;
     bool InitOpInfo() override;
+    bool InitOpInfoCtx();
     bool InitOriginTilingFunc();
     bool InitCurrentCasePtr() override;
 };

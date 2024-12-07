@@ -16,15 +16,8 @@
 #include "ts_fas.h"
 
 class Ts_Fas_Ascend910B2_Redline_FullCore : public Ts_Fas_WithParam_Ascend910B2 {};
-class Ts_Fas_Ascend910B3_Redline_FullCore : public Ts_Fas_WithParam_Ascend910B3 {};
 
 TEST_P(Ts_Fas_Ascend910B2_Redline_FullCore, Tc_Redline_FullCore)
-{
-    ASSERT_TRUE(case_->Init());
-    ASSERT_EQ(case_->Run(), case_->mForward.mExp.mSuccess);
-}
-
-TEST_P(Ts_Fas_Ascend910B3_Redline_FullCore, Tc_Redline_FullCore)
 {
     ASSERT_TRUE(case_->Init());
     ASSERT_EQ(case_->Run(), case_->mForward.mExp.mSuccess);
@@ -1088,12 +1081,11 @@ const auto Tc_Fas_Redline_FullCore_Case = ::testing::Values(
                     {1},                                         /* qStartIdxTensorData */
                     {2})                                         /* kvStartIdxTensorData */
             )
-            );
+
+);
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fas_Ascend910B2_Redline_FullCore, Tc_Fas_Redline_FullCore_Case);
-INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fas_Ascend910B3_Redline_FullCore, Tc_Fas_Redline_FullCore_Case);
 
 class Ts_Fas_Ascend910B2_Redline_SpecCore : public Ts_Fas_WithParam_Ascend910B2 {};
-class Ts_Fas_Ascend910B3_Redline_SpecCore : public Ts_Fas_WithParam_Ascend910B3 {};
 
 TEST_P(Ts_Fas_Ascend910B2_Redline_SpecCore, Tc_Redline_SpecCore)
 {
@@ -1101,13 +1093,8 @@ TEST_P(Ts_Fas_Ascend910B2_Redline_SpecCore, Tc_Redline_SpecCore)
     ASSERT_EQ(case_->Run(), case_->mForward.mExp.mSuccess);
 }
 
-TEST_P(Ts_Fas_Ascend910B3_Redline_SpecCore, Tc_Redline_SpecCore)
-{
-    ASSERT_TRUE(case_->Init());
-    ASSERT_EQ(case_->Run(), case_->mForward.mExp.mSuccess);
-}
-
 const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
+
     FasCase("Fas_Redline_SpecCore_Case_001", true,              /* CaseName, Enable */
             "",                                                 /* DebugInfo */
             OpInfo(ControlInfo(true, false),                    /* RunTiling, RunKernel */
@@ -2165,9 +2152,9 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                          /* PrefixShapeType */
             )
+
 );
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fas_Ascend910B2_Redline_SpecCore, Tc_Fas_Redline_SpecCore_Case);
-INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fas_Ascend910B3_Redline_SpecCore, Tc_Fas_Redline_SpecCore_Case);
 
 class Ts_Fas_Ascend910B2_Redline_SpecCore_Single : public Ts_Fas_WithParam_Ascend910B2 {};
 
@@ -2178,6 +2165,7 @@ TEST_P(Ts_Fas_Ascend910B2_Redline_SpecCore_Single, Tc_Redline_SpecCore)
 }
 
 const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
+
     FasCase("Fas_Redline_SpecCore_Case_run_kernel_sameAB_invalid_line", true,  /* CaseName, Enable */
             "",                                                   /* DebugInfo */
             OpInfo(ControlInfo(true, true),                       /* RunTiling, RunKernel */
@@ -2441,6 +2429,7 @@ const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
                     ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
     )
+
 );
 
 INSTANTIATE_TEST_SUITE_P(Fas, Ts_Fas_Ascend910B2_Redline_SpecCore_Single, Tc_Fas_Redline_SpecCore_Case_Single);

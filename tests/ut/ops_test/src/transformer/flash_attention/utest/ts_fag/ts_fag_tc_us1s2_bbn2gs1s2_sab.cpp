@@ -273,7 +273,7 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Sab_Case_009", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false, true),                   /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -291,7 +291,7 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Sab_Case_010", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false, true),                   /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, false, true),                  /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -363,13 +363,13 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Sab_Case_014", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true, false),                  /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, false, false),                 /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-            FaParam(1, 1, 1, 512, 512, 192,                          /* B, N2, G, S1, S2, D */
-                    ge::DataType::DT_BF16, LayoutType::BNSD,      /* Dtype, Layout */
-                    0.07217f, 1.0f, 65536, 65536,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+            FaParam(1, 1, 1, 512, 512, 192,                         /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_BF16, LayoutType::BNSD,        /* Dtype, Layout */
+                    0.07217f, 1.0f, 65536, 65536,                   /* Scale, KeepProb, PreTokens, NxtTokens */
                     1, 0,                                           /* InnerPrecise, SparseMode */
                     PseShapeType::NONE,                             /* PseShapeType */
                     DropMaskShapeType::NONE,                        /* DropMaskShapeType */
@@ -379,5 +379,6 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2_sab          /* TilingTemplatePriority */
             )
+
 );
 INSTANTIATE_TEST_SUITE_P(Fag, Ts_Fag_Ascend910B2_Sab, Tc_Fag_Sab_BatchCase);

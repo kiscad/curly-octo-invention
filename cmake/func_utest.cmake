@@ -384,6 +384,7 @@ endfunction()
   multi_value_keywords:
       SOURCES_EXT                       : 可选参数, 额外源文件
       TILING_DATA_DEF_H                 : 可选参数, 算子 Kernel 所需 TilingData 定义头文件
+      PRIVATE_INCLUDES_EXT              : 可选参数, 额外头文件搜索路径
       PRIVATE_COMPILE_DEFINITIONS_EXT   : 可选参数, 额外编译宏
 备注说明:
   本函数提供编译算子对应 kernel.a 的功能. 下面介绍在调用本函数时所需了解的一些背景知识和注意事项.
@@ -410,7 +411,7 @@ function(OpsTest_Level1_AddOpKernelStatic)
             TMP
             ""
             "SUB_SYSTEM;BRIEF;SNAKE"
-            "SOURCES_EXT;TILING_DATA_DEF_H;PRIVATE_COMPILE_DEFINITIONS_EXT"
+            "SOURCES_EXT;TILING_DATA_DEF_H;PRIVATE_INCLUDES_EXT;PRIVATE_COMPILE_DEFINITIONS_EXT"
             ""
             ${ARGN}
     )
@@ -443,7 +444,7 @@ function(OpsTest_Level1_AddOpKernelStatic)
     list(APPEND _Sources ${TMP_SOURCES_EXT})
     set(_PrivateIncludeDirectories
             ${_OpsTest_GenDirInc}
-            ${OPS_ADV_DIR}/src/utils/inc/kernel
+            ${TMP_PRIVATE_INCLUDES_EXT}
     )
     get_filename_component(_Inc "${OPS_ADV_DIR}/src/${TMP_SUB_SYSTEM}/${TMP_SNAKE}" REALPATH)
     if (EXISTS "${_Inc}")
@@ -522,6 +523,9 @@ endfunction()
       SNAKE : 必选参数, 用于指定算子全名, 如 flash_attention_score_grad
       TILING_DATA_DEF_BRIEF: 可选参数, 用于指定链接的 TilingData 头文件目标
   multi_value_keywords:
+      SOURCES_EXT                  : 可选参数, 额外源文件
+      SOURCES_EXT_FORCE            : 可选参数, 强制使用 SOURCES_EXT 指定的额外源文件 (Common), 不再自动寻找 comm 下源文件
+      PUBLIC_INCLUDES_EXT          : 可选参数, 额外头文件搜索路径(public)
       PRIVATE_INCLUDES_EXT         : 可选参数, 额外头文件搜索路径
       PRIVATE_LINK_LIBRARIES_EXT   : 可选参数, 额外链接库
       PRIVATE_COMPILE_DEFINITIONS  : 可选参数, 额外的编译宏定义
@@ -531,28 +535,44 @@ function(OpsTest_Level1_AddUTestCommonStatic)
             TMP
             ""
             "BRIEF;SNAKE;TILING_DATA_DEF_BRIEF"
-            "PRIVATE_INCLUDES_EXT;PRIVATE_LINK_LIBRARIES_EXT;PRIVATE_COMPILE_DEFINITIONS"
+            "SOURCES_EXT;SOURCES_EXT_FORCE;PUBLIC_INCLUDES_EXT;PRIVATE_INCLUDES_EXT;PRIVATE_LINK_LIBRARIES_EXT;PRIVATE_COMPILE_DEFINITIONS"
             ""
             ${ARGN}
     )
     if (NOT TMP_TILING_DATA_DEF_BRIEF)
         set(TMP_TILING_DATA_DEF_BRIEF ${TMP_BRIEF})
     endif ()
+
+    # 强制指定源码处理
+    set(_Src1)
+    set(_Src2)
+    set(_Common_Sources ${TMP_SOURCES_EXT})
+    if (NOT TMP_SOURCES_EXT_FORCE)
+        if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/comm)
+            if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/comm/inc)
+                aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/comm/src _Src1)
+            else ()
+                file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/comm/*.cc")
+                file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/comm/*.cpp")
+            endif ()
+        endif ()
+    endif ()
+    list(APPEND _Common_Sources ${_Src1} ${_Src2})
+    list(REMOVE_DUPLICATES _Common_Sources)
+
     set(_Target_UTest_Common)
-    if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/comm)
+    if (_Common_Sources)
         set(_Target_UTest_Common ${UTest_NamePrefix}_${TMP_BRIEF}_UTest_Common)
         add_library(${_Target_UTest_Common} STATIC)
+        target_sources(${_Target_UTest_Common} PRIVATE ${_Common_Sources})
         if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/comm/inc)
-            aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/comm/src _Common_Sources)
-            target_sources(${_Target_UTest_Common} PRIVATE ${_Common_Sources})
             target_include_directories(${_Target_UTest_Common} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/comm/inc)
-        else ()
-            file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/comm/*.cc")
-            file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/comm/*.cpp")
-            target_sources(${_Target_UTest_Common} PRIVATE ${_Src1} ${_Src2})
+        elseif (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/comm)
             target_include_directories(${_Target_UTest_Common} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/comm)
         endif ()
         target_include_directories(${_Target_UTest_Common}
+                PUBLIC
+                    ${TMP_PUBLIC_INCLUDES_EXT}
                 PRIVATE
                     ${ASCEND_CANN_PACKAGE_PATH}/include
                     ${TMP_PRIVATE_INCLUDES_EXT}
@@ -603,6 +623,8 @@ function(OpsTest_Level1_AddUTestCaseStatic)
     if (NOT TMP_TILING_DATA_DEF_BRIEF)
         set(TMP_TILING_DATA_DEF_BRIEF ${TMP_BRIEF})
     endif ()
+
+    # 强制指定源码处理
     set(_UTest_Sources ${TMP_SOURCES_EXT})
     if (NOT TMP_SOURCES_EXT_FORCE)
         file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/*.cc")
@@ -668,6 +690,8 @@ function(OpsTest_Level1_AddUTestAclnnCaseStatic)
     if (NOT TMP_TILING_DATA_DEF_BRIEF)
         set(TMP_TILING_DATA_DEF_BRIEF ${TMP_BRIEF})
     endif ()
+
+    # 强制指定源码处理
     set(_UTest_Aclnn_Sources ${TMP_SOURCES_EXT})
     if (NOT TMP_SOURCES_EXT_FORCE)
         file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/*.cc")
@@ -727,7 +751,11 @@ endfunction()
       TILING_PRIVATE_LINK_LIBRARIES_EXT         : 透传参数, 详情参见 OpsTest_Level1_AddOpTilingShared 函数说明
       KERNEL_SOURCES_EXT                        : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelStatic 函数说明
       KERNEL_TILING_DATA_DEF_H                  : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelStatic 函数说明
+      KERNEL_PRIVATE_INCLUDES_EXT               : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelStatic 函数说明
       KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT    : 透传参数, 详情参见 OpsTest_Level1_AddOpKernelStatic 函数说明
+      UTEST_COMMON_SOURCES_EXT                  : 透传参数, 详情参见 OpsTest_Level1_AddUTestCommonStatic 函数说明
+      UTEST_COMMON_SOURCES_EXT_FORCE            : 透传参数, 详情参见 OpsTest_Level1_AddUTestCommonStatic 函数说明
+      UTEST_COMMON_PUBLIC_INCLUDES_EXT          : 透传参数, 详情参见 OpsTest_Level1_AddUTestCommonStatic 函数说明
       UTEST_COMMON_PRIVATE_INCLUDES_EXT         : 透传参数, 详情参见 OpsTest_Level1_AddUTestCommonStatic 函数说明
       UTEST_COMMON_PRIVATE_COMPILE_DEFINITIONS  : 透传参数, 详情参见 OpsTest_Level1_AddUTestCommonStatic 函数说明
       UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT   : 透传参数, 详情参见 OpsTest_Level1_AddUTestCommonStatic 函数说明
@@ -747,7 +775,7 @@ function(OpsTest_Level2_AddOp)
             TMP
             ""
             "SUB_SYSTEM;BRIEF;SNAKE;TILING_DATA_DEF_BRIEF"
-            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;PROTO_SOURCES_EXT;PROTO_PRIVATE_INCLUDES_EXT;PROTO_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;UTEST_COMMON_PRIVATE_INCLUDES_EXT;UTEST_COMMON_PRIVATE_COMPILE_DEFINITIONS;UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT;UTEST_SOURCES_EXT;UTEST_SOURCES_EXT_FORCE;UTEST_PRIVATE_INCLUDES_EXT;UTEST_PRIVATE_COMPILE_DEFINITIONS;UTEST_PRIVATE_LINK_LIBRARIES_EXT;UTEST_ACLNN_SOURCES_EXT;UTEST_ACLNN_SOURCES_EXT_FORCE;UTEST_ACLNN_PRIVATE_INCLUDES_EXT;UTEST_ACLNN_PRIVATE_COMPILE_DEFINITIONS;UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
+            "OPAPI_SOURCES_EXT;OPAPI_PRIVATE_INCLUDES_EXT;OPAPI_PRIVATE_LINK_LIBRARIES_EXT;PROTO_SOURCES_EXT;PROTO_PRIVATE_INCLUDES_EXT;PROTO_PRIVATE_LINK_LIBRARIES_EXT;TILING_SOURCES_EXT;TILING_PRIVATE_INCLUDES_EXT;TILING_PRIVATE_LINK_LIBRARIES_EXT;KERNEL_SOURCES_EXT;KERNEL_TILING_DATA_DEF_H;KERNEL_PRIVATE_INCLUDES_EXT;KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT;UTEST_COMMON_SOURCES_EXT;UTEST_COMMON_SOURCES_EXT_FORCE;UTEST_COMMON_PUBLIC_INCLUDES_EXT;UTEST_COMMON_PRIVATE_INCLUDES_EXT;UTEST_COMMON_PRIVATE_COMPILE_DEFINITIONS;UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT;UTEST_SOURCES_EXT;UTEST_SOURCES_EXT_FORCE;UTEST_PRIVATE_INCLUDES_EXT;UTEST_PRIVATE_COMPILE_DEFINITIONS;UTEST_PRIVATE_LINK_LIBRARIES_EXT;UTEST_ACLNN_SOURCES_EXT;UTEST_ACLNN_SOURCES_EXT_FORCE;UTEST_ACLNN_PRIVATE_INCLUDES_EXT;UTEST_ACLNN_PRIVATE_COMPILE_DEFINITIONS;UTEST_ACLNN_PRIVATE_LINK_LIBRARIES_EXT"
             ""
             ${ARGN}
     )
@@ -777,17 +805,21 @@ function(OpsTest_Level2_AddOp)
             PRIVATE_LINK_LIBRARIES_EXT          ${TMP_TILING_PRIVATE_LINK_LIBRARIES_EXT}
     )
     OpsTest_Level1_AddOpKernelStatic(
-            SUB_SYSTEM                          ${TMP_SUB_SYSTEM}
-            BRIEF                               ${TMP_BRIEF}
-            SNAKE                               ${TMP_SNAKE}
-            SOURCES_EXT                         ${TMP_KERNEL_SOURCES_EXT}
-            TILING_DATA_DEF_H                   ${TMP_KERNEL_TILING_DATA_DEF_H}
-            PRIVATE_COMPILE_DEFINITIONS_EXT     ${TMP_KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT}
+            SUB_SYSTEM                       ${TMP_SUB_SYSTEM}
+            BRIEF                            ${TMP_BRIEF}
+            SNAKE                            ${TMP_SNAKE}
+            SOURCES_EXT                      ${TMP_KERNEL_SOURCES_EXT}
+            TILING_DATA_DEF_H                ${TMP_KERNEL_TILING_DATA_DEF_H}
+            PRIVATE_INCLUDES_EXT             ${TMP_KERNEL_PRIVATE_INCLUDES_EXT}
+            PRIVATE_COMPILE_DEFINITIONS_EXT  ${TMP_KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT}
     )
     OpsTest_Level1_AddUTestCommonStatic(
             BRIEF                               ${TMP_BRIEF}
             SNAKE                               ${TMP_SNAKE}
+            SOURCES_EXT                         ${TMP_UTEST_COMMON_SOURCES_EXT}
+            SOURCES_EXT_FORCE                   ${TMP_UTEST_COMMON_SOURCES_EXT_FORCE}
             TILING_DATA_DEF_BRIEF               ${TMP_TILING_DATA_DEF_BRIEF}
+            PUBLIC_INCLUDES_EXT                 ${TMP_UTEST_COMMON_PUBLIC_INCLUDES_EXT}
             PRIVATE_INCLUDES_EXT                ${TMP_UTEST_COMMON_PRIVATE_INCLUDES_EXT}
             PRIVATE_COMPILE_DEFINITIONS         ${TMP_UTEST_COMMON_PRIVATE_COMPILE_DEFINITIONS}
             PRIVATE_LINK_LIBRARIES_EXT          ${TMP_UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT}
@@ -950,7 +982,7 @@ function(OpsTest_AddLaunch)
     set(_UTest_OpTilingLibrary)
     set(_UTest_Main)                     # UTest 用例可执行程序(常规)
     set(_UTest_Main_Aclnn)               # UTest 用例可执行程序(Aclnn)
-    set(_Utest_Executable)               # 为提高PR场景执行效率, PR场景各可执行文件并行执行, 否则串行执行
+    set(_Utest_ExecutableList)               # 为提高PR场景执行效率, PR场景各可执行文件并行执行, 否则串行执行
 
     # OpApi 动态库(可选)
     OpsTest_AddOpApiShared()
@@ -993,7 +1025,7 @@ function(OpsTest_AddLaunch)
             if (TESTS_UT_OPS_TEST_CI_PR)
                 OpsTest_RunLaunch(TARGET ${_UTest_Main} EXECUTABLE ${_UTest_Main})
             else ()
-                list(APPEND _Utest_Executable ${_UTest_Main})
+                list(APPEND _Utest_ExecutableList ${_UTest_Main})
             endif ()
         endforeach ()
     endif ()
@@ -1021,37 +1053,43 @@ function(OpsTest_AddLaunch)
         endif ()
     endif ()
     if (_OpsTestUt_UTestAclnnCaseLibraries AND _ACLNN_UTEST_SUPPORTED)
-        set(_UTest_Main_Aclnn ${UTest_NamePrefix}_Main_Aclnn)
-        add_executable(${_UTest_Main_Aclnn})
-        target_sources(${_UTest_Main_Aclnn} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/framework/main_aclnn.cpp)
-        target_compile_options(${_UTest_Main_Aclnn} PRIVATE -fPIC)
-        target_link_libraries(${_UTest_Main_Aclnn}
-                PRIVATE
-                    -Wl,--no-as-needed
-                    -Wl,--whole-archive
-                    $<BUILD_INTERFACE:intf_pub_utest>
-                    GTest::gtest
-                    $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
-                    ${_OpsTestUt_UTestAclnnCaseLibraries}
-                    ${UTest_NamePrefix}_Stubs
-                    ${UTest_NamePrefix}_Utils
-                    ${_UTest_OpApiLibrary}
-                    -Wl,--as-needed
-                    -Wl,--no-whole-archive
-                    c_sec
-        )
-        add_dependencies(${_UTest_Main_Aclnn} ${_UTest_OpProtoLibrary} ${_UTest_OpTilingLibrary})
-        add_dependencies(ops_test_utest ${_UTest_Main_Aclnn})
-        if (TESTS_UT_OPS_TEST_CI_PR)
-            OpsTest_RunLaunch(TARGET ${_UTest_Main_Aclnn} EXECUTABLE ${_UTest_Main_Aclnn})
-        else ()
-            list(APPEND _Utest_Executable ${_UTest_Main_Aclnn})
-        endif ()
+        # 支持按算子分离可执行文件, 便于彼此冲突的 Kernel 侧编译宏设置
+        foreach (_OpsTestUt_UTestAclnnCaseLibrary ${_OpsTestUt_UTestAclnnCaseLibraries})
+            # 获取算子工程名
+            string(REPLACE "_UTest_Case_Aclnn" "" _OpBrief ${_OpsTestUt_UTestAclnnCaseLibrary})
+            string(REPLACE "UTest_" "" _OpBrief ${_OpBrief})
+            set(_UTest_Main_Aclnn ${UTest_NamePrefix}_Main_Aclnn_${_OpBrief})
+            add_executable(${_UTest_Main_Aclnn})
+            target_sources(${_UTest_Main_Aclnn} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/framework/main_aclnn.cpp)
+            target_compile_options(${_UTest_Main_Aclnn} PRIVATE -fPIC)
+            target_link_libraries(${_UTest_Main_Aclnn}
+                    PRIVATE
+                        -Wl,--no-as-needed
+                        -Wl,--whole-archive
+                        $<BUILD_INTERFACE:intf_pub_utest>
+                        GTest::gtest
+                        $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
+                        ${_OpsTestUt_UTestAclnnCaseLibrary}
+                        ${UTest_NamePrefix}_Stubs
+                        ${UTest_NamePrefix}_Utils
+                        ${_UTest_OpApiLibrary}
+                        -Wl,--as-needed
+                        -Wl,--no-whole-archive
+                        c_sec
+            )
+            add_dependencies(${_UTest_Main_Aclnn} ${_UTest_OpProtoLibrary} ${_UTest_OpTilingLibrary})
+            add_dependencies(ops_test_utest ${_UTest_Main_Aclnn})
+            if (TESTS_UT_OPS_TEST_CI_PR)
+                OpsTest_RunLaunch(TARGET ${_UTest_Main_Aclnn} EXECUTABLE ${_UTest_Main_Aclnn})
+            else ()
+                list(APPEND _Utest_ExecutableList ${_UTest_Main_Aclnn})
+            endif ()
+        endforeach ()
     endif ()
 
     # 为提高PR场景执行效率, PR场景各可执行文件并行执行, 否则串行执行
     if (NOT TESTS_UT_OPS_TEST_CI_PR)
-        foreach (_Exe ${_Utest_Executable})
+        foreach (_Exe ${_Utest_ExecutableList})
             OpsTest_RunLaunch(TARGET ops_test_utest EXECUTABLE ${_Exe})
         endforeach ()
     endif ()

@@ -51,7 +51,7 @@ list(APPEND _FA_OpTilingSourcesExt ${_Src1} ${_Src2} ${_Src3} ${_Src4})
 
 set(_FA_OpTilingPrivateIncludesExt)
 
-file(GLOB _FASG_OpKernelTilingDataDefH_def "${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*_def.h")
+file(GLOB _FAG_OpKernelTilingDataDefH_def "${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*_def.h")
 set(_FA_OpKernelTilingDataDefH
         # 公共
         ${OPS_ADV_DIR}/src/utils/inc/tiling/data_copy_transpose_tiling_def.h
@@ -60,32 +60,39 @@ set(_FA_OpKernelTilingDataDefH
         # FAG
         ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling.h
         ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling_common.h
-        ${_FASG_OpKernelTilingDataDefH_def}
+        ${_FAG_OpKernelTilingDataDefH_def}
 )
 
 set(_FA_OpKernelSourcesExt)
+
+set(_FA_OpKernelPrivateIncludesExt
+        ${OPS_ADV_DIR}/src/utils/inc/kernel
+)
 
 set(_FA_OpKernelPrivateCompileDefinitionsExt
         KernelCtrlParam flash_attention_score,flash_attention_score_grad fp16 ORIG_DTYPE_QUERY=DT_FLOAT16 DTYPE_DQ=half       KFC_L1_RESERVER_SIZE=0
         KernelCtrlParam flash_attention_score,flash_attention_score_grad bf16 ORIG_DTYPE_QUERY=DT_BF16    DTYPE_DQ=bfloat16_t KFC_L1_RESERVER_SIZE=0
         KernelCtrlParam flash_attention_score,flash_attention_score_grad fp32 ORIG_DTYPE_QUERY=DT_FLOAT   DTYPE_DQ=float      KFC_L1_RESERVER_SIZE=0
 )
-set(_FA_UTestCommonPrivateIncludeExt)
+set(_FA_UTestCommonPrivateIncludeExt
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score/ophost
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost
+)
 set(_FA_UTestCommonPrivateLinkLibrariesExt
         ops_utils_tiling_headers        # 用于 FAG 指定模板优先级相关实现
         ${UTest_NamePrefix}_OpTiling    # 用于 FAG 指定模板优先级相关实现
         error_manager                   # 用于 FAG 指定模板优先级相关实现
 )
 
-set(_FA_UtestSourcesExtForce)
+set(_FA_UTestSourcesExtForce)
 file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fa/*.cc")
 file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fa/*.cpp")
-list(APPEND _FA_UtestSourcesExtForce ${_Src1} ${_Src2})
+list(APPEND _FA_UTestSourcesExtForce ${_Src1} ${_Src2})
 
-set(_FA_UtestAclnnSourcesExtForce)
+set(_FA_UTestAclnnSourcesExtForce)
 file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fa/*.cc")
 file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fa/*.cpp")
-list(APPEND _FA_UtestAclnnSourcesExtForce ${_Src1} ${_Src2})
+list(APPEND _FA_UTestAclnnSourcesExtForce ${_Src1} ${_Src2})
 
 set(_FA_UTestCompileDefinitions)
 
@@ -96,11 +103,11 @@ if (_TESTS_UT_OPS_TEST_FAS)
 
     file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fas/*.cc")
     file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fas/*.cpp")
-    list(APPEND _FA_UtestSourcesExtForce ${_Src1} ${_Src2})
+    list(APPEND _FA_UTestSourcesExtForce ${_Src1} ${_Src2})
 
     file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fas/*.cc")
     file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fas/*.cpp")
-    list(APPEND _FA_UtestAclnnSourcesExtForce ${_Src1} ${_Src2})
+    list(APPEND _FA_UTestAclnnSourcesExtForce ${_Src1} ${_Src2})
 
     list(APPEND _FA_UTestCompileDefinitions TESTS_UT_OPS_TEST_FAS)
 endif ()
@@ -112,11 +119,11 @@ if (_TESTS_UT_OPS_TEST_FAG)
 
     file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fag/*.cc")
     file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/ts_fag/*.cpp")
-    list(APPEND _FA_UtestSourcesExtForce ${_Src1} ${_Src2})
+    list(APPEND _FA_UTestSourcesExtForce ${_Src1} ${_Src2})
 
     file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fag/*.cc")
     file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/ts_fag/*.cpp")
-    list(APPEND _FA_UtestAclnnSourcesExtForce ${_Src1} ${_Src2})
+    list(APPEND _FA_UTestAclnnSourcesExtForce ${_Src1} ${_Src2})
 
     list(APPEND _FA_UTestCompileDefinitions TESTS_UT_OPS_TEST_FAG)
 endif ()
@@ -131,14 +138,15 @@ OpsTest_Level2_AddOp(
         TILING_PRIVATE_INCLUDES_EXT               ${_FA_OpTilingPrivateIncludesExt}
         KERNEL_SOURCES_EXT                        ${_FA_OpKernelSourcesExt}
         KERNEL_TILING_DATA_DEF_H                  ${_FA_OpKernelTilingDataDefH}
+        KERNEL_PRIVATE_INCLUDES_EXT               ${_FA_OpKernelPrivateIncludesExt}
         KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT    ${_FA_OpKernelPrivateCompileDefinitionsExt}
         UTEST_COMMON_PRIVATE_INCLUDES_EXT         ${_FA_UTestCommonPrivateIncludeExt}
         UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT   ${_FA_UTestCommonPrivateLinkLibrariesExt}
         UTEST_COMMON_PRIVATE_COMPILE_DEFINITIONS  ${_FA_UTestCompileDefinitions}
-        UTEST_SOURCES_EXT                         ${_FA_UtestSourcesExtForce}
+        UTEST_SOURCES_EXT                         ${_FA_UTestSourcesExtForce}
         UTEST_SOURCES_EXT_FORCE                   ON
         UTEST_PRIVATE_COMPILE_DEFINITIONS         ${_FA_UTestCompileDefinitions}
-        UTEST_ACLNN_SOURCES_EXT                   ${_FA_UtestAclnnSourcesExtForce}
+        UTEST_ACLNN_SOURCES_EXT                   ${_FA_UTestAclnnSourcesExtForce}
         UTEST_ACLNN_SOURCES_EXT_FORCE             ON
         UTEST_ACLNN_PRIVATE_COMPILE_DEFINITIONS   ${_FA_UTestCompileDefinitions}
 )

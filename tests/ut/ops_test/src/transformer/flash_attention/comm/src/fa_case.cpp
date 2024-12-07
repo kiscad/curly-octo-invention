@@ -23,14 +23,29 @@
 #include "tiling/fa/tiling_data.h"
 #include "tiling/tiling_templates_registry.h"
 
-using Case = ops::adv::tests::utils::Case;
-using Platform = ops::adv::tests::utils::Platform;
-using FaCase = ops::adv::tests::fa::FaCase;
+/**
+ * 以下函数声明需要保持与 CMakeList.txt 中调用 OpsTest_Level2_AddOp 函数时 KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT
+ * 参数所控制的 Kernel 入口一致.
+ */
+#ifdef TESTS_UT_OPS_TEST_FAS
+extern "C" __global__ __aicore__ void flash_attention_score_fp16 FAS_KERNEL_PARAM;
+extern "C" __global__ __aicore__ void flash_attention_score_fp32 FAS_KERNEL_PARAM;
+extern "C" __global__ __aicore__ void flash_attention_score_bf16 FAS_KERNEL_PARAM;
+#endif
+#ifdef TESTS_UT_OPS_TEST_FAG
+extern "C" __global__ __aicore__ void flash_attention_score_grad_fp16 FAG_KERNEL_PARAM;
+extern "C" __global__ __aicore__ void flash_attention_score_grad_fp32 FAG_KERNEL_PARAM;
+extern "C" __global__ __aicore__ void flash_attention_score_grad_bf16 FAG_KERNEL_PARAM;
+#endif
 
 namespace optiling {
 ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionScore(gert::TilingContext *context);
 ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionGradScore(gert::TilingContext *context);
 } // namespace optiling
+
+using Case = ops::adv::tests::utils::Case;
+using Platform = ops::adv::tests::utils::Platform;
+using FaCase = ops::adv::tests::fa::FaCase;
 
 namespace {
 
@@ -92,43 +107,6 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreGradTilingFuncStub(gert::Til
 
 } // namespace
 
-/**
- * 以下参数宏声明要与 FA/FAG Kernel 入口函数保持一致.
- */
-#define FAS_KERNEL_PARAM                                                                                               \
-    (__gm__ uint8_t * query, __gm__ uint8_t * key, __gm__ uint8_t * value, __gm__ uint8_t * pse,                       \
-     __gm__ uint8_t * dropMask, __gm__ uint8_t * paddingMask, __gm__ uint8_t * attenMask, __gm__ uint8_t * prefix,     \
-     __gm__ uint8_t * actualSeqLengths, __gm__ uint8_t * actualSeqLengthsKv, __gm__ uint8_t * qStartIdx,               \
-     __gm__ uint8_t * kvStartIdx, __gm__ uint8_t * softmaxMax, __gm__ uint8_t * softmaxSum,                            \
-     __gm__ uint8_t * softmaxOut, __gm__ uint8_t * attentionOut, __gm__ uint8_t * workspace, __gm__ uint8_t * tiling)
-
-#define FAG_KERNEL_PARAM                                                                                               \
-    (__gm__ uint8_t * query, __gm__ uint8_t * key, __gm__ uint8_t * value, __gm__ uint8_t * dy,                        \
-     __gm__ uint8_t * pse_shift, __gm__ uint8_t * drop_mask, __gm__ uint8_t * padding_mask,                            \
-     __gm__ uint8_t * atten_mask, __gm__ uint8_t * softmax_max, __gm__ uint8_t * softmax_sum,                          \
-     __gm__ uint8_t * softmax_in, __gm__ uint8_t * attention_in, __gm__ uint8_t * prefix,                              \
-     __gm__ uint8_t * actual_seq_qlen, __gm__ uint8_t * actual_seq_kvlen, __gm__ uint8_t * q_start_idx,                \
-     __gm__ uint8_t * kv_start_idx, __gm__ uint8_t * dq, __gm__ uint8_t * dk, __gm__ uint8_t * dv,                     \
-     __gm__ uint8_t * dpse, __gm__ uint8_t * workspace, __gm__ uint8_t * tiling_data)
-
-typedef void(*FasKernelFunc) FAS_KERNEL_PARAM;
-typedef void(*FagKernelFunc) FAG_KERNEL_PARAM;
-
-/**
- * 以下函数声明需要保持与 CMakeList.txt 中调用 OpsTest_Level2_AddOp 函数时 KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT
- * 参数所控制的 Kernel 入口一致.
- */
-#ifdef TESTS_UT_OPS_TEST_FAS
-extern "C" __global__ __aicore__ void flash_attention_score_fp16 FAS_KERNEL_PARAM;
-extern "C" __global__ __aicore__ void flash_attention_score_fp32 FAS_KERNEL_PARAM;
-extern "C" __global__ __aicore__ void flash_attention_score_bf16 FAS_KERNEL_PARAM;
-#endif
-#ifdef TESTS_UT_OPS_TEST_FAG
-extern "C" __global__ __aicore__ void flash_attention_score_grad_fp16 FAG_KERNEL_PARAM;
-extern "C" __global__ __aicore__ void flash_attention_score_grad_fp32 FAG_KERNEL_PARAM;
-extern "C" __global__ __aicore__ void flash_attention_score_grad_bf16 FAG_KERNEL_PARAM;
-#endif
-
 using namespace ops::adv::tests::fa;
 using TensorIntf = ops::adv::tests::utils::TensorIntf;
 
@@ -136,7 +114,7 @@ bool RunFlashAttention(void *func, uint64_t tilingKey, int64_t blockDim, std::ve
                        std::vector<TensorIntf *> &outputs, uint8_t *workspace, uint8_t *tilingData)
 {
     // Kernel 运行
-    auto kernelFunc = (FasKernelFunc)func;
+    auto kernelFunc = (FaCase::FasKernelFunc)func;
     ICPU_SET_TILING_KEY(tilingKey);
     ICPU_RUN_KF(kernelFunc, blockDim,
                 inputs[0]->GetDevData(),  // query
@@ -163,7 +141,7 @@ bool RunFlashAttentionGrad(void *func, uint64_t tilingKey, int64_t blockDim, std
                            std::vector<TensorIntf *> &outputs, uint8_t *workspace, uint8_t *tilingData)
 {
     // Kernel 运行
-    auto kernelFunc = (FagKernelFunc)func;
+    auto kernelFunc = (FaCase::FagKernelFunc)func;
     ICPU_SET_TILING_KEY(tilingKey);
     ICPU_RUN_KF(kernelFunc, blockDim,
                 inputs[0]->GetDevData(),  // query
@@ -202,6 +180,26 @@ FaCase::FaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forwar
 {
     mForward.mName = "FlashAttentionScore";
     mReverse.mName = "FlashAttentionScoreGrad";
+
+    mFasOriginTilingFuncName = "TilingFlashAttentionScore";
+    mFagOriginTilingFuncName = "TilingFlashAttentionGradScore";
+
+#ifdef TESTS_UT_OPS_TEST_FAS
+    mFasKernelFunc = (void *)flash_attention_score_bf16;
+    if (mParam.dtype == ge::DataType::DT_FLOAT16) {
+        mFasKernelFunc = (void *)flash_attention_score_fp16;
+    } else if (mParam.dtype == ge::DataType::DT_FLOAT) {
+        mFasKernelFunc = (void *)flash_attention_score_fp32;
+    }
+#endif
+#ifdef TESTS_UT_OPS_TEST_FAG
+    mFagKernelFunc = (void *)flash_attention_score_grad_bf16;
+    if (mParam.dtype == ge::DataType::DT_FLOAT16) {
+        mFagKernelFunc = (void *)flash_attention_score_grad_fp16;
+    } else if (mParam.dtype == ge::DataType::DT_FLOAT) {
+        mFagKernelFunc = (void *)flash_attention_score_grad_fp32;
+    }
+#endif
 }
 
 bool FaCase::Run()
@@ -238,25 +236,22 @@ bool FaCase::InitParam()
 
 bool FaCase::InitOpInfo()
 {
-    void *fasKernelFunc = nullptr;
-    void *fagKernelFunc = nullptr;
-#ifdef TESTS_UT_OPS_TEST_FAS
-    fasKernelFunc = (void *)flash_attention_score_bf16;
-    if (mParam.dtype == ge::DataType::DT_FLOAT16) {
-        fasKernelFunc = (void *)flash_attention_score_fp16;
-    } else if (mParam.dtype == ge::DataType::DT_FLOAT) {
-        fasKernelFunc = (void *)flash_attention_score_fp32;
+    bool rst = this->InitOpInfoCtx();
+    if (!rst) {
+        return rst;
     }
-#endif
-#ifdef TESTS_UT_OPS_TEST_FAG
-    fagKernelFunc = (void *)flash_attention_score_grad_bf16;
-    if (mParam.dtype == ge::DataType::DT_FLOAT16) {
-        fagKernelFunc = (void *)flash_attention_score_grad_fp16;
-    } else if (mParam.dtype == ge::DataType::DT_FLOAT) {
-        fagKernelFunc = (void *)flash_attention_score_grad_fp32;
-    }
-#endif
 
+    if (!this->InitOriginTilingFunc()) {
+        return false;
+    }
+    IMPL_OP(FlashAttentionScore).Tiling(FlashAttentionScoreTilingFuncStub);
+    IMPL_OP(FlashAttentionScoreGrad).Tiling(FlashAttentionScoreGradTilingFuncStub);
+
+    return true;
+}
+
+bool FaCase::InitOpInfoCtx()
+{
     bool rst = mForwardCtx.SetOpName(mForward.mName.c_str());
     rst = rst && mForwardCtx.SetDeterministic(mForward.mCtr.mDeterministic);
     rst = rst && mForwardCtx.SetInputs({&mParam.query, &mParam.key, &mParam.value, &mParam.pse, &mParam.dropMask,
@@ -272,9 +267,9 @@ bool FaCase::InitOpInfo()
                                        {"inner_precise", mParam.innerPrecise},
                                        {"sparse_mode", mParam.sparseMode},
                                        {"pse_type", mParam.pseType}});
-    rst = rst && mForwardCtx.SetTilingDataMaxSize(2456);    /* 2456 FlashAttentionScore 最大 TilingData 大小 */
+    rst = rst && mForwardCtx.SetTilingDataMaxSize(2456); /* 2456 FlashAttentionScore 最大 TilingData 大小 */
     rst = rst && mForwardCtx.SetKernelRunCbf(RunFlashAttention);
-    rst = rst && mForwardCtx.SetKernelMainFunc((void *)fasKernelFunc);
+    rst = rst && mForwardCtx.SetKernelMainFunc((void *)mFasKernelFunc);
     rst = rst && mForward.SetContext(&mForwardCtx);
     rst = rst && mReverseCtx.SetOpName(mReverse.mName.c_str());
     rst = rst && mReverseCtx.SetDeterministic(mReverse.mCtr.mDeterministic);
@@ -293,21 +288,11 @@ bool FaCase::InitOpInfo()
                                        {"inner_precise", mParam.innerPrecise},
                                        {"sparse_mode", mParam.sparseMode},
                                        {"pse_type", mParam.pseType}});
-    rst = rst && mReverseCtx.SetTilingDataMaxSize(2560);    /* 2560 FlashAttentionScoreGrad 最大 TilingData 大小 */
+    rst = rst && mReverseCtx.SetTilingDataMaxSize(2560); /* 2560 FlashAttentionScoreGrad 最大 TilingData 大小 */
     rst = rst && mReverseCtx.SetKernelRunCbf(RunFlashAttentionGrad);
-    rst = rst && mReverseCtx.SetKernelMainFunc((void *)fagKernelFunc);
+    rst = rst && mReverseCtx.SetKernelMainFunc((void *)mFagKernelFunc);
     rst = rst && mReverse.SetContext(&mReverseCtx);
-    if (!rst) {
-        return rst;
-    }
-
-    if (!this->InitOriginTilingFunc()) {
-        return false;
-    }
-    IMPL_OP(FlashAttentionScore).Tiling(FlashAttentionScoreTilingFuncStub);
-    IMPL_OP(FlashAttentionScoreGrad).Tiling(FlashAttentionScoreGradTilingFuncStub);
-
-    return true;
+    return rst;
 }
 
 bool FaCase::InitOriginTilingFunc()
@@ -321,9 +306,9 @@ bool FaCase::InitOriginTilingFunc()
     /* FlashAttentionScore FlashAttentionScoreGrad 需提供修改 TilingContext 功能 */
     /* FlashAttentionScoreGrad 需提供按指定优先级调用 Tiling 模板功能 */
     mFasOriginTilingFunc =
-        (gert::OpImplRegisterV2::TilingKernelFunc)platform->LoadOpTilingSoSym("TilingFlashAttentionScore");
+        (gert::OpImplRegisterV2::TilingKernelFunc)platform->LoadOpTilingSoSym(mFasOriginTilingFuncName.c_str());
     mFagOriginTilingFunc =
-        (gert::OpImplRegisterV2::TilingKernelFunc)platform->LoadOpTilingSoSym("TilingFlashAttentionGradScore");
+        (gert::OpImplRegisterV2::TilingKernelFunc)platform->LoadOpTilingSoSym(mFagOriginTilingFuncName.c_str());
     if (mFasOriginTilingFunc == nullptr || mFagOriginTilingFunc == nullptr) {
         LOG_ERR("Can't get origin tiling func, Fas(%p), Fag(%p)", mFasOriginTilingFunc, mFagOriginTilingFunc);
         return false;

@@ -83,6 +83,46 @@ src:
             options:
               - flash_attention_score_grad
 
+    detect_flash_attention_score:
+      module: True
+      src:
+        - src/transformer/detect_flash_attention_score
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/comm
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/utest/ts_fa
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/utest/ts_fas
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/utest_aclnn/ts_fa
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/utest_aclnn/ts_fas
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/CMakeLists.txt
+            options:
+              - detect_flash_attention_score
+      exclude:
+        - src/transformer/flash_attention_score/OWNERS
+        - tests/ut/ops_test/src/transformer/detect_flash_attention/OWNERS
+
+    detect_flash_attention_score_grad:
+      module: True
+      src:
+        - src/transformer/detect_flash_attention_score_grad
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/comm
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/utest/ts_fa
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/utest/ts_fag
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/utest_aclnn/ts_fa
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/utest_aclnn/ts_fag
+              - tests/ut/ops_test/src/transformer/detect_flash_attention/CMakeLists.txt
+            options:
+              - detect_flash_attention_score_grad
+      exclude:
+        - src/transformer/flash_attention_score_grad/OWNERS
+        - tests/ut/ops_test/src/transformer/detect_flash_attention/OWNERS
+
     ffn:
       module: True
       src:

@@ -16,8 +16,8 @@
 #include <utility>
 #include "aclnn_fa_case.h"
 #include "tests/utils/log.h"
-#include "aclnnop/aclnn_flash_attention_score.h"
-#include "aclnnop/aclnn_flash_attention_score_grad.h"
+#include "aclnn_flash_attention_score.h"
+#include "aclnn_flash_attention_score_grad.h"
 
 using namespace ops::adv::tests::fa;
 
