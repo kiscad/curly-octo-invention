@@ -294,7 +294,7 @@ bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOpt
 }
 
 aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const aclTensor *value,
-                            const aclTensor *realShiftOptional, int64_t pseTypeOptional)
+                            const aclTensor *realShiftOptional, int64_t pseType)
 {
     auto vDtype = value->GetDataType();
     auto kDtype = key->GetDataType();
@@ -305,7 +305,7 @@ aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const 
                 op::ToString(DataType(vDtype)).GetString());
         return ACLNN_ERR_PARAM_INVALID;
     }
-    if (pseTypeOptional == PSE_INNER_MUL_ADD || pseTypeOptional == PSE_INNER_MUL_ADD_SQRT) {
+    if (pseType == PSE_INNER_MUL_ADD || pseType == PSE_INNER_MUL_ADD_SQRT) {
         // Inner pse alibi, dtype must be fp32
         if (realShiftOptional == nullptr) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID, "When pseType is 2 or 3, pseShape cannot be null.");
@@ -563,17 +563,17 @@ aclnnStatus CheckFaParam(const aclTensor *query, const aclTensor *key, const acl
 aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
-    const aclIntArray *prefixOptional, double scaleValueOptional, double keepProbOptional, int64_t preTokensOptional,
-    int64_t nextTokensOptional, int64_t headNum, char *inputLayout, int64_t innerPreciseOptional,
-    int64_t sparseModeOptional, const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut,
-    const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)
+    const aclIntArray *prefixOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens,
+    int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode, const aclTensor *softmaxMaxOut,
+    const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut,
+    uint64_t *workspaceSize, aclOpExecutor **executor)
 {
     CHECK_RET(CheckFaParam(query, key, value, inputLayout, softmaxMaxOut, softmaxSumOut, attentionOutOut,
         workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
     L2_DFX_PHASE_1(aclnnFlashAttentionScore,
                    DFX_IN(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
-                          attenMaskOptional, prefixOptional, scaleValueOptional, keepProbOptional, preTokensOptional,
-                          nextTokensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional),
+                          attenMaskOptional, prefixOptional, scaleValue, keepProb, preTokens, nextTokens,
+                          headNum, inputLayout, innerPrecise, sparseMode),
                    DFX_OUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut));
 
     auto uniqueExecutor = CREATE_EXECUTOR();
@@ -601,8 +601,8 @@ aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        nullptr, nullptr, nullptr, nullptr, scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum,
-        shapeInfo.l0InputLayoutStr.c_str(), innerPreciseOptional, sparseModeOptional, PSE_TYPE_V1, l0Executor);
+        nullptr, nullptr, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens, headNum,
+        shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, PSE_TYPE_V1, l0Executor);
 
     CHECK_RET(l0FlashAttentionScoreOuts[0] != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(l0FlashAttentionScoreOuts[1] != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -640,19 +640,17 @@ aclnnStatus aclnnFlashAttentionVarLenScoreGetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
     const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
-    const aclIntArray *actualSeqKvLenOptional, double scaleValueOptional, double keepProbOptional,
-    int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum, char *inputLayout,
-    int64_t innerPreciseOptional, int64_t sparseModeOptional, const aclTensor *softmaxMaxOut,
-    const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut,
-    uint64_t *workspaceSize, aclOpExecutor **executor)
+    const aclIntArray *actualSeqKvLenOptional, double scaleValue, double keepProb, int64_t preTokens,
+    int64_t nextTokens, int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode,
+    const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut,
+    const aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)
 {
     CHECK_RET(CheckFaParam(query, key, value, inputLayout, softmaxMaxOut, softmaxSumOut, attentionOutOut,
         workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
     L2_DFX_PHASE_1(aclnnFlashAttentionVarLenScore,
                    DFX_IN(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
-                          attenMaskOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional,
-                          scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum,
-                          inputLayout, innerPreciseOptional, sparseModeOptional),
+                          attenMaskOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, scaleValue,
+                          keepProb, preTokens, nextTokens, headNum, inputLayout, innerPrecise, sparseMode),
                    DFX_OUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut));
 
     auto uniqueExecutor = CREATE_EXECUTOR();
@@ -684,9 +682,8 @@ aclnnStatus aclnnFlashAttentionVarLenScoreGetWorkspaceSize(
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        actualSeqQLenOptional, actualSeqKvLenOptional, nullptr, nullptr, scaleValueOptional, keepProbOptional,
-        preTokensOptional, nextTokensOptional, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPreciseOptional,
-        sparseModeOptional, PSE_TYPE_V1, l0Executor);
+        actualSeqQLenOptional, actualSeqKvLenOptional, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens,
+        headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, PSE_TYPE_V1, l0Executor);
 
     auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
     auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];
@@ -726,18 +723,17 @@ aclnnStatus aclnnFlashAttentionScoreV2GetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
     const aclIntArray *prefixOptional, const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional,
-    double scaleValueOptional, double keepProbOptional,int64_t preTokensOptional,
-    int64_t nextTokensOptional, int64_t headNum, char *inputLayout, int64_t innerPreciseOptional,
-    int64_t sparseModeOptional, int64_t pseTypeOptional, const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut,
-    const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)
+    double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens, int64_t headNum, char *inputLayout,
+    int64_t innerPrecise, int64_t sparseMode, int64_t pseType, const aclTensor *softmaxMaxOut,
+    const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut,
+    uint64_t *workspaceSize, aclOpExecutor **executor)
 {
     CHECK_RET(CheckFaParam(query, key, value, inputLayout, softmaxMaxOut, softmaxSumOut, attentionOutOut,
         workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
     L2_DFX_PHASE_1(aclnnFlashAttentionScoreV2,
                    DFX_IN(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
-                          attenMaskOptional, prefixOptional, qStartIdxOptional, kvStartIdxOptional, scaleValueOptional,
-                          keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout,
-                          innerPreciseOptional, sparseModeOptional, pseTypeOptional),
+                          attenMaskOptional, prefixOptional, qStartIdxOptional, kvStartIdxOptional, scaleValue,
+                          keepProb, preTokens, nextTokens, headNum, inputLayout, innerPrecise, sparseMode, pseType),
                    DFX_OUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut));
 
     auto uniqueExecutor = CREATE_EXECUTOR();
@@ -750,7 +746,7 @@ aclnnStatus aclnnFlashAttentionScoreV2GetWorkspaceSize(
         return ACLNN_SUCCESS;
     }
 
-    CHECK_RET(InputDtypeCheck(query, key, value, realShiftOptional, pseTypeOptional) == ACLNN_SUCCESS,
+    CHECK_RET(InputDtypeCheck(query, key, value, realShiftOptional, pseType) == ACLNN_SUCCESS,
               ACLNN_ERR_PARAM_INVALID);
     FaShapeInfo shapeInfo;
     CHECK_RET(AnalysisInput(query, key, inputLayout, headNum, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
@@ -765,9 +761,8 @@ aclnnStatus aclnnFlashAttentionScoreV2GetWorkspaceSize(
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        nullptr, nullptr, qStartIdxOptional, kvStartIdxOptional, scaleValueOptional, keepProbOptional,
-        preTokensOptional, nextTokensOptional, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPreciseOptional,
-        sparseModeOptional, pseTypeOptional, l0Executor);
+        nullptr, nullptr, qStartIdxOptional, kvStartIdxOptional, scaleValue, keepProb, preTokens, nextTokens, headNum,
+        shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, pseType, l0Executor);
 
     auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
     auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];
@@ -803,9 +798,8 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
     const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
     const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional,
-    const aclIntArray *kvStartIdxOptional, double scaleValueOptional, double keepProbOptional,
-    int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum, char *inputLayout,
-    int64_t innerPreciseOptional, int64_t sparseModeOptional, int64_t pseTypeOptional,
+    const aclIntArray *kvStartIdxOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens,
+    int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t pseType,
     const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut,
     const aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)
 {
@@ -814,9 +808,8 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
     L2_DFX_PHASE_1(aclnnFlashAttentionVarLenScoreV2,
                    DFX_IN(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
                           attenMaskOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional,
-                          qStartIdxOptional, kvStartIdxOptional, scaleValueOptional, keepProbOptional,
-                          preTokensOptional, nextTokensOptional, headNum, inputLayout,
-                          innerPreciseOptional, sparseModeOptional, pseTypeOptional),
+                          qStartIdxOptional, kvStartIdxOptional, scaleValue, keepProb, preTokens, nextTokens,
+                          headNum, inputLayout, innerPrecise, sparseMode, pseType),
                    DFX_OUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut));
 
     auto uniqueExecutor = CREATE_EXECUTOR();
@@ -835,7 +828,7 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
         return ACLNN_ERR_PARAM_INVALID;
     }
     FaShapeInfo shapeInfo;
-    CHECK_RET(InputDtypeCheck(query, key, value, realShiftOptional, pseTypeOptional) == ACLNN_SUCCESS,
+    CHECK_RET(InputDtypeCheck(query, key, value, realShiftOptional, pseType) == ACLNN_SUCCESS,
               ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(AnalysisInput(query, key, inputLayout, headNum, shapeInfo, actualSeqQLenOptional,
                             actualSeqKvLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
@@ -849,9 +842,9 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, scaleValueOptional,
-        keepProbOptional, preTokensOptional, nextTokensOptional, headNum, shapeInfo.l0InputLayoutStr.c_str(),
-        innerPreciseOptional, sparseModeOptional, pseTypeOptional, l0Executor);
+        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, scaleValue, keepProb,
+        preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, pseType,
+        l0Executor);
 
     auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
     auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];

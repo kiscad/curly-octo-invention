@@ -24,11 +24,10 @@ extern "C" {
 aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
-    const aclIntArray *prefixOptional, double scaleValueOptional, double keepProbOptional, int64_t preTokensOptional,
-    int64_t nextTokensOptional, int64_t headNum, char *inputLayout, int64_t innerPreciseOptional,
-    int64_t sparseModeOptional, const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut,
-    const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut, uint64_t *workspaceSize,
-    aclOpExecutor **executor);
+    const aclIntArray *prefixOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens,
+    int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode, const aclTensor *softmaxMaxOut,
+    const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut,
+    uint64_t *workspaceSize, aclOpExecutor **executor);
 
 /**
  * @brief aclnnFlashAttentionScore的第二段接口，用于执行计算。
@@ -44,11 +43,10 @@ aclnnStatus aclnnFlashAttentionVarLenScoreGetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
     const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
-    const aclIntArray *actualSeqKvLenOptional, double scaleValueOptional, double keepProbOptional,
-    int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum, char *inputLayout,
-    int64_t innerPreciseOptional, int64_t sparseModeOptional, const aclTensor *softmaxMaxOut,
-    const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut,
-    uint64_t *workspaceSize, aclOpExecutor **executor);
+    const aclIntArray *actualSeqKvLenOptional, double scaleValue, double keepProb, int64_t preTokens,
+    int64_t nextTokens, int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode,
+    const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut,
+    const aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor);
 
 /**
  * @brief aclnnFlashAttentionVarLenScore的第二段接口，用于执行计算。
@@ -72,15 +70,15 @@ aclnnStatus aclnnFlashAttentionScoreV2GetWorkspaceSize(
     const aclIntArray *prefixOptional,
     const aclIntArray *qStartIdxOptional,
     const aclIntArray *kvStartIdxOptional,
-    double scaleValueOptional,
-    double keepProbOptional,
-    int64_t preTokensOptional,
-    int64_t nextTokensOptional,
+    double scaleValue,
+    double keepProb,
+    int64_t preTokens,
+    int64_t nextTokens,
     int64_t headNum,
     char *inputLayout,
-    int64_t innerPreciseOptional,
-    int64_t sparseModeOptional,
-    int64_t pseTypeOptional,
+    int64_t innerPrecise,
+    int64_t sparseMode,
+    int64_t pseType,
     const aclTensor *softmaxMaxOut,
     const aclTensor *softmaxSumOut,
     const aclTensor *softmaxOutOut,
@@ -114,15 +112,15 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
     const aclIntArray *actualSeqKvLenOptional,
     const aclIntArray *qStartIdxOptional,
     const aclIntArray *kvStartIdxOptional,
-    double scaleValueOptional,
-    double keepProbOptional,
-    int64_t preTokensOptional,
-    int64_t nextTokensOptional,
+    double scaleValue,
+    double keepProb,
+    int64_t preTokens,
+    int64_t nextTokens,
     int64_t headNum,
     char *inputLayout,
-    int64_t innerPreciseOptional,
-    int64_t sparseModeOptional,
-    int64_t pseTypeOptional,
+    int64_t innerPrecise,
+    int64_t sparseMode,
+    int64_t pseType,
     const aclTensor *softmaxMaxOut,
     const aclTensor *softmaxSumOut,
     const aclTensor *softmaxOutOut,
