@@ -43,4 +43,9 @@
 |   |—— test_incre_flash_attention_v4.cpp            # IFAV1接口测试用例代码
 |   |—— run_ifa_case.sh                              # 执行CMakeLists.txt中配置的测试用例：在主目录下运行 bash build.sh -e -p xxx(装包路径到latest) --disable-check-compatible(版本不对时可以加)
 |
+|—— moe_init_routing_v2                 # MoeInitRoutingV2算子样例目录
+|   |—— CMakeLists.txt                  # 样例编译和添加测试用例的配置文件，由上级CMakeLists.txt调用
+|   |—— test_moe_init_routing_v2.cpp    # MoeInitRoutingV2接口测试用例代码
+|   |—— run_moe_init_routing_v2_case.sh # 执行CMakeLists.txt中配置的测试用例：在主目录下运行 bash build.sh -e -p xxx(装包路径到latest) --disable-check-compatible(版本不对时可以加)
+|
 ```

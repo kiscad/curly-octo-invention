@@ -157,6 +157,17 @@ src:
               - incre_flash_attention
               - prompt_flash_attention
               - fused_infer_attention_score
+    moe_init_routing_v2:
+      module: True
+      src:
+        - src/transformer/moe_init_routing_v2
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/moe_init_routing_v2
+            options:
+              - moe_init_routing_v2          
 
   utils:
     module: True
