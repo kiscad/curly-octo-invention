@@ -180,5 +180,6 @@ tests:
               - tests/ut/ops_test/CMakeLists.txt
             exclude:
               - tests/ut/ops_test/framework/OWNERS
+              - tests/ut/ops_test/framework/utils/inc/tests/utils/context_intf.h
             options:
               - all
