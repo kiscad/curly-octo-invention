@@ -34,9 +34,9 @@
 
     - query（aclTensor\*，计算输入）：Device侧的aclTensor，attention结构的Query输入，数据类型支持FLOAT16、BFLOAT16、INT8，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
     
-    - key（aclTensorList\*，计算输入）：Device侧的aclTensorList，attention结构的Key输入，数据类型支持FLOAT16、BFLOAT16、INT8，INT4，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
+    - key（aclTensorList\*，计算输入）：Device侧的aclTensorList，attention结构的Key输入，数据类型支持FLOAT16、BFLOAT16、INT8，INT4（INT32），不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
     
-    - value（aclTensorList\*，计算输入）：Device侧的aclTensorList，attention结构的Value输入，数据类型支持FLOAT16、BFLOAT16、INT8，INT4，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
+    - value（aclTensorList\*，计算输入）：Device侧的aclTensorList，attention结构的Value输入，数据类型支持FLOAT16、BFLOAT16、INT8，INT4（INT32），不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
     
     -   pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，在attention结构内部的位置编码参数，数据类型支持FLOAT16、BFLOAT16，数据类型与query的数据类型需满足数据类型推导规则。不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。如不使用该功能时可传入nullptr。
         - Q_S不为1，要求在pseShiftOptional为FLOAT16类型时，此时的query为FLOAT16或INT8类型，而在pseShiftOptional为BFLOAT16类型时，要求此时的query为BFLOAT16类型。输入shape类型需为（B,N,Q_S,KV_S）或（1,N,Q_S,KV_S），其中Q_S为query的shape中的S，KV_S为key和value的shape中的S。对于pseShiftOptional的KV_S为非32对齐的场景，建议padding到32字节来提高性能，多余部分的填充值不做要求。
@@ -263,13 +263,15 @@
   -   query，key，value输入，功能使用限制如下：
       -   支持B轴小于等于65536，支持N轴小于等于256，支持D轴小于等于512。
       -   query、key、value输入类型均为INT8的场景暂不支持。
+      -   在INT4（INT32）伪量化场景下，aclnn单算子调用支持KV INT4输入或者INT4拼接成INT32输入（建议通过dynamicQuant生成INT4格式的数据，因为dynamicQuant就是一个INT32包括8个INT4）。
+      -   在INT4（INT32）伪量化场景下，若KV INT4拼接成INT32输入，那么KV的N、D或者H是实际值的八分之一（prefix同理）。并且，INT4伪量化仅支持D 64对齐（INT32支持D 8对齐）。
   -   page attention场景:
       -   page attention的使能必要条件是blocktable存在且有效，同时key、value是按照blocktable中的索引在一片连续内存中排布，支持key、value dtype为FLOAT16/BFLOAT16/INT8，在该场景下key、value的inputLayout参数无效。
-      -   blockSize是用户自定义的参数，该参数的取值会影响page attention的性能，在使能page attention场景下，blockSize需要传入非0值, 且blocksize最大不超过512。key、value输入类型为FLOAT16/BFLOAT16时需要16对齐，key、value 输入类型为INT8时需要32对齐，key、value 输入类型为INT4时需要64对齐，推荐使用128。通常情况下，page attention可以提高吞吐量，但会带来性能上的下降。
+      -   blockSize是用户自定义的参数，该参数的取值会影响page attention的性能，在使能page attention场景下，blockSize需要传入非0值, 且blocksize最大不超过512。key、value输入类型为FLOAT16/BFLOAT16时需要16对齐，key、value 输入类型为INT8时需要32对齐，推荐使用128。通常情况下，page attention可以提高吞吐量，但会带来性能上的下降。
       -   page attention场景下，当query的inputLayout为BNSD时，kv cache排布支持（blocknum, blocksize, H）和（blocknum, KV_N, blocksize, D）两种格式，当query的inputLayout为BSH、BSND时，kv cache排布只支持（blocknum, blocksize, H）一种格式。blocknum不能小于根据actualSeqLengthsKv和blockSize计算的每个batch的block数量之和。且key和value的shape需保证一致。
       -   page attention场景下，kv cache排布为（blocknum, KV_N, blocksize, D）时性能通常优于kv cache排布为（blocknum, blocksize, H）时的性能，建议优先选择（blocknum, KV_N, blocksize, D）格式。
       -   page attention使能场景下，当输入kv cache排布格式为（blocknum, blocksize, H），且 numKvHeads * headDim 超过64k时，受硬件指令约束，会被拦截报错。可通过使能GQA（减小 numKvHeads）或调整kv cache排布格式为（blocknum, numKvHeads, blocksize, D）解决。
-      -   page attention不支持tensorlist场景，不支持左padding场景，不支持Q为BF16/FP16、KV为INT4的场景。
+      -   page attention不支持tensorlist场景，不支持左padding场景，不支持Q为BF16/FP16、KV为INT4（INT32）的场景。
       -   page attention场景下，必须传入actualSeqLengthsKv。
       -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为每个batch中最大actualSeqLengthsKv对应的block数量）。
       -   page attention的使能场景下，以下场景输入S需要大于等于maxBlockNumPerSeq * blockSize。
@@ -277,7 +279,7 @@
           - 使能pseShift，如pseShift shape为\(B, N, 1, S\)。
           - 使能伪量化per-token模式：输入参数antiquantScale和antiquantOffset的shape均为\(2, B, S\)。
   -   kv左padding场景:
-          kv左padding场景不支持Q为BF16/FP16、KV为INT4的场景。
+          kv左padding场景不支持Q为BF16/FP16、KV为INT4（INT32）的场景。
       -   kv左padding场景kvCache的搬运起点计算公式为：KV_S - kvPaddingSize - actualSeqLengths。kvCache的搬运终点计算公式为：KV_S - kvPaddingSize。其中kvCache的搬运起点或终点小于0时，返回数据结果为全0。
       -   kv左padding场景kvPaddingSize小于0时将被置为0。
       -   kv左padding场景需要与actualSeqLengths参数一起使能，否则默认为kv右padding场景。
@@ -298,7 +300,13 @@
         - per-token叠加使用page attention模式管理scale/offset模式：两个参数的shape均为\(blocknum, blocksize\)，数据类型固定为FLOAT32。
         - per-token叠加per head并使用page attention模式管理scale/offset模式：两个参数的shape均为\(blocknum, N, blocksize\)，数据类型固定为FLOAT32。
         - key支持per-channel叠加value支持per-token模式：对于key支持per-channel，两个参数的shape可支持\(1, N, 1, D\)，\(1, N, D\)，\(1, H\)并且参数数据类型和query数据类型相同；对于value支持per-token，两个参数的shape均为\(1, B, S\)并且数据类型固定为FLOAT32；当key和value的输入类型为INT8时，仅支持query和输出的dtype为FLOAT16。
-    - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+      - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+      - INT4（INT32）伪量化场景仅支持KV伪量化参数分离，具体包括：
+        - per-channel模式；
+        - per-token模式；
+        - per-token叠加per-head模式；
+        - key支持per-channel叠加value支持per-token模式。
+      - INT4（INT32）伪量化场景不支持后量化。
   -   prefix相关参数约束：
       - keySharedPrefix和valueSharedPrefix要么都为空，要么都不为空
       - keySharedPrefix和valueSharedPrefix都不为空时，keySharedPrefix、valueSharedPrefix、key、value的维度相同、dtype保持一致。
