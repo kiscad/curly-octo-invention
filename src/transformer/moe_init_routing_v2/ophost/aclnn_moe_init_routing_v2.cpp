@@ -16,7 +16,9 @@
 #include "graph/types.h"
 #include "aclnn_moe_init_routing_v2.h"
 
-namespace {
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 extern aclnnStatus aclnnInnerMoeInitRoutingV2GetWorkspaceSize(
     const aclTensor *x, const aclTensor *expertIdx, int64_t activeNumOptional, int64_t expertCapacityOptional,
