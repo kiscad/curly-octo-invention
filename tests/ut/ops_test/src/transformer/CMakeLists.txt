@@ -17,7 +17,6 @@ set(_CLANG_NOT_SUPPORTED_OP_LIST
         grouped_matmul
         incre_flash_attention
         prompt_flash_attention
-        prompt_flash_attention_rectification
         fused_infer_attention_score
         detect_flash_attention
 )
