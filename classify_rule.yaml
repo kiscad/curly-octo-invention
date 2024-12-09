@@ -38,8 +38,6 @@ cmake:
     - OWNERS
     - README.md
     - cmake/OWNERS
-    - cmake/func_utest.cmake
-    - cmake/intf_pub_utest.cmake
   tests:
     ut:
       ops_test:
@@ -232,6 +230,5 @@ tests:
               - tests/ut/ops_test/CMakeLists.txt
             exclude:
               - tests/ut/ops_test/framework/OWNERS
-              - tests/ut/ops_test/framework/utils/inc/tests/utils/context_intf.h
             options:
               - all
