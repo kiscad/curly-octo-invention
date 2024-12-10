@@ -16,7 +16,9 @@
 #ifndef FAG_COPY_CUBE_IN_MM_512_512_192_KERNEL_H_
 #define FAG_COPY_CUBE_IN_MM_512_512_192_KERNEL_H_
 
-namespace matmul {
+namespace Gemm {
+namespace Impl {
+namespace Detail {
 using namespace AscendC;
 
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
@@ -206,6 +208,7 @@ public:
         return NULL_TENSOR<TransT>;
     }
 };
-
+}
+}
 }
 #endif // FAG_COPY_CUBE_IN_MM_512_512_192_KERNEL_H_

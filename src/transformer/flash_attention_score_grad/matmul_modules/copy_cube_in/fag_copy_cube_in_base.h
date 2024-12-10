@@ -16,7 +16,9 @@
 #ifndef FAG_COPY_CUBE_IN_BASE_KERNEL_H_
 #define FAG_COPY_CUBE_IN_BASE_KERNEL_H_
 
-namespace matmul {
+namespace Gemm {
+namespace Impl {
+namespace Detail {
 using namespace AscendC;
 
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
@@ -265,5 +267,7 @@ protected:
     int32_t posL1{0};
     uint8_t tscmIndex{BUF_2};
 };
+}
+}
 }
 #endif // FAG_COPY_CUBE_IN_BASE_KERNEL_H_

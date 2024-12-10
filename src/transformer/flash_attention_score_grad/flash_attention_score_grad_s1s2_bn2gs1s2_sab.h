@@ -175,21 +175,21 @@ public:
 
     // policy 自定义
     Matmul<aType1, bType1, cType1, biasType1, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-           MM12ConstPolicySelector<DTEMPLATETYPE>::template Result> mm1;
+           Gemm::Impl::Detail::MM12ConstPolicySelector<DTEMPLATETYPE>::template Result> mm1;
     using modeTypeMm = typename AscendC::Conditional<
         (MM2_OUT_FORMAT == CubeFormat::NZ),
         Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<DataCopyOutForNz>,
-               MMDkvConstPolicySelector<DTEMPLATETYPE>::template Result>,
+               Gemm::Impl::Detail::MMDkvConstPolicySelector<DTEMPLATETYPE>::template Result>,
         Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-               MMDkvConstPolicySelector<DTEMPLATETYPE>::template Result>>::type;
+               Gemm::Impl::Detail::MMDkvConstPolicySelector<DTEMPLATETYPE>::template Result>>::type;
     modeTypeMm mm3;
 
     using modeTypeMm4 = typename AscendC::Conditional<
         (MM2_OUT_FORMAT == CubeFormat::NZ),
         Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<DataCopyOutForNz>,
-               MMDqConstPolicySelector<DTEMPLATETYPE>::template Result>,
+               Gemm::Impl::Detail::MMDqConstPolicySelector<DTEMPLATETYPE>::template Result>,
         Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-               MMDqConstPolicySelector<DTEMPLATETYPE>::template Result>>::type;
+               Gemm::Impl::Detail::MMDqConstPolicySelector<DTEMPLATETYPE>::template Result>>::type;
     modeTypeMm4 mm4;
 
     __aicore__ inline void NZCopyIn(int64_t mmAddr, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr,

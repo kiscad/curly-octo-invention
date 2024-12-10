@@ -23,7 +23,10 @@
 #include "../copy_cube_in/fag_copy_cube_in_base.h"
 #include "../copy_cube_in/fag_s1s2_bn2gs1s2_sab/fag_copy_cube_in_mm_512_512_192.h"
 
-namespace matmul {
+namespace Gemm {
+    
+namespace Impl {
+namespace Detail {
 using namespace AscendC;
 
 // ---------------------------------------------------policys-----------------------------------------------------------
@@ -37,7 +40,7 @@ public:
     using CopyCubeInB = FagCopyCubeInMM1HeadDim192<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CubeInBufferA = FagCubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CubeInBufferB = FagCubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
-    using Context = matmul::FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using Context = FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
 };
 
     template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
@@ -48,7 +51,7 @@ public:
     using CopyCubeInB = FagCopyCubeInMM2HeadDim192<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CubeInBufferA = FagCubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CubeInBufferB = FagCubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
-    using Context = matmul::FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using Context = FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
 };
 
 // ------------------------------------------------selectors------------------------------------------------------------
@@ -90,6 +93,7 @@ template <> struct MMDkvConstPolicySelector<DTemplateType::Aligned192> {
     template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FagMatmulPolicyMM2HeadDim192<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
 };
-
+}
+}
 }
 #endif // FAG_CUSTOM_MATMUL_POLICY_S1S2_BN2GS1S2_SAB_KERNEL_H_

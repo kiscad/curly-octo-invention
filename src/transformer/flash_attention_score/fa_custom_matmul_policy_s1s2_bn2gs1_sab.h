@@ -19,8 +19,7 @@
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
 
-namespace matmul {
-using namespace AscendC;
+namespace Gemm {
 
 constexpr uint32_t Q_VEC1_BUFFER_SIZE = 128 * 512 * 2;
 constexpr uint32_t K_V_BUFFER_SIZE = 192 * 1024 * 2;
@@ -54,6 +53,9 @@ __aicore__ inline void InitL1Buffer(TPipe *tPipe, GlobalL1Array *l1Global)
   }
 }
 
+namespace Impl {
+namespace Detail {
+using namespace AscendC;
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
 class FaCopyCubeIn {
   MATMUL_USE_MODULE(Context);
@@ -403,14 +405,14 @@ template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, t
 class FaMatmulPolicyUnsplitK : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>
 {
 public:
-    using Context = matmul::FaContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using Context = FaContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CopyCubeInA = FaCopyCubeIn<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CopyCubeInB = FaCopyCubeIn<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CubeInBufferA = FaCubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CubeInBufferB = FaCubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
 };
-
 }
-
+}
+}
 
 #endif // FA_CUSTOM_MATMUL_POLICY_S1S2_BN2GS1_SAB_H

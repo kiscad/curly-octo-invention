@@ -16,7 +16,9 @@
 #ifndef FAG_COPY_IN_BUFFER_BASE_KERNEL_H_
 #define FAG_COPY_IN_BUFFER_BASE_KERNEL_H_
 
-namespace matmul {
+namespace Gemm {
+namespace Impl {
+namespace Detail {
 using namespace AscendC;
 
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
@@ -126,6 +128,7 @@ public:
 
     __aicore__ inline void Reset() {}
 };
-
+}
+}
 }
 #endif // FAG_COPY_IN_BUFFER_BASE_KERNEL_H_

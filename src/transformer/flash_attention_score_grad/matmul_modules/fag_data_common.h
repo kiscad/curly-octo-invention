@@ -16,7 +16,7 @@
 #ifndef FAG_DATA_COMMON_KERNEL_H_
 #define FAG_DATA_COMMON_KERNEL_H_
 
-namespace matmul {
+namespace Gemm {
 using namespace AscendC;
 
 constexpr uint32_t NUM_10 = 10;
@@ -79,6 +79,11 @@ __aicore__ inline void InitTscmBuffer(TPipe *tPipe, GlobalTscmArray *tscmGlobal)
     }
 }
 
+
+namespace Impl {
+namespace Detail {
+using namespace AscendC;
+
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
 class FagContext {
     using SrcT = typename INPUT_TYPE::TRANS_T;
@@ -105,6 +110,7 @@ public:
     bool isFirstBaseBlockB{true};
     bool isLastBaseBlockB{false};
 };
-
+}
+}
 }
 #endif // FAG_DATA_COMMON_KERNEL_H_

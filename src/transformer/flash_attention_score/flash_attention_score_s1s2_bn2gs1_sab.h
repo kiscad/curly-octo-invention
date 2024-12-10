@@ -74,13 +74,13 @@ constexpr int64_t VEC_BUFFER_SIZE = 8 * 1024;
 template<MmPolicyType mmPolicyType>
 struct MatmulPolicySelector {
     template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
-    struct Result : matmul::MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+    struct Result : Gemm::Impl::Detail::MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
 struct MatmulPolicySelector<MmPolicyType::UNSPLITK> {
     template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
-    struct Result : matmul::FaMatmulPolicyUnsplitK<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+    struct Result : Gemm::Impl::Detail::FaMatmulPolicyUnsplitK<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 // INPUT_T - means data type for input
@@ -822,7 +822,7 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
                                                           MatmulPolicySelector<mmPolicyType>::template Result> &bmm1)
 {
     if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
-        bmm1.SetSelfDefineData(matmul::MM1_INDEX);
+        bmm1.SetSelfDefineData(Gemm::MM1_INDEX);
     }
     if constexpr (layOutType != LayOutTypeEnum::LAYOUT_TND) {
         bmm1.SetOrgShape(extraInfo.cubeS1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
@@ -1742,7 +1742,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
                                             MatmulPolicySelector<mmPolicyType>::template Result> &bmm2)
 {
     if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
-        bmm2.SetSelfDefineData(matmul::MM2_INDEX);
+        bmm2.SetSelfDefineData(Gemm::MM2_INDEX);
     }
     int64_t bOffset = 0;
     int64_t n2Offset = 0;
