@@ -4,26 +4,11 @@
 
 ## 支持的产品型号
 
-- Atlas A2 训练系列产品 / Atlas 800I A2推理产品
-- Atlas 推理系列产品
+- Atlas A2 训练系列产品/Atlas 800I A2 推理产品
+- Atlas 推理系列加速卡产品
 
-产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)
+产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
-## 实现原理
-
-详细实现原理参考[IFA设计](./common/IFA算子设计介绍.md)。
-
-## 接口原型
-
-每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnIncreFlashAttentionV2GetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnIncreFlashAttentionV2”接口执行计算。
-
-* `aclnnStatus aclnnIncreFlashAttentionV2GetWorkspaceSize(const aclTensor *query, const aclTensorList *key, const aclTensorList *value, const aclTensor *pseShift, const aclTensor *attenMask, const aclIntArray *actualSeqLengths,  const aclTensor *dequantScale1,  const aclTensor *quantScale1,  const aclTensor *dequantScale2, const aclTensor *quantScale2,  const aclTensor *quantOffset2, int64_t numHeads, double scaleValue, char *inputLayout, int64_t numKeyValueHeads, const aclTensor *attentionOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
-* `aclnnstatus aclnnIncreFlashAttentionV2(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)`
-
-**说明**：
-
-- 算子执行接口对外屏蔽了算子内部实现逻辑以及不同代际NPU的差异，且开发者无需编译算子，实现了算子的精简调用。
-- 若开发者不使用算子执行接口的调用算子，也可以定义基于Ascend IR的算子描述文件，通过ATC工具编译获得算子om文件，然后加载模型文件执行算子，详细调用方法可参见《应用开发指南》的[单算子调用 > 单算子模型执行](https://hiascend.com/document/redirect/CannCommunityCppOpcall)章节。
 
 ## 功能描述
 
@@ -54,19 +39,36 @@
 
     其中$Q$和$K^T$的乘积代表输入$x$的注意力，为避免该值变得过大，通常除以$d$的开根号进行缩放，并对每行进行softmax归一化，与$V$相乘后得到一个$n*d$的矩阵。
 
-## aclnnIncreFlashAttentionV2GetWorkspaceSize
+
+## 实现原理
+
+详细实现原理参考[IFA设计](./common/IFA算子设计介绍.md)。
+
+## 算子执行接口
+
+每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnIncreFlashAttentionV2GetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnIncreFlashAttentionV2”接口执行计算。
+
+* `aclnnStatus aclnnIncreFlashAttentionV2GetWorkspaceSize(const aclTensor *query, const aclTensorList *key, const aclTensorList *value, const aclTensor *pseShift, const aclTensor *attenMask, const aclIntArray *actualSeqLengths,  const aclTensor *dequantScale1,  const aclTensor *quantScale1,  const aclTensor *dequantScale2, const aclTensor *quantScale2,  const aclTensor *quantOffset2, int64_t numHeads, double scaleValue, char *inputLayout, int64_t numKeyValueHeads, const aclTensor *attentionOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
+* `aclnnstatus aclnnIncreFlashAttentionV2(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)`
+
+**说明**：
+
+- 算子执行接口对外屏蔽了算子内部实现逻辑以及不同代际NPU的差异，且开发者无需编译算子，实现了算子的精简调用。
+- 若开发者不使用算子执行接口的调用算子，也可以定义基于Ascend IR的算子描述文件，通过ATC工具编译获得算子om文件，然后加载模型文件执行算子，详细调用方法可参见《应用开发指南》的[单算子调用 > 单算子模型执行](https://hiascend.com/document/redirect/CannCommunityCppOpcall)章节。
+
+### aclnnIncreFlashAttentionV2GetWorkspaceSize
 
 - **参数说明：**
   - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，[数据格式](common/数据格式.md)支持ND。
-    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16
     - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
 
   - key（aclTensorList\*，计算输入）：Device侧的aclTensorList，公式中的输入K，[数据格式](common/数据格式.md)支持ND。
-    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
     - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
 
   - value（aclTensorList\*，计算输入）：Device侧的aclTensorList，公式中的输入V，[数据格式](common/数据格式.md)支持ND。
-    - Atlas A2 训练系列产品 / Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
     - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
 
   - pseShift（aclTensor\*，计算输入）：Device侧的aclTensor，位置编码参数，**预留参数，暂未使用**。
@@ -76,23 +78,23 @@
   - actualSeqLengths（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，表示key和value的S轴实际长度，数据类型支持INT64。
 
   - dequantScale1（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM1后面反量化的量化因子，支持per-tensor（scalar）。如不使用该参数可传入nullptr。
-    - Atlas A2 训练系列产品 / Atlas 800I A2推理产品：数据类型支持UINT64、FLOAT32
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持UINT64、FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - quantScale1（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM2前面量化的量化因子，支持per-tensor（scalar）。 如不使用该参数可传入nullptr。
-    - Atlas A2 训练系列产品 / Atlas 800I A2推理产品：数据类型支持FLOAT32
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - dequantScale2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM2后面量化的量化因子，支持per-tensor（scalar）。 如不使用该参数可传入nullptr*。
-    - Atlas A2 训练系列产品 / Atlas 800I A2推理产品：数据类型支持UINT64、FLOAT32
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持UINT64、FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - quantScale2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示输出量化的量化因子，支持per-tensor，per-channel。 如不使用该参数可传入nullptr。
-    - Atlas A2 训练系列产品 / Atlas 800I A2推理产品：数据类型支持FLOAT32
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - quantOffset2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示输出量化的量化偏移，支持per-tensor，per-channel。 如不使用该参数可传入nullptr。
-    - Atlas A2 训练系列产品 / Atlas 800I A2推理产品：数据类型支持FLOAT32
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - numHeads（int64\_t，计算输入 ）：Host侧的int64\_t，代表head个数，数据类型支持INT64。
@@ -105,11 +107,11 @@
     query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
 
   - numKeyValueHeads（int64\_t，计算输入 ）：Host侧的int64\_t，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景，默认为0，表示和query的head个数相等；numHeads与numKeyValueHeads的比值不能大于64。
-    - Atlas A2 训练系列产品 / Atlas 800I A2推理产品：数据类型支持INT64
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
     - Atlas 推理系列加速卡产品：仅支持默认值0
 
   - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，[数据格式](common/数据格式.md)支持ND。
-    - Atlas A2 训练系列产品 / Atlas 800I A2推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16
     - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
 
   - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
@@ -127,7 +129,7 @@
   - 返回361001（ACLNN_ERR_RUNTIME_ERROR）：API内存调用npu runtime的接口异常。
   ```
 
-## aclnnIncreFlashAttentionV2
+### aclnnIncreFlashAttentionV2
 
 -   **参数说明：**
     -   workspace（void\*，入参）：在Device侧申请的workspace内存起址。
@@ -146,7 +148,7 @@
 - 参数query中的N和numHeads值相等，key、value的N和numKeyValueHeads值相等，并且numHeads是numKeyValueHeads的倍数关系。
 - 非连续场景下，参数key、value的tensorlist中tensor的个数等于query的B(由于tensorlist限制, 非连续场景下B不能大于256)。shape除S外需要完全一致, 且batch只能为1。
 - query，key，value输入，功能使用限制如下：
-  -   Atlas A2 训练系列产品 / Atlas 800I A2推理产品：
+  -   Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
       - 支持B轴小于等于65536；
       - 支持N轴小于等于256；
       - 支持D轴小于等于512；
@@ -191,7 +193,7 @@ REG_OP(IncreFlashAttention)
 ```
 参数解释请参见**算子执行接口**。
 
-## 调用示例（以Atlas A2 训练系列产品为例）
+## 调用示例
 
 - PyTorch框架调用
 
@@ -199,7 +201,7 @@ REG_OP(IncreFlashAttention)
 
 - aclnn单算子调用方式
 
-  通过aclnn单算子调用示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
+  通过aclnn单算子调用示例代码如下（以Atlas A2 训练系列产品/Atlas 800I A2 推理产品为例），仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
 
 ```c++
 #include <iostream>

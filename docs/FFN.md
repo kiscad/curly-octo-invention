@@ -4,7 +4,7 @@
 
 ## 支持的产品型号
 
-Atlas A2 训练系列产品
+Atlas A2 训练系列产品/Atlas 800I A2推理产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -14,22 +14,21 @@ Atlas A2 训练系列产品
 - 计算公式：
 
   - **非量化场景：**
-
-    $$
+$$
     y=activation(x * W1 + b1) * W2 + b2
     $$
   - **量化场景：**
-
-    $$
+  
+  $$
     y=((activation((x * W1 + b1) * deqScale1) * scale + offset) * W2 + b2) * deqScale2
     $$
   - **伪量化场景：**
-
-    $$
+  
+  $$
     y=activation(x * ((W1 + antiquantOffset1) * antiquantScale1) + b1) * ((W2 + antiquantOffset2) * antiquantScale2) + b2
     $$
-
-  **说明：**
+  
+**说明：**
   FFN在无专家或单个专家场景是否有性能收益需要根据实际测试情况判断，当整网中FFN结构对应的小算子vector耗时超过30us，且在FFN结构中占比10%以上时，可以尝试使用该融合算子，若实际测试性能劣化则不使用。
 
 ## 实现原理

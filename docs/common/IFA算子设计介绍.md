@@ -41,8 +41,8 @@
 1. C+V模板：IFA 基础模板，支持绝大多数输入场景，计算时同时使能VectorCore 和 CubeCore，matmul计算放在CubeCore执行;
 2. All-Vector模板：对C+V模板的补充，主流程与C+V模板基本一致，matmul计算由vector实现， 降低Cube启动和CV通信开销，对于部分输入类型有更好的性能表现；支持场景：
 
-- Atlas 推理系列产品（Ascend 310P处理器）中的加速卡：全部使用该模板；
-- Atlas A2 训练系列产品：非PA，非GQA，且Q、KV 、Output类型全部为FP16 。
+- Atlas 推理系列加速卡产品：全部使用该模板。
+- Atlas A2 训练系列产品/Atlas 800I A2 推理产品：非PA，非GQA，且Q、KV 、Output类型全部为FP16 。
 
 ### 计算过程
 

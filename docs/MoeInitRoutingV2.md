@@ -4,9 +4,9 @@
 
 ## 支持的产品型号
 
-- Atlas A2 训练系列产品 / Atlas 800I A2推理产品
+Atlas A2 训练系列产品/Atlas 800I A2推理产品
 
-  产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
+产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
 ## 功能描述
 
@@ -145,10 +145,9 @@ REG_OP(MoeInitRoutingV2)
 ```
 参数解释请参见**算子执行接口**。
 
-## 调用示例（以Atlas A2训练系列产品为例）
+## 调用示例
 
-- aclnn单算子调用方式
-示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
+aclnn单算子调用示例代码如下（以Atlas A2 训练系列产品/Atlas 800I A2推理产品为例），仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
 
 ```c++
 #include "acl/acl.h"
