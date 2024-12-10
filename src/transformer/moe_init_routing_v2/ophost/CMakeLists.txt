@@ -9,7 +9,7 @@
 
 add_ops_compile_options(
         OP_NAME MoeInitRoutingV2
-        OPTIONS --cce-auto-sync=off
+        OPTIONS --cce-auto-sync
                 -Wno-deprecated-declarations
                 -Werror
 )
