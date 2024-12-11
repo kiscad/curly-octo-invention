@@ -132,6 +132,12 @@ __aicore__ inline void MoeV2SrcToDstWithCapacity<T, TilingData>::CopyOut(int64_t
                     if (i == this->colLoops - 1) {
                         col = this->lastLoopCols;
                     }
+#ifdef __CCE_KT_TEST__
+                    // CPU孪生调试无法使用多核同步，可能导致index为未初始化的脏数据，因此需要特殊处理
+                    if (index * this->cols + i * this->perLoopCols + col * sizeof(T) > expandedXGm.GetSize()) {
+                        continue;
+                    }
+#endif
                     DataCopyExtParams copyParams1{static_cast<uint16_t>(1), static_cast<uint32_t>(col * sizeof(T)), 0,
                                                   0, 0};
                     DataCopyPad(expandedXGm[index * this->cols + i * this->perLoopCols], this->outTmpLocal,

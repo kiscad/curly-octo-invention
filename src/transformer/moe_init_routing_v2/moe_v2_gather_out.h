@@ -109,6 +109,12 @@ template <typename T> __aicore__ inline void MoeV2GatherOut<T>::CopyOut(int64_t 
                     continue;
                 }
                 outOffset = outIndex * cols + colsLoop * this->perLoopCols;
+#ifdef __CCE_KT_TEST__
+                // CPU孪生调试无法使用多核同步，可能导致index为未初始化的脏数据，因此需要特殊处理
+                if (outOffset > expandedXGm.GetSize()) {
+                    continue;
+                }
+#endif
                 DataCopyPad(expandedXGm[outOffset], inLocal, intriParams);
             }
             inputActivationsCopyInQueue.FreeTensor(inLocal);

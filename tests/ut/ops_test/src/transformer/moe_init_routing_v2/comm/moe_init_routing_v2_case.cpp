@@ -43,10 +43,9 @@ bool RunMoeInitRoutingV2(void *func, uint64_t tilingKey, int64_t blockDim, std::
                          std::vector<TensorIntf *> &outputs, uint8_t *workspace, uint8_t *tilingData)
 {
     // Kernel 运行
-    (void)blockDim;
     auto kernelFunc = (MoeInitRoutingV2KernelFunc)func;
     ICPU_SET_TILING_KEY(tilingKey);
-    ICPU_RUN_KF(kernelFunc, 1, inputs[0]->GetDevData(), inputs[1]->GetDevData(), outputs[0]->GetDevData(),
+    ICPU_RUN_KF(kernelFunc, blockDim, inputs[0]->GetDevData(), inputs[1]->GetDevData(), outputs[0]->GetDevData(),
                 outputs[1]->GetDevData(), outputs[2]->GetDevData(), outputs[3]->GetDevData(), workspace, tilingData);
     return true;
 }

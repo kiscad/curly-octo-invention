@@ -59,10 +59,10 @@ protected:
 
 __aicore__ inline void MoeV2SortBase::SyncAll()
 {
+#ifndef __CCE_KT_TEST__
     if (coreNum == 1) {
         return;
     }
-#ifndef __CCE_KT_TEST__
     AscendC::SyncAll();
 #endif
 }

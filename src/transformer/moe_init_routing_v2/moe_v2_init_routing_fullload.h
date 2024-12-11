@@ -171,6 +171,12 @@ template <typename T> __aicore__ inline void MoeV2FullLoad<T>::ComputeExpertToke
     SetWaitFlag<HardEvent::V_S>(HardEvent::V_S);
 
     int32_t lastExpertId = expandedExpertIdx.GetValue(0);
+#ifdef __CCE_KT_TEST__
+    // CPU孪生调试无法使用多核同步，可能导致lastExpertId为未初始化的脏数据，因此需要特殊处理
+    if (lastExpertId > expertTokensCount.GetSize()) {
+        return;
+    }
+#endif
     int64_t tokenCount = 0;
     int64_t lastExpertCount = 0;
     for (int64_t i = 0; i < this->totalLength; i++) {
