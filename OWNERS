@@ -2,6 +2,29 @@ approvers:
 - andylhy
 - xiaolong_han
 - huxiaobang
+- startzgf168
+- li-xulong
+- Allan_Yu
+- mabing726
+- miao-fangzheng
+- chengsheng304064
+- wang-fei6
+- shawn-hu
+- li-shengxian
+- xig514
+- zhang-kaiyu
+- chen-vvjob
+- renkyk
+- yang-binrong
+- song-jionghui
+- wang-zhe123456789
+- huangwei791
+- shunqi
+- wangjun-qt
+- jiang-lirui
+- monologue815
+- zhangtj0209
+- turingcomplete
 
 reviewers:
 - li-xulong
@@ -34,6 +57,7 @@ reviewers:
 - fzzach
 - zhanglei_hw
 - songkai-huawei
+- yangxu19921206
 
 files:
   "blacklist.txt":
