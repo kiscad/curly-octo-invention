@@ -78,23 +78,23 @@
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
-  - deqScale1（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND（参考），表示BMM1后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
+  - deqScale1（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，表示BMM1后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持UINT64、FLOAT32
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
-  - quantScale1（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND（参考），表示BMM2前面的量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
+  - quantScale1（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，表示BMM2前面的量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
-  - deqScale2（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND（参考），表示BMM2后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
+  - deqScale2（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，表示BMM2后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持UINT64、FLOAT32
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
-  - quantScale2（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND（参考），表示输出的量化因子，支持per-tensor，per-channel。 如不使用该功能时可传入nullptr。
+  - quantScale2（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，表示输出的量化因子，支持per-tensor，per-channel。 如不使用该功能时可传入nullptr。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32和BFLOAT16
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
-  - quantOffset2（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND（参考），表示输出的量化偏移，支持per-tensor，per-channel。 如不使用该功能时可传入nullptr。
+  - quantOffset2（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，表示输出的量化偏移，支持per-tensor，per-channel。 如不使用该功能时可传入nullptr。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32和BFLOAT16
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
