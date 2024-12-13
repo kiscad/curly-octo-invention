@@ -188,6 +188,15 @@ add_execute_example(
         ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
 )
 
+add_executable(test_fused_infer_attention_score_v2_ifa_int4
+test_fused_infer_attention_score_v2_ifa_int4.cpp
+)
+add_execute_example(
+        TARGET_NAME test_fused_infer_attention_score_v2_ifa_int4
+        SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/run_fia_case.sh
+        TEST_CASE fia_case_v2_ifa_int4
+        ACLNN_FUNC "aclnnFusedInferAttentionScoreV2"
+)
 
 install(TARGETS test_fused_infer_attention_score
         test_fused_infer_attention_score_v2
@@ -197,6 +206,7 @@ install(TARGETS test_fused_infer_attention_score
         test_fused_infer_attention_score_v2_ifa_PA
         test_fused_infer_attention_score_v2_ifa_postquant
         test_fused_infer_attention_score_v2_ifa_system_prefix
+        test_fused_infer_attention_score_v2_ifa_int4
         test_fused_infer_attention_score_v2_pfa_gqa
         test_fused_infer_attention_score_v2_pfa_sparse2
         test_fused_infer_attention_score_v2_pfa_pse
@@ -266,5 +276,8 @@ target_link_libraries(test_fused_infer_attention_score_v2_ifa_postquant PRIVATE
     -lc_sec
 )
 target_link_libraries(test_fused_infer_attention_score_v2_ifa_system_prefix PRIVATE
+    -lc_sec
+)
+target_link_libraries(test_fused_infer_attention_score_v2_ifa_int4 PRIVATE
     -lc_sec
 )
