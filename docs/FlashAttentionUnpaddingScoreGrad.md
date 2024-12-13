@@ -56,7 +56,7 @@ Atlas A2 训练系列产品
 
 每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionUnpaddingScoreGrad”接口执行计算。
 
-- `aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(const aclTensor* query, const aclTensor* keyIn, const aclTensor* value, const aclTensor* dy, const aclTensor* pseShiftOptional, const aclTensor* dropMaskOptional, const aclTensor* paddingMaskOptional, const aclTensor* attenMaskOptional, const aclTensor* softmaxMaxOptional, const aclTensor* softmaxSumOptional, const aclTensor* softmaxInOptional, const aclTensor* attentionInOptional, const aclIntArray* prefixOptional, const aclIntArray* actualSeqQLenOptional, const aclIntArray* actualSeqKvLenOptional, double scaleValueOptional, double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum, char* inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, const aclTensor* dqOut, const aclTensor* dkOut, const aclTensor* dvOut, const aclTensor* dpseOut, uint64_t* workspaceSize, aclOpExecutor** executor)`
+- `aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(const aclTensor* query, const aclTensor* keyIn, const aclTensor* value, const aclTensor* dy, const aclTensor* pseShiftOptional, const aclTensor* dropMaskOptional, const aclTensor* paddingMaskOptional, const aclTensor* attenMaskOptional, const aclTensor* softmaxMaxOptional, const aclTensor* softmaxSumOptional, const aclTensor* softmaxInOptional, const aclTensor* attentionInOptional, const aclIntArray* prefixOptional, const aclIntArray* actualSeqQLenOptional, const aclIntArray* actualSeqKvLenOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens, int64_t headNum, char* inputLayout, int64_t innerPrecise, int64_t sparseMode, const aclTensor* dqOut, const aclTensor* dkOut, const aclTensor* dvOut, const aclTensor* dpseOut, uint64_t* workspaceSize, aclOpExecutor** executor)`
 - `aclnnStatus aclnnFlashAttentionUnpaddingScoreGrad(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)`
 
 **说明**：
@@ -75,17 +75,19 @@ Atlas A2 训练系列产品
 
   - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持、FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。
 
-  - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，表示位置编码。数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024。alibi位置编码场景，preTokensOptional和nextTokensOptional必须配置下三角，且Sq和Skv是等长的。
+  - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，表示位置编码。数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024。alibi位置编码场景，preTokens和nextTokens必须配置下三角，且Sq和Skv是等长的。
 
-  - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持UINT8，[数据格式](common/数据格式.md)支持ND，其shape和数据排布可表示为：
+  - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持UINT8，[数据格式](common/数据格式.md)支持ND，其shape和数据排布可表示为：
 
     $$
      (\sum_{b=0}^{B-1} (\sum_{n=0}^{N-1}(Sq*Skv)))/8
     $$
 
+    如不使用该参数，可传入nullptr
+
   - paddingMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，**暂不支持该传参**。
 
-  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max,S2Max\]。综合约束请见[约束与限制](#1)。
+  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max,S2Max\]。综合约束请见[约束与限制](#1)。如不使用该参数，可传入nullptr。
 
   - softmaxMaxOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。
 
@@ -95,7 +97,7 @@ Atlas A2 训练系列产品
 
   - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型和shape与query一致，[数据格式](common/数据格式.md)支持ND。
 
-  - prefixOptional（aclIntArray\*，计算输入）：Device侧的aclTensor，可选属性，代表prefix稀疏计算场景每个Batch的N值。数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。
+  - prefixOptional（aclIntArray\*，计算输入）：Device侧的aclTensor，代表prefix稀疏计算场景每个Batch的N值。数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。如不使用该参数，可传入nullptr。
 
   - actualSeqQLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64。[数据格式](common/数据格式.md)支持ND。描述了每个Batch对应的query S大小。综合约束请见[约束与限制](#1)。
 
@@ -109,13 +111,13 @@ Atlas A2 训练系列产品
 
   - dpseOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的d\(pse\)，表示pse的梯度，计算输出，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，**预留参数暂未使用**，但在pseShiftOptional不为空时，shape和数据类型与pseShiftOptional一致。
 
-  - scaleValueOptional（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。
+  - scaleValue（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。一般设置为D^-0.5。
 
-  - keepProbOptional（double，计算输入）：Host侧的double，可选参数，代表dropMaskOptional中1的比例，数据类型支持DOUBLE。综合约束请见[约束与限制](#1)。
+  - keepProb（double，计算输入）：Host侧的double，代表dropMaskOptional中1的比例，数据类型支持DOUBLE。综合约束请见[约束与限制](#1)。一般设置为1.0。
 
-  - preTokensOptional（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，可选参数，数据类型支持INT64。
+  - preTokens（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，数据类型支持INT64。用户不特意指定时可传入默认值2147483647。
 
-  - nextTokensOptional（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，可选参数，数据类型支持INT64。
+  - nextTokens（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，数据类型支持INT64。用户不特意指定时可传入默认值2147483647。
 
   - headNum（int64\_t，计算输入）：Host侧的int64\_t，代表head个数，数据类型支持INT64。综合约束请见[约束与限制](#1)。
 
@@ -124,24 +126,24 @@ Atlas A2 训练系列产品
       **说明：**
       query、keyIn、value数据排布格式支持从多种维度解读，其中T (Total S Length) 表示所有batch对应的S的总长、B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
 
-  - innerPreciseOptional（int32\_t，计算输入）：**保留参数，暂未使用**。
+  - innerPrecise（int32\_t，计算输入）：**保留参数，暂未使用**。
 
-  - sparseModeOptional（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT64。
+  - sparseMode（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT64。
 
-    -   sparseModeOptional为0时，代表defaultMask模式，如果attenMaskOptional未传入则不做mask操作，忽略preTokensOptional和nextTokensOptional\(内部赋值为INT\_MAX\)；如果传入，则需要传入完整的attenMaskOptional矩阵（S1Max \* S2Max），表示preTokensOptional和nextTokensOptional之间的部分需要计算。
-    -   sparseModeOptional为1时，代表allMask，即传入完整的attenMaskOptional矩阵。
-    -   sparseModeOptional为2时，代表leftUpCausal模式的mask，对应以左顶点为划分的下三角场景，需要传入优化后的attenMaskOptional矩阵（2048\*2048）。
-    -   sparseModeOptional为3时，代表rightDownCausal模式的mask，对应以右下顶点为划分的下三角场景，需要传入优化后的attenMaskOptional矩阵（2048\*2048）。
-    -   sparseModeOptional为4时，代表band场景，即计算preTokensOptional和nextTokensOptional之间的部分。
-    -   sparseModeOptional为5时，**不支持**。
-    -   sparseModeOptional为6时，代表prefix压缩场景，需要传入shape为\[3072, 2048\]的attenMaskOptional矩阵；分为两部分：其中上半部分为\[2048, 2048\]的下三角矩阵；下半部分为\[1024, 2048\]的矩阵，矩形矩阵左半部分全0，右半部分全1。0代表保留，1代表掩掉。
-    -   sparseModeOptional为7时，代表rightDownCausal_Band场景，该场景由长序列外切产生，需要正确配置preTokensOptional和nextTokensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
-    -   sparseModeOptional为8时，代表band_LeftUpCausal场景，该场景由长序列外切产生，需要正确配置preTokensOptional和nextTokensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
+    -   sparseMode为0时，代表defaultMask模式，如果attenMaskOptional未传入则不做mask操作，忽略preTokens和nextTokens\(内部赋值为INT\_MAX\)；如果传入，则需要传入完整的attenMaskOptional矩阵（S1Max \* S2Max），表示preTokens和nextTokens之间的部分需要计算。
+    -   sparseMode为1时，代表allMask，即传入完整的attenMaskOptional矩阵。
+    -   sparseMode为2时，代表leftUpCausal模式的mask，对应以左顶点为划分的下三角场景，需要传入优化后的attenMaskOptional矩阵（2048\*2048）。
+    -   sparseMode为3时，代表rightDownCausal模式的mask，对应以右下顶点为划分的下三角场景，需要传入优化后的attenMaskOptional矩阵（2048\*2048）。
+    -   sparseMode为4时，代表band场景，即计算preTokens和nextTokens之间的部分。
+    -   sparseMode为5时，**不支持**。
+    -   sparseMode为6时，代表prefix压缩场景，需要传入shape为\[3072, 2048\]的attenMaskOptional矩阵；分为两部分：其中上半部分为\[2048, 2048\]的下三角矩阵；下半部分为\[1024, 2048\]的矩阵，矩形矩阵左半部分全0，右半部分全1。0代表保留，1代表掩掉。
+    -   sparseMode为7时，代表rightDownCausal_Band场景，该场景由长序列外切产生，需要正确配置preTokens和nextTokens参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
+    -   sparseMode为8时，代表band_LeftUpCausal场景，该场景由长序列外切产生，需要正确配置preTokens和nextTokens参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
 
     用户不特意指定时可传入默认值0。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
     **说明：**
-    当所有的attenMaskOptional的shape小于2048且相同的时候，建议使用default模式，来减少内存使用量；sparseModeOptional配置为1、2、3、5、6时，用户配置的preTokensOptional、nextTokensOptional不会生效；sparse\_mode配置为0、4时，须保证attenMaskOptional与preTokensOptional、nextTokensOptional的范围一致。
+    当所有的attenMaskOptional的shape小于2048且相同的时候，建议使用default模式，来减少内存使用量；sparseMode配置为1、2、3、5、6时，用户配置的preTokens、nextTokens不会生效；sparse\_mode配置为0、4时，须保证attenMaskOptional与preTokens、nextTokens的范围一致。
 
   - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
 
@@ -187,7 +189,7 @@ Atlas A2 训练系列产品
     -   KeepProb: 取值范围为(0, 1]。
 
 - 部分场景下，如果计算量过大可能会导致算子执行超时(aicore error类型报错，errorStr为：timeout or trap error)，此时建议做轴切分处理，注：这里的计算量会受B、S、N、D等参数的影响，值越大计算量越大。
-- prefixOptional稀疏计算仅支持压缩场景，sparseModeOptional=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
+- prefixOptional稀疏计算仅支持压缩场景，sparseMode=6，当Sq > Skv时，prefix的N值取值范围\[0, Skv\]，当Sq <= Skv时，prefix的N值取值范围\[Skv-Sq, Skv\]。
 - sparse_mode=7时，不支持可选输入realShiftOptional。
 - sparse_mode=8时，当每个sequence的q、kv等长时支持可选输入realShiftOptional，针对全局做pse生成。支持q方向进行外切，需要外切前每个sequence的q、kv等长，外切后传入的actualSeqQLenOptional[0] - actualSeqKvLenOptional[0] + qStartIdxOptional - kvStartIdxOptional == 0（本功能属实验性功能）。
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入pseShiftOptional。
@@ -401,7 +403,7 @@ REG_OP(FlashAttentionScoreGrad)
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(dvHostData, dvShape, &dvDeviceAddr, aclDataType::ACL_FLOAT16, &dv);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
-    
+
     std::vector<int64_t> prefixOp = {0};
     aclIntArray* prefix = aclCreateIntArray(prefixOp.data(), 1);
     std::vector<int64_t>  acSeqQLenOp = {256};
@@ -415,40 +417,40 @@ REG_OP(FlashAttentionScoreGrad)
     int64_t headNum = 1;
     int64_t innerPrecise = 0;
     int64_t sparseMod = 0;
-    
+
     char layOut[5] = {'T', 'N', 'D', 0};
-    
+
     // 3. 调用CANN算子库API，需要修改为具体的Api名称
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
-    
+
     // 调用aclnnFlashAttentionUnpaddingScoreGrad第一段接口
     ret = aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(q, k, v, dx, pse, dropMask, padding,
               attenmask, softmaxMax, softmaxSum, softmaxIn, attentionIn, prefix, acSeqQLen, acSeqKvLen,
               scaleValue, keepProb, preTokens, nextTokens, headNum, layOut, innerPrecise, sparseMod,
               dq, dk, dv, dpse, &workspaceSize, &executor);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
-    
+
     // 根据第一段接口计算出的workspaceSize申请device内存
     void* workspaceAddr = nullptr;
     if (workspaceSize > 0) {
       ret = aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret); return ret);
     }
-    
+
     // 调用aclnnFlashAttentionUnpaddingScoreGrad第二段接口
     ret = aclnnFlashAttentionUnpaddingScoreGrad(workspaceAddr, workspaceSize, executor, stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionUnpaddingScoreGrad failed. ERROR: %d\n", ret); return ret);
-    
+
     // 4. （固定写法）同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
-    
+
     // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
     PrintOutResult(dqShape, &dqDeviceAddr);
     PrintOutResult(dkShape, &dkDeviceAddr);
     PrintOutResult(dvShape, &dvDeviceAddr);
-    
+
     // 6. 释放aclTensor和aclScalar，需要根据具体API的接口定义修改
     aclDestroyTensor(q);
     aclDestroyTensor(k);
@@ -461,7 +463,7 @@ REG_OP(FlashAttentionScoreGrad)
     aclDestroyTensor(dq);
     aclDestroyTensor(dk);
     aclDestroyTensor(dv);
-    
+
     // 7. 释放device资源
     aclrtFree(qDeviceAddr);
     aclrtFree(kDeviceAddr);
@@ -481,7 +483,7 @@ REG_OP(FlashAttentionScoreGrad)
     aclrtDestroyContext(context);
     aclrtResetDevice(deviceId);
     aclFinalize();
-    
+
     return 0;
   }
 
