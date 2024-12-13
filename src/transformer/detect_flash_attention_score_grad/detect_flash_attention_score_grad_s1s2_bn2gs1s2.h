@@ -265,10 +265,10 @@ protected:
     // db buffer
     constexpr static uint32_t T2Begin = 0;
     constexpr static uint32_t T1Begin = 33 * 1024;
-    constexpr static uint32_t BoolBegin = 50 * 1024;
-    constexpr static uint32_t T2BlockBegin = 58 * 1024;
-    constexpr static uint32_t U8Begin = 66 * 1024;
-    constexpr static uint32_t DbBegin = 74 * 1024;
+    constexpr static uint32_t BoolBegin = 51 * 1024;
+    constexpr static uint32_t T2BlockBegin = 59 * 1024;
+    constexpr static uint32_t U8Begin = 67 * 1024;
+    constexpr static uint32_t DbBegin = 75 * 1024;
     constexpr static uint32_t hufTmpBuffBegin = 16 * 1024;
 
     // calDtype
@@ -473,7 +473,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
 
     InitOutput<int32_t>(syncGlobal[GetBlockIdx() * 8], 8, 0);
 
-    pipe->InitBuffer(ubBuffer, 148 * 1024);
+    pipe->InitBuffer(ubBuffer, 150 * 1024);
     pipe->InitBuffer(tmpBuffer, 33 * 1024);
     pipe->InitBuffer(vecClc3, 8 * 1024);
 
@@ -1615,7 +1615,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
     ///////////////////////////////////////////////////////////////
     LocalTensor<T1> vecOut1Buffer1;
     if constexpr (!IsSameType<T1, float>::value) {
-        vecOut1Buffer1 = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
+        vecOut1Buffer1 = ubBuffer.GetWithOffset<T1>(17 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
         pipe_barrier(PIPE_V);
         Cast(vecOut1Buffer1, vecDropBuffer, RoundMode::CAST_ROUND, s1ExtendSubGraph * s2ExtendAlign);
     }
@@ -1753,7 +1753,7 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
     Mul(vecClc1Buffer, vecClc1Buffer, vecClc2Buffer, s1ExtendSubGraph * s2ExtendAlign);
     LocalTensor<T1> vecOutBuffer;
     if constexpr (!IsSameType<T1, float>::value) {
-        vecOutBuffer = ubBuffer.GetWithOffset<T1>(16 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
+        vecOutBuffer = ubBuffer.GetWithOffset<T1>(17 * 1024 / sizeof(T1), ubBufferOffset + T1Begin);
         pipe_barrier(PIPE_V);
         Cast(vecOutBuffer, vecClc1Buffer, RoundMode::CAST_ROUND, s1ExtendSubGraph * s2ExtendAlign);
     }

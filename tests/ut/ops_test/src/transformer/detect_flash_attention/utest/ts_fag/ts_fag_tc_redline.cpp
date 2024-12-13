@@ -120,8 +120,28 @@ const auto Tc_FagDetect_Redline_Cases = ::testing::Values(
                     ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                     PrefixShapeType::NONE),                         /* PrefixShapeType */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
+            ),
+    FagCase("Fag_Detect_0002", true,                                /* CaseName, Enable */
+            "Fag_Detect_TND_0002_Deterministic_0",                  /* DebugInfo */
+            OpInfo(ControlInfo(true, true, false),                 /* RunTiling, RunKernel, Deterministic */
+                   ExpectInfo(true,                                 /* ExpectSuccess */
+                              10000000001100032434UL,               /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(1, 1, 1, 1024, 129, 64,                     /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
+                    0.125f, 1.0f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 0,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {1024},                          /* ActualSeqQLenList */
+                    {129}),                         /* ActualSeqKVLenList */
+            FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
             )
-
 );
 
 INSTANTIATE_TEST_SUITE_P(FagDetect, Ts_FagDetect_Ascend910B2_Redline, Tc_FagDetect_Redline_Cases);
