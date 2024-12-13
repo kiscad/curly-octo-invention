@@ -182,7 +182,6 @@
   -   sparseMode = 0时，attenMask如果为空指针，则忽略入参preTokens、nextTokens\(内部赋值为INT\_MAX\)。
   -   sparseMode = 2、3、4时，attenMask的shape需要为S,S或1,S,S或1,1,S,S,其中S的值需要固定为2048，且需要用户保证传入的attenMask为下三角，不传入attenMask或者传入的shape不正确则报错。
   -   sparseMode = 1、2、3的场景忽略入参preTokens、nextTokens并按照相关规则赋值。
-  -   sparseMode = 4时，preTokens、nextTokens必须为非负数。
 
 - int8量化相关入参数量与输入、输出数据格式的综合限制：
   - 输入为INT8，输出为INT8的场景：入参deqScale1、quantScale1、deqScale2、quantScale2需要同时存在,quantOffset2可选，不传时默认为0。
