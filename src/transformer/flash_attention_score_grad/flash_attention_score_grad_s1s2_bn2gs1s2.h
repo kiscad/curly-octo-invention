@@ -791,10 +791,13 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
                                                                          int64_t attenMaskOffset, uint32_t s1Extend,
                                                                          uint32_t s2Extend)
 {
-    DataCopyPad(dstTensor, attenMaskU8Gm[attenMaskOffset],
-                {static_cast<uint16_t>(s1Extend), static_cast<uint16_t>(s2Extend * sizeof(uint8_t)),
-                 static_cast<uint16_t>((attenMaskDimS2 - s2Extend) * sizeof(uint8_t)), 0},
-                {false, 0, 0, 0});
+    AscendC::DataCopyExtParams intriParams;
+    intriParams.blockCount = s1Extend;
+    intriParams.blockLen = s2Extend * sizeof(uint8_t);
+    intriParams.srcStride = (attenMaskDimS2 - s2Extend) * sizeof(uint8_t);
+    intriParams.dstStride = 0;
+    intriParams.rsv = 0;
+    DataCopyPad(dstTensor, attenMaskU8Gm[attenMaskOffset], intriParams, {false, 0, 0, 0});
 }
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
