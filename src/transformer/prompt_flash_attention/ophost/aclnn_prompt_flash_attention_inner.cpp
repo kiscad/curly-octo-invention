@@ -621,6 +621,43 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
     return true;
 }
 
+static bool CheckTensorFormatPrivate(const aclTensor* tensor) {
+    if (tensor == nullptr) {
+        return false;
+    }
+    return op::IsPrivateFormat(tensor->GetStorageFormat());
+}
+
+static bool CheckTensorFormat(const aclTensor* query, const aclTensor* key, const aclTensor* value,
+                                const aclTensor *pseShift, const aclTensor* attenMask,
+                                const aclTensor* attentionOut) {
+    if (CheckTensorFormatPrivate(query)) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Query format only support ND.");
+        return false;
+    }
+    if (CheckTensorFormatPrivate(key)) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Key format only support ND.");
+        return false;
+    }
+    if (CheckTensorFormatPrivate(value)) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Value format only support ND.");
+        return false;
+    }
+    if (CheckTensorFormatPrivate(pseShift)) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "PseShift format only support ND.");
+        return false;
+    }
+    if (CheckTensorFormatPrivate(attenMask)) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "AttenMask format only support ND.");
+        return false;
+    }
+    if (CheckTensorFormatPrivate(attentionOut)) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "AttentionOut format only support ND.");
+        return false;
+    }
+    return true;
+}
+
 static inline bool CheckResultOutShapePfa(const aclTensor *inferOut, const aclTensor *out) {
     auto const &xShape = inferOut->GetViewShape();
     auto const &yShape = out->GetViewShape();
@@ -664,6 +701,7 @@ aclnnStatus aclnnInnerPromptFlashAttentionGetWorkspaceSize(
     }
 
     CHECK_RET(CheckTensorDataType(query, key, value, pseShift, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(CheckTensorFormat(query, key, value, pseShift, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);
 
     FaShapeInfo shapeInfo;
     CHECK_RET(AnalysisInputShapeInfo(query, key, value, inputLayout, numHeads, numKeyValueHeads, shapeInfo, attentionOut) ==
