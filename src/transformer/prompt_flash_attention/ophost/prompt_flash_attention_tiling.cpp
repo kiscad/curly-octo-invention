@@ -2748,10 +2748,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     "preTokens = %ld, seqLengthKV = %u, actualSharedPrefixLen = %u", sparsePreTokens, tmpS2, actualSharedPrefixLen),
                     return ge::GRAPH_FAILED);
 
-    if (*preTokens > SPARSE_MODE_INT_MAX) {
+    if (sparsePreTokens > SPARSE_MODE_INT_MAX) {
         sparsePreTokens = static_cast<int32_t>(SPARSE_MODE_INT_MAX);
     }
-    if (*nextTokens > SPARSE_MODE_INT_MAX) {
+    if (sparseNextTokens > SPARSE_MODE_INT_MAX) {
         sparseNextTokens = static_cast<int32_t>(SPARSE_MODE_INT_MAX);
     }
     size_t lenDims = b; // The current length of the actSeqLen array is equal to batch size b.
