@@ -92,7 +92,6 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | PromptFlashAttentionV3     | 相较于PromptFlashAttentionV2新增支持指定精度模式特性。       | [PromptFlashAttentionV3](./docs/PromptFlashAttentionV3.md)   |
 | MoeInitRoutingV2           | 在Moe网络中使用，根据TopKSoftmax的结果计算Routing。       | [MoeInitRoutingV2](./docs/MoeInitRoutingV2.md)   |
 
-以上算子当前仅支持Atlas A2 训练系列产品。
 ## 环境准备<a name="1"></a>
 
 cann-ops-adv支持由源码编译，进行源码编译前，请根据如下步骤完成相关环境准备。

@@ -1,7 +1,9 @@
 声明：本文使用[Creative Commons License version 4.0](https://creativecommons.org/licenses/by/4.0/legalcode)许可协议，转载、引用或修改等操作请遵循此许可协议。
 
 # 1 MoeInitRoutingV2算子设计介绍
-<img src="../fig/MoeInitRoutingV2.png" alt="MoeInitRoutingV2计算流程" style="zoom:75%;" />
+图1 计算流程图：
+
+![MOE图](../fig/MoeInitRoutingV2.png)
 
 MoeInitRoutingV2算子的主体逻辑运行在VectorCore上，其核心计算过程如上图所示，主要包括以下步骤：
 1. 初始化：包括tiling初始化（将tiling数据从DDR内存拷贝到AiCore内存）、自定义对象实例化、初始化等；
