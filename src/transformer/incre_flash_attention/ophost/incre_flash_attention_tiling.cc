@@ -78,14 +78,15 @@ ge::graphStatus IFATiling::GetNpuInfo()
 
     aicNum_ = ascendcPlatform.GetCoreNumAic();
     aivNum_ = ascendcPlatform.GetCoreNumAiv();
+    
     if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND310P) {
         socVersion_ = IfaSocVersion::SOC_ASCEND_310P;
         coreNum_ = aicNum_; // use aic num in 310p
     } else {
         socVersion_ = IfaSocVersion::SOC_ASCEND_910B;
-        coreNum_ = aivNum_; // default aiv num
+        coreNum_ = aivNum_;  // default aiv num
     }
-
+    
     OPS_ERR_IF(aicNum_ == 0 || aivNum_ == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "num of core obtained is 0."), return GRAPH_FAILED);
 
@@ -1381,7 +1382,12 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
 
     sInnerLoopTimes_ = (seqSize + sInnerSize_ - 1) / sInnerSize_;
     sInnerSizeTail_ = seqSize - (sInnerLoopTimes_ - 1) * sInnerSize_;
-    if (sInnerSize_ > seqSize) {
+    // tiling下沉 && flash decoder场景时，sInnerSize_基块大小不按照真实值修改
+    // 否则会导致 tiling下沉 && flash decoder 场景时开辟workspace空间大小小于真实运行时所需的workspace大小
+    if (context_->tilingSinkFlag != nullptr) {
+        tilingSinkFlag_ = *context_->tilingSinkFlag;
+    }
+    if (sInnerSize_ > seqSize && (!(tilingSinkFlag_ && splitKVFlag_))) {
         sInnerSize_ = seqSize;
     }
     if (inputKvType_ == ge::DT_INT4) {
@@ -1517,7 +1523,7 @@ void IFATiling::FillTilingBaseParams()
     tilingData_->baseParams.set_pseShiftB(pseShiftBatch_);
     tilingData_->baseParams.set_pseShiftS(pseShiftS1_);
     tilingData_->baseParams.set_selectWithByteMaskTmpMinSize(selectWithByteMaskTmpMinSize_); // mask
-
+    
     tilingData_->baseParams.set_actualLenDims(isSysPrefixTiling_ ? actualLenDimsPrefix_ : actualLenDims_);
     tilingData_->baseParams.set_msdIterNum(msdIterNum_);
     tilingData_->baseParams.set_kvPaddingFlag(kvPaddingSizeFlag_ ? 1 : 0);
@@ -2093,7 +2099,6 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
 {
     OPS_ERR_IF(context == nullptr, OPS_REPORT_VECTOR_INNER_ERR("IncreFlashAttention", "Context is nullptr."),
                return ge::GRAPH_FAILED);
-
     IncreFlashAttentionTilingDataV2 tilingData;
     IncreFlashAttentionContext ifaContext{.opName = nullptr,
                                           .platformInfo = nullptr,
@@ -2134,8 +2139,8 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .kCache = {nullptr},
                                           .vCache = {nullptr},
                                           .tilingKey = 0,
-                                          .blockDim = 0};
-
+                                          .blockDim = 0,
+                                          .tilingSinkFlag = nullptr};
     if (IFATiling::ConvertContext(*context, ifaContext) != ge::GRAPH_SUCCESS) {
         OPS_LOG_E(context->GetNodeName(), "Error occurred while converting tilingContext to ifa context");
         return ge::GRAPH_FAILED;
