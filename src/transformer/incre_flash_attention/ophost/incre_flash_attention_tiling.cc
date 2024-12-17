@@ -84,9 +84,9 @@ ge::graphStatus IFATiling::GetNpuInfo()
         coreNum_ = aicNum_; // use aic num in 310p
     } else {
         socVersion_ = IfaSocVersion::SOC_ASCEND_910B;
-        coreNum_ = aivNum_;  // default aiv num
+        coreNum_ = aivNum_; // default aiv num
     }
-    
+
     OPS_ERR_IF(aicNum_ == 0 || aivNum_ == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "num of core obtained is 0."), return GRAPH_FAILED);
 
@@ -1523,7 +1523,7 @@ void IFATiling::FillTilingBaseParams()
     tilingData_->baseParams.set_pseShiftB(pseShiftBatch_);
     tilingData_->baseParams.set_pseShiftS(pseShiftS1_);
     tilingData_->baseParams.set_selectWithByteMaskTmpMinSize(selectWithByteMaskTmpMinSize_); // mask
-    
+
     tilingData_->baseParams.set_actualLenDims(isSysPrefixTiling_ ? actualLenDimsPrefix_ : actualLenDims_);
     tilingData_->baseParams.set_msdIterNum(msdIterNum_);
     tilingData_->baseParams.set_kvPaddingFlag(kvPaddingSizeFlag_ ? 1 : 0);
