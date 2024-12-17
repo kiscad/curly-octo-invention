@@ -622,10 +622,12 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
 }
 
 static bool CheckTensorFormatPrivate(const aclTensor* tensor) {
-    if (tensor == nullptr) {
-        return false;
+    if (tensor->GetStorageFormat() == aclFormat::ACL_FORMAT_NC1HWC0 ||
+        tensor->GetStorageFormat() == aclFormat::ACL_FORMAT_FRACTAL_NZ ||
+        tensor->GetStorageFormat() == aclFormat::ACL_FORMAT_NDC1HWC0) {
+        return true;
     }
-    return op::IsPrivateFormat(tensor->GetStorageFormat());
+    return false;
 }
 
 static bool CheckTensorFormat(const aclTensor* query, const aclTensor* key, const aclTensor* value,
@@ -643,11 +645,11 @@ static bool CheckTensorFormat(const aclTensor* query, const aclTensor* key, cons
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Value format only support ND.");
         return false;
     }
-    if (CheckTensorFormatPrivate(pseShift)) {
+    if (pseShift != nullptr && CheckTensorFormatPrivate(pseShift)) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "PseShift format only support ND.");
         return false;
     }
-    if (CheckTensorFormatPrivate(attenMask)) {
+    if (attenMask != nullptr && CheckTensorFormatPrivate(attenMask)) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "AttenMask format only support ND.");
         return false;
     }
@@ -701,11 +703,13 @@ aclnnStatus aclnnInnerPromptFlashAttentionGetWorkspaceSize(
     }
 
     CHECK_RET(CheckTensorDataType(query, key, value, pseShift, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);
-    CHECK_RET(CheckTensorFormat(query, key, value, pseShift, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);
 
     FaShapeInfo shapeInfo;
     CHECK_RET(AnalysisInputShapeInfo(query, key, value, inputLayout, numHeads, numKeyValueHeads, shapeInfo, attentionOut) ==
               ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+    if (shapeInfo.needPad) {
+        CHECK_RET(CheckTensorFormat(query, key, value, pseShift, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);
+    }
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
     CHECK_RET(ContiguousInput(query, key, value, pseShift, attenMask, l0Executor) == ACLNN_SUCCESS,
