@@ -116,7 +116,6 @@ bool AclnnGroupedMatmulCase::InitOpInfo()
     auto rst = mAclnnCtx.SetOpName(this->mOpInfo.mName.c_str());
     rst = rst && mAclnnCtx.SetTilingRunCbf(GroupedMatmulTilingRunCbf);
     rst = rst && mAclnnCtx.SetKernelRunCbf(GroupedMatmulKernelRunCbf);
-    rst = rst && mAclnnCtx.SetOutputs({&mAclnnParam.aclnnY});
     rst = rst && mOpInfo.SetContext(&mAclnnCtx);
     return rst;
 }

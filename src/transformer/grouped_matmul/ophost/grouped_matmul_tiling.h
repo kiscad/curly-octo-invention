@@ -19,7 +19,6 @@
 #include "tiling/tiling_api.h"
 
 namespace optiling {
-constexpr uint16_t MAX_TENSOR_CONT = 128;
 BEGIN_TILING_DATA_DEF(GMMBaseParams)
   TILING_DATA_FIELD_DEF(uint32_t, groupNum);
   TILING_DATA_FIELD_DEF(uint32_t, coreNum);
@@ -42,7 +41,7 @@ END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMBaseParamsOp, GMMBaseParams)
 
 BEGIN_TILING_DATA_DEF(GMMArray)
-  TILING_DATA_FIELD_DEF_ARR(int32_t, 128, mList);
+  TILING_DATA_FIELD_DEF_ARR(int32_t, 128, mList);  // 128 ：MAX_TENSOR_CONT
   TILING_DATA_FIELD_DEF_ARR(int32_t, 128, kList);
   TILING_DATA_FIELD_DEF_ARR(int32_t, 128, nList);
 END_TILING_DATA_DEF;

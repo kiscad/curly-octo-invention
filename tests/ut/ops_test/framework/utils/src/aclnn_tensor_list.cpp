@@ -10,7 +10,7 @@
 
 /*!
  * \file aclnn_tensor_list.cpp
- * \brief 封装 ACLNN Tensor, 简化 Tiling 及 Kernel 阶段对 Tensor 操作.
+ * \brief 封装 ACLNN TensorList, 简化 Tiling 及 Kernel 阶段对 TensorList 操作.
  */
 
 #include "tests/utils/aclnn_tensor_list.h"

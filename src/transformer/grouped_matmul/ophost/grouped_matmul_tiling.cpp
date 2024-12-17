@@ -17,8 +17,9 @@
 #include <climits>
 #include <graph/utils/type_utils.h>
 #include "register/op_impl_registry.h"
-#include "tiling/tiling_templates_registry.h"
-
+#include "log/ops_log.h"
+#include "error/ops_error.h"
+#include "tiling/tiling_base.h"
 using namespace ge;
 using namespace AscendC;
 
@@ -95,6 +96,7 @@ constexpr int32_t SPLIT_M = 0;
 constexpr int32_t SPLIT_K = 2;
 constexpr int64_t ANTIQUANT_PERFORMANCE_THRESHOLD = 5 * 1024 * 1024;  // used for whether going into performance branch in antiquant case, by experiment
 constexpr int64_t ACT_TYPE_GELU = 2;
+constexpr uint16_t MAX_TENSOR_CONT = 128;
 
 static inline uint32_t SixteenAlign(uint32_t a, bool up = false) {
     if (up) {
