@@ -622,9 +622,9 @@ static bool CheckTensorDataType(const aclTensor* query, const aclTensor* key, co
 }
 
 static bool CheckTensorFormatPrivate(const aclTensor* tensor) {
-    if (tensor->GetStorageFormat() == aclFormat::ACL_FORMAT_NC1HWC0 ||
-        tensor->GetStorageFormat() == aclFormat::ACL_FORMAT_FRACTAL_NZ ||
-        tensor->GetStorageFormat() == aclFormat::ACL_FORMAT_NDC1HWC0) {
+    if (tensor->GetStorageFormat() == op::Format::FORMAT_NC1HWC0 ||
+        tensor->GetStorageFormat() == op::Format::FORMAT_FRACTAL_NZ ||
+        tensor->GetStorageFormat() == op::Format::FORMAT_NDC1HWC0) {
         return true;
     }
     return false;
