@@ -153,11 +153,11 @@ public:
 
     __aicore__ inline void Process();
 
-    constexpr static MatmulConfig MM_1_2_CONFIG31 = 
+    constexpr static MatmulConfig MM_1_2_CONFIG31 =
         GetMm1Cfg31(s1TemplateType, s2TemplateType, dTemplateType);
-    constexpr static MatmulConfig MM_31_CONFIG31 = 
+    constexpr static MatmulConfig MM_31_CONFIG31 =
         GetMm2Cfg31(s1TemplateType, s2TemplateType, dTemplateType);
-    constexpr static MatmulConfig MM_32_4_CONFIG31 = 
+    constexpr static MatmulConfig MM_32_4_CONFIG31 =
         GetMm3Cfg31(s1TemplateType, s2TemplateType, dTemplateType);
 
     using biasType = MatmulType<TPosition::GM, CubeFormat::ND, float>;
@@ -308,6 +308,7 @@ protected:
     constexpr static int64_t C0_SIZE = 16;
     constexpr static int64_t VEC_REPEAT = 8;
     constexpr static uint32_t CAL_BLOCK_NUM = 32 / sizeof(T2);
+    constexpr static int64_t PER_COPY_MAX_NUM = 255;
 
     int64_t pingPongDropOffset;
     int64_t pingPongMulOffset;
@@ -629,7 +630,7 @@ __aicore__ inline void
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
           const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
           S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
-__aicore__ inline void 
+__aicore__ inline void
     FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::CopyInSoftMaxGrad(
     LocalTensor<T1> &dxInner, const GlobalTensor<T1> &dxGmIn, LocalTensor<T1> &forwardResInner,
     const GlobalTensor<T1> &forwardResGmIn, int64_t thisDAlign, int64_t thisD, int64_t dAlignOffset)
@@ -1035,9 +1036,15 @@ __aicore__ inline void
         DataCopy(tmpTensor, dpMatmmulResUb, sQ * nIn * g * sKVAlign + nIn * g * sKVAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
         for (int64_t i = 0; i < nIn * g; i++) {
-            int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT);
-            int64_t dstBatchOffset = i * sQ * sKVAlign;
-            NZ2ND(dpMatmmulResUb, tmpTensor, sQ, sKVAlign, srcBatchOffset, dstBatchOffset);
+            int64_t sQLoop = (sQ + PER_COPY_MAX_NUM - 1) / PER_COPY_MAX_NUM;
+            int64_t sQTail = sQ % PER_COPY_MAX_NUM;
+            for(int64_t sQLoopIdx = 0; sQLoopIdx < sQLoop; sQLoopIdx++){
+                int64_t sQReal = (sQLoopIdx == sQLoop - 1) ? sQTail : PER_COPY_MAX_NUM;
+                sQReal = (sQReal == 0) ? PER_COPY_MAX_NUM : sQReal;
+                int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT) + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
+                int64_t dstBatchOffset = i * sQ * sKVAlign + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
+                NZ2ND(dpMatmmulResUb, tmpTensor, sQReal, sKVAlign, srcBatchOffset, dstBatchOffset);
+            }
         }
         vecInQue1.FreeTensor(tmpTensor);
     }
@@ -1247,9 +1254,15 @@ __aicore__ inline void
         DataCopy(tmpTensor, reMatmulResInner, sQ * nIn * g * sKVAlign + nIn * g * sKVAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
         for (int64_t i = 0; i< nIn * g; i++) {
-            int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT);
-            int64_t dstBatchOffset = i * sQ * sKVAlign;
-            NZ2ND(reMatmulResInner, tmpTensor, sQ, sKVAlign, srcBatchOffset, dstBatchOffset);
+            int64_t sQLoop = (sQ + PER_COPY_MAX_NUM - 1) / PER_COPY_MAX_NUM;
+            int64_t sQTail = sQ % PER_COPY_MAX_NUM;
+            for(int64_t sQLoopIdx = 0; sQLoopIdx < sQLoop; sQLoopIdx++){
+                int64_t sQReal = (sQLoopIdx == sQLoop - 1) ? sQTail : PER_COPY_MAX_NUM;
+                sQReal = (sQReal == 0) ? PER_COPY_MAX_NUM : sQReal;
+                int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT) + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
+                int64_t dstBatchOffset = i * sQ * sKVAlign + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
+                NZ2ND(reMatmulResInner, tmpTensor, sQReal, sKVAlign, srcBatchOffset, dstBatchOffset);
+            }
         }
         vecInQue1.FreeTensor(tmpTensor);
     }

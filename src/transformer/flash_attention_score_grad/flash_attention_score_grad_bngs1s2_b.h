@@ -116,11 +116,11 @@ public:
 
     __aicore__ inline void Process();
 
-    constexpr static MatmulConfig MM_1_2_CONFIG41 = 
+    constexpr static MatmulConfig MM_1_2_CONFIG41 =
         GetMm1Cfg41(s1TemplateType, s2TemplateType, dTemplateType);
-    constexpr static MatmulConfig MM_31_CONFIG41 = 
+    constexpr static MatmulConfig MM_31_CONFIG41 =
         GetMm2Cfg41(s1TemplateType, s2TemplateType, dTemplateType);
-    constexpr static MatmulConfig MM_32_4_CONFIG41 = 
+    constexpr static MatmulConfig MM_32_4_CONFIG41 =
         GetMm3Cfg41(s1TemplateType, s2TemplateType, dTemplateType);
 
     using biasType = MatmulType<TPosition::GM, CubeFormat::ND, float>;
@@ -280,6 +280,7 @@ protected:
     constexpr static int64_t C0_SIZE = 16;
     constexpr static int64_t VEC_REPEAT = 8;
     constexpr static uint32_t CAL_BLOCK_NUM = 32 / sizeof(T2);
+    constexpr static int64_t PER_COPY_MAX_NUM = 255;
 
     __aicore__ inline void FrontCompute(const int64_t &batchSqLoopOffset, const int64_t &batchSkvLoopOffset,
                                         const int64_t &dropMaskOffset, const int64_t &bCvMmOffset,
@@ -865,9 +866,15 @@ __aicore__ inline void
         DataCopy(tmpTensor, mm1Res, sQ * bIn * n * g * sKVAlign + bIn * n * g * sKVAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
         for (int64_t i = 0; i < bIn * n * g; i++) {
-            int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT);
-            int64_t dstBatchOffset = i * sQ * sKVAlign;
-            NZ2ND(mm1Res, tmpTensor, sQ, sKVAlign, srcBatchOffset, dstBatchOffset);
+            int64_t sQLoop = (sQ + PER_COPY_MAX_NUM - 1) / PER_COPY_MAX_NUM;
+            int64_t sQTail = sQ % PER_COPY_MAX_NUM;
+            for(int64_t sQLoopIdx = 0; sQLoopIdx < sQLoop; sQLoopIdx++){
+                int64_t sQReal = (sQLoopIdx == sQLoop - 1) ? sQTail : PER_COPY_MAX_NUM;
+                sQReal = (sQReal == 0) ? PER_COPY_MAX_NUM : sQReal;
+                int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT) + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
+                int64_t dstBatchOffset = i * sQ * sKVAlign + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
+                NZ2ND(mm1Res, tmpTensor, sQReal, sKVAlign, srcBatchOffset, dstBatchOffset);
+            }
         }
         vecOutQue1.FreeTensor(tmpTensor);
     }
@@ -1178,9 +1185,15 @@ __aicore__ inline void
         DataCopy(tmpTensor, reMatmulResInner, sQ * bIn * n * g * sKVAlign + bIn * n * g * sKVAlign / C0_SIZE * VEC_REPEAT);
         pipe_barrier(PIPE_V);
         for (int64_t i = 0; i < bIn * n * g; i++) {
-            int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT);
-            int64_t dstBatchOffset = i * sQ * sKVAlign;
-            NZ2ND(reMatmulResInner, tmpTensor, sQ, sKVAlign, srcBatchOffset, dstBatchOffset);
+            int64_t sQLoop = (sQ + PER_COPY_MAX_NUM - 1) / PER_COPY_MAX_NUM;
+            int64_t sQTail = sQ % PER_COPY_MAX_NUM;
+            for(int64_t sQLoopIdx = 0; sQLoopIdx < sQLoop; sQLoopIdx++){
+                int64_t sQReal = (sQLoopIdx == sQLoop - 1) ? sQTail : PER_COPY_MAX_NUM;
+                sQReal = (sQReal == 0) ? PER_COPY_MAX_NUM : sQReal;
+                int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT) + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
+                int64_t dstBatchOffset = i * sQ * sKVAlign + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
+                NZ2ND(reMatmulResInner, tmpTensor, sQReal, sKVAlign, srcBatchOffset, dstBatchOffset);
+            }
         }
         vecOutQue1.FreeTensor(tmpTensor);
     }
