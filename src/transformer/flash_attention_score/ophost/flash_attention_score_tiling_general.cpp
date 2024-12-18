@@ -1175,7 +1175,7 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
                 }
                 seqQTotal += actualSeqLenData[i];
             }
-            if (seqQTotal > SORA_TND_CASE_T1 && s2Size < NUM_1024) {
+            if (seqQTotal > SORA_TND_CASE_T1 && s2Size < NUM_1024 && sparseMode != PREFIX_COMPRESS) {
                 if (count512to1024 * 2 >= bSize) { // 512-1024 超过一半使用256
                     s1BasicBlockBest = TND_S1_BASICBLOCK_256;
                 } else {
@@ -3936,11 +3936,23 @@ protected:
     int64_t GetS2RealSize(uint8_t sparseType, int32_t bOutIdx, int64_t s1OutIdx)
     {
         int64_t s2RealSize = s2Size;
-        if (sparseType == static_cast<uint8_t>(SparseEnum::CAUSAL) && s1Size == s2Size) {
+        if (sparseType == static_cast<uint8_t>(SparseEnum::CAUSAL)) {
             s2RealSize = s1BasicBlock * (s1OutIdx + 1);
         } else if (sparseType == static_cast<uint8_t>(SparseEnum::PREFIX)) {
-            s2RealSize = std::max(s1BasicBlock * (s1OutIdx + 1) - s1Size + s2Size, prefixNData[bOutIdx]);
+            s2RealSize = std::max(s1BasicBlock * (s1OutIdx + 1) - actualSeqLenData[bOutIdx] +
+                actualSeqLenKvData[bOutIdx], prefixNData[bOutIdx]);
+        } else if (sparseType == static_cast<uint8_t>(SparseEnum::BAND_COMPRESS)) {
+            int64_t s2StartIdx = std::max(s1OutIdx * s1BasicBlock - actualSeqLenData[bOutIdx] +
+                std::max(actualSeqLenKvData[bOutIdx] - preTokens, 0L), 0L);
+            int64_t s2EndIdx = std::min((s1OutIdx + 1) * s1BasicBlock + actualSeqLenKvData[bOutIdx] -
+                std::max(actualSeqLenData[bOutIdx] - nextTokens, 0L), actualSeqLenKvData[bOutIdx]);
+            if (s2EndIdx - s2StartIdx <= 0) {
+                s2StartIdx = 0;
+                s2EndIdx = actualSeqLenKvData[bOutIdx];
+            }
+            s2RealSize = s2EndIdx - s2StartIdx;
         }
+
         return std::min(s2RealSize, actualSeqLenKvData[bOutIdx]);
     }
 

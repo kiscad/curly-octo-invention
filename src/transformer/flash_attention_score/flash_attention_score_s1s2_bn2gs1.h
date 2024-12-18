@@ -1177,71 +1177,25 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                     innerAlibiFlag = true;
                 }
             }
-
-            if constexpr (IsSameType<T, INPUT_T>::value == false && layOutType == LayOutTypeEnum::LAYOUT_TND) {
-                // actual使用pongBuf
-                if (extraInfo.needNz2Nd == 0) {
-                    // 先乘后加，乘后结果已经放到pingBuf，所以pingBuf不能使用
-                    if (this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
-                        if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
-                            this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
-                            LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
-                            if (innerAlibiFlag) {
-                                this->pseInfo.kvStartIdx = 0;
-                                this->pseInfo.qStartIdx = 0;
-                            }
-                            PseSlopeCopyIn<T, hasPse>(stage1PongTensor, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
-                        } else {
-                            LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
-                            PseCopyIn<INPUT_T, T, layOutType, hasPse>(stage1PongTensor, pseUb, this->pseGm, this->pseInfo);
-                        }
-                        pipe_barrier(PIPE_V);
-                        PseCompute<T, hasPse>(stage1PingTensor, stage1PongTensor, this->pseInfo);
-                    } else {
-                        // 先加后乘，加后的结果写到actualUseTensor中
-                        LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
-                        PseCopyIn<INPUT_T, T, layOutType, hasPse>(stage1PingTensor, pseUb, this->pseGm, this->pseInfo);
-                        pipe_barrier(PIPE_V);
-                        PseCompute<T, hasPse>(actualUseTensor, stage1PingTensor, this->pseInfo);
-                    }
-                } else {
-                    // actual使用pingBuf
-                    if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
-                        this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
-                        LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
-                        if (innerAlibiFlag) {
-                            this->pseInfo.kvStartIdx = 0;
-                            this->pseInfo.qStartIdx = 0;
-                        }
-                        PseSlopeCopyIn<T, hasPse>(stage1PongTensor, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
-                    } else {
-                        LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
-                        PseCopyIn<INPUT_T, T, layOutType, hasPse>(stage1PongTensor, pseUb, this->pseGm, this->pseInfo);
-                    }
-                    pipe_barrier(PIPE_V);
-                    PseCompute<T, hasPse>(actualUseTensor, stage1PongTensor, this->pseInfo);
+            if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
+                this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
+                LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
+                if (innerAlibiFlag) {
+                    this->pseInfo.kvStartIdx = 0;
+                    this->pseInfo.qStartIdx = 0;
                 }
+                PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
             } else {
-                if (this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_TYPE ||
-                    this->pseInfo.pseType == (uint32_t)PseTypeEnum::PSE_INNER_MUL_ADD_SQRT_TYPE) {
-                    LocalTensor<half> pseUb = this->pseTBuf.template Get<half>();
-                    if (innerAlibiFlag) {
-                        this->pseInfo.kvStartIdx = 0;
-                        this->pseInfo.qStartIdx = 0;
-                    }
-                    PseSlopeCopyIn<T, hasPse>(commonTBuf, pseUb, this->pseSlope, this->pseAlibiGm, this->pseInfo);
-                } else {
-                    LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
-                    PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
-                    // FP32场景，需要等PSE输入搬完再启动计算
-                    if constexpr (IsSameType<INPUT_T, float>::value) {
-                        SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
-                        WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
-                    }
+                LocalTensor<INPUT_T> pseUb = this->pseTBuf.template Get<INPUT_T>();
+                PseCopyIn<INPUT_T, T, layOutType, hasPse>(commonTBuf, pseUb, this->pseGm, this->pseInfo);
+                // FP32场景，需要等PSE输入搬完再启动计算
+                if constexpr (IsSameType<INPUT_T, float>::value) {
+                    SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+                    WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
                 }
-                pipe_barrier(PIPE_V);
-                PseCompute<T, hasPse>(this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE ? stage1PingTensor : actualUseTensor, commonTBuf, this->pseInfo);
             }
+            pipe_barrier(PIPE_V);
+            PseCompute<T, hasPse>(this->tilingData->inputParams.pseType != (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE ? stage1PingTensor : actualUseTensor, commonTBuf, this->pseInfo);
         }
         if (this->tilingData->inputParams.pseType == (uint32_t)PseTypeEnum::PSE_OUTER_ADD_MUL_TYPE) {
             pipe_barrier(PIPE_V);
@@ -1249,12 +1203,6 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
             extraInfo.vec1S1RealSize * extraInfo.s2AlignedSize);
         }
         if constexpr (hasAtten) {
-            // mte3同步
-            if constexpr (IsSameType<T, INPUT_T>::value == false && layOutType == LayOutTypeEnum::LAYOUT_TND) {
-                event_t eventIdMte3ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
-                SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
-                WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
-            }
             SelectWithBytesMaskShapeInfo shapeInfo;
             shapeInfo.firstAxis = extraInfo.vec1S1RealSize;
             shapeInfo.srcLastAxis = extraInfo.s2AlignedSize;
@@ -1329,14 +1277,6 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                 }
             }
             CopyInDropMask<hasDrop>(dropMaskUb, this->dropMaskGm, this->dropMaskGm, this->dropMaskInfo);
-        }
-
-        if constexpr (hasAtten != true) {
-            if constexpr (IsSameType<T, INPUT_T>::value == false && layOutType == LayOutTypeEnum::LAYOUT_TND) {
-                event_t eventIdMte3ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_V));
-                SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
-                WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
-            }
         }
 
         this->SoftMaxCompute(extraInfo, stage1PingTensor, loopIdx);
