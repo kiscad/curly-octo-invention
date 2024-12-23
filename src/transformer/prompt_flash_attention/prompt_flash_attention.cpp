@@ -165,6 +165,13 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             } else {
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool>);
             }
+        } else if (TILING_KEY_IS(1000001000000101012)) {
+            // no anti-quant path for CVDIFF-BSH, half in half out, enable D Pad
+            if (maskByteNum == FLOAT16BYTENUM) {
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, half, half, half, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
+            } else {
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
+            }
         } else if (TILING_KEY_IS(1000000000000001012)) {
             // no anti-quant path for CVDIFF-BNSD, half in half out
             if (maskByteNum == FLOAT16BYTENUM) {
@@ -172,54 +179,104 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             } else {
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t>);
             }
-        } 
+        } else if (TILING_KEY_IS(1000001000000001012)) {
+            // no anti-quant path for CVDIFF-BNSD, half in half out, enable D Pad
+            if (maskByteNum == FLOAT16BYTENUM) {
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, half, half, half, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
+            } else {
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
+            }
+        }
+
 
         #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16)
             if (TILING_KEY_IS(1000000000000101612)) {
                 // BSH layout HighPrecision
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(1000001000000101612)) {
+                // BSH layout HighPrecision, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010101612)) {
                 // BSH layout HighPrecision, enable PA
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010101612)) {
+                // BSH layout HighPrecision, enable PA, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100101612)) {
                 // Prefix BSH layout HighPrecision
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100101612)) {
+                // Prefix BSH layout HighPrecision, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000002101612)) {
                 // BSH layout HighPrecision, enable L1 reuse
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_IBSHARE_NORM>);
             } else if (TILING_KEY_IS(1000000000000001612)) {
                 // BNSD layout HighPrecision
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(1000001000000001612)) {
+                // BNSD layout HighPrecision, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010001612)) {
                 // BNSD layout HighPrecision, enable PA
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010001612)) {
+                // BNSD layout HighPrecision, enable PA, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100001612)) {
                 // Prefix BNSD layout HighPrecision
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100001612)) {
+                // Prefix BNSD layout HighPrecision, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800000101612)) {
                 // BSH layout HighPrecision
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(1000001800000101612)) {
+                // BSH layout HighPrecision, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800100101612)) {
                 // Prefix BSH layout HighPrecision
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001800100101612)) {
+                // Prefix BSH layout HighPrecision, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800000001612)) {
                 // BNSD layout HighPrecision
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(1000001800000001612)) {
+                // BNSD layout HighPrecision, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800100001612)) {
                 // Prefix BNSD layout HighPrecision
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001800100001612)) {
+                // Prefix BNSD layout HighPrecision, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000001001612)) {
                 // BNSD layout HighPrecision
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_NORM>);
+            } else if (TILING_KEY_IS(1000001000001001612)) {
+                // BNSD layout HighPrecision, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_NORM, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000101001612)) {
                 // Prefix BNSD layout HighPrecision
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_NORM, true>);
+            } else if (TILING_KEY_IS(1000001000101001612)) {
+                // Prefix BNSD layout HighPrecision, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_NORM, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000002001612)) {
                 // BNSD layout HighPrecision 
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_IBSHARE_NORM>);
+            } else if (TILING_KEY_IS(1000001000002001612)) {
+                // BNSD layout HighPrecision, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_IBSHARE_NORM, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010101012)) {
                 // no anti-quant path for CVDIFF-BSH, half in half out, enable PA
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPerformance, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010101012)) {
+                // no anti-quant path for CVDIFF-BSH, half in half out, enable PA, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000002101012)) {
                 // no anti-quant path for CVDIFF-BSH, half in half out, enable L1 reuse
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_IBSHARE_NORM>);
@@ -230,12 +287,25 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                 } else {
                     INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPerformance, MatMulType::MM_MDL, true>);
                 }
+            } else if (TILING_KEY_IS(1000001000100101012)) {
+                // Prefix no anti-quant path for CVDIFF-BSH, half in half out, enable D Pad
+                if (maskByteNum == FLOAT16BYTENUM) {
+                    INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, half, half, half, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
+                } else {
+                    INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, half, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
+                }
             } else if (TILING_KEY_IS(1000000800000101012)) {
                 // anti-quant path for CVDIFF-BSH, half in half out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t>);
+            } else if (TILING_KEY_IS(1000001800000101012)) {
+                // anti-quant path for CVDIFF-BSH, half in half out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800100101012)) {
                 // Prefix anti-quant path for CVDIFF-BSH, half in half out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001800100101012)) {
+                // Prefix anti-quant path for CVDIFF-BSH, half in half out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100001012)) {
                 // Prefix no anti-quant path for CVDIFF-BNSD, half in half out
                 if (maskByteNum == FLOAT16BYTENUM) {
@@ -243,33 +313,67 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                 } else {
                     INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_MDL, true>);
                 }
+            } else if (TILING_KEY_IS(1000001000100001012)) {
+                // Prefix no anti-quant path for CVDIFF-BNSD, half in half out, enable D Pad
+                if (maskByteNum == FLOAT16BYTENUM) {
+                    INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, half, half, half, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
+                } else {
+                    INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
+                }
             } else if (TILING_KEY_IS(1000000000001001012)) {
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_NORM>);
+            } else if (TILING_KEY_IS(1000001000001001012)) {
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_NORM, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010001012)) {
                 // no anti-quant path for CVDIFF-BNSD, half in half out, enable PA
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010001012)) {
+                // no anti-quant path for CVDIFF-BNSD, half in half out, enable PA, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000101001012)) {  // enable prefix
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_NORM, true>);
+            } else if (TILING_KEY_IS(1000001000101001012)) {  // enable prefix, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_NORM, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000002001012)) {
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_IBSHARE_NORM>);
+            } else if (TILING_KEY_IS(1000001000002001012)) {
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t, half, half, Mode::HighPerformance, MatMulType::MM_IBSHARE_NORM, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800000001012)) {
                 // anti-quant path for CVDIFF-BNSD, half in half out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t>);
+            } else if (TILING_KEY_IS(1000001800000001012)) {
+                // anti-quant path for CVDIFF-BNSD, half in half out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800100001012)) {
                 // Prefix anti-quant path for CVDIFF-BNSD, half in half out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
-            } else if(TILING_KEY_IS(1000000400300101612)) {  // enable prefix, enable MSD
+            } else if (TILING_KEY_IS(1000001800100001012)) {
+                // Prefix anti-quant path for CVDIFF-BNSD, half in half out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
+            } else if (TILING_KEY_IS(1000000400300101612)) {  // enable prefix, enable MSD
                 // BSH layout fp16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
-            } else if (TILING_KEY_IS(1000000400300001612)) { 
+            } else if (TILING_KEY_IS(1000001400300101612)) {  // enable prefix, enable MSD, enable D Pad
+                // BSH layout fp16 cvdiff
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON, true>);
+            } else if (TILING_KEY_IS(1000000400300001612)) {
                 // BNSD layout fp16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400300001612)) {
+                // BNSD layout fp16 cvdiff, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400200101612)) {
                 // BSH layout fp16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400200101612)) {
+                // BSH layout fp16 cvdiff, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400200001612)) {
                 // BNSD layout fp16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400200001612)) {
+                // BNSD layout fp16 cvdiff, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON, true>);
             }
         #endif
 
@@ -277,76 +381,148 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             if (TILING_KEY_IS(1000000000000121012)) {
                 // no anti-quant path for CVDIFF-BSH, half in int8 out
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t>);
+            } else if (TILING_KEY_IS(1000001000000121012)) {
+                // no anti-quant path for CVDIFF-BSH, half in int8 out, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010121012)) {
                 // no anti-quant path for CVDIFF-BSH, half in int8 out, enable PA
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010121012)) {
+                // no anti-quant path for CVDIFF-BSH, half in int8 out, enable PA, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100121012)) {
                 // Prefix no anti-quant path for CVDIFF-BSH, half in int8 out
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100121012)) {
+                // Prefix no anti-quant path for CVDIFF-BSH, half in int8 out, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800000121012)) {
                 // anti-quant path for CVDIFF-BSH, half in int8 out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t>);
+            } else if (TILING_KEY_IS(1000001800000121012)) {
+                // anti-quant path for CVDIFF-BSH, half in int8 out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800100121012)) {
                 // Prefix anti-quant path for CVDIFF-BSH, half in int8 out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001800100121012)) {
+                // Prefix anti-quant path for CVDIFF-BSH, half in int8 out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000000021012)) {
                 // no anti-quant path for CVDIFF-BNSD, half in int8 out
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t>);
+            } else if (TILING_KEY_IS(1000001000000021012)) {
+                // no anti-quant path for CVDIFF-BNSD, half in int8 out, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010021012)) {
                 // no anti-quant path for CVDIFF-BNSD, half in int8 out, enable PA
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010021012)) {
+                // no anti-quant path for CVDIFF-BNSD, half in int8 out, enable PA, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100021012)) {
                 // Prefix no anti-quant path for CVDIFF-BNSD, half in int8 out
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100021012)) {
+                // Prefix no anti-quant path for CVDIFF-BNSD, half in int8 out, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800000021012)) {
                 // anti-quant path for CVDIFF-BNSD, half in int8 out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t>);
+            } else if (TILING_KEY_IS(1000001800000021012)) {
+                // anti-quant path for CVDIFF-BNSD, half in int8 out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800100021012)) {
                 // Prefix anti-quant path for CVDIFF-BNSD, half in int8 out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001800100021012)) {
+                // Prefix anti-quant path for CVDIFF-BNSD, half in int8 out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000000121612)) {
                 // no anti-quant path for CVDIFF-BSH, half in int8 out
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(1000001000000121612)) {
+                // no anti-quant path for CVDIFF-BSH, half in int8 out, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010121612)) {
                 // no anti-quant path for CVDIFF-BSH, half in int8 out, enable PA
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010121612)) {
+                // no anti-quant path for CVDIFF-BSH, half in int8 out, enable PA, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100121612)) {
                 // Prefix no anti-quant path for CVDIFF-BSH, half in int8 out
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100121612)) {
+                // Prefix no anti-quant path for CVDIFF-BSH, half in int8 out, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800000121612)) {
                 // anti-quant path for CVDIFF-BSH, half in int8 out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(1000001800000121612)) {
+                // anti-quant path for CVDIFF-BSH, half in int8 out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800100121612)) {
                 // Prefix anti-quant path for CVDIFF-BSH, half in int8 out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001800100121612)) {
+                // Prefix anti-quant path for CVDIFF-BSH, half in int8 out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000000021612)) {
                 // no anti-quant path for CVDIFF-BNSD, half in int8 out
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(1000001000000021612)) {
+                // no anti-quant path for CVDIFF-BNSD, half in int8 out, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010021612)) {
                 // no anti-quant path for CVDIFF-BNSD, half in int8 out, enable PA
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010021612)) {
+                // no anti-quant path for CVDIFF-BNSD, half in int8 out, enable PA, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100021612)) {
                 // Prefix no anti-quant path for CVDIFF-BNSD, half in int8 out
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100021612)) {
+                // Prefix no anti-quant path for CVDIFF-BNSD, half in int8 out, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, half, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800000021612)) {
                 // anti-quant path for CVDIFF-BNSD, half in int8 out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(1000001800000021612)) {
+                // anti-quant path for CVDIFF-BNSD, half in int8 out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000800100021612)) {
                 // Prefix anti-quant path for CVDIFF-BNSD, half in int8 out
                 INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true>);
-            } else if(TILING_KEY_IS(1000000400300121612)) {  // enable prefix, enable MSD
+            } else if (TILING_KEY_IS(1000001800100021612)) {
+                // Prefix anti-quant path for CVDIFF-BNSD, half in int8 out, enable D Pad
+                INVOKE_PFA_KVANTIQUANT_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
+            } else if (TILING_KEY_IS(1000000400300121612)) {  // enable prefix, enable MSD
                 // BSH layout fp16 in int8 out cvdiff
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400300121612)) {  // enable prefix, enable MSD, enable D Pad
+                // BSH layout fp16 in int8 out cvdiff
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400300021612)) {
                 // BNSD layout fp16 in int8 out cvdiff
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400300021612)) {
+                // BNSD layout fp16 in int8 out cvdiff, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400200121612)) {
                 // BSH layout fp16 in int8 out cvdiff, enable MSD
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400200121612)) {
+                // BSH layout fp16 in int8 out cvdiff, enable MSD, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400200021612)) {
                 // BNSD layout fp16 in int8 out cvdiff, enable MSD
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
-            } 
+            } else if (TILING_KEY_IS(1000001400200021612)) {
+                // BNSD layout fp16 in int8 out cvdiff, enable MSD, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON, true>);
+            }
         #endif
     #endif
     #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4)
@@ -373,39 +549,69 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             if (TILING_KEY_IS(1000000000000111112)) {
                 // BSH layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t>);
+            } else if (TILING_KEY_IS(1000001000000111112)) {
+                // BSH layout bf16 cvdiff, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010111112)) {
                 // BSH layout bf16 cvdiff, enable PA
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010111112)) {
+                // BSH layout bf16 cvdiff, enable PA, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000002111112)) {
                 // BSH layout bf16 cvdiff, enable L1 reuse
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_IBSHARE_NORM>);
             } else if (TILING_KEY_IS(1000000000100111112)) {  // enable prefix
                 // BSH layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100111112)) {  // enable prefix, enable D Pad
+                // BSH layout bf16 cvdiff, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000000011112)) {
                 // BNSD layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t>);
+            } else if (TILING_KEY_IS(1000001000000011112)) {
+                // BNSD layout bf16 cvdiff, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010011112)) {
                 // BNSD layout bf16 cvdiff, enable PA
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010011112)) {
+                // BNSD layout bf16 cvdiff, enable PA, enable D Pad
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000002011112)) {
                 // BNSD layout bf16 cvdiff, enable L1 reuse
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_IBSHARE_NORM>);
             } else if (TILING_KEY_IS(1000000000100011112)) {  // enable prefix
                 // BNSD layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
-            } else if (TILING_KEY_IS(1000000400300111112)) {  // enable prefix, enable MSD
+            } else if (TILING_KEY_IS(1000001000100011112)) {  // enable prefix, enable D Pad
+                // BNSD layout bf16 cvdiff
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
+            } else if (TILING_KEY_IS(1000000400300111112)) {  // enable prefix, enable MSD, enable D Pad
                 // BSH layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400300111112)) {  // enable prefix, enable MSD
+                // BSH layout bf16 cvdiff
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400300011112)) {  // enable prefix, enable MSD
                 // BNSD layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400300011112)) {  // enable prefix, enable MSD, enable D Pad
+                // BNSD layout bf16 cvdiff
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400200111112)) {
                 // BSH layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400200111112)) {
+                // BSH layout bf16 cvdiff
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400200011112)) {
                 // BNSD layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400200011112)) {
+                // BNSD layout bf16 cvdiff
+                INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON, true>);
             }
         #endif
 
@@ -413,34 +619,64 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             if (TILING_KEY_IS(1000000000000121112)) {
                 // BSH layout bf16 in int8 out cvdiff
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t>);
+            } else if (TILING_KEY_IS(1000001000000121112)) {
+                // BSH layout bf16 in int8 out cvdiff
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010121112)) {
                 // BSH layout bf16 in int8 out cvdiff, enable PA
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010121112)) {
+                // BSH layout bf16 in int8 out cvdiff, enable PA, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100121112)) {  // enable prefix
                 // BSH layout bf16 in int8 out cvdiff
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100121112)) {  // enable prefix, enable D Pad
+                // BSH layout bf16 in int8 out cvdiff
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000000021112)) {
                 // BNSD layout bf16 in int8 out cvdiff
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t>);
+            } else if (TILING_KEY_IS(1000001000000021112)) {
+                // BNSD layout bf16 in int8 out cvdiff, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000010021112)) {
                 // BNSD layout bf16 in int8 out cvdiff, enable PA
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_PA>);
+            } else if (TILING_KEY_IS(1000001000010021112)) {
+                // BNSD layout bf16 in int8 out cvdiff, enable PA, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000000100021112)) {  // enable prefix
                 // BNSD layout bf16 in int8 out cvdiff
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+            } else if (TILING_KEY_IS(1000001000100021112)) {  // enable prefix, enable D Pad
+                // BNSD layout bf16 in int8 out cvdiff
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, bfloat16_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
             } else if (TILING_KEY_IS(1000000400300121112)) {  // enable prefix, enable MSD, enable MSD
                 // BSH layout bf16 in int8 out cvdiff
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400300121112)) {  // enable prefix, enable MSD, enable MSD, enable D Pad
+                // BSH layout bf16 in int8 out cvdiff
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400300021112)) {  // enable prefix, enable MSD
                 // BNSD layout bf16 in int8 out cvdiff
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400300021112)) {  // enable prefix, enable MSD, enable D Pad
+                // BNSD layout bf16 in int8 out cvdiff
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400200121112)) {
                 // BSH layout bf16 in int8 out cvdiff, enable MSD
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(1000001400200121112)) {
+                // BSH layout bf16 in int8 out cvdiff, enable MSD, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON, true>);
             } else if (TILING_KEY_IS(1000000400200021112)) {
                 // BNSD layout bf16 in int8 out cvdiff, enable MSD
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
-            } 
+            } else if (TILING_KEY_IS(1000001400200021112)) {
+                // BNSD layout bf16 in int8 out cvdiff, enable MSD, enable D Pad
+                INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON, true>);
+            }
         #endif
     #endif
     #if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_INT8) && (ORIG_DTYPE_KEY != DT_INT4)
@@ -458,16 +694,28 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionBNSTillingNSWithBNSDTail, int8_t, bool, CubeFormat::ND, int8_t);
         } else if (TILING_KEY_IS(1000000000000021212)) {
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, int8_t>);
+        } else if (TILING_KEY_IS(1000001000000021212)) {
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000010021212)) {  // enable PA
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_PA>);
+        } else if (TILING_KEY_IS(1000001000010021212)) {  // enable PA, enable D Pad
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000100021212)) {  // enable prefix
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+        } else if (TILING_KEY_IS(1000001000100021212)) {  // enable prefix, enable D Pad
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000000021217)) {
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, int8_t>);
+        } else if (TILING_KEY_IS(1000001000000021217)) {
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000010021217)) {  // enable PA
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_PA>);
+        } else if (TILING_KEY_IS(1000001000010021217)) {  // enable PA, enable D Pad
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000100021217)) {  // enable prefix
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+        } else if (TILING_KEY_IS(1000001000100021217)) {  // enable prefix, enable D Pad
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
         }
     #endif
     #if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4)
@@ -485,15 +733,27 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionBNSTillingNSWithBNSDTail, int8_t, bool, CubeFormat::ND, half);
         } else if (TILING_KEY_IS(1000000000000001212)) {
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, half>);
+        } else if (TILING_KEY_IS(1000001000000001212)) {
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000010001212)) {  // enable PA
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_PA>);
+        } else if (TILING_KEY_IS(1000001000010001212)) {  // enable PA, enable D Pad
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000000001217)) {
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half>);
+        } else if (TILING_KEY_IS(1000001000000001217)) {
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000010001217)) {  // enable PA
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_PA>);
+        } else if (TILING_KEY_IS(1000001000010001217)) {  // enable PA, enable D Pad
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_PA, false, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000100001212)) {  // enable prefix
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+        } else if (TILING_KEY_IS(1000001000100001212)) {  // enable prefix, enable D Pad
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true, MsdMode::MSD_OFF, true>);
         } else if (TILING_KEY_IS(1000000000100001217)) {  // enable prefix
+            INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+        } else if (TILING_KEY_IS(1000001000100001217)) {  // enable prefix, enable D Pad
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
         }
     #endif

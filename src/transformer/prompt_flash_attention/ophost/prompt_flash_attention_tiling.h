@@ -38,6 +38,9 @@
 namespace optiling { 
 
 BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
+  TILING_DATA_FIELD_DEF(uint32_t, enableHeadSizePad);
+  TILING_DATA_FIELD_DEF(uint32_t, dPadSize);
+  TILING_DATA_FIELD_DEF(uint32_t, isHeadSizeOutputTypeAligned);
   TILING_DATA_FIELD_DEF(uint32_t, batchSize);
   TILING_DATA_FIELD_DEF(uint32_t, headNumSize);
   TILING_DATA_FIELD_DEF(uint32_t, seqSize);
@@ -275,7 +278,7 @@ protected:
         uint32_t& sOuterFactor, uint32_t &sInnerFactor, uint32_t &softmaxSOuterFactor,
         int64_t ubSize, uint32_t typeByteSize, uint32_t maskTypeSize);
     void InferTilingMod(const ContextParamsForPFATiling& contextKeyParams, const std::vector<int64_t>& actualSeqLengths, const std::vector<int64_t>& actualSeqLengthsKV,
-        uint32_t actualSeqArrayLen, uint32_t hDivN, uint32_t seqInnerSize, int32_t sparseModeVal);
+        uint32_t actualSeqArrayLen, uint32_t hDivN, uint32_t seqInnerSize, int32_t sparseModeVal, PromptFlashAttentionTilingData& tilingData);
     ge::graphStatus AdjustCVTiling(uint32_t hDivN, uint32_t n, int64_t middle_actualSeqLengths,
         int64_t ubSize, int64_t l1Size, int64_t l0CSize, uint32_t maskElemSize,
         uint32_t& sOuterFactor, uint32_t& sInnerFactor, PromptFlashAttentionTilingData& tilingData);

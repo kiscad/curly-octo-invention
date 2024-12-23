@@ -87,6 +87,8 @@ constexpr uint32_t ATTENTION_MASK_DIM3 = 3;
 constexpr uint32_t ATTENTION_MASK_DIM4 = 4;
 constexpr int32_t BLOCK_SIZE_BASE = 128;  // The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128.
 constexpr int32_t BLOCK_SIZE_MAX = 512;
+constexpr int32_t SMALL_SEQ_LEN = 128;
+
 
 constexpr uint32_t CVDIFF_S2_THRESHOLDS = 1;
 constexpr uint32_t CVDIFF_SMALL_QS_THRESHOLDS = 16;
@@ -382,7 +384,15 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     if (enableMsd) {
         tilingKey += 400200000000;  // 400200000000: for msd
     }
- 
+
+    if (tilingData.promptAttentionBaseParams.get_headSize() < SMALL_SEQ_LEN && tilingData.promptAttentionBaseParams.get_seqSize() < SMALL_SEQ_LEN && inputDataType == ge::DT_FLOAT16 && outputDataType == ge::DT_FLOAT16 && !enablePA && !isKVHasPrefix && !enableMsd) {
+        // d < 128, S < 128 , 不包含其他的特性（量化、PA、Pse、MSD...）
+        tilingData.promptAttentionBaseParams.set_enableHeadSizePad(tilingData.promptAttentionBaseParams.get_headSize() % softmaxTypeByteNum != 0);
+        tilingData.promptAttentionBaseParams.set_isHeadSizeOutputTypeAligned(tilingData.promptAttentionBaseParams.get_headSize() % outputTypeByteNum == 0);
+    	tilingData.promptAttentionBaseParams.set_dPadSize((tilingData.promptAttentionBaseParams.get_headSize() + softmaxTypeByteNum - 1) / softmaxTypeByteNum * softmaxTypeByteNum - tilingData.promptAttentionBaseParams.get_headSize());
+        tilingKey += tilingData.promptAttentionBaseParams.get_enableHeadSizePad() == 1 ? 1000000000000U : 0U;
+    }
+
     return ge::GRAPH_SUCCESS;
 }
 
@@ -2883,8 +2893,9 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "do not support SH input format when high precision!"),
                     return ge::GRAPH_FAILED);
+    // s <= 128 && d <= 128 时允许 D 不对齐
     OPS_ERR_IF(((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION) &&
-                    (hDivN % precisionBlockEleCut) != 0),
+                    (hDivN % precisionBlockEleCut) != 0 && (s > 128 || hDivN > 128)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                     "d should be align when high precision, d = %u", hDivN),
                     return ge::GRAPH_FAILED); // d will be padded here and the original value cannot be obtained, so it will not be printed
@@ -2997,7 +3008,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
               "scaleValue is %f, preTokens is %ld, nextTokens is %ld",
               inputLayout, innerPrecise, *scaleValue, *preTokens, *nextTokens);
     // Infering whether the tiling mode is D-axis split, S2 full load, CV diff, and whether to use the matmul norm template.
-    InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
+    InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal, tilingData);
 
     if (enableMsd) {
         if (s > CVDIFF_SMALL_QS_THRESHOLDS) {
@@ -3458,7 +3469,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckShape(ContextParamsForPFATiling
 }
 
 void PromptFlashAttentionTiling::InferTilingMod(const ContextParamsForPFATiling& contextKeyParams, const std::vector<int64_t>& actualSeqLengths, const std::vector<int64_t>& actualSeqLengthsKV,
-                                                uint32_t actualSeqArrayLen, uint32_t hDivN, uint32_t seqInnerSize, int32_t sparseModeVal)
+                                                uint32_t actualSeqArrayLen, uint32_t hDivN, uint32_t seqInnerSize, int32_t sparseModeVal, PromptFlashAttentionTilingData& tilingData)
 {
     if (hDivN > DSPLIT_THRESHOLDS_512) {   // D segmentation threshold // S1S2D splits into fp16 and int8 types
         splitD = 1;
@@ -3469,7 +3480,7 @@ void PromptFlashAttentionTiling::InferTilingMod(const ContextParamsForPFATiling&
     }
 
     if ((curShortSocName != platform_ascendc::SocVersion::ASCEND310P) &&
-        (splitD != 1) && (isDNoTail == true)) {
+        (splitD != 1) && (isDNoTail == true || tilingData.promptAttentionBaseParams.get_enableHeadSizePad() == 1)) {
         tilingMod = TilingMod::CVDIFF;
     }
 

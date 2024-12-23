@@ -33,6 +33,8 @@ extern "C" {
 namespace {
 static const uint64_t PAD_BASIC_BLOCK = 32;
 static const uint64_t PAD_BASIC_BLOCK_256 = 256;
+static const uint64_t PAD_D_THRESHOLD = 128;
+static const uint64_t PAD_Q_S_THRESHOLD = 128;
 static const uint64_t HALF_PAD_BASIC_BLOCK = 16;
 static const uint64_t MAX_STRIDE_S1 = 65535;
 static const uint64_t DIM_NUM_4 = 4;
@@ -115,6 +117,12 @@ struct FaShapeInfo {
     bool needPad = false;
     bool needTranspose = false;
     bool needReshape = false;
+};
+
+struct FeatureGroup {
+    bool enableQuant = false;
+    bool enableMask = false;
+    bool enablePse = false;
 };
 
 static aclnnStatus CheckDimsAndLayout(const aclTensor *query, const aclTensor *key, const aclTensor *value, const char *inputLayout) {
@@ -291,9 +299,39 @@ static void SetShapeInfoForNSD(FaShapeInfo &shapeInfo) {
     }
 }
 
+static bool EnableHeadSizeKernelPad(const aclTensor* query, FaShapeInfo &shapeInfo, FeatureGroup &featureGroup) {
+    if (shapeInfo.axes.d >= PAD_D_THRESHOLD || shapeInfo.axes.s1 >= PAD_Q_S_THRESHOLD) {
+        return false;
+    }
+    DataType queryDataType = query->GetDataType();
+    if (queryDataType != DataType::DT_FLOAT16) {
+        return false;
+    }
+    return !featureGroup.enablePse && !featureGroup.enableMask && !featureGroup.enableQuant;
+}
+
+static void ShapePad(const aclTensor* query, FaShapeInfo &shapeInfo, FeatureGroup &featureGroup) {
+    if (shapeInfo.axes.d % shapeInfo.basicBlock != 0) {
+        if (EnableHeadSizeKernelPad(query, shapeInfo, featureGroup)) {
+            OP_LOGD("Kernel enable headSize Pad.");
+        } else {
+            shapeInfo.needPad = true;
+            shapeInfo.padNum =
+                (shapeInfo.axes.d + shapeInfo.basicBlock - 1) / shapeInfo.basicBlock * shapeInfo.basicBlock -
+                shapeInfo.axes.d;
+            shapeInfo.padNumV = shapeInfo.padNum;
+        }
+    }
+
+    if (shapeInfo.axes.d > shapeInfo.axes.dV) {
+        shapeInfo.needPad = true;
+        shapeInfo.padNumV = shapeInfo.axes.d + shapeInfo.padNum - shapeInfo.axes.dV;
+    }
+}
+
 static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTensor *key, const aclTensor *value,
                                           char *inputLayout, int64_t headNum, int64_t headNumKV, FaShapeInfo &shapeInfo,
-                                          const aclTensor *attentionOut)
+                                          const aclTensor *attentionOut, FeatureGroup &featureGroup)
 {
     if (headNum <= 0) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "head_num must > 0, but got %ld", headNum);
@@ -326,13 +364,7 @@ static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTenso
               shapeInfo.basicBlock = PAD_BASIC_BLOCK;
     }
 
-    if (shapeInfo.axes.d % shapeInfo.basicBlock != 0 || shapeInfo.axes.d > shapeInfo.axes.dV) {
-        shapeInfo.needPad = true;
-        shapeInfo.padNum =
-            (shapeInfo.axes.d + shapeInfo.basicBlock - 1) / shapeInfo.basicBlock * shapeInfo.basicBlock -
-            shapeInfo.axes.d;
-        shapeInfo.padNumV = shapeInfo.axes.d > shapeInfo.axes.dV ? shapeInfo.axes.d + shapeInfo.padNum - shapeInfo.axes.dV : shapeInfo.padNum;
-    }
+    ShapePad(query, shapeInfo, featureGroup);
 
     if ((shapeInfo.inputLayout == InputLayout::BSH) ||
         (shapeInfo.inputLayout == InputLayout::SH)) {
@@ -340,7 +372,6 @@ static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTenso
     } else if (shapeInfo.inputLayout == InputLayout::NSD) {
         SetShapeInfoForNSD(shapeInfo);
     }
-
     OP_LOGD("Analysis input success. The analysis result: [needReshape]: %d, [needPad]: %d, [padNum]: %lu, [padNumV]: %lu,"
         "[needTranspose]: %d, [basicBlock]: %lu ",
         shapeInfo.needReshape, shapeInfo.needPad, shapeInfo.padNum, shapeInfo.padNumV, shapeInfo.needTranspose, shapeInfo.basicBlock);
@@ -703,9 +734,12 @@ aclnnStatus aclnnInnerPromptFlashAttentionGetWorkspaceSize(
     }
 
     CHECK_RET(CheckTensorDataType(query, key, value, pseShift, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);
-
+    FeatureGroup featureGroup;
+    featureGroup.enablePse = pseShift != nullptr;
+    featureGroup.enableMask = attenMask != nullptr;
+    featureGroup.enableQuant = deqScale1 != nullptr || quantScale1 != nullptr || deqScale2 != nullptr || quantScale2 != nullptr || quantOffset2 != nullptr;
     FaShapeInfo shapeInfo;
-    CHECK_RET(AnalysisInputShapeInfo(query, key, value, inputLayout, numHeads, numKeyValueHeads, shapeInfo, attentionOut) ==
+    CHECK_RET(AnalysisInputShapeInfo(query, key, value, inputLayout, numHeads, numKeyValueHeads, shapeInfo, attentionOut, featureGroup) ==
               ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
     if (shapeInfo.needPad) {
         CHECK_RET(CheckTensorFormat(query, key, value, pseShift, attenMask, attentionOut), ACLNN_ERR_PARAM_INVALID);

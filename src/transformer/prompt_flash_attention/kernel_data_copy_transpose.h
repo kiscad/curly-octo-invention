@@ -121,12 +121,14 @@ __aicore__ inline void DataCopyTranspose2(const GlobalTensor<T> &dstGlobal, cons
 
     int64_t startAddr = multi_seq_offset + transposeParams.nIndex * tiling.dstShapeHN +
         transposeParams.sIndex * tiling.dstShapeH + transposeParams.hNIndex;
+    int32_t alignTensorNum = 32 / sizeof(T);
+    int32_t srcShapeHNPad = (tiling.srcShapeHN + alignTensorNum - 1) / alignTensorNum * alignTensorNum;
 
     for (int i = 0; i < (int)tiling.srcShapeB; i++) {
         for (int j = 0; j < (int)tiling.srcShapeN; j++) {
             for (int k = 0; k < (int)tiling.srcShapeS; k++) {
                 DataCopyUB2GMAlign(dstGlobal[startAddr + i * (tiling.shapeSHValue) + j * tiling.dstShapeHN +
-                k * tiling.dstShapeH], srcLocal[k * tiling.srcShapeHN + j * (tiling.shapeNsValue) +
+                k * tiling.dstShapeH], srcLocal[k * srcShapeHNPad + j * (tiling.shapeNsValue) +
                 i * (tiling.shapeNsnValue)], 1, tiling.originalShapeNLen, 0, 0);
             }
         }

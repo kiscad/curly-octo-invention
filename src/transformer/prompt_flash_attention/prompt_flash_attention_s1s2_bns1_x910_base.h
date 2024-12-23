@@ -86,7 +86,7 @@ struct GetMatmulConfig<MatMulType::MM_PA> {
     static constexpr bool ibshare_value = false;
 };
 
-template <PFALayout L, typename T, typename U, typename O = T, typename KV_T = T, Mode M = Mode::HighPerformance, const MatMulType MM_TYPE_TMP = MatMulType::MM_MDL, const bool F = false,  const MsdMode MSD_MODE = MsdMode::MSD_OFF, typename...Args>
+template <PFALayout L, typename T, typename U, typename O = T, typename KV_T = T, Mode M = Mode::HighPerformance, const MatMulType MM_TYPE_TMP = MatMulType::MM_MDL, const bool F = false,  const MsdMode MSD_MODE = MsdMode::MSD_OFF, const bool D = false, typename...Args>
 struct PFAType {
     using inputType = T;
     using maskType = U;
@@ -99,6 +99,7 @@ struct PFAType {
     static constexpr bool ibShare = GetMatmulConfig<MM_TYPE>::ibshare_value;
     static constexpr bool enablePrefix = F;
     static constexpr MsdMode msdMode = MSD_MODE;
+    static constexpr bool enableHeadSizePad = D;
 };
 
 constexpr static uint32_t NEGATIVE_MIN_VAULE_FP32 = 0xFF7FFFFF;
@@ -885,7 +886,7 @@ protected:
             LocalTensor<T> FinalResUb = bmm2ResUb.template ReinterpretCast<T>();
 
             pipe_barrier(PIPE_V);
-            Cast(FinalResUb, bmm2ResUb, RoundMode::CAST_ROUND, bmm2ResUb.GetSize());
+            CastBmm2ResUb(FinalResUb, bmm2ResUb);
 
             SetFlag<HardEvent::V_MTE3>(attenOutCopyOut);
             WaitFlag<HardEvent::V_MTE3>(attenOutCopyOut);
@@ -952,25 +953,22 @@ protected:
             event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
             SetFlag<HardEvent::V_MTE3>(enQueEvtID);
             WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
-            DataCopy(attentionOutGm[this->preHeadParams->attentionOutOffset + attentionOutTokenOffset],
-                        outputQuantRes[attentionOutTokenOffset], dataCopyParams);
+            DataCopyPadUbToGm(attentionOutGm[this->preHeadParams->attentionOutOffset + attentionOutTokenOffset], outputQuantRes[attentionOutTokenOffset], dataCopyParams);
         } else if constexpr (PFAT::calcMode == Mode::HighPrecision ||
             IsSameType<T, bfloat16_t>::value) {
             LocalTensor<T> FinalResUb = bmm2ResUb.template ReinterpretCast<T>();
 
             pipe_barrier(PIPE_V);
-            Cast(FinalResUb, bmm2ResUb, RoundMode::CAST_ROUND, bmm2ResUb.GetSize());
+            CastBmm2ResUb(FinalResUb, bmm2ResUb);
 
             SetFlag<HardEvent::V_MTE3>(attenOutCopyOut);
             WaitFlag<HardEvent::V_MTE3>(attenOutCopyOut);
-            DataCopy(attentionOutGm[this->preHeadParams->attentionOutOffset + attentionOutTokenOffset],
-                     FinalResUb[attentionOutTokenOffset], dataCopyParams);
+            DataCopyPadUbToGm(attentionOutGm[this->preHeadParams->attentionOutOffset + attentionOutTokenOffset], FinalResUb[attentionOutTokenOffset], dataCopyParams);
         } else {
             // Before copyOut, synchronous calculation.
             SetFlag<HardEvent::V_MTE3>(attenOutCopyOut);
             WaitFlag<HardEvent::V_MTE3>(attenOutCopyOut);
-            DataCopy(attentionOutGm[this->preHeadParams->attentionOutOffset + attentionOutTokenOffset],
-                     bmm2ResUb[attentionOutTokenOffset], dataCopyParams);
+            DataCopyPadUbToGm(attentionOutGm[this->preHeadParams->attentionOutOffset + attentionOutTokenOffset], bmm2ResUb[attentionOutTokenOffset], dataCopyParams);
         }
     }
 
@@ -1036,6 +1034,48 @@ protected:
 
         // msd k/v offset        
         this->tailParams->antiqParamOffsetPerToken = this->antiqParamBatchOffsetPerToken + computeOffset;
+    }
+
+    __aicore__ inline void CastBmm2ResUb(LocalTensor<T> &FinalResUb, LocalTensor<computeType> &bmm2ResUb) {
+        if (tilingData->promptAttentionBaseParams.isHeadSizeOutputTypeAligned != 0) {
+            constexpr int32_t REPEAT_DATA_NUM = REPEAT_BLOCK_BYTE_PFA / sizeof(computeType);
+            int32_t loop = tilingData->promptAttentionBaseParams.headSize / REPEAT_DATA_NUM;
+            int32_t remain = tilingData->promptAttentionBaseParams.headSize % REPEAT_DATA_NUM;
+            UnaryRepeatParams repeatParams;
+            repeatParams.srcBlkStride = 1;
+            repeatParams.srcRepStride = (tilingData->promptAttentionBaseParams.headSize * sizeof(computeType) + BYTE_BLOCK_PFA - 1) / BYTE_BLOCK_PFA;
+            repeatParams.dstBlkStride = 1;
+            repeatParams.dstRepStride = (tilingData->promptAttentionBaseParams.headSize * sizeof(T) + BYTE_BLOCK_PFA - 1) / BYTE_BLOCK_PFA;
+
+            CopyRepeatParams copyParams{1, 1, repeatParams.srcRepStride, repeatParams.srcRepStride};
+            LocalTensor<float> tmpBuffer = tempBmm2Queue.template AllocTensor<float>();
+            for (int i =0; i < loop; i++) {
+                Copy(tmpBuffer[i * REPEAT_DATA_NUM], bmm2ResUb[i * REPEAT_DATA_NUM], REPEAT_DATA_NUM, this->preHeadParams->singleProcessSOuterSize, copyParams);
+            }
+            if (remain) {
+                Copy(tmpBuffer[loop * REPEAT_DATA_NUM], bmm2ResUb[loop * REPEAT_DATA_NUM], remain, this->preHeadParams->singleProcessSOuterSize, copyParams);
+            }
+            pipe_barrier(PIPE_V);
+            for (int i =0; i < loop; i++) {
+                Cast(FinalResUb[i * REPEAT_DATA_NUM], tmpBuffer[i * REPEAT_DATA_NUM], RoundMode::CAST_ROUND, REPEAT_DATA_NUM, this->preHeadParams->singleProcessSOuterSize, repeatParams);
+            }
+            if (remain) {
+                Cast(FinalResUb[loop * REPEAT_DATA_NUM], tmpBuffer[loop * REPEAT_DATA_NUM], RoundMode::CAST_ROUND, remain, this->preHeadParams->singleProcessSOuterSize, repeatParams);
+            }
+        } else {
+            Cast(FinalResUb, bmm2ResUb, RoundMode::CAST_ROUND, bmm2ResUb.GetSize());
+        }
+    }
+
+    template<typename S>
+    __aicore__ inline void DataCopyPadUbToGm(const GlobalTensor<O> dst, const LocalTensor<S> src, DataCopyParams &dataCopyParams) {
+        if (tilingData->promptAttentionBaseParams.isHeadSizeOutputTypeAligned != 0) {
+            dataCopyParams.blockCount = this->preHeadParams->singleProcessSOuterSize;
+            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(S);
+            DataCopyPad(dst, src, dataCopyParams);
+        } else {
+            DataCopy(dst, src, dataCopyParams);
+        }
     }
 
     __aicore__ inline int64_t GetQueryLeftPaddingSize(int sIdx) {
@@ -2186,7 +2226,6 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910Base<PFAT>::GetSingleCore
     this->tailParams->maskInnerTailAlign = \
         (this->tailParams->unalignSInner + maskTypeByteNum - 1) / maskTypeByteNum * maskTypeByteNum;
     this->tailParams->padSize = this->tailParams->maskInnerTailAlign - this->tailParams->unalignSInner;
-
     if (pseShiftTypeByteNum != 0) {
         this->tailParams->pseShiftInnerTailAlign = (this->tailParams->unalignSInner + pseShiftTypeByteNum - 1) /
                                                 pseShiftTypeByteNum * pseShiftTypeByteNum;
