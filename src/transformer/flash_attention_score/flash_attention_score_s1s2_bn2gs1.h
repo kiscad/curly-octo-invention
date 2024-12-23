@@ -1220,8 +1220,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                 event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
                 SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
                 WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-                SetFlag<HardEvent::V_MTE2>(eventIdVToMte2C);
-                WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2C);
+                if constexpr (hasPse == true) {
+                    SetFlag<HardEvent::V_MTE2>(eventIdVToMte2C);
+                    WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2C);
+                }
                 this->CopyInAttenMask(extraInfo, loopIdx, this->attenMaskOffsetPre, true);
                 LocalTensor<uint8_t> secondTimeMaskUb;
                 uint8_t maskType;

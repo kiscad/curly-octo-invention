@@ -2428,6 +2428,23 @@ const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
                     AttenMaskShapeType::NONE,               /* AttentionMaskShapeType */
                     ge::DataType::DT_BOOL,                       /* AttentionMaskDtype */
                     PrefixShapeType::NONE)                       /* PrefixShapeType */
+    ),
+    FasCase("Fas_Redline_SpecCore_Case_run_kernel_band_and_pse", true,     /* CaseName, Enable */
+            "",                                                  /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                      /* RunTiling, RunKernel */
+                   ExpectInfo(true,                              /* ExpectSuccess */
+                              10000000110221330943UL,            /* ExpectTilingKey */
+                              2)), /* ExpectTilingBlockDim */
+            FaParam(1, 1, 1, 256, 1025, 128,                       /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::BNSD,    /* Dtype, Layout */
+                    0.08838f, 1.0f, 128, 128,                      /* Scale, KeepProb, PreTokens, NxtTokens */
+                    0, 4,                                          /* InnerPrecise, SparseMode */
+                    PseShapeType::B_N1_S1_S2,                      /* PseShapeType */
+                    DropMaskShapeType::NONE,                       /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::SPARSE,                    /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                         /* AttentionMaskDtype */
+                    PrefixShapeType::NONE)                         /* PrefixShapeType */
     )
 
 );
