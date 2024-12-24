@@ -266,6 +266,8 @@ protected:
     int32_t baseBlockSize{0};
     int32_t posL1{0};
     uint8_t tscmIndex{BUF_2};
+    int64_t offsetA[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    int64_t offsetB[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 };
 }
 }

@@ -363,7 +363,7 @@ const auto Tc_Fag_Sab_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_Sab_Case_014", true,                               /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false, false),                 /* RunTiling, RunKernel, Deterministic */
+            OpInfo(ControlInfo(true, true, false),                 /* RunTiling, RunKernel, Deterministic */
                    ExpectInfo(true,                                 /* ExpectSuccess */
                               ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                               ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */

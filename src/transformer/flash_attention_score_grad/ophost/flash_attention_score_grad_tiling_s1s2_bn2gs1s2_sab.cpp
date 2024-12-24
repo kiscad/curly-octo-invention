@@ -186,7 +186,7 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetTilingKey() const
             dTemplateType = DTemplateTypeSab::Aligned96;
         } else if (fBaseParams.d == 128) {
             dTemplateType = DTemplateTypeSab::Aligned128;
-        } else if (fBaseParams.d == 192) {
+        } else if (fBaseParams.d > 128 && fBaseParams.d <= 256) {
             dTemplateType = DTemplateTypeSab::Aligned192;
         }
     }
@@ -1077,15 +1077,14 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::ChooseL1Custom()
     // enable L1 custom + constant propagation
     // disable: pse, drop, dtm, fp32, tnd
     // support: long sequence, s1/s2CvInner=512, special d
-    bool shapeCond = (fBaseParams.s1 % 128 == 0 && fBaseParams.s2 % 128 == 0) &&
-                     (fBaseParams.s1 >= 512 && fBaseParams.s2 >= 512); // long sequence
+    bool shapeCond = fBaseParams.s1 >= 512 && fBaseParams.s2 >= 512; // long sequence
     bool inputCond = fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D && fBaseParams.queryType == ge::DT_BF16;
     bool optionalInputCond = fBaseParams.pseOptional != NORMAL_TENSOR && fBaseParams.keepProb >= 1 &&
                              fBaseParams.attenMaskOptional != EMPTY_TENSOR; // no pse, no drop, attenmask
     bool dtmCond = context_->GetDeterministic() != 1;
     bool splitCond = fBaseParams.s1CvInner == 512 && fBaseParams.s2CvInner == 512;
     if (shapeCond && inputCond && optionalInputCond && dtmCond && splitCond) {
-        if (fBaseParams.d == 192) {
+        if (fBaseParams.d > 128 && fBaseParams.d <= 256) {
             fBaseParams.enableL1Custom = true;
             fBaseParams.mm1IsNZOut = true;
             fBaseParams.mm2IsNZOut = false;
@@ -1208,8 +1207,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::DoLibApiTiling(
         OPS_ERR_IF(mm1.GetTiling(tilingData.mm1TilingData) != 0,
                 OPS_REPORT_VECTOR_INNER_ERR(context_, "l1 custom matmul1 tilingData get fail."),
                 return ge::GRAPH_FAILED);
-        if (fBaseParams.d == 192) {
-            tilingData.mm1TilingData.set_baseK(96);
+        if (fBaseParams.d > 128 && fBaseParams.d <= 256) {
+            int64_t baseK = (fBaseParams.d / 2 + INPUT_ALIGN - 1) / INPUT_ALIGN * INPUT_ALIGN;
+            tilingData.mm1TilingData.set_baseK(baseK);
             tilingData.mm1TilingData.set_stepM(2);
             tilingData.mm1TilingData.set_stepN(1);
             tilingData.mm1TilingData.set_iterateOrder(1);

@@ -66,13 +66,19 @@ public:
         uint8_t tscmIndex = BUF_0;
         MATMUL_MODULE(Context)->tscmIndexA = tscmIndex;
         int32_t cacheBaseBlockNum = MATMUL_MODULE(CopyCubeInParams)->GetTotalCol();
+        int32_t totalBlockNum = MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() * 
+                                MATMUL_MODULE(CopyCubeInParams)->GetTotalRow();
 
         MATMUL_MODULE(Context)->needAllocA = MATMUL_MODULE(Context)->isFirstBaseBlockA &&
                                              MATMUL_MODULE(Context)->isFirstBaseBlockB;
 
+        if (posL1 < totalBlockNum - 1) {
+            this->offsetA[posL1 + 1] = this->offsetA[posL1] + tileHeight * tileWidth;
+        }
+
         if (posL1 < tscmGlobal[tscmIndex].cacheSize || posL1 % cacheBaseBlockNum != 0) {
             MATMUL_MODULE(Context)->CurrentTensorA.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-            return MATMUL_MODULE(Context)->CurrentTensorA[posL1 * baseBlockSize];
+            return MATMUL_MODULE(Context)->CurrentTensorA[this->offsetA[posL1]];
         }
 
         if (MATMUL_MODULE(Context)->needAllocA) {
@@ -80,7 +86,7 @@ public:
         } else {
             LocalTensor<TransT> aL1;
             aL1.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-            MATMUL_MODULE(Context)->CurrentTensorA = aL1[posL1 * baseBlockSize];
+            MATMUL_MODULE(Context)->CurrentTensorA = aL1[this->offsetA[posL1]];
         }
 
         MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(
@@ -123,11 +129,16 @@ public:
                                             MATMUL_MODULE(Context)->isLastBaseBlockB;
 
         int32_t cacheBaseBlockNum = MATMUL_MODULE(CopyCubeInParams)->GetTotalRow();
+        int32_t totalBlockNum = MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() * 
+                                MATMUL_MODULE(CopyCubeInParams)->GetTotalRow();
+        if (posL1 < totalBlockNum - 1) {
+            this->offsetB[posL1 + 1] = this->offsetB[posL1] + tileHeight * tileWidth;
+        }
 
         bool cacheHit = posL1 < tscmGlobal[tscmIndex].cacheSize || posL1 % cacheBaseBlockNum != 0;
         if (cacheHit) {
             MATMUL_MODULE(Context)->CurrentTensorB.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-            return MATMUL_MODULE(Context)->CurrentTensorB[posL1 * baseBlockSize];
+            return MATMUL_MODULE(Context)->CurrentTensorB[this->offsetB[posL1]];
         }
 
         if (MATMUL_MODULE(Context)->needAllocB) {
@@ -135,7 +146,7 @@ public:
         } else {
             LocalTensor<TransT> bL1;
             bL1.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-            MATMUL_MODULE(Context)->CurrentTensorB = bL1[posL1 * baseBlockSize];
+            MATMUL_MODULE(Context)->CurrentTensorB = bL1[this->offsetB[posL1]];
         }
 
         MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(
