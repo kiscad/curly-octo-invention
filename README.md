@@ -31,6 +31,7 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |       ├── flash_attention_score                  # 训练FA算子示例代码
   |       ├── flash_attention_score_grad             # 训练FAG算子示例代码
   |       ├── fused_infer_attention_score            # 推理FIA算子示例代码
+  |       ├── grouped_matmul                         # 推理GroupedMatmul算子示例代码
   |       ├── incre_flash_attention                  # 推理IFA算子示例代码
   |       ├── prompt_flash_attention                 # 推理PFA算子示例代码
   |       ├── moe_init_routing_v2                    # 训练/推理MoeInitRoutingV2算子示例代码
@@ -49,6 +50,9 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   |   ├── fused_infer_attention_score            # 推理FIA算子源代码
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── fused_infer_attention_score*.*     # FIA算子Kernel源文件
+  |   |   ├── grouped_matmul                         # 推理GroupedMatmul算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── grouped_matmul*.*                  # GroupedMatmul算子kernel源文件
   |   |   ├── incre_flash_attention                  # 推理IFA算子源代码
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── incre_flash_attention*.*           # IFA算子kernel源文件
@@ -83,6 +87,10 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | FlashAttentionScoreGradV2  | FlashAttentionScoreV2的反向计算，相较于FlashAttentionScoreGard，新增psetype、q_start_idx、kv_start_idx参数。 | <li>[FlashAttentionScoreGradV2](./docs/FlashAttentionScoreGradV2.md) <br/> <li>[FlashAttentionUnpaddingScoreGradV2](./docs/FlashAttentionUnpaddingScoreGradV2.md) |
 | FusedInferAttentionScore   | 融合PromptFlashAttentionV3，IncreFlashAttentionV4的功能。 <br/>IFA新增:  lse输出、per-token伪量化特性。<br/>PFA新增: lse输出、伪量化、左Padding、Paged Attention特性。 | [FusedInferAttentionScore](./docs/FusedInferAttentionScore.md) |
 | FusedInferAttentionScoreV2 | 在FusedInferAttentionScore基础上，新增kv伪量化参数分离、prefix特性。 | [FusedInferAttentionScoreV2](./docs/FusedInferAttentionScoreV2.md) |
+| GroupedMatmul              | 实现分组矩阵乘计算，每组矩阵乘的维度大小可以不同。  | [GroupedMatmul](./docs/GroupedMatmul.md)         |
+| GroupedMatmulV2            | 在GroupedMatmul基础上新增：支持不同分组轴；非量化场景支持x、weight转置；非量化场景支持x、weight输入都为float32类型；量化和伪量化场景支持weight转置。                    | [GroupedMatmulV2](./docs/GroupedMatmulV2.md)     |
+| GroupedMatmulV3            | 在GroupedMatmulV2基础上groupList从aclIntArray指针输入改为了aclTensor指针输入。 | [GroupedMatmulV3](./docs/GroupedMatmulV3.md)     |
+| GroupedMatmulV4            | 在GroupedMatmulV3基础上新增：支持groupListOptional中数值为分组轴上每组大小；量化场景支持静态量化和动态量化bfloat16和float16输出，包括带激活及不带激活场景；支持伪量化weight是INT4的输入。           | [GroupedMatmulV4](./docs/GroupedMatmulV4.md)     |
 | IncreFlashAttention        | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | [IncreFlashAttention](./docs/IncreFlashAttention.md)         |
 | IncreFlashAttentionV2      | 在IncreFlashAttention基础上新增量化特性。                    | [IncreFlashAttentionV2](./docs/IncreFlashAttentionV2.md)     |
 | IncreFlashAttentionV3      | 在IncreFlashAttentionV2基础上新增位置编码、page attention、kv cache反量化特性。 | [IncreFlashAttentionV3](./docs/IncreFlashAttentionV3.md)     |
@@ -273,6 +281,7 @@ UT（单元测试用例），用来看护编译是否正常，进入本仓代码
 cann-ops-adv仓提供了如下融合算子的代码实现设计，方便开发人员更深入的理解融合算子：
 - [FA/FAG算子设计介绍](./docs/common/FA-FAG算子设计介绍.md)
 - [FFN算子设计介绍](./docs/common/FFN算子设计介绍.md)
+- [GroupedMatmul算子设计介绍](./docs/common/GroupedMatmul算子设计介绍.md)
 - [IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)
 - [PFA算子设计介绍](./docs/common/PFA算子设计介绍.md)
 - [MoeInitRoutingV2算子设计介绍](./docs/common/MoeInitRoutingV2算子设计介绍.md)
