@@ -707,26 +707,6 @@ protected:
         this->bmm2.template IterateAll<false>(this->bmm2ResGmDb[params->gmPingpong], false, false, true, params->fakeMsg);
     }
 
-    __aicore__ inline void DataCopyPadGmToUb(const LocalTensor<computeType> dst, const GlobalTensor<computeType> src, uint32_t& resShapeSize) {
-        if constexpr(PFAT::enableHeadSizePad) {
-            struct DataCopyExtParams dataCopyParams;
-            dataCopyParams.blockCount = resShapeSize / this->tilingData->promptAttentionBaseParams.headSize;
-            dataCopyParams.blockLen = this->tilingData->promptAttentionBaseParams.headSize * sizeof(computeType);
-            dataCopyParams.srcStride = 0;
-            dataCopyParams.dstStride = 0;
-
-            DataCopyPadExtParams<computeType> padParams;
-            padParams.isPad = true;
-            padParams.leftPadding = 0;
-            padParams.paddingValue = 0;
-            padParams.rightPadding = this->tilingData->promptAttentionBaseParams.dPadSize;
-
-            DataCopyPad(dst, src, dataCopyParams, padParams);
-        } else {
-            DataCopy(dst, src, resShapeSize);
-        }
-    }
-
     __aicore__ inline LocalTensor<computeType> AllocBmm2UbRes(PFAComputeParam *params, bool useTbuf, uint32_t& resShapeSize) {
         LocalTensor<computeType> bmm2ResUb;
         // Optimize for small Q_S using the actual required Q_S.
@@ -1945,8 +1925,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1ResDoVecBmm2C
             if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
                 Bmm2MsdSqueeze(params, bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], this->headParams->gmPingpong ^ 1);
             } else {
-                // Process the bmm2 result of the last cycle，so it's ^1.
-                DataCopyPadGmToUb(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);
+                DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // Process the bmm2 result of the last cycle，so it's ^1.
                 SetFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
                 WaitFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->headParams->gmPingpong ^ 1]);
             }
@@ -1969,8 +1948,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::Bmm1ResDoVecBmm2C
             if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
                 Bmm2MsdSqueeze(params, bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], this->headParams->gmPingpong ^ 1);
             } else {
-                // Process the bmm2 result of the last cycle，so it's ^1.
-                DataCopyPadGmToUb(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);
+                DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->headParams->gmPingpong ^ 1], resShapeSize);  // Process the bmm2 result of the last cycle，so it's ^1.
                 this->tempBmm2Queue.template EnQue<computeType>(bmm2ResUb);
                 bmm2ResUb = this->tempBmm2Queue.template DeQue<computeType>();
             }
@@ -2628,7 +2606,7 @@ __aicore__ inline void PromptFlashAttentionS1s2Bns1X910<PFAT>::ProcessLastSouter
         if constexpr (PFAT::msdMode == MsdMode::MSD_ON) {
             Bmm2MsdSqueeze(this->preHeadParams, bmm2ResUb, this->bmm2ResGmDb[this->preHeadParams->gmPingpong], this->preHeadParams->gmPingpong);
         } else {
-            DataCopyPadGmToUb(bmm2ResUb, this->bmm2ResGmDb[this->preHeadParams->gmPingpong], resShapeSize);
+            DataCopy(bmm2ResUb, this->bmm2ResGmDb[this->preHeadParams->gmPingpong], resShapeSize);
         }
 
         if (this->needAdd) {

@@ -247,21 +247,6 @@ TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_7)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, prompt_flash_attention_tiling_8)
-{
-    PfaCase cs;
-    cs.mParam.b = 1;
-    cs.mParam.n = 4;
-    cs.mParam.s = 80;
-    cs.mParam.d = 72;
-    cs.mParam.layout = "BNSD";
-    cs.mParam.numHeads = 4;
-    cs.mParam.scaleValue = 1.0f;
-    cs.mOpInfo.mExp.mSuccess = true;
-    ASSERT_TRUE(cs.Init());
-    cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, cs.mParam.s, cs.mParam.d}, "BNSD", cs.mParam.qDataType,
-                      ge::FORMAT_ND); ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
-}
 
 TEST_F(Ts_Pfa_Ascend910B2, case_empty_key)
 {
