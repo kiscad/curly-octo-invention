@@ -56,12 +56,13 @@ protected:
     GM_ADDR actualSeqQlenAddr;
     GM_ADDR actualSeqKvlenAddr;
     GM_ADDR prefixNAddr;
-    constexpr static uint16_t FA_VARLEN_MAX_B = 2048;
     uint64_t s1OuterSizeAcc;
     uint64_t s1SizeAcc;
     uint64_t s2SizeAcc;
     uint64_t attenB1SSOffset;
     uint64_t softmaxPingPongCnt = 0;
+    GlobalTensor<int64_t> qListGm;
+    GlobalTensor<int64_t> kvListGm;
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -77,6 +78,8 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
     this->InitInput(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
                     softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
     this->ComputeConstexpr();
+    qListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengths);
+    kvListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengthsKv);
     // 初始化unpack
     actualSeqQlenAddr = actualSeqLengths;
     actualSeqKvlenAddr = actualSeqLengthsKv;
@@ -165,13 +168,12 @@ FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT
                                                               int64_t &actualSeqQlen,
                                                               int64_t &actualSeqKvlen)
 {
-    if (unlikely(boIdx == 0)) {
-        actualSeqQlen = ((__gm__ int64_t *)actualSeqQlenAddr)[0];
-        actualSeqKvlen = ((__gm__ int64_t *)actualSeqKvlenAddr)[0];
+    if (boIdx == 0) {
+        actualSeqQlen = qListGm.GetValue(0);
+        actualSeqKvlen = kvListGm.GetValue(0);
     } else {
-        actualSeqQlen = ((__gm__ int64_t *)actualSeqQlenAddr)[boIdx] - ((__gm__ int64_t *)actualSeqQlenAddr)[boIdx - 1];
-        actualSeqKvlen =
-            ((__gm__ int64_t *)actualSeqKvlenAddr)[boIdx] - ((__gm__ int64_t *)actualSeqKvlenAddr)[boIdx - 1];
+        actualSeqQlen = qListGm.GetValue(boIdx) - qListGm.GetValue(boIdx - 1);
+        actualSeqKvlen = kvListGm.GetValue(boIdx) - kvListGm.GetValue(boIdx - 1);
     }
     return;
 }
@@ -201,9 +203,6 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
             this->s2SizeAcc += actualS2Len;
             this->attenB1SSOffset += actualS1Len * actualS2Len;
             this->boIdx++;
-            if (this->boIdx >= FA_VARLEN_MAX_B) {
-                break;
-            }
         } else {
             break;
         }
@@ -226,9 +225,6 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
         this->s2SizeAcc += actualS2Len;
         this->attenB1SSOffset += actualS1Len * actualS2Len;
         this->boIdx++;
-        if (this->boIdx >= FA_VARLEN_MAX_B) {
-            break;
-        }
         GetSeqQlenKvlenByBoidx(this->boIdx, actualS1Len, actualS2Len);
         actualS1Outersize = this->s1OuterSizeAcc + (CeilDiv(actualS1Len, this->s1BaseSize) * this->n2G);
     }
