@@ -16,14 +16,15 @@ GroupedMatmul算子实现时还需要考虑如下两个方面：
 2.tilingkey：如x/weight是否转置；
 3.tilingData：如tiling中isPerTokenQuant表示是否为per token量化。
 说明：
-- 非量化 指x、weight、y均为浮点数类型，如float16/bfloat16/float32，非量化为纯cube场景，其计算过程由matmul高阶api实现；
-- 量化 指x和weight为低精度整数类型，GroupMatmul支持A8W8场景，包括重量化、per tensor + per channel量化和per token + per channel量化(简称per token量化)；
-- 伪量化 指x为浮点数类型，weight为低精度整数类型，GroupedMatmul支持A16W8和A16W4场景。
+- 非量化指x、weight、y均为浮点数类型，如float16/bfloat16/float32，非量化为纯cube场景，其计算过程由matmul高阶api实现；
+- 量化指x和weight为低精度整数类型，GroupMatmul支持A8W8场景，包括重量化、per tensor + per channel量化和per token + per channel量化(简称per token量化)；
+- 伪量化指x为浮点数类型，weight为低精度整数类型，GroupedMatmul支持A16W8和A16W4场景。
 
 ## 2.1 per token量化
 本章以以per token量化场景为例介绍一下GroupMatmul的算法流程，计算过程如下：
 matmul(int32) -> 反量化(fp32) -> mul(fp32) -> 激活函数(fp32)(可选) -> cast(fp16/bf16)，其中mul(fp32)的输入perTokenScale还需要从shape(m) broadcast成(m，n)。
-![GroupedMatmul量化场景流程图](../fig/GroupedMatmul量化场景流程图.png)
+
+![GroupedMatmul量化场景流程图](../fig/GMM量化场景流程图.png)
 
 ## 2.2 分组方式
 针对不同场景，GroupMatmul可分为m轴分组和k轴分组，又称切M，切K。在正向训练过程对m轴进行分组，在反向计算梯度时就需要对k轴进行分组。
@@ -76,21 +77,32 @@ kernel中为了避免在栈空间中申请GMMArray中3个数组以及避免拷�
 
 ## 3.2. UB buffer分配
 在初始化阶段，GroupedMatmul需要确定UB buffer的分配复用情况。非量化、伪量化的计算过程简单，没有UB buffer的复用，而量化场景多、计算复杂，UB buffer需要复用，以提高单次计算的数据量。
-定义每份buffer分配的字节大小比上处理的数据个数（baseM*baseN，记为ubCalcSize，此处baseM/baseN为vector计算的参数）为该buffer的份数，以per token量化为例，假设baseM = 24, baseN = 256，则ubCalcSize = baseM * baseN = 6kb。UB buffer分配如下：
-![GroupedMatmul量化场景UB_buffer分配](../fig/GroupedMatmul量化场景UB_buffer分配.png)
+定义每份buffer分配的字节大小比上处理的数据个数（baseM\*baseN，记为ubCalcSize，此处baseM/baseN为vector计算的参数）为该buffer的份数，以per token量化为例，假设baseM = 24, baseN = 256，则ubCalcSize = baseM * baseN = 6kb。
+
+UB buffer分配如下：
+
+![GroupedMatmul量化场景UB_buffer分配](../fig/GMM量化场景UB_Buffer分配.png)
+
 1. vector计算的输入即matmul的输出的类型为int32，在开启doubleBuffer之后输入需要sizeof(int32) * 2，即8份buffer；
 2. vector计算的输出为fp16/bf16，其需要sizeof(fp16/bf16) * 2，即4份buffer；
 3. vector计算的中间计算过程需要申请tmpBuffer，其中broadcast的输出需要sizeof(fp32)块buffer，反量化的输出sizeof(fp32)块buffer，还需申请sharedBuffer进行buffer复用，包含broadcast临时空间、反量化临时空间和Mul输出，大小为8块buffer，共需要申请tmpBuffer的大小为16块buffer。
 
 总共需要分配的UB buffer为28 * 6kb = 168kb。
 
-## 3.3 基本块分核方案（横向分核）
-GroupedMatmul实现上需要考虑输入均为多个tensor的情况，即每组matmul的shape可能各不相同，而kernel侧不能为每组matmul单独配置对应的matmul高阶api接口实例（tiling结构体和core栈空间大小均不允许）。为了适配不同shape的matmul计算，Groupedmatmul采用基本块方式，以baseM、baseN为基本块进行分核计算，此处baseM/baseN为matmul的参数。
+## 3.3 基本块分核方案
+GroupedMatmul实现时需要考虑输入为多个tensor的情况，即每组matmul的shape可能各不相同，而kernel侧不能为每组matmul单独配置对应的matmul高阶api接口实例（tiling结构体和core栈空间大小均不允许）。为了适配不同shape的matmul计算，Groupedmatmul采用基本块方式（横向分核），以baseM、baseN为基本块进行分核计算，此处baseM/baseN为matmul的参数。
+
+![基本块分核](../fig/GMM横向分核方案.png)
+
 ## 3.4 对角线分核方案
-按基本块方案进行分核，容易存在同地址访问的问题，如在基本块方案中nDim=coreNum时，则同一时间所有的核都在访问左矩阵的相同地址，对性能影响较大。因此当基本块数量超过coreNum时（没超过coreNum时，对角线方案无法解决同地址访问问题），可以采用如下对角线方案，同一时间不同核尽量错开对数据的访问，每个方块代表一个输出的基本块，数字代表基本块遍历顺序（横向分核为原始基本块分核方案）。
-![对角线分核](../fig/对角线分核.png)
+按基本块方案进行分核，容易存在同地址访问的问题，例如当基本块方案中nDim=coreNum时，则同一时间所有的核都在访问左矩阵的相同地址，对性能影响较大。因此当基本块数量超过coreNum时（没超过coreNum时，对角线方案无法解决同地址访问问题），可以采用如下对角线方案，同一时间不同核尽量错开对数据的访问，每个方块代表一个输出的基本块，数字代表基本块遍历顺序（横向分核为原始基本块分核方案）。
+
+![对角线分核](../fig/GMM对角线分核方案.png)
+
 对于适合对角线优化的场景，在基本块方案上输入数据会存在多次访问，当nDim/mDim很大时，"对角线"不能直接任意往下延伸，否则在k值比较大的场景下，对角线上对应的输入数据均为不同的数据，已经加载过一次的数据被新数据从L2 cache中替换掉，后续需要加载时还是从DDR内存中加载，导致性能劣化。因此需要限制对角线范围，以充分利用L2 cache中缓存的数据。
-![对角线分组](../fig/对角线分组.png)
+
+![对角线分组](../fig/GMM对角线分组方案.png)
+
 将对角线遍历按阈值进行分组，为尽量避免同地址访问，两个方向的阈值最好都不小于实际的物理核数，因此有：
 $$
 \min(T_m, T_n) \geq numCore
