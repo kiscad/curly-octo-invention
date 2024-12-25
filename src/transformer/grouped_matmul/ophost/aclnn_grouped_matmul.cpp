@@ -100,7 +100,7 @@ struct GroupedMatmulParams {
   DataType xDtype = DataType::DT_FLOAT16;
 };
 
-bool IsTransposeLastTwoDims(const aclTensor *tensor) {
+static bool IsTransposeLastTwoDims(const aclTensor *tensor) {
   auto shape = tensor->GetViewShape();
   int64_t dim1 = shape.GetDimNum() - 1;
   int64_t dim2 = shape.GetDimNum() - 2;

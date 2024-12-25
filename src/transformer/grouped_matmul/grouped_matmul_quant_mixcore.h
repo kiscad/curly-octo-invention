@@ -124,10 +124,8 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::Init(GM_ADDR x, GM_
 template <typename mmType, bool sync>
 __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::PostCompute() {
     if ASCEND_IS_AIC {
-        if (likely(cubeNum > 0)) {  // exits last cycle wait
-            for (int32_t idx = 0; idx <= (cubeNum - 1) % PIPELINE_NUM; ++idx) {
-                CrossCoreWaitFlag(SYNC_AIV_AIC_FLAG);
-            }
+        for (int32_t idx = 0; idx < Min<int32_t>(cubeNum, PIPELINE_NUM); ++idx) {
+            CrossCoreWaitFlag(SYNC_AIV_AIC_FLAG);
         }
     }
 }
@@ -190,7 +188,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::ComputeDequantAndAc
     DataCopyPerTokenScaleAndBrcb(mnConfig, curVecBaseM, alignBaseN, offsetM);
     mmOutInUb = vecInQueue.DeQue<CT>();
     LocalTensor<DTYPE_Y> yLocalInUb = vecOutQueue.AllocTensor<DTYPE_Y>();
-    
+
     #if defined(GMM_QUANT_BF16)
     if (!isPerTokenQuant && this->activeType == 0) {  // BF16静态量化不带激活层
         AscendDequant(yLocalInUb, mmOutInUb, scaleInUb, sharedTmpLocal, {curVecBaseM, alignBaseN, curVecBaseN});
@@ -204,7 +202,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::ComputeDequantAndAc
     LocalTensor<float> preResUb = dequantMiddleResult;
     LocalTensor<float> yFP32LocalInUb = dequantMiddleResult;
     LocalTensor<uint8_t> actTmpLocal = sharedTmpLocal;
-    // pertoken反量化
+    // pertoken antiquant
     if (isPerTokenQuant) {
         Mul(mulsResultLocal, dequantMiddleResult, pertokenBrcbLocal, curVecBaseM * alignBaseN);
         PipeBarrier<PIPE_V>();
@@ -212,13 +210,13 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::ComputeDequantAndAc
         yFP32LocalInUb = mulsResultLocal;
         actTmpLocal = tmpBuff.GetWithOffset<uint8_t>(2 * this->ubCalSize * sizeof(float), 0);
     }
-    // 激活函数
+    // activation function
     if (this->activeType != 0) {
         uint32_t computeSize = curVecBaseM * alignBaseN;
         ActivationCompute(computeSize, preResUb, actTmpLocal);
         yFP32LocalInUb = actResultLocal;
     }
-    // Cast后获得最终输出
+    // get final output after Cast
     #if defined(GMM_QUANT_BF16)
         Cast(yLocalInUb, yFP32LocalInUb, RoundMode::CAST_RINT, curVecBaseM * alignBaseN);
     #elif defined(GMM_QUANT_FLOAT16)
@@ -239,8 +237,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::VectorTilingCalc(
     curCubeSingleM = mnConfig.mIdx == mnConfig.blockDimM - 1 ?
                               mnConfig.m - mnConfig.mIdx * mnConfig.singleM : mnConfig.singleM;
     vecBaseN = sequentialWrite ? curCubeSingleN : mnConfig.baseN;
-    vecBaseM = this->ubCalSize / AlignUp(vecBaseN, static_cast<uint32_t>(UB_BLOCK_DOUBLE_UNIT_SIZE / \
-                        sizeof(int32_t)));
+    vecBaseM = this->ubCalSize / AlignUp(vecBaseN, static_cast<uint32_t>(UB_BLOCK_DOUBLE_UNIT_SIZE / sizeof(int32_t)));
     vecBaseM = Min(vecBaseM, curCubeSingleM);
 }
 
@@ -321,7 +318,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::SetPerTokenQuantSta
         if (isPerTokenQuant) {
             // 2: 表示开启double buffer，占用两块空间
             this->pipe->InitBuffer(perTokenScaleInQueue, 2, mmTilingData->baseM * sizeof(float));
-        }       
+        }
         // 2: 表示开启double buffer，占用两块空间
         this->pipe->InitBuffer(vecInQueue, 2, this->ubCalSize * sizeof(CT));
         // 2: 表示开启double buffer，占用两块空间

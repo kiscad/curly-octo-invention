@@ -1419,7 +1419,7 @@ static graphStatus CheckFunctionParamsForDtype(gert::InferDataTypeContext* conte
     return GRAPH_FAILED;
 }
 
-static graphStatus CheckQuantParamsDtype(gert::InferDataTypeContext* context, const int64_t outputDtype, 
+static graphStatus CheckQuantParamsDtype(const gert::InferDataTypeContext* context, const int64_t outputDtype, 
                                          const DataType yDtype) {
     size_t i = 0;
     auto scale0Dtype = context->GetDynamicInputDataType(INDEX_IN_SCALE, 0);
