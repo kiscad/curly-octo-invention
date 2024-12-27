@@ -55,6 +55,16 @@ constexpr int64_t S_LEN_1024 = 1024;
 constexpr int64_t FP16_BLOCK_NUMS = 16;
 constexpr uint64_t B4_L2_CACHESIZE = 96 * 1024 * 1024;
 constexpr int64_t SAMEAB_MIN_S_THRESHOLD = 768;
+constexpr int64_t L1_MAX_SIZE = 512 * 1024;
+constexpr int64_t L1_CUSTOM_DS_SIZE = 128 * 128 * 2;
+constexpr int64_t L1_CUSTOM_D_72 = 72;
+constexpr int64_t L1_CUSTOM_D_88 = 88;
+constexpr int64_t L1_CUSTOM_D_128 = 128;
+constexpr int64_t L1_CUSTOM_S_256 = 256;
+constexpr int64_t L1_CUSTOM_S_500 = 500;
+constexpr int64_t L1_CUSTOM_D128_S2MAX = 640;
+constexpr int64_t L1_CUSTOM_NUM_4 = 4;
+constexpr int64_t L1_CUSTOM_NUM_8 = 8;
 
 const char* templateNameBn2 = "FlashAttentionScoreGradTilingS1s2Bn2";
 const std::vector<gert::Shape> MODULE1_TEMPLATE_SUPPORTED_SHAPE = {
@@ -158,8 +168,9 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2::GetTilingKey() const
     }
 
     auto mm345NZOut = tmpData_.isMM345NZOut ? OptionEnum::ENABLE : OptionEnum::DISABLE;
+    auto l1Custom = tmpData_.isL1CustomEnable ? OptionEnum::ENABLE : OptionEnum::DISABLE;
     tilingKey = GET_TILINGKEY(AxisEnum::S2, AxisEnum::S1, AxisEnum::N2, inDtype, layout, SparseEnum::ALL, mmConfig,
-                mmOutFormat, tmpData_.pse_cfg, tmpData_.atten_mask_cfg, tmpData_.drop_out_cfg, mm345NZOut);
+                mmOutFormat, tmpData_.pse_cfg, tmpData_.atten_mask_cfg, tmpData_.drop_out_cfg, mm345NZOut, l1Custom);
 
     OPS_LOG_I(context_, "FAGTiling S1s2Bn2 DoTiling success, tilingkey is %lu.", tilingKey);
     return tilingKey;
@@ -768,6 +779,63 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
     if (status != ge::GRAPH_SUCCESS) {
         return status;
     }
+
+    tmpData_.isL1CustomEnable = (tmpData_.queryType != ge::DT_FLOAT) &&
+        (tmpData_.layout != static_cast<uint32_t>(InputLayout::TND)) &&
+        (tmpData_.pse_cfg != PseConfig::EXIST_PSE) &&
+        (tmpData_.atten_mask_cfg != AttenMaskConfig::EXIST_ATTEN_MASK) &&
+        (tmpData_.drop_out_cfg != DropOutConfig::EXIST_DROP_OUT) &&
+        (td_.opInfo.get_D() <= L1_CUSTOM_D_128) && (td_.opInfo.get_D() >= L1_CUSTOM_D_72) &&
+        (td_.opInfo.get_isSparse() == 0) &&
+        (td_.opInfo.get_sparseMode() == NO_MASK) &&
+        (td_.opInfo.get_S1() > L1_CUSTOM_S_256) &&
+        (td_.opInfo.get_S2() > L1_CUSTOM_S_256); // sparseMode=0
+
+    int64_t dAlign = AlignData(td_.opInfo.get_D(), FP16_BLOCK_NUMS);
+    if (tmpData_.isL1CustomEnable) {
+        if (td_.opInfo.get_D() == L1_CUSTOM_D_72) {
+            tmpData_.l1CustomSingleN = AlignData(td_.opInfo.get_S2(), BASE_LEN_128);
+            tmpData_.l1CustomSingleM = (L1_MAX_SIZE - L1_CUSTOM_DS_SIZE - tmpData_.l1CustomSingleN * dAlign *
+                L1_CUSTOM_NUM_4) / (L1_CUSTOM_NUM_8 * dAlign);
+            tmpData_.l1CustomSingleM = tmpData_.l1CustomSingleM / BASE_LEN_64 * BASE_LEN_64;
+            int64_t l1CustomSingleMTmp = AlignData(td_.opInfo.get_S1(), BASE_LEN_64);
+            tmpData_.l1CustomSingleM = (tmpData_.l1CustomSingleM > l1CustomSingleMTmp) ? l1CustomSingleMTmp :
+                tmpData_.l1CustomSingleM;
+        } else if (td_.opInfo.get_D() == L1_CUSTOM_D_88) {
+            tmpData_.l1CustomSingleN = AlignData(td_.opInfo.get_S2(), BASE_LEN_128);
+            tmpData_.l1CustomSingleM = (L1_MAX_SIZE - L1_CUSTOM_DS_SIZE - tmpData_.l1CustomSingleN * dAlign *
+                L1_CUSTOM_NUM_4) / (L1_CUSTOM_NUM_8 * dAlign);
+            tmpData_.l1CustomSingleM = tmpData_.l1CustomSingleM / BASE_LEN_64 * BASE_LEN_64;
+            int64_t l1CustomSingleMTmp = AlignData(td_.opInfo.get_S1(), BASE_LEN_64);
+            tmpData_.l1CustomSingleM = (tmpData_.l1CustomSingleM > l1CustomSingleMTmp) ? l1CustomSingleMTmp :
+                tmpData_.l1CustomSingleM;
+        } else if (td_.opInfo.get_D() == L1_CUSTOM_D_128 && td_.opInfo.get_S1() > L1_CUSTOM_S_500 &&
+            td_.opInfo.get_S2() > L1_CUSTOM_S_500) {
+            if (td_.opInfo.get_S2() >= L1_CUSTOM_D128_S2MAX) {
+                tmpData_.l1CustomSingleN = L1_CUSTOM_D128_S2MAX;
+                tmpData_.l1CustomSingleM = (L1_MAX_SIZE - L1_CUSTOM_DS_SIZE - tmpData_.l1CustomSingleN * dAlign *
+                    L1_CUSTOM_NUM_4) / (L1_CUSTOM_NUM_8 * dAlign);
+                tmpData_.l1CustomSingleM = tmpData_.l1CustomSingleM / BASE_LEN_128 * BASE_LEN_128;
+                int64_t l1CustomSingleMTmp = AlignData(td_.opInfo.get_S1(), BASE_LEN_128);
+                tmpData_.l1CustomSingleM = (tmpData_.l1CustomSingleM > l1CustomSingleMTmp) ? l1CustomSingleMTmp :
+                    tmpData_.l1CustomSingleM;
+            } else {
+                tmpData_.l1CustomSingleN = AlignData(td_.opInfo.get_S2(), BASE_LEN_128);
+                tmpData_.l1CustomSingleM = (L1_MAX_SIZE - L1_CUSTOM_DS_SIZE - tmpData_.l1CustomSingleN * dAlign *
+                    L1_CUSTOM_NUM_4) / (L1_CUSTOM_NUM_8 * dAlign);
+                tmpData_.l1CustomSingleM = tmpData_.l1CustomSingleM / BASE_LEN_128 * BASE_LEN_128;
+                int64_t l1CustomSingleMTmp = AlignData(td_.opInfo.get_S1(), BASE_LEN_128);
+                tmpData_.l1CustomSingleM = (tmpData_.l1CustomSingleM > l1CustomSingleMTmp) ? l1CustomSingleMTmp :
+                    tmpData_.l1CustomSingleM;
+            }
+        } else {
+            tmpData_.isL1CustomEnable = false;
+            OPS_LOG_D(context_, "FlashAttentionScoreGradTilingS1s2Bn2 l1CustomManage disable.");
+        }
+    } else {
+        OPS_LOG_D(context_, "FlashAttentionScoreGradTilingS1s2Bn2 l1CustomManage disable.");
+    }
+
     return ge::GRAPH_SUCCESS;
 }
 
@@ -845,8 +913,14 @@ void FlashAttentionScoreGradTilingS1s2Bn2::SFTBaseMDSplit()
 
     // step0: 确定存储大小
     sftSingleM = BASE_LEN_256;
-    if (singleM < sftSingleM) {
-        sftSingleM = singleM;
+    if (tmpData_.isL1CustomEnable) {
+        if (singleM / 2 < sftSingleM) {
+            sftSingleM = singleM / 2;
+        }
+    } else {
+        if (singleM < sftSingleM) {
+            sftSingleM = singleM;
+        }
     }
 
     // step1: 确定D是否需要切分
@@ -907,8 +981,20 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DecideBaseMND()
     s1Ratio = 1;
     s2Ratio = mmRatio;
     NMDStrategy();
-    singleM = baseMmm * s1Ratio;
+
+    if (tmpData_.isL1CustomEnable) {
+        singleM = baseMmm * s1Ratio * 2;  // sameAB调大cube侧基本块
+    } else {
+        singleM = baseMmm * s1Ratio;
+    }
     singleN = baseNmm * s2Ratio;
+
+    if (tmpData_.isL1CustomEnable) {
+        singleM = tmpData_.l1CustomSingleM;
+        singleN = tmpData_.l1CustomSingleN;
+        OPS_LOG_D(context_, "FlashAttentionScoreGradTilingS1s2Bn2 l1CustomManage enable, singleMN [%u %u]",
+                  singleM, singleN);
+    }
 
     SFTBaseMDSplit();
 }
@@ -990,39 +1076,58 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoBlockTiling()
     int64_t nNums = td_.opInfo.get_B() * td_.opInfo.get_N2();
     int64_t formerCoreProcessNNums = CeilCommon(nNums, aicoreParams_.blockDim);
     int64_t remainCoreNum = formerCoreProcessNNums * aicoreParams_.blockDim - nNums;
-
     td_.opInfo.set_usedCoreNum(aicoreParams_.blockDim);
+    int64_t sameAbBlockDim = 0;
+    if (tmpData_.isL1CustomEnable) {
+        sameAbBlockDim = aicoreParams_.aicNum;
+        formerCoreProcessNNums = CeilCommon(nNums, sameAbBlockDim);
+        remainCoreNum = formerCoreProcessNNums * sameAbBlockDim - nNums;
+        td_.opInfo.set_usedCoreNum(sameAbBlockDim);
+    }
+
     td_.opInfo.set_castUsedCoreNum(aicoreParams_.blockDim); // for pre & post process
     if (nNums < static_cast<int64_t>(aicoreParams_.blockDim)) {
         if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
-                // 需要给出真实使用的core数，用于bN2idxStarts，bN2idxEnds的检索
+            // 需要给出真实使用的core数，用于bN2idxStarts，bN2idxEnds的检索
+            if (tmpData_.isL1CustomEnable) {
+                if (nNums < sameAbBlockDim) {
+                    td_.opInfo.set_usedCoreNum(nNums);
+                }
+            } else {
                 td_.opInfo.set_usedCoreNum(nNums);
-                td_.opInfo.set_castUsedCoreNum(nNums);
+            }
+            td_.opInfo.set_castUsedCoreNum(nNums);
         } else {
             // 非TND
             int64_t minS = std::min(td_.opInfo.get_S1(), td_.opInfo.get_S2());
             if (nNums * minS * td_.opInfo.get_D() / aicoreParams_.blockDim * tmpData_.dataTypeSize < 8 * 1024) {
                 // 后处理ub利用率严重不足时，减少核启动
-                td_.opInfo.set_usedCoreNum(nNums);
+                if (tmpData_.isL1CustomEnable) {
+                    if (nNums < sameAbBlockDim) {
+                        td_.opInfo.set_usedCoreNum(nNums);
+                    }
+                } else {
+                    td_.opInfo.set_usedCoreNum(nNums);
+                }
                 td_.opInfo.set_castUsedCoreNum(nNums);
                 needAdjustBlockDim = true;
             }
         }
     }
 
-    td_.opInfo.set_formerCoreNum(aicoreParams_.blockDim - remainCoreNum);
+    td_.opInfo.set_formerCoreNum((tmpData_.isL1CustomEnable ? sameAbBlockDim : aicoreParams_.blockDim) - remainCoreNum);
     td_.opInfo.set_formerCoreProcessNNum(formerCoreProcessNNums);
     td_.opInfo.set_remainCoreProcessNNum(static_cast<uint32_t>(formerCoreProcessNNums - 1));
 
     // 确定性计算下的TND对应的分核策略
     if (td_.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
-        if (nNums <= static_cast<int64_t>(aicoreParams_.blockDim)) {
+        if (nNums <= static_cast<int64_t>(tmpData_.isL1CustomEnable ? sameAbBlockDim : aicoreParams_.blockDim)) {
             for (int64_t i = 0; i < nNums; i++) {
                 tmpData_.bN2idxStarts[i] = i;
                 tmpData_.bN2idxEnds[i] = i;
             }
         } else {
-            int64_t minMaxSum = GetSplitArrayMinMaxSum(tmpData_.s1s2Weight, aicoreParams_.blockDim);
+            int64_t minMaxSum = GetSplitArrayMinMaxSum(tmpData_.s1s2Weight, tmpData_.isL1CustomEnable ? sameAbBlockDim : aicoreParams_.blockDim);
             OPS_LOG_D(context_->GetNodeName(), "FlashAttentionScoreGradTilingS1s2Bn2 splite B*N2 minMaxSum: %ld.",
                       minMaxSum);
             int64_t tempSum = 0;
@@ -1032,13 +1137,14 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoBlockTiling()
             tmpData_.bN2idxStarts[coreIdxBegin++] = 0;
             for (uint32_t i = 0; i < tmpData_.s1s2Weight.size(); i++) {
                 tempSum += tmpData_.s1s2Weight[i];
-                if ((tempSum > minMaxSum) ||
-                    (aicoreParams_.blockDim - (tempSumIdx + 1) >= (tmpData_.s1s2Weight.size() - i))) {
+                if ((tempSum > minMaxSum) || ((tmpData_.isL1CustomEnable ? sameAbBlockDim : aicoreParams_.blockDim) -
+                    (tempSumIdx + 1) >= (tmpData_.s1s2Weight.size() - i))) {
                     tempSumIdx++;
                     tempSum = tmpData_.s1s2Weight[i];
                     tmpData_.bN2idxEnds[coreIdxEnd++] = i - 1;
                     tmpData_.bN2idxStarts[coreIdxBegin++] = i;
-                    if (aicoreParams_.blockDim - tempSumIdx >= (tmpData_.s1s2Weight.size() - i)) {
+                    if ((tmpData_.isL1CustomEnable ? sameAbBlockDim : aicoreParams_.blockDim) - tempSumIdx >=
+                        (tmpData_.s1s2Weight.size() - i)) {
                         coreIdxBegin--;
                         for (uint32_t k = 0; k < tmpData_.s1s2Weight.size() - i; k++) {
                             tmpData_.bN2idxStarts[coreIdxBegin++] = i + k;
@@ -1356,7 +1462,8 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DoPreTiling()
 
 ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
 {
-    int64_t launchBlockDims = needAdjustBlockDim ? td_.opInfo.get_usedCoreNum() : aicoreParams_.blockDim;
+    int64_t currentUseCoreNum = tmpData_.isL1CustomEnable ? (td_.opInfo.get_usedCoreNum() * 2) : td_.opInfo.get_usedCoreNum();
+    int64_t launchBlockDims = needAdjustBlockDim ? currentUseCoreNum : aicoreParams_.blockDim;
     // Tiling传递的内存大小、起始地址，统一为字节数，单位为B
     auto blockdim = CalcTschBlockDim(launchBlockDims, aicoreParams_.aicNum, aicoreParams_.blockDim);
     OPS_ERR_IF(blockdim == 0,
@@ -1397,7 +1504,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
     size_t *workspaces = context_->GetWorkspaceSizes(1);
     workspaces[0] = sysLen;
     workspaces[0] += dropoutWorkspaceLen;
-    workspaces[0] += (mm1WorkspaceLen + mm2WorkspaceLen) * td_.opInfo.get_usedCoreNum();
+    workspaces[0] += (mm1WorkspaceLen + mm2WorkspaceLen) * currentUseCoreNum;
     workspaces[0] += (mm4InputWorkspaceLen + mm3InputWorkspaceLen) * td_.opInfo.get_usedCoreNum();
     workspaces[0] += dqWorkspaceLen + dkWorkspaceLen + dvWorkspaceLen;
     if (tmpData_.pseType == PSE_INNER_MUL_ADD_TYPE ||
@@ -1428,7 +1535,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetWorkspaceSize()
 
     int64_t workspaceOffsets =
         td_.opInfo.get_dropoutWorkspaceLen() +
-        (td_.opInfo.get_mm1WorkspaceLen() + td_.opInfo.get_mm2WorkspaceLen()) * td_.opInfo.get_usedCoreNum();
+        (td_.opInfo.get_mm1WorkspaceLen() + td_.opInfo.get_mm2WorkspaceLen()) * currentUseCoreNum;
     workspaceOffsets +=
         (td_.opInfo.get_mm4InputWorkspaceLen() + td_.opInfo.get_mm3InputWorkspaceLen()) * td_.opInfo.get_usedCoreNum();
 
@@ -1767,6 +1874,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm1TilingData(uint32_t
     mm1.SetBias(false);
     mm1.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize);
     mm1.SetFixSplit(sOut, sFla, -1);
+    if (tmpData_.isL1CustomEnable) {
+        mm1.SetFixSplit(128, 128, -1);
+    }
+
     OPS_ERR_IF((mm1.GetTiling(td_.mm1TilingData) != 0),
                 OPS_LOG_W(context_, "FlashAttentionScoreGradTilingS1s2Bn2 mm1 GetTiling Failed."),
                 return ge::GRAPH_PARAM_INVALID);
@@ -1840,6 +1951,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm31TilingData(uint32_
     mm31.SetShape(singleM, td_.opInfo.get_D(), singleN);
     mm31.SetOrgShape(m, n, ka, kb);
     mm31.SetBias(false);
+    if (tmpData_.isL1CustomEnable) {
+        mm31.SetFixSplit(128, -1, -1);
+    }
     mm31.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize);
     OPS_ERR_IF((mm31.GetTiling(td_.mm31TilingData) != 0),
                 OPS_LOG_W(context_, "FlashAttentionScoreGradTilingS1s2Bn2 mm31 GetTiling Failed."),
@@ -1928,6 +2042,9 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm4TilingData(uint32_t
         int64_t s2Align = (td_.opInfo.get_S2() + FRACTAL_NUM - 1) / FRACTAL_NUM * FRACTAL_NUM;
         int64_t minBaseM = std::min(BASE_LEN_256, static_cast<uint32_t>(s2Align));
         mm4.SetFixSplit(minBaseM, minBaseN, -1);
+    }
+    if (tmpData_.isL1CustomEnable) {
+        mm4.SetFixSplit(128, -1, -1);
     }
 
     mm4.SetBufferSpace(l1SizeRemain, aicoreParams_.l0cSize);

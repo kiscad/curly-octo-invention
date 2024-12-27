@@ -184,7 +184,7 @@ constexpr static const uint32_t TND = 3;
         pipeIn.Destroy();                                                                                              \
         TPipe pipeOp;                                                                                                  \
         FlashAttentionScoreGradS1s2Bn2<INPUT_TYPE, float, MM_CONFIG, CUBE_FORMAT, PSE_CFG, ATTEN_MASK_CFG,             \
-                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, false>                               \
+                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, false, false>                        \
             op;                                                                                                        \
         REGIST_MATMUL_OBJ(&pipeOp, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm4, bmm4tiling, op.mm3_1,             \
                           bmm31tiling);                                                                                \
@@ -210,7 +210,7 @@ constexpr static const uint32_t TND = 3;
         const TCubeTiling *__restrict bmm31tiling = &(tilingData->mm31TilingData);                                     \
         const TCubeTiling *__restrict bmm4tiling = &(tilingData->mm4TilingData);                                       \
         FlashAttentionScoreGradS1s2Bn2<INPUT_TYPE, float, MM_CONFIG, CUBE_FORMAT, PSE_CFG, ATTEN_MASK_CFG,             \
-                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, false>                               \
+                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, false, false>                        \
             op;                                                                                                        \
         REGIST_MATMUL_OBJ(&pipeIn, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm4, bmm4tiling, op.mm3_1,             \
                           bmm31tiling);                                                                                \
@@ -242,7 +242,7 @@ constexpr static const uint32_t TND = 3;
         pipeIn.Destroy();                                                                                              \
         TPipe pipeOp;                                                                                                  \
         FlashAttentionScoreGradS1s2Bn2<INPUT_TYPE, float, MM_CONFIG, CUBE_FORMAT, PSE_CFG, ATTEN_MASK_CFG,             \
-                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, true>                                \
+                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, true, false>                         \
             op;                                                                                                        \
         REGIST_MATMUL_OBJ(&pipeOp, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm4, bmm4tiling, op.mm3_1,             \
                           bmm31tiling);                                                                                \
@@ -262,8 +262,31 @@ constexpr static const uint32_t TND = 3;
         const TCubeTiling *__restrict bmm31tiling = &(tilingData->mm31TilingData);                                     \
         const TCubeTiling *__restrict bmm4tiling = &(tilingData->mm4TilingData);                                       \
         FlashAttentionScoreGradS1s2Bn2<INPUT_TYPE, float, MM_CONFIG, CUBE_FORMAT, PSE_CFG, ATTEN_MASK_CFG,             \
-                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, true>                                \
+                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, true, false>                         \
             op;                                                                                                        \
+        REGIST_MATMUL_OBJ(&pipeIn, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm4, bmm4tiling, op.mm3_1,             \
+                          bmm31tiling);                                                                                \
+        op.Init(query, key, value, dy, pse_shift, drop_mask, padding_mask, atten_mask, softmax_max, softmax_sum,       \
+                prefix, softmax_in, actual_seq_qlen, actual_seq_kvlen, attention_in, dq, dk, dv, dpse, user,           \
+                tilingData, &pipeIn);                                                                                  \
+        op.Process();                                                                                                  \
+    } while (0)
+
+#define INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(INPUT_TYPE, MM_CONFIG, CUBE_FORMAT, PSE_CFG,                \
+                                                                ATTEN_MASK_CFG, DROPOUT_CFG, INPUT_LAYOUT,             \
+                                                                MM2_OUT_FORMAT, L1_CUSTOM)                             \
+    do {                                                                                                               \
+        GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradTilingDataS1s2Bn2, tiling_data_in, tiling_data);            \
+        const FlashAttentionScoreGradTilingDataS1s2Bn2 *__restrict tilingData = &tiling_data_in;                       \
+        const TCubeTiling *__restrict bmm1tiling = &(tilingData->mm1TilingData);                                       \
+        const TCubeTiling *__restrict bmm31tiling = &(tilingData->mm31TilingData);                                     \
+        const TCubeTiling *__restrict bmm4tiling = &(tilingData->mm4TilingData);                                       \
+        FlashAttentionScoreGradS1s2Bn2<INPUT_TYPE, float, MM_CONFIG, CUBE_FORMAT, PSE_CFG, ATTEN_MASK_CFG,             \
+                                       DROPOUT_CFG, INPUT_LAYOUT, MM2_OUT_FORMAT, true, L1_CUSTOM>                     \
+            op;                                                                                                        \
+        GlobalTscmArray tscmArray[T12_TOTAL_L1_BUF_NUMS];                                                              \
+        tscmGlobal = tscmArray;                                                                                        \
+        InitSabTSCMBuffer<INPUT_TYPE>(&pipeIn, tscmGlobal, tilingData);                                                \
         REGIST_MATMUL_OBJ(&pipeIn, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm4, bmm4tiling, op.mm3_1,             \
                           bmm31tiling);                                                                                \
         op.Init(query, key, value, dy, pse_shift, drop_mask, padding_mask, atten_mask, softmax_max, softmax_sum,       \
@@ -2207,6 +2230,58 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
         // pse dropout存在
+    } else if (TILING_KEY_IS(10000001000010020134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000010010134UL)) {
+        // MM_CFG 7; layout 5; OUT_FORMAT 12
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000010000134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011020134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011010134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011000134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100010020134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100010010134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100010000134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011020134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011010134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011000134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(half, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
     } else if (TILING_KEY_IS(10000000110110020134UL)) {
         INVOKE_FAG_GENERAL_S1S2_BN2_POST2KERNEL_IMPL(half, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE, INPUT_EXIST,
                                          BNGSD, MM_NZ_OUT_FORMAT);
@@ -4316,6 +4391,58 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
         // pse dropout存在
+    } else if (TILING_KEY_IS(10000001000010022134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000010012134UL)) {
+        // MM_CFG 7; layout 5; OUT_FORMAT 12
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000010002134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011022134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011012134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011002134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100010022134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100010012134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100010002134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011022134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011012134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011002134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
     } else if (TILING_KEY_IS(10000000110110022134UL)) {
         INVOKE_FAG_GENERAL_S1S2_BN2_POST2KERNEL_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_NZ_OUT_FORMAT);
@@ -4948,6 +5075,10 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_ND_OUT_NOALIGN);
         return;
         // pse dropout存在
+    } else if (TILING_KEY_IS(10000001000010021134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(float, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
     } else if (TILING_KEY_IS(10000000010100021134UL)) {
         INVOKE_FAG_GENERAL_S1S2_BN2_POST2KERNEL_IMPL(float, MM_CFG_NORMAL, MM_ND_OUT_NOALIGN, INPUT_EXIST, INPUT_NONE,
                                          INPUT_EXIST, BNGSD, MM_ND_OUT_NOALIGN);

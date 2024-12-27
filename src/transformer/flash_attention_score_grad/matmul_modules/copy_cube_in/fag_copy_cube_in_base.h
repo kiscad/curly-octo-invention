@@ -88,12 +88,13 @@ public:
     __aicore__ inline void InitLoadDataParams(int32_t curRow, int32_t curCol, int32_t tileHeight, int32_t tileWidth)
     {
        // 获取用户设置的自定义数据
-        uint64_t flagData = MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData();
-        mmIdx = flagData / NUM_10;
-        pingPongIdx = flagData % NUM_10; // 暂时不使用了
-
-        baseBlockSize = MATMUL_MODULE(CopyCubeInParams)->GetBufferSize();
         bool isFirstBaseBlock = curRow == 0 && curCol == 0;
+        if (isFirstBaseBlock) {
+            uint64_t flagData = MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData();
+            mmIdx = flagData / NUM_10;
+            pingPongIdx = flagData % NUM_10; // 暂时不使用了
+        }
+        baseBlockSize = MATMUL_MODULE(CopyCubeInParams)->GetBufferSize();
         bool isLastBaseBlock = (curRow == MATMUL_MODULE(CopyCubeInParams)->GetTotalRow() - 1) &&
                                (curCol == MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() - 1);
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {

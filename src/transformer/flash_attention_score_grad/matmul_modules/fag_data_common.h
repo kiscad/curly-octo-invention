@@ -34,6 +34,26 @@ constexpr uint8_t MM_DV_INDEX = 4;
 constexpr uint8_t MM_DK1_INDEX = 5;
 
 constexpr uint32_t TOTAL_L1_BUF_NUMS = 4; // 写死4块
+
+// MM-dyv/qk
+constexpr uint8_t T12_MM_DYV_INDEX = 0;
+constexpr uint8_t T12_MM_QK_INDEX = 1;
+// MM-dq/k/v
+constexpr uint8_t T12_MM_DQ_INDEX = 2;
+constexpr uint8_t MM_DK_INDEX = 3;
+constexpr uint8_t T12_MM_DV_INDEX = 4;
+constexpr uint32_t T12_TOTAL_L1_BUF_NUMS = 7;
+constexpr uint32_t DY_PING = 0;
+constexpr uint32_t Q_PING = 1;
+constexpr uint32_t K_PING = 2;
+constexpr uint32_t DY_PONG = 3;
+constexpr uint32_t Q_PONG = 4;
+constexpr uint32_t K_PONG = 5;
+constexpr uint32_t TEMP_INDEX_0 = 6;
+// matmul与对应pingpong buffer的关系表
+constexpr int32_t MM_BUFFER_TABLE_A[5][2] = {{0, 3}, {1, 4}, {6, 6}, {6, 6}, {6, 6}};
+constexpr int32_t MM_BUFFER_TABLE_B[5][2] = {{6, 6}, {2, 5}, {2, 5}, {1, 4}, {0, 3}};
+
 // queue index
 constexpr uint32_t BUF_0 = 0;
 constexpr uint32_t BUF_1 = 1;
@@ -79,6 +99,25 @@ __aicore__ inline void InitTscmBuffer(TPipe *tPipe, GlobalTscmArray *tscmGlobal)
     }
 }
 
+template <typename T>
+__aicore__ inline void InitSabTSCMBuffer(TPipe *pipeBase, GlobalTscmArray *tscmGlobal,
+    const FlashAttentionScoreGradTilingDataS1s2Bn2 *__restrict ordTilingData) {
+    if (g_coreType == AIC) {
+        int64_t d = ordTilingData->opInfo.D;
+        int64_t s1CvInner = ordTilingData->splitCoreParams.singleM;
+        int64_t s2CvInner = ordTilingData->splitCoreParams.singleN;
+        int64_t dAlign = (d + 15) / 16 * 16;
+
+        // tiling需要校验自主申请的L1Buffer总和不能超512*1024-128
+        pipeBase->InitBuffer(tscmGlobal[DY_PING].localQue, 1, s1CvInner * dAlign * sizeof(T)); // dy ping
+        pipeBase->InitBuffer(tscmGlobal[Q_PING].localQue, 1, s1CvInner * dAlign * sizeof(T)); // q ping
+        pipeBase->InitBuffer(tscmGlobal[K_PING].localQue, 1, s2CvInner * dAlign * sizeof(T)); // k ping
+        pipeBase->InitBuffer(tscmGlobal[DY_PONG].localQue, 1, s1CvInner * dAlign * sizeof(T)); // dy pong
+        pipeBase->InitBuffer(tscmGlobal[Q_PONG].localQue, 1, s1CvInner * dAlign * sizeof(T)); // q pong
+        pipeBase->InitBuffer(tscmGlobal[K_PONG].localQue, 1, s2CvInner * dAlign * sizeof(T)); // k pong
+        pipeBase->InitBuffer(tscmGlobal[TEMP_INDEX_0].localQue, 1, NUM_128 * NUM_128 * sizeof(T)); // v, pScm, dsScm ping
+    }
+}
 
 namespace Impl {
 namespace Detail {

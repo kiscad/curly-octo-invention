@@ -9,6 +9,7 @@ src/transformer/flash_attention_score_grad/ophost/aclnn_flash_attention_score_gr
 src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_def.cpp
 src/transformer/flash_attention_score_grad/flash_attention_score_grad.cpp
 src/transformer/flash_attention_score_grad/matmul_modules/policys/fag_custom_matmul_policy_s1s2_bn2gs1s2_sab.h
+src/transformer/flash_attention_score_grad/matmul_modules/policys/fag_custom_matmul_policy_s1s2_bn2.h
 src/utils/inc/fallback_comm.h
 src/utils/inc/fallback.h
 src/utils/src/fallback_comm.cpp
