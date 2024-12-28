@@ -4,7 +4,7 @@
 
 ## 支持的产品型号
 
-Atlas A2 训练系列产品/Atlas 800I A2推理产品
+Atlas A2 训练系列产品/Atlas 800I A2 推理产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -115,7 +115,7 @@ y = FFN(x, weight1, weight2, tokens, bias1, bias2, activateType)  # 具体参数
 
 - **参数说明：**
 
-  - workspace（void\*，入参）：在Device侧申请的workspace内存起址。
+  - workspace（void\*，入参）：在Device侧申请的workspace内存地址。
   - workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnFFNGetWorkspaceSize获取。
   - executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
   - stream（aclrtStream，入参）：指定执行任务的AscendCL stream流。

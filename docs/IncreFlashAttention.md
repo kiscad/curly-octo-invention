@@ -94,7 +94,7 @@
 ### aclnnIncreFlashAttention
 
 -   **参数说明：**
-    -   workspace（void\*，入参）：在Device侧申请的workspace内存起址。
+    -   workspace（void\*，入参）：在Device侧申请的workspace内存地址。
     -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnIncreFlashAttentionGetWorkspaceSize获取。
     -   executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
     -   stream（aclrtStream，入参）：指定执行任务的AscendCL stream流。
@@ -110,7 +110,7 @@
 -   参数query中的N和numHeads值相等，key、value的N和numKeyValueHeads值相等，并且numHeads是numKeyValueHeads的倍数关系。
 -   非连续场景下，参数key、value的tensorlist中tensor的个数等于query的B(由于tensorlist限制, 非连续场景下B不能大于256)。shape除S外需要完全一致，且batch只能为1。
 -   query，key，value输入，功能使用限制如下：
-    -   Atlas A2 训练系列产品/Atlas 800I A2 推理产品:
+    -   Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
         - 支持B轴小于等于65536；
         - 支持N轴小于等于256；
         - 支持D轴小于等于512；

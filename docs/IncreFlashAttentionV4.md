@@ -128,7 +128,7 @@ KV Cache是大模型推理性能优化的一个常用技术。采样时，Transf
 ### aclnnIncreFlashAttentionV4
 
 -   **参数说明：**
-    -   workspace（void\*，入参）：在Device侧申请的workspace内存起址。
+    -   workspace（void\*，入参）：在Device侧申请的workspace内存地址。
     -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnIncreFlashAttentionV4GetWorkspaceSize获取。
     -   executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
     -   stream（aclrtStream，入参）：指定执行任务的AscendCL stream流。

@@ -84,7 +84,7 @@ matmul tiling分为两个部分，分核和单核内的切分，这两部分相�
   3. L0A buffer限制（开启double buffer）：$baseM*baseK*sizeof(half)<32kb$​;
   4. L0A buffer限制（开启double buffer）：$baseK*baseN*sizeof(half)<32kb$;
   5. baseM/basek/baseN尽量16对齐；
-  6. 往AiCore中搬运时，连续数据尽可能为128倍数，且越接近512越好（与芯片版本有关）；
+  6. 往AiCore中搬运时，连续数据尽可能为128倍数，且越接近512越好（与产品版本有关）；
 
   根据第1/2/5/6，最优的baseM/baseK/baseN组合为：128/64/256，实测该tiling参数在大部分shape下都能取得更好的性能。
 
