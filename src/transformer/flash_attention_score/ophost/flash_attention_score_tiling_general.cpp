@@ -3388,19 +3388,10 @@ protected:
         size_t *workspaces = context_->GetWorkspaceSizes(1);
         int64_t bmm1Bytes = coreParams.get_nRatio() * tensorSizeParams.get_bmm1ResUbSize() * calcTypeSize;
 
-        // dSize小于64的场景，无需切D， workspace占用较小
-        if (alignedD <= 64) {
-            workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
-                                                    SPACE_NUM_2 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
-                                                aicNum) +
-                            WORK_SPACE_RESERVE_SIZE;
-        } else {
-            // 切D场景，stage1占用3倍的空间，stage2占用4倍空间
-            workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
-                                                    SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
-                                                aicNum) +
-                            WORK_SPACE_RESERVE_SIZE;
-        }
+        // UB不常驻，stage1占用3倍的空间，stage2占用4倍空间
+        workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
+                                            SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
+                                            aicNum) + WORK_SPACE_RESERVE_SIZE;
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             pseAlibiBaseS2 = s2sizeLimitMin;
             if (tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::ALL)) {
