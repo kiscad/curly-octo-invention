@@ -2711,7 +2711,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                    OPS_REPORT_VECTOR_INNER_ERR(
                        contextKeyParams.opName,
                        "invalid maskType dtype[%s], maskType should be bool, int8 or uint8 when sparse mode is %d.",
-                       ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str(), *sparseMode),
+                       g_strDataTypePfa.at(ValidPfaDataType(maskDataType)).c_str(), *sparseMode),
                    return ge::GRAPH_FAILED);
     }
     if ((sparseMode != nullptr) && (*sparseMode == SPARSE_MODE_NO_MASK)) {
@@ -3379,8 +3379,8 @@ ge::graphStatus PromptFlashAttentionTiling::CheckMaskType(ContextParamsForPFATil
         OPS_ERR_IF(maskDataType == ge::DT_FLOAT,
                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                                                "invalid maskType dtype[%s], maskType should not be float[%s]",
-                                               ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str(),
-                                               ge::TypeUtils::DataTypeToSerialString(ge::DT_FLOAT).c_str()),
+                                               g_strDataTypePfa.at(ValidPfaDataType(maskDataType)).c_str(),
+                                               g_strDataTypePfa.at(ValidPfaDataType(ge::DT_FLOAT)).c_str()),
                    return ge::GRAPH_FAILED);
         // When in fp16 high-precision mode, the mask type only supports bool or int8.
         OPS_ERR_IF(((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) &&
@@ -3388,7 +3388,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckMaskType(ContextParamsForPFATil
                    OPS_REPORT_VECTOR_INNER_ERR(
                        contextKeyParams.opName,
                        "invalid maskType dtype[%s], maskType should be bool, int8 or uint8 when precision mode",
-                       ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str()),
+                       g_strDataTypePfa.at(ValidPfaDataType(maskDataType)).c_str()),
                    return ge::GRAPH_FAILED);
         // When bf16, the mask type only supports bool or int8.
         OPS_ERR_IF((inputType == ge::DT_BF16) && (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) &&
@@ -3396,22 +3396,21 @@ ge::graphStatus PromptFlashAttentionTiling::CheckMaskType(ContextParamsForPFATil
                    OPS_REPORT_VECTOR_INNER_ERR(
                        contextKeyParams.opName,
                        "invalid maskType dtype[%s], maskType should be bool, int8 or uint8 when input type is bfloat16",
-                       ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str()),
+                       g_strDataTypePfa.at(ValidPfaDataType(maskDataType)).c_str()),
                    return ge::GRAPH_FAILED);
         // FP16 mask type does not support invalid line correction.
         OPS_ERR_IF((maskDataType == ge::DT_FLOAT16 && tilingData.promptAttentionBaseParams.get_isRowInvalid()),
                    OPS_REPORT_VECTOR_INNER_ERR(
                        contextKeyParams.opName,
-                       "invalid maskType dtype[%s], maskType should not be float16[%s] when innerPrecise = 2 or 3",
-                       ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str(),
-                       ge::TypeUtils::DataTypeToSerialString(ge::DT_FLOAT16).c_str()),
+                       "invalid maskType dtype[%s], maskType should not be float16 when innerPrecise = 2 or 3",
+                       g_strDataTypePfa.at(ValidPfaDataType(maskDataType)).c_str()),
                    return ge::GRAPH_FAILED);
         if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
             OPS_ERR_IF(maskDataType != ge::DT_BOOL,
                        OPS_REPORT_VECTOR_INNER_ERR(
                            contextKeyParams.opName,
                            "invalid maskType dtype[%s], maskType should be bool when socVersion is 310p",
-                           ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str()),
+                           g_strDataTypePfa.at(ValidPfaDataType(maskDataType)).c_str()),
                        return ge::GRAPH_FAILED);
         }
     }
