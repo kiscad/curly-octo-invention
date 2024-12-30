@@ -2707,10 +2707,12 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         auto maskDataType = contextKeyParams.maskDataType;
         // When sparse=2, 3, 4, the mask type only supports bool, int8, uint8
         OPS_ERR_IF((*sparseMode != SPARSE_MODE_ALL_MASK) && (maskDataType != ge::DT_BOOL) &&
-                        (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should be bool, int8 or uint8 when sparse mode is %d.", maskDataType, *sparseMode),
-                        return ge::GRAPH_FAILED);
+                       (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
+                   OPS_REPORT_VECTOR_INNER_ERR(
+                       contextKeyParams.opName,
+                       "invalid maskType dtype[%s], maskType should be bool, int8 or uint8 when sparse mode is %d.",
+                       ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str(), *sparseMode),
+                   return ge::GRAPH_FAILED);
     }
     if ((sparseMode != nullptr) && (*sparseMode == SPARSE_MODE_NO_MASK)) {
         // sparse mode, We need to apply the same processing to two scenarios where the attention mask is empty tensor
@@ -3320,7 +3322,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
 }
 
 ge::graphStatus PromptFlashAttentionTiling::CheckIOType(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData, int32_t& outputDataTypeSize) {
-        outputType = contextKeyParams.outputDataType;
+    outputType = contextKeyParams.outputDataType;
     inputType = contextKeyParams.inputDataType;
     if (inputType == ge::DT_FLOAT16 && contextKeyParams.kDataType == ge::DT_INT8) {
         enableKvAntiquant = true;
@@ -3358,48 +3360,59 @@ ge::graphStatus PromptFlashAttentionTiling::CheckIOType(ContextParamsForPFATilin
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus PromptFlashAttentionTiling::CheckMaskType(ContextParamsForPFATiling& contextKeyParams, 
-                                                          PromptFlashAttentionTilingData& tilingData, 
-                                                          uint32_t& maskElemSize) {
+ge::graphStatus PromptFlashAttentionTiling::CheckMaskType(ContextParamsForPFATiling &contextKeyParams,
+                                                          PromptFlashAttentionTilingData &tilingData,
+                                                          uint32_t &maskElemSize) {
     if (contextKeyParams.attentionMask != nullptr) {
         auto maskDataType = contextKeyParams.maskDataType;
         if (maskDataType == ge::DT_FLOAT16) {
             maskElemSize = FLOAT16SIZE;
-        }
-        else if (maskDataType == ge::DT_BOOL) {
+        } else if (maskDataType == ge::DT_BOOL) {
             maskElemSize = BOOLSIZE;
-        }
-        else if (maskDataType == ge::DT_INT8) { // Adapt to static graph mode, bool type attentionmask is converted to int8.
+        } else if (maskDataType ==
+                   ge::DT_INT8) { // Adapt to static graph mode, bool type attentionmask is converted to int8.
             maskElemSize = INT8SIZE;
-        }
-        else if (maskDataType == ge::DT_UINT8) {
+        } else if (maskDataType == ge::DT_UINT8) {
             maskElemSize = UINT8SIZE;
         }
         // FP32 mask type does not support.
         OPS_ERR_IF(maskDataType == ge::DT_FLOAT,
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should not be float[%d]", maskDataType, ge::DT_FLOAT),
-                        return ge::GRAPH_FAILED);
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                                               "invalid maskType dtype[%s], maskType should not be float[%s]",
+                                               ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str(),
+                                               ge::TypeUtils::DataTypeToSerialString(ge::DT_FLOAT).c_str()),
+                   return ge::GRAPH_FAILED);
         // When in fp16 high-precision mode, the mask type only supports bool or int8.
         OPS_ERR_IF(((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) &&
-                        (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should be bool, int8 or uint8 when precision mode", maskDataType),
-                        return ge::GRAPH_FAILED);
+                       (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
+                   OPS_REPORT_VECTOR_INNER_ERR(
+                       contextKeyParams.opName,
+                       "invalid maskType dtype[%s], maskType should be bool, int8 or uint8 when precision mode",
+                       ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str()),
+                   return ge::GRAPH_FAILED);
         // When bf16, the mask type only supports bool or int8.
-        OPS_ERR_IF((inputType == ge::DT_BF16) &&
-                        (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should be bool, int8 or uint8 when input type is bfloat16", maskDataType),
-                        return ge::GRAPH_FAILED);
+        OPS_ERR_IF((inputType == ge::DT_BF16) && (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) &&
+                       (maskDataType != ge::DT_UINT8),
+                   OPS_REPORT_VECTOR_INNER_ERR(
+                       contextKeyParams.opName,
+                       "invalid maskType dtype[%s], maskType should be bool, int8 or uint8 when input type is bfloat16",
+                       ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str()),
+                   return ge::GRAPH_FAILED);
         // FP16 mask type does not support invalid line correction.
         OPS_ERR_IF((maskDataType == ge::DT_FLOAT16 && tilingData.promptAttentionBaseParams.get_isRowInvalid()),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should not be float16[%d] when innerPrecise = 2 or 3", maskDataType, ge::DT_FLOAT16),
-                        return ge::GRAPH_FAILED);
+                   OPS_REPORT_VECTOR_INNER_ERR(
+                       contextKeyParams.opName,
+                       "invalid maskType dtype[%s], maskType should not be float16[%s] when innerPrecise = 2 or 3",
+                       ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str(),
+                       ge::TypeUtils::DataTypeToSerialString(ge::DT_FLOAT16).c_str()),
+                   return ge::GRAPH_FAILED);
         if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-            OPS_ERR_IF(maskDataType != ge::DT_BOOL, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "maskType[%d] should be bool when socVersion is 310p", maskDataType), return ge::GRAPH_FAILED);
+            OPS_ERR_IF(maskDataType != ge::DT_BOOL,
+                       OPS_REPORT_VECTOR_INNER_ERR(
+                           contextKeyParams.opName,
+                           "invalid maskType dtype[%s], maskType should be bool when socVersion is 310p",
+                           ge::TypeUtils::DataTypeToSerialString(maskDataType).c_str()),
+                       return ge::GRAPH_FAILED);
         }
     }
     return ge::GRAPH_SUCCESS;
