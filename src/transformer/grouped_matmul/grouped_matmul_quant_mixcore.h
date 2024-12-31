@@ -100,7 +100,7 @@ class GMMQuantMixCoreCompute : public GMMCompute<mmType, sync> {
     LocalTensor<float> actResultLocal;
     bool sequentialWrite = true;
     bool isPerTokenQuant;
-    uint32_t cubeNum;  // 核上已完成的matmul次数
+    uint32_t cubeNum;  // Matmul completions on the kernel
 };
 
 template <typename mmType, bool sync>
@@ -190,7 +190,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::ComputeDequantAndAc
     LocalTensor<DTYPE_Y> yLocalInUb = vecOutQueue.AllocTensor<DTYPE_Y>();
 
     #if defined(GMM_QUANT_BF16)
-    if (!isPerTokenQuant && this->activeType == 0) {  // BF16静态量化不带激活层
+    if (!isPerTokenQuant && this->activeType == 0) {  // BF16 static quantization without activation.
         AscendDequant(yLocalInUb, mmOutInUb, scaleInUb, sharedTmpLocal, {curVecBaseM, alignBaseN, curVecBaseN});
         vecInQueue.FreeTensor(mmOutInUb);
         vecOutQueue.EnQue(yLocalInUb);
@@ -267,7 +267,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::Dequant(MNConfig& m
             if (unlikely(offsetM + vecBaseM >= curCubeSingleM)) { 
                 curVecBaseM = curCubeSingleM - offsetM; 
             }
-            // 使用AscendDequant接口做perchannel反量化
+            // use AscendDequant interface to do perchannel dequant
             uint64_t mmOutOffset = mnConfig.workSpaceOffset + offsetM * static_cast<uint64_t>(rowLength) + offsetN;
             LocalTensor<CT> mmOutLocal = vecInQueue.AllocTensor<CT>();
             DataCopyPad2D(mmOutLocal, mmOutGm[mmOutOffset], curVecBaseM, curVecBaseN, rowLength);
@@ -285,7 +285,7 @@ template <typename mmType, bool sync>
 __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::DataCopyOut(MNConfig& mnConfig, uint32_t curVecBaseM,
                                                                          uint32_t curVecBaseN, uint32_t alignBaseN,
                                                                          uint64_t outOffset) {
-    // 将vector计算结果拷贝到yGm
+    // Copy the result of vector to yGm.
     LocalTensor<DTYPE_Y> yLocal = vecOutQueue.DeQue<DTYPE_Y>();
     DataCopyPad2D(this->yGm[outOffset], yLocal, curVecBaseM, curVecBaseN, alignBaseN, mnConfig.n);
     vecOutQueue.FreeTensor(yLocal);
@@ -311,17 +311,17 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::ActivationCompute(u
 template <typename mmType, bool sync>
 __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::SetPerTokenQuantStaticBuffer(
     const GMMBaseParams* __restrict gmmBaseParams, const TCubeTiling* __restrict mmTilingData, GM_ADDR workspace) {
-    // 初始化不需要因为groupidx变化而反复初始化的ub和gm内存
+    // Initialize ub and gm memories that do not need to be reinitialized due to changes in groupidx.
     if ASCEND_IS_AIV {
-        // 2: 表示开启double buffer，占用两块空间
+        // 2: enabling double buffer, occupying two buffer.
         this->pipe->InitBuffer(scaleInQueue, 2, mmTilingData->baseN * sizeof(DTYPE_SCALE));
         if (isPerTokenQuant) {
-            // 2: 表示开启double buffer，占用两块空间
+            // 2: enabling double buffer, occupying two buffer.
             this->pipe->InitBuffer(perTokenScaleInQueue, 2, mmTilingData->baseM * sizeof(float));
         }
-        // 2: 表示开启double buffer，占用两块空间
+        // 2: enabling double buffer, occupying two buffer.
         this->pipe->InitBuffer(vecInQueue, 2, this->ubCalSize * sizeof(CT));
-        // 2: 表示开启double buffer，占用两块空间
+        // 2: enabling double buffer, occupying two buffer.
         this->pipe->InitBuffer(vecOutQueue, 2, this->ubCalSize * sizeof(DTYPE_Y));
         this->pipe->InitBuffer(tmpBuff, gmmBaseParams->ubRestBytes);
         dequantMiddleResult = tmpBuff.GetWithOffset<float>(this->ubCalSize, 0);
@@ -330,19 +330,19 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::SetPerTokenQuantSta
         #else 
         uint32_t factor = 0;
         #endif
-        // 2: 表示前两块ub已被占用
+        // 2: Indicates the first two blocks of ub are already occupied.
         factor = !isPerTokenQuant && this->activeType == 0 ? factor : 2;
         uint32_t ubCalSizeFloat = this->ubCalSize * sizeof(float);
         uint32_t offset = factor * ubCalSizeFloat;
-        // 2: 表示需要两倍大小的临时空间
+        // 2: Indicates a temporary space twice the size is needed.
         sharedTmpLocal = tmpBuff.GetWithOffset<uint8_t>(2 * ubCalSizeFloat, offset);
         if (isPerTokenQuant) {
-            // 2: 表示前两块ub已被占用
+            // 2: Indicates the first two blocks of ub are already occupied.
             mulsResultLocal = tmpBuff.GetWithOffset<float>(this->ubCalSize, 2 * ubCalSizeFloat);
             pertokenBrcbLocal = tmpBuff.GetWithOffset<float>(this->ubCalSize, ubCalSizeFloat);
         }
         if (this->activeType != 0) {
-            // 3: 表示前三块ub已被占用
+            // 2: Indicates the first three blocks of ub are already occupied.
             uint32_t offsetAct = !isPerTokenQuant ? ubCalSizeFloat : 3 * ubCalSizeFloat;
             actResultLocal = tmpBuff.GetWithOffset<float>(this->ubCalSize, offsetAct);
         }
@@ -352,13 +352,15 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::SetPerTokenQuantSta
 
 template <typename mmType, bool sync>
 __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::SetPerTokenQuantRefreshedBuffer(const MNConfig mnConfig) {
-    // 初始化需要因为groupidx变化而反复初始化的gm内存,当前pertoken量化只支持单tensor模式，因此按x和weight单tensor模式设置
-    // 如果需要支持weight多tensor模式，需要增加一个if分支
+    // Initialize gm memories that need to be reinitialized due to changes in groupidx.
+    // Currently, pertoken quant only supports single-tensor mode, 
+    // hence set according to x and weight single-tensor mode.
+    // Add an if branch if multi-tensor mode for weght is required.
     scaleGm.SetGlobalBuffer(GetTensorAddr<DTYPE_SCALE>(0, scaleTensorPtr) + mnConfig.nAxisBaseOffset);
     if (isPerTokenQuant) {
         perTokenScaleGm.SetGlobalBuffer((__gm__ float *)perTokenScaleTensorPtr + mnConfig.mAxisBaseOffset);
     }
-    // 如果需要支持y多tensor模式，需要增加一个if分支
+    // Add an if branch if multi-tensor mode for y is required.
     this->yGm.SetGlobalBuffer(GetTensorAddr<DTYPE_Y>(0, this->yTensorPtr) + mnConfig.yBaseOffset);
 }
 
@@ -367,7 +369,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::DataCopyScale(uint3
                                                                            uint32_t alignBaseN,
                                                                            uint64_t scaleOffset)
 {
-    // GM拷贝scale
+    // GM copy scale
     DataCopyPadExtParams<DTYPE_SCALE> padParams;
     DataCopyExtParams scaleParams;
     scaleParams.blockLen = curBaseN * sizeof(DTYPE_SCALE);
@@ -392,7 +394,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::DataCopyPerTokenSca
         return;
     }
     uint64_t perTokenScaleOffset = mnConfig.mIdx * mnConfig.singleM + offsetM;
-    // GM拷贝per token scale
+    // GM copy per token scale
     DataCopyPadExtParams<float> padParams;
     DataCopyExtParams perTokenScaleParams;
     perTokenScaleParams.blockLen = curBaseM * sizeof(float);

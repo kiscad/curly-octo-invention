@@ -67,20 +67,20 @@ inline aclTensor* GeTensor2AclTensor(const gert::Tensor* geTensor, bool enableTr
   for (size_t i = 0; i < origin_shape.GetDimNum(); ++i) {
     viewShape.push_back(origin_shape.GetDim(i));
   }
-  // 计算连续tensor的strides
+  // Compute the strides of contiguous tensor
   std::vector<int64_t> strides(viewShape.size(), 1);
   for (int64_t i = viewShape.size() - 2; i >= 0; i--) {
     strides[i] = viewShape[i + 1] * strides[i + 1];
   }
-  // 对于transpose后的tensor对后两维度进行strides, viewShape转换
+  // when tensor is transposed, last two dims in strides and viewShape should swap
   if (enableTranspose) {
-    // dimM 为倒数第二维， dimN 为倒数第一维度
+    // dimM the second-to-last dim， dimN the last dim
     auto dimM = viewShape.size() - 2;
     auto dimN = viewShape.size() - 1;
     auto swap =  strides[dimN];
     strides[dimN] = strides[dimM];
     strides[dimM] = swap;
-    // 修改viewShape
+    // swap viewShape
     swap = viewShape[dimN];
     viewShape[dimN] = viewShape[dimM];
     viewShape[dimM] = swap;
@@ -222,7 +222,7 @@ static graphStatus GroupedMatmulExecuteFunc(OpExecuteContext* host_api_ctx)
                                 activationInputOptional, activationQuantScaleOptional, activationQuantOffsetOptional,
                                 *splitItemGe, *groupTypeGe, *groupListTypeGe, *actTypeGe,
                                 geTensorVectorY, actFeatureOutOptional, dynQuantScaleOutOptional);
-  OPS_CHECK(api_ret != GRAPH_SUCCESS, OPS_LOG_E("aclnnfallback", "api_ret failed:%d", api_ret), return GRAPH_FAILED);
+  OPS_CHECK(api_ret != GRAPH_SUCCESS, OPS_LOG_E("aclnnfallback", "api_ret failed:%u", api_ret), return GRAPH_FAILED);
   return GRAPH_SUCCESS;
 }
 

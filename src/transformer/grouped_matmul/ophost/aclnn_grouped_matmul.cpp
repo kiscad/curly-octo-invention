@@ -39,10 +39,10 @@ using namespace op;
 extern "C" {
 #endif
 
-static constexpr int64_t X_Y_SEPARATED = 0;  // x,y不切分
-static constexpr int64_t Y_SEPARATED = 1;   // x切分
-static constexpr int64_t X_SEPARATED = 2;   // y切分
-static constexpr int64_t NO_SEPARATED = 3;  // x,y切分
+static constexpr int64_t X_Y_SEPARATED = 0;  // x,y no split
+static constexpr int64_t Y_SEPARATED = 1;   // x split
+static constexpr int64_t X_SEPARATED = 2;   // y split
+static constexpr int64_t NO_SEPARATED = 3;  // x,y split
 static constexpr int64_t MAX_GROUP_LIST_SIZE_ARRAY = 128;
 static constexpr int64_t MAX_GROUP_LIST_SIZE_TENSOR = 1024;
 static constexpr int64_t NO_SPLIT = -1;
@@ -121,11 +121,11 @@ static bool IsTransposeLastTwoDims(const aclTensor *tensor) {
 static aclnnStatus CheckShapeSameLengthTensorList(const aclTensorList *tensorList1, const aclTensorList *tensorList2,
                                                   const std::vector<size_t>& dimIds, const int64_t innerAxisDimId,
                                                   const std::vector<std::string>& tensorType) {
-  // 校验两个长度相等的tensor list中每个tensor指定维度的值是否一致
+  // Verify if the values of a specified dimension in each tensor of two tensor lists with equal lengths are consistent.
   uint64_t groupNum = tensorList1->Size();
   for (uint64_t i = 0; i < groupNum; i++) {
     int64_t dimValue1 = (*tensorList1)[i]->GetViewShape().GetDim(dimIds[0]);
-    // tensorType[2]表示是否需要校验tensorList1的内轴innerAxisDimId，若是则校验其小于等于65535
+    // tensorType[2] indicates whether to verify innerAxisDimId of tensorList1;if so, check if it's less than or equal to 65535.
     if (tensorType[2] == "true" && innerAxisDimId > -1) {
       int64_t innerAxisValue = (*tensorList1)[i]->GetViewShape().GetDim(innerAxisDimId);
       CHECK_COND(innerAxisValue <= MAX_INNER_AXIS, ACLNN_ERR_PARAM_INVALID,
@@ -145,10 +145,11 @@ static aclnnStatus CheckShapeDiffLengthTensorList(const aclTensorList *longTenso
                                                   const std::vector<size_t>& dimIds,
                                                   const int64_t innerAxisdimId,
                                                   const std::vector<std::string>& tensorType) {
-  // 校验一个多tensor的tensor list中的tensor指定轴的值是否和一个单tensor的tensor list中的tensor的指定轴值一致
-  // 指定轴非切分轴
+  // Check if the values of a specified axis in a tensor list of multiple tensor
+  // match those in a tensor list of a single tensor.
+  // Specified axis is not a split axis.
   int64_t dimValueSingle = (*singleTensorList)[0]->GetViewShape().GetDim(dimIds[1]);
-  // tensorType[2]表示是否需要校验singleTensorList的内轴innerAxisdimId的大小，若是则校验其小于等于65535
+  // tensorType[2] indicates whether to verify innerAxisdimId of tensorList1; if so, check if it's less than or equal to 65535.
   if (tensorType[2] == "true" && innerAxisdimId > -1) {
       int64_t dimValue = (*singleTensorList)[0]->GetViewShape().GetDim(innerAxisdimId);
       CHECK_COND(dimValue <= MAX_INNER_AXIS, ACLNN_ERR_PARAM_INVALID,
@@ -171,7 +172,7 @@ static aclnnStatus CheckFormat(const aclTensor *tensor, const std::string& tenso
   op::Format tensorFormat = tensor->GetStorageFormat();
   CHECK_COND(tensorFormat < Format::FORMAT_END, ACLNN_ERR_PARAM_INVALID, "Format of %s[%lu] %s is invalid.",
              tensorType.c_str(), idx, op::ToString(tensorFormat).GetString());
-  if (isWeightTensor) {  // 310P上weight需要转NZ计算
+  if (isWeightTensor) {  // 310P weight need to be NZ
     CHECK_COND(!op::IsPrivateFormat(tensorFormat) || tensorFormat == Format::FORMAT_FRACTAL_NZ,
                ACLNN_ERR_PARAM_INVALID, "Format of %s[%lu] %s is invalid.", tensorType.c_str(), idx,
                op::ToString(tensorFormat).GetString());
@@ -188,8 +189,9 @@ static aclnnStatus CheckShapeDiffLengthTensorListSplitAxis(const aclTensorList *
                                                            const size_t dimIdxLongTensorList,
                                                            const size_t dimIdxSingleTensorList,
                                                            const std::vector<std::string>& tensorType) {
-  // 校验一个多tensor的tensor list中的tensor指定轴的值的总和是否和一个单tensor的tensor list中的tensor的指定轴值一致
-  // 指定轴为切分轴
+  // Check if the sum of values along a specified axis in a multi-tensor list equals 
+  //the corresponding axis value in a single-tensor list.
+  // The specified axis is the split axis.
   int64_t dimValueSingle = (*singleTensorList)[0]->GetViewShape().GetDim(dimIdxSingleTensorList);
   uint64_t groupNum = longTensorList->Size();
   int64_t preOffset = 0;
@@ -225,13 +227,13 @@ static aclnnStatus CheckDimNumAndFormat(const GroupedMatmulParams &gmmParams, co
 }
 
 static aclnnStatus CheckDimNumAndGroupListNoSplitAndFormat(const GroupedMatmulParams &gmmParams) {
-  // groupType为-1且非V1接口时，grouplist必须传空
+  // When groupType is -1 and not V1 interface, grouplist be empty.
   if (gmmParams.apiVersion != GMMApiVersion::V1) {
     CHECK_COND(gmmParams.groupListOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
                "groupListOptional should be nullptr when groupType is -1.");
   }
   size_t tensorListLength = gmmParams.x->Size();
-  // 校验grouplist非空时长度和x长度一致
+  // Check that the length of grouplist is consistent with x when grouplist is not empty.
   if (gmmParams.groupListOptional != nullptr) {
     CHECK_COND(gmmParams.groupListOptional->Size() == tensorListLength, ACLNN_ERR_PARAM_INVALID,
                "Size of groupListOptional %lu should be equal to size of x %lu.",
@@ -244,7 +246,7 @@ static aclnnStatus CheckDimNumAndGroupListNoSplitAndFormat(const GroupedMatmulPa
   }
   int64_t preGoupList = 0;
   for (size_t i = 0; i < tensorListLength; ++i) {
-    // 校验维度
+    // Check dims
     CHECK_COND((*gmmParams.x)[i] != nullptr, ACLNN_ERR_PARAM_INVALID, "x[%lu] is null, which is not supported.", i);
     CHECK_COND((*gmmParams.weight)[i] != nullptr, ACLNN_ERR_PARAM_INVALID, "weight[%lu] is null, which is not supported.", i);
     CHECK_COND(IsTransposeLastTwoDims((*gmmParams.weight)[i]) == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
@@ -262,7 +264,7 @@ static aclnnStatus CheckDimNumAndGroupListNoSplitAndFormat(const GroupedMatmulPa
                "weight[%lu] dimNum is %lu , but only support 2 when weight separated.", i, weightDimNum);
     CHECK_COND(xDimNum == yDimNum, ACLNN_ERR_PARAM_INVALID,
                "y[%lu] dimNum %lu should be equal with x[%lu] DimNum %lu.", i, yDimNum, i, xDimNum);
-    // 如果不为V1接口，x维度大于2，grouplist必须传空
+    // If not V1 interface and x dim > 2, grouplist be empty.
     if (xDimNum > MIN_FM_DIM) {
       CHECK_COND(gmmParams.groupListOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
                  "groupListOptional should be nullptr when x, y both separated and dim num larger than 2.");
@@ -289,11 +291,11 @@ static aclnnStatus CheckNotNull(const aclTensorList *x, const aclTensorList *wei
 
 static aclnnStatus CheckGroupListCommonIntArray(const GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
                                                 const size_t groupNum, int64_t &groupListLastValue) {
-  // 必须传groupList的场景，校验groupList非空
+  // Must pass groupList scenario, check groupList is not empty.
   CHECK_COND(gmmParams.groupListOptional != nullptr || !isRequiredGroupList, ACLNN_ERR_PARAM_NULLPTR,
              "groupListOptional required in this case, but get nullptr.");
   if (gmmParams.groupListOptional != nullptr) {
-    // groupList必须是递增的数列
+    // groupList must be an ascending sequence.
     uint64_t groupListSize = gmmParams.groupListOptional->Size();
     CHECK_COND(groupListSize <= MAX_GROUP_LIST_SIZE_ARRAY, ACLNN_ERR_PARAM_INVALID,
                "When groupList type is int array, size of groupList %lu should be less than or equal to %ld.",
@@ -304,7 +306,7 @@ static aclnnStatus CheckGroupListCommonIntArray(const GroupedMatmulParams &gmmPa
                   "groupListOptional should be non-negative and incremental.");
       preGoupList = (*gmmParams.groupListOptional)[i];
     }
-    // 校验groupList的长度和其他tensor list一致
+    // Check groupList length matches other tensor lists.
     CHECK_COND((groupListSize == groupNum && groupNum > 1) || groupNum == 1, ACLNN_ERR_PARAM_INVALID,
                "When groupList is not null, size of groupList %lu should be equal to groupNum %lu.",
                groupListSize, groupNum);
@@ -345,7 +347,7 @@ static aclnnStatus CheckGroupListSplitK(const GroupedMatmulParams &gmmParams, co
   if (gmmParams.groupListOptional != nullptr) {
     if (xSeparated) {
       int64_t preOffset = 0;
-      // 校验groupList的差值和x的k一致
+      // Check the increment in groupList matches x's k.
       for (size_t i = 0; i < groupNum; i++) {
         int64_t xKDimValue = (*gmmParams.x)[i]->GetViewShape().GetDim(1);
         std::string errorMessage = i == 0 ? "groupListOptional[0]" :
@@ -357,7 +359,7 @@ static aclnnStatus CheckGroupListSplitK(const GroupedMatmulParams &gmmParams, co
       }
     } else if (weightSeparated) {
       int64_t preOffset = 0;
-      // 校验groupList的差值和weight的k一致
+      // Check the increment in groupList matches weight's k.
       for (size_t i = 0; i < groupNum; i++) {
         int64_t weightKDimValue = (*gmmParams.weight)[i]->GetViewShape().GetDim(0);
         std::string errorMessage = i == 0 ? "groupListOptional[0]" :
@@ -390,7 +392,7 @@ static aclnnStatus CheckGroupListSplitM(const GroupedMatmulParams &gmmParams, co
   if (gmmParams.groupListOptional != nullptr) {
     if (xSeparated) {
       int64_t preGoupList = 0;
-      // 校验groupList的差值和x的m一致
+      // Check the increment in groupList matches x's m.
       for (size_t i = 0; i < groupNum; i++) {
         int64_t xMDimValue = (*gmmParams.x)[i]->GetViewShape().GetDim(0);
         std::string errorMessage = i == 0 ? "groupListOptional[0]" :
@@ -402,7 +404,7 @@ static aclnnStatus CheckGroupListSplitM(const GroupedMatmulParams &gmmParams, co
       }
     } else if (ySeparated) {
       int64_t preGoupList = 0;
-      // 校验groupList的差值和y的m一致
+      // Check the increment in groupList matches y's m.
       for (size_t i = 0; i < groupNum; i++) {
         int64_t yMDimValue = (*gmmParams.y)[i]->GetViewShape().GetDim(0);
         std::string errorMessage = i == 0 ? "groupListOptional[0]" :
@@ -422,7 +424,8 @@ static aclnnStatus CheckGroupListSplitM(const GroupedMatmulParams &gmmParams, co
 }
 
 static uint64_t GetGroupSize(const GroupedMatmulParams &gmmParams) {
-  // X已经做完切分，或者splititem是0或2的场景下X输入是已经分好组，可以用X获得group size
+  // When X is already split, or in scenarios where splititem is 0 or 2, X input is pre-grouped, 
+  // and group size can be obtained from X.
   if (gmmParams.x->Size() > 1) {
     return gmmParams.x->Size();
   }
@@ -438,7 +441,7 @@ static uint64_t GetGroupSize(const GroupedMatmulParams &gmmParams) {
   if (gmmParams.groupTensorOptional != nullptr) {
     return gmmParams.groupTensorOptional->GetViewShape().GetDim(0);
   }
-  // 如果groupList是null，必须由weight给x提供切分信息，必须为k分组
+  // If groupList is null, weight must provide split info for x, and it must be grouped into k.
   return 1;
 }
 
@@ -467,21 +470,21 @@ static aclnnStatus CheckDimNumAndPerGroupNum(bool isAntiquantInt4, std::tuple<si
 
 static aclnnStatus CheckOptionalTensorList(const GroupedMatmulParams &gmmParams, const aclTensorList *tensorList,
                                            const std::string& tensorType) {
-  // 函数用于校验bias，scale, antiquant scale或antiquant offset的长度，tensor的维度和shape
+  // Check bias, scale, antiquant scale, antiquant offset length, tensor's dims and shape.
   uint64_t numTotal = GetGroupSize(gmmParams);
   uint64_t tensorSize = tensorList->Size();
   uint64_t weightGroupedSize = gmmParams.weight->Size();
   auto w0Shape = (*gmmParams.weight)[0]->GetViewShape();
   uint64_t weightNDimIdx = w0Shape.GetDimNum() - 1;
   int64_t weightKDimValue = w0Shape.GetDim(w0Shape.GetDimNum() - 2);  // -2: k axis offset
-  // 校验tensorList长度是否和weight相等
+  // Check tensorList length matches weight.
   CHECK_COND(tensorSize == weightGroupedSize, ACLNN_ERR_PARAM_INVALID, "%s size[%lu] must be "
              "equal with weight size[%lu].", tensorType.c_str(), tensorSize, weightGroupedSize);
   DataType w0Dtype = (*gmmParams.weight)[0]->GetDataType();
   bool isAntiquantInt4 = (w0Dtype == DataType::DT_INT4 && tensorType.find("antiquant") != std::string::npos);
   if (gmmParams.isSingleWeight) {
-    // 若weight为单tensor，tensor需跟随weight也为单tensor
-    // 校验tensor维度需要为2维
+    // If weight is a single tensor, tensor must also be a single tensor following weight.
+    // Check tensor dimensions must be 2.
     CHECK_COND((*tensorList)[0] != nullptr, ACLNN_ERR_PARAM_INVALID,
                "%s[0] must not be nullptr, but now is nullptr.", tensorType.c_str());
     auto tensor0Shape = (*tensorList)[0]->GetViewShape();
@@ -489,11 +492,11 @@ static aclnnStatus CheckOptionalTensorList(const GroupedMatmulParams &gmmParams,
     // 3: shape is (E,G,N),G is the perGroupNum
     CHECK_COND(CheckDimNumAndPerGroupNum(isAntiquantInt4, {tensorDimNum, 3}, tensor0Shape, tensorType, weightKDimValue)
                == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "CheckDimNumAndPerGroupNum failed.");
-    // 校验第一维表示batch size需要和group size相等
+    // Check the first dimension, batch size must match the group size.
     uint64_t batchSize = tensor0Shape.GetDim(0);
     CHECK_COND(batchSize == numTotal, ACLNN_ERR_PARAM_INVALID, "%s batch size[%lu] should be euqal "
                "with groupList length[%lu].", tensorType.c_str(), batchSize, numTotal);
-    // 校验tensor的N轴需要和weight的N轴一致
+    // Check tensor’s Ndim must match weight’s Ndim.
     int64_t weightNDimValue = w0Shape.GetDim(weightNDimIdx);
     int64_t tensorNDimValue = tensor0Shape.GetDim(tensorDimNum - 1);
     CHECK_COND(tensorNDimValue == weightNDimValue, ACLNN_ERR_PARAM_INVALID,
@@ -503,14 +506,14 @@ static aclnnStatus CheckOptionalTensorList(const GroupedMatmulParams &gmmParams,
     for (uint64_t i = 0; i < numTotal; i++) {
       CHECK_COND((*tensorList)[i] != nullptr, ACLNN_ERR_PARAM_INVALID,
                  "%s[%lu] must not be nullptr, but now is nullptr.", tensorType.c_str(), i);
-      // weight非单tensor,需要校验每一个tensor维度需要为1维
+      // If weight is not a single tensor, each tensor dimension must be 1.
       auto tensorShape = (*tensorList)[i]->GetViewShape();
       size_t tensorDimNum = tensorShape.GetDimNum();
       auto wShape = (*gmmParams.weight)[i]->GetViewShape();
       // 2: shape is (G,N), G is the perGroupNum
       CHECK_COND(CheckDimNumAndPerGroupNum(isAntiquantInt4, {tensorDimNum, 2}, tensorShape, tensorType,
                  wShape.GetDim(0)) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "CheckDimNumAndPerGroupNum failed.");
-      // 校验每组tensor的N轴需要和同组weight的N轴一致
+      // Check the NDIm of each group’s tensor must match the NDim of the same group’s weight.
       int64_t weightNDimValue = wShape.GetDim(weightNDimIdx);
       int64_t tensorNDimValue = tensorShape.GetDim(tensorDimNum - 1);
       CHECK_COND(tensorNDimValue == weightNDimValue, ACLNN_ERR_PARAM_INVALID,
@@ -522,25 +525,25 @@ static aclnnStatus CheckOptionalTensorList(const GroupedMatmulParams &gmmParams,
 }
 
 static aclnnStatus CheckPerTokenScale(const GroupedMatmulParams &gmmParams) {
-  // 函数用于校验pertoken scale的长度，tensor的维度和shape
+  // check pertoken scale lengh, tensor's dim and shape.
   uint64_t perTokenScaleSize = gmmParams.perTokenScaleOptional->Size();
   uint64_t xGroupedSize = gmmParams.x->Size();
   uint64_t weightGroupedSize = gmmParams.weight->Size();
   uint64_t yGroupedSize = gmmParams.y->Size();
   uint64_t xMDimIdx = 0;
-  // 校验pertoken scale长度是否和x相等
+  // check the length of pertoken scale matches x.
   if (xGroupedSize == 1 && weightGroupedSize == 1 && yGroupedSize == 1) {
     CHECK_COND(perTokenScaleSize == xGroupedSize && perTokenScaleSize == 1, ACLNN_ERR_PARAM_INVALID,
                "perTokenScaleOptional size[%zu] must be 1 and equal with x size[%zu].",
                perTokenScaleSize, xGroupedSize);
     CHECK_COND((*gmmParams.perTokenScaleOptional)[0] != nullptr, ACLNN_ERR_PARAM_INVALID,
                "perTokenScaleOptional[0] must not be nullptr, but now is nullptr.");
-    // 若x为单tensor，pertoken scale需跟随x也为单tensor
-    // 校验pertoken scale维度需要为1维
+    // If x is a single tensor, pertoken scale must also be a single tensor following x.
+    // Check tensor dimensions must be 1.
     size_t tensorDimNum = (*gmmParams.perTokenScaleOptional)[0]->GetViewShape().GetDimNum();
     CHECK_COND(tensorDimNum == 1, ACLNN_ERR_PARAM_INVALID,
                "perTokenScaleOptional dim num must be 1 when x is single tensor, but now is %zu.", tensorDimNum);
-    // 校验pertoken scale的shape大小需要和x的M轴一致
+    // Check the shape size of pertoken scale must match x’s MDim.
     int64_t xMDimValue = (*gmmParams.x)[0]->GetViewShape().GetDim(xMDimIdx);
     int64_t tensorMDimValue = (*gmmParams.perTokenScaleOptional)[0]->GetViewShape().GetDim(tensorDimNum - 1);
     CHECK_COND(tensorMDimValue == xMDimValue, ACLNN_ERR_PARAM_INVALID,
@@ -686,7 +689,7 @@ static aclnnStatus CheckGroupedMatmulAntiQuant(const GroupedMatmulParams &gmmPar
              "GMM: antiquantScale must not be nullptr in antiquant, but now is nullptr.");
   CHECK_COND(gmmParams.antiquantOffsetOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
              "GMM: antiquantOffset must not be nullptr in antiquant, but now is nullptr.");
-  // 校验antiquantScale及antiquantOffset的shape
+  // check the shape of antiquantScale and antiquantOffset
   CHECK_COND(CheckOptionalTensorList(gmmParams, gmmParams.antiquantScaleOptional, "antiquantScale") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Invalid antiquantScale");
   CHECK_COND(CheckOptionalTensorList(gmmParams, gmmParams.antiquantOffsetOptional, "antiquantOffset") == ACLNN_SUCCESS,
@@ -822,27 +825,27 @@ static aclnnStatus SplitMSingleXSingleWeightSingleY(const GroupedMatmulParams &g
   static const std::vector<std::string> TENSOR_WEIGHT_Y{"weight", "y", "true"};
   CHECK_COND(gmmParams.splitItem == X_SEPARATED || gmmParams.splitItem == NO_SEPARATED, ACLNN_ERR_PARAM_INVALID,
              "When y is not separated, splitItem should be 2/3, but current splitItem is %ld.", gmmParams.splitItem);
-  // 校验维度
+  // check dim
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list x is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SPLIT_M_SINGLE_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
-  // 校验shape, x(m,k), weight(b,k,n),  y(m,n)
+  // check shape, x(m,k), weight(b,k,n),  y(m,n)
   int64_t innerAxisDimId = 1;  // x always is not transposed, check K axis
   CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.x, gmmParams.weight, {1, 1}, innerAxisDimId, TENSOR_X_WEIGHT) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "k dim value of x and weight is not matched.");
   CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.x, gmmParams.y, {0, 0}, -1, TENSOR_X_Y) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "m dim value of x and y is not matched.");
-  innerAxisDimId = !gmmParams.transposeWeight ? 2 : -1;  // 2:表示weight的n轴索引. If w is not transposed, check N asix; otherwise, check k axis, which can be skiped
-  // 2:表示weight的n轴索引
+  innerAxisDimId = !gmmParams.transposeWeight ? 2 : -1;  // 2:N axis index of weight. If w is not transposed, check N asix; otherwise, check k axis, which can be skiped
+  // 2:N axis index of weight.
   CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.weight, gmmParams.y, {2, 1}, innerAxisDimId, TENSOR_WEIGHT_Y) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "n dim value of weight and y is not matched.");
   CHECK_COND(CheckWeightShapeInnerAxisEven(gmmParams.weight, gmmParams.weight->Size(),
              gmmParams.transposeWeight ? 1 : 2) == ACLNN_SUCCESS,  // 2: axis index
              ACLNN_ERR_PARAM_INVALID, "w inner axis size should be even when weight is int4 dtype.");
-  // 校验groupList
+  // check groupList
   size_t batchSizeWeight = (*gmmParams.weight)[0]->GetViewShape().GetDim(0);
   CHECK_COND(CheckGroupListSplitM(gmmParams, true, false, false, batchSizeWeight) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Invalid groupList.");
@@ -857,14 +860,14 @@ static aclnnStatus SplitMSingleXSeparatedWeightSingleY(const GroupedMatmulParams
   std::string errorMessage = gmmParams.apiVersion != GMMApiVersion::V2 ? "When splited axis is M" : "When groupType is 0";
   CHECK_COND(gmmParams.splitItem == X_SEPARATED || gmmParams.splitItem == NO_SEPARATED, ACLNN_ERR_PARAM_INVALID,
              "When y is not separated, splitItem should be 2/3, but current splitItem is %ld.", gmmParams.splitItem);
-  // 校验维度
+  // check dim
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list x is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SEPARATED_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
-  // 校验shape, x(m,k), weight(k,n), y(m,n)
+  // check shape, x(m,k), weight(k,n), y(m,n)
   int64_t innerAxisDimId = 1;  // x always is not transposed, check K axis
   CHECK_COND(CheckShapeDiffLengthTensorList(gmmParams.weight, gmmParams.x, {0, 1}, innerAxisDimId, TENSOR_WEIGHT_X) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "k dim value of x and weight is not matched.");
@@ -875,7 +878,7 @@ static aclnnStatus SplitMSingleXSeparatedWeightSingleY(const GroupedMatmulParams
              ACLNN_ERR_PARAM_INVALID, "n dim value of weight and y is not matched.");
   CHECK_COND(CheckWeightShapeInnerAxisEven(gmmParams.weight, weightSize, gmmParams.transposeWeight ? 0 : 1) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "w inner axis size should be even when weight is int4 dtype.");
-  // 校验groupList
+  // check groupList
   CHECK_COND(CheckGroupListSplitM(gmmParams, true, false, false, weightSize) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Invalid groupList.");
   return ACLNN_SUCCESS;
@@ -893,14 +896,14 @@ static aclnnStatus SplitMSingleXSeparatedWeightSeparatedY(const GroupedMatmulPar
   CHECK_COND(ySize == weightSize, ACLNN_ERR_PARAM_INVALID,
              "When y and weight are separated, size of y %lu should equal to size of weight %lu.",
              ySize, weightSize);
-  // 校验维度
+  // check dim
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list x is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SEPARATED_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
-  // 校验shape, x(m,k), weight(k,n), y(m,n)
+  // check shape, x(m,k), weight(k,n), y(m,n)
   int64_t innerAxisDimId = 1;  // x always is not transposed, check K axis
   CHECK_COND(CheckShapeDiffLengthTensorList(gmmParams.weight, gmmParams.x, {0, 1}, innerAxisDimId, TENSOR_WEIGHT_X) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "k dim value of x and weight is not matched.");
@@ -911,7 +914,7 @@ static aclnnStatus SplitMSingleXSeparatedWeightSeparatedY(const GroupedMatmulPar
              ACLNN_ERR_PARAM_INVALID, "n dim value of weight and y is not matched.");
   CHECK_COND(CheckWeightShapeInnerAxisEven(gmmParams.weight, weightSize, gmmParams.transposeWeight ? 0 : 1) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "w inner axis size should be even when weight is int4 dtype.");
-  // 校验groupList
+  // check groupList
   CHECK_COND(CheckGroupListSplitM(gmmParams, true, false, true, ySize) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Invalid groupList.");
   return ACLNN_SUCCESS;
@@ -929,14 +932,14 @@ static aclnnStatus SplitMSeparatedXSeparatedWeightSingleY(const GroupedMatmulPar
   CHECK_COND(xSize == weightSize, ACLNN_ERR_PARAM_INVALID,
              "When x and weight are separated, size of x %lu should equal to size of weight %lu.",
              xSize, weightSize);
-  // 校验维度
+  // check dim
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list x is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SEPARATED_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
-  // 校验shape, x(m,k), weight(k,n), y(m,n)
+  // check shape, x(m,k), weight(k,n), y(m,n)
   int64_t innerAxisDimId = 0;  // 0: the index of weight's K axis. x always is not transposed, check K axis
   CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.weight, gmmParams.x, {0, 1}, innerAxisDimId, TENSOR_WEIGHT_X) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "k dim value of x and weight is not matched.");
@@ -947,7 +950,7 @@ static aclnnStatus SplitMSeparatedXSeparatedWeightSingleY(const GroupedMatmulPar
              ACLNN_ERR_PARAM_INVALID, "n dim value of weight and y is not matched.");
   CHECK_COND(CheckWeightShapeInnerAxisEven(gmmParams.weight, weightSize, gmmParams.transposeWeight ? 0 : 1) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "w inner axis size should be even when weight is int4 dtype.");
-  // 校验groupList
+  // check groupList
   CHECK_COND(CheckGroupListSplitM(gmmParams, false, true, false, xSize) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Invalid groupList.");
   return ACLNN_SUCCESS;
@@ -1000,32 +1003,32 @@ static aclnnStatus CheckCaseSplitK(const GroupedMatmulParams &gmmParams) {
   size_t ySize = gmmParams.y->Size();
   size_t weightSize = gmmParams.weight->Size();
   if (xSize == 1 && ySize == 1 && weightSize == 1) {
-    // 左矩阵必须转置
+    // The left matrix must be transposed.
     CHECK_COND(gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
                "When groupType is 2 and x is not separated, tensor in x should be transposed.");
-    // groupType为2时，spiltItem必须为2/3
+    // When groupType is 2, splitItem mast be 2/3.
     CHECK_COND(gmmParams.splitItem == X_SEPARATED || gmmParams.splitItem == NO_SEPARATED, ACLNN_ERR_PARAM_INVALID,
                "When groupType is 2, splitItem should be 2/3, but current splitItem is %ld", gmmParams.splitItem);
-    // 校验维度
+    // check dim
     CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "Dim num or format of tensor in tensor list x is invalid.");
     CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SPLIT_K_SINGLE_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID,
                "Dim num or format of tensor in tensor list weight is invalid.");
-    // 3：表示切K时单tensor场景，y为3维
+    // 3:y is 3 Dims in single-tensor case when split K.
     CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, 3, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "Dim num or format of tensor in tensor list y is invalid.");
-    // 校验shape, x(m,k), weight(k,n), y(b,m,n)
+    // check shape, x(m,k), weight(k,n), y(b,m,n)
     int64_t innerAxisDimId = 0;  // x always is transposed, check M axis
     CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.x, gmmParams.weight, {1, 0}, innerAxisDimId, TENSOR_X_WEIGHT) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "k dim value of x and weight is not matched.");
     CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.x, gmmParams.y, {0, 1}, -1, TENSOR_X_Y) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "m dim value of x and y is not matched.");
     innerAxisDimId = 1;  // w always is not transposed, check N axis
-    // 2：表示当前场景y的n轴维度索引
+    // 2:N axis index of y
     CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.weight, gmmParams.y, {1, 2}, innerAxisDimId, TENSOR_WEIGHT_Y) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "n dim value of weight and y is not matched.");
-    // 校验groupList
+    // check groupList
     size_t batchSizeY = (*gmmParams.y)[0]->GetViewShape().GetDim(0);
     CHECK_COND(CheckGroupListSplitK(gmmParams, true, false, false, batchSizeY) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "Invalid groupList.");
@@ -1038,7 +1041,7 @@ static aclnnStatus CheckCaseSplitK(const GroupedMatmulParams &gmmParams) {
 }
 
 static aclnnStatus CheckCaseNoSplit(const GroupedMatmulParams &gmmParams) {
-  // groupType为-1时，spiltItem必须为0/1
+  // When groupType is -1, splitItem mast be 0/1.
   CHECK_COND(gmmParams.splitItem == X_Y_SEPARATED || gmmParams.splitItem == Y_SEPARATED, ACLNN_ERR_PARAM_INVALID,
              "When y is separated, splitItem should be 0/1, but current splitItem is %ld.", gmmParams.splitItem);
   // 校验group num
@@ -1050,13 +1053,13 @@ static aclnnStatus CheckCaseNoSplit(const GroupedMatmulParams &gmmParams) {
   CHECK_COND(xSize == weightSize, ACLNN_ERR_PARAM_INVALID,
              "When x and weight are separated, size of x %lu should equal to size of weight %lu.",
              xSize, weightSize);
-  // 校验维度
+  // check dim
   CHECK_COND(CheckDimNumAndGroupListNoSplitAndFormat(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor lists or grouplist is invalid.");
-  // 校验shape
+  // check shape
   for (size_t i = 0; i < xSize; i++) {
     size_t xDimNum = (*gmmParams.x)[i]->GetViewShape().GetDimNum();
-    // 2: 表示校验到倒数第二维，校验x,y除最后一维外，每一维需相等
+    // 2: Indicates validation up to the second last dimension, x and y must be equal in every dimension except the last one.
     for (size_t dimIdx = 0; dimIdx < xDimNum - 2; dimIdx++) {
       size_t xDimValue = (*gmmParams.x)[i]->GetViewShape().GetDim(dimIdx);
       size_t yDimValue = (*gmmParams.y)[i]->GetViewShape().GetDim(dimIdx);
@@ -1064,7 +1067,7 @@ static aclnnStatus CheckCaseNoSplit(const GroupedMatmulParams &gmmParams) {
                  "y[%lu] dim %lu value %lu should equal to x[%lu] dim %lu value %lu.",
                  i, dimIdx, xDimValue, i, dimIdx, yDimValue);
     }
-    // 校验x的内轴,需小于65535
+    // check the inner dim of x is less than 65535
     size_t xKDimValue = (*gmmParams.x)[i]->GetViewShape().GetDim(xDimNum - 1);  // x always is not transposed
     CHECK_COND(xKDimValue <= MAX_INNER_AXIS, ACLNN_ERR_PARAM_INVALID,
                "x[%lu] dim %lu value %lu should less or equal to 65535.", i, xDimNum - 1, xKDimValue);
@@ -1081,7 +1084,7 @@ static aclnnStatus CheckCaseNoSplit(const GroupedMatmulParams &gmmParams) {
       CHECK_COND(weightNDimValue % 2 == 0, ACLNN_ERR_PARAM_INVALID,  // 2: an even factor
                  "w[%lu] dim %d value %lu should be even when weight is int4 dtype.", i, 1, weightNDimValue);
     }
-    // 校验y[n]=weight[n]
+    // check y[n]=weight[n]
     size_t yNDimValue = (*gmmParams.y)[i]->GetViewShape().GetDim(xDimNum - 1);
     CHECK_COND(yNDimValue == weightNDimValue, ACLNN_ERR_PARAM_INVALID,
                  "y[%lu] dim %lu value %lu should equal to weight[%lu] dim 1 value %lu.",
@@ -1152,7 +1155,7 @@ static aclnnStatus CheckGroupSize(const GroupedMatmulParams &gmmParams) {
 }
 
 static aclnnStatus CheckUnusedParams(const GroupedMatmulParams &gmmParams) {
-  // 校验当前未使能参数，参数功能支持后，需对应删除
+  // Check currently disabled parameters, delete accordingly when parameter functionality is supported.
   CHECK_COND(gmmParams.activationInputOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
              "activationInputOptional must be nullptr.");
   CHECK_COND(gmmParams.activationQuantScaleOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
@@ -1183,13 +1186,13 @@ static void CreateContiguousTensorList(const aclTensorList *tensorList,
     op::Shape viewShape = inputTensor->GetViewShape();
     uint32_t viewShapeDimsNum = viewShape.GetDimNum();
     shape.SetScalar();
-    // 2:表示倒数第二维，for循环中表示倒数第二维之前的维度保持不变
+    // 2: the second last dimension; in for-loops, it indicates dimensions before the second last remain unchanged.
     for (uint32_t i = 0; i < viewShapeDimsNum - 2; ++i) {
       shape.AppendDim(viewShape.GetDim(i));
     }
-    // viewShapeDimsNum - 1, 这里1指的是取最后一维的dim值。viewShapeDimsNum - 2, 这里2指的是取倒数第二维的dim值
+    // viewShapeDimsNum - 1, the dim value of the last dim. viewShapeDimsNum - 2, the dim value of the second last dim.
     shape.AppendDim(viewShape.GetDim(viewShapeDimsNum - 1));
-    shape.AppendDim(viewShape.GetDim(viewShapeDimsNum - 2));  // 2:表示倒数第二维
+    shape.AppendDim(viewShape.GetDim(viewShapeDimsNum - 2));  // 2:the second last dim.
     aclTensor *tensor = executor->CreateView(inputTensor, shape, inputTensor->GetViewOffset());  // use executor to create tensor
     tensor->SetStorageFormat(inputTensor->GetStorageFormat());
     newTensorList.emplace_back(tensor);
@@ -1212,7 +1215,7 @@ static void CheckOptionalTensorListEmpty(const aclTensorList *&tensorList) {
 }
 
 static void ResetEmptyTensor(GroupedMatmulParams &gmmParams) {
-  // 将传入的空tensor list设置为nullptr
+  // set the empty tensor list to nullptr
   if (gmmParams.groupListOptional != nullptr && gmmParams.groupListOptional->Size() == 0) {
     gmmParams.groupListOptional = nullptr;
   }
@@ -1231,7 +1234,7 @@ static void ResetEmptyTensor(GroupedMatmulParams &gmmParams) {
 
 static void CreateEmptyTensor(const aclDataType dataType, const aclTensorList *&gmmTensorList,
                               aclTensorList *&tensorList, aclOpExecutor *executor) {
-  // 如果tensor list是nullptr，将tensorlist变为包含一个shape为0的tensor的tensorlist
+  // if tensor list is nullptr, convert tensorlist to a tensorlist containing a tensor with shape 0.
   if (gmmTensorList == nullptr) {
     FVector<aclTensor*> emptyTensors;
     aclTensor *emptyTensor = executor->AllocTensor({0}, static_cast<op::DataType>(dataType));
@@ -1282,7 +1285,7 @@ static aclnnStatus TransWeightToNz(GroupedMatmulParams &gmmParams, aclOpExecutor
     for (size_t i(0); i < wLength; ++i) {
       const aclTensor* weight = (*weights)[i];
       op::Shape shape = weight->GetViewShape();
-      // 2：weight转置时n是倒数第二个轴
+      // 2: When weight is transposed, n is the second last axis.
       int64_t n = gmmParams.transposeWeight ? shape.GetDim(shape.GetDimNum() - 2) : shape.GetDim(shape.GetDimNum() - 1);
       DataType dtype = weight->GetDataType();
       // 32: matmul api requires n axis aligning with 32 bytes
@@ -1303,7 +1306,7 @@ static aclnnStatus TransWeightToNz(GroupedMatmulParams &gmmParams, aclOpExecutor
         break;
       }
       op::Shape shape = weight->GetViewShape();
-      // 2：weight转置时n是倒数第二个轴
+      // 2: When weight is transposed, n is the second last axis.
       int64_t n = gmmParams.transposeWeight ? shape.GetDim(shape.GetDimNum() - 2) : shape.GetDim(shape.GetDimNum() - 1);
       DataType dtype = weight->GetDataType();
       // 32: matmul api requires n axis aligning with 32 bytes
@@ -1437,7 +1440,7 @@ static aclnnStatus GetGMMResultByL0Api(GroupedMatmulParams &params, uint64_t *wo
     params.groupTensorOptional = uniqueExecutor->ConvertToTensor(params.groupListOptional, op::ToOpDataType(ACL_INT64));
   }
   auto perTokenScaleOptional = (*params.perTokenScaleOptional)[0]->IsEmpty() ? nullptr : (*params.perTokenScaleOptional)[0];
-  // 调用l0算子GroupedMatmul进行计算
+  // Invoke l0 operator GroupedMatmul for calculation.
   auto result = l0op::GroupedMatmul(params.x, params.weight, params.biasOptional, params.scaleOptional,
                   params.offsetOptional, params.antiquantScaleOptional, params.antiquantOffsetOptional,
                   params.groupTensorOptional, perTokenScaleOptional, params.splitItem,
@@ -1447,20 +1450,20 @@ static aclnnStatus GetGMMResultByL0Api(GroupedMatmulParams &params, uint64_t *wo
 
   CHECK_COND(CheckOutputShape(result, params.y) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Check output shape failed.");
-  // 如果出参out是非连续Tensor，需要把计算完的连续Tensor转非连续
+  // If the output tensor is non-contiguous, convert the calculated contiguous tensor to non-contiguous.
   for (size_t i(0); i < params.y->Size(); ++i) {
     auto viewCopyResult = l0op::ViewCopy((*result)[i], (*params.y)[i], executorPtr);
     CHECK_RET(viewCopyResult != nullptr, ACLNN_ERR_INNER_NULLPTR);
   }
 
-  // 固定写法，获取计算过程中需要使用的workspace大小
+  // Standard syntax, get the size of workspace needed during computation.
   *workspaceSize = uniqueExecutor->GetWorkspaceSize();
   uniqueExecutor.ReleaseTo(executor);
   return ACLNN_SUCCESS;
 }
 
 static aclnnStatus PreCheckGroupType(int64_t splitItem, int64_t groupType) {
-  // 拦截当前不支持的groupType
+  // Intercept currently unsupported groupType
   CHECK_COND(groupType != SPLIT_N, ACLNN_ERR_PARAM_INVALID, "Not support split n dim now, groupType can not be 1.");
   CHECK_COND(groupType == SPLIT_M || groupType == SPLIT_K || groupType == NO_SPLIT, ACLNN_ERR_PARAM_INVALID,
              "groupType only support -1/0/2 now, but given groupType is %ld", groupType);
@@ -1472,9 +1475,9 @@ static aclnnStatus PreCheckGroupType(int64_t splitItem, int64_t groupType) {
 
 static int64_t CorrectSplitItem(const aclTensorList *x, const aclTensorList *y, int64_t splitItem) {
   int64_t splitItemCorrected = splitItem;
-  // 根据split item范围和group type校正split item
+   // Adjust split item based on the range of split item and group type.
   if (splitItem == X_Y_SEPARATED || splitItem == Y_SEPARATED) {
-    // 如果X和Y的size相同，传入的X和Y必须是分组后的
+    // If X and Y have the same size, the input X and Y must be grouped.
     splitItemCorrected = x->Size() == y->Size() ? X_Y_SEPARATED : Y_SEPARATED;
   }
   if (splitItem == X_SEPARATED || splitItem == NO_SEPARATED) {
@@ -1557,7 +1560,7 @@ aclnnStatus aclnnGroupedMatmulV4GetWorkspaceSize(const aclTensorList *x, const a
   aclTensorList *dynQuantScaleOutOptional, uint64_t *workspaceSize, aclOpExecutor **executor) {
   CHECK_COND(CheckNotNull(x, weight, out) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR,
              "one of required inputs is nullptr.");
-  // 固定写法，检查参数
+  // Standard syntax, Check parameters.
   L2_DFX_PHASE_1(aclnnGroupedMatmulV4,
                  DFX_IN(x, weight, biasOptional, scaleOptional, offsetOptional,
                         antiquantScaleOptional, antiquantOffsetOptional, perTokenScaleOptional, activationInputOptional,
@@ -1597,7 +1600,7 @@ aclnnStatus aclnnGroupedMatmulV3GetWorkspaceSize(const aclTensorList *x, const a
   uint64_t *workspaceSize, aclOpExecutor **executor) {
   CHECK_COND(CheckNotNull(x, weight, y) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR,
              "one of required inputs is nullptr.");
-  // 固定写法，检查参数
+  // Standard syntax, Check parameters.
   L2_DFX_PHASE_1(aclnnGroupedMatmulV3,
                  DFX_IN(x, weight, biasOptional, scaleOptional, offsetOptional,
                    antiquantScaleOptional, antiquantOffsetOptional, groupListOptional,
@@ -1629,7 +1632,7 @@ aclnnStatus aclnnGroupedMatmulV2GetWorkspaceSize(const aclTensorList *x, const a
   bool is310P = GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P;
   CHECK_COND(!is310P, ACLNN_ERR_PARAM_INVALID,
              "Only aclnnGroupedMatmulV3GetWorkspaceSize is supported on ASCEND310P.");
-  // 固定写法，检查参数
+  // Standard syntax, Check parameters.
   L2_DFX_PHASE_1(aclnnGroupedMatmulV2,
                  DFX_IN(x, weight, biasOptional, scaleOptional, offsetOptional,
                    antiquantScaleOptional, antiquantOffsetOptional, groupListOptional,
@@ -1654,21 +1657,21 @@ aclnnStatus aclnnGroupedMatmulGetWorkspaceSize(const aclTensorList *x, const acl
   bool is310P = GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P;
   CHECK_COND(!is310P, ACLNN_ERR_PARAM_INVALID,
              "Only aclnnGroupedMatmulV3GetWorkspaceSize is supported on ASCEND310P.");
-  // 固定写法，检查参数
+  // Standard syntax, Check parameters.
   L2_DFX_PHASE_1(aclnnGroupedMatmul,
                  DFX_IN(x, weight, biasOptional, scaleOptional, offsetOptional,
                    antiquantScaleOptional, antiquantOffsetOptional, groupListOptional,
                    splitItem),
                  DFX_OUT(y));
   int64_t groupType = 0;
-  // 只有总体的group size为1时支持weight group size为1
+  // Support weight group size of 1 only when the overall group size is 1.
   if (weight->Size() == 1) {
     CHECK_COND(x->Size() == 1 && y->Size() == 1, ACLNN_ERR_PARAM_INVALID,
                "Only accept separated weight, but input weight is not separated.");
   }
   bool xYSeparated = (x->Size() > 1 && y->Size() > 1) ||
                      (x->Size() == 1 && y->Size() == 1 && weight->Size() == 1);
-  // 只有输入的XY都是分组后的场景group type为-1
+  // Group type is -1 only when both input X and Y are grouped case.
   if (xYSeparated) {
     groupType = -1;
   }

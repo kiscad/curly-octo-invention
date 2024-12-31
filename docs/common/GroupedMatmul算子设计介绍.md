@@ -21,7 +21,7 @@ GroupedMatmul算子实现时还需要考虑如下两个方面：
 - 伪量化指x为浮点数类型，weight为低精度整数类型，GroupedMatmul支持A16W8和A16W4场景。
 
 ## 2.1 per token量化
-本章以以per token量化场景为例介绍一下GroupMatmul的算法流程，计算过程如下：
+本章以per token量化场景为例介绍一下GroupMatmul的算法流程，计算过程如下：
 matmul(int32) -> 反量化(fp32) -> mul(fp32) -> 激活函数(fp32)(可选) -> cast(fp16/bf16)，其中mul(fp32)的输入perTokenScale还需要从shape(m) broadcast成(m，n)。
 
 ![GroupedMatmul量化场景流程图](../fig/GMM量化场景流程图.png)
