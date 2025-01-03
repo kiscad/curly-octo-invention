@@ -3387,7 +3387,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckMaskType(ContextParamsForPFATil
                        (maskDataType != ge::DT_BOOL) && (maskDataType != ge::DT_INT8) && (maskDataType != ge::DT_UINT8),
                    OPS_REPORT_VECTOR_INNER_ERR(
                        contextKeyParams.opName,
-                       "invalid maskType dtype[%s], maskType should be bool, int8 or uint8 when precision mode",
+                       "invalid maskType dtype[%s], maskType should be bool, int8 or uint8 when fp16 high-precision mode",
                        g_strDataTypePfa.at(ValidPfaDataType(maskDataType)).c_str()),
                    return ge::GRAPH_FAILED);
         // When bf16, the mask type only supports bool or int8.
