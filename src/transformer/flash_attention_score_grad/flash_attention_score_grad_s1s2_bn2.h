@@ -175,11 +175,11 @@ public:
 
     using modeTypemm12L1CustomNz = typename AscendC::Conditional<
         (L1CUSTOM == true), 
-        Matmul<aType, bTypeTranspose, cTypeMMNZ, biasType, MM_CFG, MatmulCallBackFunc<nullptr, nullptr, nullptr>, Gemm::Impl::Detail::FagMatmulPolicy>,
+        Matmul<aType, bTypeTranspose, cTypeMMNZ, biasType, MM_CFG, MatmulCallBackFunc<nullptr, nullptr, nullptr>, AscendC::Impl::Detail::FagMatmulPolicy>,
         Matmul<aType, bTypeTranspose, cTypeMMNZ, biasType, MM_CFG>>::type;
     using modeTypemm12L1CustomNd = typename AscendC::Conditional<
         (L1CUSTOM == true), 
-        Matmul<aType, bTypeTranspose, cTypeMMAlign, biasType, MM_CFG, MatmulCallBackFunc<nullptr, nullptr, nullptr>, Gemm::Impl::Detail::FagMatmulPolicy>,
+        Matmul<aType, bTypeTranspose, cTypeMMAlign, biasType, MM_CFG, MatmulCallBackFunc<nullptr, nullptr, nullptr>, AscendC::Impl::Detail::FagMatmulPolicy>,
         Matmul<aType, bTypeTranspose, cTypeMMAlign, biasType, MM_CFG>>::type;
     using modeTypemm12 = typename AscendC::Conditional<
         (MM_OUT_FORMAT == CubeFormat::NZ),
@@ -190,11 +190,11 @@ public:
 
     using modeTypeDqL1CustomNz = typename AscendC::Conditional<
         (L1CUSTOM == true), 
-        Matmul<aTypeMM34, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<DataCopyOutLocal>, Gemm::Impl::Detail::FagMatmulPolicy>, 
+        Matmul<aTypeMM34, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<DataCopyOutLocal>, AscendC::Impl::Detail::FagMatmulPolicy>,
         Matmul<aTypeMM34, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<DataCopyOutLocal>>>::type;
     using modeTypeDqL1CustomNd = typename AscendC::Conditional<
         (L1CUSTOM == true), 
-        Matmul<aTypeMM34, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<nullptr, nullptr, nullptr>, Gemm::Impl::Detail::FagMatmulPolicy>, 
+        Matmul<aTypeMM34, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<nullptr, nullptr, nullptr>, AscendC::Impl::Detail::FagMatmulPolicy>,
         Matmul<aTypeMM34, bType, cType, biasType, MM_CFG>>::type;
     using modeTypeDq = typename AscendC::Conditional<
         (MM_OUT_FORMAT == CubeFormat::NZ && MM2_OUT_FORMAT == CubeFormat::NZ),
@@ -205,11 +205,11 @@ public:
 
     using modeTypeDvL1CustomNz = typename AscendC::Conditional<
         (L1CUSTOM == true), 
-        Matmul<aTypeTranspose, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<DataCopyOutLocal>, Gemm::Impl::Detail::FagMatmulPolicy>, 
+        Matmul<aTypeTranspose, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<DataCopyOutLocal>, AscendC::Impl::Detail::FagMatmulPolicy>,
         Matmul<aTypeTranspose, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<DataCopyOutLocal>>>::type;
     using modeTypeDvL1CustomNd = typename AscendC::Conditional<
         (L1CUSTOM == true), 
-        Matmul<aTypeTranspose, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<nullptr, nullptr, nullptr>, Gemm::Impl::Detail::FagMatmulPolicy>, 
+        Matmul<aTypeTranspose, bType, cType, biasType, MM_CFG, MatmulCallBackFunc<nullptr, nullptr, nullptr>, AscendC::Impl::Detail::FagMatmulPolicy>,
         Matmul<aTypeTranspose, bType, cType, biasType, MM_CFG>>::type;
     using modeTypeDv = typename AscendC::Conditional<
         (MM2_OUT_FORMAT == CubeFormat::NZ),

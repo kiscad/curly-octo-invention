@@ -16,10 +16,9 @@
 #ifndef FAG_COPY_CUBE_IN_MM_256_256_128_KERNEL_H_
 #define FAG_COPY_CUBE_IN_MM_256_256_128_KERNEL_H_
 
-namespace Gemm {
+namespace AscendC {
 namespace Impl {
 namespace Detail {
-using namespace AscendC;
 
 template<typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
 class T12FagCopyCubeIn : public FagCopyCubeIn<IMPL, INPUT_TYPE, MM_CFG> {

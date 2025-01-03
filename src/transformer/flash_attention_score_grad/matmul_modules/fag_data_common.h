@@ -16,8 +16,7 @@
 #ifndef FAG_DATA_COMMON_KERNEL_H_
 #define FAG_DATA_COMMON_KERNEL_H_
 
-namespace Gemm {
-using namespace AscendC;
+namespace AscendC {
 
 constexpr uint32_t NUM_10 = 10;
 constexpr uint32_t NUM_128 = 128;
@@ -121,7 +120,6 @@ __aicore__ inline void InitSabTSCMBuffer(TPipe *pipeBase, GlobalTscmArray *tscmG
 
 namespace Impl {
 namespace Detail {
-using namespace AscendC;
 
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
 class FagContext {

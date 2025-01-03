@@ -19,7 +19,7 @@
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
 
-namespace Gemm {
+namespace AscendC {
 
 constexpr uint32_t Q_VEC1_BUFFER_SIZE = 128 * 512 * 2;
 constexpr uint32_t K_V_BUFFER_SIZE = 192 * 1024 * 2;
@@ -55,7 +55,6 @@ __aicore__ inline void InitL1Buffer(TPipe *tPipe, GlobalL1Array *l1Global)
 
 namespace Impl {
 namespace Detail {
-using namespace AscendC;
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
 class FaCopyCubeIn {
   MATMUL_USE_MODULE(Context);

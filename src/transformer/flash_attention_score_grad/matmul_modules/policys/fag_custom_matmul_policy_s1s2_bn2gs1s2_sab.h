@@ -23,11 +23,10 @@
 #include "../copy_cube_in/fag_copy_cube_in_base.h"
 #include "../copy_cube_in/fag_s1s2_bn2gs1s2_sab/fag_copy_cube_in_mm_512_512_192.h"
 
-namespace Gemm {
+namespace AscendC {
     
 namespace Impl {
 namespace Detail {
-using namespace AscendC;
 
 // ---------------------------------------------------policys-----------------------------------------------------------
 
