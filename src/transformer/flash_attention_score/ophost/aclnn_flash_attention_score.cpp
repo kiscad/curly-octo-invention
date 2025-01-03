@@ -41,7 +41,6 @@ static const int64_t PSE_INNER_MUL_ADD = 2;
 static const int64_t PSE_INNER_MUL_ADD_SQRT = 3;
 static const int64_t HEAD_DIM_72 = 72;
 static const int64_t HEAD_DIM_88 = 88;
-static const int64_t SEQ_LEN_1024 = 1024;
 static const int64_t TND_UNPAD_MAX_S2 = 1024;
 static const int64_t TND_UNPAD_MAX_S1_SUM = 160 * 1024;
 static const int64_t TND_UNPAD_MAX_DDIM = 96;
@@ -259,7 +258,7 @@ bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOpt
                const aclIntArray *actualSeqKvLenOptional)
 {
     if ((shapeInfo.axes.d == HEAD_DIM_72 || shapeInfo.axes.d == HEAD_DIM_88) &&
-         shapeInfo.axes.s2 <= SEQ_LEN_1024 && shapeInfo.inputLayout != InputLayout::BNSD &&
+         shapeInfo.inputLayout != InputLayout::BNSD &&
          shapeInfo.inputLayout != InputLayout::TND && shapeInfo.axes.n1 == shapeInfo.axes.n2 &&
          shapeInfo.needTranspose == false) {
         return false;

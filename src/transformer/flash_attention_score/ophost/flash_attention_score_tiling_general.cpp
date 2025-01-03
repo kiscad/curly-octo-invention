@@ -3353,7 +3353,7 @@ protected:
         if (inputDtypeBytes == DATA_TYPE_FP32) {
             return false;
         }
-        if (dSize % FRACTAL_NUM != 0 && s2Size < s2sizeLimitMin && s2Size >= S2_REUSE_SIZE_512) {
+        if (dSize % FRACTAL_NUM != 0 && s2Size >= S2_REUSE_SIZE_512) {
             isSameAB = true;
             return true;
         }

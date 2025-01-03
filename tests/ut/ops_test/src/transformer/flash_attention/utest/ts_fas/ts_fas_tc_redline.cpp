@@ -1221,8 +1221,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                                 /* DebugInfo */
             OpInfo(ControlInfo(true, false),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                             /* ExpectSuccess */
-                              10000001112200130953UL,           /* ExpectTilingKey */
-                              8)),                              /* ExpectTilingBlockDim */
+                              10000000111220130993UL,           /* ExpectTilingKey */
+                              16)),                             /* ExpectTilingBlockDim */
             FaParam(4, 4, 1, 128, 1024, 125,                    /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND, /* Dtype, Layout */
                     0.08838f, 0.9f, 500, 300,                   /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -1238,8 +1238,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                                 /* DebugInfo */
             OpInfo(ControlInfo(true, false),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                             /* ExpectSuccess */
-                              10000001112200130953UL,           /* ExpectTilingKey */
-                              8)),                              /* ExpectTilingBlockDim */
+                              10000000111220130993UL,           /* ExpectTilingKey */
+                              16)),                             /* ExpectTilingBlockDim */
             FaParam(4, 4, 1, 128, 1024, 125,                    /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND, /* Dtype, Layout */
                     0.08838f, 0.9f, 500, 300,                   /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -1255,8 +1255,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                                 /* DebugInfo */
             OpInfo(ControlInfo(true, false),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                             /* ExpectSuccess */
-                              10000001112200130953UL,           /* ExpectTilingKey */
-                              8)),                              /* ExpectTilingBlockDim */
+                              10000000111220130993UL,           /* ExpectTilingKey */
+                              16)),                             /* ExpectTilingBlockDim */
             FaParam(4, 4, 1, 128, 1024, 125,                    /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND, /* Dtype, Layout */
                     0.08838f, 0.9f, 500, 300,                   /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -1275,8 +1275,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                                 /* DebugInfo */
             OpInfo(ControlInfo(true, false),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                             /* ExpectSuccess */
-                              10000001112200130953UL,           /* ExpectTilingKey */
-                              8)),                              /* ExpectTilingBlockDim */
+                              10000000111220130993UL,           /* ExpectTilingKey */
+                              16)),                             /* ExpectTilingBlockDim */
             FaParam(4, 4, 1, 128, 1024, 125,                    /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND, /* Dtype, Layout */
                     0.08838f, 0.9f, 500, 300,                   /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -1295,7 +1295,7 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                                 /* DebugInfo */
             OpInfo(ControlInfo(true, false),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                             /* ExpectSuccess */
-                              10000001112200130953UL,           /* ExpectTilingKey */
+                              10000000111220130993UL,           /* ExpectTilingKey */
                               1)),                              /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 64, 1024, 125,                     /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND, /* Dtype, Layout */
@@ -2226,7 +2226,7 @@ const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
             "",                                                /* DebugInfo */
             OpInfo(ControlInfo(true, true),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                            /* ExpectSuccess */
-                              10000001101221230943UL,          /* ExpectTilingKey */
+                              10000000101221230993UL,          /* ExpectTilingKey */
                               ExpectInfo::kFullTilingBlockDim)),                             /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 80, 1025, 1,                    /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::SBH,   /* Dtype, Layout */
@@ -2243,7 +2243,7 @@ const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
             "",                                                /* DebugInfo */
             OpInfo(ControlInfo(true, true),                    /* RunTiling, RunKernel */
                    ExpectInfo(true,                            /* ExpectSuccess */
-                              10000001001221230943UL,          /* ExpectTilingKey */
+                              10000000001221230993UL,          /* ExpectTilingKey */
                               ExpectInfo::kFullTilingBlockDim)),                             /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 80, 1025, 1,                    /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::SBH,   /* Dtype, Layout */
