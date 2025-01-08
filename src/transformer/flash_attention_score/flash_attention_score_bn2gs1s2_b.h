@@ -256,6 +256,7 @@ protected:
     int64_t s1Vec2BaseTailSize;
     int64_t s1Vec2OuterSize;
     int64_t dSizeAlign16;
+    int64_t dSizeAlign128;
     int64_t softmaxBufSize = 256;
     uint32_t negativeIntScalar = NEGATIVE_MIN_VAULE_FP32;
     constexpr static int32_t repeatMaxBytes = 256;
@@ -430,6 +431,7 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS
     this->s2Size = this->tilingData->inputParams.s2Size;
     this->dSize = this->tilingData->inputParams.dSize;
     this->dSizeAlign16 = CeilDiv(this->tilingData->inputParams.dSize, 16) * 16;
+    this->dSizeAlign128 = CeilDiv(this->tilingData->inputParams.dSize, 128) * 128;
     this->bBaseSize = this->tilingData->coreParams.bBaseSize;
     this->gS1S2 = this->tilingData->inputParams.gSize * this->s1S2;
     this->gD = this->tilingData->inputParams.gSize * this->tilingData->inputParams.dSize;
@@ -576,7 +578,7 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS
         }
 
         if (taskId > 1) {
-            if (likely(this->dSizeAlign16 == this->dSize)) {
+            if (likely(this->dSizeAlign128 == this->dSize)) {
                 WaitBmm2Result(this->bmm2);
             } else {
                 WaitBmm2Result(this->bmm2Nz);
@@ -585,7 +587,7 @@ __aicore__ inline void FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS
 
         if (taskId > 0 && notLast) {
             WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            if (likely(this->dSizeAlign16 == this->dSize)) {
+            if (likely(this->dSizeAlign128 == this->dSize)) {
                 this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
             } else {
                 this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2Nz);
@@ -1112,11 +1114,11 @@ FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ProcessVec2
                 bmm2ResPongUb.SetSize(mm2ResCalcSize);
             }
             if (extraInfo.taskId % 2 == 0) {
-                if (likely(this->dSizeAlign16 == this->dSize)) {
+                if (likely(this->dSizeAlign128 == this->dSize)) {
                     DataCopy(bmm2ResPingUb, this->mm2ResPing[mm2ResOffset], mm2ResCalcSize);
                 } else {
                     SplitBNz2NdInfo nz2NdInfo;
-                    nz2NdInfo.ndFirstAxisRealSize = extraInfo.vecS1BaseSize;
+                    nz2NdInfo.ndFirstAxisRealSize = this->s1Size;
                     nz2NdInfo.ndFirstAxisLoopSize = extraInfo.s1Vec2BaseSize;
                     nz2NdInfo.ndLastAxis = this->dSizeAlign16;
                     nz2NdInfo.bmmResOffset = extraInfo.biN2GoIdx * this->s1Size * this->dSizeAlign16 +
@@ -1130,11 +1132,11 @@ FlashAttentionScoreBn2gs1s2B<FA_BN2GS1S2B_FUNCTION_PARAMS_TEMPLATE>::ProcessVec2
                 Bmm2ResultDiv(extraInfo, s1oIdx, bmm2ResPingUb, softmaxSumPingUb, extraInfo.s1Vec2BaseSize);
                 Bmm2DataCopyOut(extraInfo, s1oIdx, bmm2ResPingUb, attentionOutPingUb);
             } else {
-                if (likely(this->dSizeAlign16 == this->dSize)) {
+                if (likely(this->dSizeAlign128 == this->dSize)) {
                     DataCopy(bmm2ResPongUb, this->mm2ResPong[mm2ResOffset], mm2ResCalcSize);
                 } else {
                     SplitBNz2NdInfo nz2NdInfo;
-                    nz2NdInfo.ndFirstAxisRealSize = extraInfo.vecS1BaseSize;
+                    nz2NdInfo.ndFirstAxisRealSize = this->s1Size;
                     nz2NdInfo.ndFirstAxisLoopSize = extraInfo.s1Vec2BaseSize;
                     nz2NdInfo.ndLastAxis = this->dSizeAlign16;
                     nz2NdInfo.bmmResOffset = extraInfo.biN2GoIdx * this->s1Size * this->dSizeAlign16 +
