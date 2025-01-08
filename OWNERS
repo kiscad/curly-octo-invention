@@ -25,6 +25,8 @@ approvers:
 - monologue815
 - zhangtj0209
 - turingcomplete
+- crystalhu
+- yu-xinjie62
 
 reviewers:
 - li-xulong
@@ -58,6 +60,8 @@ reviewers:
 - zhanglei_hw
 - songkai-huawei
 - yangxu19921206
+- crystalhu
+- yu-xinjie62
 
 files:
   "blacklist.txt":
