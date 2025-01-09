@@ -38,210 +38,132 @@ public:
     inline __aicore__ T12FagCopyCubeIn() = default;
     inline __aicore__ ~T12FagCopyCubeIn() = default;
 
-    __aicore__ inline LocalTensor<TransT> LoadData(int curRow, int curCol, int tileHeight, int tileWidth)
+    __aicore__ inline void InitLoadDataParams2 (const int32_t& curRow, const int32_t& curCol, 
+                                                const int32_t& tileHeight, const int32_t& tileWidth)
     {
-        this->InitLoadDataParams(curRow, curCol, tileHeight, tileWidth);
+        bool isFirstBaseBlock = curRow == 0 && curCol == 0;
+        bool isLastBaseBlock = (curRow == MATMUL_MODULE(CopyCubeInParams)->GetTotalRow() - 1) &&
+                               (curCol == MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() - 1);
+        if (isFirstBaseBlock) {
+            uint64_t flagData = MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData();
+            this->AReuse = false;
+            this->BReuse = false;
 
-        uint8_t tscmIndex = TEMP_INDEX_0;
+            if(flagData >= 500){
+                this->AReuse = true;
+                flagData -= 500;
+            }
+            if(flagData >= 100){
+                this->ApingPongIdx = 1;
+                flagData -= 100;
+            }else{
+                this->ApingPongIdx = 0;
+            }
+            this->mmIdx = flagData / 10;
+            flagData = flagData % 10;
+
+            if(flagData >= 5){
+                this->BReuse = true;
+                flagData -= 5;
+            }
+            this->BpingPongIdx = flagData % 2;
+            MATMUL_MODULE(Context)->mmIdx = static_cast<int32_t>(this->mmIdx);
+        }
+
+        this->posL1 = MATMUL_MODULE(CubeInBuffer)->GetIterIndex(curRow, curCol);
+        this->baseBlockSize = MATMUL_MODULE(CopyCubeInParams)->GetBufferSize();
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
-            tscmIndex = MM_BUFFER_TABLE_A[this->mmIdx][this->pingPongIdx]; // 获取buffer索引
-        }
-        if constexpr (INPUT_TYPE::TAG == InputTypeTag::B) {
-            tscmIndex = MM_BUFFER_TABLE_B[this->mmIdx][this->pingPongIdx];
-        }
-
-        // mm-dyv mm-qk A矩阵处理
-        if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
-            if (this->mmIdx <= 1) {
-                MATMUL_MODULE(Context)->tscmIndexA = tscmIndex;
-                // dyv/q是个大single块矩阵，直到最后一个A块结束且最后一个B结束，矩阵生命周期结束
-                MATMUL_MODULE(Context)->needAllocA = MATMUL_MODULE(Context)->isFirstBaseBlockA &&
-                                                     MATMUL_MODULE(Context)->isFirstBaseBlockB;
-
-                // single块内的base块复用, 需在搬运之前判断是否命中cache
-                if (this->posL1 < tscmGlobal[tscmIndex].cacheSize) {
-                    MATMUL_MODULE(Context)->CurrentTensorA.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-                    return MATMUL_MODULE(Context)->CurrentTensorA[this->posL1 * this->baseBlockSize];
-                }
-
-                if (MATMUL_MODULE(Context)->needAllocA) {
-                    MATMUL_MODULE(Context)->CurrentTensorA = MATMUL_MODULE(CubeInBuffer)->AllocTensor(this->posL1);
-                } else {
-                    LocalTensor<TransT> aL1;
-                    aL1.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-                    MATMUL_MODULE(Context)->CurrentTensorA = aL1[this->posL1 * this->baseBlockSize];
-                }
-
-                MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, curRow, curCol,
-                    tileHeight, tileWidth);
-
-                if (this->posL1 == 0) {
-                    tscmGlobal[tscmIndex].srcAddr = MATMUL_MODULE(Context)->CurrentTensorA.address_;
-                }
-                tscmGlobal[tscmIndex].cacheSize++; // 每搬运一块，对应buffer缓存加1
-
-                tscmGlobal[tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorA);
-                tscmGlobal[tscmIndex].localQue.DeQue<TransT>();
-
-                return MATMUL_MODULE(Context)->CurrentTensorA;
-            }
+            MATMUL_MODULE(Context)->baseBlockSizeA = this->baseBlockSize;
+            MATMUL_MODULE(Context)->isFirstBaseBlockA = isFirstBaseBlock;
+            MATMUL_MODULE(Context)->isLastBaseBlockA = isLastBaseBlock;
+            this->tscmIndex = MM_BUFFER_TABLE_A[this->mmIdx][this->ApingPongIdx];
+        }else if constexpr (INPUT_TYPE::TAG == InputTypeTag::B) {
+            MATMUL_MODULE(Context)->baseBlockSizeB = this->baseBlockSize;
+            MATMUL_MODULE(Context)->isFirstBaseBlockB = isFirstBaseBlock;
+            MATMUL_MODULE(Context)->isLastBaseBlockB = isLastBaseBlock;
+            this->tscmIndex = MM_BUFFER_TABLE_B[this->mmIdx][this->BpingPongIdx];
         }
 
-        // mm-dyv mm-qk B矩阵处理
-        if constexpr (INPUT_TYPE::TAG == InputTypeTag::B) {
-            if (this->mmIdx == T12_MM_DYV_INDEX) {
-                // A的Free是在B结束后完成的，只有在B阶段才能确定是否是最后一块
-                MATMUL_MODULE(Context)->needFreeA = MATMUL_MODULE(Context)->isLastBaseBlockA &&
-                    MATMUL_MODULE(Context)->isLastBaseBlockB;
-                tscmGlobal[tscmIndex].cacheSize = 0;
-                MATMUL_MODULE(Context)->tscmIndexB = tscmIndex;
-                MATMUL_MODULE(Context)->needFreeB = true;
-                MATMUL_MODULE(Context)->CurrentTensorB = tscmGlobal[tscmIndex].localQue.template AllocTensor<TransT>();
-                MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorB, curRow, curCol,
-                    tileHeight, tileWidth);
-                tscmGlobal[tscmIndex].srcAddr = MATMUL_MODULE(Context)->CurrentTensorB.address_;
-                tscmGlobal[tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorB);
-                tscmGlobal[tscmIndex].localQue.DeQue<TransT>();
-                return MATMUL_MODULE(Context)->CurrentTensorB;
-            }
-
-            if (this->mmIdx == T12_MM_QK_INDEX) {  // 1
-                // A的Free是在B结束后完成的，只有在B阶段才能确定是否是最后一块
-                MATMUL_MODULE(Context)->needFreeA = MATMUL_MODULE(Context)->isLastBaseBlockA &&
-                    MATMUL_MODULE(Context)->isLastBaseBlockB;
-                MATMUL_MODULE(Context)->tscmIndexB = tscmIndex;
-                // k是个大single块矩阵，k矩阵在q矩阵的M方向循环内一直复用，直到最后一个A块结束且最后一个B结束，k矩阵生命周期结束
-                MATMUL_MODULE(Context)->needAllocB = MATMUL_MODULE(Context)->isFirstBaseBlockB &&
-                    MATMUL_MODULE(Context)->isFirstBaseBlockA;
-                MATMUL_MODULE(Context)->needFreeB = MATMUL_MODULE(Context)->isLastBaseBlockB &&
-                    MATMUL_MODULE(Context)->isLastBaseBlockA;
-
-                // single块内的base块复用, 需在搬运之前判断是否命中cache
-                if (this->posL1 < tscmGlobal[tscmIndex].cacheSize) {
-                    MATMUL_MODULE(Context)->CurrentTensorB.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-                    return MATMUL_MODULE(Context)->CurrentTensorB[this->posL1 * this->baseBlockSize];
-                }
-
-                if (MATMUL_MODULE(Context)->needAllocB) {
-                    MATMUL_MODULE(Context)->CurrentTensorB = MATMUL_MODULE(CubeInBuffer)->AllocTensor(this->posL1);
-                } else {
-                    LocalTensor<TransT> bL1;
-                    bL1.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-                    MATMUL_MODULE(Context)->CurrentTensorB = bL1[this->posL1 * this->baseBlockSize];
-                }
-
-                MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorB, curRow, curCol,
-                    tileHeight, tileWidth);
-
-                if (this->posL1 == 0) {
-                    tscmGlobal[tscmIndex].srcAddr = MATMUL_MODULE(Context)->CurrentTensorB.address_;
-                }
-                tscmGlobal[tscmIndex].cacheSize++; // 每搬运一块，对应buffer缓存加1
-                tscmGlobal[tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorB);
-                tscmGlobal[tscmIndex].localQue.DeQue<TransT>();
-
-                return MATMUL_MODULE(Context)->CurrentTensorB;
-            }
+    }
+    
+    __aicore__ inline LocalTensor<TransT> LoadBaseDataA(const int32_t& curRow, const int32_t&  curCol,
+                                                        const int32_t& tileHeight, const int32_t& tileWidth)
+    {
+        /**
+         * 只占用baseBlock大小的空间
+         * 每次加载都需要alloc和free
+         */
+        MATMUL_MODULE(Context)->tscmIndexA = this->tscmIndex;
+        MATMUL_MODULE(Context)->CurrentTensorA = MATMUL_MODULE(CubeInBuffer)->AllocTensor(0);
+        
+        if(this->posL1 < tscmGlobal[this->tscmIndex].cacheSize){
+            return MATMUL_MODULE(Context)->CurrentTensorA;
         }
 
-        // mm-dq/k/v A矩阵处理
-        if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
-            if (this->mmIdx == T12_MM_DQ_INDEX) { // 2
-                // dsScm pScm，使用tempBuf
-                // A矩阵是S1*s2，会切K，单个tempBuf不存在复用
-                tscmGlobal[tscmIndex].cacheSize = 0;
-                MATMUL_MODULE(Context)->needFreeA = true;
-                MATMUL_MODULE(Context)->tscmIndexA = tscmIndex;
-                MATMUL_MODULE(Context)->CurrentTensorA = tscmGlobal[tscmIndex].localQue.template AllocTensor<TransT>();
-                MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, curRow, curCol,
-                    tileHeight, tileWidth);
+        MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, 
+                                                     curRow, curCol, tileHeight, tileWidth);
+        tscmGlobal[this->tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorA);
+        tscmGlobal[this->tscmIndex].localQue.template DeQue<TransT>();
+        tscmGlobal[this->tscmIndex].cacheSize += 1;
 
-                tscmGlobal[tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorA);
-                tscmGlobal[tscmIndex].localQue.DeQue<TransT>();
-                return MATMUL_MODULE(Context)->CurrentTensorA;
-            }
+        return MATMUL_MODULE(Context)->CurrentTensorA;
+    }
 
-            // mm-dk/dv的A矩阵使用tempBuf0+K_PING pingpong使用
-            if (this->mmIdx == MM_DK_INDEX || this->mmIdx == T12_MM_DV_INDEX) {
-                // dsScm pScm，使用tempBuf
-                // A矩阵是S1*s2，会切K，单个tempBuf不存在复用
-                MATMUL_MODULE(Context)->needFreeA = true;
+    __aicore__ inline LocalTensor<TransT> LoadBaseDataB(const int32_t& curRow, const int32_t&  curCol,
+                                                        const int32_t& tileHeight, const int32_t& tileWidth)
+    {
+        /**
+         * 只占用baseBlock大小的空间
+         * 每次加载都需要alloc和free
+         */
+        MATMUL_MODULE(Context)->tscmIndexB = this->tscmIndex;
+        MATMUL_MODULE(Context)->needFreeB = true;
+        MATMUL_MODULE(Context)->CurrentTensorB = MATMUL_MODULE(CubeInBuffer)->AllocTensor(0);
 
-                // K_BUFFER在做完mm-dq后可以释放，使用tempBuf0/K_BUFFER pingpong使用
-                if (tscmGlobal[TEMP_INDEX_0].cacheSize > 0) {
-                    tscmIndex = this->pingPongIdx == 0 ? K_PING : K_PONG; // tempBuf0已被占用，使用K_PING/K_PONG
-                    tscmGlobal[TEMP_INDEX_0].cacheSize = 0;
-                } else if (tscmGlobal[K_PING].cacheSize > 0) {
-                    tscmIndex = TEMP_INDEX_0; // K_PING已被占用，使用tempBuf0
-                    tscmGlobal[K_PING].cacheSize = 0;
-                } else if (tscmGlobal[K_PONG].cacheSize > 0) {
-                    tscmIndex = TEMP_INDEX_0; // K_PONG已被占用，使用tempBuf0
-                    tscmGlobal[K_PONG].cacheSize = 0;
-                }
-
-                MATMUL_MODULE(Context)->tscmIndexA = tscmIndex;
-                MATMUL_MODULE(Context)->CurrentTensorA = tscmGlobal[tscmIndex].localQue.template AllocTensor<TransT>();
-                MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, curRow, curCol,
-                    tileHeight, tileWidth);
-
-                tscmGlobal[tscmIndex].cacheSize++; // 每搬运一块，对应buffer缓存加1
-                tscmGlobal[tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorA);
-                tscmGlobal[tscmIndex].localQue.DeQue<TransT>();
-                return MATMUL_MODULE(Context)->CurrentTensorA;
-            }
-        }
-
-        // mm-dq/k/v B矩阵处理, 右矩阵复用mm-dyv/qk搬运到L1中的数据
-        if constexpr (INPUT_TYPE::TAG == InputTypeTag::B) {
-            bool tmpAllocB = MATMUL_MODULE(Context)->isFirstBaseBlockB && MATMUL_MODULE(Context)->isFirstBaseBlockA;
-            bool tmpFreeB = MATMUL_MODULE(Context)->isLastBaseBlockB && MATMUL_MODULE(Context)->isLastBaseBlockA;
-            if (this->mmIdx == T12_MM_DQ_INDEX) { // mm-dq  2
-                MATMUL_MODULE(Context)->tscmIndexB = tscmIndex;
-                MATMUL_MODULE(Context)->needAllocB = tmpAllocB;
-                MATMUL_MODULE(Context)->needFreeB = tmpFreeB;
-
-                // IterK优先，mm-qk的key发生转置，需要对posL1也进行转置
-                int32_t posL1Trans = MATMUL_MODULE(CubeInBuffer)->GetTransIterIndex(curRow, curCol);
-                if (MATMUL_MODULE(Context)->needAllocB) {
-                    MATMUL_MODULE(Context)->CurrentTensorB = MATMUL_MODULE(CubeInBuffer)->AllocTensor(posL1Trans);
-                    tscmGlobal[tscmIndex].srcAddr = MATMUL_MODULE(Context)->CurrentTensorB.address_;
-                } else {
-                    LocalTensor<TransT> bL1;
-                    bL1.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-                    MATMUL_MODULE(Context)->CurrentTensorB = bL1[posL1Trans * this->baseBlockSize];
-                }
-            } else if (this->mmIdx == MM_DK_INDEX) { // mm-dk
-                MATMUL_MODULE(Context)->tscmIndexB = tscmIndex;
-                MATMUL_MODULE(Context)->needAllocB = tmpAllocB;
-                MATMUL_MODULE(Context)->needFreeB = tmpFreeB;
-
-                if (MATMUL_MODULE(Context)->needAllocB) {
-                    MATMUL_MODULE(Context)->CurrentTensorB = MATMUL_MODULE(CubeInBuffer)->AllocTensor(this->posL1);
-                    tscmGlobal[tscmIndex].srcAddr = MATMUL_MODULE(Context)->CurrentTensorB.address_;
-                } else {
-                    LocalTensor<TransT> bL1;
-                    bL1.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-                    MATMUL_MODULE(Context)->CurrentTensorB = bL1[this->posL1 * this->baseBlockSize];
-                }
-            } else if (this->mmIdx == T12_MM_DV_INDEX) {// mm-dv
-                MATMUL_MODULE(Context)->tscmIndexB = tscmIndex;
-                MATMUL_MODULE(Context)->needAllocB = tmpAllocB;
-                MATMUL_MODULE(Context)->needFreeB = tmpFreeB;
-
-                if (MATMUL_MODULE(Context)->needAllocB) {
-                    MATMUL_MODULE(Context)->CurrentTensorB = MATMUL_MODULE(CubeInBuffer)->AllocTensor(this->posL1);
-                    tscmGlobal[tscmIndex].srcAddr = MATMUL_MODULE(Context)->CurrentTensorB.address_;
-                } else {
-                    LocalTensor<TransT> bL1;
-                    bL1.SetAddr(tscmGlobal[tscmIndex].srcAddr);
-                    MATMUL_MODULE(Context)->CurrentTensorB = bL1[this->posL1 * this->baseBlockSize];
-                }
-            }
+        if(this->posL1 < tscmGlobal[this->tscmIndex].cacheSize){
             return MATMUL_MODULE(Context)->CurrentTensorB;
         }
+
+        MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorB, 
+                                                     curRow, curCol, tileHeight, tileWidth);
+        tscmGlobal[this->tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorB);
+        tscmGlobal[this->tscmIndex].localQue.template DeQue<TransT>();
+        tscmGlobal[this->tscmIndex].cacheSize += 1;
+
+        return MATMUL_MODULE(Context)->CurrentTensorB;
+    }
+
+    __aicore__ inline LocalTensor<TransT> LoadData(const int32_t& curRow, const int32_t& curCol,
+                                                   const int32_t& tileHeight, const int32_t& tileWidth)
+    {
+        this->InitLoadDataParams2(curRow, curCol, tileHeight, tileWidth);
+        
+        if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
+            //mm1 mm2 A矩阵复用
+            if(this->mmIdx == T12_MM_QK || this->mmIdx == T12_MM_DYV){
+                return this->LoadFullDataA(curRow, curCol, tileHeight, tileWidth, this->AReuse);
+            }else{
+                return this->LoadBaseDataA(curRow, curCol, tileHeight, tileWidth);
+            }
+        }else if constexpr (INPUT_TYPE::TAG == InputTypeTag::B) {
+            if(this->mmIdx == T12_MM_QK || this->mmIdx == T12_MM_DYV){
+                MATMUL_MODULE(Context)->needFreeA = MATMUL_MODULE(Context)->isLastBaseBlockA &&
+                                                    MATMUL_MODULE(Context)->isLastBaseBlockB;
+            }else{
+                MATMUL_MODULE(Context)->needFreeA = true;
+            }
+
+            if(this->mmIdx == T12_MM_DYV){
+                return this->LoadBaseDataB(curRow, curCol, tileHeight, tileWidth);
+            }else{
+                return this->LoadFullDataB(curRow, curCol, tileHeight, tileWidth, this->BReuse);
+            }
+        }
+
         return NULL_TENSOR<TransT>;
     }
 };
+
 }
 }
 }

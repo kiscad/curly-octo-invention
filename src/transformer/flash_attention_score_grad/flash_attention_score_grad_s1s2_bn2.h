@@ -295,8 +295,7 @@ protected:
     __aicore__ inline void MTE2ForMM1(LocalTensor<T2> &mm1TensorCurr, int64_t &mm1Offset, PingPongEmitInsn &insn);
     __aicore__ inline void NZ2ND(LocalTensor<T2> &ndTensor, LocalTensor<T2> &nzTensor, PingPongEmitInsn &insn);
     __aicore__ inline void ND2NZ(LocalTensor<T1> &nzTensor, LocalTensor<T1> &ndTensor, PingPongEmitInsn &insn);
-    __aicore__ inline void NZCopyIn(int64_t mmAddr,
-                                    GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr, PingPongEmitInsn &insn, int64_t processM);
+    __aicore__ inline void NZCopyIn(int64_t mmAddr, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr, PingPongEmitInsn &insn, int64_t processM);
     __aicore__ inline void UpdateLoopParams(int64_t i);
     __aicore__ inline void MallocNodes();
     __aicore__ inline void PingClcParams(int64_t mm1Addr, int64_t mm2Addr, int64_t mm3Addr, int64_t mm4Addr, int64_t processM);
@@ -312,6 +311,7 @@ protected:
     __aicore__ inline void PostProcessNZ(GlobalTensor<float> &workspaceGm, GlobalTensor<T1> &outGm, const uint32_t &type);
     __aicore__ inline void PostCalNZ(GlobalTensor<float> &workspaceGm, GlobalTensor<T1> &outGm, const uint64_t &procS,
                                      const uint64_t &SIdx, const uint32_t &type);
+    __aicore__ inline uint64_t InitL1Idx(const uint32_t &aIdx, const uint32_t &bIdx, const uint32_t matmulIdx, const bool& reuseA, const bool& reuseB);
 
 protected:
     GlobalTensor<T1> queryGm;
@@ -538,6 +538,11 @@ protected:
     bool isLastG{false};
     bool isLastSingleM{false};
     bool isLastSingleN{false};
+    bool isFirstSingleM{false};
+    bool isFirstSingleN{false};
+    bool haveS1Loop{false};
+    bool haveS2Loop{false};
+    bool enableS1Reuse{false};
 
     // 寄存已使用的workspaceLen
     int64_t usedWorkspaceLen{0};
@@ -606,8 +611,21 @@ protected:
     bool isPseInnerGenerate{0};
     float postScaleValue{0};
 
-    uint32_t mm12PingPandIdx{0};
-    uint32_t mm345PingPandIdx{0};
+    // L1 reuse
+    uint32_t mm345PingPangIdx{0};
+    uint32_t qPingPongIdx{0};
+    uint32_t kPingPongIdx{0};
+    uint32_t dyPingPongIdx{0};
+    uint32_t vPingPongIdx{0};
+    uint32_t dqPingPongIdx{0};
+    uint32_t dkPingPongIdx{0};
+    uint32_t dvPingPongIdx{0};
+
+    uint32_t dqConsum{0};
+    uint32_t dkConsum{0};
+    uint32_t dvConsum{0};
+    uint32_t qStartPingPongIdx{0};
+
 
     // const
     constexpr static const uint32_t BNGSD = 0;
@@ -869,6 +887,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     cube.baseN = tilingData->mm1TilingData.baseN;
 
     dropBitMode = dimS2 % vec.baseN == 0;
+    haveS1Loop = vec.s1OuterOuterNum != 1;
+    haveS2Loop = vec.s2OuterOuterNum != 1;
+    enableS1Reuse =  vec.s1OuterOuterNum <= 2;
 
     // 确定压缩类型
     if constexpr (!L1CUSTOM) {
@@ -1125,14 +1146,58 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat MM_OUT_FORMAT, const uint64_t PSE_CFG,
           const uint64_t ATTEN_MASK_CFG, const uint64_t DROPOUT_CFG, const uint32_t LAYOUT,
           const CubeFormat MM2_OUT_FORMAT, const bool POST, const bool L1CUSTOM>
+__aicore__ inline uint64_t
+FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG,
+                               LAYOUT, MM2_OUT_FORMAT, POST, L1CUSTOM>::InitL1Idx(const uint32_t &aIdx, const uint32_t &bIdx, 
+                                                                                  const uint32_t matmulIdx,
+                                                                                  const bool& reuseA, const bool& reuseB)
+{    
+    uint32_t AIdx = reuseA ? aIdx+5 : aIdx;
+    uint32_t BIdx = reuseB ? bIdx+5 : bIdx;
+
+    return AIdx*100 + matmulIdx*10 + BIdx;
+}
+
+
+template <typename T1, typename T2, const MatmulConfig &MM_CFG, const CubeFormat MM_OUT_FORMAT, const uint64_t PSE_CFG,
+          const uint64_t ATTEN_MASK_CFG, const uint64_t DROPOUT_CFG, const uint32_t LAYOUT,
+          const CubeFormat MM2_OUT_FORMAT, const bool POST, const bool L1CUSTOM>
 __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG,
                             LAYOUT, MM2_OUT_FORMAT, POST, L1CUSTOM>::SendMatmul2(const int64_t m, const int64_t n, const int64_t a_addr,
                                                     const int64_t b_addr, const int64_t org_m)
 {
     if constexpr (L1CUSTOM) {
-        mm1.SetSelfDefineData(T12_MM_QK_INDEX * 10 + mm12PingPandIdx % 2);
+        bool reuseQ = false;
+        bool reuseK = false;
+
+        if(likely(currentLoop != 0)){
+            if(isFirstSingleN && isFirstSingleM){
+                qPingPongIdx = (qPingPongIdx + 1) % 2;
+                kPingPongIdx = (kPingPongIdx + 1) % 2;
+                qStartPingPongIdx = qPingPongIdx;
+            }else if(isFirstSingleN && !isFirstSingleM){
+                reuseK = true;
+                qPingPongIdx = (qPingPongIdx + 1) % 2;
+            }else if(!isFirstSingleN && isFirstSingleM){
+                if(enableS1Reuse){
+                    reuseQ = true;
+                    qPingPongIdx = qStartPingPongIdx;
+                }else{
+                    qPingPongIdx = (qPingPongIdx + 1) % 2;
+                }
+                kPingPongIdx = (kPingPongIdx + 1) % 2;
+            }else if(!isFirstSingleN && !isFirstSingleM){
+                if(enableS1Reuse){
+                    reuseQ = true;
+                }
+                reuseK = true;
+                qPingPongIdx = (qPingPongIdx + 1) % 2;
+            }
+        }
+        mm1.SetSelfDefineData(InitL1Idx(qPingPongIdx, kPingPongIdx, T12_MM_QK, reuseQ, reuseK));
     }
+
     if (mm2Scalar != n || mm2ScalarOrgM != org_m) {
         mm2Scalar = n;
         mm2ScalarOrgM = org_m;
@@ -1160,8 +1225,19 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
                                                     const int64_t b_addr, const int64_t org_m)
 {
     if constexpr (L1CUSTOM) {
-        mm1.SetSelfDefineData(T12_MM_DYV_INDEX * 10 + mm12PingPandIdx % 2);
+        bool reuseDy = false;
+        if(currentLoop != 0){
+            if(!enableS1Reuse || isFirstSingleN){
+                dyPingPongIdx = (dyPingPongIdx + 1) % 2;
+            }else{
+                reuseDy = true;
+                dyPingPongIdx = isFirstSingleM ? qStartPingPongIdx : (dyPingPongIdx + 1) % 2;
+            }
+            vPingPongIdx = (vPingPongIdx + 1) % 2;
+        }
+        mm1.SetSelfDefineData(InitL1Idx(dyPingPongIdx, vPingPongIdx, T12_MM_DYV, reuseDy, false));
     }
+
     if (mm1Scalar != n || mm1ScalarOrgM != org_m) {
         mm1Scalar = n;
         mm1ScalarOrgM = org_m;
@@ -1202,7 +1278,19 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     */
     int64_t s1Size = dimS1;
     if constexpr (L1CUSTOM) {
-        mm4.SetSelfDefineData(T12_MM_DV_INDEX * 10 + mm345PingPandIdx % 2);
+        bool firstMM345 = currentLoop == 1;
+        if(likely(!firstMM345)){
+            if(enableS1Reuse && !haveS1Loop && haveS2Loop){
+                if(dvConsum == vec.s2OuterOuterNum){
+                    dvConsum = 0;
+                    dvPingPongIdx = (dvPingPongIdx + 1) % 2;
+                }
+            }else{
+                dvPingPongIdx = (dvPingPongIdx + 1) % 2;
+            }
+        }
+        dvConsum++;
+        mm4.SetSelfDefineData(InitL1Idx(mm345PingPangIdx % 2, dvPingPongIdx, T12_MM_DV, false, true));
     }
     if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
         s1Size = alignProcessM;
@@ -1277,7 +1365,19 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
                                                      const bool is_sync, const uint8_t kvAtomic)
 {
     if constexpr (L1CUSTOM) {
-        mm4.SetSelfDefineData(MM_DK_INDEX  * 10 + mm345PingPandIdx % 2);
+        bool firstMM345 = currentLoop == 1;
+        if(likely(!firstMM345)){
+            if(enableS1Reuse && !haveS1Loop && haveS2Loop){
+                if(dkConsum == vec.s2OuterOuterNum){
+                    dkConsum = 0;
+                    dkPingPongIdx = (dkPingPongIdx + 1) % 2;
+                }
+            }else{
+                dkPingPongIdx = (dkPingPongIdx + 1) % 2;
+            }
+        }
+        dkConsum++;
+        mm4.SetSelfDefineData(InitL1Idx(mm345PingPangIdx % 2, dkPingPongIdx, T12_MM_DK, false, true));
     }
     mm4.SetTensorA(mm3InputWorkspaceGm[a_in_addr], true);
     mm4.SetTensorB(queryGm[b_in_addr]);
@@ -1315,7 +1415,19 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     */
     int64_t s1Size = dimS1;
     if constexpr (L1CUSTOM) {
-        mm3_1.SetSelfDefineData(T12_MM_DQ_INDEX * 10 + mm345PingPandIdx % 2);
+        bool firstMM345 = currentLoop == 1;
+        if(likely(!firstMM345)){
+            if(haveS1Loop){
+                if(dqConsum == vec.s1OuterOuterNum){
+                    dqConsum = 0;
+                    dqPingPongIdx = (dqPingPongIdx + 1) % 2;
+                }
+            }else{
+                dqPingPongIdx = (dqPingPongIdx + 1) % 2;
+            }
+        }
+        dqConsum++;
+        mm3_1.SetSelfDefineData(InitL1Idx(mm345PingPangIdx % 2, dqPingPongIdx, T12_MM_DQ, false, true));
     }
     if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
         s1Size = alignProcessM;
@@ -3571,12 +3683,13 @@ __aicore__ inline void
 FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MASK_CFG, DROPOUT_CFG, LAYOUT,
     MM2_OUT_FORMAT, POST, L1CUSTOM>::S1Ratio(int64_t s2_o_o, const int64_t gIdx)
 {
-    uint8_t kvAtomic = 1;
-    uint8_t qAtomic = 1;
+    uint32_t kvAtomic = 1;
+    uint32_t qAtomic = 1;
     // For S2 To S1
     rp.processM = vec.singleM;
     lp.s1OuterInnerNum = (rp.processM + vec.baseM - 1) / vec.baseM;
     for (uint32_t s1_o_o = 0; s1_o_o < vec.s1OuterOuterNum; s1_o_o++) {
+        isFirstSingleM = s1_o_o == 0;
         isLastSingleM = s1_o_o == vec.s1OuterOuterNum - 1;
         if (unlikely(isLastSingleM)) {
             rp.processM = vec.singleMTail;
@@ -3631,7 +3744,6 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         SendMatmul2(rp.processM, realProcessN, inputMMLeftMatrixAddr, inputMMRighMatrixtAddr, rp.mm1mm2OrgM);
         SendMatmul1(rp.processM, realProcessN, inputMMLeftMatrixAddr, inputMMRighMatrixtAddr, rp.mm1mm2OrgM);
         if constexpr (L1CUSTOM) {
-            mm12PingPandIdx += 1;
             if (currentLoop == 0) {
                 mmPingpongIdx = 1 - mmPingpongIdx;
             }
@@ -3672,7 +3784,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
                             last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, false, kvAtomic);
                 SendMatmulDK(lastRealProcessN, b16LastRealAlignProcessN, lastProcessM, lastMM3InputWorkspaceAddr,
                             last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, isLastWorkSpaceFinished, kvAtomic);
-                mm345PingPandIdx += 1;
+                mm345PingPangIdx += 1;
             } else {
                 SendMatmulDV(lastRealProcessN, b16LastRealAlignProcessN, lastProcessM, lastMM4InputWorkspaceAddr,
                             last_mm3_4_tensor_g_s1_addr, last_mm3_4_out_1_s2_addr, false, kvAtomic);
@@ -3766,7 +3878,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
                         mm3_4_out_1_s2_addr, !POST, kvAtomic);
             SendMatmulDK(realProcessN, b16AlignProcessN, lastProcessM, mm3InputWorkspaceAddr, mm3_4_tensor_g_s1_addr,
                         mm3_4_out_1_s2_addr, true, kvAtomic);
-            mm345PingPandIdx += 1;
+            mm345PingPangIdx += 1;
         } else {
             SendMatmulDV(realProcessN, b16AlignProcessN, lastProcessM, mm4InputWorkspaceAddr, mm3_4_tensor_g_s1_addr,
                         mm3_4_out_1_s2_addr, !POST, kvAtomic);
@@ -3797,7 +3909,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     lp.s2OuterInnerNum = (rp.processN + vec.baseN - 1) / vec.baseN;
 
     for (int64_t s2_o_o = 0; s2_o_o < vec.s2OuterOuterNum; s2_o_o++) {
+        isFirstSingleN = s2_o_o == 0;
         isLastSingleN = s2_o_o == vec.s2OuterOuterNum - 1;
+
         if (unlikely(isLastSingleN)) {
             rp.processN = vec.singleNTail;
             lp.s2OuterInnerNum = (rp.processN + vec.baseN - 1) / vec.baseN;
@@ -3903,7 +4017,6 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     }
     
     if(!POST){
-         // cast
         SyncAll();
     }
 }

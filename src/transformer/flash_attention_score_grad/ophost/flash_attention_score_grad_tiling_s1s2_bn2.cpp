@@ -1884,6 +1884,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm1TilingData(uint32_t
     td_.mm1TilingData.set_shareMode(0);
     td_.mm1TilingData.set_shareL1Size(l1SizeRemain);
     td_.mm1TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
+    td_.mm1TilingData.set_iterateOrder(1);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -1961,6 +1962,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm31TilingData(uint32_
     td_.mm31TilingData.set_shareMode(0);
     td_.mm31TilingData.set_shareL1Size(l1SizeRemain);
     td_.mm31TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
+    td_.mm31TilingData.set_iterateOrder(0);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -2054,6 +2056,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBmm4TilingData(uint32_t
     td_.mm4TilingData.set_shareMode(0);
     td_.mm4TilingData.set_shareL1Size(l1SizeRemain);
     td_.mm4TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
+    td_.mm4TilingData.set_iterateOrder(0);
 
     return ge::GRAPH_SUCCESS;
 }

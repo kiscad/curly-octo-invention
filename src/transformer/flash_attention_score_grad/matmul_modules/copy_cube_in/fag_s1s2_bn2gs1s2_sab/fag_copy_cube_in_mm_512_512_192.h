@@ -211,8 +211,7 @@ public:
                 MATMUL_MODULE(Context)->needFreeA = true;
             }
 
-            return this->LoadFullDataB(curRow, curCol, tileHeight, tileWidth,
-                                       this->tscmIndex, this->posL1, this->baseBlockSize);
+            return this->LoadFullDataB(curRow, curCol, tileHeight, tileWidth, false);
         }
 
         return NULL_TENSOR<TransT>;
