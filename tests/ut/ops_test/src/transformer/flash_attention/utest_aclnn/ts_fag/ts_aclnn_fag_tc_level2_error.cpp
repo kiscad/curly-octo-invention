@@ -395,7 +395,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err011)
     );
     ASSERT_TRUE(cs.Init());
 
-    ASSERT_EQ(cs.Run(), false);
+    ASSERT_EQ(cs.Run(), true);
 }
 
 TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err012)
@@ -419,7 +419,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err012)
     );
     ASSERT_TRUE(cs.Init());
 
-    ASSERT_EQ(cs.Run(), false);
+    ASSERT_EQ(cs.Run(), true);
 }
 
 TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err013)
@@ -443,7 +443,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err013)
     );
     ASSERT_TRUE(cs.Init());
 
-    ASSERT_EQ(cs.Run(), false);
+    ASSERT_EQ(cs.Run(), true);
 }
 
 TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err014)

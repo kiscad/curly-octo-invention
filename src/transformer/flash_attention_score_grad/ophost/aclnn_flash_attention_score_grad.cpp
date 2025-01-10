@@ -240,6 +240,9 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
         (fagShape.dDim % fagShape.alignDim != 0 && queryShape.GetShapeSize() != 0 && kvShape.GetShapeSize() != 0) ?
             true :
             false;
+    if (fagShape.inputLayoutStr != "TND") {
+        fagShape.needPadDimD = false;
+    }
 
     // 计算是否超过65535时，应该使用对齐以后的D值
     if (fagShape.needPadDimD) {
