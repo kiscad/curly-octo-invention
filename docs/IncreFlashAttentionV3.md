@@ -143,7 +143,7 @@ KV Cache是大模型推理性能优化的一个常用技术。采样时，Transf
 -   参数key、value 中对应tensor的shape需要完全一致。
 -   参数query和attentionOut的shape需要完全一致。
 -   参数query中的N和numHeads值相等，key、value的N和numKeyValueHeads值相等，并且numHeads是numKeyValueHeads的倍数关系。
--   非连续场景下，参数key、value的tensorlist中tensor的个数等于query的B(由于tensorlist限制, 非连续场景下B不能大于256)。shape除S外需要完全一致，且batch只能为1。
+-   非连续场景下，参数key、value的tensorlist中tensor的个数等于query的B(由于tensorlist限制, 非连续场景下B需要小于等于256)。shape除S外需要完全一致，且batch只能为1。
 -   query，key，value输入，功能使用限制如下：
     -   Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
         - 支持B轴小于等于65536；
