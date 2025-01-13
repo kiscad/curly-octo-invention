@@ -69,7 +69,7 @@ Atlas A2 训练系列产品
   
     **说明：**
     当前0、1为保留配置值，当计算过程中存在整行mask进而导致精度有损失时，可以尝试将该参数配置为2以提升精度，但是该配置会导致性能下降。
-  - sparseMode（int64\_t，计算输入）：Host侧的int64_t。数据类型支持：INT64。用户不特意指定时可传入默认值：0，支持配置值为0、1、2、3、4、6、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量；sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
+  - sparseMode（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。用户不特意指定时可传入默认值：0，支持配置值为0、1、2、3、4、6、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量；sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
   
   - pseType（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，可选参数，用户不特意指定时可传入1，跟当前[FlashAttentionVarLenScore](./FlashAttentionVarLenScore.md)实现一致，支持配置值为0、1、2、3。
     | pseType     | 含义                              |      备注   |
@@ -81,7 +81,7 @@ Atlas A2 训练系列产品
   
   - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]，注：T=B*S。[数据格式](common/数据格式.md)支持ND。
   - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]，注：T=B*S。[数据格式](common/数据格式.md)支持ND。
-  - softmaxOutOut（aclTensor\*，计算输出）：预留参数，暂未使用。
+  - softmaxOutOut（aclTensor\*，计算输出）：**预留参数，暂未使用**。
   - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型和shape类型与query保持一致，[数据格式](common/数据格式.md)支持ND。
   - workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
@@ -334,7 +334,7 @@ REG_OP(FlashAttentionScore)
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
 
-    // 调用aclnnFlashAttentionVarLenScore第一段接口
+    // 调用aclnnFlashAttentionVarLenScoreV2第一段接口
     ret = aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
               q, k, v, pse, dropMask, padding, attenmask, prefix, acSeqQLen, acSeqKvLen, qStartIdx, kvStartIdx,
               scaleValue, keepProb, preTokens, nextTokens, headNum, layOut, innerPrecise,

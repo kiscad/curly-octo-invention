@@ -155,7 +155,7 @@ Atlas A2 训练系列产品
 - band场景，preTokens和nextTokens之间必须要有交集。
 - sparseMode配置为1、2、3、5、6时，用户配置的preTokens、nextTokens不会生效；sparseMode配置为0、4时，须保证attenMaskOptional与preTokens、nextTokens的范围一致。
 - sparseMode为1、2、3、4、5、6时，应传入对应正确的attenMaskOptional，否则将导致计算结果错误。当attenMaskOptional输入为None时，sparseMode、preTokens、nextTokens参数不生效，固定为全计算。
-- realShiftOptional Sq大于1024时如果配置BNHS、1NHS，需要Sq和Skv等长。
+- realShiftOptional Sq大于1024时，如果配置BNHS、1NHS，需要Sq和Skv等长。
 ## 算子原型
 
 ```c++
