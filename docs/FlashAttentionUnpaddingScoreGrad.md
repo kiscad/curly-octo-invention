@@ -85,7 +85,7 @@ Atlas A2 训练系列产品
 
     如不使用该参数，可传入nullptr
 
-  - paddingMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，**暂不支持该传参**。
+  - paddingMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，**预留参数暂未使用，调用时该参数需传空**。
 
   - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max,S2Max\]。综合约束请见[约束与限制](# 约束与限制)。如不使用该参数，可传入nullptr。
 

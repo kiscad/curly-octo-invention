@@ -435,7 +435,7 @@ REG_OP(FlashAttentionScore)
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
 
-    // 调用aclnnFlashAttentionUnpaddingScoreGrad第一段接口
+    // 调用aclnnFlashAttentionUnpaddingScoreGradV2第一段接口
     ret = aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize(q, k, v, dx, pse, dropMask, padding,
               attenmask, softmaxMax, softmaxSum, softmaxIn, attentionIn, prefix, acSeqQLen, acSeqKvLen, qStartIdx, kvStartIdx,
               scaleValue, keepProb, preTokens, nextTokens, headNum, layOut, innerPrecise, sparseMod, pseType,
@@ -449,7 +449,7 @@ REG_OP(FlashAttentionScore)
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret); return ret);
     }
 
-    // 调用aclnnFlashAttentionUnpaddingScoreGrad第二段接口
+    // 调用aclnnFlashAttentionUnpaddingScoreGradV2第二段接口
     ret = aclnnFlashAttentionUnpaddingScoreGradV2(workspaceAddr, workspaceSize, executor, stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionUnpaddingScoreGradV2 failed. ERROR: %d\n", ret); return ret);
 
