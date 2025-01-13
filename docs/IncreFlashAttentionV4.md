@@ -98,7 +98,7 @@ KV Cache是大模型推理性能优化的一个常用技术。采样时，Transf
   - kvPaddingSize（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，表示kv左padding场景。 如不使用该功能时可传入nullptr。
   - numHeads（int64\_t，计算输入 ）：Host侧的int64\_t，代表head个数，数据类型支持INT64。
   - scaleValue（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。
-  - inputLayout（char\*，计算输入）：Host侧的字符指针，用于标识输入query、key、value的数据排布格式，当前支持BSH、BNSD、BSND。用户不特意指定时可传入默认值"BSH”。
+  - inputLayout（char\*，计算输入）：Host侧的字符指针，用于标识输入query、key、value的数据排布格式，当前支持BSH、BNSD、BSND。用户不特意指定时可传入默认值"BSH"。
 
     **说明：** 
     query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
@@ -169,8 +169,8 @@ KV Cache是大模型推理性能优化的一个常用技术。采样时，Transf
     -   page attention场景下，必须传入输入actualSeqLengths。
     -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为每个batch中最大actualSeqLengthsKv对应的block数量）。
     -   page attention使能场景下，以下场景输入S需要大于等于maxBlockNumPerSeq * blockSize
-      - 使能 Attention mask，如 mask shape为 \(B, 1, 1, S\)
-      - 使能 pseShift，如 pseShift shape为\(B, N, 1, S\)
+      - 使能 Attention mask，例如 mask shape为 \(B, 1, 1, S\)
+      - 使能 pseShift，例如 pseShift shape为\(B, N, 1, S\)
       - 使能伪量化 per-token模式：输入参数 antiquantScale和antiquantOffset 的shape均为\(2, B, S\)
 - kv左padding场景:
     -   kvCache的搬运起点计算公式为：Smax - kvPaddingSize - actualSeqLengths；kvCache的搬运终点计算公式为：Smax - kvPaddingSize。其中kvCache的搬运起点或终点小于0时，返回数据结果为全0。
