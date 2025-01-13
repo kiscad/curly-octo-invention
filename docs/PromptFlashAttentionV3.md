@@ -70,11 +70,17 @@
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持BOOL、INT8和UINT8
       - Atlas 推理系列加速卡产品：仅支持BOOL
 
-  - actualSeqLengths（aclIntArray\*，计算输入）：Host侧的aclIntArray，代表不同Batch中query的有效Sequence Length。如果不指定seqlen可以传入nullptr，表示和query的shape的S长度相同。限制：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。
+  - actualSeqLengths（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与query的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过query中对应batch的序列长度。关于seqlen的传入长度有以下规则：
+      - 当传入长度为1时，所有Batch将使用相同的seqlen
+      - 当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值
+      - 其他长度的传入将不被支持
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
-  - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，可传入nullptr，代表不同batch中key/value的有效Sequence Length。限制：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。
+  - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与key/value的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过key/value中对应batch的序列长度。关于seqlen的传入长度有以下规则：
+      - 当传入长度为1时，所有Batch将使用相同的seqlen
+      - 当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值
+      - 其他长度的传入将不被支持
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
@@ -159,7 +165,7 @@
   第一段接口完成入参校验，若出现以下错误码，则对应原因为：
   -  返回161001（ACLNN_ERR_PARAM_NULLPTR）：如果传入参数是必选输入，输出或者必选属性，且是空指针，则返回161001。
   -  返回161002（ACLNN_ERR_PARAM_INVALID）：query、key、value、pseShift、attenMask、attentionOut的数据类型和数据格式不在支持的范围内。
-  - 返回361001（ACLNN_ERR_RUNTIME_ERROR）：API内存调用npu runtime的接口异常。
+  -  返回361001（ACLNN_ERR_RUNTIME_ERROR）：API内存调用npu runtime的接口异常。
   ```
 
 ### aclnnPromptFlashAttentionV3
@@ -202,7 +208,7 @@
     -   输入为INT8，输出为FLOAT16的场景：入参deqScale1、quantScale1、deqScale2需要同时存在，若存在入参quantOffset2 或 quantScale2（即不为nullptr），则报错并返回。
     -   输入为FLOAT16或BFLOAT16，输出为INT8的场景：入参quantScale2需存在，quantOffset2可选，不传时默认为0，若存在入参deqScale1 或 quantScale1 或 deqScale2（即不为nullptr），则报错并返回。
     -   入参 quantScale2 和 quantOffset2 支持 per-tensor/per-channel 两种格式和 FLOAT32/BFLOAT16 两种数据类型。若传入 quantOffset2 ，需保证其类型和shape信息与 quantScale2 一致。当输入为BFLOAT16时，同时支持 FLOAT32和BFLOAT16 ，否则仅支持 FLOAT32 。per-channel 格式，当输出layout为BSH时，要求 quantScale2 所有维度的乘积等于H；其他layout要求乘积等于N*D。（建议输出layout为BSH时，quantScale2 shape传入[1,1,H]或[H]；输出为BNSD时，建议传入[1,N,1,D]或[N,D]；输出为BSND时，建议传入[1,1,N,D]或[N,D]）
-    -   输出为int8，quantScale2 和 quantOffset2 为 per-channel 时，暂不支持左padding、Ring Attention或者D非32Byte对齐的场景。
+    -   输出为int8，quantScale2 和 quantOffset2 为 per-channel时，暂不支持左padding、Ring Attention或者D非32Byte对齐的场景。
     -   输出为int8时，暂不支持sparse为band且preTokens/nextTokens为负数。
 -   pseShift功能使用限制如下：
     -   支持query数据类型为FLOAT16或BFLOAT16或INT8场景下使用该功能。

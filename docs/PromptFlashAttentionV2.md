@@ -65,11 +65,17 @@
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持BOOL、INT8、UINT8
     - Atlas 推理系列加速卡产品：数据类型仅支持BOOL
 
-  - actualSeqLengths（aclIntArray\*，计算输入）：Host侧的aclIntArray，代表不同Batch中query的有效Sequence Length。如果不指定seqlen可以传入nullptr，表示和query的shape的S长度相同。限制：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。
+  - actualSeqLengths（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与query的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过query中对应batch的序列长度。关于seqlen的传入长度有以下规则：
+      - 当传入长度为1时，所有Batch将使用相同的seqlen
+      - 当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值
+      - 其他长度的传入将不被支持
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
     - Atlas 推理系列加速卡产品：仅支持nullptr
 
-  - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，可传入nullptr，代表不同batch中key/value的有效Sequence Length。限制：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。
+  - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与key/value的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过key/value中对应batch的序列长度。关于seqlen的传入长度有以下规则：
+      - 当传入长度为1时，所有Batch将使用相同的seqlen
+      - 当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值
+      - 其他长度的传入将不被支持
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
     - Atlas 推理系列加速卡产品：仅支持nullptr
 
