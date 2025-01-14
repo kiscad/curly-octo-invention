@@ -276,11 +276,16 @@ int main() {
   CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
  
   // 2. 构造输入与输出，需要根据API的接口自定义构造
-  std::vector<int64_t> queryShape = {1, 2, 1, 2}; // BNSD
-  std::vector<int64_t> keyShape = {1, 2, 2, 2}; // BNSD
-  std::vector<int64_t> valueShape = {1, 2, 2, 2}; // BNSD
-  std::vector<int64_t> attenShape = {1, 1, 1, 2}; // B11S
-  std::vector<int64_t> outShape = {1, 2, 1, 2}; // BNSD
+  int32_t batchSize = 1;
+  int32_t numHeads = 2;
+  int32_t headDims = 16;
+  int32_t keyNumHeads = 2;
+  int32_t sequenceLengthkv = 16;
+  std::vector<int64_t> queryShape = {batchSize, numHeads, 1, headDims}; // BNSD
+  std::vector<int64_t> keyShape = {batchSize, keyNumHeads, sequenceLengthkv, headDims}; // BNSD
+  std::vector<int64_t> valueShape = {batchSize, keyNumHeads, sequenceLengthkv, headDims}; // BNSD
+  std::vector<int64_t> attenShape = {batchSize, 1, 1, sequenceLengthkv}; // B11S
+  std::vector<int64_t> outShape = {batchSize, numHeads, 1, headDims}; // BNSD
   void *queryDeviceAddr = nullptr;
   void *keyDeviceAddr = nullptr;
   void *valueDeviceAddr = nullptr;
@@ -291,11 +296,11 @@ int main() {
   aclTensor *valueTensor = nullptr;
   aclTensor *attenTensor = nullptr;
   aclTensor *outTensor = nullptr;
-  std::vector<float> queryHostData = {0.1, 0.2, 0.3 ,0.4};
-  std::vector<float> keyHostData = {0.1, 0.2, 0.3 ,0.4, 0.5, 0.6, 0.7, 0.8};
-  std::vector<float> valueHostData = {0.1, 0.2, 0.3 ,0.4, 0.5, 0.6, 0.7, 0.8};
-  std::vector<int8_t> attenHostData = {0, 1};
-  std::vector<float> outHostData = {0, 100, 0 ,0};
+  std::vector<float> queryHostData(batchSize * numHeads * headDims, 1.0f);
+  std::vector<float> keyHostData(batchSize * keyNumHeads * sequenceLengthkv * headDims, 1.0f);
+  std::vector<float> valueHostData(batchSize * keyNumHeads * sequenceLengthkv * headDims, 1.0f);
+  std::vector<int8_t> attenHostData(batchSize * sequenceLengthkv, 0);
+  std::vector<float> outHostData(batchSize * numHeads * headDims, 1.0f);
  
   // 创建query aclTensor
   ret = CreateAclTensor(queryHostData, queryShape, &queryDeviceAddr, aclDataType::ACL_FLOAT16, &queryTensor);
@@ -320,9 +325,9 @@ int main() {
   ret = CreateAclTensor(outHostData, outShape, &outDeviceAddr, aclDataType::ACL_FLOAT16, &outTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   
-  std::vector<int64_t> actualSeqlenVector = {2};
+  std::vector<int64_t> actualSeqlenVector = {sequenceLengthkv};
   auto actualSeqLengths = aclCreateIntArray(actualSeqlenVector.data(), actualSeqlenVector.size());
-  int64_t numHeads=2; // N
+
   int64_t numKeyValueHeads = numHeads;
   double scaleValue= 1 / sqrt(2); // 1/sqrt(d)
   string sLayerOut = "BNSD";
