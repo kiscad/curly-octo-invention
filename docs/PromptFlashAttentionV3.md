@@ -338,11 +338,11 @@ int main() {
   int32_t sequenceLengthQ = 1;
   int32_t headDims = 16;
   int32_t keyNumHeads = 2;
-  int32_t sequenceLengthkv = 16;
+  int32_t sequenceLengthKV = 16;
   std::vector<int64_t> queryShape = {batchSize, numHeads, sequenceLengthQ, headDims}; // BNSD
-  std::vector<int64_t> keyShape = {batchSize, keyNumHeads, sequenceLengthkv, headDims}; // BNSD
-  std::vector<int64_t> valueShape = {batchSize, keyNumHeads, sequenceLengthkv, headDims}; // BNSD
-  std::vector<int64_t> attenShape = {batchSize, 1, 1, sequenceLengthkv}; // B11S
+  std::vector<int64_t> keyShape = {batchSize, keyNumHeads, sequenceLengthKV, headDims}; // BNSD
+  std::vector<int64_t> valueShape = {batchSize, keyNumHeads, sequenceLengthKV, headDims}; // BNSD
+  std::vector<int64_t> attenShape = {batchSize, 1, 1, sequenceLengthKV}; // B11S
   std::vector<int64_t> outShape = {batchSize, numHeads, sequenceLengthQ, headDims}; // BNSD
   void *queryDeviceAddr = nullptr;
   void *keyDeviceAddr = nullptr;
@@ -355,9 +355,9 @@ int main() {
   aclTensor *attenTensor = nullptr;
   aclTensor *outTensor = nullptr;
   std::vector<float> queryHostData(batchSize * numHeads * sequenceLengthQ * headDims, 1.0f);
-  std::vector<float> keyHostData(batchSize * keyNumHeads * sequenceLengthkv * headDims, 1.0f);
-  std::vector<float> valueHostData(batchSize * keyNumHeads * sequenceLengthkv * headDims, 1.0f);
-  std::vector<int8_t> attenHostData(batchSize * sequenceLengthkv, 0);
+  std::vector<float> keyHostData(batchSize * keyNumHeads * sequenceLengthKV * headDims, 1.0f);
+  std::vector<float> valueHostData(batchSize * keyNumHeads * sequenceLengthKV * headDims, 1.0f);
+  std::vector<int8_t> attenHostData(batchSize * sequenceLengthKV, 0);
   std::vector<float> outHostData(batchSize * numHeads * sequenceLengthQ * headDims, 1.0f);
  
   // 创建query aclTensor
@@ -376,11 +376,11 @@ int main() {
   ret = CreateAclTensor(outHostData, outShape, &outDeviceAddr, aclDataType::ACL_FLOAT16, &outTensor);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   
-  std::vector<int64_t> actualSeqlenVector = {sequenceLengthkv};
+  std::vector<int64_t> actualSeqlenVector = {sequenceLengthKV};
   auto actualSeqLengths = aclCreateIntArray(actualSeqlenVector.data(), actualSeqlenVector.size());
   
   int64_t numKeyValueHeads = numHeads;
-  double scaleValue= 1 / sqrt(2); // 1/sqrt(d)
+  double scaleValue = 1 / sqrt(headDims); // 1/sqrt(d)
   int64_t preTokens = 65535;
   int64_t nextTokens = 65535;
   string sLayerOut = "BNSD";
