@@ -194,6 +194,11 @@ ge::graphStatus IFATiling::QKVPreProcess() {
 
     std::string layout(context_->layOut);
     uint32_t sOfQuery = 0;
+    uint32_t sOfHeadnum = 0;
+    bool prefixFlag = true;
+    if (context_->keySharedPrefix.tensor == nullptr && context_->valueSharedPrefix.tensor == nullptr) {
+        prefixFlag = false;
+    }
     if (layout == "BSH") {
         inputLayout_ = IfaLayout::BSH_BSND;
         OPS_ERR_IF(context_->query.shape->GetStorageShape().GetDim(2) % numHeads_ != 0,
@@ -201,16 +206,26 @@ ge::graphStatus IFATiling::QKVPreProcess() {
                    return ge::GRAPH_FAILED);
         sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
         headDim_ = context_->query.shape->GetStorageShape().GetDim(2) / numHeads_; // 2, dim of H
+        sOfHeadnum = numHeads_;
+        if (*context_->kvHeadNums) {
+            sOfHeadnum = headDim_ * numHeads_ * numKvHeads_ / context_->key.shape->GetStorageShape().GetDim(2); // 2, dim of H
+        }
     } else if (layout == "BSND") {
         inputLayout_ = IfaLayout::BSH_BSND;
-        sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
+        sOfQuery = context_->query.shape->GetStorageShape().GetDim(1); // 1, dim of S
         headDim_ = context_->query.shape->GetStorageShape().GetDim(3); // 3, dim of D
+        sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(2); // 2, dim of N
     } else if (layout == "BNSD") {
         inputLayout_ = IfaLayout::BNSD;
         sOfQuery = context_->query.shape->GetStorageShape().GetDim(2); // 2, dim of S
         headDim_ = context_->query.shape->GetStorageShape().GetDim(3); // 3, dim of D
+        sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(1); // 1, dim of N
     } else {
         OPS_LOG_E(context_->opName, "Only support input_layout(BSH, BNSD, BSND), actually is %s", layout.c_str());
+        return ge::GRAPH_FAILED;
+    }
+    if (numHeads_ != sOfHeadnum && !prefixFlag) {
+        OPS_LOG_E(context_->opName, "numHeads should be equal to qOfHeadnum");
         return ge::GRAPH_FAILED;
     }
     if (inputKvType_ == ge::DT_INT4 && headDim_ % KVINT4_BYTE_BLOCK != 0) {
