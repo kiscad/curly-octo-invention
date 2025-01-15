@@ -2953,7 +2953,7 @@ protected:
             s1BasicBlock = std::min(128L, alignedS1);
         }
         s2BasicBlock = std::min(128L, alignedS2);
-        if (s2Size % S2_NZTOND_SIZE_64 != 0) {
+        if (s2Size % S2_NZTOND_SIZE_64 != 0 && dSize != D_SPECIFIC_SIZE) {
             tilingKeyBmm1Format = CubeFormatEnum::NZ;
         }
     }
