@@ -3889,10 +3889,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
         }
         if constexpr (POST){
             // process data not be used
-            while(postCalCnt - postCalConsum > 0){
-                PostProcess(false);
+            while(postCalCnt - postCalConsum >= 0){
+                PostProcess(!(postCalCnt - postCalConsum > 0));
             }
-            PostProcess(true);
         }
     }
 }
