@@ -3076,6 +3076,27 @@ const auto Tc_Fa_Redline_Case_ExtCase_1 = ::testing::Values(
                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
                    PrefixShapeType::NONE)                          /* PrefixShapeType */
+           ),
+     FaCase("NetCase_100", true,                                   /* CaseName,Enable */
+           "",                                                     /* DebugInfo */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                  ExpectInfo(true,                                 /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                  ExpectInfo(true,                                 /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           FaParam(1, 28, 1, 42192, 42192, 64,                     /* B,N2,G,S1,S2,D */
+                   ge::DataType::DT_BF16, LayoutType::BNSD,        /* Dtype,Layout */
+                   0.125f, 1.0f, 65536, 0,                         /* Scale,KeepProb,PreTokens,NxtTokens */
+                   0, 0,                                           /* InnerPrecise,SparseMode */
+                   PseShapeType::NONE,                             /* PseShapeType */
+                   DropMaskShapeType::B_N1_S1_S2DIV8,              /* DropMaskShapeType */
+                   PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                   AttenMaskShapeType::NONE,                       /* AttentionMaskShapeType */
+                   ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                   PrefixShapeType::NONE)                          /* PrefixShapeType */
            )
 
 );

@@ -96,6 +96,7 @@ const int64_t L1REUSE_S2_Limit_1024 = 1024;
 const int64_t L1REUSE_S2_Limit_2048 = 2048L;
 const int64_t L1REUSE_S2_LIMIT_256 = 256;
 const int64_t L1REUSE_S2_LIMIT_4032 = 4032;
+const int64_t L1REUSE_S2_LIMIT_42192 = 42192;
 const int64_t AICAIV_RATIO_2 = 2L;
 const int64_t L1REUSE_S2_LIMIT_512 = 512;
 const int64_t L1REUSE_BNG_LIMIT_64 = 64;
@@ -2993,7 +2994,8 @@ protected:
             return;
         }
         if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
-            !(s2Size % L1REUSE_S2_LIMIT_256 == 0 || s2Size == L1REUSE_S2_LIMIT_4032)) {
+            !(s2Size % L1REUSE_S2_LIMIT_256 == 0 || s2Size == L1REUSE_S2_LIMIT_4032) &&
+            s2Size != L1REUSE_S2_LIMIT_42192) {
             OPS_LOG_D(context_, "Current condition [dSize(%ld) && layout(BNSD)] does not enable L1Reuse", dSize);
             return;
         }
