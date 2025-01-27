@@ -165,7 +165,6 @@ static ge::graphStatus CheckBaseInput(gert::TilingContext *context){
                return ge::GRAPH_FAILED);
     const char *inputLayout = context->GetAttrs()->GetAttrPointer<char>(LAYOUT_ATTR_IDX);
     if (strlen(inputLayout) == 3) { // 3: BSH or SBH or TND
-        OPS_LOG_E_IF(keyShape != valueShape, context, return ge::GRAPH_FAILED, "key or value shape is invalid");
         if (inputLayout[0] == 'B') {
             // layout is BSH
             OPS_LOG_E_IF((queryShape.GetDim(0) != keyShape.GetDim(0)), context, return ge::GRAPH_FAILED,
@@ -189,6 +188,10 @@ static ge::graphStatus CheckBaseInput(gert::TilingContext *context){
                queryShape.GetDim(2), headNum),
                return ge::GRAPH_FAILED);
         }
+        // kD < vD
+        OPS_ERR_IF((keyShape.GetDim(2) < valueShape.GetDim(2)),
+            OPS_REPORT_VECTOR_INNER_ERR(context, "key or value shape is invalid"),
+            return ge::GRAPH_FAILED);
     } else if (strlen(inputLayout) == 4) { // 4: layout is BNSD or BSND
         OPS_LOG_E_IF((queryShape.GetDim(0) != keyShape.GetDim(0)), context, return ge::GRAPH_FAILED,
                      "query or key shape is invalid");
@@ -205,6 +208,8 @@ static ge::graphStatus CheckBaseInput(gert::TilingContext *context){
                    headNum, queryShape.GetDim(2)),
                    return ge::GRAPH_FAILED);  
         }
+        OPS_ERR_IF((keyShape.GetDim(3) < valueShape.GetDim(3)),
+            OPS_REPORT_VECTOR_INNER_ERR(context, "key or value shape is invalid"), return ge::GRAPH_FAILED);
     } else {
         OPS_LOG_E(context, "invalid input_layout[%s].", inputLayout);
         return ge::GRAPH_FAILED;

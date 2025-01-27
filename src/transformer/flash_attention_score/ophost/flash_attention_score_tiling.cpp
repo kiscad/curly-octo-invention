@@ -83,8 +83,6 @@ static ge::graphStatus CheckParams(const gert::TilingContext *context)
         auto &valueShape = context->GetInputShape(VALUE_INPUT_INDEX)->GetStorageShape();
         const char *inputLayout = context->GetAttrs()->GetAttrPointer<char>(INPUTLAYOUT_ATTRS_INDEX);
         if (strlen(inputLayout) == 3) { // 3: BSH or SBH
-            OPS_ERR_IF((keyShape != valueShape), OPS_REPORT_VECTOR_INNER_ERR(context, "key or value shape is invalid"),
-                       return ge::GRAPH_FAILED);
             if (inputLayout[0] == 'B') {
                 // layout is BSH
                 OPS_ERR_IF((queryShape.GetDim(0) != keyShape.GetDim(0)),
@@ -103,13 +101,17 @@ static ge::graphStatus CheckParams(const gert::TilingContext *context)
                            OPS_REPORT_VECTOR_INNER_ERR(context, "query or key shape is invalid"),
                            return ge::GRAPH_FAILED);
             }
+            // kD < vD
+            OPS_ERR_IF((keyShape.GetDim(2) < valueShape.GetDim(2)),
+                OPS_REPORT_VECTOR_INNER_ERR(context, "key or value shape is invalid"),
+                return ge::GRAPH_FAILED);
         } else if (strlen(inputLayout) == 4) { // 4: layout is BNSD or BSND
-            OPS_ERR_IF((keyShape != valueShape), OPS_REPORT_VECTOR_INNER_ERR(context, "key or value shape is invalid"),
-                       return ge::GRAPH_FAILED);
             OPS_ERR_IF((queryShape.GetDim(0) != keyShape.GetDim(0)),
                        OPS_REPORT_VECTOR_INNER_ERR(context, "query or key shape is invalid"), return ge::GRAPH_FAILED);
             OPS_ERR_IF((queryShape.GetDim(3) != keyShape.GetDim(3)),
                        OPS_REPORT_VECTOR_INNER_ERR(context, "query or key shape is invalid"), return ge::GRAPH_FAILED);
+            OPS_ERR_IF((keyShape.GetDim(3) < valueShape.GetDim(3)),
+                       OPS_REPORT_VECTOR_INNER_ERR(context, "key or value shape is invalid"), return ge::GRAPH_FAILED);
         } else {
             OPS_LOG_W(context, "invalid input_layout[%s].", inputLayout);
             return ge::GRAPH_FAILED;
