@@ -48,6 +48,8 @@ static constexpr int64_t SPLIT_M = 0;
 static constexpr int64_t SPLIT_N = 1;
 static constexpr int64_t SPLIT_K = 2;
 
+static constexpr int64_t OUT_DTYPE_INT32 = 2;
+
 static constexpr int64_t MAX_GROUP_LIST_SIZE_ARRAY = 128;
 static constexpr int64_t MAX_GROUP_LIST_SIZE_TENSOR = 1024;
 static constexpr int64_t MAX_INNER_AXIS = 65535;
@@ -76,6 +78,7 @@ enum class GMMActType : int64_t {
 static const std::map<int64_t, DataType> OUTPUT_DTYPE_MAP = {
     {0, DataType::DT_FLOAT16},
     {1, DataType::DT_BF16},
+    {2, DataType::DT_INT32},
     {-1, DataType::DT_INT8}
 };
 
@@ -94,6 +97,7 @@ struct GMMParamsInfo {
 
 struct GMMAttrs {
     int64_t splitItem;
+    int64_t dtype;
     int64_t groupType;
     bool transposeX;
     bool transposeWeight;
@@ -269,6 +273,11 @@ static ge::graphStatus GetAttrs(gert::InferShapeContext* context, GMMAttrs& gmmA
     OPS_CHECK(CheckSplitItem(gmmAttrs.splitItem) != GRAPH_SUCCESS, OPS_LOG_E(context->GetNodeName(),
               "Invalid splitItem, which can only be one of 0/1/2/3."), return GRAPH_FAILED);
     OPS_LOG_I(context->GetNodeName(), "splitItem = %ld", gmmAttrs.splitItem);
+
+    const int64_t* dtypePtr = attrs->GetAttrPointer<int64_t>(INDEX_ATTR_OUTPUT_DTYPE);
+    OPS_LOG_E_IF_NULL(context, dtypePtr, return ge::GRAPH_FAILED);
+    gmmAttrs.dtype = *dtypePtr;
+    OPS_LOG_I(context->GetNodeName(), "dtype = %ld", gmmAttrs.dtype);
 
     const int64_t* groupTypePtr = attrs->GetAttrPointer<int64_t>(INDEX_ATTR_GROUP_TYPE);
     OPS_LOG_E_IF_NULL(context, groupTypePtr, return ge::GRAPH_FAILED);
@@ -553,15 +562,17 @@ static ge::graphStatus CheckGroupedMatmulQuant(gert::InferShapeContext* context,
     OPS_CHECK(gmmAttrs.groupType == SPLIT_K,
               OPS_LOG_E(context->GetNodeName(), "quant cases do not support splited axis is K."),
               return GRAPH_FAILED);
-    OPS_CHECK(IsTensorListNullOrEmpty(context, INDEX_IN_SCALE),
-              OPS_LOG_E(context->GetNodeName(), "scale must not be nullptr in quant, but now is nullptr."),
-              return GRAPH_FAILED);
     OPS_CHECK(!IsTensorListNullOrEmpty(context, INDEX_IN_OFFSET),
               OPS_LOG_E(context->GetNodeName(), "offset must be nullptr in quant, but now is not nullptr."),
               return GRAPH_FAILED);
-    OPS_CHECK(CheckOptionalTensorList(context, "scale", paramsInfo, gmmAttrs, INDEX_IN_SCALE) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "Invalid scale."),
-              return GRAPH_FAILED);
+    if (gmmAttrs.dtype != OUT_DTYPE_INT32) {  // output dtype is int32, this scene does not need scale
+        OPS_CHECK(IsTensorListNullOrEmpty(context, INDEX_IN_SCALE),
+                OPS_LOG_E(context->GetNodeName(), "scale must not be nullptr in quant, but now is nullptr."),
+                return GRAPH_FAILED);
+        OPS_CHECK(CheckOptionalTensorList(context, "scale", paramsInfo, gmmAttrs, INDEX_IN_SCALE) != GRAPH_SUCCESS,
+                OPS_LOG_E(context->GetNodeName(), "Invalid scale."),
+                return GRAPH_FAILED);
+    }
     bool isPerTokenQuant = context->GetOptionalInputShape(INDEX_IN_PERTOKEN_SCALE) != nullptr;
     if (isPerTokenQuant) {
         OPS_CHECK(CheckPerTokenScale(context, paramsInfo) != GRAPH_SUCCESS,
@@ -1183,9 +1194,9 @@ static ge::graphStatus CheckParamDifferentGroupType(gert::InferShapeContext* con
               "x and weight can not be transposed at the same time."), return GRAPH_FAILED);
     auto groupTensorOptionalShape = context->GetOptionalInputShape(INDEX_IN_GROUP_LIST);
     OPS_CHECK(groupTensorOptionalShape != nullptr && (groupTensorOptionalShape->GetDimNum() > 1 ||
-              groupTensorOptionalShape->GetDim(0) <= 1),
+              groupTensorOptionalShape->GetDim(0) < 1),
               OPS_LOG_E(context->GetNodeName(), "When groupList is a tensor,  its dim only supports 1 and size of "
-                        "elements should be larger than 1, but now are %zu and %ld, respectively.",
+                        "elements should be larger than 0, but now are %zu and %ld, respectively.",
                         groupTensorOptionalShape->GetDimNum(), groupTensorOptionalShape->GetDim(0)),
               return GRAPH_FAILED);
     OPS_CHECK(paramsInfo.platform == PlatformID::ASCEND310P && !(groupType == SPLIT_M && paramsInfo.numX == 1 &&
@@ -1244,7 +1255,7 @@ static ge::graphStatus XSingleYSeparated(gert::InferShapeContext* context,
 }
 
 static ge::graphStatus InferShape4GroupedMatmul(gert::InferShapeContext* context) {
-    GMMAttrs gmmAttrs{X_Y_SEPARATED, NO_SPLIT, false, false, 0};
+    GMMAttrs gmmAttrs{X_Y_SEPARATED, 0, NO_SPLIT, false, false, 0};
     OPS_CHECK(GetAttrs(context, gmmAttrs) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "Failed to get attrs."), return GRAPH_FAILED);
 
@@ -1343,6 +1354,12 @@ static graphStatus CheckFunctionQuantParams(gert::InferDataTypeContext* context)
     OPS_CHECK(CheckTensorListDataType(context, INDEX_IN_BIAS, DataType::DT_INT32) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "bias dtype does not match with required dtype int32."),
               return GRAPH_FAILED);
+    auto attrs = context->GetAttrs();
+    OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED);
+    const int64_t* outputDtype = attrs->GetInt(INDEX_ATTR_OUTPUT_DTYPE);
+    if (*outputDtype == OUT_DTYPE_INT32) {  // output dtype is int32, this scene does not need scale
+        return GRAPH_SUCCESS;
+    }
     auto scale0Dtype = context->GetDynamicInputDataType(INDEX_IN_SCALE, 0);
     // Now we cannot make sure if is pertoken quant case, so scale/offset dtype check is remained to the InferShape stage.
     OPS_CHECK(CheckTensorListDataType(context, INDEX_IN_SCALE, scale0Dtype) != GRAPH_SUCCESS,
@@ -1473,12 +1490,14 @@ static graphStatus InferDataType4GroupedMatmul(gert::InferDataTypeContext* conte
         auto it = OUTPUT_DTYPE_MAP.find(*outputDtype);
         OPS_CHECK(it == OUTPUT_DTYPE_MAP.end(),
                   OPS_LOG_E(context->GetNodeName(),
-                            "value of attr dtype only supports -1/0/1, but now is %ld.", *outputDtype),
+                            "value of attr dtype only supports -1/0/1/2, but now is %ld.", *outputDtype),
                   return GRAPH_FAILED);
         yDtype = it->second;
-        OPS_CHECK(CheckQuantParamsDtype(context, *outputDtype, yDtype) != GRAPH_SUCCESS,
-                  OPS_LOG_E(context->GetNodeName(), "Check quant params data type failed!"),
-                  return GRAPH_FAILED);        
+        if (*outputDtype != OUT_DTYPE_INT32) {  // output dtype is int32, this scene does not need scale
+            OPS_CHECK(CheckQuantParamsDtype(context, *outputDtype, yDtype) != GRAPH_SUCCESS,
+                    OPS_LOG_E(context->GetNodeName(), "Check quant params data type failed!"),
+                    return GRAPH_FAILED);
+        }
     } 
     for (size_t k = 0; k < numY; k++) {
         context->SetOutputDataType(INDEX_OUT_Y + k, yDtype);

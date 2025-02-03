@@ -64,12 +64,13 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         matmulType::MT mm;                                                                                         \
         GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
         GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), mm, &mmTilingData_);                                       \
         computeClass<matmulType, sync> computeOp(mm);                                                              \
         computeOp.Init(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, groupList, perTokenScale,  \
                        y, user1, &gmmBaseParams_, &mmTilingData_, &tPipe);                                         \
         processClass<decltype(computeOp)> op(computeOp);                                                           \
-        op.Init(&gmmBaseParams_, &mmTilingData_, groupList, tiling);                                               \
+        op.Init(&gmmBaseParams_, &mmTilingData_, gmmArrayAddr_, groupList, tiling);                                \
         op.Process();                                                                                              \
     } while (0)
 
@@ -82,13 +83,14 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         matmulType::MT mm;                                                                                         \
         GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
         GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
         mm.SetSubBlockIdx(0);                                                                                      \
         mm.Init(&mmTilingData_, &tPipe);                                                                           \
         GMMCompute<matmulType, sync> computeOp(mm);                                                                \
         computeOp.Init(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, groupList, perTokenScale,  \
                        y, user1,  &gmmBaseParams_, &mmTilingData_, &tPipe);                                        \
         GMMProcess<decltype(computeOp)> op(computeOp);                                                             \
-        op.Init(&gmmBaseParams_, &mmTilingData_, groupList, tiling);                                               \
+        op.Init(&gmmBaseParams_, &mmTilingData_, gmmArrayAddr_, groupList, tiling);                                \
         op.Process();                                                                                              \
     } while (0)
 
@@ -98,6 +100,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         matmulType::MT mm;                                                                                         \
         GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
         GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
         if ASCEND_IS_AIC {                                                                                         \
             mm.SetSubBlockIdx(0);                                                                                  \
             mm.Init(&mmTilingData_, &tPipe);                                                                       \
@@ -106,7 +109,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         computeOp.Init(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, groupList, perTokenScale,  \
                        y, user1, &gmmBaseParams_, &mmTilingData_, &tPipe);                                         \
         processClass<decltype(computeOp)> op(computeOp);                                                           \
-        op.Init(&gmmBaseParams_, &mmTilingData_, groupList, tiling);                                               \
+        op.Init(&gmmBaseParams_, &mmTilingData_, gmmArrayAddr_, groupList, tiling);                                \
         op.Process();                                                                                              \
     } while (0)
 

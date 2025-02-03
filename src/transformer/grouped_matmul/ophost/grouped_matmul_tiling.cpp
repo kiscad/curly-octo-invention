@@ -44,6 +44,9 @@ constexpr uint32_t Y_INDEX = 0;
 constexpr int64_t BEST_L1_PARTA = 256 * 1024;
 constexpr int64_t BEST_L1_PARTB = 128 * 1024;
 constexpr int32_t BEST_BASEN = 256;
+constexpr int32_t BEST_BASEN_QUANT_ONE_GROUP = 128;
+constexpr int32_t BEST_BASEM_QUANT_ONE_GROUP = 144;
+constexpr int32_t BEST_BASEK_QUANT_ONE_GROUP = 192;
 constexpr int32_t BEST_BASEN_MSD = 512;
 constexpr int32_t BEST_UB_BASEK = 256;
 constexpr int32_t BEST_UB_BASEN = 512;
@@ -82,6 +85,8 @@ constexpr uint64_t TILING_KEY_QUANT_2VECTOR = 4;
 constexpr uint64_t TILING_KEY_QUANT_2VECTOR_TRANS_W = 5;
 constexpr uint64_t TILING_KEY_A16W8_MSD = 6;
 constexpr uint64_t TILING_KEY_A16W8_MSD_TRANS_W = 7;
+constexpr uint64_t TILING_KEY_SPLIT_K = 8;
+constexpr uint64_t TILING_KEY_SPLIT_K_TRANS_W = 9;
 constexpr uint64_t ATTR_INDEX_SPLIT_ITEM = 0;
 constexpr uint64_t ATTR_INDEX_TRANS_W = 2;
 constexpr uint64_t ATTR_INDEX_TRANS_X = 3;
@@ -149,6 +154,7 @@ class GMMTiling {
   void DivideUbAndSetWorkspaceAntiquant(size_t* workspaces, const uint32_t& aicNum, uint32_t &ubSize);
   ge::graphStatus SetBias(const gert::TilingContext* context, matmul_tiling::MultiCoreMatmulTiling& mm) const;
   int32_t FindBestSingleNPertoken(const uint32_t aicNum) const;
+  void FindBestUsedCoreNumOneGroup(const uint32_t aicNum);
   ge::graphStatus SetWorkspscesPerTokenQuant(const uint32_t aicNum, size_t* workspaces);
   void SetTilingDataIsSingleTensor();
   ge::graphStatus GetPerGroupNum(const gert::TilingContext* context);
@@ -187,6 +193,7 @@ class GMMTiling {
   uint32_t xDimNum_;
   bool antiquantPerformance_ = false;
   uint32_t actType_;
+  uint32_t usedCoreNum_ = 0;
 
   ge::DataType xDType_ = ge::DT_UNDEFINED;
   ge::DataType mmDType_ = ge::DT_UNDEFINED;
@@ -552,7 +559,7 @@ ge::graphStatus GMMTiling::DivideUbAndSetWorkspace(gert::TilingContext* context,
     DivideUbAndSetWorkspaceAntiquant(workspaces, aicNum, ubSize);
     OPS_ERR_IF(GetPerGroupNum(context) != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(
                context->GetNodeName(), "GetPerGroupNum failed."), return ge::GRAPH_FAILED);
-  } else if (xDType_ == ge::DT_INT8) {
+  } else if (xDType_ == ge::DT_INT8 && yDtype_ != ge::DT_INT32) {
     uint32_t scaleDataTypeSize = GetSizeByDataType(scaleDtype_);
     ubSize = perTokenOrPerGroupSize_ == 1 ?  // is perToken
       static_cast<uint32_t>(ubSize_ -
@@ -561,6 +568,9 @@ ge::graphStatus GMMTiling::DivideUbAndSetWorkspace(gert::TilingContext* context,
     OPS_ERR_IF(SetWorkspscesPerTokenQuant(aicNum, workspaces) != ge::GRAPH_SUCCESS,
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetWorkspscesPerTokenQuant failed."),
                return ge::GRAPH_FAILED);
+  } else if (xDType_ == ge::DT_INT8 && yDtype_ == ge::DT_INT32) {
+    FindBestUsedCoreNumOneGroup(aicNum);
+    return ge::GRAPH_SUCCESS;
   }
   OPS_ERR_IF(GMMSetUbDivideBlk() != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
@@ -598,6 +608,18 @@ int32_t GMMTiling::FindBestSingleNPertoken(const uint32_t aicNum) const {
   return bestSingleN;
 }
 
+void GMMTiling::FindBestUsedCoreNumOneGroup(const uint32_t aicNum) {
+  if (groupNum_ > 1) {
+    return;
+  }
+  uint32_t totalCoreNums = CeilDiv(maxN_, baseN_);
+  // 3: if cube iterNum less or equal to 3, and more than half cores are unused in last iter, use less cores each iter
+  if ((aicNum * 3 > totalCoreNums && totalCoreNums % aicNum <= aicNum / 2) || totalCoreNums < aicNum) {  // 2: half of aicNum
+    uint32_t  cubeIterNum = CeilDiv(totalCoreNums, aicNum);
+    usedCoreNum_ = CeilDiv(totalCoreNums, cubeIterNum);
+  }
+}
+
 ge::graphStatus GMMTiling::SetWorkspscesPerTokenQuant(const uint32_t aicNum, size_t* workspaces) {
   if (aicNum == 0) {  // invaild value
     return ge::GRAPH_FAILED;
@@ -609,8 +631,9 @@ ge::graphStatus GMMTiling::SetWorkspscesPerTokenQuant(const uint32_t aicNum, siz
     int32_t bestSingleN = FindBestSingleNPertoken(aicNum);
     tilingData.gmmBaseParams.set_singleN(bestSingleN);
   } else {
+    FindBestUsedCoreNumOneGroup(aicNum);
     // 4： when do cv parallelism, four pieces of workspace are used for storing four cycles of matmul output
-    workspaces[0] += 4 * baseM_ * baseN_ * aicNum * sizeof(int32_t);
+    workspaces[0] += 4 * baseM_ * baseN_ * usedCoreNum_ * sizeof(int32_t);
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -622,7 +645,10 @@ ge::graphStatus GMMTiling::RunFusionKernelTiling(gert::TilingContext* context) {
 
   ubSize_ = compileInfoPtr->ubSize;  // get ubSize from compileInfo
   const uint32_t& aicNum = compileInfoPtr->aicNum;  // get aicNum from compileInfo
-  context->SetBlockDim(aicNum);  // block dim is the number of aicube
+  if (aicNum == 0) {  // invaild value
+    return ge::GRAPH_FAILED;
+  }
+  usedCoreNum_ = aicNum;
 
   OPS_ERR_IF(CalMMTiling(context, compileInfoPtr) != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM CalMMTiling failed"),
@@ -631,15 +657,16 @@ ge::graphStatus GMMTiling::RunFusionKernelTiling(gert::TilingContext* context) {
   OPS_ERR_IF(GMMSetMMTiling(context, compileInfoPtr) != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM GMMSetMMTiling failed"),
              return ge::GRAPH_FAILED);
-  tilingData.mmTilingData.set_usedCoreNum(aicNum);  // usedCoreNum is ai_core num
-  tilingData.gmmBaseParams.set_coreNum(aicNum);  // ai cube number
   tilingData.gmmBaseParams.set_singleN(0);  // 0 is the default value
   OPS_ERR_IF(DivideUbAndSetWorkspace(context, aicNum) != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM DivideUbAndSetWorkspace failed"),
              return ge::GRAPH_FAILED);
   tilingData.gmmBaseParams.set_workspaceSize(workspacesSize_);
+  tilingData.mmTilingData.set_usedCoreNum(usedCoreNum_);  // usedCoreNum is ai_core num
+  tilingData.gmmBaseParams.set_coreNum(usedCoreNum_);  // ai cube number
   GMMSetTilingKey(context);  // set tilingkey
   tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+  context->SetBlockDim(usedCoreNum_);  // block dim is the number of aicube
   context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
   OPS_LOG_I(context->GetNodeName(), "End Run GMM Tiling");
   return ge::GRAPH_SUCCESS;
@@ -768,13 +795,13 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
     perTokenOrPerGroupSize_ = 1;
   }
   tilingData.gmmBaseParams.set_quantParam(perTokenOrPerGroupSize_);
-  if (weightDtype_ == ge::DT_INT8 && xDType_ == ge::DT_INT8) {
+  auto yDesc = context->GetOutputDesc(Y_INDEX);
+  OPS_LOG_E_IF_NULL(context, yDesc, return ge::GRAPH_FAILED);
+  yDtype_ = yDesc->GetDataType();
+  if (weightDtype_ == ge::DT_INT8 && xDType_ == ge::DT_INT8 && yDtype_ != ge::DT_INT32) {
     auto scale0Desc = context->GetDynamicInputDesc(SCALE_INDEX, 0);
     OPS_LOG_E_IF_NULL(context, scale0Desc, return ge::GRAPH_FAILED);
     scaleDtype_ = scale0Desc->GetDataType();
-    auto yDesc = context->GetOutputDesc(Y_INDEX);
-    OPS_LOG_E_IF_NULL(context, yDesc, return ge::GRAPH_FAILED);
-    yDtype_ = yDesc->GetDataType();
   }
   auto wFormat0 = static_cast<ge::Format>(ge::GetPrimaryFormat(w0Desc->GetStorageFormat()));
   wFormat_ = wFormat0 == ge::FORMAT_FRACTAL_NZ ? matmul_tiling::CubeFormat::NZ : matmul_tiling::CubeFormat::ND;
@@ -927,7 +954,17 @@ ge::graphStatus GMMTiling::GMMSetMMTiling(const gert::TilingContext* context, co
 
 ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr) {
   // 2048: min n for a16w8 msd to set baseN 512
-  baseN_ = isA16W8Msd_ && maxN_ >= 2048 && !transposeWeight_ ? BEST_BASEN_MSD : BEST_BASEN;
+  if (isA16W8Msd_ && maxN_ >= 2048 && !transposeWeight_) {
+    baseN_ = BEST_BASEN_MSD;
+  } else if (xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8 && groupNum_ == 1) {
+    baseN_ = BEST_BASEN_QUANT_ONE_GROUP;
+    baseM_ = BEST_BASEM_QUANT_ONE_GROUP;
+    baseK_ = BEST_BASEK_QUANT_ONE_GROUP;
+    baseM_ = baseM_ > maxM_ ? SixteenAlign(maxM_, true) : baseM_;
+    return ge::GRAPH_SUCCESS;
+  } else {
+    baseN_ = BEST_BASEN;
+  }
   // according to the double buffer enabled L0B, compute baseK
   baseK_ = (compileInfoPtr->l0BSize / DOUBLE_BUFFER_L0A_L0B) / (baseN_ * mmDataTypeSize_);
   baseK_ = SixteenAlign(baseK_);

@@ -97,16 +97,18 @@ class GMMProcess {
     int32_t preOffset;
     GM_ADDR groupListPtr;
     GlobalTensor<int64_t> groupListGm;
-    GlobalTensor<int32_t> mListGm;
-    GlobalTensor<int32_t> kListGm;
-    GlobalTensor<int32_t> nListGm;
+    TILING_TYPE* gmmArrayAddr;
+    TILING_TYPE* mListGm;
+    TILING_TYPE* kListGm;
+    TILING_TYPE* nListGm;
 
  public:
     /** @brief constructor */
     __aicore__ inline GMMProcess(ComputeType& computeOp_) : computeOp(computeOp_) {}
 
     __aicore__ inline void Init(const GMMBaseParams* __restrict gmmBaseParamsIn,
-                                const TCubeTiling* __restrict mmTilingDataIn, GM_ADDR groupList, GM_ADDR tiling);
+                                const TCubeTiling* __restrict mmTilingDataIn, TILING_TYPE* gmmArrayAddrIn,
+                                GM_ADDR groupList, GM_ADDR tiling);
 
     __aicore__ inline void Process();
 
@@ -123,13 +125,14 @@ class GMMProcess {
 
 template <typename ComputeType>
  __aicore__ inline void GMMProcess<ComputeType>::Init(const GMMBaseParams* __restrict gmmBaseParamsIn,
-    const TCubeTiling* __restrict mmTilingDataIn, GM_ADDR groupList, GM_ADDR tiling) {
+    const TCubeTiling* __restrict mmTilingDataIn, TILING_TYPE* gmmArrayAddrIn, GM_ADDR groupList, GM_ADDR tiling) {
     blockIdx = GetBlockIdx();
     coreIdx = blockIdx;
     int64_t coreRation = GetTaskRation();
     if (coreRation > 1) {
         coreIdx /= coreRation;
     }
+    gmmArrayAddr = gmmArrayAddrIn;
     gmmBaseParams = gmmBaseParamsIn;
     mmTilingData = mmTilingDataIn;
     groupNum = gmmBaseParams->groupNum;
@@ -137,10 +140,9 @@ template <typename ComputeType>
     if (groupListPtr != nullptr) {
         groupListGm.SetGlobalBuffer((__gm__ int64_t*)groupList);
     }
-    GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr, tiling);  // custom macro
-    mListGm.SetGlobalBuffer((__gm__ int32_t*)gmmArrayAddr);
-    kListGm.SetGlobalBuffer((__gm__ int32_t*)(gmmArrayAddr + sizeof(int32_t) * MKN_LIST_LEN));
-    nListGm.SetGlobalBuffer((__gm__ int32_t*)(gmmArrayAddr + sizeof(int32_t) * MKN_LIST_LEN * 2));
+    mListGm = gmmArrayAddr;
+    kListGm = gmmArrayAddr + MKN_LIST_LEN;
+    nListGm = gmmArrayAddr + MKN_LIST_LEN * 2;
 }
 
 template <typename ComputeType>
@@ -164,23 +166,24 @@ __aicore__ inline void GMMProcess<ComputeType>::SetMKN(const int32_t splitValue,
     uint32_t singleX = gmmBaseParams->singleX;
     uint32_t singleY = gmmBaseParams->singleY;
     bool isAllSingleTensor = singleWeight == 1 && singleX == 1 && singleY == 1;
+    uint32_t valueIdx = isAllSingleTensor ? 0 : groupIdx;
     if (gmmBaseParams->groupType == 0) {
         mnConfig.m = splitValue;
-        mnConfig.k = kListGm.GetValue(isAllSingleTensor ? 0 : groupIdx);
-        mnConfig.n = nListGm.GetValue(isAllSingleTensor ? 0 : groupIdx);
+        mnConfig.k = kListGm[valueIdx];
+        mnConfig.n = nListGm[valueIdx];
         return;
     }
 
     if (gmmBaseParams->groupType == 2) {
-        mnConfig.m = mListGm.GetValue(isAllSingleTensor ? 0 :groupIdx);
+        mnConfig.m = mListGm[valueIdx];
         mnConfig.k = splitValue;
-        mnConfig.n = nListGm.GetValue(isAllSingleTensor ? 0 :groupIdx);
+        mnConfig.n = nListGm[valueIdx];
         return;
     }
 
-    mnConfig.m = mListGm.GetValue(groupIdx);
-    mnConfig.k = kListGm.GetValue(groupIdx);
-    mnConfig.n = nListGm.GetValue(groupIdx);
+    mnConfig.m = mListGm[groupIdx];
+    mnConfig.k = kListGm[groupIdx];
+    mnConfig.n = nListGm[groupIdx];
     return;
 }
 
@@ -208,7 +211,7 @@ __aicore__ inline void GMMProcess<ComputeType>::MNBlockIdxCompute(MNConfig &mnCo
         uint32_t curThresholdM = relativeBlock >= AlignDown(mnConfig.blockDimM * mnConfig.blockDimN, thresholdM_dimN) ?
             mnConfig.blockDimM % thresholdBlockNum : thresholdBlockNum;
         uint32_t curThresholdM_thresholdN = curThresholdM * thresholdBlockNum;
-        uint32_t curThresholdN = relativeBlock % thresholdM_dimN >=AlignDown(curThresholdM * mnConfig.blockDimN,
+        uint32_t curThresholdN = relativeBlock % thresholdM_dimN >= AlignDown(curThresholdM * mnConfig.blockDimN,
             curThresholdM_thresholdN) ? mnConfig.blockDimN % thresholdBlockNum : thresholdBlockNum;
 
         uint32_t localRelativeBlock = relativeBlock % thresholdM_dimN % curThresholdM_thresholdN;
@@ -279,7 +282,7 @@ class GMMCompute {
     __aicore__ inline void MMCompute(uint32_t groupIdx, MNConfig& mnConfig, uint32_t coreIdx);
 
     __aicore__ inline void VectorCompute(MNConfig& mnConfig) {}
-    
+
     __aicore__ inline void PostCompute() {}
 
  protected:

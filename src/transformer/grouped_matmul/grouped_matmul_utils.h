@@ -29,6 +29,8 @@
       #elif ORIG_DTYPE_Y == DT_FLOAT16
         #define GMM_QUANT_FLOAT16
         #define MM_DTYPE_Y int32_t
+      #elif ORIG_DTYPE_Y == DT_INT32
+        #define GMM_QUANT_INT32
       #else
         #define GMM_QUANT_INT8
       #endif
@@ -42,6 +44,22 @@
 
 #if defined(DTYPE_Y) && !defined(MM_DTYPE_Y)
     #define MM_DTYPE_Y DTYPE_Y
+#endif
+
+#if defined(CONST_TILING)
+  #define TILING_TYPE const int32_t
+#else
+  #define TILING_TYPE __gm__ int32_t
+#endif
+
+#if defined(CONST_TILING)
+  #define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)            \
+    GET_TILING_DATA_MEMBER(GMMTilingData, member, obj, tiling);                   \
+    const int32_t* (var) = (const int32_t*)((const uint8_t*)&obj);
+#else
+  #define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)            \
+    size_t offset##var = (size_t)(&((tilingType*)0)->member);                     \
+    __gm__ int32_t* (var) = (__gm__ int32_t*)((tiling) + (offset##var));
 #endif
 
 namespace GROUPED_MATMUL {
@@ -59,6 +77,7 @@ constexpr MatmulConfig matmulCFGUnitFlag{false, false, true, 0, 0, 0, false, fal
 constexpr uint64_t SYNC_AIV_AIC_FLAG = 3;
 constexpr uint64_t SYNC_AIC_AIV_FLAG = 5;
 constexpr uint64_t SYNC_MODE2 = 2;
+constexpr uint64_t MIN_CLEAR_BYTE = 512UL;
 
 template<class AT_, class BT_, class CT_, class BiasT_, const MatmulConfig& MM_CFG = CFG_MDL>
 struct MMType {
@@ -176,10 +195,6 @@ __aicore__ inline __gm__ T* GetTensorAddr(uint16_t index, GM_ADDR tensorPtr) {
     __gm__ uint64_t* retPtr = dataAddr + (tensorPtrOffset >> 3);
     return reinterpret_cast<__gm__ T*>(*(retPtr + index));
 }
-
-#define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)  \
-    size_t offset##var = (size_t)(&((tilingType*)0)->member);         \
-    __gm__ uint8_t* (var) = (tiling) + (offset##var)
 
 __aicore__ inline int32_t GetSplitValueFromGroupList(uint32_t groupIdx, int32_t &preOffset,
                                                      const GMMBaseParams* __restrict &gmmBaseParams,

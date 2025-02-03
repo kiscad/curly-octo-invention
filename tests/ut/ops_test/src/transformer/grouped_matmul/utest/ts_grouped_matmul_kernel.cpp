@@ -347,7 +347,7 @@ const auto Tc_GroupedMatmul_Kernel_Case = ::testing::Values(
                GenTensorList("y", {{16, 32}}, ge::DataType::DT_FLOAT16)},
               GenTensor("per_token_scale", {}, ge::DataType::DT_FLOAT), 
               GenTensor("grouped_list", {4}, ge::DataType::DT_INT64),
-              {4, 4, 4, 4}, 3, 1, true, false, -1, 1, 0),
+              {4, 4, 4, 4}, 3, 1, true, false, 0, 1, 0),
         0),
     GroupedMatmulCase( /* quant 有问题*/
         "GroupedMatmul_Case21", false, "", /* CaseName, Enable, DebugInfo */

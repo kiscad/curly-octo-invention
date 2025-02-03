@@ -742,8 +742,8 @@ static aclnnStatus CheckFunctionQuantParams(const GroupedMatmulParams &gmmParams
     CHECK_COND(yDtype == yDtypeOrg, ACLNN_ERR_PARAM_INVALID,
                "output tensorlist has different data type, y[0] data type is %s, and y[%zu] data type id %s.",
                op::ToString(yDtypeOrg).GetString(), i, op::ToString(yDtype).GetString());
-    if (!(yDtype == DataType::DT_INT8 || yDtype == DataType::DT_BF16 || yDtype == DataType::DT_FLOAT16)) {
-      OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Expect yDtype is int8, float16 or bfloat16 in quant case, "
+    if (!(yDtype == DataType::DT_INT8 || yDtype == DataType::DT_BF16 || yDtype == DataType::DT_FLOAT16 || yDtype == DataType::DT_INT32)) {
+      OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Expect yDtype is int8, int32, float16 or bfloat16 in quant case, "
               "but now y[%zu] dtype is %s", i, op::ToString(yDtype).GetString());
       return ACLNN_ERR_PARAM_INVALID;
     }
@@ -751,6 +751,9 @@ static aclnnStatus CheckFunctionQuantParams(const GroupedMatmulParams &gmmParams
   if (gmmParams.biasOptional != nullptr) {
     CHECK_COND(CheckTensorListDataType(gmmParams.biasOptional, DataType::DT_INT32) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "GMM: bias dtype does not match with required dtype int32.");
+  }
+  if (yDtypeOrg == DataType::DT_INT32) {
+    return ACLNN_SUCCESS;
   }
   CHECK_COND(CheckGroupedMatmulQuant(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "CheckGroupedMatmulQuant failed.");
@@ -785,8 +788,8 @@ static aclnnStatus CheckFunctionParams(const GroupedMatmulParams &gmmParams) {
   if (gmmParams.xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT8) {
     // quant
     DataType yDtype = (*gmmParams.y)[0]->GetDataType();
-    CHECK_COND(isNoActivation || yDtype != DataType::DT_INT8,
-               ACLNN_ERR_PARAM_INVALID, "quant case with output dtype int8 dose not support activation.");
+    CHECK_COND(isNoActivation || yDtype != DataType::DT_INT8 || yDtype != DataType::DT_INT32,
+               ACLNN_ERR_PARAM_INVALID, "quant case with output dtype int8 or int32 dose not support activation.");
     CHECK_COND(CheckFunctionQuantParams(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "CheckFunctionQuantParams failed.");
     return ACLNN_SUCCESS;
@@ -1096,9 +1099,9 @@ static aclnnStatus CheckCaseNoSplit(const GroupedMatmulParams &gmmParams) {
 static aclnnStatus CheckParamDifferentGroupType(const GroupedMatmulParams &gmmParams) {
   CHECK_COND(!(gmmParams.transposeX && gmmParams.transposeWeight), ACLNN_ERR_PARAM_INVALID,
              "x and weight can not be transposed at the same time.");
-  CHECK_COND((gmmParams.groupListOptional == nullptr || gmmParams.groupListOptional->Size() != 1) &&
-             (gmmParams.groupTensorOptional == nullptr || gmmParams.groupTensorOptional->GetViewShape().GetDim(0) != 1),
-             ACLNN_ERR_PARAM_INVALID, "size of groupList can not be 1."
+  CHECK_COND((gmmParams.groupListOptional == nullptr || gmmParams.groupListOptional->Size() >= 1) &&
+             (gmmParams.groupTensorOptional == nullptr || gmmParams.groupTensorOptional->GetViewShape().GetDim(0) >= 1),
+             ACLNN_ERR_PARAM_INVALID, "size of groupList can not be 0."
              "If expected group num is 1, groupList should be nullptr.");
   if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P && gmmParams.transposeWeight) {
     CHECK_COND(gmmParams.groupType == SPLIT_M && gmmParams.x->Size() == 1 && gmmParams.weight->Size() == 1

@@ -67,15 +67,17 @@ class GMMA16W8MSDProcess{
     int32_t preOffsetPre;
     GM_ADDR groupListPtr;
     GlobalTensor<int64_t> groupListGm;
-    GlobalTensor<int32_t> kListGm;
-    GlobalTensor<int32_t> nListGm;
+    TILING_TYPE* gmmArrayAddr;
+    TILING_TYPE* kListGm;
+    TILING_TYPE* nListGm;
 
  public:
     /** @brief constructor */
     __aicore__ inline GMMA16W8MSDProcess(ComputeType& computeOp_) : computeOp(computeOp_) {}
 
     __aicore__ inline void Init(const GMMBaseParams* __restrict gmmBaseParamsIn,
-                                const TCubeTiling* __restrict mmTilingDataIn, GM_ADDR groupList, GM_ADDR tiling);
+                                const TCubeTiling* __restrict mmTilingDataIn, TILING_TYPE* gmmArrayAddrIn,
+                                GM_ADDR groupList, GM_ADDR tiling);
 
     __aicore__ inline void Process();
 
@@ -92,7 +94,7 @@ class GMMA16W8MSDProcess{
 
 template <typename ComputeType>
  __aicore__ inline void GMMA16W8MSDProcess<ComputeType>::Init(const GMMBaseParams* __restrict gmmBaseParamsIn,
-    const TCubeTiling* __restrict mmTilingDataIn, GM_ADDR groupList, GM_ADDR tiling) {
+    const TCubeTiling* __restrict mmTilingDataIn, TILING_TYPE* gmmArrayAddrIn, GM_ADDR groupList, GM_ADDR tiling) {
     blockIdx = GetBlockIdx();
     coreIdx = blockIdx;
     int64_t coreRation = GetTaskRation();
@@ -101,6 +103,7 @@ template <typename ComputeType>
     }
     gmmBaseParams = gmmBaseParamsIn;
     mmTilingData = mmTilingDataIn;
+    gmmArrayAddr = gmmArrayAddrIn;
     ubCalSize = gmmBaseParams->ubCalSize;
     groupNum = gmmBaseParams->groupNum;
     coreNum = gmmBaseParams->coreNum;
@@ -110,18 +113,17 @@ template <typename ComputeType>
     if (groupListPtr != nullptr) {
         groupListGm.SetGlobalBuffer((__gm__ int64_t*)groupList);
     }
-    GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr, tiling);  // custom macro
-    kListGm.SetGlobalBuffer((__gm__ int32_t*)(gmmArrayAddr + sizeof(int32_t) * MKN_LIST_LEN));
-    nListGm.SetGlobalBuffer((__gm__ int32_t*)(gmmArrayAddr + sizeof(int32_t) * MKN_LIST_LEN * 2));
+    kListGm = gmmArrayAddr + MKN_LIST_LEN;
+    nListGm = gmmArrayAddr + MKN_LIST_LEN * 2;
 }
 
 template <typename ComputeType>
 __aicore__ inline void GMMA16W8MSDProcess<ComputeType>::SetMNConfigs(
     PreBaseMNConfig &preBaseMNConfig, MNConfig &mnConfig) {
-    preBaseMNConfig.k = kListGm.GetValue(0);
+    preBaseMNConfig.k = kListGm[0];
 
     mnConfig.k = preBaseMNConfig.k;
-    mnConfig.n = nListGm.GetValue(0);
+    mnConfig.n = nListGm[0];
     mnConfig.baseM = mmTilingData->baseM;
     mnConfig.baseN = mmTilingData->baseN;
     mnConfig.singleM = mnConfig.baseM;

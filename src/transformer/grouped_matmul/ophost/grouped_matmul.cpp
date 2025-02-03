@@ -49,12 +49,13 @@ const aclTensorList *GroupedMatmul(const aclTensorList *x,
     for (size_t i(0); i < outLength; ++i) {
         tensorsVec.emplace_back(executor->AllocTensor(yDtype, x0->GetStorageFormat(), x0->GetOriginalFormat()));
     }
+    int64_t outputDtype = yDtype == DataType::DT_INT32 ? 2 : -1;
     auto out = executor->AllocTensorList(tensorsVec.data(), outLength);
     auto ret = INFER_SHAPE(GroupedMatmul,
                            OP_INPUT(x, weight, biasOptional, scaleOptional, offsetOptional, antiquantScaleOptional,
                                     antiquantOffsetOptional, groupListOptional, perTokenScaleOptional),
                            OP_OUTPUT(out),
-                           OP_ATTR(splitItem, -1, transposeWeight, transposeX, groupType, groupListType, actType));
+                           OP_ATTR(splitItem, outputDtype, transposeWeight, transposeX, groupType, groupListType, actType));
     if (ret != ACLNN_SUCCESS) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "InferShape failed.");
         return nullptr;
@@ -64,7 +65,7 @@ const aclTensorList *GroupedMatmul(const aclTensorList *x,
                                                antiquantScaleOptional, antiquantOffsetOptional, groupListOptional,
                                                perTokenScaleOptional),
                                       OP_OUTPUT(out),
-                                      OP_ATTR(splitItem, -1, transposeWeight, transposeX, groupType, groupListType,
+                                      OP_ATTR(splitItem, outputDtype, transposeWeight, transposeX, groupType, groupListType,
                                               actType));
     if (ret != ACLNN_SUCCESS) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "ADD_TO_LAUNCHER_LIST_AICORE failed.");
