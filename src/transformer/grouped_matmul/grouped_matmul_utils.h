@@ -77,7 +77,6 @@ constexpr MatmulConfig matmulCFGUnitFlag{false, false, true, 0, 0, 0, false, fal
 constexpr uint64_t SYNC_AIV_AIC_FLAG = 3;
 constexpr uint64_t SYNC_AIC_AIV_FLAG = 5;
 constexpr uint64_t SYNC_MODE2 = 2;
-constexpr uint64_t MIN_CLEAR_BYTE = 512UL;
 
 template<class AT_, class BT_, class CT_, class BiasT_, const MatmulConfig& MM_CFG = CFG_MDL>
 struct MMType {

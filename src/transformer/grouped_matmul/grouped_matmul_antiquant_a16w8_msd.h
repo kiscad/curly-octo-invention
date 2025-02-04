@@ -67,7 +67,6 @@ class GMMA16W8MSDProcess{
     int32_t preOffsetPre;
     GM_ADDR groupListPtr;
     GlobalTensor<int64_t> groupListGm;
-    TILING_TYPE* gmmArrayAddr;
     TILING_TYPE* kListGm;
     TILING_TYPE* nListGm;
 
@@ -103,7 +102,6 @@ template <typename ComputeType>
     }
     gmmBaseParams = gmmBaseParamsIn;
     mmTilingData = mmTilingDataIn;
-    gmmArrayAddr = gmmArrayAddrIn;
     ubCalSize = gmmBaseParams->ubCalSize;
     groupNum = gmmBaseParams->groupNum;
     coreNum = gmmBaseParams->coreNum;
@@ -113,8 +111,8 @@ template <typename ComputeType>
     if (groupListPtr != nullptr) {
         groupListGm.SetGlobalBuffer((__gm__ int64_t*)groupList);
     }
-    kListGm = gmmArrayAddr + MKN_LIST_LEN;
-    nListGm = gmmArrayAddr + MKN_LIST_LEN * 2;
+    kListGm = gmmArrayAddrIn + MKN_LIST_LEN;
+    nListGm = gmmArrayAddrIn + MKN_LIST_LEN * 2;
 }
 
 template <typename ComputeType>
