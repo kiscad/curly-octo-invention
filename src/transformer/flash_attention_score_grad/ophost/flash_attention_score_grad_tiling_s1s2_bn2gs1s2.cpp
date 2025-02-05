@@ -704,9 +704,17 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetBaseShapeInfo() {
             fBaseParams.sumS1S2Product += fBaseParams.actualSeqQlen[i] * fBaseParams.actualSeqKvlen[i];
         }
 
-        fBaseParams.b = seqQShapeSize;
-        fBaseParams.t1 = qValue[seqQShapeSize - 1];
-        fBaseParams.t2 = kvValue[seqQShapeSize - 1];
+        uint64_t tailZeroCount = 0;
+        for (auto i = seqQShapeSize - 1; i >= 1; --i) {
+            if (qValue[i] == 0) {
+                ++tailZeroCount;
+            } else {
+                break;
+            }
+        }
+        fBaseParams.b = seqQShapeSize - tailZeroCount;
+        fBaseParams.t1 = queryShape->GetStorageShape().GetDim(DIM_0);
+        fBaseParams.t2 = keyShape->GetStorageShape().GetDim(DIM_0);
         fBaseParams.s1 = *std::max_element(fBaseParams.actualSeqQlen.begin(), fBaseParams.actualSeqQlen.end());
         fBaseParams.s2 = *std::max_element(fBaseParams.actualSeqKvlen.begin(), fBaseParams.actualSeqKvlen.end());
         fBaseParams.n2 = keyShape->GetStorageShape().GetDim(DIM_1);

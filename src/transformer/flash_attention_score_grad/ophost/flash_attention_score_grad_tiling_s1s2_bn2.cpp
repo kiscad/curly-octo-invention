@@ -1712,9 +1712,18 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::SetBaseInfo(const gert::Sh
             }
         }
 
-        tmpData_.t1 = qValue[seqQShapeSize - 1];
-        tmpData_.t2 = kvValue[seqQShapeSize - 1];
-        td_.opInfo.set_B(seqQShapeSize);
+        tmpData_.t1 = queryShape.GetDim(DIM_0);
+        tmpData_.t2 = keyShape.GetDim(DIM_0);
+        uint64_t tailZeroCount = 0;
+        for (auto i = seqQShapeSize - 1; i >= 1; --i) {
+            if (qValue[i] == 0) {
+                ++tailZeroCount;
+            } else {
+                break;
+            }
+        }
+        auto realBSize = seqQShapeSize - tailZeroCount;
+        td_.opInfo.set_B(realBSize);
 
         // query [t1, n1, d]   kv [t2, n2, d]   dy [t1, n1, d]
         OPS_ERR_IF(keyShape.GetDim(DIM_1) == 0,

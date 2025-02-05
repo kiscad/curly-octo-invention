@@ -815,6 +815,9 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     dimDAlign = (dimD + C0_SIZE - 1) / C0_SIZE * C0_SIZE;
     attenMaskDimS2 = tilingData->opInfo.attenMaskS2Size;
 
+    actual_seq_qlen_addr = actual_seq_qlen;
+    actual_seq_kvlen_addr = actual_seq_kvlen;
+
     scaleValue = tilingData->opInfo.scaleValue;
     keepProb = tilingData->opInfo.keepProb;
     preTokens = tilingData->opInfo.preTokens;
@@ -900,8 +903,7 @@ FlashAttentionScoreGradS1s2Bn2<T1, T2, MM_CFG, MM_OUT_FORMAT, PSE_CFG, ATTEN_MAS
     }
 
     prefixN_addr = prefixN;
-    actual_seq_qlen_addr = actual_seq_qlen;
-    actual_seq_kvlen_addr = actual_seq_kvlen;
+
     if constexpr (LAYOUT == TND) {
         for (int64_t i = 0; i < dimB; i++) {
             int64_t seqS1Len = 0;
