@@ -282,6 +282,20 @@ static int64_t GetSumIntArrayMaxValue(const aclIntArray *intArrayValue)
     return maxLength;
 }
 
+static int64_t getSeqLenQSum(const aclIntArray *actualSeqQLenOptional) {
+    if (actualSeqQLenOptional->Size() < 1) {
+        return 0;
+    }
+    int64_t sQLenSum = 0;
+    for (int64_t i = actualSeqQLenOptional->Size() - 1; i >= 0; --i) {
+        sQLenSum = static_cast<int64_t>((*actualSeqQLenOptional)[i]);
+        if (sQLenSum > 0) {
+            break;
+        }
+    }
+    return sQLenSum;
+}
+
 bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOptional,
                const aclIntArray *actualSeqKvLenOptional)
 {
@@ -301,8 +315,7 @@ bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOpt
         if (actualSeqQLenOptional != nullptr && actualSeqKvLenOptional != nullptr &&
             actualSeqQLenOptional->Size() == actualSeqKvLenOptional->Size()) {
             sKvLenMax = GetSumIntArrayMaxValue(actualSeqKvLenOptional);
-            sQLenSum = actualSeqQLenOptional->Size() >= 1 ?
-                       static_cast<int64_t>((*actualSeqQLenOptional)[actualSeqQLenOptional->Size() - 1]) : 0;
+            sQLenSum = getSeqLenQSum(actualSeqQLenOptional);
         }
 
         if (sKvLenMax == 0 || sQLenSum == 0) {

@@ -462,6 +462,7 @@ protected:
     int64_t minS2Val;
     int64_t accumS2;
     int64_t bandIndex;
+    int64_t realT1Size;
     std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> actualSeqLenData;
     std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> actualSeqLenKvData;
     float keepProb;
@@ -897,6 +898,7 @@ void FlashAttentionScoreTilingBase::Reset()
     dropTotalSize = 0LL;
     maxS2Val = 0LL;
     minS2Val = 0LL;
+    realT1Size = 0LL;
 
     s1StrideSize = 0LL;
     s2StrideSize = 0LL;
@@ -1076,7 +1078,8 @@ void FlashAttentionScoreTilingBase::GetActualSeqLenData(int64_t inputIdx, std::a
     res[0] = value[0];
     actualLen++;
     for (int64_t i = 1; i < actualSeqLenShape.GetDim(0); ++i) {
-        res[i] = value[i] - value[i - 1];
+        auto qLen = value[i] - value[i - 1];
+        res[i] = qLen < 0 ? 0 : qLen;
         actualLen++;
     }
 }
@@ -1112,6 +1115,7 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             int64_t actualSeqKVLen = 0;
             int64_t t1Size = queryShape.GetDim(0);
             int64_t t2Size = keyShape.GetDim(0);
+            realT1Size = t1Size;
             std::fill(actualSeqLenData.begin(), actualSeqLenData.end(), 0);
             std::fill(actualSeqLenKvData.begin(), actualSeqLenKvData.end(), 0);
             GetActualSeqLenData(ACTUAL_SEQ_LENGTH_INPUT_INDEX, actualSeqLenData, actualSeqQLen);
@@ -1122,10 +1126,10 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             accumS1 = std::accumulate(actualSeqLenData.begin(), actualSeqLenData.end(), 0LL);
             accumS2 = std::accumulate(actualSeqLenKvData.begin(), actualSeqLenKvData.end(), 0LL);
             OPS_ERR_IF(
-                t1Size != accumS1 || t2Size != accumS2,
+                t1Size < accumS1 || t2Size < accumS2,
                 OPS_REPORT_VECTOR_INNER_ERR(
                     opName,
-                    "Query T(%ld) and key T(%ld) need equal to respectively sum of seqLen(%ld) and sekvLen(%ld).",
+                    "Query T(%ld) and key T(%ld) need larger than respectively sum of seqLen(%ld) and sekvLen(%ld).",
                     t1Size, t2Size, accumS1, accumS2),
                 return false);
             uint32_t firstValidIndex = 0;
@@ -4117,6 +4121,16 @@ protected:
 
         coreParams.set_s1SparseValidSize(s1SparseValidSize);
         coreParams.set_s2SparseValidSize(s2SparseValidSize);
+    }
+
+    ge::graphStatus PostTiling() override
+    {
+        auto ret = FlashAttentionScoreTilingBase::PostTiling();
+
+        auto &inputParams = tilingData.inputParams;
+        // TND EOD+Padding 场景下 kernel侧使用t1Size复用s1Size
+        inputParams.set_s1Size(realT1Size);
+        return ret;
     }
 };
 

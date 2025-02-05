@@ -87,8 +87,11 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
     int64_t actualS2Len;
     for (int64_t i = 0; i < this->tilingData->inputParams.bSize; ++i) {
         GetSeqQlenKvlenByBoidx(i, actualS1Len, actualS2Len);
-        if (actualS2Len == 0 && actualS1Len != 0) {
+        if (actualS2Len <= 0 && actualS1Len != 0) {
             int64_t accumSize = (i == 0) ? 0 : ((__gm__ int64_t *)actualSeqQlenAddr)[i - 1];
+            if (actualS1Len < 0 && accumSize > 0) {
+                actualS1Len = this->s1Size - accumSize;
+            }
             AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD],
                                          actualS1Len * this->n2GD, static_cast<INPUT_T>(0.0));
             AscendC::InitOutput<float>(this->softmaxMaxGm[accumSize * this->n2G * 8],
@@ -119,7 +122,7 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
     this->n2D = this->tilingData->inputParams.n2Size * this->dSize;
     this->n2G = this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize;
     this->n2GD = this->tilingData->inputParams.n2Size * this->gD;
-
+    this->s1Size = this->tilingData->inputParams.s1Size;
     // 计算切分轴的乘积
     this->s2BaseN2D = this->s2BaseSize * this->n2D;
     this->s2BaseNratioSize = this->s2BaseSize * this->tilingData->coreParams.nRatio;
