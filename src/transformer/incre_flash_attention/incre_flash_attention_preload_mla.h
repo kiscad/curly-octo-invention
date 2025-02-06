@@ -2497,9 +2497,11 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::SoftmaxFlashV2C
         mmResUb, softmaxSumUb[outIdx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset],
         softmaxMaxUb[outIdx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset], mmResUb, softmaxExpUb[outIdx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset],
         inSumTensor, inMaxTensor, softmaxTmpUb, newTiling, srcShape);
-
-    pipe_barrier(PIPE_V);
-    RowDivs(mmResUb, mmResUb,softmaxSumUb[outIdx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset], dealRowCount, columnCount, actualColumnCount);
+    if (info.curSInnerLoopTimes == 1) {
+        pipe_barrier(PIPE_V);
+        RowDivs(mmResUb, mmResUb, softmaxSumUb[outIdx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset], dealRowCount,
+                columnCount, actualColumnCount);
+    }
 }
 
 template <typename IFAT>
@@ -3070,7 +3072,7 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealBmm2ResBaseBlock(const ExtraInfoMl
     if (info.s2Idx + 1 == info.curSInnerLoopTimes) {
         pipe_barrier(PIPE_V);
         uint32_t idx = info.loop % (PRE_LOAD_NUM_MLA);
-        // RowDivs(bmm2ResUb, bmm2ResUb, softmaxSumUb[idx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset], dealRowCount, columnCount, actualColumnCount);
+        RowDivs(bmm2ResUb, bmm2ResUb, softmaxSumUb[idx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset], dealRowCount, columnCount, actualColumnCount);
 
         pipe_barrier(PIPE_V);
         Bmm2CastAndCopyOut(info, bmm2ResUb, startRow, dealRowCount, columnCount, actualColumnCount);
@@ -3696,6 +3698,11 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ProcessVec2L(co
     if (gSizeVector == 0) {
         return;
     }
+
+    if (info.curSInnerLoopTimes == 1) {
+        return;
+    }
+
     ProcessVec2Inner(info);
 }
 
@@ -4152,11 +4159,13 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         fixParams.srcStride = mSize; // ((fixParams.mSize + 15) / 16) * 16
         fixParams.dstStride = headDim; // headdimAlign mm2ResGm两行之间的间隔
         fixParams.ndNum = 1;
-        fixParams.quantPre = QuantMode_t::F322F16;
 
-        Fixpipe(attentionOutGm[info.attenOutOffset + nSplitSize * n], cL0Tensor, fixParams);
-
-        // Fixpipe(mm2ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n], cL0Tensor, fixParams);
+        if (info.curSInnerLoopTimes == 1) {
+            fixParams.quantPre = QuantMode_t::F322F16;
+            Fixpipe(attentionOutGm[info.attenOutOffset + nSplitSize * n], cL0Tensor, fixParams);
+        } else {
+            Fixpipe(mm2ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n], cL0Tensor, fixParams);
+        }
 
         set_flag(PIPE_FIX, PIPE_M, L0C_EVENT0 + cL0BufIter % 2);
         cL0BufIter++;
@@ -4252,8 +4261,8 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
                 uint32_t loop = gloop + i;
                 if (loop >= PRE_LOAD_NUM_MLA) {
                     if ASCEND_IS_AIV {
-                        // CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
-                        // ProcessVec2L(extraInfo[(loop - PRE_LOAD_NUM_MLA) % PRE_LOAD_NUM_MLA]);
+                        CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
+                        ProcessVec2L(extraInfo[(loop - PRE_LOAD_NUM_MLA) % PRE_LOAD_NUM_MLA]);
                     }
                 }
 
@@ -4294,8 +4303,8 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
                     uint32_t loop = gloop + j;
                     if (loop >= PRE_LOAD_NUM_MLA) {
                         if ASCEND_IS_AIV {
-                            // CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
-                            // ProcessVec2L(extraInfo[(loop - PRE_LOAD_NUM_MLA) % PRE_LOAD_NUM_MLA]);
+                            CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
+                            ProcessVec2L(extraInfo[(loop - PRE_LOAD_NUM_MLA) % PRE_LOAD_NUM_MLA]);
                         }
                     }
                 }
