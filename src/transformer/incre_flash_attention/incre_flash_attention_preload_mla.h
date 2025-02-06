@@ -3960,11 +3960,11 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     LocalTensor<Q_T> qRopeTensor = qTensor[mSize * BlockAlign<Q_T>(headDim)];
 
     if (info.s2Idx == 0) { // first loop
-        wait_flag(PIPE_MTE1, PIPE_MTE2, Q_EVENT0 + bn % 2);
+        WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + bn % 2);
         CopyInMm1AToL1(qTensor, info);
         CopyInMm1ARopeToL1(qRopeTensor, info);
-        set_flag(PIPE_MTE2, PIPE_MTE1, Q_EVENT0 + bn % 2);
-        wait_flag(PIPE_MTE2, PIPE_MTE1, Q_EVENT0 + bn % 2);
+        SetFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + bn % 2);
+        WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + bn % 2);
     }
 
     uint32_t nSize = Align(info.actualSingleProcessSInnerSize, 16U);
@@ -3979,21 +3979,21 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
             subNSize = Align(nTail, 16U);
         }
 
-        wait_flag(PIPE_MTE1, PIPE_MTE2, KV_EVENT0 + (kvL1BufIter % 2));
+        WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
         LocalTensor<KV_T> kTensor = kvL1Tensor[(kvL1BufIter % 2) * (L1_KV_SIZE / sizeof(KV_T))];
         LocalTensor<KV_T> kRopeTensor = kTensor[subNSize * BlockAlign<KV_T>(headDim)];
 
         CopyInMm1BToL1(kTensor, info, n, subNSize); // 拷贝 64 * 512
         CopyInMm1BRopeToL1(kRopeTensor, info, n, subNSize); // 拷贝 64 * 64
-        set_flag(PIPE_MTE2, PIPE_MTE1, KV_EVENT0 + (kvL1BufIter % 2));
-        wait_flag(PIPE_MTE2, PIPE_MTE1, KV_EVENT0 + (kvL1BufIter % 2));
+        SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
+        WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
 
         uint32_t kSplitSize = 256;
         uint32_t kSize = BlockAlign<KV_T>(headDim) + BlockAlign<KV_T>(headDimRope);
         uint32_t kLoops = (kSize + kSplitSize - 1) / kSplitSize;
         uint32_t subKSize = kSplitSize;
 
-        wait_flag(PIPE_FIX, PIPE_M, L0C_EVENT0 + cL0BufIter % 2);
+        WaitFlag<HardEvent::FIX_M>(L0C_EVENT0 + cL0BufIter % 2);
         LocalTensor cL0Tensor = cL0TensorPingPong[(cL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
 
         for (uint32_t k = 0; k < kLoops; k++) {
@@ -4001,21 +4001,21 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
                 subKSize = kSize - (kLoops - 1) * kSplitSize;
             }
 
-            wait_flag(PIPE_M, PIPE_MTE1, L0A_EVENT0 + aL0BufIter % 2);
+            WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0A_PP_SIZE / sizeof(KV_T))];
 
             LoadDataMm1A(aL0Tensor, qTensor, k, subKSize);
 
-            set_flag(PIPE_MTE1, PIPE_M, L0A_EVENT0 + aL0BufIter % 2);
-            wait_flag(PIPE_MTE1, PIPE_M, L0A_EVENT0 + aL0BufIter % 2);
+            SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
+            WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
 
-            wait_flag(PIPE_M, PIPE_MTE1, L0B_EVENT0 + bL0BufIter % 2);
+            WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
             LocalTensor<KV_T> bL0Tensor = bL0TensorPingPong[(bL0BufIter % 2) * (L0B_PP_SIZE / sizeof(KV_T))];
 
             LoadDataMm1B(bL0Tensor, kTensor, k, subKSize, subNSize);
 
-            set_flag(PIPE_MTE1, PIPE_M, L0B_EVENT0 + bL0BufIter % 2);
-            wait_flag(PIPE_MTE1, PIPE_M, L0B_EVENT0 + bL0BufIter % 2);
+            SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
+            WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
 
             MmadParams mmadParams;
             mmadParams.m = gSize;
@@ -4027,18 +4027,18 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
             Mmad(cL0Tensor, aL0Tensor, bL0Tensor, mmadParams);
             PipeBarrier<PIPE_M>();
 
-            set_flag(PIPE_M, PIPE_MTE1, L0A_EVENT0 + aL0BufIter % 2);
+            SetFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             aL0BufIter++;
 
-            set_flag(PIPE_M, PIPE_MTE1, L0B_EVENT0 + bL0BufIter % 2);
+            SetFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
             bL0BufIter++;
         }
 
-        set_flag(PIPE_MTE1, PIPE_MTE2, KV_EVENT0 + (kvL1BufIter % 2));
+        SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
         kvL1BufIter++;
 
-        set_flag(PIPE_M, PIPE_FIX, L0C_EVENT0 + cL0BufIter % 2);
-        wait_flag(PIPE_M, PIPE_FIX, L0C_EVENT0 + cL0BufIter % 2);
+        SetFlag<HardEvent::M_FIX>(L0C_EVENT0 + cL0BufIter % 2);
+        WaitFlag<HardEvent::M_FIX>(L0C_EVENT0 + cL0BufIter % 2);
 
         FixpipeParamsV220 fixParams;
         fixParams.nSize = subNSize;
@@ -4048,12 +4048,12 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         fixParams.ndNum = 1;
         Fixpipe(mm1ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * mmResUbSize + n * nSplitSize], cL0Tensor, fixParams);
 
-        set_flag(PIPE_FIX, PIPE_M, L0C_EVENT0 + cL0BufIter % 2);
+        SetFlag<HardEvent::FIX_M>(L0C_EVENT0 + cL0BufIter % 2);
         cL0BufIter++;
     }
 
     if (info.s2Idx + 1 == info.curSInnerLoopTimes) {
-        set_flag(PIPE_MTE1, PIPE_MTE2, Q_EVENT0 + bn % 2);
+        SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + bn % 2);
     }
 }
 
@@ -4068,13 +4068,13 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     uint32_t kSize = Align(info.actualSingleProcessSInnerSize, 16U);
     uint32_t nSize = BlockAlign<KV_T>(headDim);
 
-    wait_flag(PIPE_MTE1, PIPE_MTE2, P_EVENT0 + (pL1BufIter % 2));
+    WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (pL1BufIter % 2));
     LocalTensor<KV_T> pTensor = pL1Tensor[(pL1BufIter % 2) * (L1_P_SIZE / sizeof(KV_T))];
 
     CopyInMm2AToL1(pTensor, info);
 
-    set_flag(PIPE_MTE2, PIPE_MTE1, P_EVENT0 + (pL1BufIter % 2));
-    wait_flag(PIPE_MTE2, PIPE_MTE1, P_EVENT0 + (pL1BufIter % 2));
+    SetFlag<HardEvent::MTE2_MTE1>(P_EVENT0 + (pL1BufIter % 2));
+    WaitFlag<HardEvent::MTE2_MTE1>(P_EVENT0 + (pL1BufIter % 2));
 
     uint32_t nSplitSize = 256;
     uint32_t nLoops = (nSize + nSplitSize - 1) / nSplitSize;
@@ -4093,7 +4093,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         uint32_t subKSize = kSplitSize;
 
         // wait_flag l0c
-        wait_flag(PIPE_FIX, PIPE_M, L0C_EVENT0 + cL0BufIter % 2);
+        WaitFlag<HardEvent::FIX_M>(L0C_EVENT0 + cL0BufIter % 2);
         LocalTensor<MM_OUT_T> cL0Tensor = cL0TensorPingPong[(cL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
 
         for (uint32_t k = 0; k < kloops; k++) { // 128 循环
@@ -4101,30 +4101,30 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
                 subKSize = kTail;
             }
 
-            wait_flag(PIPE_MTE1, PIPE_MTE2, KV_EVENT0 + (kvL1BufIter % 2));
+            WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
             LocalTensor vTensor = kvL1Tensor[(kvL1BufIter % 2) * (L1_KV_SIZE / sizeof(KV_T))];
 
             CopyInMm2BToL1(vTensor, info, k, n, subKSize, subNSize); // 128 * 256
 
-            set_flag(PIPE_MTE2, PIPE_MTE1, KV_EVENT0 + (kvL1BufIter % 2));
-            wait_flag(PIPE_MTE2, PIPE_MTE1, KV_EVENT0 + (kvL1BufIter % 2));
+            SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
+            WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
 
-            wait_flag(PIPE_M, PIPE_MTE1, L0A_EVENT0 + aL0BufIter % 2);
+            WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
 
             LoadDataMm2A(aL0Tensor, pTensor, k, subKSize); // 64 * 128
 
-            set_flag(PIPE_MTE1, PIPE_M, L0A_EVENT0 + aL0BufIter % 2);
-            wait_flag(PIPE_MTE1, PIPE_M, L0A_EVENT0 + aL0BufIter % 2);
+            SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
+            WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
 
             for (uint32_t i = 0; i < 2; i++) { // 256 按照 128 切分两份，这里需要处理尾块
-                wait_flag(PIPE_M, PIPE_MTE1, L0B_EVENT0 + bL0BufIter % 2);
+                WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
                 LocalTensor<KV_T> bL0Tensor = bL0TensorPingPong[(bL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
 
                 LoadDataMm2B(bL0Tensor, vTensor, i, 128, subKSize);
 
-                set_flag(PIPE_MTE1, PIPE_M, L0B_EVENT0 + bL0BufIter % 2);
-                wait_flag(PIPE_MTE1, PIPE_M, L0B_EVENT0 + bL0BufIter % 2);
+                SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
+                WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
 
                 MmadParams mmadParams;
                 mmadParams.m = mSize;
@@ -4137,21 +4137,21 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
 
                 Mmad(destL0C, aL0Tensor, bL0Tensor, mmadParams);
 
-                set_flag(PIPE_M, PIPE_MTE1, L0B_EVENT0 + bL0BufIter % 2);
+                SetFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
                 bL0BufIter++;
             }
 
             PipeBarrier<PIPE_M>();
 
-            set_flag(PIPE_M, PIPE_MTE1, L0A_EVENT0 + aL0BufIter % 2);
+            SetFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             aL0BufIter++;
 
-            set_flag(PIPE_MTE1, PIPE_MTE2, KV_EVENT0 + (kvL1BufIter % 2));
+            SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
             kvL1BufIter++;
         }
 
-        set_flag(PIPE_M, PIPE_FIX, L0C_EVENT0 + cL0BufIter % 2);
-        wait_flag(PIPE_M, PIPE_FIX, L0C_EVENT0 + cL0BufIter % 2);
+        SetFlag<HardEvent::M_FIX>(L0C_EVENT0 + cL0BufIter % 2);
+        WaitFlag<HardEvent::M_FIX>(L0C_EVENT0 + cL0BufIter % 2);
 
         FixpipeParamsV220 fixParams;
         fixParams.nSize = subNSize; // 实现切片大小
@@ -4167,11 +4167,11 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
             Fixpipe(mm2ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n], cL0Tensor, fixParams);
         }
 
-        set_flag(PIPE_FIX, PIPE_M, L0C_EVENT0 + cL0BufIter % 2);
+        SetFlag<HardEvent::FIX_M>(L0C_EVENT0 + cL0BufIter % 2);
         cL0BufIter++;
     }
 
-    set_flag(PIPE_MTE1, PIPE_MTE2, P_EVENT0 + (pL1BufIter % 2));
+    SetFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (pL1BufIter % 2));
     pL1BufIter++;
 }
 
@@ -4189,20 +4189,20 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
             Duplicate(softmaxSumDefaultUb, FLOAT_ZERO, gSize * 32 / sizeof(T));
         } else {
 
-            set_flag(PIPE_MTE1, PIPE_MTE2, Q_EVENT0);
-            set_flag(PIPE_MTE1, PIPE_MTE2, Q_EVENT1);
-            set_flag(PIPE_MTE1, PIPE_MTE2, KV_EVENT0);
-            set_flag(PIPE_MTE1, PIPE_MTE2, KV_EVENT1);
-            set_flag(PIPE_MTE1, PIPE_MTE2, P_EVENT0);
-            set_flag(PIPE_MTE1, PIPE_MTE2, P_EVENT1);
+            SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT0);
+            SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT1);
+            SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT0);
+            SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT1);
+            SetFlag<HardEvent::MTE1_MTE2>(P_EVENT0);
+            SetFlag<HardEvent::MTE1_MTE2>(P_EVENT1);
 
-            set_flag(PIPE_M, PIPE_MTE1, L0A_EVENT0);
-            set_flag(PIPE_M, PIPE_MTE1, L0A_EVENT1);
-            set_flag(PIPE_M, PIPE_MTE1, L0B_EVENT0);
-            set_flag(PIPE_M, PIPE_MTE1, L0B_EVENT1);
+            SetFlag<HardEvent::M_MTE1>(L0A_EVENT0);
+            SetFlag<HardEvent::M_MTE1>(L0A_EVENT1);
+            SetFlag<HardEvent::M_MTE1>(L0B_EVENT0);
+            SetFlag<HardEvent::M_MTE1>(L0B_EVENT1);
 
-            set_flag(PIPE_FIX, PIPE_M, L0C_EVENT0);
-            set_flag(PIPE_FIX, PIPE_M, L0C_EVENT1);
+            SetFlag<HardEvent::FIX_M>(L0C_EVENT0);
+            SetFlag<HardEvent::FIX_M>(L0C_EVENT1);
         }
 
         ExtraInfoMla extraInfo[PRE_LOAD_NUM_MLA];
@@ -4314,20 +4314,20 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
 
         if ASCEND_IS_AIC {
 
-            wait_flag(PIPE_MTE1, PIPE_MTE2, Q_EVENT0);
-            wait_flag(PIPE_MTE1, PIPE_MTE2, Q_EVENT1);
-            wait_flag(PIPE_MTE1, PIPE_MTE2, KV_EVENT0);
-            wait_flag(PIPE_MTE1, PIPE_MTE2, KV_EVENT1);
-            wait_flag(PIPE_MTE1, PIPE_MTE2, P_EVENT0);
-            wait_flag(PIPE_MTE1, PIPE_MTE2, P_EVENT1);
+            WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0);
+            WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT1);
+            WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0);
+            WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT1);
+            WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0);
+            WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT1);
 
-            wait_flag(PIPE_M, PIPE_MTE1, L0A_EVENT0);
-            wait_flag(PIPE_M, PIPE_MTE1, L0A_EVENT1);
-            wait_flag(PIPE_M, PIPE_MTE1, L0B_EVENT0);
-            wait_flag(PIPE_M, PIPE_MTE1, L0B_EVENT1);
+            WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0);
+            WaitFlag<HardEvent::M_MTE1>(L0A_EVENT1);
+            WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0);
+            WaitFlag<HardEvent::M_MTE1>(L0B_EVENT1);
 
-            wait_flag(PIPE_FIX, PIPE_M, L0C_EVENT0);
-            wait_flag(PIPE_FIX, PIPE_M, L0C_EVENT1);
+            WaitFlag<HardEvent::FIX_M>(L0C_EVENT0);
+            WaitFlag<HardEvent::FIX_M>(L0C_EVENT1);
 
 
 
