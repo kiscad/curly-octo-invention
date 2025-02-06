@@ -481,9 +481,16 @@ protected:
     __aicore__ inline void CopyInMm1ARopeToL1(LocalTensor<KV_T>& aL1Tensor, const ExtraInfoMla &info);
     __aicore__ inline void CopyInMm1BToL1(LocalTensor<KV_T>& bL1Tensor, const ExtraInfoMla &info, uint32_t subNid, uint32_t subNSize);
     __aicore__ inline void CopyInMm1BRopeToL1(LocalTensor<KV_T>& bL1Tensor, const ExtraInfoMla &info, uint32_t subNid, uint32_t subNSize);
+    __aicore__ inline void CopyInMm1BToL1ForPA(LocalTensor<KV_T>& bL1Tensor, const uint64_t keyGmBaseOffset,
+        uint32_t copyTotalRowCntAlign, uint32_t copyStartRowCnt, uint32_t nActCopyRowCount);
+    __aicore__ inline void CopyInMm1BRopeToL1ForPA(LocalTensor<KV_T>& bL1Tensor, const uint64_t keyGmBaseOffset,
+        uint32_t copyTotalRowCntAlign, uint32_t copyStartRowCnt, uint32_t nActCopyRowCount);
     __aicore__ inline void CopyInMm2AToL1(LocalTensor<KV_T>& aL1Tensor, const ExtraInfoMla &info);
     __aicore__ inline void CopyInMm2BToL1(LocalTensor<KV_T>& aL1Tensor, const ExtraInfoMla &info, uint32_t subKid,
                                           uint32_t subNid, uint32_t subKSize, uint32_t subNSize);
+    __aicore__ inline void CopyInMm2BToL1ForPA(LocalTensor<KV_T>& bL1Tensor, const uint64_t valueGmBaseOffset,
+        uint32_t copyTotalRowCntAlign, uint32_t copyStartRowCnt, uint32_t nActCopyRowCount,
+        uint32_t copyStartColumnCount, uint32_t copyColumnCount);
 
     __aicore__ inline void LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t idx, uint32_t kSize);
     __aicore__ inline void LoadDataMm1B(LocalTensor<KV_T>& bL0Tensor, LocalTensor<KV_T>& bL1Tensor, uint32_t idx, uint32_t kSize, uint32_t nSize);
@@ -3793,6 +3800,71 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyInMm1BRopeT
 }
 
 template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyInMm1BToL1ForPA(
+    LocalTensor<KV_T>& bL1Tensor, const uint64_t keyGmBaseOffset, uint32_t copyTotalRowCntAlign,
+    uint32_t copyStartRowCnt, uint32_t nActCopyRowCount)
+{
+    uint64_t dStride = headDim;
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+        dStride = headDim * kvHeadNum;
+    }
+
+    uint32_t blockElementCnt = 32 / sizeof(KV_T);
+    if constexpr (KVINT4) {
+        blockElementCnt = 64;
+    }
+
+    Nd2NzParams mm1Nd2NzParamsForB;
+    mm1Nd2NzParamsForB.ndNum = 1;
+    mm1Nd2NzParamsForB.nValue = nActCopyRowCount;
+    if constexpr (KVINT4) {
+        mm1Nd2NzParamsForB.dValue = headDim / 2;
+        mm1Nd2NzParamsForB.srcDValue = dStride / 2;
+    } else {
+        mm1Nd2NzParamsForB.dValue = headDim;
+        mm1Nd2NzParamsForB.srcDValue = dStride;
+    }
+    mm1Nd2NzParamsForB.dstNzC0Stride = copyTotalRowCntAlign;
+    mm1Nd2NzParamsForB.dstNzNStride = 1;
+    mm1Nd2NzParamsForB.srcNdMatrixStride = 0;
+    mm1Nd2NzParamsForB.dstNzMatrixStride = 0;
+    DataCopy(bL1Tensor[copyStartRowCnt * blockElementCnt], keyGm[keyGmBaseOffset], mm1Nd2NzParamsForB);
+
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyInMm1BRopeToL1ForPA(
+    LocalTensor<KV_T>& bL1Tensor, const uint64_t kRopeGmBaseOffset, uint32_t copyTotalRowCntAlign,
+    uint32_t copyStartRowCnt, uint32_t nActCopyRowCount)
+{
+    uint64_t dStride = headDimRope;
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+        dStride = headDimRope * kvHeadNum;
+    }
+
+    uint32_t blockElementCnt = 32 / sizeof(KV_T);
+    if constexpr (KVINT4) {
+        blockElementCnt = 64;
+    }
+
+    Nd2NzParams mm1Nd2NzParamsForB;
+    mm1Nd2NzParamsForB.ndNum = 1;
+    mm1Nd2NzParamsForB.nValue = nActCopyRowCount;
+    if constexpr (KVINT4) {
+        mm1Nd2NzParamsForB.dValue = headDimRope / 2;
+        mm1Nd2NzParamsForB.srcDValue = dStride / 2;
+    } else {
+        mm1Nd2NzParamsForB.dValue = headDimRope;
+        mm1Nd2NzParamsForB.srcDValue = dStride;
+    }
+    mm1Nd2NzParamsForB.dstNzC0Stride = copyTotalRowCntAlign;
+    mm1Nd2NzParamsForB.dstNzNStride = 1;
+    mm1Nd2NzParamsForB.srcNdMatrixStride = 0;
+    mm1Nd2NzParamsForB.dstNzMatrixStride = 0;
+    DataCopy(bL1Tensor[copyStartRowCnt * blockElementCnt], kRopeGm[kRopeGmBaseOffset], mm1Nd2NzParamsForB);
+}
+
+template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor,
                                                                               LocalTensor<KV_T>& aL1Tensor,
                                                                               uint32_t idx, uint32_t kSize)
@@ -3870,6 +3942,38 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyInMm2BToL1(
     // 拷贝 128 * 256
     auto srcGm = keyGm[info.tensorBOffset + subKid * 128 * dStride + subNid * 256];
     CopyGmToL1(bL1Tensor, srcGm, subKSize, subNSize, dStride);
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyInMm2BToL1ForPA(LocalTensor<KV_T>& bL1Tensor,
+    const uint64_t valueGmBaseOffset, uint32_t copyTotalRowCntAlign, uint32_t copyStartRowCnt, uint32_t nActCopyRowCount,
+    uint32_t copyStartColumnCount, uint32_t copyColumnCount)
+{
+    uint64_t step = headDim;
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+        step = headDim * kvHeadNum;
+    }
+
+    uint32_t blockElementCnt = 32 / sizeof(KV_T);
+    if constexpr (KVINT4) {
+        blockElementCnt = 64;
+    }
+
+    Nd2NzParams mm1Nd2NzParamsForB;
+    mm1Nd2NzParamsForB.ndNum = 1;
+    mm1Nd2NzParamsForB.nValue = nActCopyRowCount;
+    if constexpr (KVINT4) {
+        mm1Nd2NzParamsForB.dValue = copyColumnCount / 2;
+        mm1Nd2NzParamsForB.srcDValue = step / 2;
+    } else {
+        mm1Nd2NzParamsForB.dValue = copyColumnCount;
+        mm1Nd2NzParamsForB.srcDValue = step;
+    }
+    mm1Nd2NzParamsForB.dstNzC0Stride = copyTotalRowCntAlign;
+    mm1Nd2NzParamsForB.dstNzNStride = 1;
+    mm1Nd2NzParamsForB.srcNdMatrixStride = 0;
+    mm1Nd2NzParamsForB.dstNzMatrixStride = 0;
+    DataCopy(bL1Tensor[copyStartRowCnt * blockElementCnt], valueGm[valueGmBaseOffset + copyStartColumnCount], mm1Nd2NzParamsForB);
 }
 
 
@@ -3988,9 +4092,11 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     uint32_t nloops = (nSize + nSplitSize - 1) / nSplitSize;
     uint32_t nTail = nSize - (nloops - 1) * nSplitSize;
     uint32_t subNSize = nSplitSize;
+    uint32_t subNSizeAct = nSplitSize;
 
     for (uint32_t n = 0; n < nloops; n++) {
         if (n == nloops - 1) {
+            subNSizeAct = nTail;
             subNSize = Align(nTail, 16U);
         }
 
@@ -3998,8 +4104,40 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         LocalTensor<KV_T> kTensor = kvL1Tensor[(kvL1BufIter % 2) * (L1_KV_SIZE / sizeof(KV_T))];
         LocalTensor<KV_T> kRopeTensor = kTensor[subNSize * BlockAlign<KV_T>(headDim)];
 
-        CopyInMm1BToL1(kTensor, info, n, subNSize); // 拷贝 64 * 512
-        CopyInMm1BRopeToL1(kRopeTensor, info, n, subNSize); // 拷贝 64 * 64
+        if constexpr (PAGE_ATTENTION) {
+            uint64_t blockTableBaseOffset = info.bIdx * maxBlockNumPerBatch;
+            uint32_t curSeqIdx = info.s2BatchOffset + n * nSplitSize;
+            uint32_t copyFinishRowCnt = 0;
+            while (copyFinishRowCnt < subNSizeAct) {
+                uint64_t blockIdOffset = curSeqIdx / kvCacheBlockSize; // 获取blcok table上的索引
+                uint64_t reaminRowCnt = curSeqIdx % kvCacheBlockSize;  // 获取在单个块上超出的行数
+                uint64_t idInBlockTable =
+                    blockTableGm.GetValue(blockTableBaseOffset + blockIdOffset); // 从block table上的获取编号
+                // 计算可以拷贝行数
+                uint32_t copyRowCnt = kvCacheBlockSize - reaminRowCnt;
+                if (copyFinishRowCnt + copyRowCnt > subNSizeAct) {
+                    copyRowCnt = subNSizeAct - copyFinishRowCnt;
+                }
+                uint64_t keyOffset = idInBlockTable * kvCacheBlockSize * headDim * kvHeadNum;
+                uint64_t kRopeOffset = idInBlockTable * kvCacheBlockSize * headDimRope * kvHeadNum;
+                if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+                    keyOffset += (uint64_t)(info.n2Idx * headDim) + reaminRowCnt * headDim * kvHeadNum;
+                    kRopeOffset += (uint64_t)(info.n2Idx * headDimRope) + reaminRowCnt * headDimRope * kvHeadNum;
+                } else {
+                    keyOffset += (uint64_t)(info.n2Idx * headDim * kvCacheBlockSize) + reaminRowCnt * headDim;
+                    kRopeOffset += (uint64_t)(info.n2Idx * headDimRope * kvCacheBlockSize) + reaminRowCnt * headDimRope;
+                }
+                CopyInMm1BToL1ForPA(kTensor, keyOffset, subNSize, copyFinishRowCnt, subNSizeAct);
+                CopyInMm1BRopeToL1ForPA(kRopeTensor, kRopeOffset, subNSize, copyFinishRowCnt, subNSizeAct);
+
+                // 更新循环变量
+                copyFinishRowCnt += copyRowCnt;
+                curSeqIdx += copyRowCnt;
+            }
+        } else {
+            CopyInMm1BToL1(kTensor, info, n, subNSize); // 拷贝 64 * 512
+            CopyInMm1BRopeToL1(kRopeTensor, info, n, subNSize); // 拷贝 64 * 64
+        }
         SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
         WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
 
@@ -4106,6 +4244,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         uint32_t kloops = (kSize + kSplitSize - 1) / kSplitSize;
         uint32_t kTail = kSize - (kloops - 1) * kSplitSize;
         uint32_t subKSize = kSplitSize;
+        uint32_t subKSizeAct = kSplitSize;
 
         // wait_flag l0c
         WaitFlag<HardEvent::FIX_M>(L0C_EVENT0 + cL0BufIter % 2);
@@ -4113,13 +4252,42 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
 
         for (uint32_t k = 0; k < kloops; k++) { // 128 循环
             if (k == kloops - 1) {
-                subKSize = kTail;
+                subKSizeAct = kTail;
+                subKSize = Align(kTail, 16U);
             }
 
             WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
             LocalTensor vTensor = kvL1Tensor[(kvL1BufIter % 2) * (L1_KV_SIZE / sizeof(KV_T))];
 
-            CopyInMm2BToL1(vTensor, info, k, n, subKSize, subNSize); // 128 * 256
+            if constexpr (PAGE_ATTENTION) {
+                uint64_t blockTableBaseOffset = info.bIdx * maxBlockNumPerBatch;
+                uint32_t curSeqIdx = info.s2BatchOffset + k * kSplitSize;
+                uint32_t copyFinishRowCnt = 0;
+                while (copyFinishRowCnt < subKSizeAct) {
+                    uint64_t blockIdOffset = curSeqIdx / kvCacheBlockSize; // 获取blcok table上的索引
+                    uint64_t reaminRowCnt = curSeqIdx % kvCacheBlockSize;  // 获取在单个块上超出的行数
+                    uint64_t idInBlockTable =
+                        blockTableGm.GetValue(blockTableBaseOffset + blockIdOffset); // 从block table上的获取编号
+                    // 计算可以拷贝行数
+                    uint32_t copyRowCnt = kvCacheBlockSize - reaminRowCnt;
+                    if (copyFinishRowCnt + copyRowCnt > subKSizeAct) {
+                        copyRowCnt = subKSizeAct - copyFinishRowCnt;
+                    }
+                    uint64_t valueOffset = idInBlockTable * kvCacheBlockSize * headDim * kvHeadNum;
+                    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+                        valueOffset += (uint64_t)(info.n2Idx * headDim) + reaminRowCnt * headDim * kvHeadNum;
+                    } else {
+                        valueOffset += (uint64_t)(info.n2Idx * headDim * kvCacheBlockSize) + reaminRowCnt * headDim;
+                    }
+                    CopyInMm2BToL1ForPA(vTensor, valueOffset, subKSize, copyFinishRowCnt, copyRowCnt, n * nSplitSize, subNSize);
+
+                    // 更新循环变量
+                    copyFinishRowCnt += copyRowCnt;
+                    curSeqIdx += copyRowCnt;
+                }
+            } else {
+                CopyInMm2BToL1(vTensor, info, k, n, subKSize, subNSize); // 128 * 256
+            }
 
             SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
             WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
