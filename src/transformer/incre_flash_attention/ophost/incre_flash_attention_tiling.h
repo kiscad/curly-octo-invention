@@ -27,6 +27,7 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "register/op_def_registry.h"
 
+constexpr uint32_t DEAL_BN2_NUM = 2;
 const uint32_t MAX_CORE_NUM = 50;
 const uint32_t MAX_SIZE_BATCH = 256U;
 #ifdef ASCENDC_OP_TEST
@@ -182,6 +183,9 @@ struct IncreFlashAttentionContext {
     OptionalParaInfo keySharedPrefix;
     OptionalParaInfo valueSharedPrefix;
     OptionalParaInfo actualSharedPrefixLen;
+    OptionalParaInfo queryRope;
+    OptionalParaInfo keyRope;
+
     RequiredParaInfo attenOut;
     const uint32_t *numHeads;
     const float *scaleValue;
@@ -215,8 +219,11 @@ enum class TilingInOutMode : uint32_t {
 
 enum class IfaPerfMode : uint32_t {
     NORMAL = 0,
-    BMM_ALL_BY_VEC,
-    C1_V1
+    BMM_ALL_BY_VEC, // 1
+    C1_V1, // 2
+    CUBE_VIEW_MM, // 3
+    CUBE_VIEW_MM_FULL_LOAD, // 4
+    CUBE_VIEW_MM_MLA  // 5
 };
 
 enum IfaSocVersion : uint32_t {
@@ -300,10 +307,16 @@ private:
     ge::graphStatus ProcessKVPaddingSize();
     ge::graphStatus ProcessSharedPrefix();
     ge::graphStatus ProcessSharedPrefixLen();
+    ge::graphStatus ProcessMlaRope();
+
     void SetupPerfMode();
     bool EnableAllVec();
+    bool EnableCubeViewMM();
+    bool EnableCubeViewMMFullLoad();
     bool EnableC1V1();
     void UpdatePerfMode();
+    void SetCoreNum();
+    void SetDealBN2Num();
 
     ge::graphStatus InitInOutMode();
     ge::graphStatus CheckBaseInputsNull();
@@ -375,7 +388,10 @@ private:
     void SetSparseStartIdx(const std::vector<int64_t> &sparseValidArray, int64_t totalSize, int64_t validAivNum,
                            uint32_t *sparseStartIdx, int64_t splitFactorSize);
 
-    bool IsFlashDecode() const;
+    bool IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode) const;
+    bool DealSameSeqEachBatch();
+    bool HasZeroSeqBatch();
+
     ge::graphStatus SplitBN_V0();
     ge::graphStatus SplitBNS();
 
@@ -486,6 +502,11 @@ private:
 
     uint32_t actualLenDims_ = 0;
     uint32_t maxActualseq_ = 0;
+    bool isSameActualseq_ = true;
+    bool isSameSeqAllKVTensor_ = true;
+    bool hasZeroActualseq_ = false;
+    bool hasZeroSeqKVTensor_ = false;
+    uint32_t dealBN2Num_ = DEAL_BN2_NUM;
 
     // flash config
     uint32_t sInnerLoopTimes_ = 0;
@@ -522,6 +543,8 @@ private:
     // softmaxLse
     bool softmaxLseFlag_ = false;
     bool tilingSinkFlag_ = false;
+    
+    bool ropeFlag_ = false;
 
     bool sysPrefixFlag_ = false;
     bool isSysPrefixTiling_ = false;

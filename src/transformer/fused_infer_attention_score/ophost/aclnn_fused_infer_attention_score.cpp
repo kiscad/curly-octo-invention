@@ -27,7 +27,8 @@ extern aclnnStatus aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
     const aclTensor *keyAntiquantScale, const aclTensor *keyAntiquantOffset,
     const aclTensor *valueAntiquantScale, const aclTensor *valueAntiquantOffset,
     const aclTensor *keySharedPrefix, const aclTensor *valueSharedPrefix,
-    const aclIntArray *actualSharedPrefixLen, int64_t numHeads, double scaleValue, int64_t preTokens,
+    const aclIntArray *actualSharedPrefixLen, const aclIntArray *query_rope, const aclIntArray *key_rope,
+    int64_t numHeads, double scaleValue, int64_t preTokens,
     int64_t nextTokens, char *inputLayout,
     int64_t numKeyValueHeads, int64_t sparseMode, int64_t innerPrecise,
     int64_t blockSize, int64_t antiquantMode, bool softmaxLseFlag,
@@ -61,7 +62,8 @@ aclnnStatus aclnnFusedInferAttentionScoreGetWorkspaceSize(
     aclnnStatus ret = aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
         query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKv, deqScale1, quantScale1, deqScale2,
         quantScale2, quantOffset2, antiquantScale, antiquantOffset, blockTable, queryPaddingSize, kvPaddingSize,
-        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, numHeads, scaleValue, preTokens, nextTokens,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+        numHeads, scaleValue, preTokens, nextTokens,
         inputLayout, numKeyValueHeads, sparseMode, innerPrecise, blockSize, antiquantMode, softmaxLseFlag, 0, 0,
         attentionOut, placeHolder, workspaceSize, executor);
     if (softmaxLseFlag == false) {

@@ -391,6 +391,11 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.valueSharedPrefix.desc = context.GetOptionalInputDesc(VALUE_SHARED_PREFIX_INDEX);
     ifaContext.actualSharedPrefixLen.tensor = context.GetOptionalInputTensor(ACTUAL_SHARED_PREFIX_LEN_INDEX);
 
+    ifaContext.queryRope.tensor = context.GetOptionalInputTensor(QUERY_ROPE_INDEX);
+    ifaContext.queryRope.desc = context.GetOptionalInputDesc(QUERY_ROPE_INDEX);
+    ifaContext.keyRope.tensor = context.GetOptionalInputTensor(KEY_ROPE_INDEX);
+    ifaContext.keyRope.desc = context.GetOptionalInputDesc(KEY_ROPE_INDEX);
+
     auto attrs = context.GetAttrs();
     OPS_ERR_IF(attrs == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "attrs got from ge is nullptr"),
                return ge::GRAPH_FAILED);
@@ -423,7 +428,7 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
     auto tempQ = context->GetInputShape(QUERY_INDEX);
     auto tempOut = context->GetOutputShape(ATTENTION_OUT_INDEX);
     auto tempLse = context->GetOutputShape(SOFTMAX_LSE_INDEX);
-    uint32_t maxDlimit = 512;
+    uint32_t maxDlimit = 1024;
     uint32_t tempD = 1;
     OPS_ERR_IF((tempQ == nullptr), OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Query input is null pointer!"),
                return ge::GRAPH_FAILED);
@@ -558,6 +563,8 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .keySharedPrefix = {nullptr, nullptr},
                                               .valueSharedPrefix = {nullptr, nullptr},
                                               .actualSharedPrefixLen = {nullptr, nullptr}, // Initialize ifa context
+                                              .queryRope = {nullptr, nullptr},
+                                              .keyRope = {nullptr, nullptr},
                                               .attenOut = {nullptr, nullptr},
                                               .numHeads = nullptr,
                                               .scaleValue = nullptr,

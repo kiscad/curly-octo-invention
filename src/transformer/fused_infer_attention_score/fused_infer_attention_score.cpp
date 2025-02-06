@@ -30,6 +30,7 @@ extern "C" __global__ __aicore__ void fused_infer_attention_score(__gm__ uint8_t
                                                              __gm__ uint8_t* keyAntiquantScale, __gm__ uint8_t* keyAntiquantOffset,
                                                              __gm__ uint8_t* valueAntiquantScale, __gm__ uint8_t* valueAntiquantOffset,
                                                              __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
+                                                             __gm__ uint8_t* queryRope, __gm__ uint8_t* keyRope,
                                                              __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                                              __gm__ uint8_t* tiling) {
   // judge ifa or pfa by range of tilingKey
@@ -46,7 +47,7 @@ extern "C" __global__ __aicore__ void fused_infer_attention_score(__gm__ uint8_t
     incre_flash_attention_FIAS(query, key, value, pse_shift, attenMask, actualSeqLengthsKV, deq_scale1, quant_scale1, deq_scale2,
                           quant_scale2, quant_offset2, antiquantScale, antiquantOffset, blocktable, kvPaddingSize,
                           keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset,
-                          keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen,
+                          keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, queryRope, keyRope,
                           attentionOut, softmaxLse, workspace, tiling);
   }
 }

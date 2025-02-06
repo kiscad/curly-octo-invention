@@ -168,6 +168,8 @@ constexpr uint32_t IFA_MAX_REPEAT_TIMES = 256;
 #define FP32_ONE_BLOCK_SIZE 8
 #define ALIGN_BLOCK_SIZE 16
 
+constexpr uint32_t REPEATE_STRIDE_UP_BOUND = 256; // repeat stride不能超过256
+
 enum class LAYOUT {
     BSH = 0,
     SBH,
@@ -199,25 +201,76 @@ __aicore__ inline void VecMulMat(LocalTensor<float> dstUb, LocalTensor<float> sr
     // vec mul by row
     // dstUb[i, j] = src0Ub[j] * src1Ub[i, j],
     // src0Ub:[1, columnCount] src1Ub:[dealRowCount, actualColumnCount] dstUb:[dealRowCount, columnCount]
+    if (columnCount < REPEATE_STRIDE_UP_BOUND * FP32_BLOCK_ELEMENT_NUM) { // dstRepStride为0~255,columnCount需要小于2048
+        BinaryRepeatParams repeatParams;
+        repeatParams.dstBlkStride = 1;
+        repeatParams.src0BlkStride = 1;
+        repeatParams.src1BlkStride = 1;
+        repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        repeatParams.src0RepStride = 0;
+        repeatParams.src1RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        uint32_t mask = FP32_REPEAT_ELEMENT_NUM;
+        uint32_t loopCount = actualColumnCount / mask;
+        uint32_t remainCount = actualColumnCount % mask;
+        uint32_t offset = 0;
+        for (int i = 0; i < loopCount; i++) {
+            // offset = i * mask
+            Mul(dstUb[offset], src0Ub[offset], src1Ub[offset], mask, dealRowCount, repeatParams);
+            offset += mask;
+        }
+        if (remainCount > 0) {
+            // offset = loopCount * mask
+            Mul(dstUb[offset], src0Ub[offset], src1Ub[offset], remainCount, dealRowCount, repeatParams);
+        }
+    } else {
+        uint32_t offset = 0;
+        for (int i = 0; i < dealRowCount; i++) {
+            Mul(dstUb[offset], src0Ub, src1Ub[offset], actualColumnCount);
+            offset += columnCount;
+        }
+    }
+}
+
+__aicore__ inline void VecMulBlkMat(LocalTensor<float> dstUb, LocalTensor<float> src0Ub, LocalTensor<float> src1Ub,
+                                 uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
+{
+    // vec mul by row
+    // src0Ub:[1, columnCount] src1Ub:[dealRowCount, 8] dstUb:[dealRowCount, columnCount]
     BinaryRepeatParams repeatParams;
-    repeatParams.dstBlkStride = 1;
-    repeatParams.src0BlkStride = 1;
-    repeatParams.src1BlkStride = 1;
-    repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
-    repeatParams.src0RepStride = 0;
-    repeatParams.src1RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
     uint32_t mask = FP32_REPEAT_ELEMENT_NUM;
     uint32_t loopCount = actualColumnCount / mask;
     uint32_t remainCount = actualColumnCount % mask;
-    uint32_t offset = 0;
-    for (int i = 0; i < loopCount; i++) {
-    // offset = i * mask
-        Mul(dstUb[offset], src0Ub[offset], src1Ub[offset], mask, dealRowCount, repeatParams);
-        offset += mask;
-    }
-    if (remainCount > 0) {
-    // offset = loopCount * mask
-        Mul(dstUb[offset], src0Ub[offset], src1Ub[offset], remainCount, dealRowCount, repeatParams);
+    if (columnCount < REPEATE_STRIDE_UP_BOUND * FP32_BLOCK_ELEMENT_NUM) { // dstRepStride为0~255,columnCount需要小于2048
+        // [1, columnCount] * [dealRowCount, 8]
+        repeatParams.src0BlkStride = 1;
+        repeatParams.src0RepStride = 0;
+        repeatParams.src1BlkStride = 0;
+        repeatParams.src1RepStride = 1;
+        repeatParams.dstBlkStride = 1;
+        repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        uint32_t offset = 0;
+        for (uint32_t i = 0; i < loopCount; i++) {
+            Mul(dstUb[offset], src0Ub[offset], src1Ub, mask, dealRowCount, repeatParams);
+            offset += mask;
+        }
+        if (remainCount > 0) {
+            Mul(dstUb[offset], src0Ub[offset], src1Ub, remainCount, dealRowCount, repeatParams);
+        }
+    } else {
+        // [1, columnCount] * [1, 8]
+        repeatParams.src0BlkStride = 1;
+        repeatParams.src0RepStride = 8;
+        repeatParams.src1BlkStride = 0;
+        repeatParams.src1RepStride = 0;
+        repeatParams.dstBlkStride = 1;
+        repeatParams.dstRepStride = 8;
+        for (uint32_t i = 0; i < dealRowCount; i++) {
+            Mul(dstUb[i * columnCount], src0Ub, src1Ub[i * FP32_BLOCK_ELEMENT_NUM], mask, loopCount, repeatParams);
+            if (remainCount > 0) {
+                Mul(dstUb[i * columnCount + loopCount * mask], src0Ub[loopCount * mask],
+                    src1Ub[i * FP32_BLOCK_ELEMENT_NUM], remainCount, 1, repeatParams);
+            }
+        }
     }
 }
 
@@ -227,24 +280,32 @@ __aicore__ inline void VecAddMat(LocalTensor<float> dstUb, LocalTensor<float> sr
     // vec add by row
     // dstUb[i, j] = src0Ub[j] + src1Ub[i, j],
     // src0Ub:[1, columnCount] src1Ub:[dealRowCount, columnCount] dstUb:[dealRowCount, columnCount]
-    BinaryRepeatParams repeatParams;
-    repeatParams.dstBlkStride = 1;
-    repeatParams.src0BlkStride = 1;
-    repeatParams.src1BlkStride = 1;
-    repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
-    repeatParams.src0RepStride = 0;
-    repeatParams.src1RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
-    uint32_t mask = FP32_REPEAT_ELEMENT_NUM;
-    uint32_t loopCount = actualColumnCount / mask;
-    uint32_t remainCount = actualColumnCount % mask;
+    if (columnCount < REPEATE_STRIDE_UP_BOUND * FP32_BLOCK_ELEMENT_NUM) { // dstRepStride为0~255,columnCount需要小于2048
+        BinaryRepeatParams repeatParams;
+        repeatParams.dstBlkStride = 1;
+        repeatParams.src0BlkStride = 1;
+        repeatParams.src1BlkStride = 1;
+        repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        repeatParams.src0RepStride = 0;
+        repeatParams.src1RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        uint32_t mask = FP32_REPEAT_ELEMENT_NUM;
+        uint32_t loopCount = actualColumnCount / mask;
+        uint32_t remainCount = actualColumnCount % mask;
 
-    uint64_t offset = 0;
-    for (int i = 0; i < loopCount; i++) {
-        Add(dstUb[offset], src0Ub[offset], src1Ub[offset], mask, dealRowCount, repeatParams);
-        offset += mask;
-    }
-    if (remainCount > 0) {
-        Add(dstUb[offset], src0Ub[offset], src1Ub[offset], remainCount, dealRowCount, repeatParams);
+        uint64_t offset = 0;
+        for (int i = 0; i < loopCount; i++) {
+            Add(dstUb[offset], src0Ub[offset], src1Ub[offset], mask, dealRowCount, repeatParams);
+            offset += mask;
+        }
+        if (remainCount > 0) {
+            Add(dstUb[offset], src0Ub[offset], src1Ub[offset], remainCount, dealRowCount, repeatParams);
+        }
+    } else {
+        uint32_t offset = 0;
+        for (int i = 0; i < dealRowCount; i++) {
+            Add(dstUb[offset], src0Ub, src1Ub[offset], actualColumnCount);
+            offset += columnCount;
+        }
     }
 }
 
@@ -300,42 +361,60 @@ __aicore__ inline void RowMuls(LocalTensor<float> dstUb, LocalTensor<float> src0
     // dstUb[i, (j * 8) : (j * 8 + 7)] = src0Ub[i, (j * 8) : (j * 8 + 7)] * src1Ub[i, 0 : 7]
     // src0Ub:[dealRowCount, columnCount] src1Ub:[dealRowCount, FP32_BLOCK_ELEMENT_NUM] dstUb:[dealRowCount,
     // columnCount]
+    // dealRowCount is repeat times, must be less 256
     uint32_t dtypeMask = FP32_REPEAT_ELEMENT_NUM;
     uint32_t dLoop = actualColumnCount / dtypeMask;
     uint32_t dRemain = actualColumnCount % dtypeMask;
+    if (columnCount < REPEATE_STRIDE_UP_BOUND * FP32_BLOCK_ELEMENT_NUM) {
+        BinaryRepeatParams repeatParams;
+        repeatParams.src0BlkStride = 1;
+        repeatParams.src1BlkStride = 0;
+        repeatParams.dstBlkStride = 1;
+        repeatParams.src0RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        repeatParams.src1RepStride = 1;
+        repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
 
-    BinaryRepeatParams repeatParams;
-    repeatParams.src0BlkStride = 1;
-    repeatParams.src1BlkStride = 0;
-    repeatParams.dstBlkStride = 1;
-    repeatParams.src0RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
-    repeatParams.src1RepStride = 1;
-    repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        uint32_t columnRepeatCount = dLoop;
+        if (columnRepeatCount <= dealRowCount) {
+            uint32_t offset = 0;
+            for (uint32_t i = 0; i < dLoop; i++) {
+                // offset = i * dtypeMask
+                Mul(dstUb[offset], src0Ub[offset], src1Ub, dtypeMask, dealRowCount, repeatParams);
+                offset += dtypeMask;
+            }
+        } else {
+            BinaryRepeatParams columnRepeatParams;
+            columnRepeatParams.src0BlkStride = 1;
+            columnRepeatParams.src1BlkStride = 0;
+            columnRepeatParams.dstBlkStride = 1;
+            columnRepeatParams.src0RepStride = 8; // 列方向上两次repeat起始地址间隔dtypeMask=64个元素，即8个block
+            columnRepeatParams.src1RepStride = 0;
+            columnRepeatParams.dstRepStride = 8; // 列方向上两次repeat起始地址间隔dtypeMask=64个元素，即8个block
+            for (uint32_t i = 0; i < dealRowCount; i++) {
+                Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * FP32_BLOCK_ELEMENT_NUM], dtypeMask,
+                    columnRepeatCount, columnRepeatParams);
+            }
+        }
 
-    uint32_t columnRepeatCount = dLoop;
-    if (columnRepeatCount <= dealRowCount) {
-        uint32_t offset = 0;
-        for (uint32_t i = 0; i < dLoop; i++) {
-            // offset = i * dtypeMask
-            Mul(dstUb[offset], src0Ub[offset], src1Ub, dtypeMask, dealRowCount, repeatParams);
-            offset += dtypeMask;
+        if (dRemain > 0) {
+            Mul(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub, dRemain, dealRowCount, repeatParams);
         }
     } else {
-        BinaryRepeatParams columnRepeatParams;
-        columnRepeatParams.src0BlkStride = 1;
-        columnRepeatParams.src1BlkStride = 0;
-        columnRepeatParams.dstBlkStride = 1;
-        columnRepeatParams.src0RepStride = 8; // 列方向上两次repeat起始地址间隔dtypeMask=64个元素，即8个block
-        columnRepeatParams.src1RepStride = 0;
-        columnRepeatParams.dstRepStride = 8; // 列方向上两次repeat起始地址间隔dtypeMask=64个元素，即8个block
+        BinaryRepeatParams repeatParams;
+        repeatParams.src0RepStride = 8;
+        repeatParams.src0BlkStride = 1;
+        repeatParams.src1RepStride = 0;
+        repeatParams.src1BlkStride = 0;
+        repeatParams.dstRepStride = 8;
+        repeatParams.dstBlkStride = 1;
         for (uint32_t i = 0; i < dealRowCount; i++) {
-            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * FP32_BLOCK_ELEMENT_NUM], dtypeMask,
-                columnRepeatCount, columnRepeatParams);
+            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * FP32_BLOCK_ELEMENT_NUM],
+                dtypeMask, dLoop, repeatParams);
+            if (dRemain > 0) {
+                Mul(dstUb[i * columnCount + dLoop * dtypeMask], src0Ub[i * columnCount + dLoop * dtypeMask],
+                    src1Ub[i * FP32_BLOCK_ELEMENT_NUM], dRemain, 1, repeatParams);
+            }
         }
-    }
-
-    if (dRemain > 0) {
-        Mul(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub, dRemain, dealRowCount, repeatParams);
     }
 }
 
@@ -374,6 +453,62 @@ __aicore__ inline void RowSum(LocalTensor<float> &dstUb, LocalTensor<float> srcU
                    columnCount / (BYTE_BLOCK / sizeof(float)));
 }
 
+__aicore__ inline uint32_t GetMinPowerTwo(uint32_t cap)
+{
+    uint32_t i = 1;
+    while (i < cap) {
+        i = i << 1;
+    }
+    return i;
+}
+
+__aicore__ inline void RowSumForLongColumnCount(LocalTensor<float> &dstUb, LocalTensor<float> srcUb, uint32_t dealRowCount,
+                              uint32_t columnCount, uint32_t actualColumnCount)
+{
+    // sum by row, 按行求和
+    // dstUb[i] = sum(srcUb[i, :])
+    // src0Ub:[dealRowCount, columnCount] dstUb:[1, dealRowCount]
+    // columnCount要求32元素对齐
+    uint32_t newColumnCount = columnCount;
+    uint32_t newActualColumnCount = actualColumnCount;
+    if (columnCount >= REPEATE_STRIDE_UP_BOUND * FP32_BLOCK_ELEMENT_NUM) {
+        uint32_t split = GetMinPowerTwo(actualColumnCount);
+        split = split >> 1;
+
+        // deal tail
+        uint32_t offset = 0;
+        for (uint32_t i = 0; i < dealRowCount; i++) {
+            Add(srcUb[offset], srcUb[offset], srcUb[offset + split], actualColumnCount - split);
+            offset += columnCount;
+        }
+        pipe_barrier(PIPE_V);
+
+        uint32_t validLen = split;
+        while (validLen > 1024) {
+            uint32_t copyLen = validLen / 2;
+
+            offset = 0;
+            for (uint32_t i = 0; i < dealRowCount; i++) {
+                Add(srcUb[offset], srcUb[offset], srcUb[offset + copyLen], copyLen);
+                offset += columnCount;
+            }
+            pipe_barrier(PIPE_V);
+
+            validLen = copyLen;
+        }
+
+        for (uint32_t i = 0; i < dealRowCount; i++) {
+            DataCopy(srcUb[i * validLen], srcUb[i * columnCount], validLen);
+            pipe_barrier(PIPE_V);
+        }
+
+        newColumnCount = validLen;
+        newActualColumnCount = validLen;
+    }
+
+    RowSum(dstUb, srcUb, dealRowCount, newColumnCount, newActualColumnCount);
+}
+
 __aicore__ inline void RowMax(LocalTensor<float> &dstUb, LocalTensor<float> &srcUb, uint32_t dealRowCount,
                               uint32_t columnCount, uint32_t actualColumnCount)
 {
@@ -408,5 +543,153 @@ __aicore__ inline void RowMax(LocalTensor<float> &dstUb, LocalTensor<float> &src
     WholeReduceMax(dstUb, srcUb, (actualColumnCount < dtypeMask) ? actualColumnCount : dtypeMask, dealRowCount, 1, 1,
                    columnCount / FP32_BLOCK_ELEMENT_NUM, ReduceOrder::ORDER_ONLY_VALUE);
 }
+
+__aicore__ inline void RowMaxForLongColumnCount(LocalTensor<float> &dstUb, LocalTensor<float> srcUb, uint32_t dealRowCount,
+                              uint32_t columnCount, uint32_t actualColumnCount)
+{
+    // max by row, 按行求最大值
+    // dstUb[i] = max(srcUb[i, :])
+    // src0Ub:[dealRowCount, columnCount] dstUb:[1, dealRowCount]
+    uint32_t newColumnCount = columnCount;
+    uint32_t newActualColumnCount = actualColumnCount;
+    if (columnCount >= REPEATE_STRIDE_UP_BOUND * FP32_BLOCK_ELEMENT_NUM) {
+        uint32_t split = GetMinPowerTwo(actualColumnCount);
+        split = split >> 1;
+
+        // deal tail
+        uint32_t offset = 0;
+        for (uint32_t i = 0; i < dealRowCount; i++) {
+            Max(srcUb[offset], srcUb[offset], srcUb[offset + split], actualColumnCount - split);
+            offset += columnCount;
+        }
+        pipe_barrier(PIPE_V);
+
+        uint32_t validLen = split;
+        while (validLen > 1024) {
+            uint32_t copyLen = validLen / 2;
+
+            offset = 0;
+            for (uint32_t i = 0; i < dealRowCount; i++) {
+                Max(srcUb[offset], srcUb[offset], srcUb[offset + copyLen], copyLen);
+                offset += columnCount;
+            }
+            pipe_barrier(PIPE_V);
+
+            validLen = copyLen;
+        }
+
+        for (uint32_t i = 0; i < dealRowCount; i++) {
+            DataCopy(srcUb[i * validLen], srcUb[i * columnCount], validLen);
+            pipe_barrier(PIPE_V);
+        }
+
+        newColumnCount = validLen;
+        newActualColumnCount = validLen;
+    }
+
+    RowMax(dstUb, srcUb, dealRowCount, newColumnCount, newActualColumnCount);
+}
+
+// #define USE_MM_API
+// #define ENABLE_DUMP_DATA
+// #define L1_LAYOUT_zN
+
+#ifdef ENABLE_DUMP_DATA
+#define DO_DUMP_DATA(srcTensor, id, len) AscendC::DumpTensor(srcTensor, id, len)
+#else
+#define DO_DUMP_DATA(srcTensor, id, len)
+#endif
+
+template <TPosition pos, uint8_t BUFFER_NUM>
+class BufferManager {
+public:
+    __aicore__ inline BufferManager() {}
+
+    __aicore__ inline void Init() {
+        for (uint8_t i = 0; i < BUFFER_NUM; i++) {
+            if constexpr (pos == TPosition::A1 || pos == TPosition::B1) {
+                srcEventIds_[i] = GetTPipePtr()->AllocEventID<HardEvent::MTE2_MTE1>();
+                dstEventIds_[i] = GetTPipePtr()->AllocEventID<HardEvent::MTE1_MTE2>();
+                SetFlag<HardEvent::MTE1_MTE2>(dstEventIds_[i]);
+            } else if constexpr (pos == TPosition::A2 || pos == TPosition::B2) {
+                srcEventIds_[i] = GetTPipePtr()->AllocEventID<HardEvent::MTE1_M>();
+                dstEventIds_[i] = GetTPipePtr()->AllocEventID<HardEvent::M_MTE1>();
+                SetFlag<HardEvent::M_MTE1>(dstEventIds_[i]);
+            } else if constexpr (pos == TPosition::CO1) {
+                srcEventIds_[i] = GetTPipePtr()->AllocEventID<HardEvent::M_FIX>();
+                dstEventIds_[i] = GetTPipePtr()->AllocEventID<HardEvent::FIX_M>();
+                SetFlag<HardEvent::FIX_M>(dstEventIds_[i]);
+            }
+        }
+    }
+
+    __aicore__ inline uint8_t GetBuffer() {
+        if constexpr (pos == TPosition::A1 || pos == TPosition::B1) {
+            WaitFlag<HardEvent::MTE1_MTE2>(dstEventIds_[bufferId_]);
+        } else if constexpr (pos == TPosition::A2 || pos == TPosition::B2) {
+            WaitFlag<HardEvent::M_MTE1>(dstEventIds_[bufferId_]);
+        } else if constexpr (pos == TPosition::CO1) {
+            WaitFlag<HardEvent::FIX_M>(dstEventIds_[bufferId_]);
+        }
+        return bufferId_;
+    }
+
+    __aicore__ inline void EnQue() {
+        if constexpr (pos == TPosition::A1 || pos == TPosition::B1) {
+            SetFlag<HardEvent::MTE2_MTE1>(srcEventIds_[bufferId_]);
+        } else if constexpr (pos == TPosition::A2 || pos == TPosition::B2) {
+            SetFlag<HardEvent::MTE1_M>(srcEventIds_[bufferId_]);
+        } else if constexpr (pos == TPosition::CO1) {
+            SetFlag<HardEvent::M_FIX>(srcEventIds_[bufferId_]);
+        }
+    }
+
+    __aicore__ inline uint8_t DeQue() {
+        if constexpr (pos == TPosition::A1 || pos == TPosition::B1) {
+            WaitFlag<HardEvent::MTE2_MTE1>(srcEventIds_[bufferId_]);
+        } else if constexpr (pos == TPosition::A2 || pos == TPosition::B2) {
+            WaitFlag<HardEvent::MTE1_M>(srcEventIds_[bufferId_]);
+        } else if constexpr (pos == TPosition::CO1) {
+            WaitFlag<HardEvent::M_FIX>(srcEventIds_[bufferId_]);
+        }
+        return bufferId_;
+    }
+
+    __aicore__ inline void ReleaseBuffer() {
+        if constexpr (pos == TPosition::A1 || pos == TPosition::B1) {
+            SetFlag<HardEvent::MTE1_MTE2>(dstEventIds_[bufferId_]);
+        } else if constexpr (pos == TPosition::A2 || pos == TPosition::B2) {
+            SetFlag<HardEvent::M_MTE1>(dstEventIds_[bufferId_]);
+        } else if constexpr (pos == TPosition::CO1) {
+            SetFlag<HardEvent::FIX_M>(dstEventIds_[bufferId_]);
+        }
+        if constexpr (BUFFER_NUM == 2) {
+            bufferId_ = bufferId_ ^ 1U;
+        }
+    }
+
+    __aicore__ inline void Destory() {
+        for (uint8_t i = 0; i < BUFFER_NUM; i++) {
+            if constexpr (pos == TPosition::A1 || pos == TPosition::B1) {
+                WaitFlag<HardEvent::MTE1_MTE2>(dstEventIds_[i]);
+                GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_MTE1>(srcEventIds_[i]);
+                GetTPipePtr()->ReleaseEventID<HardEvent::MTE1_MTE2>(dstEventIds_[i]);
+            } else if constexpr (pos == TPosition::A2 || pos == TPosition::B2) {
+                WaitFlag<HardEvent::M_MTE1>(dstEventIds_[i]);
+                GetTPipePtr()->ReleaseEventID<HardEvent::MTE1_M>(srcEventIds_[i]);
+                GetTPipePtr()->ReleaseEventID<HardEvent::M_MTE1>(dstEventIds_[i]);
+            } else if constexpr (pos == TPosition::CO1) {
+                WaitFlag<HardEvent::FIX_M>(dstEventIds_[i]);
+                GetTPipePtr()->ReleaseEventID<HardEvent::M_FIX>(srcEventIds_[i]);
+                GetTPipePtr()->ReleaseEventID<HardEvent::FIX_M>(dstEventIds_[i]);
+            }
+        }
+    }
+
+private:
+    TEventID srcEventIds_[BUFFER_NUM];
+    TEventID dstEventIds_[BUFFER_NUM];
+    uint8_t bufferId_ = 0;
+};
 
 #endif // IFA_PUBLIC_DEFINE_H

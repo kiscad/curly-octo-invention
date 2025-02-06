@@ -30,6 +30,9 @@ src/transformer/grouped_matmul/ophost/fallback_grouped_matmul.cpp
 src/transformer/incre_flash_attention/ifa_public_define.h
 src/transformer/incre_flash_attention/incre_flash_attention.cpp
 src/transformer/incre_flash_attention/incre_flash_attention_allvec_new.h
+src/transformer/incre_flash_attention/incre_flash_attention_preload_mla.h
+src/transformer/incre_flash_attention/incre_flash_attention_preload.h
+src/transformer/incre_flash_attention/incre_flash_attention_s2_full_load.h
 src/transformer/incre_flash_attention/incre_flash_attention_split_Bbn2s2_Us2.h
 src/transformer/incre_flash_attention/ophost/aclnn_incre_flash_attention.cpp
 src/transformer/incre_flash_attention/ophost/aclnn_incre_flash_attention.h
