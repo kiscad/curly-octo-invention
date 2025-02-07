@@ -71,12 +71,12 @@ void IFATiling::SetCoreNum()
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
         coreNum_ = aicNum_; // use aic num in 310p
     } else {
-        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM ||
-            perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD ||
-            perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
             coreNum_ = aicNum_; // use aiv num when compute mm by vec
+        } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+            coreNum_ = IsFlashDecode(aicNum_, perfMode_) ? aicNum_ : 16;
         } else {
-            coreNum_ = aivNum_; // split core by cube core
+            coreNum_ = aivNum_; // split core by vec core
         }
     }
 }
@@ -89,8 +89,8 @@ ge::graphStatus IFATiling::GetNpuInfo()
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
     libapiSize_ = ascendcPlatform.GetLibApiWorkSpaceSize();
 
-    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size_);
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize_);
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size_);
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize_);
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_B, l0bSize_);
 
