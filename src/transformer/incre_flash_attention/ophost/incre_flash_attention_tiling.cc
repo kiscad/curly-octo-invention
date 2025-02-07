@@ -71,10 +71,10 @@ void IFATiling::SetCoreNum()
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
         coreNum_ = aicNum_; // use aic num in 310p
     } else {
-        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
+        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM ||
+            perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD ||
+            perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
             coreNum_ = aicNum_; // use aiv num when compute mm by vec
-        } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
-            coreNum_ = 16;
         } else {
             coreNum_ = aivNum_; // split core by cube core
         }
