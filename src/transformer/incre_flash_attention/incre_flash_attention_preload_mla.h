@@ -4086,11 +4086,9 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + bn % 2);
     }
 
-    uint32_t nSize = Align(info.actualSingleProcessSInnerSize, 16U);
-
     const uint32_t nSplitSize = 64; // n方向切分
-    uint32_t nloops = (nSize + nSplitSize - 1) / nSplitSize;
-    uint32_t nTail = nSize - (nloops - 1) * nSplitSize;
+    uint32_t nloops = (info.actualSingleProcessSInnerSize + nSplitSize - 1) / nSplitSize;
+    uint32_t nTail = info.actualSingleProcessSInnerSize - (nloops - 1) * nSplitSize;
     uint32_t subNSize = nSplitSize;
     uint32_t subNSizeAct = nSplitSize;
 
@@ -4135,8 +4133,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
                 curSeqIdx += copyRowCnt;
             }
         } else {
-            CopyInMm1BToL1(kTensor, info, n, subNSize); // 拷贝 64 * 512
-            CopyInMm1BRopeToL1(kRopeTensor, info, n, subNSize); // 拷贝 64 * 64
+            CopyInMm1BToL1(kTensor, info, n, subNSizeAct); // 拷贝 64 * 512
+            CopyInMm1BRopeToL1(kRopeTensor, info, n, subNSizeAct); // 拷贝 64 * 64
         }
         SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
         WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
@@ -4218,7 +4216,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     }
 
     uint32_t mSize = Align(gSize, 16UL);
-    uint32_t kSize = Align(info.actualSingleProcessSInnerSize, 16U);
     uint32_t nSize = BlockAlign<KV_T>(headDim);
 
     WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (pL1BufIter % 2));
@@ -4241,8 +4238,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
 
         // 切K
         uint32_t kSplitSize = 128;
-        uint32_t kloops = (kSize + kSplitSize - 1) / kSplitSize;
-        uint32_t kTail = kSize - (kloops - 1) * kSplitSize;
+        uint32_t kloops = (info.actualSingleProcessSInnerSize + kSplitSize - 1) / kSplitSize;
+        uint32_t kTail = info.actualSingleProcessSInnerSize - (kloops - 1) * kSplitSize;
         uint32_t subKSize = kSplitSize;
         uint32_t subKSizeAct = kSplitSize;
 
@@ -4286,7 +4283,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
                     curSeqIdx += copyRowCnt;
                 }
             } else {
-                CopyInMm2BToL1(vTensor, info, k, n, subKSize, subNSize); // 128 * 256
+                CopyInMm2BToL1(vTensor, info, k, n, subKSizeAct, subNSize); // 128 * 256
             }
 
             SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
