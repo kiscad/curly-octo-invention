@@ -25,6 +25,7 @@ target_sources(op_host_aclnnInner PRIVATE
 target_sources(opapi PRIVATE
         aclnn_fused_infer_attention_score.cpp
         aclnn_fused_infer_attention_score_v2.cpp
+        aclnn_fused_infer_attention_score_v3.cpp
 )
 
 target_sources(optiling PRIVATE
@@ -45,5 +46,6 @@ target_include_directories(optiling PRIVATE
 
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_fused_infer_attention_score.h
         FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_fused_infer_attention_score_v2.h
+        FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_fused_infer_attention_score_v3.h
         DESTINATION ${ACLNN_INC_INSTALL_DIR} OPTIONAL
 )

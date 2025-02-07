@@ -348,7 +348,6 @@ protected:
     const uint32_t dbWorkspaceRatio = PRE_LOAD_NUM_MLA;
 
     __gm__ uint8_t *keyPtr = nullptr;
-    __gm__ uint8_t *keyRopePtr = nullptr;
     __gm__ uint8_t *valuePtr = nullptr;
 
     __gm__ uint8_t *key_ = nullptr;
@@ -1066,7 +1065,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Init(
 
     pipe = tPipe;
     keyPtr = key;
-    keyRopePtr = keyRope;
     valuePtr = value;
     blocktablePtr = blockTable;
 
@@ -1083,6 +1081,7 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Init(
     // init global buffer
     queryGm.SetGlobalBuffer((__gm__ Q_T *)query);
     qRopeGm.SetGlobalBuffer((__gm__ Q_T *)queryRope);
+    kRopeGm.SetGlobalBuffer((__gm__ KV_T *)keyRope);
 
     attentionOutGm.SetGlobalBuffer((__gm__ OUT_T *)attentionOut);
     // batch连续时,只需要初始化一次;不连续时,需要在使用时根据batchIdx初始化
@@ -1233,10 +1232,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::InitKeyGm(uint3
         keyGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
 #endif
     }
-
-    ListTensorDesc keyRopeListTensorDesc((__gm__ void *)keyRopePtr);
-    __gm__ uint8_t *keyRope = (__gm__ uint8_t *)keyRopeListTensorDesc.GetDataPtr<__gm__ uint8_t>(bIdx);
-    kRopeGm.SetGlobalBuffer((__gm__ KV_T *)keyRope);
 }
 
 template <typename IFAT>

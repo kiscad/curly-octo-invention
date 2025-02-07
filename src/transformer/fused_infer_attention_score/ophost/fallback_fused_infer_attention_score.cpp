@@ -44,6 +44,8 @@ static const size_t VALUE_ANTIQUANT_OFFSET_INDEX = 20;
 static const size_t KEY_SHARED_PREFIX_INDEX = 21;
 static const size_t VALUE_SHARED_PREFIX_INDEX = 22;
 static const size_t ACTUAL_SHARED_PREFIX_LEN_INDEX = 23;
+static const size_t QUERY_ROPE_INDEX = 24;
+static const size_t KEY_ROPE_INDEX = 25;
 
 static const size_t ATTR_N_INDEX = 0;
 static const size_t ATTR_SCALE_INDEX = 1;
@@ -108,6 +110,8 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     auto keySharedPrefixGe = host_api_ctx->GetOptionalInputTensor(KEY_SHARED_PREFIX_INDEX);
     auto valueSharedPrefixGe = host_api_ctx->GetOptionalInputTensor(VALUE_SHARED_PREFIX_INDEX);
     auto actualSharedPrefixLenGe = host_api_ctx->GetOptionalInputTensor(ACTUAL_SHARED_PREFIX_LEN_INDEX);
+    auto queryRopeGe = host_api_ctx->GetOptionalInputTensor(QUERY_ROPE_INDEX);
+    auto keyRopeGe = host_api_ctx->GetOptionalInputTensor(KEY_ROPE_INDEX);
 
     std::vector<int64_t> actSeqArray;
     if (actualSeqLengthsGe != nullptr) {
@@ -183,10 +187,10 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     }
 
     auto apiRet = EXEC_OPAPI_CMD(
-        aclnnFusedInferAttentionScoreV2, query, ge_tenserListKey, ge_tenserListValue, pseShiftGe, attenMaskGe,
+        aclnnFusedInferAttentionScoreV3, query, ge_tenserListKey, ge_tenserListValue, pseShiftGe, attenMaskGe,
         actSeqArray, actSeqArrayKv, deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScaleGe,
         antiquantOffsetGe, blocktableGe, queryPaddingGe, kvPaddingGe, keyAntiquantScaleGe, keyAntiquantOffsetGe,
-        valueAntiquantScaleGe, valueAntiquantOffsetGe, keySharedPrefixGe, valueSharedPrefixGe, actSeqSharedPrefix,
+        valueAntiquantScaleGe, valueAntiquantOffsetGe, keySharedPrefixGe, valueSharedPrefixGe, actSeqSharedPrefix, queryRopeGe, keyRopeGe,
         numHeads, dScaleValue, preTokens, nextTokens, layout, kvHeadNum, sparseMode, innerPrecise, blockSize,
         antiquantMode, softmaxLseFlag, keyAntiquantMode, valueAntiquantMode, output, softmaxLse);
 
