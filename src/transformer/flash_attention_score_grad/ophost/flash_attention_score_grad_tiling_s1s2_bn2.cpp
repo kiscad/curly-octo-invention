@@ -786,7 +786,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetShapeAttrsInfo()
         (tmpData_.atten_mask_cfg != AttenMaskConfig::EXIST_ATTEN_MASK) &&
         (tmpData_.drop_out_cfg != DropOutConfig::EXIST_DROP_OUT) &&
         (td_.opInfo.get_D() <= L1_CUSTOM_D_128) && (td_.opInfo.get_D() >= L1_CUSTOM_D_72) &&
-        (td_.opInfo.get_isSparse() == 0) && (td_.opInfo.get_B()* td_.opInfo.get_N2() * td_.opInfo.get_G() * td_.opInfo.get_D() <= MAX_STRIDE_LIMIT) &&
+        (td_.opInfo.get_isSparse() == 0) &&
         (td_.opInfo.get_sparseMode() == NO_MASK) &&
         (td_.opInfo.get_S1() > L1_CUSTOM_S_256) &&
         (td_.opInfo.get_S2() > L1_CUSTOM_S_256); // sparseMode=0

@@ -4339,6 +4339,10 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                     INPUT_EXIST, INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT);
         return;
         // pse dropout存在
+    } else if (TILING_KEY_IS(10000001000010022134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;    
     } else if (TILING_KEY_IS(10000001000010012134UL)) {
         // MM_CFG 7; layout 5; OUT_FORMAT 12
         INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
@@ -4346,6 +4350,21 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
     } else if (TILING_KEY_IS(10000001000010002134UL)) {
         INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011022134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011012134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001000011002134UL)) {
+        // MM_CFG 7; layout 5;
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_ND_OUT_FORMAT, INPUT_ENABLE);
         return;
     } else if (TILING_KEY_IS(10000001100010022134UL)) {
@@ -4358,6 +4377,18 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         return;
     } else if (TILING_KEY_IS(10000001100010002134UL)) {
         INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_NORMAL, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011022134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, BNGSD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011012134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
+                                                    INPUT_NONE, SBNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
+        return;
+    } else if (TILING_KEY_IS(10000001100011002134UL)) {
+        INVOKE_FAG_GENERAL_S1S2_BN2_NO_DROP_POSTIN_L1_IMPL(bfloat16_t, MM_CFG_EXCEED, MM_NZ_OUT_FORMAT, INPUT_NONE, INPUT_NONE,
                                                     INPUT_NONE, BSNGD, MM_NZ_OUT_FORMAT, INPUT_ENABLE);
         return;
     } else if (TILING_KEY_IS(10000000110110022134UL)) {
