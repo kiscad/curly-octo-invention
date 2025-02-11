@@ -863,6 +863,30 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
                 preIndex = nextIndex;
             }
         }
+    } else {
+        int64_t preIndex = cBlockIdx;
+        int64_t total = static_cast<int64_t>(b) * n2 * g * s1Outer * s2Outer;
+        if (cBlockIdx >= total) {
+            return;
+        }
+
+        IsCubeBlockNeedCompute(preIndex);
+        preS2CvBegin = nextS2CvBegin;
+        preS2CvEnd = nextS2CvEnd;
+
+        int64_t totalTemp = total + blockOuter;
+        for (int64_t blockInnerIdx = cBlockIdx + blockOuter; blockInnerIdx < totalTemp; blockInnerIdx += blockOuter) {
+            if (IsCubeBlockNeedCompute(blockInnerIdx) || (blockInnerIdx >= total)) {
+                int64_t nextIndex = blockInnerIdx;
+                if (blockInnerIdx >= total) {
+                    nextIndex = 0u;
+                }
+                Compute(preIndex, nextIndex);
+                preIndex = nextIndex;
+                preS2CvBegin = nextS2CvBegin;
+                preS2CvEnd = nextS2CvEnd;
+            }
+        }
     }
 }
 

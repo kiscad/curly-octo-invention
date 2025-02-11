@@ -694,3 +694,62 @@ const auto Tc_Fag_Us1s2Bbn2gs1s2_InvalidPrefixCompressShape_BatchCase = ::testin
 );
 INSTANTIATE_TEST_SUITE_P(Fag, Ts_Fag_Ascend910B2_Us1s2Bbn2gs1s2_InvalidPrefixCompressShape,
                          Tc_Fag_Us1s2Bbn2gs1s2_InvalidPrefixCompressShape_BatchCase);
+
+
+class FagCaseUs1s2Bbn2gs1s2s : public FagCase {
+public:
+    bool mChkTilingData = true;
+    uint32_t mIsSparseValue = 0;
+
+    FagCaseUs1s2Bbn2gs1s2s() = default;
+    FagCaseUs1s2Bbn2gs1s2s(const char *name, bool enable, const char *dbgInfo, const OpInfo &reverse,
+                          const FaParam &param, bool chkTilingData = true, uint32_t isSparseValue = 0)
+        : FagCase(name, enable, dbgInfo, reverse, param, FagCase::kTemplatePriority_Us1s2_Bbn2gs1s2),
+          mChkTilingData(chkTilingData), mIsSparseValue(isSparseValue)
+    {
+    }
+
+    bool Run() override
+    {
+        if (!mEnable) {
+            return true;
+        }
+        if (!mReverse.ProcessTiling(mName)) {
+            return false;
+        }
+        if (!mReverse.ProcessKernel(mName)) {
+            return false;
+        }
+        return true;
+    }
+};
+
+class Ts_Fag_Ascend910B2_Us1s2Bbn2gs1s2s : public Ts_WithParam_Ascend910B2<FagCaseUs1s2Bbn2gs1s2s> {};
+
+TEST_P(Ts_Fag_Ascend910B2_Us1s2Bbn2gs1s2s, Tc_BatchCase)
+{
+    ASSERT_TRUE(case_->Init());
+    ASSERT_EQ(case_->Run(), case_->mReverse.mExp.mSuccess);
+}
+
+const auto Tc_Fag_Us1s2Bbn2gs1s2_BatchCases = ::testing::Values(
+    FagCaseUs1s2Bbn2gs1s2s("Fag_Us1s2Bbn2gs1s2_Case_026", true,                    /* CaseName, Enable */
+                          "",                                                     /* DebugInfo */
+                          OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+                                 ExpectInfo(true,                                /* ExpectSuccess */
+                                            10000000000000021434UL,               /* ExpectTilingKey */
+                                            ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                          FaParam(1, 1, 1, 1024, 1, 64,                           /* B, N2, G, S1, S2, D */
+                                  ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
+                                  0.08838f, 1, 65536, 65536,          /* Scale, KeepProb, PreTokens, NxtTokens */
+                                  1, 0,                               /* InnerPrecise, SparseMode */
+                                  PseShapeType::NONE,                 /* PseShapeType */
+                                  DropMaskShapeType::NONE,            /* DropMaskShapeType */
+                                  PaddingMaskShapeType::NONE,         /* PaddingMaskShapeType */
+                                  AttenMaskShapeType::NONE,           /* AttentionMaskShapeType */
+                                  ge::DataType::DT_BOOL,              /* AttentionMaskDtype */
+                                  PrefixShapeType::NONE)              /* PrefixShapeType */
+                          )
+
+);
+INSTANTIATE_TEST_SUITE_P(Fag, Ts_Fag_Ascend910B2_Us1s2Bbn2gs1s2s, Tc_Fag_Us1s2Bbn2gs1s2_BatchCases);
