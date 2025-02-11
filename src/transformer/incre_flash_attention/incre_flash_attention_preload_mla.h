@@ -4427,7 +4427,9 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
                         break;
                     }
                 }
-
+                if (sInnerLoopTimes == 0){ // fd+actseqlen场景looptimes可能为0
+                    break;
+                }
                 if (curBIdx == bEnd && (curActualSeqLen == 0 || curN2Idx == lastN)) {
                     break;
                 }
