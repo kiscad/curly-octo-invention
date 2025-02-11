@@ -4338,7 +4338,11 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         fixParams.ndNum = 1;
 
         if (!FLASH_DECODE && info.curSInnerLoopTimes == 1) {
-            fixParams.quantPre = QuantMode_t::F322F16;
+            if constexpr (IsSameType<OUT_T, bfloat16_t>::value) {
+                fixParams.quantPre = QuantMode_t::F322BF16;
+            } else {
+                fixParams.quantPre = QuantMode_t::F322F16;
+            }
             Fixpipe(attentionOutGm[info.attenOutOffset + nSplitSize * n], cL0Tensor, fixParams);
         } else {
             Fixpipe(mm2ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n], cL0Tensor, fixParams);
