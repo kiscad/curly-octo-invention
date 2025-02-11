@@ -1301,6 +1301,7 @@ SparseEnum FlashAttentionScoreTilingBase::GetPrefixNList(std::ostringstream &fai
 
     return SparseEnum::PREFIX;
 }
+
 void FlashAttentionScoreTilingBase::SetQKVStartIdx() {
     tilingData.inputParams.set_qStartIdx(0);
     tilingData.inputParams.set_kvStartIdx(0);
@@ -1311,6 +1312,9 @@ void FlashAttentionScoreTilingBase::SetQKVStartIdx() {
     }
     auto &qStartIdxShape = qStartIdxTensor->GetShape().GetStorageShape();
     if (qStartIdxShape.GetDimNum() != 1) {
+        return;
+    }
+    if (qStartIdxShape.GetDim(0) <= 0) {
         return;
     }
     /* Get Data from tensor. */
@@ -1329,6 +1333,9 @@ void FlashAttentionScoreTilingBase::SetQKVStartIdx() {
     if (kvStartIdxShape.GetDimNum() != 1) {
         return;
     }
+    if (kvStartIdxShape.GetDim(0) <= 0) {
+        return;
+    }
     /* Get Data from tensor. */
     const int64_t *kvValue = kvStartIdxTensor->GetData<int64_t>();
     if (kvValue == nullptr) {
@@ -1340,6 +1347,7 @@ void FlashAttentionScoreTilingBase::SetQKVStartIdx() {
     tilingData.inputParams.set_kvStartIdx(kvStartIdx);
     OPS_LOG_D(context_, "[%s] SetQKVStartIdx qStartIdx:%ld, kvStartIdx:%ld", templateName, qStartIdx, kvStartIdx);
 }
+
 bool FlashAttentionScoreTilingBase::AnalyzeOptionalInput()
 {
     // 0: (B,N2,G,S1,S2), 1: (B,N2,G,1,S2)
