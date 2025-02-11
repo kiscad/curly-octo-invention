@@ -3736,10 +3736,10 @@ protected:
                     return false;
                 }
             }
-            if (s1Size == s2Size && preTokens >= s1Size && nextTokens == 0) {
-                preTokens = s1Size;
+            if (preTokens >= s2Size && nextTokens == 0) {
+                preTokens = s2Size;
                 nextTokens = 0;
-                sparseType = SparseEnum::CAUSAL;
+                sparseType = SparseEnum::RIGHT_DOWN_CAUSAL;
                 return true;
             }
             sparseType = SparseEnum::BAND_COMPRESS;
