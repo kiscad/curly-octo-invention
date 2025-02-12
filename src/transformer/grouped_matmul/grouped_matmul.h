@@ -150,7 +150,7 @@ __aicore__ inline void GMMProcess<ComputeType>::SetMNConfig(const int32_t splitV
     mnConfig.baseN = mmTilingData->baseN;
     mnConfig.singleM = mnConfig.baseM;
     mnConfig.singleN = mnConfig.baseN;
-#if defined(GMM_QUANT_BF16) || defined(GMM_QUANT_FLOAT16)
+#if defined(GMM_QUANT_BF16) || defined(GMM_QUANT_FLOAT16) || defined(GMM_FLOAT)
     if (gmmBaseParams->singleN > 0) {  // not sequential write
         mnConfig.singleN = gmmBaseParams->singleN;
     }

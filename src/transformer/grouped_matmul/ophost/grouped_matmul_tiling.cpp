@@ -100,6 +100,12 @@ constexpr int32_t SPLIT_K = 2;
 constexpr int64_t ANTIQUANT_PERFORMANCE_THRESHOLD = 5 * 1024 * 1024;  // used for whether going into performance branch in antiquant case, by experiment
 constexpr int64_t ACT_TYPE_GELU = 2;
 constexpr uint16_t MAX_TENSOR_CONT = 128;
+constexpr int64_t FULL_K_SINGLE_N = 1280; // used for fullload k case, by experiment
+constexpr int64_t FULL_K_N_THRESHOLD = 2560; // used for fullload k case, by experiment
+constexpr int64_t FULL_K_M_THRESHOLD = 2048; // used for fullload k case, by experiment
+constexpr int64_t FULL_K_M_E_THRESHOLD = 256; // used for fullload k case, by experiment
+constexpr int64_t FULL_K_MAX_K_THRESHOLD = 384; // used for fullload k case, by experiment
+constexpr int64_t FULL_K_MIN_K_THRESHOLD = 320; // used for fullload k case, by experiment
 
 static inline uint32_t SixteenAlign(uint32_t a, bool up = false) {
     if (up) {
@@ -157,6 +163,7 @@ class GMMTiling {
   void SetTilingDataIsSingleTensor();
   ge::graphStatus GetPerGroupNum(const gert::TilingContext* context);
   ge::graphStatus CheckMKN(const gert::TilingContext* context);
+  void FullLoadK(const GMMCompileInfo* compileInfoPtr);
 
  private:
   int32_t mList_[MAX_TENSOR_CONT] = {0};
@@ -656,6 +663,7 @@ ge::graphStatus GMMTiling::RunFusionKernelTiling(gert::TilingContext* context) {
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM GMMSetMMTiling failed"),
              return ge::GRAPH_FAILED);
   tilingData.gmmBaseParams.set_singleN(0);  // 0 is the default value
+  FullLoadK(compileInfoPtr);
   OPS_ERR_IF(DivideUbAndSetWorkspace(context, aicNum) != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM DivideUbAndSetWorkspace failed"),
              return ge::GRAPH_FAILED);
@@ -894,6 +902,30 @@ static void InitPlatformInfo(const GMMCompileInfo* compileInfoPtr, matmul_tiling
   platformInfo.ubSize = compileInfoPtr->ubSize;
   platformInfo.l0ASize = compileInfoPtr->l0ASize;
   platformInfo.l0BSize = compileInfoPtr->l0BSize;
+}
+
+void GMMTiling::FullLoadK(const GMMCompileInfo* compileInfoPtr) {
+  if (wFormat_ == matmul_tiling::CubeFormat::ND && !transposeWeight_ && !transposeX_ && xDType_ == weightDtype_ &&
+      (weightDtype_ == ge::DT_FLOAT16 || weightDtype_ == ge::DT_BF16) && 
+      maxM_ >= FULL_K_M_E_THRESHOLD * groupNum_ && maxN_ == FULL_K_N_THRESHOLD &&
+      maxK_ <= FULL_K_MAX_K_THRESHOLD &&
+      maxK_ >= FULL_K_MIN_K_THRESHOLD) {
+    int64_t fullLoadStepKa = CeilDiv(maxK_ , baseK_);
+    int64_t fullLoadStepKb = fullLoadStepKa / QUEUE_DOUBLE_BUFFER;
+    int64_t fullLoadDepthKa = fullLoadStepKa * QUEUE_DOUBLE_BUFFER;
+    int64_t fullLoadDepthKb = fullLoadStepKb * QUEUE_DOUBLE_BUFFER;    
+    bool ifFullLoad = (maxM_ > FULL_K_M_THRESHOLD) && isAllSingleTensor_ && groupType_ == SPLIT_M &&
+                      (((baseM_ * baseK_ * mmDataTypeSize_) * fullLoadDepthKa + 
+                        (baseN_ * baseK_ * mmDataTypeSize_) * fullLoadDepthKb) <= static_cast<int64_t>(compileInfoPtr->l1Size));
+    if (ifFullLoad) {
+      tilingData.mmTilingData.set_stepKa(fullLoadStepKa);  // set precomputed mmStepKa
+      tilingData.mmTilingData.set_depthA1(fullLoadDepthKa);  // set precomputed mmDepthA1
+      tilingData.mmTilingData.set_stepKb(fullLoadStepKb);  // set precomputed mmStepKb
+      tilingData.mmTilingData.set_depthB1(fullLoadDepthKb);  // set precomputed mmDepthB1
+      tilingData.mmTilingData.set_iterateOrder(1);  // set precomputed stepN
+      tilingData.gmmBaseParams.set_singleN(FULL_K_SINGLE_N);  // 0 is the default value
+    }
+  }
 }
 
 ge::graphStatus GMMTiling::GMMSetMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr) {
