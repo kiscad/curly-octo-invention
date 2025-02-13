@@ -259,7 +259,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_empty_key)
     cs.mParam.numHeads = 40;
     cs.mParam.scaleValue = 1.0f;
     cs.mParam.qDataType = ge::DataType::DT_BF16;
-    cs.mOpInfo.mExp.mSuccess = true;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.key = Tensor("key", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "BNSD", cs.mParam.kvDataType, ge::FORMAT_ND);
     cs.value = Tensor("value", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "BNSD", cs.mParam.kvDataType, ge::FORMAT_ND);
@@ -413,7 +413,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_kvAntiQuant_1_01)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.actualSeqLength = {1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = true;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "NSD", cs.mParam.qDataType, ge::FORMAT_ND);
     cs.key = Tensor("key", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "NSD", cs.mParam.kvDataType, ge::FORMAT_ND);
@@ -434,7 +434,7 @@ TEST_F(Ts_Pfa_Ascend310P3, case_kvAntiQuant_1_02)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.actualSeqLength = {1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = true;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "SH", cs.mParam.qDataType, ge::FORMAT_ND);
     cs.key = Tensor("key", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
@@ -846,7 +846,7 @@ TEST_F(Ts_Pfa_Ascend310P3, prompt_flash_attention_tiling_8)
     cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
     cs.mParam.actualSeqLength = {1000};
     cs.mParam.numHeads = 40;
-    cs.mOpInfo.mExp.mSuccess = true;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "SH", cs.mParam.qDataType, ge::FORMAT_ND);
     cs.key = Tensor("key", {cs.mParam.b, cs.mParam.n, 0, cs.mParam.d}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);

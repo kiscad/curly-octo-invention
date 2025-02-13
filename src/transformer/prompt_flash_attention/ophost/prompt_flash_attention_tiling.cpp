@@ -2405,6 +2405,9 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         OPS_ERR_IF(GetAndCheckEmptyQueryShape(contextKeyParams, queryShape) == ge::GRAPH_FAILED,
                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "GetAndCheckEmptyQueryShape failed."),
                    return ge::GRAPH_FAILED);
+        OPS_ERR_IF((contextKeyParams.inputDataType != ge::DT_FLOAT16) || (contextKeyParams.kDataType != ge::DT_FLOAT16) || (contextKeyParams.vDataType != ge::DT_FLOAT16),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when input or output is empty tensor, input datatype should be float16."),
+                   return ge::GRAPH_FAILED);
         PromptFlashAttentionInitOutputSplit(outShape->GetStorageShape().GetShapeSize(), tilingData, coreNum);
         tilingData.promptAttentionInitOutputParams.set_needInit(1);
         // core need to be full
