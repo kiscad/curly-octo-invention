@@ -131,6 +131,9 @@ ge::graphStatus IFATiling::PreProcess()
 
 ge::graphStatus IFATiling::SetL2CacheFlag()
 {
+    if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+        return ge::GRAPH_SUCCESS;
+    }
     uint32_t kvTypeSize = NUM_BYTES_FLOAT16;
     auto kDType = context_->key.desc->GetDataType();
     switch (kDType) {
@@ -313,14 +316,10 @@ ge::graphStatus IFATiling::SetQuantFlag()
 
 ge::graphStatus IFATiling::ProcessBaseInputs()
 {
-    if ((CheckBaseInputsNull() != ge::GRAPH_SUCCESS) ||
-        (QKVPreProcess() != ge::GRAPH_SUCCESS) ||
-        (InputAttrsPreProcess() != ge::GRAPH_SUCCESS) ||
-        (KvShapePostProcess() != ge::GRAPH_SUCCESS) ||
-        (CheckQKOutShape() != ge::GRAPH_SUCCESS) ||
-        (CheckInputFormatAndLimits() != ge::GRAPH_SUCCESS) ||
-        (SetL2CacheFlag() != ge::GRAPH_SUCCESS) ||
-        (SetQuantFlag() != ge::GRAPH_SUCCESS) ||
+    if ((CheckBaseInputsNull() != ge::GRAPH_SUCCESS) || (QKVPreProcess() != ge::GRAPH_SUCCESS) ||
+        (InputAttrsPreProcess() != ge::GRAPH_SUCCESS) || (KvShapePostProcess() != ge::GRAPH_SUCCESS) ||
+        (CheckQKOutShape() != ge::GRAPH_SUCCESS) || (CheckInputFormatAndLimits() != ge::GRAPH_SUCCESS) ||
+        (SetL2CacheFlag() != ge::GRAPH_SUCCESS) || (SetQuantFlag() != ge::GRAPH_SUCCESS) ||
         (InitInOutMode() != ge::GRAPH_SUCCESS)) {
             return ge::GRAPH_FAILED;
         }

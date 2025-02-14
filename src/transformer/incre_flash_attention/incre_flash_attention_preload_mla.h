@@ -1225,13 +1225,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::InitKeyGm(uint3
     key_ = (__gm__ uint8_t *)keyListTensorDesc.GetDataPtr<__gm__ uint8_t>(bIdx);
 
     keyGm.SetGlobalBuffer((__gm__ KV_T *)key_);
-
-    if (tilingData->baseParams.l2CacheOffFlag) {
-        // 关闭K、V的L2 Cache
-#ifndef ASCENDC_OOM
-        keyGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-#endif
-    }
 }
 
 template <typename IFAT>
@@ -1241,13 +1234,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::InitValueGm(uin
     value_ = (__gm__ uint8_t *)valueListTensorDesc.GetDataPtr<__gm__ uint8_t>(bIdx);
 
     valueGm.SetGlobalBuffer((__gm__ KV_T *)value_);
-
-    if (tilingData->baseParams.l2CacheOffFlag) {
-        // 关闭K、V的L2 Cache
-#ifndef ASCENDC_OOM
-        valueGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-#endif
-    }
 }
 
 template <typename IFAT>
@@ -1457,13 +1443,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
 
         keyGm.SetGlobalBuffer((__gm__ KV_T *)key);
         valueGm.SetGlobalBuffer((__gm__ KV_T *)value);
-        if (tilingData->baseParams.l2CacheOffFlag) {
-            // 关闭K、V的L2 Cache
-#ifndef ASCENDC_OOM
-            keyGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-            valueGm.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-#endif
-        }
     }
     // 更新actualSingleProcessSInnerSize，防止尾块值，影响第二次loop
     actualSingleProcessSInnerSize = singleProcessSInnerSize;
