@@ -374,8 +374,13 @@ else
     exit 1
 fi
 
-if [ "${PARENT_JOB}" == "false" ];then
-    CPU_NUM=$(($(cat /proc/cpuinfo | grep "^processor" | wc -l)*2))
+if [ "${PARENT_JOB}" == "false" ]; then
+    CPU_NUM=$(($(cat /proc/cpuinfo | grep "^processor" | wc -l)*2)) 
+    if [ -n "${OPS_CPU_NUMBER}" ]; then
+        if [[ "${OPS_CPU_NUMBER}" =~ ^[0-9]+$ ]]; then
+            CPU_NUM="${OPS_CPU_NUMBER}"
+        fi
+    fi
     JOB_NUM="-j${CPU_NUM}"
 fi
 
