@@ -103,9 +103,12 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::IsCapable()
         OPS_LOG_I(context_, "FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb not support fp32.");
         return false;
     }
-    // TND不支持
+
     if (fBaseParams.layoutType == INPUT_FORMAT_TND) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb only support TND inputformat.");
+        if (isTndSABHit(context_)) {
+            OPS_LOG_I(context_, "TND layout flashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb hit.");
+            return true;
+        }
         return false;
     }
 

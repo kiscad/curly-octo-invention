@@ -49,7 +49,7 @@ constexpr uint32_t FP16_DATA_TYPE_SIZE = 2;
 constexpr uint32_t BF16_DATA_TYPE_SIZE = 2;
 constexpr uint32_t FP16_MASK = 128;
 constexpr uint32_t BF16_MASK = 64;
-constexpr int64_t FRACTAL_NUM = 16;    // 16 is 分形大小
+constexpr int64_t FRACTAL_NUM = 16;     // 16 is 分形大小
 constexpr uint32_t CUBE_ALIGN_NUM = 16; // 16 is cube align num
 constexpr uint32_t BYTE_BLOCK = 32;     // 32 B in block
 constexpr uint32_t BATCH_MAX_SIZE = 64;
@@ -58,6 +58,7 @@ constexpr uint32_t ATTEN_MASK_COMPRESS_LIMIT = 2048;
 constexpr uint32_t BOOL_BLOCK_NUMS = 32;
 constexpr uint32_t DROPOUT4BIT_LEN = 16;
 const int64_t UB_BASIC_LIMIT_SIZE = 8 * 1024;
+const int64_t SAB_TND_SIZE = 1024;
 
 enum TilingDataType {
     FP16 = 1,
@@ -249,6 +250,7 @@ ge::graphStatus CheckShapeValid(gert::TilingContext *context, int64_t b, int64_t
 ge::graphStatus CheckTndShapeValid(gert::TilingContext *context, int64_t t1, int64_t n1, int64_t d);
 ge::graphStatus CheckDtypeValid(gert::TilingContext *context);
 bool IsSameShape(const gert::StorageShape *aShape, const gert::StorageShape *bShape);
+bool isTndSABHit(gert::TilingContext *context);
 
 // dq/dv/dk vdup and dropMask bit2bool
 BEGIN_TILING_DATA_DEF(PreParams)

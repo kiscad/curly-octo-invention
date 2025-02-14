@@ -263,4 +263,39 @@ bool IsSameShape(const gert::StorageShape *aShape, const gert::StorageShape *bSh
     return true;
 }
 
+
+bool isTndSABHit(gert::TilingContext *context)
+{
+    auto actualSeqQLenTensor = context->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
+    auto actualSeqKVLenTensor = context->GetOptionalInputTensor(ACTUAL_SEQ_KV_LEN);
+    bool isTND = actualSeqQLenTensor != nullptr && actualSeqQLenTensor->GetShapeSize() > 0 &&
+                 actualSeqKVLenTensor != nullptr && actualSeqKVLenTensor->GetShapeSize() > 0;
+
+    if (isTND) {
+        const int64_t *qTensor = actualSeqQLenTensor->GetData<int64_t>();
+        const int64_t *kvTensor = actualSeqKVLenTensor->GetData<int64_t>();
+        const size_t actualSeqQLen = static_cast<size_t>(actualSeqQLenTensor->GetShapeSize());
+
+        uint64_t qSum = 0;
+        uint64_t kvSum = 0;
+        uint64_t len = 1;
+
+        for (int64_t i = actualSeqQLen - 1; i >= 0; --i) {
+            if (qTensor[i]) {
+                qSum = qTensor[i];
+                kvSum = kvTensor[i];
+                len = i + 1;
+                break;
+            }
+        }
+        
+        if ((qSum / len >= SAB_TND_SIZE) && (kvSum / len >= SAB_TND_SIZE)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
 } // namespace optiling

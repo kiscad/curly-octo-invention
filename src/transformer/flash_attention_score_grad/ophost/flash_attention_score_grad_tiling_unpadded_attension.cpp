@@ -28,14 +28,19 @@ public:
     bool IsCapable() override
     {
         if (tnd2bsh) {
-            OPS_LOG_I("FlashAttentionScoreGradTilingUnpaddedAttension is not support tnd to bsh.");
+            OPS_LOG_I(context_, "FlashAttentionScoreGradTilingUnpaddedAttension is not support tnd to bsh.");
             return false;
         }
 
         auto actualSeqQLenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
-        if (actualSeqQLenTensor != nullptr && actualSeqQLenTensor->GetShapeSize() != 0) {
-            OPS_LOG_D("FlashAttentionScoreGradTilingUnpaddedAttension hit");
-            return true;
+        auto actualSeqKVLenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_KV_LEN);
+        bool isTND = actualSeqQLenTensor != nullptr && actualSeqQLenTensor->GetShapeSize() > 0 &&
+                     actualSeqKVLenTensor != nullptr && actualSeqKVLenTensor->GetShapeSize() > 0;
+        if (isTND) {
+            if (!isTndSABHit(context_)) {
+                OPS_LOG_I(context_, "TND layout FlashAttentionScoreGradTilingUnpaddedAttension hit.");
+                return true;
+            }
         }
 
         return false;
