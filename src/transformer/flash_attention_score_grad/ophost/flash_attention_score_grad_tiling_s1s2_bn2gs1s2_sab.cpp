@@ -1087,14 +1087,21 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::ChooseL1Custom()
     // enable L1 custom + constant propagation
     // disable: pse, drop, dtm, fp32, tnd
     // support: long sequence, s1/s2CvInner=512, special d
-    bool shapeCond = fBaseParams.s1 >= 512 && fBaseParams.s2 >= 512; // long sequence
-    bool inputCond = fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D && fBaseParams.queryType == ge::DT_BF16;
-    bool optionalInputCond = fBaseParams.pseOptional != NORMAL_TENSOR && fBaseParams.keepProb >= 1 &&
-                             fBaseParams.attenMaskOptional != EMPTY_TENSOR; // no pse, no drop, attenmask
+    
+    bool inputCond = fBaseParams.layoutType != INPUT_FORMAT_TND && fBaseParams.queryType == ge::DT_BF16 &&
+                     (fBaseParams.s1 >= 512 && fBaseParams.s2 >= 512); // long sequence
+    bool inputCondLD = fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D && fBaseParams.queryType == ge::DT_BF16;
+    bool optionalInputCond = fBaseParams.pseOptional != NORMAL_TENSOR && fBaseParams.keepProb >= 1; // no pse, no drop
     bool dtmCond = context_->GetDeterministic() != 1;
     bool splitCond = fBaseParams.s1CvInner == 512 && fBaseParams.s2CvInner == 512;
-    if (shapeCond && inputCond && optionalInputCond && dtmCond && splitCond) {
-        if (fBaseParams.d > 128 && fBaseParams.d <= 256) {
+    bool dRangeCond = (fBaseParams.d == 128);
+    if (inputCond && optionalInputCond && dtmCond && splitCond) {
+        if (dRangeCond) {
+            fBaseParams.enableL1Custom = true;
+            fBaseParams.mm1IsNZOut = true;
+            fBaseParams.mm2IsNZOut = true;
+        } else if (fBaseParams.d > 128 && fBaseParams.d <= 256 
+                    && inputCondLD && fBaseParams.attenMaskOptional != EMPTY_TENSOR) {
             fBaseParams.enableL1Custom = true;
             fBaseParams.mm1IsNZOut = true;
             fBaseParams.mm2IsNZOut = false;

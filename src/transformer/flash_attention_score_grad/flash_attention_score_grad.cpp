@@ -2485,7 +2485,37 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
 // --------------------------------------------bfloat16 tilingkey------------------------------------------------------
 #if (ORIG_DTYPE_QUERY == DT_BF16)
     // L1 custom sameAB
-    if (TILING_KEY_IS(10006111001100022434UL)) {
+    if (TILING_KEY_IS(10005111011000022434UL)) {
+        // attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
+        return;
+    } else if (TILING_KEY_IS(10005111011000002434UL)) {
+        // attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BSNGD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
+        return;
+    } else if (TILING_KEY_IS(10005111011000012434UL)) {
+        // attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, SBNGD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
+        return;
+    } else if (TILING_KEY_IS(10005111011100022434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
+        return;
+    } else if (TILING_KEY_IS(10005111011100002434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BSNGD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
+        return;
+    } else if (TILING_KEY_IS(10005111011100012434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, SBNGD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
+        return;
+    } else if (TILING_KEY_IS(10006111001100022434UL)) {
         // attention_mask:1, pse:0, drop:0, mm_out:nz
         INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
             MM_ND_OUT_NOALIGN, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned192);

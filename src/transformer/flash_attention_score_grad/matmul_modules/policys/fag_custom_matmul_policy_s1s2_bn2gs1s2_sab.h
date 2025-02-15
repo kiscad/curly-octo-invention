@@ -21,6 +21,8 @@
 #include "../fag_data_common.h"
 #include "../copy_in_buffer/fag_copy_in_buffer_base.h"
 #include "../copy_cube_in/fag_copy_cube_in_base.h"
+#include "../copy_cube_in/fag_s1s2_bn2gs1s2_sab/fag_copy_cube_in_mm_dq.h"
+#include "../copy_cube_in/fag_s1s2_bn2gs1s2_sab/fag_copy_cube_in_mm_dkv.h"
 #include "../copy_cube_in/fag_s1s2_bn2gs1s2_sab/fag_copy_cube_in_mm_512_512_192.h"
 
 namespace AscendC {
@@ -30,8 +32,46 @@ namespace Detail {
 
 // ---------------------------------------------------policys-----------------------------------------------------------
 
+// ---------------------------------------------------D<=128 singleS1/S2=512--------------------------------------------
+/*
+ * support: D<=128; singleS1/S2=512
+ * limit: mm-dk/dv matmul baseM/N/K相同
+ */
+template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FagMatmulPolicyMM12 : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>
+{
+public:
+    using CopyCubeInA = FagCopyCubeIn<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = FagCopyCubeIn<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferA = FagCubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferB = FagCubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using Context = FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+};
+
+template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FagMatmulPolicyMMDq : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>
+{
+public:
+    using CopyCubeInA = FagCopyCubeInMMDq<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = FagCopyCubeInMMDq<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferA = FagCubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferB = FagCubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using Context = FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+};
+
+template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FagMatmulPolicyMMDkv : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>
+{
+public:
+    using CopyCubeInA = FagCopyCubeInMMDkv<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = FagCopyCubeInMMDkv<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferA = FagCubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferB = FagCubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using Context = FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+};
+
 // -------------------------------------------D=192---------------------------------------------------------------------
-    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
 class FagMatmulPolicyMM1HeadDim192 : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>
 {
 public:
@@ -42,7 +82,7 @@ public:
     using Context = FagContext<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
 };
 
-    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
 class FagMatmulPolicyMM2HeadDim192 : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>
 {
 public:
@@ -62,6 +102,11 @@ template <DTemplateType dTemplateType> struct MM12ConstPolicySelector {
     struct Result : MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
 };
 
+template <> struct MM12ConstPolicySelector<DTemplateType::Aligned128> {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FagMatmulPolicyMM12<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
 template <> struct MM12ConstPolicySelector<DTemplateType::Aligned192> {
     template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FagMatmulPolicyMM1HeadDim192<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
@@ -75,6 +120,11 @@ template <DTemplateType dTemplateType> struct MMDqConstPolicySelector {
     struct Result : MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
 };
 
+template <> struct MMDqConstPolicySelector<DTemplateType::Aligned128> {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FagMatmulPolicyMMDq<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
 template <> struct MMDqConstPolicySelector<DTemplateType::Aligned192> {
     template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FagMatmulPolicyMM2HeadDim192<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
@@ -86,6 +136,11 @@ template <> struct MMDqConstPolicySelector<DTemplateType::Aligned192> {
 template <DTemplateType dTemplateType> struct MMDkvConstPolicySelector {
     template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
+};
+
+template <> struct MMDkvConstPolicySelector<DTemplateType::Aligned128> {
+    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FagMatmulPolicyMMDkv<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {};
 };
 
 template <> struct MMDkvConstPolicySelector<DTemplateType::Aligned192> {
