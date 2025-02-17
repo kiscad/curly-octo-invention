@@ -1172,6 +1172,30 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_kvStartIdx_Case001)
                        {1},                                            /* qStartIdxTensorData */
                        {})                                             /* kvStartIdxTensorData */
     );
+                       
+    ASSERT_TRUE(cs.Init());
+    ASSERT_EQ(cs.Run(), cs.mForward.mExp.mSuccess);
+}
+
+TEST_F(Ts_Fas_Ascend910B2, Tc_Fas_Invalid_D_Case001)
+{
+    FasCase cs("Tc_Fas_Invalid_D_Case001", true,    /* CaseName, Enable */
+               "",                                                     /* DebugInfo */
+               OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                      ExpectInfo(false,                                /* ExpectSuccess */
+                                 ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                 ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+               FaParam(3, 40, 1, 2048, 1024, 896,                      /* B, N2, G, S1, S2, D */
+                       ge::DataType::DT_FLOAT16, LayoutType::BNSD,     /* Dtype, LayoutType */
+                       0.08838f, 0.9f, 1024, 0,                        /* Scale, KeepProb, PreTokens, NxtTokens */
+                       0, 8,                                           /* InnerPrecise, SparseMode */
+                       PseShapeType::NONE,                             /* PseShapeType */
+                       DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                       PaddingMaskShapeType::NONE,                     /* PaddingMaskShapeType */
+                       AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                       ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                       PrefixShapeType::NONE)                          /* PrefixShapeType */
+    );
 
     ASSERT_TRUE(cs.Init());
     ASSERT_EQ(cs.Run(), cs.mForward.mExp.mSuccess);
