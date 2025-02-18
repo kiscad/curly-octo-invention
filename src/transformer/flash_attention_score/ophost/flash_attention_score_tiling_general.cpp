@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2023-2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2023-2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -62,6 +62,7 @@ const int64_t S2_REUSE_SIZE_512 = 512L;
 const int64_t S2_REUSE_SIZE_1024 = 1024L;
 const int64_t S1_REUSE_SIZE_3840 = 3840L;
 const int64_t D_SPECIFIC_SIZE = 64L;
+const int64_t D_SPECIFIC_SIZE_96 = 96L;
 const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
 constexpr int64_t COF[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
 constexpr int64_t SORA_TND_CASE_T1 = 10000;
@@ -112,6 +113,7 @@ const int64_t SAMEAB_D_LIMIT_192 = 192L;
 const int64_t TND_S1_BASICBLOCK_128 = 128L;
 const int64_t TND_S1_BASICBLOCK_256 = 256L;
 const int64_t TND_S1_BASICBLOCK_512 = 512L;
+const int64_t SAMEAB_BASIC_BLOCK_OPTIMIZE = 2048L;
 
 enum LayoutType : uint8_t {
     None = 0,
@@ -511,6 +513,7 @@ protected:
     bool hasAttenMask = false;
     bool hasDropOut = false;
     bool isSameAB = false;
+    bool enableBestBlock = false;
     FlashAttentionScoreGeneralTilingData tilingData;
 };
 
@@ -3245,7 +3248,17 @@ protected:
 
     int64_t GetNRatio() override
     {
-        return 8L;
+        return nRatio;
+    }
+
+    void CalcNRatio() override
+    {
+        nRatio = 8L;
+        // s2Size (1025, 1040]
+        if (enableBestBlock &&
+            (s2Size / s2BasicBlock == 8L && s2Size % s2BasicBlock > 0 && s2Size % s2BasicBlock <= 16L)) {
+            nRatio = 5L;
+        }
     }
 
     void GetBufferNum(BufferNum &bufferNum) const override
@@ -3255,7 +3268,11 @@ protected:
 
     void CalcS1S2BasicBlock(const BufferNum &bufferNum) override
     {
-        s1BasicBlock = std::min(256L, alignedS1);
+        s1BasicBlockBest = 256L;
+        if (enableBestBlock) {
+            s1BasicBlockBest = CeilDivision(alignedS1, 384L) < CeilDivision(alignedS1, 256L) ? 384L : 256L;
+        }
+        s1BasicBlock = std::min(s1BasicBlockBest, alignedS1);
         s2BasicBlock = std::min(128L, alignedS2);
         s1VecBasicBlock = s1BasicBlock / AIV_AIC_NUM_RATIO;
         if (s2Size % S2_NZTOND_SIZE_64 != 0) {
@@ -3367,8 +3384,11 @@ protected:
         if (inputDtypeBytes == DATA_TYPE_FP32) {
             return false;
         }
-        if (dSize % FRACTAL_NUM != 0 && s2Size >= S2_REUSE_SIZE_512) {
+        if ((dSize % FRACTAL_NUM != 0 || dSize == D_SPECIFIC_SIZE_96) && (s2Size >= S2_REUSE_SIZE_512)) {
             isSameAB = true;
+            if (s1Size > SAMEAB_BASIC_BLOCK_OPTIMIZE && tilingKeyLayout != LayoutType::LAYOUT_BSH) {
+                enableBestBlock = true;
+            }
             return true;
         }
         if (s2Size > s2sizeLimitMin && dSize > SAMEAB_D_LIMIT_128 && dSize < SAMEAB_D_LIMIT_196) {
