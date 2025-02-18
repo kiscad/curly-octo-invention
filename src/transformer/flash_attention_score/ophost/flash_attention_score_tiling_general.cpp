@@ -61,9 +61,11 @@ const int64_t MAX_VAR_LEN_SEQ_LEN = 4096L;
 const int64_t S2_REUSE_SIZE_512 = 512L;
 const int64_t S2_REUSE_SIZE_1024 = 1024L;
 const int64_t S1_REUSE_SIZE_3840 = 3840L;
+const int64_t S2_REUSE_SIZE_5120 = 5120L;
 const int64_t D_SPECIFIC_SIZE = 64L;
 const int64_t D_SPECIFIC_SIZE_96 = 96L;
 const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
+constexpr int64_t SAMEAB_TND_BASIC_SIZE = 8 * 1024L;
 constexpr int64_t COF[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
 constexpr int64_t SORA_TND_CASE_T1 = 10000;
 constexpr int64_t NUM_2 = 2L;
@@ -3517,12 +3519,17 @@ protected:
 
     void CalcS1S2BasicBlock(const BufferNum &bufferNum) override
     {
-        s1BasicBlock = s1BasicBlockBest;
-        s1BasicBlock = std::min(s1BasicBlock, alignedS1);
-        if (attenMaskExistFlag) {
-            s1BasicBlock = std::min(256L, s1BasicBlock);
+        if (isSameAB) {
+            s1BasicBlock = std::min(TND_S1_BASICBLOCK_256, alignedS1);
+            s1VecBasicBlock = s1BasicBlock / 2;
+        } else {
+            s1BasicBlock = s1BasicBlockBest;
+            s1BasicBlock = std::min(s1BasicBlock, alignedS1);
+            if (attenMaskExistFlag) {
+                s1BasicBlock = std::min(TND_S1_BASICBLOCK_256, s1BasicBlock);
+            }
         }
-        s2BasicBlock = std::min(128L, alignedS2);
+        s2BasicBlock = std::min(TND_S1_BASICBLOCK_128, alignedS2);
     }
 
     void CalcDBasicBlock() override
@@ -3537,7 +3544,8 @@ protected:
         bmm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, true);
         bmm1.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmm1OutDtype);
         // 分不满核，且稀疏场景，shape设置的较小能产生更好的tiling
-        if (bSize * n1Size * gSize * CeilDiv(s1Size, s1BasicBlock) <= aivNum && attenMaskExistFlag == 1) {
+        if (bSize * n1Size * gSize * CeilDiv(s1Size, s1BasicBlock) <= static_cast<int64_t>(aivNum) &&
+            attenMaskExistFlag == 1 && !isSameAB) {
             bmm1.SetShape(std::min(tmpS1BasicBlock, s1Size), std::min(tmpS2BasicBlock, s2Size), dSize);
         } else {
             bmm1.SetShape(std::min(tmpS1BasicBlock, s1Size),
@@ -3572,6 +3580,11 @@ protected:
     uint64_t GetTilingKey() const override
     {
         // not care about layout in tiling key, pass BSND(enum value is 0)
+        if (isSameAB) {
+            return GET_TILINGKEY(AxisEnum::S1, AxisEnum::NONE, AxisEnum::NONE, tilingKeyDType, tilingKeyLayout,
+                                 SparseEnum::ANY, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER,
+                                 hasDropOut, hasAttenMask, hasPse);
+        }
         return GET_TILINGKEY(AxisEnum::S1, AxisEnum::S2, AxisEnum::NONE, implMode, tilingKeyDType, tilingKeyLayout,
                              SparseEnum::ANY, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER, hasDropOut, hasAttenMask,
                              hasPse);
@@ -3643,6 +3656,17 @@ protected:
         if (tilingKeyLayout != LayoutType::LAYOUT_TND) {
             return false;
         }
+        // 此处走SameAB模板的准入条件均为经验值
+        if ((bSize >= SPACE_NUM_4 && accumS1 >= SAMEAB_TND_BASIC_SIZE && accumS2 >= SAMEAB_TND_BASIC_SIZE &&
+            s1Size >= S2_REUSE_SIZE_512 && s2Size >= S2_REUSE_SIZE_512) ||
+            (s2Size > S2_REUSE_SIZE_5120 && s1Size > S2_REUSE_SIZE_5120)) {
+            isSameAB = true;
+        }
+        // FP32是因为sameAB暂不支持FP32，n1Size == 1 && n2Size == 1是因为测到的这种情况的case性能劣化较大
+        if (inputDtypeBytes == DATA_TYPE_FP32 || (n1Size == 1 && n2Size == 1) ||
+            implMode == AA_INVALID_LINE_HIGH_PRECISION) {
+            isSameAB = false;
+        }
         return true;
     }
     void SetMultiCoreParams() override
@@ -3657,9 +3681,12 @@ protected:
         }
         int64_t totalSize = accumS1BlockNum * coreParams.get_n2OuterSize() * coreParams.get_gOuterSize();
         int64_t actualUsedAivNum = std::min(totalSize, static_cast<int64_t>(aivNum));
-        multiCoreParams.set_coreNum(static_cast<int32_t>(actualUsedAivNum));
+        int64_t actualUsedAicNum = std::min(totalSize, static_cast<int64_t>(aicNum));
+        int64_t actualUsedAiCoreNum = isSameAB ? actualUsedAicNum * 2 : actualUsedAivNum;
+        int64_t actualSplitAiCoreNum = isSameAB ? actualUsedAicNum : actualUsedAivNum;
+        multiCoreParams.set_coreNum(static_cast<int32_t>(actualUsedAiCoreNum));
         multiCoreParams.set_totalSize(totalSize);
-        multiCoreParams.set_splitFactorSize(CeilDivision(totalSize, actualUsedAivNum));
+        multiCoreParams.set_splitFactorSize(CeilDivision(totalSize, actualSplitAiCoreNum));
         multiCoreParams.set_splitFactorTailSize(CalcTailSize(totalSize, multiCoreParams.get_splitFactorSize()));
     }
     bool IsTemplateMatched() const override
@@ -4011,13 +4038,14 @@ protected:
                      std::vector<int64_t> &localValue, std::vector<int64_t> &sparseStartIdx)
     {
         // to avoid buffer overflow, or maybe sometimes we want to only verify single core
-        int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
+        int64_t validAiCoreNum = isSameAB ? std::min(static_cast<int64_t>(multiCoreParams.get_coreNum() / 2), MAX_AIC_NUM)
+                                          : std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
         int64_t totalSize = multiCoreParams.get_totalSize();
         int64_t maxVal = *std::max_element(localValue.begin(), localValue.end());
         int64_t tmpMaxVal = maxVal;
 
         // 从前往后遍历
-        for (int64_t idx = 1; idx < validAivNum; ++idx) {
+        for (int64_t idx = 1; idx < validAiCoreNum; ++idx) {
             int64_t start = sparseStartIdx[idx];
             if (start < totalSize && start > 0 && ((localValue[idx - 1] + sparseValidArray[start]) < maxVal)) {
                 localValue[idx - 1] += sparseValidArray[start];
@@ -4030,7 +4058,7 @@ protected:
         tmpMaxVal = *std::max_element(localValue.begin(), localValue.end());
 
         // 从后往前遍历
-        for (int64_t idx = validAivNum - 1; idx > 0; --idx) {
+        for (int64_t idx = validAiCoreNum - 1; idx > 0; --idx) {
             int64_t start = sparseStartIdx[idx];
             if (start == totalSize) {
                 if (sparseStartIdx[idx - 1] == totalSize) {
@@ -4074,30 +4102,30 @@ protected:
     bool SetSparseStartIdx(const std::vector<int64_t> &sparseValidArray, MultiCoreParams &multiCoreParams) override
     {
         // to avoid buffer overflow, or maybe sometimes we want to only verify single core
-        int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
+        int64_t validAiCoreNum = isSameAB ? std::min(static_cast<int64_t>(multiCoreParams.get_coreNum() / 2), MAX_AIC_NUM)
+                                          : std::min(static_cast<int64_t>(multiCoreParams.get_coreNum()), MAX_AIV_NUM);
         int64_t totalSize = multiCoreParams.get_totalSize(); // BN2GS1.o
         int64_t *sparseStartIdx = multiCoreParams.get_sparseStartIdx();
-
-        OPS_ERR_IF(totalSize <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "totalSize should be larger than 0."),
-                   return false);
+        int64_t maxAiCoreNum = isSameAB ? MAX_AIC_NUM : MAX_AIV_NUM;
+        OPS_ERR_IF(totalSize <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "totalSize should be larger than 0."), return false);
 
         // initLoad: 使用均分策略, 保证后续不会比均分差
         int64_t splitFactorSize = multiCoreParams.get_splitFactorSize();
-        std::vector<int64_t> localSparseStartIdx(MAX_AIV_NUM, totalSize);
-        for (int64_t idx = 0; idx < MAX_AIV_NUM; ++idx) {
+        std::vector<int64_t> localSparseStartIdx(maxAiCoreNum, totalSize);
+        for (int64_t idx = 0; idx < maxAiCoreNum; ++idx) {
             localSparseStartIdx[idx] = std::min((idx * splitFactorSize), totalSize);
         }
-        std::vector<int64_t> localValue(validAivNum, 0);
-        InitLoadValue(sparseValidArray, validAivNum, totalSize, localSparseStartIdx, localValue);
+        std::vector<int64_t> localValue(validAiCoreNum, 0);
+        InitLoadValue(sparseValidArray, validAiCoreNum, totalSize, localSparseStartIdx, localValue);
 
         // 负载均衡粗调
-        std::vector<int64_t> tmpLocalValue(validAivNum, 0);
-        std::vector<int64_t> tmpsparseStartIdx(MAX_AIV_NUM, totalSize);
+        std::vector<int64_t> tmpLocalValue(validAiCoreNum, 0);
+        std::vector<int64_t> tmpsparseStartIdx(maxAiCoreNum, totalSize);
         int64_t sparseArraySum = std::accumulate(sparseValidArray.begin(), sparseValidArray.end(), 0LL);
-        int64_t avgVal = CeilDivision(sparseArraySum, validAivNum);
+        int64_t avgVal = CeilDivision(sparseArraySum, validAiCoreNum);
 
         tmpsparseStartIdx[0] = 0;
-        for (int64_t idx = 1; idx < MAX_AIV_NUM; ++idx) {
+        for (int64_t idx = 1; idx < maxAiCoreNum; ++idx) {
             int64_t start = tmpsparseStartIdx[idx - 1];
             int64_t singleLoadValue = 0;
             tmpsparseStartIdx[idx] = start;
@@ -4108,17 +4136,15 @@ protected:
 
             if ((start + 1) < tmpsparseStartIdx[idx]) {
                 int64_t redoSingleLoadValue = singleLoadValue - sparseValidArray[tmpsparseStartIdx[idx] - 1];
-                tmpsparseStartIdx[idx] = ((singleLoadValue - avgVal) > (avgVal - redoSingleLoadValue)) ?
-                                             (tmpsparseStartIdx[idx] - 1) :
-                                             (tmpsparseStartIdx[idx]);
-                singleLoadValue = ((singleLoadValue - avgVal) > (avgVal - redoSingleLoadValue)) ? redoSingleLoadValue :
-                                                                                                  singleLoadValue;
+                bool loadValueFlag = (singleLoadValue - avgVal) > (avgVal - redoSingleLoadValue);
+                tmpsparseStartIdx[idx] = loadValueFlag ? (tmpsparseStartIdx[idx] - 1) : (tmpsparseStartIdx[idx]);
+                singleLoadValue = loadValueFlag ? redoSingleLoadValue : singleLoadValue;
                 sparseArraySum -= singleLoadValue;
-                avgVal = CeilDivision(sparseArraySum, (validAivNum - idx));
+                avgVal = CeilDivision(sparseArraySum, (validAiCoreNum - idx));
             }
         }
 
-        InitLoadValue(sparseValidArray, validAivNum, totalSize, tmpsparseStartIdx, tmpLocalValue);
+        InitLoadValue(sparseValidArray, validAiCoreNum, totalSize, tmpsparseStartIdx, tmpLocalValue);
 
         // 负载均衡精调
         while (BalanceLoad(sparseValidArray, multiCoreParams, tmpLocalValue, tmpsparseStartIdx)) {
@@ -4131,7 +4157,7 @@ protected:
             localSparseStartIdx.swap(tmpsparseStartIdx);
             localValue.swap(tmpLocalValue);
         }
-        for (int64_t idx = 0; idx < MAX_AIV_NUM; ++idx) {
+        for (int64_t idx = 0; idx < maxAiCoreNum; ++idx) {
             sparseStartIdx[idx] = localSparseStartIdx[idx];
         }
 

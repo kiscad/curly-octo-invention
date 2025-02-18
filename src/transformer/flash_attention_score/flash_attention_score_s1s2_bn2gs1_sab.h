@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -574,9 +574,9 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     // 计算sparse场景下s1的循环范围
     if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
         // sparse场景下负载均衡后每个核获取的结果
-        multiCoreInnerOffset = this->tilingData->multiCoreParams.sparseStartIdx[this->vecBlockIdx];
-        if (likely((this->tilingData->multiCoreParams.coreNum - 1) > this->vecBlockIdx)) {
-            multiCoreInnerLimit = this->tilingData->multiCoreParams.sparseStartIdx[this->vecBlockIdx + 1];
+        multiCoreInnerOffset = this->tilingData->multiCoreParams.sparseStartIdx[this->cubeBlockIdx];
+        if (likely((this->tilingData->multiCoreParams.coreNum - 2) > this->vecBlockIdx)) {
+            multiCoreInnerLimit = this->tilingData->multiCoreParams.sparseStartIdx[this->cubeBlockIdx + 1];
         } else {
             multiCoreInnerLimit = this->tilingData->multiCoreParams.totalSize;
         }
@@ -843,11 +843,7 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
         bmm1.SetSelfDefineData(AscendC::MM1_INDEX);
     }
-    if constexpr (layOutType != LayOutTypeEnum::LAYOUT_TND) {
-        bmm1.SetOrgShape(extraInfo.cubeS1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
-    } else {
-        bmm1.SetOrgShape(extraInfo.s1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
-    }
+    bmm1.SetOrgShape(extraInfo.cubeS1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
 
     this->Bmm1SetTensorA(extraInfo, bmm1);
     this->SetBmm1TensorB(extraInfo, bmm1);
@@ -1007,6 +1003,9 @@ __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                 bmm1Format, mmPolicyType>::ProcessVec1(SplitSameABExtraInfo &extraInfo)
 {
+    if (extraInfo.s1RealSize == 0) {
+        return;
+    }
     LocalTensor<T> stage1PingTensor = this->stage1PingBuf.template Get<T>(); // t.a 32k
     LocalTensor<T> stage1PongTensor = this->stage1PongBuf.template Get<T>(); // i.a 32k
     LocalTensor<T> &actualUseTensor = (extraInfo.needNz2Nd == 0) ? stage1PongTensor : stage1PingTensor;
@@ -1849,11 +1848,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
     }
 
     int64_t vCoreOffset = bOffset + n2Offset + s2Offset;
-    if constexpr (layOutType != LayOutTypeEnum::LAYOUT_TND) {
-        bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
-    } else {
-        bmm2.SetOrgShape(extraInfo.s1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
-    }
+    bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
 
     bmm2.SetTensorA(this->stage1Res[extraInfo.taskIdMod2]);
 
@@ -1869,6 +1864,9 @@ __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                 bmm1Format, mmPolicyType>::ProcessVec2(SplitSameABExtraInfo &extraInfo)
 {
+    if (extraInfo.s1RealSize == 0) {
+        return;
+    }
     // 获取缓存bmm2的计算结果
     LocalTensor<T> bmm2ResUb = this->stage2TBuf.template Get<T>();
     LocalTensor<T> stage2BufTensor = this->commonTBuf.template Get<T>();
@@ -1930,8 +1928,6 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
             SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
             WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
             DataCopy(this->vec2Res[extraInfo.multiCoreInnerIdxMod2][mm2ResOffset], bmm2ResUb, mm2ResCalcSize);
-            SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
         }
     }
     return;
@@ -1957,25 +1953,26 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     // 根据一次最多计算的byte数量，对bmm2Res分组mul
     int32_t loop = dSizeAlign16 / repeatMaxSize;
     int32_t remain = dSizeAlign16 % repeatMaxSize;
+    int64_t softmaxTempOffset = s1oIdx * extraInfo.vec2S1BaseSize * 8;
     if (this->softmaxReduceSize == 1) {
         LocalTensor<T> softmaxTemp = this->softmaxTempBuf.template Get<T>();
         Brcb(softmaxTemp, expUb, (extraInfo.s1RealSize + 7) / 8, {1, 8});
         pipe_barrier(PIPE_V);
         for (int i = 0; i < loop; ++i) {
-            Mul(bmm2ResUb[i * repeatMaxSize], softmaxTemp[s1oIdx * extraInfo.vec2S1BaseSize * 8], bmm2ResUb[i * repeatMaxSize],
+            Mul(bmm2ResUb[i * repeatMaxSize], softmaxTemp[softmaxTempOffset], bmm2ResUb[i * repeatMaxSize],
                 repeatMaxSize, extraInfo.vec2S1RealSize, repeatParams);
         }
-        if (likely(remain)) {
-            Mul(bmm2ResUb[loop * repeatMaxSize], softmaxTemp[s1oIdx * extraInfo.vec2S1BaseSize * 8],
+        if (remain) {
+            Mul(bmm2ResUb[loop * repeatMaxSize], softmaxTemp[softmaxTempOffset],
                 bmm2ResUb[loop * repeatMaxSize], remain, extraInfo.vec2S1RealSize, repeatParams);
         }
     } else {
         for (int i = 0; i < loop; ++i) {
-            Mul(bmm2ResUb[i * repeatMaxSize], expUb[s1oIdx * extraInfo.vec2S1BaseSize * 8], bmm2ResUb[i * repeatMaxSize],
+            Mul(bmm2ResUb[i * repeatMaxSize], expUb[softmaxTempOffset], bmm2ResUb[i * repeatMaxSize],
                 repeatMaxSize, extraInfo.vec2S1RealSize, repeatParams);
         }
-        if (likely(remain)) {
-            Mul(bmm2ResUb[loop * repeatMaxSize], expUb[s1oIdx * extraInfo.vec2S1BaseSize * 8],
+        if (remain) {
+            Mul(bmm2ResUb[loop * repeatMaxSize], expUb[softmaxTempOffset],
                 bmm2ResUb[loop * repeatMaxSize], remain, extraInfo.vec2S1RealSize, repeatParams);
         }
     }

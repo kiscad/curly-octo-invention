@@ -1944,9 +1944,9 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             "",                                              /* DebugInfo */
             OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
                    ExpectInfo(true,                          /* ExpectSuccess */
-                              10000000010022430943UL,        /* ExpectTilingKey */
-                              5)),                           /* ExpectTilingBlockDim */
-            FaParam(1, 1, 1, 1, 1026, 16,                    /* B, N2, G, S1, S2, D */
+                              10000000001002243993UL,        /* ExpectTilingKey */
+                              ExpectInfo::kFullTilingBlockDim)),         /* ExpectTilingBlockDim */
+            FaParam(1, 2, 1, 5121, 5121, 16,                    /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND, /* Dtype, Layout */
                     0.08838f, 0.9f, 65535, 0,                /* Scale, KeepProb, PreTokens, NxtTokens */
                     0, 0, 3,                                 /* InnerPrecise, SparseMode, pseType */
@@ -1957,8 +1957,8 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
                     ge::DataType::DT_BOOL,                   /* AttentionMaskDtype */
                     PrefixShapeType::NONE,                   /* PrefixShapeType */
                     {},                                      /* PrefixTensorData */
-                    {1026},                                  /* ActualSeqQLenList */
-                    {1026},                                  /* ActualSeqKVLenList */
+                    {5121},                                  /* ActualSeqQLenList */
+                    {5121},                                  /* ActualSeqKVLenList */
                     {},                                      /* qStartIdxTensorData */
                     {})                                      /* kvStartIdxTensorData */
             ),
