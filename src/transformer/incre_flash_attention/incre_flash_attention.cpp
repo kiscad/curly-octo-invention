@@ -148,7 +148,8 @@ using namespace AscendC;
 
 extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pseShift,
-    __gm__ uint8_t *attenMask, __gm__ uint8_t *actualSeqLengths, __gm__ uint8_t *deqScale1, __gm__ uint8_t *quantScale1,
+    __gm__ uint8_t *attenMask, __gm__ uint8_t *actualSeqLengthsQ,
+    __gm__ uint8_t *actualSeqLengths, __gm__ uint8_t *deqScale1, __gm__ uint8_t *quantScale1,
     __gm__ uint8_t *deqScale2, __gm__ uint8_t *quantScale2, __gm__ uint8_t *quantOffset2,
     __gm__ uint8_t *antiquantScale, __gm__ uint8_t *antiquantOffset, __gm__ uint8_t *blocktable,
     __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *keyAntiquantScale, __gm__ uint8_t *keyAntiquantOffset,
@@ -1696,7 +1697,7 @@ incre_flash_attention(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                       __gm__ uint8_t *blocktable, __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *attentionOut,
                       __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
 {
-    incre_flash_attention_FIAS(query, key, value, pseShift, attenMask, actualSeqLengths, deqScale1, quantScale1,
+    incre_flash_attention_FIAS(query, key, value, pseShift, attenMask, nullptr, actualSeqLengths, deqScale1, quantScale1,
                                deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset, blocktable,
                                kvPaddingSize, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                attentionOut, nullptr, workspace, tiling);

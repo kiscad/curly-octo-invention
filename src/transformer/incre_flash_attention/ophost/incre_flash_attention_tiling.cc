@@ -211,6 +211,8 @@ ge::graphStatus IFATiling::QKVPreProcess()
             numKvHeads_),
         return ge::GRAPH_FAILED);
     nNumOfQInOneGroup_ = numHeads_ / numKvHeads_;
+    groupSplitSize_ = nNumOfQInOneGroup_;
+    gOuter_ = 1;
 
     std::string layout(context_->layOut);
     uint32_t sOfQuery = 0;
@@ -258,13 +260,23 @@ ge::graphStatus IFATiling::QKVPreProcess()
     } else {
         headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
     }
-    
-    OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, " S of Query:%u is invalid, it should be 1", sOfQuery),
-               return ge::GRAPH_FAILED);
 
     if (context_->keyRope.tensor != nullptr && context_->queryRope.tensor != nullptr) {
         ropeFlag_ = true;
     }
+
+    if (!ropeFlag_) {
+        OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, " S of Query:%u is invalid, it should be 1", sOfQuery),
+                   return ge::GRAPH_FAILED);
+
+    } else {
+        OPS_ERR_IF(sOfQuery > 16,
+                   OPS_LOG_E(context_->opName, " S of Query:%u is invalid, it should be no bigger than 16 in mla mode.",
+                             sOfQuery),
+                   return ge::GRAPH_FAILED);
+    }
+
+    qSeqSize_ = sOfQuery;
     return ge::GRAPH_SUCCESS;
 }
 
@@ -1207,6 +1219,15 @@ ge::graphStatus IFATiling::ProcessMlaRope()
 
 ge::graphStatus IFATiling::Split()
 {
+    if (ropeFlag_) {
+       // mla 模式支持G切分
+       groupSplitSize_ = 64 / qSeqSize_;
+       if (groupSplitSize_ > nNumOfQInOneGroup_){
+           groupSplitSize_ = nNumOfQInOneGroup_;
+       }      
+       gOuter_ = (nNumOfQInOneGroup_ + groupSplitSize_ - 1) / groupSplitSize_;
+    }
+
     if (IsFlashDecode(coreNum_, perfMode_)) {
         splitKVFlag_ = true;
         kvSplit_++;
@@ -1219,7 +1240,7 @@ ge::graphStatus IFATiling::Split()
 
 ge::graphStatus IFATiling::SplitBN()
 {
-    uint32_t bn = batchSize_ * numKvHeads_;
+    uint32_t bn = batchSize_ * numKvHeads_ * gOuter_;
 
     for (uint32_t i = 0; i < MAX_CORE_NUM; i++) {
         startIdxEachCore_[i] = bn;
@@ -1249,9 +1270,9 @@ ge::graphStatus IFATiling::SplitBN()
 
 std::vector<int64_t> IFATiling::InitSparseValidArray(const int64_t *actualLens)
 {
-    std::vector<int64_t> res((batchSize_ * numKvHeads_));
+    std::vector<int64_t> res((batchSize_ * numKvHeads_ * gOuter_));
     for (uint32_t b = 0; b < batchSize_; b++) {
-        for (uint32_t n = 0; n < numKvHeads_; n++) {
+        for (uint32_t n = 0; n < numKvHeads_ * gOuter_; n++) {
             int64_t estimatedLoad = seqSize_;
             if (actualLens != nullptr) {
                 estimatedLoad = actualLens[b];
@@ -1262,7 +1283,7 @@ std::vector<int64_t> IFATiling::InitSparseValidArray(const int64_t *actualLens)
                     estimatedLoad = 1;
                 }
             }
-            res[b * numKvHeads_ + n] = estimatedLoad;
+            res[b * numKvHeads_ * gOuter_ + n] = estimatedLoad;
         }
     }
     return res;
@@ -1387,7 +1408,7 @@ void IFATiling::SetSparseStartIdx(const std::vector<int64_t> &sparseValidArray, 
 
 ge::graphStatus IFATiling::SplitBN_V0()
 {
-    uint32_t bn = batchSize_ * numKvHeads_;
+    uint32_t bn = batchSize_ * numKvHeads_ * gOuter_;
     formerCoreNum_ = bn % coreNum_;
     if (formerCoreNum_ == 0) {
         blockSplitBn2Range_ = bn / coreNum_;
@@ -1506,8 +1527,8 @@ void IFATiling::SetDealBN2Num()
 
 bool IFATiling::CalcUbBmm()
 {
-    mmResUbSize_ = msdIterNum_ * nNumOfQInOneGroup_ * sInnerSizeAlign_;
-    bmm2ResUbSize_ = msdIterNum_ * nNumOfQInOneGroup_ * headDimAlign_;
+    mmResUbSize_ = msdIterNum_ * nNumOfQInOneGroup_ * sInnerSizeAlign_ * qSeqSize_;
+    bmm2ResUbSize_ = msdIterNum_ * nNumOfQInOneGroup_ * headDimAlign_ * qSeqSize_;
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
         SetDealBN2Num();
         mmResUbSize_ *= dealBN2Num_;
@@ -1632,6 +1653,7 @@ void IFATiling::FillTilingBaseParams()
 {
     tilingData_->baseParams.set_batchSize(batchSize_);
     tilingData_->baseParams.set_seqSize(sMax_);
+    tilingData_->baseParams.set_qSeqSize(qSeqSize_);
     tilingData_->baseParams.set_headSize(headDim_);
     tilingData_->baseParams.set_blockSize(blockSize_);
     tilingData_->baseParams.set_maxBlockNumPerBatch(maxBlockNumPerBatch_);
@@ -1657,6 +1679,7 @@ void IFATiling::FillTilingBaseParams()
     tilingData_->baseParams.set_softmaxLseFlag(softmaxLseFlag_); // whether return lse
     tilingData_->baseParams.set_totalBlockNum(totalBlockNum_);
     tilingData_->baseParams.set_antiqSeqSize(antiqSeqSize_);
+    tilingData_->baseParams.set_sparseMode(sparseMode_);
 }
 
 // for flash decode
@@ -1696,6 +1719,7 @@ void IFATiling::FillTilingSingleCoreParams()
     tilingData_->increFlashAttentionSingleCoreParams.set_formerCoreNum(formerCoreNum_);
     tilingData_->increFlashAttentionSingleCoreParams.set_blockSplitBn2Range(blockSplitBn2Range_);
     tilingData_->increFlashAttentionSingleCoreParams.set_tailSplitedBatchRange(tailSplitedBatchRange_);
+    tilingData_->increFlashAttentionSingleCoreParams.set_groupSplitSize(groupSplitSize_);
 }
 
 void IFATiling::FillTilingSingleCoreTensorSize()
@@ -2264,6 +2288,7 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .softmaxLseFlag = nullptr,
                                           .keyAntiquantMode = nullptr,
                                           .valueAntiquantMode = nullptr,
+                                         // .sparseMode = nullptr,
                                           .workSpaces = nullptr,
                                           .kCache = {nullptr},
                                           .vCache = {nullptr},

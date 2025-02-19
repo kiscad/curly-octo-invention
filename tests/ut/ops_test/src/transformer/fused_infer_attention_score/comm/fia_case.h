@@ -62,7 +62,7 @@ public:
     Tensor query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, deqScale1, quantScale1,
         deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset, blocktable, queryPaddinSize,
         kvPaddingSize, keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset,
-        keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse;
+        keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, queryRope, keyRope, attentionOut, softmaxLse;
     OpInfo mOpInfo;
     Context mCtx;
     Param mParam;

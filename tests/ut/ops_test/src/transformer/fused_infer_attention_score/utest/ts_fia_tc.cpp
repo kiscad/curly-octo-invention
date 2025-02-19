@@ -945,3 +945,30 @@ TEST_F(Ts_Fia_Ascend910B1, case_antiquant_mode_msd_kvSep_3) // for msd IFA
     cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
+
+
+TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla) // for mla
+{
+    FiaCase cs;
+    cs.mParam.b = 32;
+    cs.mParam.n = 32;
+    cs.mParam.s = 256;
+    cs.mParam.d = 512;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 32;
+    cs.mParam.kvNumHeads = 1;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.kvDataType = ge::DT_FLOAT16;
+
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.key = Tensor("key", {32, 1, 256, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.value = Tensor("value", {32, 1, 256, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.attentionOut = Tensor("attentionOut", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+
+    cs.queryRope = Tensor("queryRope", {32, 32, 2, 64}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.keyRope = Tensor("keyRope", {32, 1, 256, 64}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}

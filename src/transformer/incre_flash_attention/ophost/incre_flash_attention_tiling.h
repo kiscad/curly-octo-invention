@@ -46,6 +46,7 @@ REGISTER_TILING_DATA_CLASS(IncreFlashAttentionInitOutputParamsOp, IncreFlashAtte
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionBaseParams)
 TILING_DATA_FIELD_DEF(uint32_t, batchSize)
 TILING_DATA_FIELD_DEF(uint32_t, seqSize)
+TILING_DATA_FIELD_DEF(uint32_t, qSeqSize)
 TILING_DATA_FIELD_DEF(uint32_t, headSize)
 TILING_DATA_FIELD_DEF(uint32_t, blockSize)
 TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerBatch)
@@ -70,6 +71,7 @@ TILING_DATA_FIELD_DEF(uint32_t, attenMaskSize)
 TILING_DATA_FIELD_DEF(uint32_t, softmaxLseFlag)
 TILING_DATA_FIELD_DEF(uint32_t, totalBlockNum)
 TILING_DATA_FIELD_DEF(uint32_t, antiqSeqSize)
+TILING_DATA_FIELD_DEF(uint32_t, sparseMode)
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionBaseParamsOp, IncreFlashAttentionBaseParams)
 
@@ -86,6 +88,7 @@ TILING_DATA_FIELD_DEF(uint32_t, usedCoreNum);
 TILING_DATA_FIELD_DEF(uint32_t, formerCoreNum);
 TILING_DATA_FIELD_DEF(uint32_t, blockSplitBn2Range);
 TILING_DATA_FIELD_DEF(uint32_t, tailSplitedBatchRange);
+TILING_DATA_FIELD_DEF(uint32_t, groupSplitSize);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionSingleCoreParamsOp, IncreFlashAttentionSingleCoreParams)
 
@@ -197,6 +200,8 @@ struct IncreFlashAttentionContext {
     const bool *softmaxLseFlag;
     const uint32_t *keyAntiquantMode;
     const uint32_t *valueAntiquantMode;
+    // const uint32_t *sparseMode;
+
     size_t *workSpaces;
     std::vector<gert::StorageShape *> kCache;
     std::vector<gert::StorageShape *> vCache;
@@ -441,6 +446,7 @@ private:
     uint32_t batchSize_ = 0;
     IfaLayout inputLayout_ = IfaLayout::BSH_BSND;
     uint32_t sMax_ = 0;
+    uint32_t qSeqSize_ = 1; // 默认S1 = 1
     uint32_t blockTypeSize_ = 0; // 计算中间量大小
     uint32_t kvSplitPart_ = 1;
 
@@ -538,6 +544,9 @@ private:
     uint32_t formerCoreNum_ = 0;
     uint32_t blockSplitBn2Range_ = 0;
     uint32_t tailSplitedBatchRange_ = 0;
+    uint32_t groupSplitSize_ = 0;
+    uint32_t gOuter_ = 1;
+    uint32_t sparseMode_ = 3;
 
     uint32_t l2CacheOffFlag_ = 0;
     // softmaxLse

@@ -118,7 +118,9 @@ bool FiaCase::InitOpInfo()
                                  &valueAntiquantOffset,
                                  &keySharedPrefix,
                                  &valueSharedPrefix,
-                                 &actualSharedPrefixLen});
+                                 &actualSharedPrefixLen,
+                                 &queryRope,
+                                 &keyRope});
     rst = rst && mCtx.SetTilingDataMaxSize(4096);   
     rst = rst && mCtx.SetOutputs({&attentionOut, &softmaxLse});
     rst = rst && mCtx.SetAttrs({{"num_head", mParam.numHeads},

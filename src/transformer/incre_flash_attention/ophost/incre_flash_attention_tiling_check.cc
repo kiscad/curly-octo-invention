@@ -323,7 +323,7 @@ ge::graphStatus IFATiling::CheckQKOutShape()
                       "When input layout is BSH, the dimension should be 3, dimOfQ: %lu, dimOfK: %lu, dimOfOut: %lu",
                       dimOfQ, dimOfK, dimOfOut),
             return ge::GRAPH_FAILED);
-        OPS_ERR_IF(queryShape->GetStorageShape().GetDim(1) != 1,
+        OPS_ERR_IF(queryShape->GetStorageShape().GetDim(1) != 1 && !ropeFlag_,
                    OPS_LOG_E("[IFA]", "When input layout is BSH, the 2nd dimOfQ should be 1,the 2nd dimOfQ: %ld",
                              queryShape->GetStorageShape().GetDim(1)),
                    return ge::GRAPH_FAILED);
@@ -716,6 +716,10 @@ ge::graphStatus IFATiling::CheckUbSpace()
 
 bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode) const
 {
+    if (ropeFlag_ && (qSeqSize_ > 1 || nNumOfQInOneGroup_ > 64)) {
+        return false; // 投机推理 和 G > 64 切G待实现
+    }
+
     bool coreOkFlag = false;
     float flashDecodeBNRatio = static_cast<float>(0.4); // 0.4, 经验值
     if (perfMode == IfaPerfMode::BMM_ALL_BY_VEC ||
@@ -1012,6 +1016,19 @@ ge::graphStatus IFATiling::ProcessAttenMask()
         attenMaskFlag_ = false;
         OPS_LOG_W(context_->opName, "atten_mask tensor exist, but atten_mask shape size is 0.");
         return ge::GRAPH_SUCCESS;
+    }
+ 
+    if (ropeFlag_ && qSeqSize_ > 1) {
+       sparseMode_ = 3;
+#if 0
+       sparseMode_ = context_->sparseMode != nullptr ? *context_->sparseMode : 0;
+       if (sparseMode_ != 3) {
+          OPS_LOG_E(context_->opName, "sparseMode [%d] not support.", sparseMode_);
+          return ge::GRAPH_FAILED;
+       }
+#endif
+       attenMaskFlag_ = true;
+       return ge::GRAPH_SUCCESS;
     }
 
     uint32_t batchSizeOfMask = maskShape->GetStorageShape().GetDim(0);

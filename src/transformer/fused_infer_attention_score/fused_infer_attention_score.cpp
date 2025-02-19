@@ -44,7 +44,8 @@ extern "C" __global__ __aicore__ void fused_infer_attention_score(__gm__ uint8_t
                             actualSharedPrefixLen, attentionOut, softmaxLse, workspace, tiling);
 
   } else {
-    incre_flash_attention_FIAS(query, key, value, pse_shift, attenMask, actualSeqLengthsKV, deq_scale1, quant_scale1, deq_scale2,
+    incre_flash_attention_FIAS(query, key, value, pse_shift, attenMask, actualSeqLengths,
+                          actualSeqLengthsKV, deq_scale1, quant_scale1, deq_scale2,
                           quant_scale2, quant_offset2, antiquantScale, antiquantOffset, blocktable, kvPaddingSize,
                           keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset,
                           keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, queryRope, keyRope,
