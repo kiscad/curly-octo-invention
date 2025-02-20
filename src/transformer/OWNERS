@@ -1,0 +1,101 @@
+files:
+  "detect_flash_attention_score/ophost/aclnn_detect_flash_attention_score.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "detect_flash_attention_score/ophost/detect_flash_attention_score_def.cpp":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "detect_flash_attention_score_grad/ophost/aclnn_detect_flash_attention_score_grad.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "detect_flash_attention_score_grad/ophost/detect_flash_attention_score_grad_def.cpp":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "flash_attention_score/ophost/aclnn_flash_attention_score.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "flash_attention_score/ophost/flash_attention_score_def.cpp":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "flash_attention_score_grad/ophost/aclnn_flash_attention_score_grad.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "flash_attention_score_grad/ophost/flash_attention_score_grad_def.cpp":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "fused_infer_attention_score/ophost/aclnn_fused_infer_attention_score.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "fused_infer_attention_score/ophost/fused_infer_attention_score_def.cpp":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "incre_flash_attention/ophost/incre_flash_attention_def.cpp":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "incre_flash_attention/ophost/aclnn_incre_flash_attention.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "incre_flash_attention/ophost/aclnn_incre_flash_attention_v2.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "incre_flash_attention/ophost/aclnn_incre_flash_attention_v3.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "incre_flash_attention/ophost/aclnn_incre_flash_attention_v4.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng
+  "prompt_flash_attention/ophost/prompt_flash_attention_def.cpp":
+    approvers:
+      - yinqiande
+      - miao-fangzheng"
+  "prompt_flash_attention/ophost/aclnn_prompt_flash_attention.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng"
+  "prompt_flash_attention/ophost/aclnn_prompt_flash_attention_v2.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng"
+  "prompt_flash_attention/ophost/aclnn_prompt_flash_attention_v3.h":
+    approvers:
+      - yinqiande
+      - miao-fangzheng"
+  "grouped_matmul/ophost/aclnn_grouped_matmul.h":
+    approvers:
+      - Allan_Yu
+  "grouped_matmul/ophost/grouped_matmul_def.cpp":
+    approvers:
+      - Allan_Yu
+  "ffn/ophost/aclnn_ffn.h":
+    approvers:
+      - Allan_Yu
+  "ffn/ophost/aclnn_ffn_v2.h":
+    approvers:
+      - Allan_Yu
+  "ffn/ophost/aclnn_ffn_v3.h":
+    approvers:
+      - Allan_Yu
+  "ffn/ophost/ffn_def.cpp":
+    approvers:
+      - Allan_Yu
+  "moe_init_routing_v2/ophost/moe_init_routing_v2_def.cpp":
+    approvers:
+      - Allan_Yu
+  "moe_init_routing_v2/ophost/aclnn_moe_init_routing_v2.h":
+    approvers:
+      - Allan_Yu
