@@ -4295,8 +4295,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
                     keyOffset += (uint64_t)(info.n2Idx * headDim * kvCacheBlockSize) + reaminRowCnt * headDim;
                     kRopeOffset += (uint64_t)(info.n2Idx * headDimRope * kvCacheBlockSize) + reaminRowCnt * headDimRope;
                 }
-                CopyInMm1BToL1ForPA(kTensor, keyOffset, subNSize, copyFinishRowCnt, subNSizeAct);
-                CopyInMm1BRopeToL1ForPA(kRopeTensor, kRopeOffset, subNSize, copyFinishRowCnt, subNSizeAct);
+                CopyInMm1BToL1ForPA(kTensor, keyOffset, subNSize, copyFinishRowCnt, copyRowCnt);
+                CopyInMm1BRopeToL1ForPA(kRopeTensor, kRopeOffset, subNSize, copyFinishRowCnt, copyRowCnt);
 
                 // 更新循环变量
                 copyFinishRowCnt += copyRowCnt;
@@ -4480,7 +4480,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
                 MmadParams mmadParams;
                 mmadParams.m = mSize;  // TODO check this!!!!
                 mmadParams.n = 128; // FIXME!!!
-                mmadParams.k = subKSize;
+                mmadParams.k = subKSizeAct;
                 mmadParams.cmatrixInitVal = (k == 0);
                 mmadParams.cmatrixSource = false;
 
