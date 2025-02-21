@@ -143,9 +143,9 @@ bool PfaCase::InitOpInfo()
                                 {"next_tokens", mParam.nextTokens},
                                 {"input_layout", mParam.layout},
                                 {"num_key_value_heads", mParam.kvNumHeads},
-                                {"block_size", mParam.blockSize},
                                 {"sparse_mode", mParam.sparseMode},
-                                {"inner_precise", mParam.innerPrecise}});
+                                {"inner_precise", mParam.innerPrecise},
+                                {"block_size", mParam.blockSize}});
     rst = rst && mCtx.SetKernelRunCbf(RunPromptFlashAttention);
     rst = rst && mCtx.SetKernelMainFunc((void *)prompt_flash_attention);
     rst = rst && mOpInfo.SetContext(&mCtx);

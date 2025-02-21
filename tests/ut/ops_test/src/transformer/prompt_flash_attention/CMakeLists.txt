@@ -26,6 +26,10 @@ set(_PFA_TargetPrivateIncludesExt
     ops_utils_tiling_headers
 )
 
+set(_PFA_OpKernelPrivateIncludesExt
+        ${OPS_ADV_DIR}/src/utils/inc/kernel
+)
+
 aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/prompt_flash_attention _PFA_KernelSourcesExt)
 set(_PFA_CompileDefintions
         PFA_UT
@@ -39,4 +43,5 @@ OpsTest_Level2_AddOp(
         KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT  ${_PFA_CompileDefintions}
         TILING_SOURCES_EXT                      ${_PFA_TilingSourcesExt}
         UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT ${_PFA_TargetPrivateIncludesExt}
+        KERNEL_PRIVATE_INCLUDES_EXT             ${_PFA_OpKernelPrivateIncludesExt}
 )

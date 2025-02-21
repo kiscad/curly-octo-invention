@@ -5,7 +5,7 @@
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License. 
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 /*!
@@ -22,6 +22,10 @@
 #include "prompt_flash_attention_bnstilling_n_s_no_tailWBNSD.h"
 #include "prompt_flash_attention_bnstilling_n_s_tailWBNSD.h"
 #include "prompt_flash_attention_s1s2_bns1_x910.h"
+#include "prompt_flash_attention_base_api.h"
+#include "prompt_flash_attention_base_api_high_precision_no_mask.h"
+#include "prompt_flash_attention_base_mla.h"
+#include "prompt_flash_attention_base_mla_high_precision.h"
 #include "prompt_flash_attention_empty_tensor.h"
 #else
 #include "prompt_flash_attention_s1s2_bns1_x310_base.h"
@@ -30,6 +34,7 @@
 #endif
 
 #define INVOKE_PFA_GENERAL_OP_IMPL(templateClass, ...)                                                                  \
+    TPipe tPipe;                                                                                                        \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
         templateClass<__VA_ARGS__> op;                                                                                  \
@@ -40,6 +45,7 @@
         op.Process();                                                                                                   \
     } while (0)
 #define INVOKE_PFA_INT8_OP_IMPL(templateClass, ...)                                                                     \
+    TPipe tPipe;                                                                                                        \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
         templateClass<__VA_ARGS__> op;                                                                                  \
@@ -51,6 +57,7 @@
         op.Process();                                                                                                   \
     } while (0)
 #define INVOKE_PFA_KVANTIQUANT_OP_IMPL(templateClass, ...)                                                              \
+    TPipe tPipe;                                                                                                        \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
         templateClass<__VA_ARGS__> op;                                                                                  \
@@ -60,6 +67,21 @@
         op.InitKvAntiquant(antiquant_scale, antiquant_offset);                                                          \
         op.InitQuant(deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2);                                \
         op.Process();                                                                                                   \
+    } while (0)
+#define INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(templateClass, ...)                                                              \
+    do {                                                                                                                \
+        if (query == nullptr) {return;}                                                                                 \
+        templateClass<__VA_ARGS__> op;                                                                                  \
+        op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
+                kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, user, tiling_data, tiling, nullptr, \
+                deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, nullptr);                                    \
+    } while (0)
+#define INVOKE_PFA_GENERAL_OP_IMPL_MLA(templateClass, ...)                                                              \
+    do {                                                                                                                \
+        if (query == nullptr) {return;}                                                                                 \
+        templateClass<__VA_ARGS__> op;                                                                                  \
+        op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
+                kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, user, tiling_data, tiling, nullptr, nullptr); \
     } while (0)
 
 constexpr uint32_t FLOATBYTENUM = 8;
@@ -73,39 +95,21 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                                                              __gm__ uint8_t* deq_scale2, __gm__ uint8_t* quant_scale2,
                                                              __gm__ uint8_t* quant_offset2, __gm__ uint8_t* antiquant_scale,
                                                              __gm__ uint8_t* antiquant_offset, __gm__ uint8_t* blocktable, __gm__ uint8_t* queryPaddingSize,
-                                                             __gm__ uint8_t* kvPaddingSize, 
+                                                             __gm__ uint8_t* kvPaddingSize,
                                                              __gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset, __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset,
                                                              __gm__ uint8_t* keySharedPrefix,
                                                              __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                                              __gm__ uint8_t *attentionOut, __gm__ uint8_t *softmaxLse,
                                                              __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
 {
-    TPipe tPipe; // not zero
-    /*
-    Disassemble TilingData；
-    **/
-
-#ifdef __DAV_C220_CUBE__
-    // Cube core only retrieves Cube tiling data, reduces tiling Data copy.
-    GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm1TilingDataRect, bmm1TilingData, tiling);
-    GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm2TilingDataRect, bmm2TilingData, tiling);
-    const TCubeTiling* __restrict bmm1tiling = &bmm1TilingData;
-    const TCubeTiling* __restrict bmm2tiling = &bmm2TilingData;
-    GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, promptAttentionBaseParams, baseParams, tiling);
-    auto maskByteNum = baseParams.maskTypeByteNum;
-    auto outputTypeByteNum = baseParams.outputTypeByteNum;
-    const PromptFlashAttentionTilingData* __restrict tiling_data = nullptr;
-#else
     GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionTilingData, tiling_data_in, tiling);
     const PromptFlashAttentionTilingData* __restrict tiling_data = &tiling_data_in;
     const TCubeTiling* __restrict bmm1tiling = &(tiling_data->bmm1TilingDataRect);
     const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingDataRect);
     auto maskByteNum = tiling_data->promptAttentionBaseParams.maskTypeByteNum;
-    auto outputTypeByteNum = tiling_data->promptAttentionBaseParams.outputTypeByteNum;
-#endif
 
     __gm__ uint8_t* user = GetUserWorkspace(workspace);
-    
+
 #if (__CCE_AICORE__ > 200)
     #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4)
         if (TILING_KEY_IS(1000000000000000000)) {
@@ -172,7 +176,13 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             } else {
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t>);
             }
-        } 
+        } else if (TILING_KEY_IS(2000000002004000012)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionNoMask, PFAHighPrecisionBaseType<float, half, half, half, half, float>);
+        } else if (TILING_KEY_IS(2000000000004001012)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<half, half, half, half, half, float, half>);
+        } else if (TILING_KEY_IS(2000000010004001012)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLA, PFAType<PFALayout::BSH, half, half>);
+        }
 
         #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16)
             if (TILING_KEY_IS(1000000000000101612)) {
@@ -215,7 +225,7 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                 // Prefix BNSD layout HighPrecision
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_NORM, true>);
             } else if (TILING_KEY_IS(1000000000002001612)) {
-                // BNSD layout HighPrecision 
+                // BNSD layout HighPrecision
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, half, Mode::HighPrecision, MatMulType::MM_IBSHARE_NORM>);
             } else if (TILING_KEY_IS(1000000000010101012)) {
                 // no anti-quant path for CVDIFF-BSH, half in half out, enable PA
@@ -261,7 +271,7 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             } else if(TILING_KEY_IS(1000000400300101612)) {  // enable prefix, enable MSD
                 // BSH layout fp16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
-            } else if (TILING_KEY_IS(1000000400300001612)) { 
+            } else if (TILING_KEY_IS(1000000400300001612)) {
                 // BNSD layout fp16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, true, MsdMode::MSD_ON>);
             } else if (TILING_KEY_IS(1000000400200101612)) {
@@ -270,6 +280,10 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             } else if (TILING_KEY_IS(1000000400200001612)) {
                 // BNSD layout fp16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
+            } else if (TILING_KEY_IS(2000000000004000012)) {
+                INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionV, PFATypeNew<half, half, half, float, half, float, half, Mode::HighPrecision>);
+            } else if (TILING_KEY_IS(2000000010004000012)) {
+                INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLAHighPrecision, PFAHighPrecisionMLAType<half, false>);
             }
         #endif
 
@@ -346,7 +360,7 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             } else if (TILING_KEY_IS(1000000400200021612)) {
                 // BNSD layout fp16 in int8 out cvdiff, enable MSD
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, int8_t, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
-            } 
+            }
         #endif
     #endif
     #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4)
@@ -367,8 +381,16 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
         } else if (TILING_KEY_IS(1000000000000000116)) {
             // BNSD layout, split NS with tail
             INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionBNSTillingNSWithBNSDTail, bfloat16_t, bool, CubeFormat::ND, bfloat16_t);
-        } 
-        
+        }
+        else if (TILING_KEY_IS(2000000002004010112)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionNoMask, PFAHighPrecisionBaseType<float, bfloat16_t, bfloat16_t, bfloat16_t, bfloat16_t, float>);
+        } else if (TILING_KEY_IS(2000000000004010112)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionV,
+                                                PFATypeNew<bfloat16_t, bfloat16_t, bfloat16_t, float, bfloat16_t, float, bfloat16_t, Mode::HighPrecision>);
+        } else if (TILING_KEY_IS(2000000010004010112)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLAHighPrecision, PFAHighPrecisionMLAType<bfloat16_t, true>);
+        }
+
         #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16)
             if (TILING_KEY_IS(1000000000000111112)) {
                 // BSH layout bf16 cvdiff
@@ -407,6 +429,7 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                 // BNSD layout bf16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, bfloat16_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
             }
+
         #endif
 
         #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_INT8)
@@ -440,7 +463,7 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             } else if (TILING_KEY_IS(1000000400200021112)) {
                 // BNSD layout bf16 in int8 out cvdiff, enable MSD
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, bfloat16_t, bool, int8_t, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
-            } 
+            }
         #endif
     #endif
     #if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_INT8) && (ORIG_DTYPE_KEY != DT_INT4)
@@ -495,6 +518,15 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
         } else if (TILING_KEY_IS(1000000000100001217)) {  // enable prefix
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
+        } else if (TILING_KEY_IS(2000000800004000212)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<int8_t, int8_t, half, half, int8_t, int32_t, half, Mode::HighPrecision>);
+        } else if (TILING_KEY_IS(2000000800004001212)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<int8_t, int8_t, half, half, int8_t, int32_t, half>);
+        }
+    #endif
+    #if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4)
+        if (TILING_KEY_IS(2000000800004010212)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<int8_t, int8_t, bfloat16_t, float, int8_t, float, int8_t, Mode::HighPrecision>);
         }
     #endif
     if (TILING_KEY_IS(1000000000000000020)) {

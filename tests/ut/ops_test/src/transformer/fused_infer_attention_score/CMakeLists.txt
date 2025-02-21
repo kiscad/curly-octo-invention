@@ -32,6 +32,10 @@ set(_FIA_KernelTilingExtInclude
         ${CMAKE_SOURCE_DIR}/src/transformer/prompt_flash_attention/ophost/
 )
 
+set(_FIA_OpKernelPrivateIncludesExt
+        ${OPS_ADV_DIR}/src/utils/inc/kernel
+)
+
 set(_FIA_TargetPrivateLinkLibrariesExt
         ops_utils_tiling_headers
 )
@@ -49,5 +53,6 @@ OpsTest_Level2_AddOp(
         TILING_PRIVATE_INCLUDES_EXT             ${_FIA_KernelTilingExtInclude}
         KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT  ${_FIA_CompileDefintions}
         UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT ${_FIA_TargetPrivateLinkLibrariesExt}
+        KERNEL_PRIVATE_INCLUDES_EXT             ${_FIA_OpKernelPrivateIncludesExt}
 )
 

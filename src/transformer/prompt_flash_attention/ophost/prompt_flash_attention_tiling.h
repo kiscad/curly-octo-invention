@@ -5,7 +5,7 @@
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License. 
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 /*!
@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <vector>
 #include <queue>
+#include <string>
 #include "exe_graph/runtime/tiling_context.h"
 #include "tiling/data_copy_transpose_tiling_def.h"
 #include "tiling/data_copy_transpose_tiling.h"
@@ -35,156 +36,178 @@
 #include "prompt_flash_attention_tiling_context.h"
 #include "prompt_flash_attention_tiling_struct.h"
 
-namespace optiling { 
-
+namespace optiling {
 BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
-  TILING_DATA_FIELD_DEF(uint32_t, batchSize);
-  TILING_DATA_FIELD_DEF(uint32_t, headNumSize);
-  TILING_DATA_FIELD_DEF(uint32_t, seqSize);
-  TILING_DATA_FIELD_DEF(uint32_t, headSize);
-  TILING_DATA_FIELD_DEF(float, scaleValue);
-  TILING_DATA_FIELD_DEF(int32_t, preTokens);
-  TILING_DATA_FIELD_DEF(int32_t, nextTokens);
-  TILING_DATA_FIELD_DEF(int32_t, blockSize);
-  TILING_DATA_FIELD_DEF(int32_t, blockTableDim2);
-  TILING_DATA_FIELD_DEF(int32_t, PABlockNumSum);
-  TILING_DATA_FIELD_DEF(uint32_t, dimNumOfseq);
-  TILING_DATA_FIELD_DEF(uint32_t, typeByteNum);
-  TILING_DATA_FIELD_DEF(uint32_t, seqInnerSize);
-  TILING_DATA_FIELD_DEF(uint32_t, prefixSeqInnerSize);
-  TILING_DATA_FIELD_DEF(uint32_t, usePseShift);
-  TILING_DATA_FIELD_DEF(uint32_t, useMask);
-  TILING_DATA_FIELD_DEF(uint32_t, headNumRatio);
-  TILING_DATA_FIELD_DEF(uint32_t, attenMaskElemType);
-  TILING_DATA_FIELD_DEF(uint32_t, pseShiftTypeByteNum);
-  TILING_DATA_FIELD_DEF(uint32_t, pseMaskMaxSize);
-  TILING_DATA_FIELD_DEF(uint32_t, maskTypeByteNum);
-  TILING_DATA_FIELD_DEF(uint32_t, outputTypeByteNum);
-  TILING_DATA_FIELD_DEF(uint32_t, softmaxTypeByteNum);
-  TILING_DATA_FIELD_DEF(uint32_t, sparseMode);
-  TILING_DATA_FIELD_DEF(uint32_t, alignedHeadSize);
-  TILING_DATA_FIELD_DEF(uint32_t, splitS2);
-  TILING_DATA_FIELD_DEF(uint32_t, splitD);
-  TILING_DATA_FIELD_DEF(uint32_t, layoutType);
-  TILING_DATA_FIELD_DEF(uint32_t, PAlayoutType);
-  TILING_DATA_FIELD_DEF(uint32_t, pseShiftS1Size);
-  TILING_DATA_FIELD_DEF(uint32_t, pseShiftS2Size);
-  TILING_DATA_FIELD_DEF(uint32_t, maskKVsSize);
-  TILING_DATA_FIELD_DEF(uint32_t, maskQsSize);
-  TILING_DATA_FIELD_DEF(uint32_t, isLayoutSH);
-  TILING_DATA_FIELD_DEF(uint32_t, isActualSeqLengthsNull);
-  TILING_DATA_FIELD_DEF(uint32_t, isActualSeqLengthsKVNull);
-  TILING_DATA_FIELD_DEF(uint32_t, actualSeqLengthsSize);
-  TILING_DATA_FIELD_DEF(uint32_t, actualSeqLengthsKVSize);
-  TILING_DATA_FIELD_DEF(uint32_t, deqScaleFlag);
-  TILING_DATA_FIELD_DEF(uint32_t, deqScale2Flag);
-  TILING_DATA_FIELD_DEF(uint32_t, isAntiPerchannel);
-  TILING_DATA_FIELD_DEF(uint32_t, isRowInvalid);
-  TILING_DATA_FIELD_DEF(uint32_t, softmaxOuterSize);
-  TILING_DATA_FIELD_DEF(uint32_t, isQuant2Perchannel);
-  TILING_DATA_FIELD_DEF(uint32_t, isQuant2BF16);
-  TILING_DATA_FIELD_DEF(uint32_t, isKvContinuous);
-  TILING_DATA_FIELD_DEF(uint32_t, fromFused);
-  TILING_DATA_FIELD_DEF(uint32_t, isBSNDOut);
-  TILING_DATA_FIELD_DEF(uint32_t, isSoftMaxLseEnable);
-  TILING_DATA_FIELD_DEF(uint32_t, isActualSharedPrefixLenNull);
-  TILING_DATA_FIELD_DEF(uint32_t, isQHasLeftPadding);
-  TILING_DATA_FIELD_DEF(uint32_t, isKVHasLeftPadding);
-  TILING_DATA_FIELD_DEF(int64_t, keyAntiquantMode);
-  TILING_DATA_FIELD_DEF(int64_t, valueAntiquantMode);
-  TILING_DATA_FIELD_DEF(uint32_t, hasKeyAntiquantOffset);
-  TILING_DATA_FIELD_DEF(uint32_t, isMsd);
-  TILING_DATA_FIELD_DEF(uint32_t, isQuant2FP16);
+    TILING_DATA_FIELD_DEF(uint32_t, batchSize);
+    TILING_DATA_FIELD_DEF(uint32_t, headNumSize);
+    TILING_DATA_FIELD_DEF(uint32_t, seqSize);
+    TILING_DATA_FIELD_DEF(uint32_t, headSize);
+    TILING_DATA_FIELD_DEF(float, scaleValue);
+    TILING_DATA_FIELD_DEF(int32_t, preTokens);
+    TILING_DATA_FIELD_DEF(int32_t, nextTokens);
+    TILING_DATA_FIELD_DEF(int32_t, blockSize);
+    TILING_DATA_FIELD_DEF(int32_t, blockTableDim2);
+    TILING_DATA_FIELD_DEF(int32_t, PABlockNumSum);
+    TILING_DATA_FIELD_DEF(uint32_t, dimNumOfseq);
+    TILING_DATA_FIELD_DEF(uint32_t, typeByteNum);
+    TILING_DATA_FIELD_DEF(uint32_t, seqInnerSize);
+    TILING_DATA_FIELD_DEF(uint32_t, prefixSeqInnerSize);
+    TILING_DATA_FIELD_DEF(uint32_t, usePseShift);
+    TILING_DATA_FIELD_DEF(uint32_t, useMask);
+    TILING_DATA_FIELD_DEF(uint32_t, headNumRatio);
+    TILING_DATA_FIELD_DEF(uint32_t, attenMaskElemType);
+    TILING_DATA_FIELD_DEF(uint32_t, pseShiftTypeByteNum);
+    TILING_DATA_FIELD_DEF(uint32_t, pseMaskMaxSize);
+    TILING_DATA_FIELD_DEF(uint32_t, maskTypeByteNum);
+    TILING_DATA_FIELD_DEF(uint32_t, outputTypeByteNum);
+    TILING_DATA_FIELD_DEF(uint32_t, softmaxTypeByteNum);
+    TILING_DATA_FIELD_DEF(uint32_t, sparseMode);
+    TILING_DATA_FIELD_DEF(uint32_t, alignedHeadSize);
+    TILING_DATA_FIELD_DEF(uint32_t, splitS2);
+    TILING_DATA_FIELD_DEF(uint32_t, splitD);
+    TILING_DATA_FIELD_DEF(uint32_t, layoutType);
+    TILING_DATA_FIELD_DEF(uint32_t, PAlayoutType);
+    TILING_DATA_FIELD_DEF(uint32_t, pseShiftS1Size);
+    TILING_DATA_FIELD_DEF(uint32_t, pseShiftS2Size);
+    TILING_DATA_FIELD_DEF(uint32_t, maskKVsSize);
+    TILING_DATA_FIELD_DEF(uint32_t, maskQsSize);
+    TILING_DATA_FIELD_DEF(uint32_t, isLayoutSH);
+    TILING_DATA_FIELD_DEF(uint32_t, isActualSeqLengthsNull);
+    TILING_DATA_FIELD_DEF(uint32_t, isActualSeqLengthsKVNull);
+    TILING_DATA_FIELD_DEF(uint32_t, actualSeqLengthsSize);
+    TILING_DATA_FIELD_DEF(uint32_t, actualSeqLengthsKVSize);
+    TILING_DATA_FIELD_DEF(uint32_t, deqScaleFlag);
+    TILING_DATA_FIELD_DEF(uint32_t, deqScale2Flag);
+    TILING_DATA_FIELD_DEF(uint32_t, isAntiPerchannel);
+    TILING_DATA_FIELD_DEF(uint32_t, isRowInvalid);
+    TILING_DATA_FIELD_DEF(uint32_t, softmaxOuterSize);
+    TILING_DATA_FIELD_DEF(uint32_t, isQuant2Perchannel);
+    TILING_DATA_FIELD_DEF(uint32_t, isQuant2BF16);
+    TILING_DATA_FIELD_DEF(uint32_t, isKvContinuous);
+    TILING_DATA_FIELD_DEF(uint32_t, fromFused);
+    TILING_DATA_FIELD_DEF(uint32_t, isBSNDOut);
+    TILING_DATA_FIELD_DEF(uint32_t, isSoftMaxLseEnable);
+    TILING_DATA_FIELD_DEF(uint32_t, isActualSharedPrefixLenNull);
+    TILING_DATA_FIELD_DEF(uint32_t, isQHasLeftPadding);
+    TILING_DATA_FIELD_DEF(uint32_t, isKVHasLeftPadding);
+    TILING_DATA_FIELD_DEF(int64_t, keyAntiquantMode);
+    TILING_DATA_FIELD_DEF(int64_t, valueAntiquantMode);
+    TILING_DATA_FIELD_DEF(uint32_t, hasKeyAntiquantOffset);
+    TILING_DATA_FIELD_DEF(uint32_t, isMsd);
+    TILING_DATA_FIELD_DEF(uint32_t, isQuant2FP16);
 
+    TILING_DATA_FIELD_DEF(uint32_t, inputLayoutType);
+    TILING_DATA_FIELD_DEF(uint32_t, kvHeadNumSize);
+    TILING_DATA_FIELD_DEF(uint32_t, maxSeqLen);
+    TILING_DATA_FIELD_DEF(uint32_t, maxKvSeqLen);
+    TILING_DATA_FIELD_DEF(uint32_t, totalQBlkNum);
+    TILING_DATA_FIELD_DEF(uint32_t, embeddingSizeV);
+    TILING_DATA_FIELD_DEF(uint32_t, quantType);
+    TILING_DATA_FIELD_DEF(uint32_t, dataShapeType);
+    TILING_DATA_FIELD_DEF(uint32_t, scaleType);
+    TILING_DATA_FIELD_DEF(uint32_t, workSize);
+    TILING_DATA_FIELD_DEF(float, tor);
+    TILING_DATA_FIELD_DEF(uint32_t, headStride);
+    TILING_DATA_FIELD_DEF(uint32_t, maskStride);
+    TILING_DATA_FIELD_DEF(uint32_t, isTriuMask);
+    TILING_DATA_FIELD_DEF(uint32_t, isClamp);
+    TILING_DATA_FIELD_DEF(uint32_t, clampMin);
+    TILING_DATA_FIELD_DEF(uint32_t, clampMax);
+    TILING_DATA_FIELD_DEF(uint32_t, tilingHeadSize);
+    TILING_DATA_FIELD_DEF(uint32_t, tilingParaSize);
+    TILING_DATA_FIELD_DEF(uint32_t, isLongSeq);
+    TILING_DATA_FIELD_DEF(uint32_t, isAlibiMaskSqrt);
+    TILING_DATA_FIELD_DEF(uint32_t, maskType);
+    TILING_DATA_FIELD_DEF(uint32_t, alibiCompressOffset);
+    TILING_DATA_FIELD_DEF(uint32_t, alibiLeftAlign);
+    TILING_DATA_FIELD_DEF(uint32_t, ppMScalar);
+    TILING_DATA_FIELD_DEF(uint32_t, ppNScalar);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionBaseParamsOp, PromptAttentionBaseParams)
 
 BEGIN_TILING_DATA_DEF(PromptAttentionSeqParams)
-  // Temporary reuse
-  TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, CoreHeadNumTail);       // coreNStart
-  TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, actualS1);              // coreNEnd
-  TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, actualCoreNums);        // coreSidStart
-  TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, singleCoreHeadNumSize); // coreSidEnd
-  TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSeqPosStart);
-  TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSeqPosEnd);
-
+    // Temporary reuse
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, CoreHeadNumTail);       // coreNStart
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, actualS1);              // coreNEnd
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, actualCoreNums);        // coreSidStart
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, singleCoreHeadNumSize); // coreSidEnd
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSeqPosStart);
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSeqPosEnd);
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, totalQBlkNumArray);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionSeqParamsOp, PromptAttentionSeqParams)
 
 BEGIN_TILING_DATA_DEF(PromptAttentionSingleCoreParams)
-  TILING_DATA_FIELD_DEF(uint32_t, singleProcessSInnerSize);
-  TILING_DATA_FIELD_DEF(uint32_t, singleProcessSOuterSize);
-  TILING_DATA_FIELD_DEF(uint32_t, multiSmaxsInnerLoopTimes);
-  TILING_DATA_FIELD_DEF(uint32_t, actualCoreNums);
-  TILING_DATA_FIELD_DEF(uint32_t, pseShiftBatch);
-  TILING_DATA_FIELD_DEF(uint32_t, attenMaskBatch);
-  TILING_DATA_FIELD_DEF(uint32_t, kvAntiquantSInnerSize);
-
+    TILING_DATA_FIELD_DEF(uint32_t, singleProcessSInnerSize);
+    TILING_DATA_FIELD_DEF(uint32_t, singleProcessSOuterSize);
+    TILING_DATA_FIELD_DEF(uint32_t, multiSmaxsInnerLoopTimes);
+    TILING_DATA_FIELD_DEF(uint32_t, actualCoreNums);
+    TILING_DATA_FIELD_DEF(uint32_t, pseShiftBatch);
+    TILING_DATA_FIELD_DEF(uint32_t, attenMaskBatch);
+    TILING_DATA_FIELD_DEF(uint32_t, kvAntiquantSInnerSize);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionSingleCoreParamsOp, PromptAttentionSingleCoreParams)
 
 BEGIN_TILING_DATA_DEF(PromptAttentionSingleCoreTensorSize)
-  TILING_DATA_FIELD_DEF(uint32_t, mmResUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, pseShiftUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, attenMaskUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, maskSize);
-  TILING_DATA_FIELD_DEF(uint32_t, softmaxMaxSize);
-  TILING_DATA_FIELD_DEF(uint32_t, softmaxSumSize);
-  TILING_DATA_FIELD_DEF(uint32_t, softmaxExpSize);
-  TILING_DATA_FIELD_DEF(uint32_t, softmaxValueSize);
-  TILING_DATA_FIELD_DEF(uint32_t, spmTmpSize);
-  TILING_DATA_FIELD_DEF(uint32_t, scmTmpSize);
-  TILING_DATA_FIELD_DEF(uint32_t, bmm2ResUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, tmpMMResBmm2PreUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, tmpSoftmaxBmm2UbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, selectSpaceUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, tmpSoftMaxV2Size);
-  TILING_DATA_FIELD_DEF(uint32_t, mm1TmpUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, mm2TmpUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, kvAntiquantUbSize);
-  TILING_DATA_FIELD_DEF(uint32_t, bmm2ResUbMsdSize);
-  TILING_DATA_FIELD_DEF(uint32_t, tempBmm2QueueMsdSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdInQueueSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdQRowSumBuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdAMaxTmpBuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdAMaxResBuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdSoftmaxResAmaxBuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdSoftmaxRowSumScaleBuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdScaleBuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdOffsetBuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdTmpMm1BuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdTmpMm2BuffSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdOutQueueSize);
-  TILING_DATA_FIELD_DEF(uint32_t, msdComputeLines);
+    TILING_DATA_FIELD_DEF(uint32_t, mmResUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, pseShiftUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, attenMaskUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, maskSize);
+    TILING_DATA_FIELD_DEF(uint32_t, softmaxMaxSize);
+    TILING_DATA_FIELD_DEF(uint32_t, softmaxSumSize);
+    TILING_DATA_FIELD_DEF(uint32_t, softmaxExpSize);
+    TILING_DATA_FIELD_DEF(uint32_t, softmaxValueSize);
+    TILING_DATA_FIELD_DEF(uint32_t, spmTmpSize);
+    TILING_DATA_FIELD_DEF(uint32_t, scmTmpSize);
+    TILING_DATA_FIELD_DEF(uint32_t, bmm2ResUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, tmpMMResBmm2PreUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, tmpSoftmaxBmm2UbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, selectSpaceUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, tmpSoftMaxV2Size);
+    TILING_DATA_FIELD_DEF(uint32_t, mm1TmpUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, mm2TmpUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, kvAntiquantUbSize);
+    TILING_DATA_FIELD_DEF(uint32_t, bmm2ResUbMsdSize);
+    TILING_DATA_FIELD_DEF(uint32_t, tempBmm2QueueMsdSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdInQueueSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdQRowSumBuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdAMaxTmpBuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdAMaxResBuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdSoftmaxResAmaxBuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdSoftmaxRowSumScaleBuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdScaleBuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdOffsetBuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdTmpMm1BuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdTmpMm2BuffSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdOutQueueSize);
+    TILING_DATA_FIELD_DEF(uint32_t, msdComputeLines);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionSingleCoreTensorSizeOp, PromptAttentionSingleCoreTensorSize)
 
 BEGIN_TILING_DATA_DEF(PromptAttentionInitOutputParams)
-  TILING_DATA_FIELD_DEF(uint32_t, singleCoreSize);
-  TILING_DATA_FIELD_DEF(int64_t, totalOutputSize);
-  TILING_DATA_FIELD_DEF(int64_t, totalSoftMaxLseOutputSize);
-  TILING_DATA_FIELD_DEF(uint32_t, needInit);
-  TILING_DATA_FIELD_DEF(uint32_t, isOneN);
+    TILING_DATA_FIELD_DEF(uint32_t, singleCoreSize);
+    TILING_DATA_FIELD_DEF(int64_t, totalOutputSize);
+    TILING_DATA_FIELD_DEF(int64_t, totalSoftMaxLseOutputSize);
+    TILING_DATA_FIELD_DEF(uint32_t, needInit);
+    TILING_DATA_FIELD_DEF(uint32_t, isOneN);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionInitOutputParamsOp, PromptAttentionInitOutputParams)
 
 BEGIN_TILING_DATA_DEF(PromptFlashAttentionTilingData)
-  TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, bmm1TilingDataRect);
-  TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, bmm2TilingDataRect);
+    TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, bmm1TilingDataRect);
+    TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, bmm2TilingDataRect);
 
-  TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionBaseParams, promptAttentionBaseParams);
-  TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionSeqParams, promptAttentionSeqParams);
-  TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionSingleCoreParams, promptAttentionSingleCoreParams);
-  TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionSingleCoreTensorSize, promptAttentionTensorSizeRect);
-  TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionInitOutputParams, promptAttentionInitOutputParams);
+    TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionBaseParams, promptAttentionBaseParams);
+    TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionSeqParams, promptAttentionSeqParams);
+    TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionSingleCoreParams, promptAttentionSingleCoreParams);
+    TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionSingleCoreTensorSize, promptAttentionTensorSizeRect);
+    TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionInitOutputParams, promptAttentionInitOutputParams);
 
-  TILING_DATA_FIELD_DEF_STRUCT(SoftMaxTiling, softmaxTilingDataRect);
-  TILING_DATA_FIELD_DEF_STRUCT(SoftMaxTiling, softmaxFlashTilingDataRect);
-  TILING_DATA_FIELD_DEF_STRUCT(CopyTransposeTiling, transposeTilingDataRect);
+    TILING_DATA_FIELD_DEF_STRUCT(SoftMaxTiling, softmaxTilingDataRect);
+    TILING_DATA_FIELD_DEF_STRUCT(SoftMaxTiling, softmaxFlashTilingDataRect);
+    TILING_DATA_FIELD_DEF_STRUCT(CopyTransposeTiling, transposeTilingDataRect);
 END_TILING_DATA_DEF;
-
 REGISTER_TILING_DATA_CLASS(PromptFlashAttention, PromptFlashAttentionTilingData)
-
 
 class PromptFlashAttentionTiling {
 public:
@@ -195,6 +218,8 @@ public:
     ge::graphStatus PromptFlashAttentionSetTilingData(gert::TilingContext* context,
                                                     PromptFlashAttentionTilingData& tilingData);
     bool CheckNonEmptyShapeExceptions(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* shape,
+                                      const std::string &sName);
+    bool CheckBaseApiNonEmptyShapeExceptions(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* shape,
                                       const std::string &sName);
 protected:
     ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, ContextParamsForPFATiling& contextKeyParams);
@@ -246,7 +271,6 @@ protected:
                                       size_t actualLenDims, size_t actualLenDimsKV);
     ge::graphStatus GetBasicShape910B(uint32_t &b, uint32_t &s, uint32_t &h, uint32_t &seqInnerSize,
                                       const gert::StorageShape *queryShape, const gert::StorageShape *keyShape, const uint32_t n);
-
     size_t GetPFAWorkSpaceSize(PromptFlashAttentionTilingData& tilingData);
     void GetMatMulType(matmul_tiling::DataType &mmInputType, matmul_tiling::DataType &mmOutputType);
     ge::graphStatus CheckKeyValueParamsConsistency(const ContextParamsForPFATiling& contextKeyParams);
@@ -287,67 +311,99 @@ protected:
     ge::graphStatus GetAndCheckEmptyQueryShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape *queryShape) const;
     void UpdateTilingKeyFlag(ContextParamsForPFATiling& contextKeyParams, uint64_t& tilingKey);
     int64_t PromptFlashAttentionSetMsdUbSize(PromptFlashAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp) const;
-  
     ge::graphStatus CheckIOType(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData, int32_t& outputDataTypeSize);
     ge::graphStatus CheckMaskType(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData, uint32_t& maskElemSize);
     void SetMaskSize(const gert::StorageShape* attenMaskShape, PromptFlashAttentionTilingData& tilingData);
-    ge::graphStatus CheckShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* queryShape, const gert::StorageShape* keyShape, 
+    ge::graphStatus CheckShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* queryShape, const gert::StorageShape* keyShape,
                                const gert::StorageShape* valueShape, const gert::StorageShape* outShape, const gert::StorageShape* pseShiftShape,
                                const gert::StorageShape* attenMaskShape);
+    ge::graphStatus CheckBaseAPISupportScenarios(ContextParamsForPFATiling& contextKeyParams);
+    size_t GetPFABaseApiWorkSpaceSize(uint32_t& blockDimToBeSet, PromptFlashAttentionTilingData& tilingData);
+    ge::graphStatus TilingGetBaseApiTilingKeyAttentionAscendC(uint64_t& tilingKey, ContextParamsForPFATiling& contextKeyParams);
+    ge::graphStatus CheckBaseApiRequiredInput(ContextParamsForPFATiling& contextKeyParams);
+    ge::graphStatus CheckBaseApiOptionalInput(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData);
+    ge::graphStatus CheckBaseApiPse(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* pseShiftShape,
+                                    PromptFlashAttentionTilingData& tilingData);
+    void SetBaseApiTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
+                            std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData); // ok
+    void SetBaseApiSeqTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
+                                std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData);
 
-    protected:
-        ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;
-        int64_t ubSizeRemain = 1;
-        bool isSOuterNoTail = true;
-        bool isSInnerNoTail = true;
-        bool isDNoTail = true;
-        bool enableKvAntiquant = false;
-        bool enableMsd = false;
-        bool enableQuantBF16 = false;
-        bool enableMatmulNorm = false;
-        bool enablePA = false;
-        bool isKVHasPrefix = false;
-        InputLayout inputLayout = InputLayout::BSH;
-        ge::DataType inputType{ge::DT_FLOAT16};
-        ge::DataType outputType{ge::DT_FLOAT16};
-        ge::DataType pseShiftElemType{ge::DT_FLOAT16};
-        uint32_t dataTypeSize = FLOAT32SIZE;
-        uint32_t coreNum;
-        uint32_t aivNum;
-        uint32_t aicNum;
-        uint32_t typeByteNum;
-        uint32_t outputTypeByteNum;
-        uint32_t softmaxTypeByteNum;
-        uint32_t pseShiftTypeByteNum = 0;
-        uint32_t pseShiftElemSize = 0;
-        uint32_t pseMaskMaxSize = 0;
-        uint32_t pseShiftBatch = 0;
-        uint32_t pseShiftS1 = 0;
-        uint32_t pseShiftS2 = 0;
-        uint32_t usePseShift = 0;
-        uint32_t tmpS2 = 0;  // In the PA scenario, there is no S2 axis. Use the change amount to normalize the S2 length in both PA and non PA scenarios
-        int32_t blockTableDim2 = 1;
-        int32_t PABlockNumSum = 1;
-        uint32_t maskTypeByteNum;
-        uint32_t maxQuerySeq = 0;
-        int64_t apiTmpSize = 1;
-        uint32_t softmaxDataTypeNZ_ = FLOAT32SIZE;
-        uint32_t softmaxDataTypeSize = FLOAT32SIZE; // BF16 calculates through FP32
-        platform_ascendc::SocVersion curShortSocName;
-        uint32_t dataTypeSize_ = 4;
-        uint32_t layoutType = 0;
-        uint32_t PAlayoutType = 0;
-        platform_ascendc::PlatformAscendC ascendcPlatform;
-        TilingMod tilingMod = TilingMod::CVSAME;
-        SplitCoreMode splitCoreMode = SplitCoreMode::SPLIT_NBS_VECTOR;
-        uint32_t splitD = 0;
-        uint32_t splitS2 = 1; // It can only be 0 when the D axis is split
-        uint64_t innerPrecise = HIGH_PERFORMANCE;
-        size_t defaultSysWorkspaceSize;
-        matmul_tiling::PlatformInfo ascendPlatformInfo;
-    };
-    // end of class PromptFlashAttention
-  PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context);
-}
+    ge::graphStatus CheckBaseApiMaskBasic(ContextParamsForPFATiling &contextKeyParams,
+                                          const gert::StorageShape *pseShiftShape, bool isLongSeq, uint32_t batchSize);
+    ge::graphStatus CheckBaseApiMaskVal(ContextParamsForPFATiling &contextKeyParams,
+                                        const gert::StorageShape *pseShiftShape,
+                                        const std::pair<std::vector<int64_t>, std::string> maskShape);
+    ge::graphStatus CheckBaseApiAlibiMask(ContextParamsForPFATiling &contextKeyParams,
+                                          const gert::StorageShape *pseShiftShape, uint32_t batchSize,
+                                          int32_t maxSeqLen, int32_t maxKvSeqLen, uint32_t kvHead,
+                                          bool compressHead);
+    ge::graphStatus CheckBaseApiNormMask(ContextParamsForPFATiling &contextKeyParams,
+                                         const gert::StorageShape *pseShiftShape, int32_t maskType, uint32_t batchSize,
+                                         int32_t maxSeqLen, int32_t maxKvSeqLen, uint32_t kvHead, bool compressHead);
+
+    ge::graphStatus SetBaseApiPseInfo(ContextParamsForPFATiling &contextKeyParams,
+                                      const gert::StorageShape *pseShiftShape,
+                                      PromptFlashAttentionTilingData& tilingData);
+    void SetBaseApiOtherMaskInfo(ContextParamsForPFATiling &contextKeyParams, const gert::StorageShape *pseShiftShape,
+                                PromptFlashAttentionTilingData& tilingData);
+    ge::graphStatus SetBaseApiAlibiMaskInfo(ContextParamsForPFATiling &contextKeyParams,
+                                            const gert::StorageShape *pseShiftShape,
+                                            PromptFlashAttentionTilingData& tilingData);
+
+protected:
+    ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;
+    int64_t ubSizeRemain = 1;
+    bool isSOuterNoTail = true;
+    bool isSInnerNoTail = true;
+    bool isDNoTail = true;
+    bool enableKvAntiquant = false;
+    bool enableMsd = false;
+    bool enableQuantBF16 = false;
+    bool enableMatmulNorm = false;
+    bool enablePA = false;
+    bool isKVHasPrefix = false;
+    InputLayout inputLayout = InputLayout::BSH;
+    ge::DataType inputType{ge::DT_FLOAT16};
+    ge::DataType outputType{ge::DT_FLOAT16};
+    ge::DataType pseShiftElemType{ge::DT_FLOAT16};
+    uint32_t dataTypeSize = FLOAT32SIZE;
+    uint32_t coreNum;
+    uint32_t aivNum;
+    uint32_t aicNum;
+    uint32_t typeByteNum;
+    uint32_t outputTypeByteNum;
+    uint32_t softmaxTypeByteNum;
+    uint32_t pseShiftTypeByteNum = 0;
+    uint32_t pseShiftElemSize = 0;
+    uint32_t pseMaskMaxSize = 0;
+    uint32_t pseShiftBatch = 0;
+    uint32_t pseShiftS1 = 0;
+    uint32_t pseShiftS2 = 0;
+    uint32_t usePseShift = 0;
+    uint32_t tmpS2 = 0;  // In the PA scenario, there is no S2 axis. Use the change amount to normalize the S2 length in both PA and non PA scenarios
+    int32_t blockTableDim2 = 1;
+    int32_t PABlockNumSum = 1;
+    uint32_t maskTypeByteNum;
+    uint32_t maxQuerySeq = 0;
+    int64_t apiTmpSize = 1;
+    uint32_t softmaxDataTypeNZ_ = FLOAT32SIZE;
+    uint32_t softmaxDataTypeSize = FLOAT32SIZE; // BF16 calculates through FP32
+    platform_ascendc::SocVersion curShortSocName;
+    uint32_t dataTypeSize_ = 4;
+    uint32_t layoutType = 0;
+    uint32_t PAlayoutType = 0;
+    platform_ascendc::PlatformAscendC ascendcPlatform;
+    TilingMod tilingMod = TilingMod::CVSAME;
+    SplitCoreMode splitCoreMode = SplitCoreMode::SPLIT_NBS_VECTOR;
+    uint32_t splitD = 0;
+    uint32_t splitS2 = 1; // It can only be 0 when the D axis is split
+    uint64_t innerPrecise = HIGH_PERFORMANCE;
+    size_t defaultSysWorkspaceSize;
+    matmul_tiling::PlatformInfo ascendPlatformInfo;
+};
+// end of class PromptFlashAttention
+PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context);
+} // namespace optiling
 
 #endif  // AIR_CXX_RUNTIME_V2_OP_IMPL_PROMPTFLASHATTENTION_H_

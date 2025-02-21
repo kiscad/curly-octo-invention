@@ -30,6 +30,8 @@ enum class InputLayout {
 enum class TilingMod {
     CVSAME = 0,
     CVDIFF,
+    CVDIFF_BASE_API,
+    CVDIFF_MLA,
 };
 
 enum class SplitCoreMode {
