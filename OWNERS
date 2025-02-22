@@ -28,6 +28,7 @@ approvers:
 - fzzach
 - crystalhu
 - yu-xinjie62
+- zhu-yijun-Julius
 
 reviewers:
 - li-xulong
@@ -62,6 +63,7 @@ reviewers:
 - yangxu19921206
 - crystalhu
 - yu-xinjie62
+- zhu-yijun-Julius
 
 files:
   "blacklist.txt":
