@@ -99,10 +99,10 @@
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16。
       - Atlas 推理系列产品：数据类型支持FLOAT16，功能暂不支持，需传空指针。
   -   perTokenScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的由x量化引入的缩放因子，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，只支持1维且长度与x相同。
-  -   groupListOptional（aclTensor\*，计算输入）：可选参数，Host侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
-  -   activationInputOptional（aclTensorList\*，计算输入）：可选参数，Host侧的aclTensorList类型，代表激活函数的反向输入，当前只支持传入nullptr。
-  -   activationQuantScaleOptional\*，计算输入）：可选参数，Host侧的aclTensorList类型，当前只支持传入nullptr。
-  -   activationQuantOffsetOptional\*，计算输入）：可选参数，Host侧的aclTensorList类型，当前只支持传入nullptr。
+  -   groupListOptional（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
+  -   activationInputOptional（aclTensorList\*，计算输入）：可选参数，Device侧的aclTensorList类型，代表激活函数的反向输入，当前只支持传入nullptr。
+  -   activationQuantScaleOptional\*，计算输入）：可选参数，Device侧的aclTensorList类型，当前只支持传入nullptr。
+  -   activationQuantOffsetOptional\*，计算输入）：可选参数，Device侧的aclTensorList类型，当前只支持传入nullptr。
   -   splitItem（int64\_t，计算输入）：整数型参数，代表输出是否要做tensor切分，0/1代表输出为多tensor；2/3代表输出为单tensor。
   -   groupType（int64\_t，计算输入）：整数型参数，代表需要分组的轴，如矩阵乘为C[m,n]=A[m,k]xB[k,n]，则groupType取值-1：不分组，0：m轴分组，1：n轴分组，2：k轴分组。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当前不支持n轴分组。
