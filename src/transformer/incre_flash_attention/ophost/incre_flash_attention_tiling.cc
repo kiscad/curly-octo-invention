@@ -371,11 +371,17 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
     sMax_ = maxBlockNumPerBatch_ * blockSize_;
     seqSize_ = sMax_;
     uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
-    if (kDimNum == 3U) { // BSH
-        inputLayout_ = IfaLayout::BSH_BSND;
-    } else { // BNSD
-        inputLayout_ = IfaLayout::BNSD;
+     // inputLayout 本身语义为q的layout，这里复用为PA的layout
+     // mla模式下 S > 1 Q的BNSD和BSH不再等价，修改后影响Q offset计算
+     // mla模式下，kvN=1，BNSD和BSH等价，因此这里先规避, 后续增加参数分别区分Q和KV的Layout
+    if (!ropeFlag_) {
+        if (kDimNum == 3U) { // BSH
+            inputLayout_ = IfaLayout::BSH_BSND;
+        } else { // BNSD
+            inputLayout_ = IfaLayout::BNSD;
+        }
     }
+
     const std::string inputLayoutStr = context_->layOut;
     OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayoutStr != "BNSD"),
         OPS_LOG_E(context_->opName, "when Page Attention scene, kvcache is BNBD, query layout must be BNSD"),
