@@ -41,8 +41,7 @@ constexpr uint32_t GROUPLIST_INDEX = 7;
 constexpr uint32_t PER_TOKEN_SCALE_INDEX = 8;
 constexpr uint32_t SCALE_INDEX = 3;
 constexpr uint32_t Y_INDEX = 0;
-constexpr int64_t BEST_L1_PARTA = 256 * 1024;
-constexpr int64_t BEST_L1_PARTB = 128 * 1024;
+constexpr uint32_t L1_PARTA_SIZE = 256 * 1024;
 constexpr int32_t BEST_BASEN = 256;
 constexpr int32_t BEST_BASEN_QUANT_ONE_GROUP = 128;
 constexpr int32_t BEST_BASEM_QUANT_ONE_GROUP = 160;
@@ -156,6 +155,8 @@ class GMMTiling {
                                                    const gert::Shape wShape);
   ge::graphStatus DivideUbAndSetWorkspace(gert::TilingContext* context, const uint32_t& aicNum);
   void DivideUbAndSetWorkspaceAntiquant(size_t* workspaces, const uint32_t& aicNum, uint32_t &ubSize);
+  ge::graphStatus CalcStepKaKb(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr,
+                               int64_t mInMM, uint32_t& mmStepKa, uint32_t& mmStepKb);
   ge::graphStatus SetBias(const gert::TilingContext* context, matmul_tiling::MultiCoreMatmulTiling& mm) const;
   int32_t FindBestSingleNPertoken(const uint32_t aicNum) const;
   void FindBestUsedCoreNumOneGroup(const uint32_t aicNum);
@@ -928,6 +929,41 @@ void GMMTiling::FullLoadK(const GMMCompileInfo* compileInfoPtr) {
   }
 }
 
+ge::graphStatus GMMTiling::CalcStepKaKb(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr,
+                                        int64_t mInMM, uint32_t& mmStepKa, uint32_t& mmStepKb) {
+  uint64_t availableL1Size = compileInfoPtr->l1Size;
+  if (xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8) {
+    availableL1Size -= baseN_ * sizeof(uint64_t);
+  }
+  if (hasBias_) {
+    availableL1Size -= baseN_ * 4;  // 4: size of float32 or int32
+  }
+  OPS_ERR_IF(availableL1Size < L1_PARTA_SIZE,
+             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "availableL1Size is less than 256k"),
+             return ge::GRAPH_FAILED);
+  // according to double buffer, recompute the params used for data movement from GM to L1
+  uint64_t l1ASize = baseM_ > baseN_ ? L1_PARTA_SIZE : availableL1Size - L1_PARTA_SIZE; 
+  uint64_t l1BSize = availableL1Size - l1ASize;
+  // 2: double buffer
+  mmStepKa = (l1ASize / 2) / (baseM_ * baseK_ * mmDataTypeSize_);
+  if (compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND310P &&
+                                    wFormat_ == matmul_tiling::CubeFormat::NZ && mInMM <= baseM_) {
+    mmStepKa = std::min<uint32_t>(mmStepKa, std::max(1, 128 / baseK_));  // 128: nz inner block size. In practice, baseK_*mmStepKa=128 makes performance better.
+  }
+  // 2: double buffer
+  mmStepKb = (l1BSize / 2) / (baseN_ * baseK_ * mmDataTypeSize_);
+  OPS_ERR_IF(mmStepKa == 0 || mmStepKb == 0,
+             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "stepka or stepkb cannot be 0"),
+             return ge::GRAPH_FAILED);
+
+  if (mmStepKa > mmStepKb) {
+    mmStepKa = mmStepKa / mmStepKb * mmStepKb;
+  } else if (mmStepKa < mmStepKb) {
+    mmStepKb = mmStepKb / mmStepKa * mmStepKa;
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus GMMTiling::GMMSetMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr) {
   matmul_tiling::DataType matmulDtype = static_cast<matmul_tiling::DataType>(mmDType_);
   matmul_tiling::PlatformInfo platformInfo;
@@ -946,19 +982,12 @@ ge::graphStatus GMMTiling::GMMSetMMTiling(const gert::TilingContext* context, co
   OPS_ERR_IF(mm.GetTiling(tilingData.mmTilingData) == -1,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "matmul getTiling failed."),
              return ge::GRAPH_FAILED);
-  // according to double buffer, recompute the params used for data movement from GM to L1
-  uint32_t mmStepKa = (BEST_L1_PARTB >> 1) / (baseM_ * baseK_ * mmDataTypeSize_);
-  if (compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND310P &&
-                                    wFormat_ == matmul_tiling::CubeFormat::NZ && mInMM <= baseM_) {
-    mmStepKa = std::min<uint32_t>(mmStepKa, std::max(1, 128 / baseK_));  // 128: nz inner block size. In practice, baseK_*mmStepKa=128 makes performance better.
-  }
-  uint32_t mmStepKb = (BEST_L1_PARTA >> 1) / (baseN_ * baseK_ * mmDataTypeSize_);
+  uint32_t mmStepKa = 1;
+  uint32_t mmStepKb = 1;
+  OPS_ERR_IF(CalcStepKaKb(context, compileInfoPtr, mInMM, mmStepKa, mmStepKb) != ge::GRAPH_SUCCESS,
+             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "matmul calc stepka or stepkb failed."),
+             return ge::GRAPH_FAILED);
 
-  if (mmStepKa > mmStepKb) {
-    mmStepKa = mmStepKa / mmStepKb * mmStepKb;
-  } else if (mmStepKa < mmStepKb) {
-    mmStepKb = mmStepKb / mmStepKa * mmStepKa;
-  }
   constexpr uint32_t stepM = 1;  // 1: stepM set fixed value 1
   constexpr uint32_t stepN = 1;  // 1: stepN set fixed value 1
   uint32_t mmDepthA1 = mmStepKa * DOUBLE_BUFFER_STEPKA_STEPKB * stepM;
