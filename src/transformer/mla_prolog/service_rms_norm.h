@@ -1,0 +1,150 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License. 
+ */
+
+/*!
+ * \file service_rms_norm.h
+ * \brief
+ */
+
+#ifndef SERVICE_RMS_NORM_H
+#define SERVICE_RMS_NORM_H
+
+#include "mla_prolog_comm.h"
+
+namespace MlaProlog {
+
+/**
+ * @brief RmsNorm 只支持对单个batch的处理，row为1，col为512或1536
+ * @param inputGm 输入tensor，[B, S1, H]，dtype支持bf16或fp32
+ * @param gammaGm 输入tensor，[H, ]，dtype只支持bf16
+ * @param reciprocal
+ * @param epsilon
+ * @param row 待处理的行数，对应S1
+ * @param col 待处理的列数，对应H
+ * @param shareTmpUb 临时buffer，input为fp32时，buffer大小为(2*row*col+8)*sizeof(fp32)+row*col*sizeof(bf16)；input为bf16时，buffer大小为(2*row*col+8)*sizeof(fp32)+2*row*col*sizeof(bf16)
+ * @param outputLocal 输出tensor，[B, S1, H], dtype只支持bf16
+ */
+
+// 只支持对单个batch的处理 row为1
+template <typename T1, typename T2, typename C, typename O>
+__aicore__ inline void RmsNorm(const GlobalTensor<T1>& inputGm, const GlobalTensor<T2>& gammaGm, 
+                               float reciprocal, float epsilon, float quantScale, int64_t row, int64_t col,
+                               LocalTensor<uint8_t>& shareTmpUb, LocalTensor<O>& outputLocal) {
+    int64_t cnt = row * col;
+    uint32_t gammaLocalOffset = (2 * col + 8) * 2;
+    LocalTensor<C> xFp32Local = shareTmpUb.ReinterpretCast<C>();
+
+    // load input [1, col]
+    DataCopyExtParams copyParams{1, static_cast<uint32_t>(col * sizeof(T1)), 0, 0, 0};
+    DataCopyPadExtParams<T1> padParams{false, 0, 0, 0};
+    if constexpr (std::is_same<T1, float>::value) {
+        DataCopyPad(xFp32Local, inputGm, copyParams, padParams);
+        SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    } else {
+        LocalTensor<T1> inputLocal = shareTmpUb.ReinterpretCast<T1>()[gammaLocalOffset + col];
+        DataCopyPad(inputLocal, inputGm, copyParams, padParams);
+
+        SetFlag<HardEvent::MTE2_V>(EVENT_ID1);
+        WaitFlag<HardEvent::MTE2_V>(EVENT_ID1);
+        // Cast input to fp32 [1, col]
+        Cast(xFp32Local, inputLocal, RoundMode::CAST_NONE, cnt);
+        pipe_barrier(PIPE_V);
+    }
+
+    // load gamma [col]
+    LocalTensor<T2> gammaLocal = shareTmpUb.ReinterpretCast<T2>()[gammaLocalOffset];
+    DataCopy(gammaLocal, gammaGm, cnt);
+    SetFlag<HardEvent::MTE2_V>(EVENT_ID2);
+
+    // Calc: xSquare = xFp32 * xFp32, xSquare shape is [1, col]
+    if constexpr (std::is_same<T1, float>::value) {
+        WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    }
+    LocalTensor<C> xSquareLocal = xFp32Local[col];
+    pipe_barrier(PIPE_V);
+    Mul(xSquareLocal, xFp32Local, xFp32Local, cnt);
+    pipe_barrier(PIPE_V);
+
+    uint64_t mask[2] = {UINT64_MAX, UINT64_MAX};
+    if (col == 512) {
+        // Calc: xSquare[1, 512] -> [1, 256] -> [1, 128] -> [1, 64]
+        pipe_barrier(PIPE_V);
+        Add(xSquareLocal[0], xSquareLocal[0], xSquareLocal[64], mask, 4, {1, 1, 1, 8, 16, 16}); // [1, 256]
+        pipe_barrier(PIPE_V);
+        Add(xSquareLocal[0], xSquareLocal[0], xSquareLocal[64], mask, 2, {1, 1, 1, 8, 16, 16}); // [1, 128]
+        pipe_barrier(PIPE_V);
+        Add(xSquareLocal[0], xSquareLocal[0], xSquareLocal[64], mask, 1, {1, 1, 1, 8, 16, 16}); // [1, 64]
+        pipe_barrier(PIPE_V);
+    } else {
+        // Calc: xSquare[1, 1536] -> [1, 768] -> [1, 384] -> [1, 192]
+        pipe_barrier(PIPE_V);
+        Add(xSquareLocal[0], xSquareLocal[0], xSquareLocal[64], mask, 12, {1, 1, 1, 8, 16, 16}); // [1, 768]
+        pipe_barrier(PIPE_V);
+        Add(xSquareLocal[0], xSquareLocal[0], xSquareLocal[64], mask, 6, {1, 1, 1, 8, 16, 16}); // [1, 384]
+        pipe_barrier(PIPE_V);
+        Add(xSquareLocal[0], xSquareLocal[0], xSquareLocal[64], mask, 3, {1, 1, 1, 8, 16, 16}); // [1, 192]
+        pipe_barrier(PIPE_V);
+        Add(xSquareLocal[0], xSquareLocal[0], xSquareLocal[64], mask, 1, {1, 1, 1, 8, 16, 16});
+        pipe_barrier(PIPE_V);
+        Add(xSquareLocal[0], xSquareLocal[0], xSquareLocal[128], mask, 1, {1, 1, 1, 8, 16, 16});
+        pipe_barrier(PIPE_V);
+    }
+
+    // Calc: xSum = [1, 1]
+    LocalTensor<C> xSumLocal = xFp32Local[col * 2];
+    pipe_barrier(PIPE_V);
+    WholeReduceSum(xSumLocal, xSquareLocal, 1 * 64, 1, 1, 1, 8);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xSum = xSum * reciprocal
+    pipe_barrier(PIPE_V);
+    Muls<C>(xSumLocal, xSumLocal, reciprocal, 1);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xSum = xSum + epsilon
+    pipe_barrier(PIPE_V);
+    Adds<C>(xSumLocal, xSumLocal, epsilon, 1);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xSum = sqrt(xSum)
+    pipe_barrier(PIPE_V);
+    Sqrt(xSumLocal, xSumLocal, 1);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xSquare[1, 8] = brc(xSum[1,1])
+    pipe_barrier(PIPE_V);
+    Brcb(xSquareLocal, xSumLocal, 1, {1, 1});
+    pipe_barrier(PIPE_V);
+
+    // Calc: xFp32Local = xFp32Local / xSquareLocal
+    pipe_barrier(PIPE_V);
+    Div(xFp32Local, xFp32Local, xSquareLocal, mask, col / 64, {1, 1, 0, 8, 8, 0});
+    pipe_barrier(PIPE_V);
+
+    // Cast gammaLocal to xSquareLocal (bf16 -> fp32) [col]
+    WaitFlag<HardEvent::MTE2_V>(EVENT_ID2);
+    pipe_barrier(PIPE_V);
+    Cast(xSquareLocal, gammaLocal, RoundMode::CAST_NONE, col);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xFp32Local = xFp32Local * xSquareLocal [1, col] * [col]
+    pipe_barrier(PIPE_V);
+    Mul(xFp32Local, xFp32Local, xSquareLocal, col);
+    pipe_barrier(PIPE_V);
+
+    // Cast xFp32 to outputLocal
+    pipe_barrier(PIPE_V);
+    Cast(outputLocal, xFp32Local, RoundMode::CAST_RINT, cnt);
+    pipe_barrier(PIPE_V);
+}
+
+}
+
+#endif
