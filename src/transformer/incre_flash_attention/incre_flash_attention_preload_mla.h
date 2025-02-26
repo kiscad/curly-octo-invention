@@ -235,7 +235,6 @@ protected:
     LocalTensor<KV_T> kvL1Tensor;
     // BufferManager<TPosition::A1, 1> kvBufManager[2];
 
-    TBuf<TPosition::A1> pBufL1;
     LocalTensor<KV_T> pL1Tensor;
     BufferManager<TPosition::A1, 2> pBufManager;
 
@@ -502,13 +501,13 @@ protected:
         uint32_t copyTotalRowCntAlign, uint32_t copyStartRowCnt, uint32_t nActCopyRowCount);
     __aicore__ inline void CopyInMm2AToL1(LocalTensor<KV_T>& aL1Tensor, const ExtraInfoMla &info);
     __aicore__ inline void CopyInMm2BToL1(LocalTensor<KV_T>& aL1Tensor, const ExtraInfoMla &info, uint32_t subKid,
-                                          uint32_t subNid, uint32_t subKSize, uint32_t subNSize);
+        uint32_t kSplitSize, uint32_t subNid, uint32_t nSplitSize, uint32_t subKSize, uint32_t subNSize);
     __aicore__ inline void CopyInMm2BToL1ForPA(LocalTensor<KV_T>& bL1Tensor, const uint64_t valueGmBaseOffset,
         uint32_t copyTotalRowCntAlign, uint32_t copyStartRowCnt, uint32_t nActCopyRowCount,
         uint32_t copyStartColumnCount, uint32_t copyColumnCount);
 
-    __aicore__ inline void LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t idx, uint32_t mSize, uint32_t kSize);
-    __aicore__ inline void LoadDataMm1B(LocalTensor<KV_T>& bL0Tensor, LocalTensor<KV_T>& bL1Tensor, uint32_t idx, uint32_t kSize, uint32_t nSize);
+    __aicore__ inline void LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t idx, uint32_t kSplitSize, uint32_t mSize, uint32_t kSize);
+    __aicore__ inline void LoadDataMm1B(LocalTensor<KV_T>& bL0Tensor, LocalTensor<KV_T>& bL1Tensor, uint32_t idx, uint32_t kSplitSize, uint32_t kSize, uint32_t nSize);
     __aicore__ inline void LoadDataMm2A(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t mSize, uint32_t subKid, uint32_t subKSize);
     __aicore__ inline void LoadDataMm2B(LocalTensor<KV_T>& bL0Tensor, LocalTensor<KV_T>& bL1Tensor, uint32_t idx, uint32_t nSize, uint32_t kSize);
     /////////////////////////////////////////////////////////
@@ -767,9 +766,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     kvCacheBlockSize = tilingData->baseParams.blockSize;
 }
 
-#define L1_Q_SIZE  (64 * (512 + 64) * sizeof(Q_T))
+#define L1_Q_SIZE  (128 * (512 + 64) * sizeof(Q_T))
 #define L1_KV_SIZE (64 * (512 + 64) * sizeof(KV_T))
-#define L1_P_SIZE  (64 * 512 * sizeof(KV_T))
 #define L0A_PP_SIZE (32 * 1024)
 #define L0B_PP_SIZE (32 * 1024)
 #define L0C_PP_SIZE (64 * 1024)
@@ -825,12 +823,10 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     } else {
         pipe->InitBuffer(queryBufL1, L1_Q_SIZE * 2); // 128K + 16K
         qL1Tensor = queryBufL1.Get<Q_T>();
+        pL1Tensor = queryBufL1.Get<KV_T>();
 
         pipe->InitBuffer(kvBufL1, L1_KV_SIZE * 2);
         kvL1Tensor = kvBufL1.Get<KV_T>();
-
-        pipe->InitBuffer(pBufL1, L1_P_SIZE * 2);
-        pL1Tensor = pBufL1.Get<KV_T>();
 
         pipe->InitBuffer(tmpBufL0A, L0A_PP_SIZE * 2); // 64K
         aL0TensorPingPong = tmpBufL0A.Get<KV_T>();
@@ -4039,10 +4035,8 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyInMm1BRopeT
 
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor,
-                                                                              LocalTensor<KV_T>& aL1Tensor,
-                                                                              uint32_t idx, uint32_t mSize, uint32_t kSize)
+    LocalTensor<KV_T>& aL1Tensor, uint32_t idx, uint32_t kSplitSize, uint32_t mSize, uint32_t kSize)
 {
-    uint32_t kSplitSize = 256;           // 按 256
     uint32_t mLoops = mSize / 16;
     LocalTensor<KV_T> srcTensor = aL1Tensor[mSize * kSplitSize * idx];
 
@@ -4071,12 +4065,9 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::LoadDataMm1A(Lo
 
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::LoadDataMm1B(LocalTensor<KV_T> &l0Tensor,
-                                                                              LocalTensor<KV_T> &l1Tensor, uint32_t idx,
-                                                                              uint32_t kSize, uint32_t nSize)
+    LocalTensor<KV_T> &l1Tensor, uint32_t idx, uint32_t kSplitSize, uint32_t kSize, uint32_t nSize)
 {
     // N 方向全载
-    uint32_t kSplitSize = 256; // 按 256
-
     LocalTensor<KV_T> srcTensor = l1Tensor[nSize * kSplitSize * idx];
 
     LoadData2DParams loadData2DParams;
@@ -4105,14 +4096,14 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyInMm2AToL1(
 
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyInMm2BToL1(LocalTensor<KV_T> &bL1Tensor, const ExtraInfoMla &info,
-    uint32_t subKid, uint32_t subNid, uint32_t subKSize, uint32_t subNSize)
+    uint32_t subKid, uint32_t kSplitSize, uint32_t subNid, uint32_t nSplitSize, uint32_t subKSize, uint32_t subNSize)
 {
     uint64_t dStride = headDim;
     if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
         dStride = headDim * kvHeadNum;
     }
     // 拷贝 128 * 256
-    auto srcGm = keyGm[info.tensorBOffset + subKid * 128 * dStride + subNid * 256];
+    auto srcGm = keyGm[info.tensorBOffset + subKid * kSplitSize * dStride + subNid * nSplitSize];
     CopyGmToL1(bL1Tensor, srcGm, subKSize, subNSize, dStride);
 }
 
@@ -4223,8 +4214,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::LoadDataMm2B(Lo
 #define Q_EVENT1  EVENT_ID3
 #define KV_EVENT0 EVENT_ID4
 #define KV_EVENT1 EVENT_ID5
-#define P_EVENT0  EVENT_ID6
-#define P_EVENT1  EVENT_ID7
 
 // m <> mte1
 #define L0A_EVENT0 EVENT_ID3
@@ -4248,13 +4237,11 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     LocalTensor<Q_T> qTensor = qL1Tensor[(qL1BufIter % 2) * L1_Q_SIZE / sizeof(Q_T)];
     LocalTensor<Q_T> qRopeTensor = qTensor[mSize * BlockAlign<Q_T>(headDim)];
 
-    if (info.s2Idx == 0) { // first loop
-        WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + qL1BufIter % 2);
-        CopyInMm1AToL1(qTensor, info);
-        CopyInMm1ARopeToL1(qRopeTensor, info);
-        SetFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
-        WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
-    }
+    WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + qL1BufIter % 2);
+    CopyInMm1AToL1(qTensor, info);
+    CopyInMm1ARopeToL1(qRopeTensor, info);
+    SetFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
+    WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
 
     const uint32_t nSplitSize = 64; // n方向切分
     uint32_t nloops = (info.actualSingleProcessSInnerSize + nSplitSize - 1) / nSplitSize;
@@ -4309,7 +4296,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
         WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
 
-        uint32_t kSplitSize = 256;
+        uint32_t kSplitSize = (mSize <= 64) ? 256 : 128;
         uint32_t kSize = BlockAlign<KV_T>(headDim) + BlockAlign<KV_T>(headDimRope);
         uint32_t kLoops = (kSize + kSplitSize - 1) / kSplitSize;
         uint32_t subKSize = kSplitSize;
@@ -4325,7 +4312,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
             WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0A_PP_SIZE / sizeof(KV_T))];
 
-            LoadDataMm1A(aL0Tensor, qTensor, k, mSize, subKSize);
+            LoadDataMm1A(aL0Tensor, qTensor, k, kSplitSize, mSize, subKSize);
 
             SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
             WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
@@ -4333,7 +4320,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
             WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
             LocalTensor<KV_T> bL0Tensor = bL0TensorPingPong[(bL0BufIter % 2) * (L0B_PP_SIZE / sizeof(KV_T))];
 
-            LoadDataMm1B(bL0Tensor, kTensor, k, subKSize, subNSize);
+            LoadDataMm1B(bL0Tensor, kTensor, k, kSplitSize, subKSize, subNSize);
 
             SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
             WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
@@ -4373,10 +4360,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         cL0BufIter++;
     }
 
-    if (info.s2Idx + 1 == info.curSInnerLoopTimes) {
-        SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + qL1BufIter % 2);
-        qL1BufIter++;
-    }
+    SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + qL1BufIter % 2);
+    qL1BufIter++;
 }
 
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ComputeMm2(const ExtraInfoMla &info)
@@ -4389,15 +4374,14 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     uint32_t mSize = Align(mSizeAct, 16U);
     uint32_t nSize = BlockAlign<KV_T>(headDim);
 
-    WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (pL1BufIter % 2));
-    LocalTensor<KV_T> pTensor = pL1Tensor[(pL1BufIter % 2) * (L1_P_SIZE / sizeof(KV_T))];
+    LocalTensor<KV_T> pTensor = pL1Tensor[(qL1BufIter % 2) * L1_Q_SIZE / sizeof(KV_T)];
 
+    WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + qL1BufIter % 2);
     CopyInMm2AToL1(pTensor, info);
+    SetFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
+    WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
 
-    SetFlag<HardEvent::MTE2_MTE1>(P_EVENT0 + (pL1BufIter % 2));
-    WaitFlag<HardEvent::MTE2_MTE1>(P_EVENT0 + (pL1BufIter % 2));
-
-    uint32_t nSplitSize = 256;
+    uint32_t nSplitSize = (mSize <= 64) ? 256 : 128;
     uint32_t nLoops = (nSize + nSplitSize - 1) / nSplitSize;
     uint32_t nTail = nSize - (nLoops - 1) * nSplitSize;
     uint32_t subNSize = nSplitSize;
@@ -4454,7 +4438,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
                     curSeqIdx += copyRowCnt;
                 }
             } else {
-                CopyInMm2BToL1(vTensor, info, k, n, subKSizeAct, subNSize); // 128 * 256
+                CopyInMm2BToL1(vTensor, info, k, kSplitSize, n, nSplitSize, subKSizeAct, subNSize); // 128 * 256
             }
 
             SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
@@ -4468,7 +4452,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
             SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
             WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
 
-            for (uint32_t i = 0; i < 2; i++) { // 256 按照 128 切分两份，这里需要处理尾块
+            uint32_t nL0Loops = nSplitSize / 128;
+            for (uint32_t i = 0; i < nL0Loops; i++) { // nSplitSize(256) 按照 128 切分两份，这里需要处理尾块
                 WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
                 LocalTensor<KV_T> bL0Tensor = bL0TensorPingPong[(bL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
 
@@ -4539,8 +4524,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         cL0BufIter++;
     }
 
-    SetFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (pL1BufIter % 2));
-    pL1BufIter++;
+    SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + qL1BufIter % 2);
+    qL1BufIter++;
 }
 
 template <typename IFAT>
@@ -4561,8 +4546,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
             SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT1);
             SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT0);
             SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT1);
-            SetFlag<HardEvent::MTE1_MTE2>(P_EVENT0);
-            SetFlag<HardEvent::MTE1_MTE2>(P_EVENT1);
 
             SetFlag<HardEvent::M_MTE1>(L0A_EVENT0);
             SetFlag<HardEvent::M_MTE1>(L0A_EVENT1);
@@ -4675,8 +4658,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
             WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT1);
             WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0);
             WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT1);
-            WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0);
-            WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT1);
 
             WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0);
             WaitFlag<HardEvent::M_MTE1>(L0A_EVENT1);

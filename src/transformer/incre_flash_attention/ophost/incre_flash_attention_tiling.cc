@@ -1227,7 +1227,7 @@ ge::graphStatus IFATiling::Split()
 {
     if (ropeFlag_) {
        // mla 模式支持G切分
-       groupSplitSize_ = 64 / qSeqSize_;
+       groupSplitSize_ = 128 / qSeqSize_;
        if (groupSplitSize_ > nNumOfQInOneGroup_){
            groupSplitSize_ = nNumOfQInOneGroup_;
        }      
