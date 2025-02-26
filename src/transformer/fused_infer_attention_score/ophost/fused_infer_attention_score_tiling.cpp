@@ -429,7 +429,7 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
     auto tempQ = context->GetInputShape(QUERY_INDEX);
     auto tempOut = context->GetOutputShape(ATTENTION_OUT_INDEX);
     auto tempLse = context->GetOutputShape(SOFTMAX_LSE_INDEX);
-    uint32_t maxDlimit = 1024;
+    uint32_t maxDlimit = 512U;
     uint32_t tempD = 1;
     OPS_ERR_IF((tempQ == nullptr), OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Query input is null pointer!"),
                return ge::GRAPH_FAILED);
