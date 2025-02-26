@@ -25,5 +25,6 @@ using ops::adv::tests::grouped_matmul::GenTensorList;
 using ops::adv::tests::grouped_matmul::Param;
 
 class Ts_GroupedMatmul_WithParam_Ascend910B3 : public Ts_WithParam_Ascend910B3<GroupedMatmulCase> {};
+class Ts_GroupedMatmul_WithParam_Ascend310P3 : public Ts_WithParam_Ascend310P3<GroupedMatmulCase> {};
 
 #endif // UTEST_TS_GROUPEDMATMUL_H
