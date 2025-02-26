@@ -48,7 +48,7 @@ private:
     __aicore__ inline void MatmulCq(int64_t tokenXOffset, int64_t weightDqOffset, int64_t cqResOffset);
     __aicore__ inline void MatmulCkvKr(int64_t tokenXOffset, int64_t weightDkvKrOffset, int64_t ckvKrResOffset);
     __aicore__ inline void MatmulQcQr(int64_t weightUqQrOffset,int64_t qcQrResOffset);
-    __aicore__ inline void MatmulQn(int64_t qcOffset, int64_t weightUkOffset, int64_t qnResOffset);
+    __aicore__ inline void MatmulQn(int64_t qcOffset, int64_t weightUkOffset, int64_t qnResOffset, int64_t mmQnLoopTime);
     __aicore__ inline void GetSinCos(int64_t tokenIndex);
     __aicore__ inline void RmsNormCq(int64_t rmsNormCqOffset);
     __aicore__ inline void RmsNormRopeScatterCkvKr(int64_t tokenIndex, int64_t rmsNormCkvOffset, int64_t ropeKrOffset);
@@ -209,7 +209,10 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Init(__gm__ uint8_t *tokenX, 
         pipe_->InitBuffer(rmsNormCqShareBuffer_, 24 * 1024);
         pipe_->InitBuffer(rmsNormCkvShareBuffer_, 8 * 1024);
         pipe_->InitBuffer(ropeKrShareBuffer_, 8 * 1024);
-        pipe_->InitBuffer(ropeQrShareBuffer_, 32 * 1024);
+        pipe_->InitBuffer(ropeQrShareBuffer_,
+            (baseParams_->numHeadSize * baseParams_->dimHeadRope) *
+            (3 * sizeof(ropeComputType) + sizeof(mmCkvKrOutputType))
+        );
 
         cosLocal_ = sincosBuffer_.Get<ropeComputType>();
         sinLocal_ = cosLocal_[baseParams_->dimHeadRope];
@@ -288,14 +291,19 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
     int64_t qcOffset;
     int64_t weightUkOffset;
     int64_t qnResOffset;   // BS, N, Dq
-    if (blockIdx_ <= 16) {
-        qcOffset = int64_t(baseParams_->dimHeadSizeQc + baseParams_->dimHeadRope) * blockIdx_;  // (128 + 64) * idx
-        weightUkOffset = int64_t(baseParams_->dimHeadSizeQc) * int64_t(baseParams_->headSizeCkv) * blockIdx_;   // (128 * 512) * idx
-        qnResOffset = int64_t(baseParams_->headSizeCkv) * blockIdx_;
+    int64_t mmQnLoopTime;
+    if (blockIdx_ < 16) {
+        mmQnLoopTime = int64_t(baseParams_->numHeadSize / 32U);
+        int64_t numHeadOffset = blockIdx_ * mmQnLoopTime;
+        qcOffset = int64_t(baseParams_->dimHeadSizeQc + baseParams_->dimHeadRope) * numHeadOffset;  // (128 + 64) * idx
+        weightUkOffset = int64_t(baseParams_->dimHeadSizeQc) * int64_t(baseParams_->headSizeCkv) * numHeadOffset;   // (128 * 512) * idx
+        qnResOffset = int64_t(baseParams_->headSizeCkv) * numHeadOffset;
     } else {
-        qcOffset = int64_t(baseParams_->dimHeadSizeQc + baseParams_->dimHeadRope) * (2 * blockIdx_ - 16);  // (128 + 64) * idx
-        weightUkOffset = int64_t(baseParams_->dimHeadSizeQc) * int64_t(baseParams_->headSizeCkv) * (2 * blockIdx_ - 16);   // (128 * 512) * idx
-        qnResOffset = int64_t(baseParams_->headSizeCkv) * (2 * blockIdx_ - 16);
+        mmQnLoopTime = int64_t(baseParams_->numHeadSize / 32U) * 2;
+        int64_t numHeadOffset = (blockIdx_ - 8) * mmQnLoopTime;
+        qcOffset = int64_t(baseParams_->dimHeadSizeQc + baseParams_->dimHeadRope) * numHeadOffset;  // (128 + 64) * idx
+        weightUkOffset = int64_t(baseParams_->dimHeadSizeQc) * int64_t(baseParams_->headSizeCkv) * numHeadOffset;   // (128 * 512) * idx
+        qnResOffset = int64_t(baseParams_->headSizeCkv) * numHeadOffset;
     }
 
     // AIV的offset参数
@@ -323,14 +331,14 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
             MatmulQcQr(weightUqQrOffset, qcQrResOffset);
             CrossCoreSetFlag<0x2, PIPE_FIX>(0x8);
 
-            // MatmulQn的结果直接输出到 queryOut, qnOffset需要按Batch轴偏移
-            qnResOffset += batchOffset * int64_t(baseParams_->headSizeCkv);
             // wait all of MatmulQcQr at diff cube
             // 由于 MatmulQn 和 MatmulQcQr的分核策略不一样，MatmulQn又依赖MatmulQcQr的输出
             // 需要等所有cube核上的MatmulQcQr执行完后才能启动MatmulQn
             CrossCoreSetFlag<0x0, PIPE_FIX>(0x9);
             CrossCoreWaitFlag(0x9);
-            MatmulQn(qcOffset, weightUkOffset, qnResOffset);
+            MatmulQn(qcOffset, weightUkOffset, qnResOffset, mmQnLoopTime);
+            // MatmulQn的结果直接输出到 queryOut, qnOffset需要按Batch轴偏移
+            qnResOffset += int64_t(baseParams_->stepBatchSize) * int64_t(baseParams_->headSizeCkv);
         }
         if ASCEND_IS_AIV {
             int64_t tokenIndex = batchOffset + blockIdx_;
@@ -357,13 +365,13 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
             CrossCoreWaitFlag(0x9);
             RmsNormRopeScatterCkvKr(tokenIndex, rmsNormCkvOffset, ropeKrOffset);
 
-            ropeQrResOffset += batchOffset * int64_t(baseParams_->headSizeQr) * int64_t(baseParams_->numHeadSize);
             // wait MatmulQcQr
             CrossCoreWaitFlag(0x8);
             // wait all vector
             CrossCoreSetFlag<0x0, PIPE_MTE3>(0x9);
             CrossCoreWaitFlag(0x9);
             RopeQr(ropeQrOffset, ropeQrResOffset);
+            ropeQrResOffset += int64_t(baseParams_->stepBatchSize) * int64_t(baseParams_->headSizeQr);
         }
     }
 }
@@ -406,11 +414,12 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQcQr(int64_t weightUqQr
 }
 
 template<typename MLAPT>
-__aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQn(int64_t qcOffset, int64_t weightUkOffset, int64_t qnResOffset) {
+__aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQn(int64_t qcOffset, int64_t weightUkOffset,
+                                                            int64_t qnResOffset, int64_t subLoopTimes) {
     if (blockIdx_ >= baseParams_->mm4BlockNum) {
         return;
     }
-    int64_t subLoopTimes = (blockIdx_ < 16) ? 1 : 2;
+    // int64_t subLoopTimes = (blockIdx_ < 16) ? 1 : 2;
     // MatmulQcQr ──> MatmulQn ──> query_out
     // [32, 128] * [128, 512] = [32, 512]
     // [32, 2, 128] * [2, 128, 512] = [32, 2, 512]

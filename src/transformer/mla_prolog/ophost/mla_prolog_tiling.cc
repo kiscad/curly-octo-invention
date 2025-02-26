@@ -808,8 +808,8 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
         return ge::GRAPH_FAILED;
     }
 
-    stepBatchSize_ = 32U;
-    vectorBlockNum_ = 32U;
+    stepBatchSize_ = std::min(32U, batchSize_ * seq1Size_);
+    vectorBlockNum_ = std::min(32U, batchSize_ * seq1Size_);
 
     return ge::GRAPH_SUCCESS;
 }
