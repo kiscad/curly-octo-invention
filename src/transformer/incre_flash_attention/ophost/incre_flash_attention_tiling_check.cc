@@ -716,6 +716,10 @@ ge::graphStatus IFATiling::CheckUbSpace()
 
 bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode) const
 {
+    if (pageAttentionFlag_ && socVersion_ == IfaSocVersion::SOC_ASCEND_910B &&
+        perfMode != IfaPerfMode::CUBE_VIEW_MM_MLA && maxActualseq_ <= 1024) { // 1024, 经验值
+        return false;
+    }
     if (ropeFlag_ && (qSeqSize_ > 1 || nNumOfQInOneGroup_ > 64)) {
         return false; // 投机推理 和 G > 64 切G待实现
     }
