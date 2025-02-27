@@ -234,13 +234,13 @@ ge::graphStatus IFATiling::QKVPreProcess()
         }
     } else if (layout == "BSND") {
         inputLayout_ = IfaLayout::BSH_BSND;
-        sOfQuery = context_->query.shape->GetStorageShape().GetDim(1); // 1, dim of S
-        headDim_ = context_->query.shape->GetStorageShape().GetDim(3); // 3, dim of D
+        sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);   // 1, dim of S
+        headDim_ = context_->query.shape->GetStorageShape().GetDim(3);   // 3, dim of D
         sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(2); // 2, dim of N
     } else if (layout == "BNSD") {
         inputLayout_ = IfaLayout::BNSD;
-        sOfQuery = context_->query.shape->GetStorageShape().GetDim(2); // 2, dim of S
-        headDim_ = context_->query.shape->GetStorageShape().GetDim(3); // 3, dim of D
+        sOfQuery = context_->query.shape->GetStorageShape().GetDim(2);   // 2, dim of S
+        headDim_ = context_->query.shape->GetStorageShape().GetDim(3);   // 3, dim of D
         sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(1); // 1, dim of N
     } else {
         OPS_LOG_E(context_->opName, "Only support input_layout(BSH, BNSD, BSND), actually is %s", layout.c_str());
@@ -539,9 +539,8 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
     if (actualLenDims_ == 0) {
         // pa场景必须带actual_seq_lens
         if (pageAttentionFlag_) {
-            OPS_LOG_E(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
+            OPS_LOG_W(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
                       actualLenDims_);
-            return ge::GRAPH_FAILED;
         }
         maxActualseq_ = sMax_;
         return ge::GRAPH_SUCCESS;
