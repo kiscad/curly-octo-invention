@@ -187,6 +187,7 @@ public:
 
 private:
     ge::graphStatus GetNpuInfo();
+    ge::graphStatus CheckAllInputInfo();
     ge::graphStatus CheckRequiresParams();
     ge::graphStatus CheckDataType();
     ge::graphStatus CheckFormat();

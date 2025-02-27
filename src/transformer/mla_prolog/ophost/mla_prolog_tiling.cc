@@ -115,7 +115,7 @@ ge::graphStatus MlaPrologTiling::FillMatmul1Tiling()
 // singlecoreHeadSizeCkvKr =  HeadSizeCkvDr / mm2CoreNum // 576 / 9 == 64
 // mm2.m = stepBatchSize
 // mm2.n = singlecoreHeadSizeCkvKr
-// mm2.k = headSizeX // size of He 
+// mm2.k = headSizeX // size of He
 // mm2.baseN = n
 // mm2.baseK = 256
 ge::graphStatus MlaPrologTiling::FillMatmul2Tiling()
@@ -192,7 +192,7 @@ ge::graphStatus MlaPrologTiling::FillMatmul3Tiling()
 // mm4.n = headSizeCkv  // 512
 // mm4.k = dimHeadSizeQc // size of Qc  128
 // mm4.baseN = 128  //
-// mm4.baseK = 128 // 
+// mm4.baseK = 128 //
 // mm4.Kstride = dimHeadSizeQc + dimHeadRope
 ge::graphStatus MlaPrologTiling::FillMatmul4Tiling()
 {
@@ -222,6 +222,207 @@ ge::graphStatus MlaPrologTiling::FillMatmul4Tiling()
         OPS_LOG_E(context_->opName, "bmm4 get tiling fail");
         return false;
     }
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
+{
+    auto tokenXFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->tokenX.desc->GetStorageFormat()));
+    auto tokenXType = context_->tokenX.desc->GetDataType();
+    auto tokenXDimNum = context_->tokenX.shape->GetStorageShape().GetDimNum();
+    auto tokenXShape = context_->tokenX.shape;
+    auto tokenXDim0 = tokenXShape->GetStorageShape().GetDim(0);
+    auto tokenXDim1 = tokenXShape->GetStorageShape().GetDim(1);
+    auto tokenXDim2 = tokenXShape->GetStorageShape().GetDim(2);
+    OPS_LOG_I(context_->opName, "tokenX format is %u, dtype is %s, dimnum is %lu", tokenXFormat,
+        TypeUtils::DataTypeToSerialString(tokenXType).c_str(), tokenXDimNum);
+    OPS_LOG_I(context_->opName, "tokenX shape is [%ld, %ld, %ld]",
+        tokenXDim0, tokenXDim1, tokenXDim2);
+
+    auto weightDqFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightDq.desc->GetStorageFormat()));
+    auto weightDqType = context_->weightDq.desc->GetDataType();
+    auto weightDqDimNum = context_->weightDq.shape->GetStorageShape().GetDimNum();
+    auto weightDqShape = context_->weightDq.shape;
+    auto weightDqDim0 = weightDqShape->GetStorageShape().GetDim(0);
+    auto weightDqDim1 = weightDqShape->GetStorageShape().GetDim(1);
+    auto weightDqDim2 = weightDqShape->GetStorageShape().GetDim(2);
+    auto weightDqDim3 = weightDqShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "weightDq format is %u, dtype is %s, dimnum is %lu", weightDqFormat,
+        TypeUtils::DataTypeToSerialString(weightDqType).c_str(), weightDqDimNum);
+    OPS_LOG_I(context_->opName, "weightDq shape is [%ld, %ld, %ld, %ld]",
+        weightDqDim0, weightDqDim1, weightDqDim2, weightDqDim3);
+
+    auto weightUqQrFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightUqQr.desc->GetStorageFormat()));
+    auto weightUqQrType = context_->weightUqQr.desc->GetDataType();
+    auto weightUqQrDimNum = context_->weightUqQr.shape->GetStorageShape().GetDimNum();
+    auto weightUqQrShape = context_->weightUqQr.shape;
+    auto weightUqQrDim0 = weightUqQrShape->GetStorageShape().GetDim(0);
+    auto weightUqQrDim1 = weightUqQrShape->GetStorageShape().GetDim(1);
+    auto weightUqQrDim2 = weightUqQrShape->GetStorageShape().GetDim(2);
+    auto weightUqQrDim3 = weightUqQrShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "weightUqQr format is %u, dtype is %s, dimnum is %lu", weightUqQrFormat,
+        TypeUtils::DataTypeToSerialString(weightUqQrType).c_str(), weightUqQrDimNum);
+    OPS_LOG_I(context_->opName, "weightUqQr shape is [%ld, %ld, %ld, %ld]",
+        weightUqQrDim0, weightUqQrDim1, weightUqQrDim2, weightUqQrDim3);
+
+    auto weightUkFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightUk.desc->GetStorageFormat()));
+    auto weightUkType = context_->weightUk.desc->GetDataType();
+    auto weightUkDimNum = context_->weightUk.shape->GetStorageShape().GetDimNum();
+    auto weightUkShape = context_->weightUk.shape;
+    auto weightUkDim0 = weightUkShape->GetStorageShape().GetDim(0);
+    auto weightUkDim1 = weightUkShape->GetStorageShape().GetDim(1);
+    auto weightUkDim2 = weightUkShape->GetStorageShape().GetDim(2);
+    OPS_LOG_I(context_->opName, "weightUk format is %u, dtype is %s, dimnum is %lu", weightUkFormat,
+        TypeUtils::DataTypeToSerialString(weightUkType).c_str(), weightUkDimNum);
+    OPS_LOG_I(context_->opName, "weightUk shape is [%ld, %ld, %ld]",
+        weightUkDim0, weightUkDim1, weightUkDim2);
+
+    auto weightDkvKrFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightDkvKr.desc->GetStorageFormat()));
+    auto weightDkvKrType = context_->weightDkvKr.desc->GetDataType();
+    auto weightDkvKrDimNum = context_->weightDkvKr.shape->GetStorageShape().GetDimNum();
+    auto weightDkvKrShape = context_->weightDkvKr.shape;
+    auto weightDkvKrDim0 = weightDkvKrShape->GetStorageShape().GetDim(0);
+    auto weightDkvKrDim1 = weightDkvKrShape->GetStorageShape().GetDim(1);
+    auto weightDkvKrDim2 = weightDkvKrShape->GetStorageShape().GetDim(2);
+    auto weightDkvKrDim3 = weightDkvKrShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "weightDkvKr format is %u, dtype is %s, dimnum is %lu", weightDkvKrFormat,
+        TypeUtils::DataTypeToSerialString(weightDkvKrType).c_str(), weightDkvKrDimNum);
+    OPS_LOG_I(context_->opName, "weightDkvKr shape is [%ld, %ld, %ld, %ld]",
+        weightDkvKrDim0, weightDkvKrDim1, weightDkvKrDim2, weightDkvKrDim3);
+
+    auto rmsnormGammaCqFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->rmsnormGammaCq.desc->GetStorageFormat()));
+    auto rmsnormGammaCqType = context_->rmsnormGammaCq.desc->GetDataType();
+    auto rmsnormGammaCqDimNum = context_->rmsnormGammaCq.shape->GetStorageShape().GetDimNum();
+    auto rmsnormGammaCqShape = context_->rmsnormGammaCq.shape;
+    auto rmsnormGammaCqDim0 = rmsnormGammaCqShape->GetStorageShape().GetDim(0);
+    OPS_LOG_I(context_->opName, "rmsnormGammaCq format is %u, dtype is %s, dimnum is %lu", rmsnormGammaCqFormat,
+        TypeUtils::DataTypeToSerialString(rmsnormGammaCqType).c_str(), rmsnormGammaCqDimNum);
+    OPS_LOG_I(context_->opName, "rmsnormGammaCq shape is [%ld]",
+        rmsnormGammaCqDim0);
+
+    auto rmsnormGammaCkvFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->rmsnormGammaCkv.desc->GetStorageFormat()));
+    auto rmsnormGammaCkvType = context_->rmsnormGammaCkv.desc->GetDataType();
+    auto rmsnormGammaCkvDimNum = context_->rmsnormGammaCkv.shape->GetStorageShape().GetDimNum();
+    auto rmsnormGammaCkvShape = context_->rmsnormGammaCkv.shape;
+    auto rmsnormGammaCkvDim0 = rmsnormGammaCkvShape->GetStorageShape().GetDim(0);
+    OPS_LOG_I(context_->opName, "rmsnormGammaCkv format is %u, dtype is %s, dimnum is %lu", rmsnormGammaCkvFormat,
+        TypeUtils::DataTypeToSerialString(rmsnormGammaCkvType).c_str(), rmsnormGammaCkvDimNum);
+    OPS_LOG_I(context_->opName, "rmsnormGammaCkv shape is [%ld]",
+        rmsnormGammaCkvDim0);
+
+    auto ropeSinFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->ropeSin.desc->GetStorageFormat()));
+    auto ropeSinType = context_->ropeSin.desc->GetDataType();
+    auto ropeSinDimNum = context_->ropeSin.shape->GetStorageShape().GetDimNum();
+    auto ropeSinShape = context_->ropeSin.shape;
+    auto ropeSinDim0 = ropeSinShape->GetStorageShape().GetDim(0);
+    auto ropeSinDim1 = ropeSinShape->GetStorageShape().GetDim(1);
+    auto ropeSinDim2 = ropeSinShape->GetStorageShape().GetDim(2);
+    OPS_LOG_I(context_->opName, "ropeSin format is %u, dtype is %s, dimnum is %lu", ropeSinFormat,
+        TypeUtils::DataTypeToSerialString(ropeSinType).c_str(), ropeSinDimNum);
+    OPS_LOG_I(context_->opName, "ropeSin shape is [%ld, %ld, %ld]",
+        ropeSinDim0, ropeSinDim1, ropeSinDim2);
+
+    auto ropeCosFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->ropeCos.desc->GetStorageFormat()));
+    auto ropeCosType = context_->ropeCos.desc->GetDataType();
+    auto ropeCosDimNum = context_->ropeCos.shape->GetStorageShape().GetDimNum();
+    auto ropeCosShape = context_->ropeCos.shape;
+    auto ropeCosDim0 = ropeCosShape->GetStorageShape().GetDim(0);
+    auto ropeCosDim1 = ropeCosShape->GetStorageShape().GetDim(1);
+    auto ropeCosDim2 = ropeCosShape->GetStorageShape().GetDim(2);
+    OPS_LOG_I(context_->opName, "ropeCos format is %u, dtype is %s, dimnum is %lu", ropeCosFormat,
+        TypeUtils::DataTypeToSerialString(ropeCosType).c_str(), ropeCosDimNum);
+    OPS_LOG_I(context_->opName, "ropeCos shape is [%ld, %ld, %ld]",
+        ropeCosDim0, ropeCosDim1, ropeCosDim2);
+
+    auto cacheIndexFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->cacheIndex.desc->GetStorageFormat()));
+    auto cacheIndexType = context_->cacheIndex.desc->GetDataType();
+    auto cacheIndexDimNum = context_->cacheIndex.shape->GetStorageShape().GetDimNum();
+    auto cacheIndexShape = context_->cacheIndex.shape;
+    auto cacheIndexDim0 = cacheIndexShape->GetStorageShape().GetDim(0);
+    auto cacheIndexDim1 = cacheIndexShape->GetStorageShape().GetDim(1);
+    OPS_LOG_I(context_->opName, "cacheIndex format is %u, dtype is %s, dimnum is %lu", cacheIndexFormat,
+        TypeUtils::DataTypeToSerialString(cacheIndexType).c_str(), cacheIndexDimNum);
+    OPS_LOG_I(context_->opName, "cacheIndex shape is [%ld, %ld]",
+        cacheIndexDim0, cacheIndexDim1);
+
+    auto kvCacheFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->kvCache.desc->GetStorageFormat()));
+    auto kvCacheType = context_->kvCache.desc->GetDataType();
+    auto kvCacheDimNum = context_->kvCache.shape->GetStorageShape().GetDimNum();
+    auto kvCacheShape = context_->kvCache.shape;
+    auto kvCacheDim0 = kvCacheShape->GetStorageShape().GetDim(0);
+    auto kvCacheDim1 = kvCacheShape->GetStorageShape().GetDim(1);
+    auto kvCacheDim2 = kvCacheShape->GetStorageShape().GetDim(2);
+    auto kvCacheDim3 = kvCacheShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "kvCache format is %u, dtype is %s, dimnum is %lu", kvCacheFormat,
+        TypeUtils::DataTypeToSerialString(kvCacheType).c_str(), kvCacheDimNum);
+    OPS_LOG_I(context_->opName, "kvCache shape is [%ld, %ld, %ld, %ld]",
+        kvCacheDim0, kvCacheDim1, kvCacheDim2, kvCacheDim3);
+
+    auto krCacheFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->krCache.desc->GetStorageFormat()));
+    auto krCacheType = context_->krCache.desc->GetDataType();
+    auto krCacheDimNum = context_->krCache.shape->GetStorageShape().GetDimNum();
+    auto krCacheShape = context_->krCache.shape;
+    auto krCacheDim0 = krCacheShape->GetStorageShape().GetDim(0);
+    auto krCacheDim1 = krCacheShape->GetStorageShape().GetDim(1);
+    auto krCacheDim2 = krCacheShape->GetStorageShape().GetDim(2);
+    auto krCacheDim3 = krCacheShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "krCache format is %u, dtype is %s, dimnum is %lu", krCacheFormat,
+        TypeUtils::DataTypeToSerialString(krCacheType).c_str(), krCacheDimNum);
+    OPS_LOG_I(context_->opName, "krCache shape is [%ld, %ld, %ld, %ld]",
+        krCacheDim0, krCacheDim1, krCacheDim2, krCacheDim3);
+
+    auto queryFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->query.desc->GetStorageFormat()));
+    auto queryType = context_->query.desc->GetDataType();
+    auto queryDimNum = context_->query.shape->GetStorageShape().GetDimNum();
+    auto queryShape = context_->query.shape;
+    auto queryDim0 = queryShape->GetStorageShape().GetDim(0);
+    auto queryDim1 = queryShape->GetStorageShape().GetDim(1);
+    auto queryDim2 = queryShape->GetStorageShape().GetDim(2);
+    auto queryDim3 = queryShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "query format is %u, dtype is %s, dimnum is %lu", queryFormat,
+        TypeUtils::DataTypeToSerialString(queryType).c_str(), queryDimNum);
+    OPS_LOG_I(context_->opName, "query shape is [%ld, %ld, %ld, %ld]",
+        queryDim0, queryDim1, queryDim2, queryDim3);
+
+    auto queryRopeFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->queryRope.desc->GetStorageFormat()));
+    auto queryRopeType = context_->queryRope.desc->GetDataType();
+    auto queryRopeDimNum = context_->queryRope.shape->GetStorageShape().GetDimNum();
+    auto queryRopeShape = context_->queryRope.shape;
+    auto queryRopeDim0 = queryRopeShape->GetStorageShape().GetDim(0);
+    auto queryRopeDim1 = queryRopeShape->GetStorageShape().GetDim(1);
+    auto queryRopeDim2 = queryRopeShape->GetStorageShape().GetDim(2);
+    auto queryRopeDim3 = queryRopeShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "queryRope format is %u, dtype is %s, dimnum is %lu", queryRopeFormat,
+        TypeUtils::DataTypeToSerialString(queryRopeType).c_str(), queryRopeDimNum);
+    OPS_LOG_I(context_->opName, "queryRope shape is [%ld, %ld, %ld, %ld]",
+        queryRopeDim0, queryRopeDim1, queryRopeDim2, queryRopeDim3);
+
+    auto kvCacheOutFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->kvCacheOut.desc->GetStorageFormat()));
+    auto kvCacheOutType = context_->kvCacheOut.desc->GetDataType();
+    auto kvCacheOutDimNum = context_->kvCacheOut.shape->GetStorageShape().GetDimNum();
+    auto kvCacheOutShape = context_->kvCacheOut.shape;
+    auto kvCacheOutDim0 = kvCacheOutShape->GetStorageShape().GetDim(0);
+    auto kvCacheOutDim1 = kvCacheOutShape->GetStorageShape().GetDim(1);
+    auto kvCacheOutDim2 = kvCacheOutShape->GetStorageShape().GetDim(2);
+    auto kvCacheOutDim3 = kvCacheOutShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "kvCacheOut format is %u, dtype is %s, dimnum is %lu", kvCacheOutFormat,
+        TypeUtils::DataTypeToSerialString(kvCacheOutType).c_str(), kvCacheOutDimNum);
+    OPS_LOG_I(context_->opName, "kvCacheOut shape is [%ld, %ld, %ld, %ld]",
+        kvCacheOutDim0, kvCacheOutDim1, kvCacheOutDim2, kvCacheOutDim3);
+
+    auto krCacheOutFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->krCacheOut.desc->GetStorageFormat()));
+    auto krCacheOutType = context_->krCacheOut.desc->GetDataType();
+    auto krCacheOutDimNum = context_->krCacheOut.shape->GetStorageShape().GetDimNum();
+    auto krCacheOutShape = context_->krCacheOut.shape;
+    auto krCacheOutDim0 = krCacheOutShape->GetStorageShape().GetDim(0);
+    auto krCacheOutDim1 = krCacheOutShape->GetStorageShape().GetDim(1);
+    auto krCacheOutDim2 = krCacheOutShape->GetStorageShape().GetDim(2);
+    auto krCacheOutDim3 = krCacheOutShape->GetStorageShape().GetDim(3);
+    OPS_LOG_I(context_->opName, "krCacheOut format is %u, dtype is %s, dimnum is %lu", krCacheOutFormat,
+        TypeUtils::DataTypeToSerialString(krCacheOutType).c_str(), krCacheOutDimNum);
+    OPS_LOG_I(context_->opName, "krCacheOut shape is [%ld, %ld, %ld, %ld]",
+        krCacheOutDim0, krCacheOutDim1, krCacheOutDim2, krCacheOutDim3);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -275,9 +476,6 @@ ge::graphStatus MlaPrologTiling::CheckRequiresParams()
 ge::graphStatus MlaPrologTiling::CheckFormat()
 {
     auto tokenXFormat = context_->tokenX.desc->GetOriginFormat();
-    OPS_ERR_IF((tokenXFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "tokenX format is %s, witch should be ND.", ge::GetFormatName(tokenXFormat)),
-        return ge::GRAPH_FAILED);
     auto weightDqFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightDq.desc->GetStorageFormat()));
     OPS_ERR_IF((weightDqFormat != ge::FORMAT_FRACTAL_NZ),
         OPS_LOG_E(context_->opName, "weightDq format is %s, witch should be NZ.", ge::GetFormatName(weightDqFormat)),
@@ -287,56 +485,9 @@ ge::graphStatus MlaPrologTiling::CheckFormat()
         OPS_LOG_E(context_->opName, "weightUqQr format is %s, witch should be NZ.", ge::GetFormatName(weightUqQrFormat)),
         return ge::GRAPH_FAILED);
     auto weightUkFormat = context_->weightUk.desc->GetOriginFormat();
-    OPS_ERR_IF((weightUkFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "weightUk format is %s, witch should be ND.", ge::GetFormatName(weightUkFormat)),
-        return ge::GRAPH_FAILED);
     auto weightDkvKrFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightDkvKr.desc->GetStorageFormat()));
     OPS_ERR_IF((weightDkvKrFormat != ge::FORMAT_FRACTAL_NZ),
         OPS_LOG_E(context_->opName, "weightDkvKr format is %s, witch should be NZ.", ge::GetFormatName(weightDkvKrFormat)),
-        return ge::GRAPH_FAILED);
-    auto rmsnormGammaCqFormat = context_->rmsnormGammaCq.desc->GetOriginFormat();
-    OPS_ERR_IF((rmsnormGammaCqFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "rmsnormGammaCq format is %s, witch should be ND.", ge::GetFormatName(rmsnormGammaCqFormat)),
-        return ge::GRAPH_FAILED);
-    auto rmsnormGammaCkvFormat = context_->rmsnormGammaCkv.desc->GetOriginFormat();
-    OPS_ERR_IF((rmsnormGammaCkvFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "rmsnormGammaCkv format is %s, witch should be ND.", ge::GetFormatName(rmsnormGammaCkvFormat)),
-        return ge::GRAPH_FAILED);
-    auto ropeSinFormat = context_->ropeSin.desc->GetOriginFormat();
-    OPS_ERR_IF((ropeSinFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "ropeSin format is %s, witch should be ND.", ge::GetFormatName(ropeSinFormat)),
-        return ge::GRAPH_FAILED);
-    auto ropeCosFormat = context_->ropeCos.desc->GetOriginFormat();
-    OPS_ERR_IF((ropeCosFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "ropeCos format is %s, witch should be ND.", ge::GetFormatName(ropeCosFormat)),
-        return ge::GRAPH_FAILED);
-    auto cacheIndexFormat = context_->cacheIndex.desc->GetOriginFormat();
-    OPS_ERR_IF((cacheIndexFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "cacheIndex format is %s, witch should be ND.", ge::GetFormatName(cacheIndexFormat)),
-        return ge::GRAPH_FAILED);
-    auto kvCacheFormat = context_->kvCache.desc->GetOriginFormat();
-    OPS_ERR_IF((kvCacheFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "kvCache format is %s, witch should be ND.", ge::GetFormatName(kvCacheFormat)),
-        return ge::GRAPH_FAILED);
-    auto krCacheFormat = context_->krCache.desc->GetOriginFormat();
-    OPS_ERR_IF((krCacheFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "krCache format is %s, witch should be ND.", ge::GetFormatName(krCacheFormat)),
-        return ge::GRAPH_FAILED);
-    auto queryFormat = context_->query.desc->GetOriginFormat();
-    OPS_ERR_IF((queryFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "query format is %s, witch should be ND.", ge::GetFormatName(queryFormat)),
-        return ge::GRAPH_FAILED);
-    auto queryRopeFormat = context_->queryRope.desc->GetOriginFormat();
-    OPS_ERR_IF((queryRopeFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "queryRope format is %s, witch should be ND.", ge::GetFormatName(queryRopeFormat)),
-        return ge::GRAPH_FAILED);
-    auto kvCacheOutFormat = context_->kvCacheOut.desc->GetOriginFormat();
-    OPS_ERR_IF((kvCacheOutFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "kvCacheOut format is %s, witch should be ND.", ge::GetFormatName(kvCacheOutFormat)),
-        return ge::GRAPH_FAILED);
-    auto krCacheOutFormat = context_->krCacheOut.desc->GetOriginFormat();
-    OPS_ERR_IF((krCacheOutFormat != ge::FORMAT_ND),
-        OPS_LOG_E(context_->opName, "krCacheOut format is %s, witch should be ND.", ge::GetFormatName(krCacheOutFormat)),
         return ge::GRAPH_FAILED);
 
     return ge::GRAPH_SUCCESS;
@@ -907,6 +1058,7 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
     this->isWorkspace_ = isWorkspace;
 
     if (GetNpuInfo() != ge::GRAPH_SUCCESS ||
+        CheckAllInputInfo() != ge::GRAPH_SUCCESS ||
         CheckRequiresParams() != ge::GRAPH_SUCCESS ||
         CheckDataType() != ge::GRAPH_SUCCESS ||
         CheckFormat() != ge::GRAPH_SUCCESS ||
