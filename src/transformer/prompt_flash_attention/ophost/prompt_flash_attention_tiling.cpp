@@ -2494,6 +2494,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     std::vector<int64_t> actualSeqLengthsKV;
 
     if (CheckBaseAPISupportScenarios(contextKeyParams) == ge::GRAPH_SUCCESS) {
+        OPS_LOG_D(contextKeyParams.opName, "The spareseMode is %d", contextKeyParams.sparseMode);
         if(CheckBaseApiRequiredInput(contextKeyParams) != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;
         }
@@ -4086,13 +4087,23 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiOptionalInput(ContextPar
         innerPrecise = HIGH_PRECISION;
     }
 
-    if ((innerPrecise != HIGH_PRECISION) && (innerPrecise != HIGH_PERFORMANCE)) {
-        return ge::GRAPH_FAILED;
+    OPS_ERR_IF((innerPrecise != HIGH_PRECISION) && (innerPrecise != HIGH_PERFORMANCE),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+        "innerPrecise need to be HIGH_PRECISION or HIGH_PERFORMANCE"),
+        return ge::GRAPH_FAILED);
+
+    if (tilingMod == TilingMod::CVDIFF_BASE_API ){
+        OPS_ERR_IF(inputLayout != InputLayout::SH,
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+            "inputLayout need to be SH"),
+            return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF(contextKeyParams.actualSeqenceLengthQ == nullptr || contextKeyParams.actualSeqenceLengthKV == nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+            "actualSeqenceLengthQ and actualSeqenceLengthKV can't be null"),
+            return ge::GRAPH_FAILED);
     }
 
-    if (tilingMod == TilingMod::CVDIFF_BASE_API && inputLayout != InputLayout::SH && (contextKeyParams.actualSeqenceLengthQ == nullptr || contextKeyParams.actualSeqenceLengthKV == nullptr)) {
-        return ge::GRAPH_FAILED;
-    }
     const gert::StorageShape* pseShiftShape = contextKeyParams.pseShiftShape;
     if (CheckBaseApiPse(contextKeyParams, pseShiftShape, tilingData) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;

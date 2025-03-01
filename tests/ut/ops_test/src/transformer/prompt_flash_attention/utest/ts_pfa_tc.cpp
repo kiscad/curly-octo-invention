@@ -936,6 +936,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_no_pse)
     cs.mParam.layout = "SH";
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.actualSeqLength = {128};
+    cs.mParam.actualSeqLengthKV = {128};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 20;
     cs.mOpInfo.mExp.mSuccess = true;
@@ -958,6 +959,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_pse_dim_4)
     cs.mParam.layout = "SH";
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.actualSeqLength = {128};
+    cs.mParam.actualSeqLengthKV = {128};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 22;
     cs.mOpInfo.mExp.mSuccess = true;
@@ -982,6 +984,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_pse_dim_2)
     cs.mParam.layout = "SH";
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.actualSeqLength = {256};
+    cs.mParam.actualSeqLengthKV = {256};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 22;
     cs.mOpInfo.mExp.mSuccess = true;
@@ -1006,6 +1009,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_sparsemode_norm_pse)
     cs.mParam.layout = "SH";
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.actualSeqLength = {256};
+    cs.mParam.actualSeqLengthKV = {256};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 22;
     cs.mOpInfo.mExp.mSuccess = true;
@@ -1096,6 +1100,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_no_pse_high_precise)
     cs.mParam.layout = "SH";
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.actualSeqLength = {128};
+    cs.mParam.actualSeqLengthKV = {128};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 20;
     cs.mParam.innerPrecise = 0;
@@ -1121,6 +1126,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_no_pse_bf16)
     cs.mParam.kvDataType = ge::DT_BF16;
     cs.mParam.outDataType = ge::DT_BF16;
     cs.mParam.actualSeqLength = {128};
+    cs.mParam.actualSeqLengthKV = {128};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 20;
     cs.mOpInfo.mExp.mSuccess = true;
@@ -1145,6 +1151,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_pse_dim_4_bf16)
     cs.mParam.kvDataType = ge::DT_BF16;
     cs.mParam.outDataType = ge::DT_BF16;
     cs.mParam.actualSeqLength = {128};
+    cs.mParam.actualSeqLengthKV = {128};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 22;
     cs.mOpInfo.mExp.mSuccess = true;
@@ -1171,6 +1178,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_pse_dim_2_bf16)
     cs.mParam.kvDataType = ge::DT_BF16;
     cs.mParam.outDataType = ge::DT_BF16;
     cs.mParam.actualSeqLength = {256};
+    cs.mParam.actualSeqLengthKV = {256};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 22;
     cs.mOpInfo.mExp.mSuccess = true;
@@ -1197,6 +1205,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_sparsemode_norm_pse_bf16)
     cs.mParam.kvDataType = ge::DT_BF16;
     cs.mParam.outDataType = ge::DT_BF16;
     cs.mParam.actualSeqLength = {256};
+    cs.mParam.actualSeqLengthKV = {256};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 22;
     cs.mOpInfo.mExp.mSuccess = true;
