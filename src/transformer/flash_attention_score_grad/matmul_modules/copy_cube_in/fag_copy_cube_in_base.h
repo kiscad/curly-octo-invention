@@ -20,8 +20,7 @@ namespace AscendC {
 namespace Impl {
 namespace Detail {
 
-template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
-class FagCopyCubeIn {
+template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG> class FagCopyCubeIn {
     MATMUL_USE_MODULE(Context);
     MATMUL_USE_MODULE_ON(CubeInBuffer, INPUT_TYPE::TAG);
     MATMUL_USE_MODULE_ON(CopyCubeInParams, INPUT_TYPE::TAG);
@@ -38,18 +37,22 @@ public:
     __aicore__ inline FagCopyCubeIn() = default;
     __aicore__ inline ~FagCopyCubeIn() = default;
 
-    __aicore__ inline void Init() {}
+    __aicore__ inline void Init()
+    {
+    }
 
-    __aicore__ inline void SetInput(const LocalTensor<SrcT>& localMatrix, bool isTranspose) {}
+    __aicore__ inline void SetInput(const LocalTensor<SrcT> &localMatrix, bool isTranspose)
+    {
+    }
 
-    __aicore__ inline void SetInput(const GlobalTensor<SrcT>& globalMatrix, bool isTranspose)
+    __aicore__ inline void SetInput(const GlobalTensor<SrcT> &globalMatrix, bool isTranspose)
     {
         // do Set Global Input here
         MATMUL_MODULE(MatmulTensorInfo)->template SetGlobalTensor<false>(globalMatrix, isTranspose);
     }
 
-    __aicore__ inline LocalTensor<TransT> LoadData(const int32_t& curRow, const int32_t& curCol,
-                                                   const int32_t& tileHeight, const int32_t& tileWidth)
+    __aicore__ inline LocalTensor<TransT> LoadData(const int32_t &curRow, const int32_t &curCol,
+                                                   const int32_t &tileHeight, const int32_t &tileWidth)
     {
         this->InitLoadDataParams(curRow, curCol, tileHeight, tileWidth);
 
@@ -63,21 +66,23 @@ public:
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::B) {
             tscmIndex = BUF_1;
             // A的Free是在B结束后完成的，只有在B阶段才能确定是否是最后一块
-            MATMUL_MODULE(Context)->needFreeA = MATMUL_MODULE(Context)->isLastBaseBlockA &&
-                                                MATMUL_MODULE(Context)->isLastBaseBlockB;
+            MATMUL_MODULE(Context)->needFreeA =
+                MATMUL_MODULE(Context)->isLastBaseBlockA && MATMUL_MODULE(Context)->isLastBaseBlockB;
             return this->LoadFullDataB(curRow, curCol, tileHeight, tileWidth, false);
         }
 
         return NULL_TENSOR<TransT>;
     }
 
-    __aicore__ inline void ClearLoadData(const LocalTensor<TransT>& tensor = NULL_TENSOR<TransT>, 
-                                         int32_t curRow = 0, int32_t curCol = 0)
+    __aicore__ inline void ClearLoadData(const LocalTensor<TransT> &tensor = NULL_TENSOR<TransT>, int32_t curRow = 0,
+                                         int32_t curCol = 0)
     {
         MATMUL_MODULE(CubeInBuffer)->FreeTensor();
     }
 
-    __aicore__ inline void Reset() {}
+    __aicore__ inline void Reset()
+    {
+    }
 
     __aicore__ inline void Destroy()
     {
@@ -86,12 +91,11 @@ public:
 
     __aicore__ inline void InitLoadDataParams(int32_t curRow, int32_t curCol, int32_t tileHeight, int32_t tileWidth)
     {
-       // 获取用户设置的自定义数据
+        // 获取用户设置的自定义数据
         bool isFirstBaseBlock = curRow == 0 && curCol == 0;
         if (isFirstBaseBlock) {
             uint64_t flagData = MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData();
             mmIdx = flagData / NUM_10;
-            pingPongIdx = flagData % NUM_10; // 暂时不使用了
         }
         baseBlockSize = MATMUL_MODULE(CopyCubeInParams)->GetBufferSize();
         bool isLastBaseBlock = (curRow == MATMUL_MODULE(CopyCubeInParams)->GetTotalRow() - 1) &&
@@ -112,9 +116,9 @@ public:
         MATMUL_MODULE(Context)->mmIdx = static_cast<int32_t>(mmIdx);
     }
 
-    __aicore__ inline LocalTensor<TransT> LoadFullDataA(const int32_t& curRow, const int32_t& curCol,
-                                                        const int32_t& tileHeight, const int32_t& tileWidth,
-                                                        const bool& reuse )
+    __aicore__ inline LocalTensor<TransT> LoadFullDataA(const int32_t &curRow, const int32_t &curCol,
+                                                        const int32_t &tileHeight, const int32_t &tileWidth,
+                                                        const bool &reuse)
     {
         /*
          * A矩阵是一块可以容纳整个A的L1 buffer
@@ -125,8 +129,8 @@ public:
 
         // 全载single块的大buffer，直到最后一个A-base块结束且最后一个B-base块结束，buffer生命周期结束
         // A矩阵free在B矩阵阶段进行
-        MATMUL_MODULE(Context)->needAllocA = MATMUL_MODULE(Context)->isFirstBaseBlockA &&
-                                             MATMUL_MODULE(Context)->isFirstBaseBlockB;
+        MATMUL_MODULE(Context)->needAllocA =
+            MATMUL_MODULE(Context)->isFirstBaseBlockA && MATMUL_MODULE(Context)->isFirstBaseBlockB;
 
         // single块内的base块复用，需要在搬运之前判断是否命中cache
         if (this->posL1 < tscmGlobal[this->tscmIndex].cacheSize) {
@@ -147,19 +151,20 @@ public:
             tscmGlobal[this->tscmIndex].bufferSize = MATMUL_MODULE(Context)->CurrentTensorA.GetSize();
         }
 
-        if(!reuse){
-            MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, 
-                                                         curRow, curCol, tileHeight, tileWidth);
+        if (!reuse) {
+            MATMUL_MODULE(DataCopyUtils)
+                ->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, curRow, curCol, tileHeight, tileWidth);
             tscmGlobal[this->tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorA);
             tscmGlobal[this->tscmIndex].localQue.template DeQue<TransT>();
         }
-        
+
         tscmGlobal[this->tscmIndex].cacheSize += 1; // 每搬运一块，对应buffer缓存+1
         return MATMUL_MODULE(Context)->CurrentTensorA;
     }
 
-    __aicore__ inline LocalTensor<TransT> LoadPartDataA(int32_t curRow, int32_t curCol,
-        int32_t tileHeight, int32_t tileWidth, uint8_t tscmIndex, int32_t posL1, int32_t baseBlockSize)
+    __aicore__ inline LocalTensor<TransT> LoadPartDataA(int32_t curRow, int32_t curCol, int32_t tileHeight,
+                                                        int32_t tileWidth, uint8_t tscmIndex, int32_t posL1,
+                                                        int32_t baseBlockSize)
     {
         /*
          * 不能容纳完整的single矩阵
@@ -169,8 +174,8 @@ public:
         MATMUL_MODULE(Context)->tscmIndexA = tscmIndex;
 
         // 全载single块的大buffer，直到最后一个A-base块结束且最后一个B-base块结束，buffer生命周期结束
-        MATMUL_MODULE(Context)->needAllocA = MATMUL_MODULE(Context)->isFirstBaseBlockA &&
-                                             MATMUL_MODULE(Context)->isFirstBaseBlockB;
+        MATMUL_MODULE(Context)->needAllocA =
+            MATMUL_MODULE(Context)->isFirstBaseBlockA && MATMUL_MODULE(Context)->isFirstBaseBlockB;
 
         // A的free在B的阶段设置
 
@@ -199,8 +204,8 @@ public:
             MATMUL_MODULE(Context)->CurrentTensorA = aL1[posL1 * baseBlockSize];
         }
 
-        MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, curRow, curCol,
-                                                     tileHeight, tileWidth);
+        MATMUL_MODULE(DataCopyUtils)
+            ->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorA, curRow, curCol, tileHeight, tileWidth);
 
         if (posL1 == 0) {
             tscmGlobal[tscmIndex].srcAddr = MATMUL_MODULE(Context)->CurrentTensorA.address_;
@@ -215,9 +220,9 @@ public:
         return MATMUL_MODULE(Context)->CurrentTensorA;
     }
 
-    __aicore__ inline LocalTensor<TransT> LoadFullDataB(const int32_t& curRow, const int32_t& curCol,
-                                                        const int32_t& tileHeight, const int32_t& tileWidth,
-                                                        const bool& reuse )
+    __aicore__ inline LocalTensor<TransT> LoadFullDataB(const int32_t &curRow, const int32_t &curCol,
+                                                        const int32_t &tileHeight, const int32_t &tileWidth,
+                                                        const bool &reuse)
     {
         /*
          * B矩阵是一块可以容纳整个B的L1 buffer
@@ -228,10 +233,10 @@ public:
         MATMUL_MODULE(Context)->tscmIndexB = this->tscmIndex;
 
         // B矩阵是一个大的single矩阵，B在A的M方向循环内一直复用，直到最后一个A块结束且最后一个B块结束，B矩阵生命周期结束
-        MATMUL_MODULE(Context)->needAllocB = MATMUL_MODULE(Context)->isFirstBaseBlockA &&
-                                             MATMUL_MODULE(Context)->isFirstBaseBlockB;
-        MATMUL_MODULE(Context)->needFreeB = MATMUL_MODULE(Context)->isLastBaseBlockA &&
-                                            MATMUL_MODULE(Context)->isLastBaseBlockB;
+        MATMUL_MODULE(Context)->needAllocB =
+            MATMUL_MODULE(Context)->isFirstBaseBlockA && MATMUL_MODULE(Context)->isFirstBaseBlockB;
+        MATMUL_MODULE(Context)->needFreeB =
+            MATMUL_MODULE(Context)->isLastBaseBlockA && MATMUL_MODULE(Context)->isLastBaseBlockB;
 
         // single块内的base块复用，需要在搬运之前判断是否命中cache
         if (this->posL1 < tscmGlobal[this->tscmIndex].cacheSize) {
@@ -252,9 +257,9 @@ public:
             tscmGlobal[this->tscmIndex].bufferSize = MATMUL_MODULE(Context)->CurrentTensorB.GetSize();
         }
 
-        if(!reuse){
-            MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorB, 
-                                                         curRow, curCol, tileHeight, tileWidth);
+        if (!reuse) {
+            MATMUL_MODULE(DataCopyUtils)
+                ->CopyTileToCube(MATMUL_MODULE(Context)->CurrentTensorB, curRow, curCol, tileHeight, tileWidth);
             tscmGlobal[this->tscmIndex].localQue.EnQue(MATMUL_MODULE(Context)->CurrentTensorB);
             tscmGlobal[this->tscmIndex].localQue.template DeQue<TransT>();
         }
@@ -264,19 +269,12 @@ public:
     }
 
 protected:
-    uint8_t mmIdx{0};
-    uint8_t pingPongIdx{0};
-    uint8_t ApingPongIdx{0};
-    uint8_t BpingPongIdx{0};
+    int32_t mmIdx{0};
     int32_t baseBlockSize{0};
     int32_t posL1{0};
-    uint8_t tscmIndex{BUF_2};
-    int64_t offsetA[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    int64_t offsetB[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    bool AReuse{false};
-    bool BReuse{false};
+    int32_t tscmIndex{BUF_2};
 };
-}
-}
-}
+} // namespace Detail
+} // namespace Impl
+} // namespace AscendC
 #endif // FAG_COPY_CUBE_IN_BASE_KERNEL_H_

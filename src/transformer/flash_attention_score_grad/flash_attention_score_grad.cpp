@@ -109,7 +109,7 @@ constexpr static const uint32_t TND = 3;
             S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE>> op;                                                        \
         GlobalTscmArray tscmArray[TOTAL_L1_BUF_NUMS];                                                                  \
         tscmGlobal = tscmArray;                                                                                        \
-        InitTscmBuffer<INPUT_TYPE, S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE>(&pipeBase, tscmGlobal);              \
+        InitTscmBuffer<INPUT_TYPE, S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE>(&pipeBase, tscmGlobal,tilingData);   \
         REGIST_MATMUL_OBJ(&pipeBase, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm3, bmm2tiling, op.mm4,             \
                           bmm3tiling);                                                                                 \
         op.Init(key, value, dy, query, pse_shift, drop_mask, atten_mask, attention_in, softmax_max, softmax_sum,       \
@@ -2519,6 +2519,21 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         // attention_mask:1, pse:0, drop:0, mm_out:nz
         INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
             MM_ND_OUT_NOALIGN, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned192);
+        return;
+    }else if (TILING_KEY_IS(10001111001000002434UL)) {
+        // BSH attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BSNGD,
+            MM_ND_OUT_NOALIGN, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned64);
+        return;
+    }else if (TILING_KEY_IS(10001111001000012434UL)) {
+        // SBH attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, SBNGD,
+            MM_ND_OUT_NOALIGN, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned64);
+        return;
+    }else if (TILING_KEY_IS(10001111001000022434UL)) {
+        // BNSD attention_mask:0, pse:0, drop:0, mm_out:nz
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
+            MM_ND_OUT_NOALIGN, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned64);
         return;
     }
     // -------------------SameAB----------------

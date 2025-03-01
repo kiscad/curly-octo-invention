@@ -22,6 +22,7 @@
 #include "lib/matrix/matmul/tiling.h"
 
 enum class DTemplateType {
+    Aligned64 = 64,
     NotAligned72 = 72,
     Aligned80 = 80,
     NotAligned88 = 88,

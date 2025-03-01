@@ -162,8 +162,13 @@ public:
 
         return NULL_TENSOR<TransT>;
     }
-};
 
+private:
+    bool AReuse{false};
+    bool BReuse{false};
+    uint8_t ApingPongIdx{0};
+    uint8_t BpingPongIdx{0};
+};
 }
 }
 }

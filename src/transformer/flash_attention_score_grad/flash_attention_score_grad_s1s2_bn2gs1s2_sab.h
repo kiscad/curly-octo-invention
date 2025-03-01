@@ -907,7 +907,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeM
     mm1.SetTail(dbParam.s1CvExtend, dbParam.s2CvExtend, d); // M N K
     mm1.SetTensorA(dxGm[dbParam.aTensorOffsetCv]);
     mm1.SetTensorB(valueGm[dbParam.bTensorOffsetCv], true);
-    mm1.template IterateAll<false>(mm1WorkspaceGm[pingpongIdx * cubeBaseMN], false, false, true);
+    mm1.template IterateAll<false>(mm1WorkspaceGm[pingpongIdx * cubeBaseMN], false, false, false);
 
     // mm-qk
     mm1.SetSelfDefineData(MM_QK_INDEX * 10 + pingpongIdx);
@@ -1605,7 +1605,6 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::Process(
         dbParams[taskId % 3].taskId = taskId;
 
         if (taskId > 0 && dbParams[(taskId - 1) % 3].blockId != -1 && subCoreIsValid) {
-            mm1.WaitIterateAll();
             mm1.WaitIterateAll();
         }
 

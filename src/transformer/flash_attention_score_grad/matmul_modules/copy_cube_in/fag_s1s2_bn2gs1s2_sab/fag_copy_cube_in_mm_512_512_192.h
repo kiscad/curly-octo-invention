@@ -168,6 +168,9 @@ public:
 
         return MATMUL_MODULE(Context)->CurrentTensorB;
     }
+private:
+    int64_t offsetA[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    int64_t offsetB[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 };
 
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
@@ -216,6 +219,9 @@ public:
 
         return NULL_TENSOR<TransT>;
     }
+private:
+    int64_t offsetA[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    int64_t offsetB[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 };
 }
 }

@@ -87,10 +87,7 @@ enum class STemplateTypeSab {
 
 enum class DTemplateTypeSab {
     NonAligned = 0,
-    NonAligned72 = 1,
-    Aligned80 = 2,
-    NonAligned88 = 3,
-    Aligned96 = 4,
+    Aligned64 = 1,
     Aligned128 = 5,
     Aligned192 = 6,
     DTemplateBottom
@@ -179,14 +176,8 @@ uint64_t FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetTilingKey() const
     if (fBaseParams.enableL1Custom) {
         s1TemplateType = STemplateTypeSab::Aligned512;
         s2TemplateType = STemplateTypeSab::Aligned512;
-        if (fBaseParams.d == 72) {
-            dTemplateType = DTemplateTypeSab::NonAligned72;
-        } else if (fBaseParams.d == 80) {
-            dTemplateType = DTemplateTypeSab::Aligned80;
-        } else if (fBaseParams.d == 88) {
-            dTemplateType = DTemplateTypeSab::NonAligned88;
-        } else if (fBaseParams.d == 96) {
-            dTemplateType = DTemplateTypeSab::Aligned96;
+        if (fBaseParams.d == 64) {
+            dTemplateType = DTemplateTypeSab::Aligned64;
         } else if (fBaseParams.d == 128) {
             dTemplateType = DTemplateTypeSab::Aligned128;
         } else if (fBaseParams.d > 128 && fBaseParams.d <= 256) {
@@ -1087,24 +1078,30 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::ChooseL1Custom()
     // enable L1 custom + constant propagation
     // disable: pse, drop, dtm, fp32, tnd
     // support: long sequence, s1/s2CvInner=512, special d
-    
+
     bool inputCond = fBaseParams.layoutType != INPUT_FORMAT_TND && fBaseParams.queryType == ge::DT_BF16 &&
-                     (fBaseParams.s1 >= 512 && fBaseParams.s2 >= 512); // long sequence
-    bool inputCondLD = fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D && fBaseParams.queryType == ge::DT_BF16;
+                     (fBaseParams.s1 >= 512 && fBaseParams.s2 >= 512);                              // long sequence
     bool optionalInputCond = fBaseParams.pseOptional != NORMAL_TENSOR && fBaseParams.keepProb >= 1; // no pse, no drop
     bool dtmCond = context_->GetDeterministic() != 1;
     bool splitCond = fBaseParams.s1CvInner == 512 && fBaseParams.s2CvInner == 512;
-    bool dRangeCond = (fBaseParams.d == 128);
+    bool ShapeCond = fBaseParams.layoutType == INPUT_FORMAT_BN2GS2D;
     if (inputCond && optionalInputCond && dtmCond && splitCond) {
-        if (dRangeCond) {
+        if (fBaseParams.d == 128) {
             fBaseParams.enableL1Custom = true;
             fBaseParams.mm1IsNZOut = true;
             fBaseParams.mm2IsNZOut = true;
-        } else if (fBaseParams.d > 128 && fBaseParams.d <= 256 
-                    && inputCondLD && fBaseParams.attenMaskOptional != EMPTY_TENSOR) {
-            fBaseParams.enableL1Custom = true;
-            fBaseParams.mm1IsNZOut = true;
-            fBaseParams.mm2IsNZOut = false;
+        } else if (fBaseParams.d > 128 && fBaseParams.d <= 256) {
+            if (ShapeCond && fBaseParams.attenMaskOptional != EMPTY_TENSOR) {
+                fBaseParams.enableL1Custom = true;
+                fBaseParams.mm1IsNZOut = true;
+                fBaseParams.mm2IsNZOut = false;
+            }
+        } else if (fBaseParams.d == 64) {
+            if (fBaseParams.attenMaskOptional == EMPTY_TENSOR) {
+                fBaseParams.enableL1Custom = true;
+                fBaseParams.mm1IsNZOut = true;
+                fBaseParams.mm2IsNZOut = false;
+            }
         }
         OPS_LOG_D(context_, "FAGTiling sameAB enable L1 custom is %d, mm1IsNZOut is %d, mm2IsNZOut is %d.",
                   fBaseParams.enableL1Custom, fBaseParams.mm1IsNZOut, fBaseParams.mm2IsNZOut);
