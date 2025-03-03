@@ -33,7 +33,11 @@ using namespace AscendC;
 #define DTYPE_PERTOKEN_SCALE_A8W4MSD float
 #define DTYPE_BIAS_A8W4MSD float
 
-#define DTYPE_Y_A8W4MSD bfloat16_t
+#ifdef GMM_ANTI_QUANT_A8W4_MSD_OUT_BF16
+    #define DTYPE_Y_A8W4MSD bfloat16_t
+#else
+    #define DTYPE_Y_A8W4MSD half
+#endif
 
 #define DTYPE_X_DEV_A8W4MSD int4b_t
 #define DTYPE_WEIGHT_DEV_A8W4MSD int4b_t
@@ -77,7 +81,7 @@ public:
     using bT = MatmulType<TPosition::GM, CubeFormat::NZ, DTYPE_WEIGHT_DEV_A8W4MSD>;
     using biasT = MatmulType<TPosition::GM, CubeFormat::ND, int32_t>;
     using cT = MatmulType<TPosition::GM, CubeFormat::ND, half>;
-    using DTYPE_OUT = bfloat16_t;
+    using DTYPE_OUT = DTYPE_Y_A8W4MSD;
 
 public:
     __aicore__ inline GMMA8W4MSDCompute(typename mmType::MT &matmul) : mm(matmul) {}

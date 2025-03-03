@@ -41,6 +41,11 @@
     #define GMM_ANTI_QUANT
     #if ORIG_DTYPE_X == DT_INT8 && ORIG_DTYPE_WEIGHT == DT_INT4
       #define GMM_ANTI_QUANT_A8W4_MSD
+      #if ORIG_DTYPE_Y == DT_BF16
+        #define GMM_ANTI_QUANT_A8W4_MSD_OUT_BF16
+      #else
+        #define GMM_ANTI_QUANT_A8W4_MSD_OUT_FP16
+      #endif
       #define MM_DTYPE_Y int32_t
     #else
       #define GMM_ANTI_QUANT
