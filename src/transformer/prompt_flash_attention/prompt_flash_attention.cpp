@@ -37,6 +37,7 @@
     TPipe tPipe;                                                                                                        \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
+        INVOKE_PFA_TILING_DATA(tiling);                                                                                 \
         templateClass<__VA_ARGS__> op;                                                                                  \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm, bmm1tiling, op.bmm2, bmm2tiling);                        \
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
@@ -48,6 +49,7 @@
     TPipe tPipe;                                                                                                        \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
+        INVOKE_PFA_TILING_DATA(tiling);                                                                                 \
         templateClass<__VA_ARGS__> op;                                                                                  \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm, bmm1tiling, op.bmm2, bmm2tiling);                        \
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
@@ -60,6 +62,7 @@
     TPipe tPipe;                                                                                                        \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
+        INVOKE_PFA_TILING_DATA(tiling);                                                                                 \
         templateClass<__VA_ARGS__> op;                                                                                  \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm, bmm1tiling, op.bmm2, bmm2tiling);                        \
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
@@ -71,6 +74,7 @@
 #define INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(templateClass, ...)                                                              \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
+        INVOKE_PFA_TILING_DATA_BASE_API(tiling);                                                                        \
         templateClass<__VA_ARGS__> op;                                                                                  \
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
                 kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, user, tiling_data, tiling, nullptr, \
@@ -79,10 +83,34 @@
 #define INVOKE_PFA_GENERAL_OP_IMPL_MLA(templateClass, ...)                                                              \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
+        INVOKE_PFA_TILING_DATA_BASE_API(tiling);                                                                        \
         templateClass<__VA_ARGS__> op;                                                                                  \
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
                 kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, user, tiling_data, tiling, nullptr, nullptr); \
     } while (0)
+
+#ifdef __DAV_C220_CUBE__
+#define INVOKE_PFA_TILING_DATA(tiling)                                                                                 \
+    GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm1TilingDataRect, bmm1TilingData, tiling);                \
+    GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm2TilingDataRect, bmm2TilingData, tiling);                \
+    const TCubeTiling* __restrict bmm1tiling = &bmm1TilingData;                                                        \
+    const TCubeTiling* __restrict bmm2tiling = &bmm2TilingData;                                                        \
+    const PromptFlashAttentionTilingData* __restrict tiling_data = nullptr
+
+#define INVOKE_PFA_TILING_DATA_BASE_API(tiling)                                                                        \
+    GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionBaseApiTilingData, tiling_data_in, tiling);                        \
+    const PromptFlashAttentionBaseApiTilingData* __restrict tiling_data = &tiling_data_in
+#else
+#define INVOKE_PFA_TILING_DATA(tiling)                                                                                 \
+    GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionTilingData, tiling_data_in, tiling);                               \
+    const PromptFlashAttentionTilingData* __restrict tiling_data = &tiling_data_in;                                    \
+    const TCubeTiling* __restrict bmm1tiling = &(tiling_data->bmm1TilingDataRect);                                     \
+    const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingDataRect)
+
+#define INVOKE_PFA_TILING_DATA_BASE_API(tiling)                                                                        \
+    GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionBaseApiTilingData, tiling_data_in, tiling);                        \
+    const PromptFlashAttentionBaseApiTilingData* __restrict tiling_data = &tiling_data_in
+#endif
 
 constexpr uint32_t FLOATBYTENUM = 8;
 constexpr uint32_t FLOAT16BYTENUM = 16;
@@ -102,11 +130,8 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                                                              __gm__ uint8_t *attentionOut, __gm__ uint8_t *softmaxLse,
                                                              __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
 {
-    GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionTilingData, tiling_data_in, tiling);
-    const PromptFlashAttentionTilingData* __restrict tiling_data = &tiling_data_in;
-    const TCubeTiling* __restrict bmm1tiling = &(tiling_data->bmm1TilingDataRect);
-    const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingDataRect);
-    auto maskByteNum = tiling_data->promptAttentionBaseParams.maskTypeByteNum;
+    GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, promptAttentionBaseParams, baseParams, tiling);
+    auto maskByteNum = baseParams.maskTypeByteNum;
 
     __gm__ uint8_t* user = GetUserWorkspace(workspace);
 
@@ -177,11 +202,11 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, uint8_t>);
             }
         } else if (TILING_KEY_IS(2000000002004000012)) {
-            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionNoMask, PFAHighPrecisionBaseType<float, half, half, half, half, float>);
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionNoMask, PFAHighPrecisionBaseType<PromptFlashAttentionBaseApiTilingData, float, half, half, half, half, float>);
         } else if (TILING_KEY_IS(2000000000004001012)) {
-            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<half, half, half, half, half, float, half>);
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<PromptFlashAttentionBaseApiTilingData, half, half, half, half, half, float, half>);
         } else if (TILING_KEY_IS(2000000010004001012)) {
-            INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLA, PFAType<PFALayout::BSH, half, half>);
+            INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLA, PFAMLAType<PromptFlashAttentionBaseApiTilingData>);
         }
 
         #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16)
@@ -281,9 +306,9 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                 // BNSD layout fp16 cvdiff
                 INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, half, bool, half, int8_t, Mode::HighPrecision, MatMulType::MM_MDL, false, MsdMode::MSD_ON>);
             } else if (TILING_KEY_IS(2000000000004000012)) {
-                INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionV, PFATypeNew<half, half, half, float, half, float, half, Mode::HighPrecision>);
+                INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionV, PFATypeNew<PromptFlashAttentionBaseApiTilingData, half, half, half, float, half, float, half, Mode::HighPrecision>);
             } else if (TILING_KEY_IS(2000000010004000012)) {
-                INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLAHighPrecision, PFAHighPrecisionMLAType<half, false>);
+                INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLAHighPrecision, PFAHighPrecisionMLAType<PromptFlashAttentionBaseApiTilingData, half, false>);
             }
         #endif
 
@@ -383,12 +408,12 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
             INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionBNSTillingNSWithBNSDTail, bfloat16_t, bool, CubeFormat::ND, bfloat16_t);
         }
         else if (TILING_KEY_IS(2000000002004010112)) {
-            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionNoMask, PFAHighPrecisionBaseType<float, bfloat16_t, bfloat16_t, bfloat16_t, bfloat16_t, float>);
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionNoMask, PFAHighPrecisionBaseType<PromptFlashAttentionBaseApiTilingData, float, bfloat16_t, bfloat16_t, bfloat16_t, bfloat16_t, float>);
         } else if (TILING_KEY_IS(2000000000004010112)) {
             INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPrecisionV,
-                                                PFATypeNew<bfloat16_t, bfloat16_t, bfloat16_t, float, bfloat16_t, float, bfloat16_t, Mode::HighPrecision>);
+                                                PFATypeNew<PromptFlashAttentionBaseApiTilingData, bfloat16_t, bfloat16_t, bfloat16_t, float, bfloat16_t, float, bfloat16_t, Mode::HighPrecision>);
         } else if (TILING_KEY_IS(2000000010004010112)) {
-            INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLAHighPrecision, PFAHighPrecisionMLAType<bfloat16_t, true>);
+            INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLAHighPrecision, PFAHighPrecisionMLAType<PromptFlashAttentionBaseApiTilingData, bfloat16_t, true>);
         }
 
         #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16)
@@ -519,18 +544,19 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
         } else if (TILING_KEY_IS(1000000000100001217)) {  // enable prefix
             INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
         } else if (TILING_KEY_IS(2000000800004000212)) {
-            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<int8_t, int8_t, half, half, int8_t, int32_t, half, Mode::HighPrecision>);
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<PromptFlashAttentionBaseApiTilingData, int8_t, int8_t, half, half, int8_t, int32_t, half, Mode::HighPrecision>);
         } else if (TILING_KEY_IS(2000000800004001212)) {
-            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<int8_t, int8_t, half, half, int8_t, int32_t, half>);
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<PromptFlashAttentionBaseApiTilingData, int8_t, int8_t, half, half, int8_t, int32_t, half>);
         }
     #endif
     #if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4)
         if (TILING_KEY_IS(2000000800004010212)) {
-            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<int8_t, int8_t, bfloat16_t, float, int8_t, float, int8_t, Mode::HighPrecision>);
+            INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<PromptFlashAttentionBaseApiTilingData, int8_t, int8_t, bfloat16_t, float, int8_t, float, int8_t, Mode::HighPrecision>);
         }
     #endif
     if (TILING_KEY_IS(1000000000000000020)) {
         // kv is empty tensor, return zero output
+        INVOKE_PFA_TILING_DATA(tiling);
         PromptFlashAttentionEmptyTensor<half> op;
         op.Init(attentionOut, tiling_data);
         op.Process();

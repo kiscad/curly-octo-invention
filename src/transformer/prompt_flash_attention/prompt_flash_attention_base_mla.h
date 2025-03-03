@@ -20,8 +20,13 @@ constexpr int32_t TMP_SIZET = 16384;               // 128 * 256 * 2
 constexpr int32_t BLOCK_QK = 128;
 constexpr int32_t LOCAL_SIZE = 6;
 
-#ifdef __DAV_C220_CUBE__
+template <typename TILING_TYPE, typename...Args>
+struct PFAMLAType {
+    using tilingType = TILING_TYPE;
+};
 
+#ifdef __DAV_C220_CUBE__
+template<typename PFAT>
 __aicore__ inline void unpad_flashattention_mla(
     __gm__ uint8_t*  query, __gm__ uint8_t*  key, __gm__ uint8_t*  value,
     __gm__ uint8_t* pseShift, __gm__ uint8_t*  attenMask,
@@ -29,7 +34,7 @@ __aicore__ inline void unpad_flashattention_mla(
     __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
     __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
     __gm__ uint8_t*  attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t*  workspace,
-    const PromptFlashAttentionTilingData* __restrict tiling,
+    const typename PFAT::tilingType* __restrict tiling,
     __gm__ uint8_t* gmTiling, TPipe* tPipe)
 {
     AscendC::SetLoadDataPaddingValue<uint64_t>(0);
@@ -52,18 +57,18 @@ __aicore__ inline void unpad_flashattention_mla(
     AscendC::LocalTensor<half> l0bBufTensor = buf.GetBuffer<BufferType::ASCEND_L0B, half>(0);
     AscendC::LocalTensor<float> l0cBufTensor = buf.GetBuffer<BufferType::ASCEND_L0C, float>(0);
 
-    uint32_t batchSize = tiling->promptAttentionBaseParams.batchSize;
-    uint32_t maxSeqlen = tiling->promptAttentionBaseParams.maxSeqLen;
-    uint32_t qHeads = tiling->promptAttentionBaseParams.headNumSize;
-    uint32_t embd = tiling->promptAttentionBaseParams.headSize;
-    uint32_t embdv = tiling->promptAttentionBaseParams.embeddingSizeV;
-    uint32_t kvHeads = tiling->promptAttentionBaseParams.kvHeadNumSize;
-    uint32_t isTriuMask = tiling->promptAttentionBaseParams.isTriuMask;
-    uint32_t totalQBlkNum = tiling->promptAttentionBaseParams.totalQBlkNum;
-    uint32_t maxKvSeqlen = tiling->promptAttentionBaseParams.maxKvSeqLen;
+    uint32_t batchSize = tiling->promptAttentionBaseApiBaseParams.batchSize;
+    uint32_t maxSeqlen = tiling->promptAttentionBaseApiBaseParams.maxSeqLen;
+    uint32_t qHeads = tiling->promptAttentionBaseApiBaseParams.headNumSize;
+    uint32_t embd = tiling->promptAttentionBaseApiBaseParams.headSize;
+    uint32_t embdv = tiling->promptAttentionBaseApiBaseParams.embeddingSizeV;
+    uint32_t kvHeads = tiling->promptAttentionBaseApiBaseParams.kvHeadNumSize;
+    uint32_t isTriuMask = tiling->promptAttentionBaseApiBaseParams.isTriuMask;
+    uint32_t totalQBlkNum = tiling->promptAttentionBaseApiBaseParams.totalQBlkNum;
+    uint32_t maxKvSeqlen = tiling->promptAttentionBaseApiBaseParams.maxKvSeqLen;
     uint32_t windowSize = 0;
-    uint32_t dataShapeType = tiling->promptAttentionBaseParams.quantType;
-    uint32_t inputLayoutType = tiling->promptAttentionBaseParams.inputLayoutType;
+    uint32_t dataShapeType = tiling->promptAttentionBaseApiBaseParams.quantType;
+    uint32_t inputLayoutType = tiling->promptAttentionBaseApiBaseParams.inputLayoutType;
     uint32_t groupNum = qHeads / kvHeads;
     uint64_t strideQo = qHeads * embd;
     uint64_t strideK = kvHeads * embd;
@@ -88,12 +93,12 @@ __aicore__ inline void unpad_flashattention_mla(
     qGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(query));
     kGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(key));
     vGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(value));
-    uint64_t workSize = tiling->promptAttentionBaseParams.workSize;
+    uint64_t workSize = tiling->promptAttentionBaseApiBaseParams.workSize;
     sGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(workspace));
     pGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(workspace + workSize));
     oTmpGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(workspace + 2 * workSize));
-    actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tiling->promptAttentionBaseParams.batchSize);
-    actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tiling->promptAttentionBaseParams.batchSize);
+    actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tiling->promptAttentionBaseApiBaseParams.batchSize);
+    actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tiling->promptAttentionBaseApiBaseParams.batchSize);
     
     AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>((EVENT_ID0));
     AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>((EVENT_ID1));
@@ -115,21 +120,22 @@ __aicore__ inline void unpad_flashattention_mla(
         uint32_t qSeqlen = actualSeqLengthsGm.GetValue(curBatch);
         uint32_t kvSeqlen = actualSeqLengthsKVGm.GetValue(curBatch);
     }
-    uint32_t ppMScalar = tiling->promptAttentionBaseParams.ppMScalar;
-    uint32_t ppNScalar = tiling->promptAttentionBaseParams.ppNScalar;
+    uint32_t ppMScalar = tiling->promptAttentionBaseApiBaseParams.ppMScalar;
+    uint32_t ppNScalar = tiling->promptAttentionBaseApiBaseParams.ppNScalar;
     uint64_t addrQScalar = 0;
     uint64_t addrKScalar = 0;
     uint64_t addrVScalar = 0;
     uint32_t preTotalQBlkNum = 0;
-    uint32_t curTotalQBlkNum = tiling->promptAttentionSeqParams.totalQBlkNumArray[0];
+    uint32_t curTotalQBlkNum = tiling->promptAttentionBaseApiBaseParams.totalQBlkNumFirst;
     uint32_t processNum = totalQBlkNum * qHeads;
     uint32_t nextProcess = 0;
     uint32_t isMLA = 1;
+    using HardwareParams = HardwareInfo<ArchType::ASCEND_V220>;
+    static constexpr uint32_t BLOCK_SIZE_COPY = HardwareParams::l1l0BlockSize / sizeof(half);
     for (uint32_t process = block_idx; process < processNum; process = nextProcess) {
         while (process >= curTotalQBlkNum * qHeads) {
             curBatch++;
             preTotalQBlkNum = curTotalQBlkNum;
-            curTotalQBlkNum = tiling->promptAttentionSeqParams.totalQBlkNumArray[curBatch];
             addrQScalar += static_cast<uint64_t>(qSeqlen * qHeads * embd);
             addrKScalar += static_cast<uint64_t>(kvSeqlen * kvHeads * embd);
             addrVScalar += static_cast<uint64_t>(kvSeqlen * kvHeads * embdv);
@@ -140,6 +146,7 @@ __aicore__ inline void unpad_flashattention_mla(
             MNibd mnIbd = GetPPmnIbd(qSeqlen, kvSeqlen, embd, isMLA);
             ppMScalar = PP_MM[mnIbd.mIbd];
             ppNScalar = PP_NN[mnIbd.nIbd];
+            curTotalQBlkNum += (qSeqlen != 0) ? ((qSeqlen + ppMScalar - 1) / ppMScalar) : 0;
         }
         nextProcess = process + block_num;
         if (isTriuMask) {
@@ -214,7 +221,7 @@ __aicore__ inline void unpad_flashattention_mla(
                             AscendC::DataCopy(l1qBufAddrTensor[offset],
                                             qGmTensor[qOffsetk],
                                             AscendC::DataCopyParams(1,                                              // nBurst
-                                                                    CeilDiv<BLOCK_SIZE>(1 * qkRoundK), // lenBurst
+                                                                    CeilDiv<BLOCK_SIZE_COPY>(1 * qkRoundK), // lenBurst
                                                                     0,                                              // srcGap
                                                                     0));
                         } else {
@@ -231,7 +238,7 @@ __aicore__ inline void unpad_flashattention_mla(
                                                                     0));         // dstNzMatrixStride, unused
                             } else {
                                 for (uint32_t i = 0; i < qkM; ++i) {
-                                    AscendC::DataCopy(l1qBufAddrTensor[offset][i * BLOCK_SIZE],
+                                    AscendC::DataCopy(l1qBufAddrTensor[offset][i * BLOCK_SIZE_COPY],
                                                     qGmTensor[qOffsetk][i * strideQo],
                                                     AscendC::Nd2NzParams(1,           // ndNum
                                                                         1,           // nValue
@@ -287,7 +294,7 @@ __aicore__ inline void unpad_flashattention_mla(
                                                                 0));         // dstNzMatrixStride, unused
                         } else {
                             for (uint32_t i = 0; i < qkN; ++i) {
-                                AscendC::DataCopy(l1kBufAddrTensor[offset][i * BLOCK_SIZE],
+                                AscendC::DataCopy(l1kBufAddrTensor[offset][i * BLOCK_SIZE_COPY],
                                                 kGmTensor[kOffsetk][i * strideK],
                                                 AscendC::Nd2NzParams(1,           // ndNum
                                                                     1,           // nValue
@@ -378,7 +385,7 @@ __aicore__ inline void unpad_flashattention_mla(
                                                             0));         // dstNzMatrixStride, unused
                     } else {
                         for (uint32_t i = 0; i < svN; ++i) {
-                            AscendC::DataCopy(l1vBufAddrTensor[i * BLOCK_SIZE],
+                            AscendC::DataCopy(l1vBufAddrTensor[i * BLOCK_SIZE_COPY],
                                             vGmTensor[vOffsetk][i * strideV],
                                             AscendC::Nd2NzParams(1,           // ndNum
                                                                 1,           // nValue
@@ -414,7 +421,7 @@ __aicore__ inline void unpad_flashattention_mla(
                             AscendC::DataCopy(l1pBufAddrTensor,
                                             pGmTensor[(uint64_t)block_idx * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod],
                                             AscendC::DataCopyParams(1,                                    // nBurst
-                                                                    CeilDiv<BLOCK_SIZE>(1 * svRoundN),  // lenBurst
+                                                                    CeilDiv<BLOCK_SIZE_COPY>(1 * svRoundN),  // lenBurst
                                                                     0,                                    // srcGap
                                                                     0)                                    // dstGap
                             );
@@ -432,7 +439,7 @@ __aicore__ inline void unpad_flashattention_mla(
                                                                     0));         // dstNzMatrixStride, unused
                             } else {
                                 for (uint32_t i = 0; i < qkM; ++i) {
-                                    AscendC::DataCopy(l1pBufAddrTensor[i * BLOCK_SIZE],
+                                    AscendC::DataCopy(l1pBufAddrTensor[i * BLOCK_SIZE_COPY],
                                                     pGmTensor[(uint64_t)block_idx * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod][i * strideQo],
                                                     AscendC::Nd2NzParams(1,           // ndNum
                                                                         1,           // nValue
@@ -537,6 +544,7 @@ __aicore__ __attribute__((always_inline)) inline void __set_vcg_mask_mla(int32_t
     AscendC::SetVectorMask<int8_t>(maskValue, maskValue);
 }
 
+template <typename PFAT>
 __aicore__ inline void unpad_flashattention_mla(
     __gm__ uint8_t*  query, __gm__ uint8_t*  key, __gm__ uint8_t*  value,
     __gm__ uint8_t* pseShift, __gm__ uint8_t*  attenMask,
@@ -544,7 +552,7 @@ __aicore__ inline void unpad_flashattention_mla(
     __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
     __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
     __gm__ uint8_t*  attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t*  workspace,
-    const PromptFlashAttentionTilingData* __restrict tiling,
+    const typename PFAT::tilingType* __restrict tiling,
     __gm__ uint8_t* gmTiling, TPipe* tPipe)
 {
     int32_t subblockIdx = AscendC::GetSubBlockIdx();
@@ -598,34 +606,34 @@ __aicore__ inline void unpad_flashattention_mla(
     maskGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(pseShift));
     maskU8GmTensor.SetGlobalBuffer(pseShift);
     oGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(attentionOut));
-    actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tiling->promptAttentionBaseParams.batchSize);
-    actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tiling->promptAttentionBaseParams.batchSize);
-    uint64_t workSize = tiling->promptAttentionBaseParams.workSize;
+    actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tiling->promptAttentionBaseApiBaseParams.batchSize);
+    actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tiling->promptAttentionBaseApiBaseParams.batchSize);
+    uint64_t workSize = tiling->promptAttentionBaseApiBaseParams.workSize;
     sGmTensor.SetGlobalBuffer((__gm__ half *)(workspace));
     pGmTensor.SetGlobalBuffer((__gm__ half *)(workspace + workSize));
     oTmpGmTensor.SetGlobalBuffer((__gm__ float *)(workspace + 2 * workSize));
     upoGmTensor.SetGlobalBuffer((__gm__ float *)(workspace + 3 * workSize));
 
-    uint32_t batchSize = tiling->promptAttentionBaseParams.batchSize;
-    uint32_t maxSeqlen = tiling->promptAttentionBaseParams.maxSeqLen;
-    uint32_t qHeads = tiling->promptAttentionBaseParams.headNumSize;
-    uint32_t embd = tiling->promptAttentionBaseParams.headSize;
-    uint32_t embdv = tiling->promptAttentionBaseParams.embeddingSizeV;
-    uint32_t kvHeads = tiling->promptAttentionBaseParams.kvHeadNumSize;
-    uint32_t isTriuMask = tiling->promptAttentionBaseParams.isTriuMask;
-    uint32_t totalQBlkNum = tiling->promptAttentionBaseParams.totalQBlkNum;
-    uint32_t maxKvSeqlen = tiling->promptAttentionBaseParams.maxKvSeqLen;
+    uint32_t batchSize = tiling->promptAttentionBaseApiBaseParams.batchSize;
+    uint32_t maxSeqlen = tiling->promptAttentionBaseApiBaseParams.maxSeqLen;
+    uint32_t qHeads = tiling->promptAttentionBaseApiBaseParams.headNumSize;
+    uint32_t embd = tiling->promptAttentionBaseApiBaseParams.headSize;
+    uint32_t embdv = tiling->promptAttentionBaseApiBaseParams.embeddingSizeV;
+    uint32_t kvHeads = tiling->promptAttentionBaseApiBaseParams.kvHeadNumSize;
+    uint32_t isTriuMask = tiling->promptAttentionBaseApiBaseParams.isTriuMask;
+    uint32_t totalQBlkNum = tiling->promptAttentionBaseApiBaseParams.totalQBlkNum;
+    uint32_t maxKvSeqlen = tiling->promptAttentionBaseApiBaseParams.maxKvSeqLen;
     uint32_t windowSize = 0;
-    uint32_t dataShapeType = tiling->promptAttentionBaseParams.quantType;
-    half tor = static_cast<half>(tiling->promptAttentionBaseParams.tor);
-    uint32_t headStride = tiling->promptAttentionBaseParams.headStride;
-    uint32_t maskStride = tiling->promptAttentionBaseParams.maskStride;
-    uint32_t isClamp = tiling->promptAttentionBaseParams.isClamp;
+    uint32_t dataShapeType = tiling->promptAttentionBaseApiBaseParams.quantType;
+    half tor = static_cast<half>(tiling->promptAttentionBaseApiBaseParams.tor);
+    uint32_t headStride = tiling->promptAttentionBaseApiBaseParams.headStride;
+    uint32_t maskStride = tiling->promptAttentionBaseApiBaseParams.maskStride;
+    uint32_t isClamp = tiling->promptAttentionBaseApiBaseParams.isClamp;
     half clampMin = 0;
     half clampMax = 0;
-    uint32_t maskType = tiling->promptAttentionBaseParams.maskType;
-    uint32_t longSeq = tiling->promptAttentionBaseParams.isLongSeq;
-    uint32_t inputLayoutType = tiling->promptAttentionBaseParams.inputLayoutType;
+    uint32_t maskType = tiling->promptAttentionBaseApiBaseParams.maskType;
+    uint32_t longSeq = tiling->promptAttentionBaseApiBaseParams.isLongSeq;
+    uint32_t inputLayoutType = tiling->promptAttentionBaseApiBaseParams.inputLayoutType;
     uint64_t strideQo = qHeads * embdv;
     if(dataShapeType == 1){
         strideQo = embdv;
@@ -653,10 +661,10 @@ __aicore__ inline void unpad_flashattention_mla(
         uint32_t qSeqlen = actualSeqLengthsGm.GetValue(curBatch);
         uint32_t kvSeqlen = actualSeqLengthsKVGm.GetValue(curBatch);
     }
-    uint32_t ppMScalar = tiling->promptAttentionBaseParams.ppMScalar;
-    uint32_t ppNScalar = tiling->promptAttentionBaseParams.ppNScalar;
+    uint32_t ppMScalar = tiling->promptAttentionBaseApiBaseParams.ppMScalar;
+    uint32_t ppNScalar = tiling->promptAttentionBaseApiBaseParams.ppNScalar;
     uint64_t addrOScalar = 0;
-    uint32_t curTotalQBlkNum = tiling->promptAttentionSeqParams.totalQBlkNumArray[0];
+    uint32_t curTotalQBlkNum = tiling->promptAttentionBaseApiBaseParams.totalQBlkNumFirst;
     uint32_t processNum = totalQBlkNum * qHeads;
     uint32_t nextProcess = 0;
     uint32_t isMLA = 1;
@@ -664,7 +672,6 @@ __aicore__ inline void unpad_flashattention_mla(
         while (process >= curTotalQBlkNum * qHeads) {
             curBatch++;
             preTotalQBlkNum = curTotalQBlkNum;
-            curTotalQBlkNum = tiling->promptAttentionSeqParams.totalQBlkNumArray[curBatch];
             addrOScalar += static_cast<uint64_t>(qSeqlen * qHeads * embdv);
             if (inputLayoutType == 0) {
                 qSeqlen = actualSeqLengthsGm.GetValue(curBatch);
@@ -673,6 +680,7 @@ __aicore__ inline void unpad_flashattention_mla(
             MNibd mnIbd = GetPPmnIbd(qSeqlen, kvSeqlen, embd, isMLA);
             ppMScalar = PP_MM[mnIbd.mIbd];
             ppNScalar = PP_NN[mnIbd.nIbd];
+            curTotalQBlkNum += (qSeqlen != 0) ? ((qSeqlen + ppMScalar - 1) / ppMScalar) : 0;
         }
         nextProcess = process + block_num;
         if (isTriuMask) {
@@ -1739,7 +1747,7 @@ public:
                                 __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
                                 __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                 __gm__ uint8_t*  attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t*  workspace,
-                                const PromptFlashAttentionTilingData* __restrict tiling,
+                                const typename PFAT::tilingType* __restrict tiling,
                                 __gm__ uint8_t* gmTiling, TPipe* tPipe, __gm__ uint8_t* alibi_coeff);
 };
 
@@ -1750,15 +1758,15 @@ __aicore__ inline void PromptFlashAttentionBaseMLA<PFAT>::Init(__gm__ uint8_t* q
                             __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
                             __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                             __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
-                            const PromptFlashAttentionTilingData* __restrict tiling,
+                            const typename PFAT::tilingType* __restrict tiling,
                             __gm__ uint8_t* gmTiling, TPipe* tPipe, __gm__ uint8_t* alibi_coeff) {
     #ifdef __DAV_C220_CUBE__
-        unpad_flashattention_mla(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable,
+        unpad_flashattention_mla<PFAT>(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable,
                                 queryPaddingSize, kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen,
                                 attentionOut, softmaxLse, workspace, tiling, gmTiling, tPipe);
 
     #elif __DAV_C220_VEC__
-        unpad_flashattention_mla(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable,
+        unpad_flashattention_mla<PFAT>(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable,
                                 queryPaddingSize, kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen,
                                 attentionOut, softmaxLse, workspace, tiling, gmTiling, tPipe);
     #endif

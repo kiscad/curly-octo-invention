@@ -19,8 +19,9 @@
 #include "hardware.h"
 #include "mem.h"
 
-template <typename S_DT, typename QKV_DT, typename O_DT, typename P_DT, typename M_DT, typename E_DT, MaskType M = MaskType::MASK_TYPE_NONE, ScaleType S = ScaleType::SCALE_TOR, typename...Args>
+template <typename TILING_TYPE, typename S_DT, typename QKV_DT, typename O_DT, typename P_DT, typename M_DT, typename E_DT, MaskType M = MaskType::MASK_TYPE_NONE, ScaleType S = ScaleType::SCALE_TOR, typename...Args>
 struct PFAHighPrecisionBaseType {
+    using tilingType = TILING_TYPE;
     using qkvType = QKV_DT;
     using outputType = O_DT;
     using sType = S_DT;
@@ -44,7 +45,7 @@ public:
         __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
         __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
         __gm__ uint8_t*  attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t*  workspace,
-        const PromptFlashAttentionTilingData* __restrict tiling,
+        const typename PFAT::tilingType* __restrict tiling,
         __gm__ uint8_t* gmTiling, TPipe* tPipe, __gm__ uint8_t* deqScale1, __gm__ uint8_t* scale1,
          __gm__ uint8_t* deqScale2, __gm__ uint8_t* scale2, __gm__ uint8_t* offset2)
     {
@@ -53,16 +54,16 @@ public:
         AscendC::SetFixpipeNz2ndFlag(1, 0, 0);
         AscendC::SetMaskNorm();
         this->tiling = tiling;
-        this->batchSize = tiling->promptAttentionBaseParams.batchSize;
-        this->maxSeqlen = tiling->promptAttentionBaseParams.maxSeqLen;
-        this->qHeads = tiling->promptAttentionBaseParams.headNumSize;
-        this->embd = tiling->promptAttentionBaseParams.headSize;
-        this->embdv = tiling->promptAttentionBaseParams.embeddingSizeV;
-        this->kvHeads = tiling->promptAttentionBaseParams.kvHeadNumSize;
-        this->isTriuMask = tiling->promptAttentionBaseParams.isTriuMask;
-        this->totalQBlkNum = tiling->promptAttentionBaseParams.totalQBlkNum;
-        this->maxKvSeqlen = tiling->promptAttentionBaseParams.maxKvSeqLen;
-        this->dataShapeType = tiling->promptAttentionBaseParams.dataShapeType;
+        this->batchSize = tiling->promptAttentionBaseApiBaseParams.batchSize;
+        this->maxSeqlen = tiling->promptAttentionBaseApiBaseParams.maxSeqLen;
+        this->qHeads = tiling->promptAttentionBaseApiBaseParams.headNumSize;
+        this->embd = tiling->promptAttentionBaseApiBaseParams.headSize;
+        this->embdv = tiling->promptAttentionBaseApiBaseParams.embeddingSizeV;
+        this->kvHeads = tiling->promptAttentionBaseApiBaseParams.kvHeadNumSize;
+        this->isTriuMask = tiling->promptAttentionBaseApiBaseParams.isTriuMask;
+        this->totalQBlkNum = tiling->promptAttentionBaseApiBaseParams.totalQBlkNum;
+        this->maxKvSeqlen = tiling->promptAttentionBaseApiBaseParams.maxKvSeqLen;
+        this->dataShapeType = tiling->promptAttentionBaseApiBaseParams.dataShapeType;
         this->groupNum = qHeads / kvHeads;
         this->strideQo = qHeads * embd;
         this->strideKv = kvHeads * embd;
@@ -76,12 +77,12 @@ public:
         qGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ QKV_DT *>(query));
         kGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ QKV_DT *>(key));
         vGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ QKV_DT *>(value));
-        uint64_t workSize = tiling->promptAttentionBaseParams.workSize;
+        uint64_t workSize = tiling->promptAttentionBaseApiBaseParams.workSize;
         sGmTensor.SetGlobalBuffer((__gm__ float *)(workspace));
         pGmTensor.SetGlobalBuffer((__gm__ QKV_DT *)(workspace + workSize));
         oTmpGmTensor.SetGlobalBuffer((__gm__ float *)(workspace + 2 * workSize));
-        actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tiling->promptAttentionBaseParams.batchSize);
-        actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tiling->promptAttentionBaseParams.batchSize);
+        actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tiling->promptAttentionBaseApiBaseParams.batchSize);
+        actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tiling->promptAttentionBaseApiBaseParams.batchSize);
         AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(EVENT_ID0);
         AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(EVENT_ID1);
         AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(EVENT_ID2);
@@ -153,21 +154,22 @@ public:
         uint64_t curBatch = 0;
         uint32_t qSeqlen = actualSeqLengthsGm.GetValue(curBatch);
         uint32_t kvSeqlen = actualSeqLengthsKVGm.GetValue(curBatch);
-        uint32_t ppMScalar = tiling->promptAttentionBaseParams.ppMScalar;
-        uint32_t ppNScalar = tiling->promptAttentionBaseParams.ppNScalar;
+        uint32_t ppMScalar = tiling->promptAttentionBaseApiBaseParams.ppMScalar;
+        uint32_t ppNScalar = tiling->promptAttentionBaseApiBaseParams.ppNScalar;
         uint64_t addrQScalar = 0;
         uint64_t addrKScalar = 0;
         uint64_t addrVScalar = 0;
         uint32_t preTotalQBlkNum = 0;
-        uint32_t curTotalQBlkNum = tiling->promptAttentionSeqParams.totalQBlkNumArray[0];
+        uint32_t curTotalQBlkNum = tiling->promptAttentionBaseApiBaseParams.totalQBlkNumFirst;
         uint32_t processNum = totalQBlkNum * qHeads;
         uint32_t nextProcess = 0;
         uint32_t isMLA = 0;
+        using HardwareParams = HardwareInfo<ArchType::ASCEND_V220>;
+        static constexpr uint32_t BLOCK_SIZE_COPY = HardwareParams::l1l0BlockSize / sizeof(QKV_DT);
         for (uint32_t process = block_idx; process < processNum; process = nextProcess) {
             while (process >= curTotalQBlkNum * qHeads) {
                 curBatch++;
                 preTotalQBlkNum = curTotalQBlkNum;
-                curTotalQBlkNum = tiling->promptAttentionSeqParams.totalQBlkNumArray[curBatch];
                 addrQScalar += static_cast<uint64_t>(qSeqlen * qHeads * embd);
                 addrKScalar += static_cast<uint64_t>(kvSeqlen * kvHeads * embd);
                 addrVScalar += static_cast<uint64_t>(kvSeqlen * kvHeads * embdv);
@@ -176,6 +178,7 @@ public:
                 MNibd mnIbd = GetPPmnIbd(qSeqlen, kvSeqlen, embd, isMLA);
                 ppMScalar = PP_MM[mnIbd.mIbd];
                 ppNScalar = PP_NN[mnIbd.nIbd];
+                curTotalQBlkNum += (qSeqlen != 0) ? ((qSeqlen + ppMScalar - 1) / ppMScalar) : 0;
             }
             nextProcess = process + block_num;
             if (isTriuMask) {
@@ -209,7 +212,7 @@ public:
                 AscendC::DataCopy(l1qBufAddrTensor,
                                 qGmTensor[qOffset],
                                 AscendC::DataCopyParams(1,                                              // nBurst
-                                                        CeilDiv<BLOCK_SIZE>(1 * RoundUp<uint32_t>(roundK, 32 / sizeof(QKV_DT))), // lenBurst
+                                                        CeilDiv<BLOCK_SIZE_COPY>(1 * RoundUp<uint32_t>(roundK, 32 / sizeof(QKV_DT))), // lenBurst
                                                         0,                                              // srcGap
                                                         0));
             } else {
@@ -287,7 +290,7 @@ public:
                                                                 0));         // dstNzMatrixStride, unused
                         } else {
                             for (uint32_t i = 0; i < qkN; i++) {
-                                AscendC::DataCopy(l1kBufAddrTensor[i * BLOCK_SIZE],
+                                AscendC::DataCopy(l1kBufAddrTensor[i * BLOCK_SIZE_COPY],
                                                 kGmTensor[kOffset][i * strideKv],
                                                 AscendC::Nd2NzParams(1,           // ndNum
                                                                     1,           // nValue
@@ -379,7 +382,7 @@ public:
                                                                 0));         // dstNzMatrixStride, unused
                     } else {
                         for (uint32_t i = 0; i < svN; i++) {
-                            AscendC::DataCopy(l1vBufAddrTensor[i * BLOCK_SIZE],
+                            AscendC::DataCopy(l1vBufAddrTensor[i * BLOCK_SIZE_COPY],
                                             vGmTensor[vOffset][i * strideKv],
                                             AscendC::Nd2NzParams(1,           // ndNum
                                                                 1,           // nValue
@@ -406,7 +409,7 @@ public:
                                                     (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod) *
                                                     2 / sizeof(QKV_DT) + l1KSplitIdx * nSlice],
                                         AscendC::DataCopyParams(1,                                              // nBurst
-                                                                CeilDiv<BLOCK_SIZE>(1 * RoundUp<uint64_t>(svRoundN, BlockSize<QKV_DT>())), // lenBurst
+                                                                CeilDiv<BLOCK_SIZE_COPY>(1 * RoundUp<uint64_t>(svRoundN, BlockSize<QKV_DT>())), // lenBurst
                                                                 0,                                              // srcGap
                                                                 0));
                         } else {
@@ -519,7 +522,7 @@ private:
     using O_DT = typename PFAT::outputType;
     using IN_DATA_TYPE = typename PFAT::mType;
     static constexpr bool int8Flag = IsSameType<QKV_DT, int8_t>::value;
-    const PromptFlashAttentionTilingData* __restrict tiling;
+    const typename PFAT::tilingType* __restrict tiling;
     const uint32_t l1qBufAddrOffset = 0;
     const uint32_t l1kBufAddrOffset = 4 * L0AB_UINT8_BLOCK_SIZE;
     const uint32_t l1vBufAddrOffset = 4 * L0AB_UINT8_BLOCK_SIZE;
@@ -568,7 +571,7 @@ public:
         __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
         __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
         __gm__ uint8_t*  attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t*  workspace,
-        const PromptFlashAttentionTilingData* __restrict tiling,
+        const typename PFAT::tilingType* __restrict tiling,
         __gm__ uint8_t* gmTiling, TPipe* tPipe, __gm__ uint8_t* deqScale1, __gm__ uint8_t* scale1,
         __gm__ uint8_t* deqScale2, __gm__ uint8_t* scale2, __gm__ uint8_t* offset2,
          __gm__ uint8_t* alibiCoeff) : deqQkGm(deqScale1), offQkGm(scale1), quantPGm(deqScale2),
@@ -577,38 +580,38 @@ public:
         AscendC::SetAtomicNone();
         AscendC::SetMaskNorm();
         AscendC::SetVectorMask<int8_t>((uint64_t)-1, (uint64_t)-1);
-        uint64_t workSize = tiling->promptAttentionBaseParams.workSize;
+        uint64_t workSize = tiling->promptAttentionBaseApiBaseParams.workSize;
         maskGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ MASK_DTYPE *>(pseShift));
         oGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ O_DTYPE *>(attentionOut));
         sGmTensor.SetGlobalBuffer((__gm__ float *)(workspace));
         pGmTensor.SetGlobalBuffer((__gm__ P_DTYPE *)(workspace + workSize));
         oTmpGmTensor.SetGlobalBuffer((__gm__ float *)(workspace + 2 * workSize));
-        actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tiling->promptAttentionBaseParams.batchSize);
-        actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tiling->promptAttentionBaseParams.batchSize);
+        actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tiling->promptAttentionBaseApiBaseParams.batchSize);
+        actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tiling->promptAttentionBaseApiBaseParams.batchSize);
         logNGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ S_DTYPE *>(softmaxLse));
         logNFloatGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(softmaxLse));
         this->tiling = tiling;
         this->subBlockIdx = AscendC::GetSubBlockIdx();
-        this->batchSize = tiling->promptAttentionBaseParams.batchSize;
-        this->maxSeqlen = tiling->promptAttentionBaseParams.maxSeqLen;
-        this->qHeads = tiling->promptAttentionBaseParams.headNumSize;
-        this->embd = tiling->promptAttentionBaseParams.headSize;
-        this->embdv = tiling->promptAttentionBaseParams.embeddingSizeV;
-        this->tor = tiling->promptAttentionBaseParams.tor;
-        this->headStride = tiling->promptAttentionBaseParams.headStride;
-        this->maskStride = tiling->promptAttentionBaseParams.maskStride;
-        this->isTriuMask = tiling->promptAttentionBaseParams.isTriuMask;
-        this->totalQBlkNum = tiling->promptAttentionBaseParams.totalQBlkNum;
-        this->isClamp = tiling->promptAttentionBaseParams.isClamp;
+        this->batchSize = tiling->promptAttentionBaseApiBaseParams.batchSize;
+        this->maxSeqlen = tiling->promptAttentionBaseApiBaseParams.maxSeqLen;
+        this->qHeads = tiling->promptAttentionBaseApiBaseParams.headNumSize;
+        this->embd = tiling->promptAttentionBaseApiBaseParams.headSize;
+        this->embdv = tiling->promptAttentionBaseApiBaseParams.embeddingSizeV;
+        this->tor = tiling->promptAttentionBaseApiBaseParams.tor;
+        this->headStride = tiling->promptAttentionBaseApiBaseParams.headStride;
+        this->maskStride = tiling->promptAttentionBaseApiBaseParams.maskStride;
+        this->isTriuMask = tiling->promptAttentionBaseApiBaseParams.isTriuMask;
+        this->totalQBlkNum = tiling->promptAttentionBaseApiBaseParams.totalQBlkNum;
+        this->isClamp = tiling->promptAttentionBaseApiBaseParams.isClamp;
         this->clampMin = 0;
         this->clampMax = 0;
-        this->longSeq = tiling->promptAttentionBaseParams.isLongSeq;
+        this->longSeq = tiling->promptAttentionBaseApiBaseParams.isLongSeq;
         this->isSqrt = 0;
-        this->maskType = tiling->promptAttentionBaseParams.maskType;
+        this->maskType = tiling->promptAttentionBaseApiBaseParams.maskType;
         this->alibiCompressOffset = 0;
         this->alibiLeftAlign = 0;
-        this->quantType = tiling->promptAttentionBaseParams.quantType;
-        this->dataShapeType = tiling->promptAttentionBaseParams.dataShapeType;
+        this->quantType = tiling->promptAttentionBaseApiBaseParams.quantType;
+        this->dataShapeType = tiling->promptAttentionBaseApiBaseParams.dataShapeType;
         this->strideQo = qHeads * embd;
         if (this->dataShapeType == 1) {
             this->strideQo = embd;
@@ -647,10 +650,10 @@ public:
         uint32_t preTotalQBlkNum = 0;
         uint32_t qSeqlen = actualSeqLengthsGm.GetValue(curBatch);
         uint32_t kvSeqlen = actualSeqLengthsKVGm.GetValue(curBatch);
-        uint32_t ppMScalar = tiling->promptAttentionBaseParams.ppMScalar;
-        uint32_t ppNScalar = tiling->promptAttentionBaseParams.ppNScalar;
+        uint32_t ppMScalar = tiling->promptAttentionBaseApiBaseParams.ppMScalar;
+        uint32_t ppNScalar = tiling->promptAttentionBaseApiBaseParams.ppNScalar;
         uint64_t addrOScalar = 0;
-        uint32_t curTotalQBlkNum = tiling->promptAttentionSeqParams.totalQBlkNumArray[0];
+        uint32_t curTotalQBlkNum = tiling->promptAttentionBaseApiBaseParams.totalQBlkNumFirst;
         uint32_t processNum = totalQBlkNum * qHeads;
         uint32_t nextProcess = 0;
         uint32_t isMLA = 0;
@@ -658,13 +661,13 @@ public:
             while (process >= curTotalQBlkNum * qHeads) {
                 curBatch++;
                 preTotalQBlkNum = curTotalQBlkNum;
-                curTotalQBlkNum = tiling->promptAttentionSeqParams.totalQBlkNumArray[curBatch];
                 addrOScalar += static_cast<uint64_t>(qSeqlen * qHeads * embdv);
                 qSeqlen = actualSeqLengthsGm.GetValue(curBatch);
                 kvSeqlen = actualSeqLengthsKVGm.GetValue(curBatch);
                 MNibd mnIbd = GetPPmnIbd(qSeqlen, kvSeqlen, embd, isMLA);
                 ppMScalar = PP_MM[mnIbd.mIbd];
                 ppNScalar = PP_NN[mnIbd.nIbd];
+                curTotalQBlkNum += (qSeqlen != 0) ? ((qSeqlen + ppMScalar - 1) / ppMScalar) : 0;
             }
             nextProcess = process + block_num;
             if (qSeqlen == 0 || kvSeqlen == 0) {
@@ -895,7 +898,7 @@ private:
     using MASK_DTYPE = typename PFAT::mType;
     static constexpr MaskType MASK_TYPE = PFAT::maskType;
     static constexpr ScaleType SCALE_TYPE = PFAT::scaleType;
-    const PromptFlashAttentionTilingData* __restrict tiling;
+    const typename PFAT::tilingType* __restrict tiling;
     const uint32_t lsUbufOffset = 0;
     const uint32_t lpUbufOffset = 0;
     const uint32_t ls32UbufOffset = 2 * UB_UINT8_BLOCK_SIZE;
@@ -986,7 +989,7 @@ public:
                                 __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
                                 __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                 __gm__ uint8_t*  attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t*  workspace,
-                                const PromptFlashAttentionTilingData* __restrict tiling,
+                                const typename PFAT::tilingType* __restrict tiling,
                                 __gm__ uint8_t* gmTiling, TPipe* tPipe, __gm__ uint8_t* deqScale1, __gm__ uint8_t* scale1,
                                 __gm__ uint8_t* deqScale2, __gm__ uint8_t* scale2, __gm__ uint8_t* offset2, __gm__ uint8_t* alibiCoeff) {
         #ifdef __DAV_C220_CUBE__

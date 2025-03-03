@@ -95,7 +95,15 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
     TILING_DATA_FIELD_DEF(uint32_t, hasKeyAntiquantOffset);
     TILING_DATA_FIELD_DEF(uint32_t, isMsd);
     TILING_DATA_FIELD_DEF(uint32_t, isQuant2FP16);
+END_TILING_DATA_DEF;
+REGISTER_TILING_DATA_CLASS(PromptAttentionBaseParamsOp, PromptAttentionBaseParams)
 
+BEGIN_TILING_DATA_DEF(PromptAttentionBaseApiBaseParams)
+    TILING_DATA_FIELD_DEF(uint32_t, batchSize);
+    TILING_DATA_FIELD_DEF(uint32_t, headNumSize);
+    TILING_DATA_FIELD_DEF(uint32_t, headSize);
+    TILING_DATA_FIELD_DEF(uint32_t, maskTypeByteNum);
+    
     TILING_DATA_FIELD_DEF(uint32_t, inputLayoutType);
     TILING_DATA_FIELD_DEF(uint32_t, kvHeadNumSize);
     TILING_DATA_FIELD_DEF(uint32_t, maxSeqLen);
@@ -105,7 +113,7 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
     TILING_DATA_FIELD_DEF(uint32_t, quantType);
     TILING_DATA_FIELD_DEF(uint32_t, dataShapeType);
     TILING_DATA_FIELD_DEF(uint32_t, scaleType);
-    TILING_DATA_FIELD_DEF(uint32_t, workSize);
+    TILING_DATA_FIELD_DEF(uint64_t, workSize);
     TILING_DATA_FIELD_DEF(float, tor);
     TILING_DATA_FIELD_DEF(uint32_t, headStride);
     TILING_DATA_FIELD_DEF(uint32_t, maskStride);
@@ -122,8 +130,9 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
     TILING_DATA_FIELD_DEF(uint32_t, alibiLeftAlign);
     TILING_DATA_FIELD_DEF(uint32_t, ppMScalar);
     TILING_DATA_FIELD_DEF(uint32_t, ppNScalar);
+    TILING_DATA_FIELD_DEF(uint32_t, totalQBlkNumFirst);
 END_TILING_DATA_DEF;
-REGISTER_TILING_DATA_CLASS(PromptAttentionBaseParamsOp, PromptAttentionBaseParams)
+REGISTER_TILING_DATA_CLASS(PromptAttentionBaseApiBaseParamsOp, PromptAttentionBaseApiBaseParams)
 
 BEGIN_TILING_DATA_DEF(PromptAttentionSeqParams)
     // Temporary reuse
@@ -133,7 +142,6 @@ BEGIN_TILING_DATA_DEF(PromptAttentionSeqParams)
     TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, singleCoreHeadNumSize); // coreSidEnd
     TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSeqPosStart);
     TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSeqPosEnd);
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, totalQBlkNumArray);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionSeqParamsOp, PromptAttentionSeqParams)
 
@@ -208,6 +216,21 @@ BEGIN_TILING_DATA_DEF(PromptFlashAttentionTilingData)
     TILING_DATA_FIELD_DEF_STRUCT(CopyTransposeTiling, transposeTilingDataRect);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptFlashAttention, PromptFlashAttentionTilingData)
+
+BEGIN_TILING_DATA_DEF(PromptFlashAttentionBaseApiTilingData)
+    TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionBaseApiBaseParams, promptAttentionBaseApiBaseParams);
+END_TILING_DATA_DEF;
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000002004000012, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000000004001012, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000010004001012, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000000004000012, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000010004000012, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000002004010112, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000000004010112, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000010004010112, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000800004000212, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000800004001212, PromptFlashAttentionBaseApiTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000800004010212, PromptFlashAttentionBaseApiTilingData)
 
 class PromptFlashAttentionTiling {
 public:
@@ -318,16 +341,15 @@ protected:
                                const gert::StorageShape* valueShape, const gert::StorageShape* outShape, const gert::StorageShape* pseShiftShape,
                                const gert::StorageShape* attenMaskShape);
     ge::graphStatus CheckBaseAPISupportScenarios(ContextParamsForPFATiling& contextKeyParams);
-    size_t GetPFABaseApiWorkSpaceSize(uint32_t& blockDimToBeSet, PromptFlashAttentionTilingData& tilingData);
+    size_t GetPFABaseApiWorkSpaceSize(uint32_t& blockDimToBeSet);
     ge::graphStatus TilingGetBaseApiTilingKeyAttentionAscendC(uint64_t& tilingKey, ContextParamsForPFATiling& contextKeyParams);
     ge::graphStatus CheckBaseApiRequiredInput(ContextParamsForPFATiling& contextKeyParams);
-    ge::graphStatus CheckBaseApiOptionalInput(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData);
-    ge::graphStatus CheckBaseApiPse(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* pseShiftShape,
-                                    PromptFlashAttentionTilingData& tilingData);
+    ge::graphStatus CheckBaseApiOptionalInput(ContextParamsForPFATiling& contextKeyParams);
+    ge::graphStatus CheckBaseApiPse(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* pseShiftShape);
     void SetBaseApiTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
-                            std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData); // ok
+                            std::vector<int64_t>& actualSeqLengthsKV);
     void SetBaseApiSeqTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
-                                std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData);
+                                std::vector<int64_t>& actualSeqLengthsKV);
 
     ge::graphStatus CheckBaseApiMaskBasic(ContextParamsForPFATiling &contextKeyParams,
                                           const gert::StorageShape *pseShiftShape, bool isLongSeq, uint32_t batchSize);
@@ -340,16 +362,13 @@ protected:
                                           bool compressHead);
     ge::graphStatus CheckBaseApiNormMask(ContextParamsForPFATiling &contextKeyParams,
                                          const gert::StorageShape *pseShiftShape, int32_t maskType, uint32_t batchSize,
-                                         int32_t maxSeqLen, int32_t maxKvSeqLen, uint32_t kvHead, bool compressHead);
+                                         int32_t maxSeqLen, int32_t maxKvSeqLen, bool compressHead);
 
     ge::graphStatus SetBaseApiPseInfo(ContextParamsForPFATiling &contextKeyParams,
-                                      const gert::StorageShape *pseShiftShape,
-                                      PromptFlashAttentionTilingData& tilingData);
-    void SetBaseApiOtherMaskInfo(ContextParamsForPFATiling &contextKeyParams, const gert::StorageShape *pseShiftShape,
-                                PromptFlashAttentionTilingData& tilingData);
+                                      const gert::StorageShape *pseShiftShape);
+    void SetBaseApiOtherMaskInfo(ContextParamsForPFATiling &contextKeyParams, const gert::StorageShape *pseShiftShape);
     ge::graphStatus SetBaseApiAlibiMaskInfo(ContextParamsForPFATiling &contextKeyParams,
-                                            const gert::StorageShape *pseShiftShape,
-                                            PromptFlashAttentionTilingData& tilingData);
+                                            const gert::StorageShape *pseShiftShape);
 
 protected:
     ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;
@@ -401,6 +420,9 @@ protected:
     uint64_t innerPrecise = HIGH_PERFORMANCE;
     size_t defaultSysWorkspaceSize;
     matmul_tiling::PlatformInfo ascendPlatformInfo;
+
+    bool atbRunFlag_ = false;
+    PromptFlashAttentionBaseApiTilingData baseApiTilingData;
 };
 // end of class PromptFlashAttention
 PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* context);

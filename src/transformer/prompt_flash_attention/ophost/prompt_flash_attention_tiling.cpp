@@ -380,7 +380,7 @@ size_t PromptFlashAttentionTiling::GetPFAWorkSpaceSize(PromptFlashAttentionTilin
     }
 }
 
-size_t PromptFlashAttentionTiling::GetPFABaseApiWorkSpaceSize(uint32_t& blockDimToBeSet, PromptFlashAttentionTilingData& tilingData) {
+size_t PromptFlashAttentionTiling::GetPFABaseApiWorkSpaceSize(uint32_t& blockDimToBeSet) {
     size_t sysWorkspaceSize, workspaceSize;
     const uint64_t defaultSysWorkspaceSize910B = 16U * 1024U * 1024U;
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
@@ -389,8 +389,8 @@ size_t PromptFlashAttentionTiling::GetPFABaseApiWorkSpaceSize(uint32_t& blockDim
     } else {
         sysWorkspaceSize = defaultSysWorkspaceSize910B;
         uint64_t dataLenFloat = sizeof(float);
-        uint32_t workSize = blockDimToBeSet * static_cast<uint64_t>(PING_PONG_BUFFER_SIZE) * dataLenFloat;
-        tilingData.promptAttentionBaseParams.set_workSize(workSize);
+        uint64_t workSize = static_cast<uint64_t>(blockDimToBeSet) * static_cast<uint64_t>(PING_PONG_BUFFER_SIZE) * dataLenFloat;
+        baseApiTilingData.promptAttentionBaseApiBaseParams.set_workSize(workSize);
         workspaceSize = tilingMod == TilingMod::CVDIFF_BASE_API ? defaultSysWorkspaceSize910B + workSize * 3 : defaultSysWorkspaceSize910B + workSize * 9;
         return workspaceSize;
     }
@@ -452,8 +452,7 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus PromptFlashAttentionTiling::TilingGetBaseApiTilingKeyAttentionAscendC(uint64_t& tilingKey,
-    ContextParamsForPFATiling& contextKeyParams) {
+ge::graphStatus PromptFlashAttentionTiling::TilingGetBaseApiTilingKeyAttentionAscendC(uint64_t& tilingKey, ContextParamsForPFATiling& contextKeyParams) {
     auto inputDataType = contextKeyParams.inputDataType;  // input q
     auto kDataType = contextKeyParams.kDataType;  // input k
     auto vDataType = contextKeyParams.vDataType;  // input v
@@ -1451,8 +1450,13 @@ ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionApiTiling(Prompt
 
 ge::graphStatus PromptFlashAttentionTiling::PromptFlashAttentionSetTilingData(gert::TilingContext* context,
     PromptFlashAttentionTilingData& tilingData) {
-    tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
-    context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
+    if (atbRunFlag_) {
+        baseApiTilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+        context->GetRawTilingData()->SetDataSize(baseApiTilingData.GetDataSize());
+    } else {
+        tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+        context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
+    }
 
     return ge::GRAPH_SUCCESS;
 }
@@ -1594,8 +1598,8 @@ bool PromptFlashAttentionTiling::CheckNonEmptyShapeExceptions(ContextParamsForPF
 }
 
 bool PromptFlashAttentionTiling::CheckBaseApiNonEmptyShapeExceptions(ContextParamsForPFATiling& contextKeyParams,
-                                                              const gert::StorageShape* shape,
-                                                              const std::string &sName) {
+                                                                     const gert::StorageShape* shape,
+                                                                     const std::string &sName) {
     OPS_ERR_IF(shape == nullptr,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "%s shape is null.", sName.c_str()),
                     return true);
@@ -2289,12 +2293,12 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
 }
 
 void PromptFlashAttentionTiling::SetBaseApiTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
-                                                    std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData) {
+                                                      std::vector<int64_t>& actualSeqLengthsKV) {
     const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
     const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
 
-    PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
+    PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
     uint32_t batchSize = 0U;
     uint32_t headSize = 0U;
     uint32_t headSizeV = 0U;
@@ -2355,6 +2359,7 @@ void PromptFlashAttentionTiling::SetBaseApiTilingData(ContextParamsForPFATiling&
         maxKvSeqLen = std::max(maxKvSeqLen, static_cast<uint32_t>(actualSeqLengthsKV[i]));
     }
 
+    baseParams->set_maskTypeByteNum(BYTE_BLOCK / dataTypeSize);
     baseParams->set_batchSize(batchSize);
     baseParams->set_headNumSize(headNum);
     baseParams->set_headSize(headSize);
@@ -2365,19 +2370,19 @@ void PromptFlashAttentionTiling::SetBaseApiTilingData(ContextParamsForPFATiling&
     baseParams->set_inputLayoutType(inLayoutType);
 
     tilingMod = (headSize != headSizeV || headSize > MLA_THRESHOLD) ? TilingMod::CVDIFF_MLA : TilingMod::CVDIFF_BASE_API;
+    atbRunFlag_ = true;
 }
 
 void PromptFlashAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
-                                                        std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData) {
-    PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
-    PromptAttentionSeqParams* seqParams = &tilingData.promptAttentionSeqParams;
+                                                         std::vector<int64_t>& actualSeqLengthsKV) {
+    PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
 
     const float* scaleValue = contextKeyParams.scaleValue;
-    std::vector<uint32_t> totalQBlkNumArray(50, 0U);
 
     uint32_t ppMScalar = 0;
     uint32_t ppNScalar = 0;
     int64_t totalQBlkNum = 0;
+    uint32_t totalQBlkNumFirst = 0;
 
     baseParams->set_isClamp(BASE_DEFAULT_VALUE_0);
     baseParams->set_clampMin(BASE_DEFAULT_VALUE_0);
@@ -2406,23 +2411,32 @@ void PromptFlashAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForPFATili
         if (i == 0) {
             ppMScalar = PP_MM[mIbd];
             ppNScalar = PP_NN[nIbd];
+            totalQBlkNumFirst = totalQBlkNum;
         }
-        totalQBlkNumArray[i] = totalQBlkNum;
     }
 
     QuantType quantType = TYPE_QUANT_UNDEFINED;
     const gert::StorageShape* deqScale1Shape = contextKeyParams.deqScale1Shape;
     const gert::StorageShape* quantScale1Shape = contextKeyParams.scale1Shape;
     const gert::StorageShape* deqScale2Shape = contextKeyParams.deqScale2Shape;
-    if ((deqScale1Shape != nullptr && deqScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
-        (quantScale1Shape != nullptr && quantScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
-        (deqScale2Shape != nullptr && deqScale2Shape->GetStorageShape().GetShapeSize() > 0)) {
-        quantType = TYPE_QUANT_QKV_OFFLINE;
-    }
+    auto qDataType = contextKeyParams.inputDataType;
+    auto kDataType = contextKeyParams.kDataType;
+    auto vDataType = contextKeyParams.vDataType;
+    auto outputDataType = contextKeyParams.outputDataType;
+    if ((qDataType == ge::DT_INT8) && (kDataType == ge::DT_INT8) && (vDataType == ge::DT_INT8) &&
+        (outputDataType == ge::DT_FLOAT16 || outputDataType == ge::DT_BF16)){
+            if ((deqScale1Shape != nullptr && deqScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
+                (quantScale1Shape != nullptr && quantScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
+                (deqScale2Shape != nullptr && deqScale2Shape->GetStorageShape().GetShapeSize() > 0)) {
+                quantType = TYPE_QUANT_QKV_OFFLINE;
+            } else {
+                quantType = TYPE_QUANT_QKV_ONLINE;
+            }
+        }
 
     baseParams->set_quantType(quantType);
     baseParams->set_totalQBlkNum(totalQBlkNum);
-    seqParams->set_totalQBlkNumArray(totalQBlkNumArray.data());
+    baseParams->set_totalQBlkNumFirst(totalQBlkNumFirst);
     baseParams->set_ppMScalar(ppMScalar);
     baseParams->set_ppNScalar(ppNScalar);
 }
@@ -2498,18 +2512,18 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         if(CheckBaseApiRequiredInput(contextKeyParams) != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;
         }
-        SetBaseApiTilingData(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, tilingData);
-        if(CheckBaseApiOptionalInput(contextKeyParams, tilingData) != ge::GRAPH_SUCCESS) {
+        SetBaseApiTilingData(contextKeyParams, actualSeqLengths, actualSeqLengthsKV);
+        if(CheckBaseApiOptionalInput(contextKeyParams) != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;
         }
-        SetBaseApiSeqTilingData(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, tilingData);
+        SetBaseApiSeqTilingData(contextKeyParams, actualSeqLengths, actualSeqLengthsKV);
         TilingGetBaseApiTilingKeyAttentionAscendC(tilingKey, contextKeyParams);
-        blockDimToBeSet = tilingData.promptAttentionBaseParams.get_headNumSize() * tilingData.promptAttentionBaseParams.get_totalQBlkNum();
+        blockDimToBeSet = baseApiTilingData.promptAttentionBaseApiBaseParams.get_headNumSize() * baseApiTilingData.promptAttentionBaseApiBaseParams.get_totalQBlkNum();
         if (blockDimToBeSet > compileInfoPtr->aicNum) {
             blockDimToBeSet = compileInfoPtr->aicNum;
         }
         size_t* workspaces = contextKeyParams.workspaceSize;
-        workspaces[0] = GetPFABaseApiWorkSpaceSize(blockDimToBeSet, tilingData);
+        workspaces[0] = GetPFABaseApiWorkSpaceSize(blockDimToBeSet);
         return ge::GRAPH_SUCCESS;
     }
 
@@ -3719,12 +3733,12 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiMaskVal(ContextParamsFor
             if (i >= maskDim - 2) {
                 OPS_ERR_IF(actualShapeVal < supportShapeVal,
                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "%s mask dim %u shape invalid, should be greater than %u, actual is %u",
+                        "%s mask dim %d shape invalid, should be greater than %u, actual is %u",
                             maskTypeName.c_str(), i, supportShapeVal, actualShapeVal), return ge::GRAPH_FAILED);
             } else {
                 OPS_ERR_IF(actualShapeVal != supportShapeVal,
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "%s mask dim %u shape invalid, should be equal to %u, actual is %u",
+                        "%s mask dim %d shape invalid, should be equal to %u, actual is %u",
                             maskTypeName.c_str(), i, supportShapeVal, actualShapeVal), return ge::GRAPH_FAILED);
             }
         }
@@ -3781,7 +3795,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiNormMask(ContextParamsFo
                                                                  const gert::StorageShape* pseShiftShape,
                                                                  int32_t maskType, uint32_t batchSize,
                                                                  int32_t maxSeqLen, int32_t maxKvSeqLen,
-                                                                 uint32_t kvHead, bool compressHead) {
+                                                                 bool compressHead) {
     if (maskType == SPARSE_MODE_NORM) {
         OPS_ERR_IF(pseShiftShape->GetStorageShape().GetDimNum() != NUM_4 &&
                 pseShiftShape->GetStorageShape().GetDimNum() != NUM_3 &&
@@ -3839,11 +3853,10 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiMaskBasic(ContextParamsF
 }
 
 ge::graphStatus PromptFlashAttentionTiling::SetBaseApiAlibiMaskInfo(ContextParamsForPFATiling &contextKeyParams,
-                                                             const gert::StorageShape* pseShiftShape,
-                                                             PromptFlashAttentionTilingData& tilingData)
+                                                                    const gert::StorageShape* pseShiftShape)
 {
     uint32_t maskDim = pseShiftShape->GetStorageShape().GetDimNum();
-    PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
+    PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
     uint32_t maxSeqLen = baseParams->get_maxSeqLen();
     if (maskDim == NUM_3) {
         baseParams->set_headStride(maxSeqLen);
@@ -3863,12 +3876,10 @@ ge::graphStatus PromptFlashAttentionTiling::SetBaseApiAlibiMaskInfo(ContextParam
     return ge::GRAPH_SUCCESS;
 }
 
-void PromptFlashAttentionTiling::SetBaseApiOtherMaskInfo(ContextParamsForPFATiling &contextKeyParams,
-                                                        const gert::StorageShape* pseShiftShape,
-                                                        PromptFlashAttentionTilingData& tilingData)
+void PromptFlashAttentionTiling::SetBaseApiOtherMaskInfo(ContextParamsForPFATiling &contextKeyParams, const gert::StorageShape* pseShiftShape)
 {
     uint32_t maskDim = pseShiftShape->GetStorageShape().GetDimNum();
-    PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
+    PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
     uint32_t maxSeqLen = baseParams->get_maxSeqLen();
     if (maskDim == NUM_3) {
         baseParams->set_maskStride(pseShiftShape->GetStorageShape().GetDim(1));
@@ -3887,13 +3898,11 @@ void PromptFlashAttentionTiling::SetBaseApiOtherMaskInfo(ContextParamsForPFATili
     OPS_LOG_I(contextKeyParams.opName, "maskstride %u, headstride %u", baseParams->get_maskStride(), baseParams->get_headStride());
 }
 
-ge::graphStatus PromptFlashAttentionTiling::SetBaseApiPseInfo(ContextParamsForPFATiling &contextKeyParams,
-                                                       const gert::StorageShape* pseShiftShape,
-                                                       PromptFlashAttentionTilingData& tilingData)
+ge::graphStatus PromptFlashAttentionTiling::SetBaseApiPseInfo(ContextParamsForPFATiling &contextKeyParams, const gert::StorageShape* pseShiftShape)
 {
     const int32_t* sparseMode = contextKeyParams.sparseMode;
     uint32_t maskType = *sparseMode;
-    PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
+    PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
     uint32_t maxSeqLen = baseParams->get_maxSeqLen();
     bool isAlibi = maskType == SPARSE_MODE_ALIBI;
     if (maskType >= SPARSE_MODE_NORM) {
@@ -3903,21 +3912,20 @@ ge::graphStatus PromptFlashAttentionTiling::SetBaseApiPseInfo(ContextParamsForPF
         }
         if (isAlibi) {
             baseParams->set_maskType(MASK_TYPE_ALIBI);
-            OPS_ERR_IF(SetBaseApiAlibiMaskInfo(contextKeyParams, pseShiftShape, tilingData) != ge::GRAPH_SUCCESS,
+            OPS_ERR_IF(SetBaseApiAlibiMaskInfo(contextKeyParams, pseShiftShape) != ge::GRAPH_SUCCESS,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "set alibi mask attrs failed."),
                     return ge::GRAPH_FAILED);
         } else {
-            SetBaseApiOtherMaskInfo(contextKeyParams, pseShiftShape, tilingData);
+            SetBaseApiOtherMaskInfo(contextKeyParams, pseShiftShape);
         }
     }
     return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiPse(ContextParamsForPFATiling &contextKeyParams,
-                                                            const gert::StorageShape* pseShiftShape,
-                                                            PromptFlashAttentionTilingData& tilingData) {
+                                                            const gert::StorageShape* pseShiftShape) {
     const int32_t* sparseMode = contextKeyParams.sparseMode;
-    PromptAttentionBaseParams* baseParams = &tilingData.promptAttentionBaseParams;
+    PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
     uint32_t batchSize = baseParams->get_batchSize();
     uint32_t kvHead = baseParams->get_kvHeadNumSize();
     uint32_t maxSeqLen = baseParams->get_maxSeqLen();
@@ -3944,7 +3952,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiPse(ContextParamsForPFAT
             OPS_ERR_IF(CheckBaseApiMaskBasic(contextKeyParams, pseShiftShape, isLongSeq, batchSize) != ge::GRAPH_SUCCESS,
                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Check mask basic info failed."),
                        return ge::GRAPH_FAILED);
-            OPS_ERR_IF(CheckBaseApiNormMask(contextKeyParams, pseShiftShape, maskType, batchSize, maxSeqLen, maxKvSeqLen, kvHead, compressHead) != ge::GRAPH_SUCCESS,
+            OPS_ERR_IF(CheckBaseApiNormMask(contextKeyParams, pseShiftShape, maskType, batchSize, maxSeqLen, maxKvSeqLen, compressHead) != ge::GRAPH_SUCCESS,
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Norm mask check shape failed."),
                         return ge::GRAPH_FAILED);
             if (maskType == SPARSE_MODE_ALIBI) {
@@ -3953,7 +3961,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiPse(ContextParamsForPFAT
                            return ge::GRAPH_FAILED);
             }
         }
-        OPS_ERR_IF(SetBaseApiPseInfo(contextKeyParams, pseShiftShape, tilingData) != ge::GRAPH_SUCCESS,
+        OPS_ERR_IF(SetBaseApiPseInfo(contextKeyParams, pseShiftShape) != ge::GRAPH_SUCCESS,
                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Set Pse Info failed."),
                    return ge::GRAPH_FAILED);
     }
@@ -4079,8 +4087,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiRequiredInput(ContextPar
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiOptionalInput(ContextParamsForPFATiling& contextKeyParams, 
-                                                                    PromptFlashAttentionTilingData& tilingData) {
+ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiOptionalInput(ContextParamsForPFATiling& contextKeyParams) {
     const int64_t* innerPrecisePtr = contextKeyParams.innerPrecisePtr;
     innerPrecise = innerPrecisePtr ? *innerPrecisePtr : HIGH_PERFORMANCE;
     if (contextKeyParams.inputDataType == ge::DT_BF16) {
@@ -4105,9 +4112,42 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiOptionalInput(ContextPar
     }
 
     const gert::StorageShape* pseShiftShape = contextKeyParams.pseShiftShape;
-    if (CheckBaseApiPse(contextKeyParams, pseShiftShape, tilingData) != ge::GRAPH_SUCCESS) {
+    if (CheckBaseApiPse(contextKeyParams, pseShiftShape) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
+
+    auto qDataType = contextKeyParams.inputDataType;
+    auto kDataType = contextKeyParams.kDataType;
+    auto vDataType = contextKeyParams.vDataType;
+    auto outputDataType = contextKeyParams.outputDataType;
+    if ((qDataType == ge::DT_INT8) && (kDataType == ge::DT_INT8) && (vDataType == ge::DT_INT8) &&
+        (outputDataType == ge::DT_FLOAT16 || outputDataType == ge::DT_BF16)){
+            const gert::StorageShape* deqScale1Shape = contextKeyParams.deqScale1Shape;
+            const gert::StorageShape* quantScale1Shape = contextKeyParams.scale1Shape;
+            const gert::StorageShape* deqScale2Shape = contextKeyParams.deqScale2Shape;
+            PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
+            uint32_t qHeads = baseParams->get_headSize();
+
+            OPS_ERR_IF((deqScale1Shape != nullptr && (deqScale1Shape->GetStorageShape().GetShapeSize() != 1 ||
+                        deqScale1Shape->GetStorageShape().GetDim(0) != qHeads)),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                                                "invalid deqScale1Shape size or value! "
+                                                "The size must equal 1 and the value must equal Q headNums(%u)", qHeads),
+                    return ge::GRAPH_FAILED);
+            OPS_ERR_IF((quantScale1Shape != nullptr && (quantScale1Shape->GetStorageShape().GetShapeSize() != 1 ||
+            quantScale1Shape->GetStorageShape().GetDim(0) != qHeads)),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                                                "invalid quantScale1Shape size or value! "
+                                                "The size must equal 1 and the value must equal Q headNums(%u)", qHeads),
+                    return ge::GRAPH_FAILED);
+            OPS_ERR_IF((deqScale2Shape != nullptr && (deqScale2Shape->GetStorageShape().GetShapeSize() != 1 ||
+                        deqScale2Shape->GetStorageShape().GetDim(0) != qHeads)),
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                                                "invalid deqScale2Shape size or value! "
+                                                "The size must equal 1 and the value must equal Q headNums(%u)", qHeads),
+                    return ge::GRAPH_FAILED);
+    }
+    
     return ge::GRAPH_SUCCESS;
 }
 
