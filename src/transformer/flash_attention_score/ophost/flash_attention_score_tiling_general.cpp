@@ -116,6 +116,7 @@ const int64_t TND_S1_BASICBLOCK_128 = 128L;
 const int64_t TND_S1_BASICBLOCK_256 = 256L;
 const int64_t TND_S1_BASICBLOCK_512 = 512L;
 const int64_t SAMEAB_BASIC_BLOCK_OPTIMIZE = 2048L;
+constexpr uint64_t B4_L2_CACHESIZE = 96 * 1024 * 1024;
 
 enum LayoutType : uint8_t {
     None = 0,
@@ -420,6 +421,7 @@ protected:
     uint32_t aivNum;
     uint32_t aicNum;
     int64_t apiMaxUBSize = 0;
+    uint64_t l2CacheSize = 0;
 
     matmul_tiling::DataType bmmDtype = matmul_tiling::DataType::DT_FLOAT;
     matmul_tiling::DataType bmm1OutDtype = matmul_tiling::DataType::DT_FLOAT;
@@ -536,6 +538,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetPlatformInfo()
         aicoreParams_.ubSize = compileInfoPtr->ubSize;
         aicoreParams_.l1Size = compileInfoPtr->l1Size;
         aicoreParams_.l0cSize = compileInfoPtr->l0cSize;
+        l2CacheSize = compileInfoPtr->l2CacheSize;
     } else {
         auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
         aivNum = ascendcPlatform.GetCoreNumAiv();
@@ -543,6 +546,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetPlatformInfo()
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, aicoreParams_.ubSize);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, aicoreParams_.l1Size);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, aicoreParams_.l0cSize);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L2, l2CacheSize);
     }
     OPS_LOG_I(context_, "get platform from compileInfo.aivNum(%u) aicNum(%u) ubSize(%lu) l1Size(%lu) l0cSize(%lu).",
               aivNum, aicNum, aicoreParams_.ubSize, aicoreParams_.l1Size, aicoreParams_.l0cSize);
@@ -3388,7 +3392,8 @@ protected:
         }
         if ((dSize % FRACTAL_NUM != 0 || dSize == D_SPECIFIC_SIZE_96) && (s2Size >= S2_REUSE_SIZE_512)) {
             isSameAB = true;
-            if (s1Size > SAMEAB_BASIC_BLOCK_OPTIMIZE && tilingKeyLayout != LayoutType::LAYOUT_BSH) {
+            if (s1Size > SAMEAB_BASIC_BLOCK_OPTIMIZE && tilingKeyLayout != LayoutType::LAYOUT_BSH
+                && l2CacheSize > B4_L2_CACHESIZE) {
                 enableBestBlock = true;
             }
             return true;

@@ -25,6 +25,7 @@ struct FlashAttentionScoreCompileInfo {
     uint64_t ubSize;
     uint64_t l1Size;
     uint64_t l0cSize;
+    uint64_t l2CacheSize;
 };
 
 uint32_t CalcTschBlockDim(uint32_t sliceNum, uint32_t aicCoreNum, uint32_t aivCoreNum);
