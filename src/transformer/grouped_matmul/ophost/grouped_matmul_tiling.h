@@ -37,6 +37,15 @@ BEGIN_TILING_DATA_DEF(GMMBaseParams)
   TILING_DATA_FIELD_DEF(uint32_t, m);
   TILING_DATA_FIELD_DEF(uint32_t, hasBias);
   TILING_DATA_FIELD_DEF(uint64_t, workspaceSize);
+  TILING_DATA_FIELD_DEF(uint64_t, totalInGroup);  // for A8W4 MSD
+  TILING_DATA_FIELD_DEF(uint64_t, k);  // for A8W4 MSD
+  TILING_DATA_FIELD_DEF(uint64_t, n);  // for A8W4 MSD
+  TILING_DATA_FIELD_DEF(uint64_t, vBaseM);  // for A8W4 MSD
+  TILING_DATA_FIELD_DEF(uint64_t, parallNum);  // for A8W4 MSD 
+  TILING_DATA_FIELD_DEF(uint64_t, quantGroupNum);  // for A8W4 MSD
+  TILING_DATA_FIELD_DEF(uint64_t, usedCoreNumA8W4Pre);  // for A8W4 MSD PRE
+  TILING_DATA_FIELD_DEF(uint64_t, eachCoreTaskA8W4Pre);  // for A8W4 MSD PRE
+  TILING_DATA_FIELD_DEF(uint64_t, tailCoreIdA8W4Pre);  // for A8W4 MSD PRE
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMBaseParamsOp, GMMBaseParams)
 

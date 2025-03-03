@@ -20,6 +20,8 @@
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 220
 
 #include "grouped_matmul_antiquant_a16w8_msd.h"
+#include "grouped_matmul_antiquant_a8w4_msd_pre.h"
+#include "grouped_matmul_antiquant_a8w4_msd.h"
 #include "grouped_matmul_quant_mixcore.h"
 #endif
 
@@ -39,6 +41,7 @@ constexpr MatmulConfig matmulCFG = NZ_CFG_MDL;
 constexpr CubeFormat wFormat = CubeFormat::ND;
 constexpr MatmulConfig matmulCFG = CFG_MDL;
 #endif
+constexpr MatmulConfig A8W4_GMM_CFG_MDL = GetMDLConfig(false, false, 0, false, false, false, false);
 
 template <bool trans = false>
 using xType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_X, trans>;
@@ -113,6 +116,34 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         op.Process();                                                                                              \
     } while (0)
 
+#define GMM_CV_SPLIT_IMP_A8W4_MSD(computeClass, cfg)   \
+    do { \
+        using aT = MatmulType<TPosition::GM, CubeFormat::ND, DTYPE_X_DEV_A8W4MSD, false>; \
+        using bT = MatmulType<TPosition::GM, CubeFormat::NZ, DTYPE_WEIGHT_DEV_A8W4MSD, false>; \
+        using biasT = MatmulType<TPosition::GM, CubeFormat::ND, int32_t, false>; \
+        using cT = MatmulType<TPosition::GM, CubeFormat::ND, half, false>; \
+        using matmulType = MMImplType<aT, bT, cT, biasT, cfg>; \
+        matmulType::MT mm; \
+        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling); \
+        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling); \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling); \
+        if ASCEND_IS_AIV { \
+            GMMA8W4PreProcess op1; \
+            op1.Init(x, x, user1, gmmBaseParams_, &tPipe); \
+            op1.Process(); \
+        } \
+        CrossCoreSetFlag<0x0, PIPE_MTE3>(0x8); \
+        CrossCoreWaitFlag(0x8); \
+        if ASCEND_IS_AIC { \
+            mm.SetSubBlockIdx(0); \
+            mm.Init(&mmTilingData_, &tPipe); \
+        } \
+        computeClass<matmulType> op(mm); \
+        op.Init(x, weight, bias, groupList, scale, perTokenScale, nullptr, nullptr, nullptr, \
+                    y, user1, &gmmBaseParams_, &mmTilingData_, &tPipe); \
+        op.Process(); \
+    } while (0)
+
 extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR scale,
                                                      GM_ADDR offset, GM_ADDR antiquantScale, GM_ADDR antiquantOffset,
                                                      GM_ADDR groupList, GM_ADDR perTokenScale, GM_ADDR y,
@@ -123,7 +154,12 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
     GM_ADDR user1 = GetUserWorkspace(workspace);
 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 220
-#if defined(GMM_ANTI_QUANT)
+#if defined(GMM_ANTI_QUANT_A8W4_MSD)
+    if (TILING_KEY_IS(8)) {  // antiquant msd
+        KERNEL_TASK_TYPE(8, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_CV_SPLIT_IMP_A8W4_MSD(GMMA8W4MSDCompute, A8W4_GMM_CFG_MDL);
+    }
+#elif defined(GMM_ANTI_QUANT)
     if (TILING_KEY_IS(0)) {
         KERNEL_TASK_TYPE(0, KERNEL_TYPE_MIX_AIC_1_1);
         GMM_IMP(GMMAntiquantComputeNorm, GMMAntiquantProcess, false, false, false, matmulCFG);

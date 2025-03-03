@@ -86,6 +86,7 @@ constexpr uint64_t TILING_KEY_QUANT_2VECTOR = 4;
 constexpr uint64_t TILING_KEY_QUANT_2VECTOR_TRANS_W = 5;
 constexpr uint64_t TILING_KEY_A16W8_MSD = 6;
 constexpr uint64_t TILING_KEY_A16W8_MSD_TRANS_W = 7;
+constexpr uint64_t TILING_KEY_A8W4_MSD = 8;
 constexpr uint64_t ATTR_INDEX_SPLIT_ITEM = 0;
 constexpr uint64_t ATTR_INDEX_TRANS_W = 2;
 constexpr uint64_t ATTR_INDEX_TRANS_X = 3;
@@ -1056,6 +1057,98 @@ ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const
 }
 
 ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
+  auto xDesc = context->GetDynamicInputDesc(X_INDEX, 0);
+  OPS_LOG_E_IF_NULL(context, xDesc, return ge::GRAPH_FAILED);  // check xDesc is not null
+  ge::DataType xDType_ = xDesc->GetDataType();
+  auto w0Desc = context->GetDynamicInputDesc(WEIGHT_INDEX, 0);
+  OPS_LOG_E_IF_NULL(context, w0Desc, return ge::GRAPH_FAILED);
+  ge::DataType weightDtype_ = w0Desc->GetDataType();
+  if(xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT4) {     // A8W4 MSD
+      GMMTilingData tilingData;
+      constexpr uint32_t cvParallNum = 4; // for cv collaboration
+      constexpr uint32_t THIRTY_TWO = 32;
+      constexpr uint32_t UBCALSIZE = 32 * 256;  // for vector compute
+      constexpr uint32_t UBRESTBYTES = 9 * 32 * 256;  // for vector compute
+      constexpr uint32_t TWO = 2;
+      constexpr uint32_t EIGHT = 8;
+      uint32_t singleN = 256;
+      uint32_t singleM = 128;
+      auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
+      OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);  // check compileInfoPtr is not null
+      const uint32_t& aicNum = compileInfoPtr->aicNum;  // get aicNum from compileInfo
+      const uint32_t& aivNum = compileInfoPtr->aivNum;  // get aicNum from compileInfo
+      if (aicNum == 0) {  // invaild value
+        return ge::GRAPH_FAILED;
+      }
+
+      uint32_t usedCoreNum_ = aicNum;
+      uint32_t n = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(TWO);
+      uint32_t k = context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(1);
+      uint32_t m = context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(0);
+      tilingData.gmmBaseParams.set_coreNum(usedCoreNum_);
+      tilingData.gmmBaseParams.set_groupNum(context->GetDynamicInputTensor(WEIGHT_INDEX, 0)->GetStorageShape().GetDim(0));
+      tilingData.gmmBaseParams.set_totalInGroup(m);
+      tilingData.gmmBaseParams.set_k(k);
+      tilingData.gmmBaseParams.set_n(n);
+      tilingData.gmmBaseParams.set_vBaseM(THIRTY_TWO);
+      tilingData.gmmBaseParams.set_ubCalSize(UBCALSIZE);
+      tilingData.gmmBaseParams.set_ubRestBytes(UBRESTBYTES);
+      tilingData.gmmBaseParams.set_parallNum(cvParallNum);
+      tilingData.gmmBaseParams.set_quantGroupNum(context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1));
+      tilingData.gmmBaseParams.set_m(context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(0));
+      context->SetBlockDim(aicNum);
+
+      //pre
+      uint32_t vM = m;
+      uint32_t eachCoreTaskPre = (vM + aivNum - 1) / (aivNum);        // 127 / 40 =  4
+      uint32_t usedCoreNumPre = (vM + eachCoreTaskPre - 1) / eachCoreTaskPre;  //127 / 4 = 32
+      uint32_t tailCoreIdPre = vM % usedCoreNumPre == 0 ? usedCoreNumPre : vM % usedCoreNumPre;  // 127 % 32 = 31
+      tilingData.gmmBaseParams.set_usedCoreNumA8W4Pre(usedCoreNumPre);  // for A8W4 MSD PRE
+      tilingData.gmmBaseParams.set_eachCoreTaskA8W4Pre(eachCoreTaskPre);  // for A8W4 MSD PRE
+      tilingData.gmmBaseParams.set_tailCoreIdA8W4Pre(tailCoreIdPre);  // for A8W4 MSD PRE
+
+      //GEMM Tiling
+      constexpr uint32_t A8W4_MSD_BASE_M = 128;
+      constexpr uint32_t A8W4_MSD_BASE_K = 256;
+      constexpr uint32_t A8W4_MSD_BASE_N = 256;
+      matmul_tiling::PlatformInfo platformInfo;
+      InitPlatformInfo(compileInfoPtr, platformInfo);
+      matmul_tiling::MultiCoreMatmulTiling mm(platformInfo);
+      mm.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_INT4, false);
+      mm.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::NZ, matmul_tiling::DataType::DT_INT4, false);
+      mm.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT16);
+      mm.SetBias(false);
+      mm.SetOrgShape(A8W4_MSD_BASE_M, n, k);
+      mm.SetShape(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, k);
+      mm.SetFixSplit(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, A8W4_MSD_BASE_K);
+      if (mm.GetTiling(tilingData.mmTilingData) == -1){
+        std::cout << "GetTiling FAIED!!\n";
+        return ge::GRAPH_FAILED;
+      }
+
+      constexpr uint32_t FOUR = 4;
+      tilingData.mmTilingData.set_dbL0C(1);  // disable double buffer for LOC
+      tilingData.mmTilingData.set_stepKa(FOUR);  // set precomputed mmStepKa
+      tilingData.mmTilingData.set_stepKb(FOUR);  // set precomputed mmStepKb
+      tilingData.mmTilingData.set_depthA1(EIGHT);  // set precomputed mmDepthA1
+      tilingData.mmTilingData.set_depthB1(EIGHT);  // set precomputed mmDepthB1
+      tilingData.mmTilingData.set_stepM(1);  // set precomputed stepM
+      tilingData.mmTilingData.set_stepN(1);  // set precomputed stepN
+      OPS_LOG_I(context->GetNodeName(), "GMM_tiling: baseM is %d, baseK is %d, baseN is %d.", A8W4_MSD_BASE_M, A8W4_MSD_BASE_K, A8W4_MSD_BASE_N);
+
+      context->SetScheduleMode(1);  // set as batchmod for template using SyncAll
+      context->SetTilingKey(TILING_KEY_A8W4_MSD);
+
+      tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+      context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
+
+      size_t* workspaces = context->GetWorkspaceSizes(1);  // get second variable
+      OPS_LOG_E_IF_NULL(context, workspaces, return ge::GRAPH_FAILED);  // check workspaces is not null
+      workspaces[0] = SYS_WORKSPACE_SIZE;  // default size
+      workspaces[0] += (cvParallNum * aicNum * singleN * singleM * sizeof(int32_t) * EIGHT);
+      return ge::GRAPH_SUCCESS;
+  }
+
   GMMTiling tiling;
   OPS_ERR_IF(tiling.Init(context) != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM tiling init failed"),

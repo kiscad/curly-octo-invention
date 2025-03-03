@@ -43,6 +43,7 @@ struct MNConfig {
     uint32_t blockDimN = 0;
     uint32_t singleM = 0;
     uint32_t singleN = 0;
+    uint32_t offsetM = 0;  // for A8W4 MSD
     uint64_t wBaseOffset = 0;
     uint64_t nAxisBaseOffset = 0;
     uint64_t mAxisBaseOffset = 0;

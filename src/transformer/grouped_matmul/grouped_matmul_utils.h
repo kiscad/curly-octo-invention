@@ -20,7 +20,7 @@
 #include "lib/matmul_intf.h"
 
 #if defined(ORIG_DTYPE_X) && defined(ORIG_DTYPE_WEIGHT) && defined(ORIG_DTYPE_Y) && defined(DT_INT8) && \
-    defined(DT_BF16)
+    defined(DT_BF16) && defined(DT_INT4)
   #if ORIG_DTYPE_X == ORIG_DTYPE_WEIGHT
     #if ORIG_DTYPE_X == DT_INT8
       #if ORIG_DTYPE_Y == DT_BF16
@@ -39,6 +39,12 @@
     #endif
   #else
     #define GMM_ANTI_QUANT
+    #if ORIG_DTYPE_X == DT_INT8 && ORIG_DTYPE_WEIGHT == DT_INT4
+      #define GMM_ANTI_QUANT_A8W4_MSD
+      #define MM_DTYPE_Y int32_t
+    #else
+      #define GMM_ANTI_QUANT
+    #endif
   #endif
 #endif
 

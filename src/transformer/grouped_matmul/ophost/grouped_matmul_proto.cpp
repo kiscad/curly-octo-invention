@@ -678,6 +678,9 @@ static ge::graphStatus CheckFunctionParamsForShape(gert::InferShapeContext* cont
     auto w0Desc = context->GetDynamicInputDesc(INDEX_IN_WEIGHT, 0);
     OPS_LOG_E_IF_NULL(context, w0Desc, return ge::GRAPH_FAILED);
     DataType weightDtype = w0Desc->GetDataType();
+    if (xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) {
+        return GRAPH_SUCCESS;
+    }
     if ((xDtype == DataType::DT_BF16 || xDtype == DataType::DT_FLOAT16 ||
         xDtype == DataType::DT_FLOAT) && xDtype == weightDtype) {
         // nonquant
@@ -1404,6 +1407,7 @@ static graphStatus CheckFunctionParamsForDtype(gert::InferDataTypeContext* conte
         OPS_CHECK(biasDtype != ge::DT_UNDEFINED && biasDtype != DataType::DT_FLOAT16, OPS_LOG_E(context->GetNodeName(),
                   "only bias float16 is supported on Ascend310P platforms."), return GRAPH_FAILED);
     }
+    if (xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) { return GRAPH_SUCCESS; }
     if ((xDtype == DataType::DT_BF16 || xDtype == DataType::DT_FLOAT16 || xDtype == DataType::DT_FLOAT) &&
         xDtype == weightDtype) {  // nonquant
         DataType biasDtype = xDtype == DataType::DT_BF16 ? DataType::DT_FLOAT: xDtype;

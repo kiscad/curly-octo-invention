@@ -773,6 +773,7 @@ static aclnnStatus CheckFunctionParams(const GroupedMatmulParams &gmmParams) {
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend310P platforms.");
   }
 
+  if (gmmParams.xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) return ACLNN_SUCCESS;
   if ((gmmParams.xDtype == DataType::DT_BF16 || gmmParams.xDtype == DataType::DT_FLOAT16 ||
        gmmParams.xDtype == DataType::DT_FLOAT) && gmmParams.xDtype == weightDtype) {
     if (gmmParams.apiVersion == GMMApiVersion::V1) {
@@ -1337,8 +1338,11 @@ static aclnnStatus CheckZeroShape(GroupedMatmulParams &params, uint64_t *workspa
 
 static void SetParamsTensorEmpty(GroupedMatmulParams &params, aclOpExecutor *executor) {
   aclTensorList *emptyBiasList = nullptr;
-  CreateEmptyTensor(BIAS_DTYPE.at(params.xDtype), params.biasOptional, emptyBiasList, executor);
-
+  DataType weightDtype = (*(params.weight))[0]->GetDataType();
+  if(params.xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) {  // A8W4 MSD
+    CreateEmptyTensor(aclDataType::ACL_FLOAT, params.biasOptional, emptyBiasList, executor);
+  }
+  else { CreateEmptyTensor(BIAS_DTYPE.at(params.xDtype), params.biasOptional, emptyBiasList, executor); }
   aclTensorList *emptyScaleList = nullptr;
   CreateEmptyTensor(aclDataType::ACL_UINT64, params.scaleOptional, emptyScaleList, executor);
 
