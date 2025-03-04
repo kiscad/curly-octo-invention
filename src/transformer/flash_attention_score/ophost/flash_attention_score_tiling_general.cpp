@@ -117,6 +117,7 @@ const int64_t TND_S1_BASICBLOCK_256 = 256L;
 const int64_t TND_S1_BASICBLOCK_512 = 512L;
 const int64_t SAMEAB_BASIC_BLOCK_OPTIMIZE = 2048L;
 constexpr uint64_t B4_L2_CACHESIZE = 96 * 1024 * 1024;
+const int64_t S2_SPECIFIC_SIZE_18432 = 18432L;
 
 enum LayoutType : uint8_t {
     None = 0,
@@ -3251,6 +3252,7 @@ public:
 protected:
     int64_t s2sizeLimitMin = 1024;
     int64_t dAlignSize = 16;
+    int64_t sAlignSize = 64;
 
     int64_t GetNRatio() override
     {
@@ -3405,6 +3407,12 @@ protected:
                 inputLayout[1] == 'N' && inputLayout[2] == 'S' && inputLayout[3] == 'D') {
                 matmulPolicyType = MATMUL_POLICY_UNSPLITK;
             }
+            return true;
+        }
+        // D=64切sameAB
+        if (dSize == D_SPECIFIC_SIZE && s2Size % sAlignSize != 0 &&
+            (s2Size > s2sizeLimitMin * 2 && s2Size < S2_SPECIFIC_SIZE_18432)) { // s2Size 大于最小限制的两倍且小于特定大小18432
+            isSameAB = true;
             return true;
         }
         return false;
