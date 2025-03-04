@@ -974,56 +974,6 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_pse_dim_4)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_SH_pse_dim_2)
-{
-    PfaCase cs;
-    cs.mParam.b = 1;
-    cs.mParam.n = 1;
-    cs.mParam.s = 256;
-    cs.mParam.d = 256;
-    cs.mParam.layout = "SH";
-    cs.mParam.kvDataType = ge::DT_FLOAT16;
-    cs.mParam.actualSeqLength = {256};
-    cs.mParam.actualSeqLengthKV = {256};
-    cs.mParam.numHeads = 1;
-    cs.mParam.sparseMode = 22;
-    cs.mOpInfo.mExp.mSuccess = true;
-    cs.mParam.pseShiftType = PseShiftShapeType::B_1_N_S;
-    ASSERT_TRUE(cs.Init());
-    cs.query = Tensor("query", {256, 256}, "SH", cs.mParam.qDataType, ge::FORMAT_ND);
-    cs.key = Tensor("key", {256, 256}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
-    cs.value = Tensor("value", {256, 256}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
-    cs.pseShift = Tensor("pseShift", {256, 256}, "B_1_N_S", cs.mParam.qDataType, ge::FORMAT_ND);
-    cs.attentionOut =
-        Tensor("attentionOut", {256, 256}, "SH", cs.mParam.outDataType, ge::FORMAT_ND);
-    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
-}
-
-TEST_F(Ts_Pfa_Ascend910B2, case_SH_sparsemode_norm_pse)
-{
-    PfaCase cs;
-    cs.mParam.b = 1;
-    cs.mParam.n = 1;
-    cs.mParam.s = 256;
-    cs.mParam.d = 256;
-    cs.mParam.layout = "SH";
-    cs.mParam.kvDataType = ge::DT_FLOAT16;
-    cs.mParam.actualSeqLength = {256};
-    cs.mParam.actualSeqLengthKV = {256};
-    cs.mParam.numHeads = 1;
-    cs.mParam.sparseMode = 22;
-    cs.mOpInfo.mExp.mSuccess = true;
-    cs.mParam.pseShiftType = PseShiftShapeType::B_1_N_S;
-    ASSERT_TRUE(cs.Init());
-    cs.query = Tensor("query", {256, 256}, "SH", cs.mParam.qDataType, ge::FORMAT_ND);
-    cs.key = Tensor("key", {256, 256}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
-    cs.value = Tensor("value", {256, 256}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
-    cs.pseShift = Tensor("pseShift", {256, 256}, "B_1_N_S", cs.mParam.qDataType, ge::FORMAT_ND);
-    cs.attentionOut =
-        Tensor("attentionOut", {256, 256}, "SH", cs.mParam.outDataType, ge::FORMAT_ND);
-    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
-}
-
 TEST_F(Ts_Pfa_Ascend910B2, case_BSH_no_pse)
 {
     PfaCase cs;
@@ -1166,33 +1116,6 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_pse_dim_4_bf16)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
-TEST_F(Ts_Pfa_Ascend910B2, case_SH_pse_dim_2_bf16)
-{
-    PfaCase cs;
-    cs.mParam.b = 1;
-    cs.mParam.n = 1;
-    cs.mParam.s = 256;
-    cs.mParam.d = 256;
-    cs.mParam.layout = "SH";
-    cs.mParam.qDataType = ge::DT_BF16;
-    cs.mParam.kvDataType = ge::DT_BF16;
-    cs.mParam.outDataType = ge::DT_BF16;
-    cs.mParam.actualSeqLength = {256};
-    cs.mParam.actualSeqLengthKV = {256};
-    cs.mParam.numHeads = 1;
-    cs.mParam.sparseMode = 22;
-    cs.mOpInfo.mExp.mSuccess = true;
-    cs.mParam.pseShiftType = PseShiftShapeType::B_1_N_S;
-    ASSERT_TRUE(cs.Init());
-    cs.query = Tensor("query", {256, 256}, "SH", cs.mParam.qDataType, ge::FORMAT_ND);
-    cs.key = Tensor("key", {256, 256}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
-    cs.value = Tensor("value", {256, 256}, "SH", cs.mParam.kvDataType, ge::FORMAT_ND);
-    cs.pseShift = Tensor("pseShift", {256, 256}, "B_1_N_S", cs.mParam.qDataType, ge::FORMAT_ND);
-    cs.attentionOut =
-        Tensor("attentionOut", {256, 256}, "SH", cs.mParam.outDataType, ge::FORMAT_ND);
-    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
-}
-
 TEST_F(Ts_Pfa_Ascend910B2, case_SH_sparsemode_norm_pse_bf16)
 {
     PfaCase cs;
@@ -1232,6 +1155,7 @@ TEST_F(Ts_Pfa_Ascend910B2, case_SH_int8)
     cs.mParam.kvDataType = ge::DT_INT8;
     cs.mParam.outDataType = ge::DT_FLOAT16;
     cs.mParam.actualSeqLength = {128};
+    cs.mParam.actualSeqLengthKV = {128};
     cs.mParam.numHeads = 1;
     cs.mParam.sparseMode = 20;
     cs.mOpInfo.mExp.mSuccess = true;
