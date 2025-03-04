@@ -96,6 +96,8 @@ src/transformer/prompt_flash_attention/prompt_flash_attention_base_api_high_prec
 src/transformer/prompt_flash_attention/prompt_flash_attention_base_common.h
 src/transformer/prompt_flash_attention/prompt_flash_attention_base_mla_high_precision.h
 src/transformer/prompt_flash_attention/prompt_flash_attention_base_mla.h
+src/transformer/prompt_flash_attention/prompt_attention_prefill.h
+src/transformer/prompt_flash_attention/unpad_flash_attention_common.h
 src/utils/inc/kernel/common_func.h
 src/utils/inc/kernel/mem.h
 src/utils/inc/kernel/hardware.h

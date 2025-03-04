@@ -28,6 +28,8 @@
 #include "prompt_flash_attention_base_mla_high_precision.h"
 #include "prompt_flash_attention_empty_tensor.h"
 #else
+#include "unpad_flash_attention_common.h"
+#include "prompt_attention_prefill.h"
 #include "prompt_flash_attention_s1s2_bns1_x310_base.h"
 #include "prompt_flash_attention_s1s2_bns1_x310.h"
 #include "prompt_flash_attention_bnstilling_n_s_no_tailWBNSD_KV_NZ.h"
@@ -88,7 +90,6 @@
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
                 kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, user, tiling_data, tiling, nullptr, nullptr); \
     } while (0)
-
 #ifdef __DAV_C220_CUBE__
 #define INVOKE_PFA_TILING_DATA(tiling)                                                                                 \
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm1TilingDataRect, bmm1TilingData, tiling);                \
@@ -111,6 +112,14 @@
     GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionBaseApiTilingData, tiling_data_in, tiling);                        \
     const PromptFlashAttentionBaseApiTilingData* __restrict tiling_data = &tiling_data_in
 #endif
+#define INVOKE_PFA_NEW_GQA_OP_IMPL(templateClass, ...)                                                                 \
+    do {                                                                                                               \
+        if (query == nullptr) {return;}                                                                              \
+        INVOKE_PFA_TILING_DATA_BASE_API(tiling);                                                                                \
+        templateClass<__VA_ARGS__> op;                                                                          \
+        op.Init(query, key, value, attenMask, actualSeqLengths, actualSeqLengthsKV, attentionOut, user, tiling_data);                                 \
+        op.Process();                                                                                                  \
+    } while (0)
 
 constexpr uint32_t FLOATBYTENUM = 8;
 constexpr uint32_t FLOAT16BYTENUM = 16;
@@ -563,6 +572,12 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
         return;
     }
 #else
+    if (TILING_KEY_IS(1000000000000112288)) {
+        INVOKE_PFA_NEW_GQA_OP_IMPL(PromptAttentionPrefill, PFATypeNZ<PFALayoutNZ::BNSD, half, int8_t>, PrecType::BMM1_FP16_EXP_FP32);//高性能
+    }
+    else if (TILING_KEY_IS(1000000000000122288)) {
+        INVOKE_PFA_NEW_GQA_OP_IMPL(PromptAttentionPrefill, PFATypeNZ<PFALayoutNZ::BSH, half, int8_t>, PrecType::BMM1_FP16_EXP_FP32);//高性能
+    }
     if (TILING_KEY_IS(1000000000000012288)){
         INVOKE_PFA_GENERAL_OP_IMPL(PromptFlashAttentionS1s2Bns1X310, PFATypeNZ<PFALayoutNZ::BNSD, half, int8_t, half>);
     } else if (TILING_KEY_IS(1000000000000022288)) {

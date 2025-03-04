@@ -141,6 +141,7 @@ constexpr uint32_t UB_SIZE_FOR_1_K = 1024;
 constexpr uint32_t MSD_BIG_D = 256;
 constexpr uint32_t CV_RATIO = 2;
 
+const uint32_t MAX_BLOCK_DIM = 50;
 constexpr int32_t MLA_THRESHOLD = 256;
 uint64_t BENCHMARK_TILING_KEY = 1000000000000000000;
 constexpr int32_t BASE_DEFAULT_VALUE_0 = 0;
@@ -462,6 +463,9 @@ ge::graphStatus PromptFlashAttentionTiling::TilingGetBaseApiTilingKeyAttentionAs
         tilingKey = 12288; // 12288: 310p tiling
         tilingKey += (inputLayout == InputLayout::BNSD) ? 0 : 10000;  // 10000 : BSH/BSND 22288
         tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600 : 0; // innerPrecise 0, add 600
+        if (atbRunFlag_) {
+            tilingKey += 100000U;
+        }
         return ge::GRAPH_SUCCESS;
     } else {
         tilingKey = 12;
@@ -2292,7 +2296,7 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
     return ge::GRAPH_SUCCESS;
 }
 
-void PromptFlashAttentionTiling::SetBaseApiTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
+void PromptFlashAttentionTiling::SetBaseApiTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths,
                                                       std::vector<int64_t>& actualSeqLengthsKV) {
     const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
@@ -2314,31 +2318,55 @@ void PromptFlashAttentionTiling::SetBaseApiTilingData(ContextParamsForPFATiling&
     size_t actualLenDimsKV = (tempDataKV != nullptr) ? tempDataKV->GetShapeSize() : 0;
     uint32_t inLayoutType = 1;
 
-    if (inputLayout == InputLayout::SH) {
-        inLayoutType = 0;
-        batchSize = actualLenDims == 0 ? 1 : actualLenDims; // When the input layout is SH and actual_seq is not input, the batch of query is set to 1.
-        s = queryShape->GetStorageShape().GetDim(0);
-        seqInnerSize = keyShape->GetStorageShape().GetDim(0);
-        headSize = queryShape->GetStorageShape().GetDim(1) / headNum;
-        headSizeV = valueShape->GetStorageShape().GetDim(1) / kvHeadNum;
-    } else if (inputLayout == InputLayout::BSH) {
-        batchSize = queryShape->GetStorageShape().GetDim(0);
-        s = queryShape->GetStorageShape().GetDim(1);
-        seqInnerSize = keyShape->GetStorageShape().GetDim(1);
-        headSize = queryShape->GetStorageShape().GetDim(2) / headNum;
-        headSizeV = valueShape->GetStorageShape().GetDim(2) / kvHeadNum;
-    } else if (inputLayout == InputLayout::BSND) {
-        batchSize = queryShape->GetStorageShape().GetDim(0);
-        s = queryShape->GetStorageShape().GetDim(1);
-        seqInnerSize = keyShape->GetStorageShape().GetDim(1);
-        headSize = queryShape->GetStorageShape().GetDim(3);
-        headSizeV = valueShape->GetStorageShape().GetDim(3);
-    } else if (inputLayout == InputLayout::BNSD) {
-        batchSize = queryShape->GetStorageShape().GetDim(0);
-        s = queryShape->GetStorageShape().GetDim(2); // dim num: 2
-        seqInnerSize = keyShape->GetStorageShape().GetDim(2); // dim num: 2
-        headSize = queryShape->GetStorageShape().GetDim(3);
-        headSizeV = valueShape->GetStorageShape().GetDim(3);
+    if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
+        if (inputLayout == InputLayout::BSH) {
+            batchSize = queryShape->GetStorageShape().GetDim(0);
+            s = queryShape->GetStorageShape().GetDim(2);
+            seqInnerSize = queryShape->GetStorageShape().GetDim(2);
+            headSize = queryShape->GetStorageShape().GetDim(1) * 16 / headNum;
+            headSizeV = valueShape->GetStorageShape().GetDim(1) * 16 / kvHeadNum;
+        } else if (inputLayout == InputLayout::BSND) {
+            inLayoutType = 2U;
+            batchSize = queryShape->GetStorageShape().GetDim(0);
+            s = queryShape->GetStorageShape().GetDim(2);
+            seqInnerSize = queryShape->GetStorageShape().GetDim(2);
+            headSize = queryShape->GetStorageShape().GetDim(1) * 16 / headNum;
+            headSizeV = valueShape->GetStorageShape().GetDim(1) * 16 / headNum;
+        } else if (inputLayout == InputLayout::BNSD) {
+            inLayoutType = 3U;
+            batchSize = queryShape->GetStorageShape().GetDim(0) / headNum;
+            s = queryShape->GetStorageShape().GetDim(2);
+            seqInnerSize = queryShape->GetStorageShape().GetDim(2);
+            headSize = queryShape->GetStorageShape().GetDim(1) * 16;
+            headSizeV = valueShape->GetStorageShape().GetDim(1) * 16;
+        }
+    } else {
+        if (inputLayout == InputLayout::SH) {
+            inLayoutType = 0;
+            batchSize = actualLenDims == 0 ? 1 : actualLenDims; // When the input layout is SH and actual_seq is not input, the batch of query is set to 1.
+            s = queryShape->GetStorageShape().GetDim(0);
+            seqInnerSize = keyShape->GetStorageShape().GetDim(0);
+            headSize = queryShape->GetStorageShape().GetDim(1) / headNum;
+            headSizeV = valueShape->GetStorageShape().GetDim(1) / kvHeadNum;
+        } else if (inputLayout == InputLayout::BSH) {
+            batchSize = queryShape->GetStorageShape().GetDim(0);
+            s = queryShape->GetStorageShape().GetDim(1);
+            seqInnerSize = keyShape->GetStorageShape().GetDim(1);
+            headSize = queryShape->GetStorageShape().GetDim(2) / headNum;
+            headSizeV = valueShape->GetStorageShape().GetDim(2) / kvHeadNum;
+        } else if (inputLayout == InputLayout::BSND) {
+            batchSize = queryShape->GetStorageShape().GetDim(0);
+            s = queryShape->GetStorageShape().GetDim(1);
+            seqInnerSize = keyShape->GetStorageShape().GetDim(1);
+            headSize = queryShape->GetStorageShape().GetDim(3);
+            headSizeV = valueShape->GetStorageShape().GetDim(3);
+        } else if (inputLayout == InputLayout::BNSD) {
+            batchSize = queryShape->GetStorageShape().GetDim(0);
+            s = queryShape->GetStorageShape().GetDim(2); // dim num: 2
+            seqInnerSize = keyShape->GetStorageShape().GetDim(2); // dim num: 2
+            headSize = queryShape->GetStorageShape().GetDim(3);
+            headSizeV = valueShape->GetStorageShape().GetDim(3);
+        }
     }
     actualSeqLengths.resize(batchSize);
     actualSeqLengthsKV.resize(batchSize);
@@ -2373,7 +2401,7 @@ void PromptFlashAttentionTiling::SetBaseApiTilingData(ContextParamsForPFATiling&
     atbRunFlag_ = true;
 }
 
-void PromptFlashAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
+void PromptFlashAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths,
                                                          std::vector<int64_t>& actualSeqLengthsKV) {
     PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
 
@@ -2402,12 +2430,15 @@ void PromptFlashAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForPFATili
         int32_t nUbd = tilingMod == TilingMod::CVDIFF_BASE_API ? std::min(LONG_SEQ_LEN, kvSeqlenAligned)
                             : std::min((PP_BLOCK_BUFFER_SIZE / tilingK / BLOCK_SIZE) * BLOCK_SIZE, kvSeqlenAligned);
         int32_t nIbd = ConvertValueToIndexNN(nUbd, PP_NN_NUM - 1);
+        nIbd = nIbd < 0 ? 0 : nIbd;
         int32_t mUbd = tilingMod == TilingMod::CVDIFF_BASE_API ? std::min(LONG_SEQ_LEN, qSeqlenAligned)
                             : std::min((PP_BLOCK_BUFFER_SIZE / std::max(embeddingSizeAligned, PP_NN[nIbd]) / BLOCK_SIZE) *
                                         BLOCK_SIZE,
                                     qSeqlenAligned);
         int32_t mIbd = ConvertValueToIndexMM(mUbd, PP_MM_NUM - 1);
-        totalQBlkNum += (seqLen != 0) ? ((seqLen + PP_MM[mIbd] - 1) / PP_MM[mIbd]) : 0;
+        mIbd = mIbd < 0 ? 0 : mIbd;
+        int32_t curQBlockNum = (seqLen != 0) ? ((seqLen + PP_MM[mIbd] - 1) / PP_MM[mIbd]) : 0;
+        totalQBlkNum += curQBlockNum;
         if (i == 0) {
             ppMScalar = PP_MM[mIbd];
             ppNScalar = PP_NN[nIbd];
@@ -2425,14 +2456,14 @@ void PromptFlashAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForPFATili
     auto outputDataType = contextKeyParams.outputDataType;
     if ((qDataType == ge::DT_INT8) && (kDataType == ge::DT_INT8) && (vDataType == ge::DT_INT8) &&
         (outputDataType == ge::DT_FLOAT16 || outputDataType == ge::DT_BF16)){
-            if ((deqScale1Shape != nullptr && deqScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
-                (quantScale1Shape != nullptr && quantScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
-                (deqScale2Shape != nullptr && deqScale2Shape->GetStorageShape().GetShapeSize() > 0)) {
-                quantType = TYPE_QUANT_QKV_OFFLINE;
-            } else {
-                quantType = TYPE_QUANT_QKV_ONLINE;
-            }
+        if ((deqScale1Shape != nullptr && deqScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
+            (quantScale1Shape != nullptr && quantScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
+            (deqScale2Shape != nullptr && deqScale2Shape->GetStorageShape().GetShapeSize() > 0)) {
+            quantType = TYPE_QUANT_QKV_OFFLINE;
+        } else {
+            quantType = TYPE_QUANT_QKV_ONLINE;
         }
+    }
 
     baseParams->set_quantType(quantType);
     baseParams->set_totalQBlkNum(totalQBlkNum);
@@ -2443,11 +2474,49 @@ void PromptFlashAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForPFATili
 
 ge::graphStatus PromptFlashAttentionTiling::CheckBaseAPISupportScenarios(ContextParamsForPFATiling& contextKeyParams) {
     const int32_t* sparseMode = contextKeyParams.sparseMode;
+    // 310 PFA 增加
+    if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P &&
+        (contextKeyParams.queryInputShape->GetStorageShape().GetDimNum() == 4 && contextKeyParams.queryInputShape->GetStorageShape().GetDim(3) == BLOCK_SIZE)) {
+        atbRunFlag_ = true;
+        return ge::GRAPH_SUCCESS;
+    }
     const std::unordered_set<int32_t> sparseModeRange = {20, 21, 22};
     if (sparseModeRange.find(*sparseMode) == sparseModeRange.end()) {
         return ge::GRAPH_FAILED;
     }
 
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus PromptFlashAttentionTiling::AtbSplitBlock(ContextParamsForPFATiling& contextKeyParams)
+{
+    PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
+    int32_t headNum = *contextKeyParams.headsNumber;
+
+    uint32_t nzRealCoreNum = ascendcPlatform.CalcTschBlockDim(aivNum, aicNum, aivNum); // 暂时与当前代码一致
+    uint32_t procNum = static_cast<uint32_t>((headNum * baseParams->get_totalQBlkNum()));
+    uint32_t procPerBlk = nzRealCoreNum == 0U ? procNum : procNum / nzRealCoreNum;
+    uint32_t tailBlks = nzRealCoreNum == 0U ? procNum : procNum % nzRealCoreNum;
+
+    uint32_t startBlk = 0;
+    uint32_t endBlk = 0;
+
+    uint32_t blockDim = procNum < nzRealCoreNum ? procNum : nzRealCoreNum;
+    if (blockDim > MAX_BLOCK_DIM) {
+        return ge::GRAPH_FAILED;
+    }
+    std::vector<uint32_t> startBlkArray(MAX_BLOCK_DIM, 0U);
+    std::vector<uint32_t> endBlkArray(MAX_BLOCK_DIM, 0U);
+
+    for (uint32_t i = 0; i < blockDim; i++) {
+        startBlk = endBlk;
+        endBlk = i < tailBlks ? endBlk + procPerBlk + 1U : endBlk + procPerBlk;
+        startBlkArray[i] = static_cast<uint32_t>(startBlk);
+        endBlkArray[i] = static_cast<uint32_t>(endBlk);
+    }
+    PromptAttentionSplitCoreParams* splitCoreParams = &baseApiTilingData.promptAttentionSplitCoreParams;
+    splitCoreParams->set_startBlkArray(startBlkArray.data());
+    splitCoreParams->set_endBlkArray(endBlkArray.data());
     return ge::GRAPH_SUCCESS;
 }
 
@@ -2517,6 +2586,9 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
             return ge::GRAPH_FAILED;
         }
         SetBaseApiSeqTilingData(contextKeyParams, actualSeqLengths, actualSeqLengthsKV);
+        if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P && AtbSplitBlock(contextKeyParams) != ge::SUCCESS) {
+            return ge::GRAPH_FAILED;
+        }
         TilingGetBaseApiTilingKeyAttentionAscendC(tilingKey, contextKeyParams);
         blockDimToBeSet = baseApiTilingData.promptAttentionBaseApiBaseParams.get_headNumSize() * baseApiTilingData.promptAttentionBaseApiBaseParams.get_totalQBlkNum();
         if (blockDimToBeSet > compileInfoPtr->aicNum) {
@@ -4062,13 +4134,70 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiRequiredInput(ContextPar
             return ge::GRAPH_FAILED;
     }
 
+    if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
+        // 1、校验 NZ 格式的 DIM
+        static const size_t Q_CACHE_DIM_NUM = 4;
+        static const size_t KV_CACHE_DIM_NUM = 4;
+        OPS_ERR_IF((queryShape->GetStorageShape().GetDimNum() != Q_CACHE_DIM_NUM),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                                               "query dim num %lu, invalid, should be %lu", queryShape->GetStorageShape().GetDimNum(), Q_CACHE_DIM_NUM),
+                   return ge::GRAPH_FAILED);
+        OPS_ERR_IF((keyShape->GetStorageShape().GetDimNum() != KV_CACHE_DIM_NUM),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                                               "key dim num %lu, invalid, should be %lu", keyShape->GetStorageShape().GetDimNum(), KV_CACHE_DIM_NUM),
+                   return ge::GRAPH_FAILED);
+        OPS_ERR_IF((valueShape->GetStorageShape().GetDimNum() != KV_CACHE_DIM_NUM),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                                               "value dim num %lu, invalid, should be %lu", valueShape->GetStorageShape().GetDimNum(), KV_CACHE_DIM_NUM),
+                   return ge::GRAPH_FAILED);
+        // 2、校验 scaleValue
+        OPS_ERR_IF((contextKeyParams.scaleValue == nullptr),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "scaleValue should not be null"),
+                   return ge::GRAPH_FAILED);
+        // 3、校验 HeadNum
+        OPS_ERR_IF((contextKeyParams.headsNumber == nullptr),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "headNum should not be null"),
+                   return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF((contextKeyParams.numKeyValueHeads == nullptr),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "kvHeadNum should not be null"),
+                   return ge::GRAPH_FAILED);
+
+        const int32_t headNum = *contextKeyParams.headsNumber;
+        const int32_t kvHeadNum = (*contextKeyParams.numKeyValueHeads != 0) ? *contextKeyParams.numKeyValueHeads : headNum;
+
+        OPS_ERR_IF((headNum < 0),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "headNum can not be less than 0"),
+                   return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF((kvHeadNum < 0),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "kvHeadNum can not be less than 0"),
+                   return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF((kvHeadNum > headNum),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "headNum can not be less than kvHeadNum"),
+                   return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF((headNum % kvHeadNum != 0),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "headsNumber must be an integer multiple of numKeyValueHeads"),
+                   return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF((headNum / kvHeadNum > 64),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "GQA does not support groups larger than 64"),
+                   return ge::GRAPH_FAILED);
+    } else {
+        if (attenMaskShape != nullptr) {
+            return ge::GRAPH_FAILED;
+        }
+    }
+
     if (pseShiftShape != nullptr) {
         if (contextKeyParams.pseShiftDataType != ge::DT_FLOAT16 && contextKeyParams.pseShiftDataType != ge::DT_BF16) {
             return ge::GRAPH_FAILED;
         }
     }
 
-    if (attenMaskShape != nullptr || deqScale1Shape != nullptr || quantScale1Shape != nullptr || deqScale2Shape != nullptr || quantScale2Shape != nullptr || quantOffset2Shape != nullptr || antiquantScaleShape != nullptr || antiquantOffsetShape != nullptr) {
+    if (deqScale1Shape != nullptr || quantScale1Shape != nullptr || deqScale2Shape != nullptr || quantScale2Shape != nullptr || quantOffset2Shape != nullptr || antiquantScaleShape != nullptr || antiquantOffsetShape != nullptr) {
         return ge::GRAPH_FAILED;
     }
 
@@ -4099,7 +4228,11 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiOptionalInput(ContextPar
         "innerPrecise need to be HIGH_PRECISION or HIGH_PERFORMANCE"),
         return ge::GRAPH_FAILED);
 
-    if (tilingMod == TilingMod::CVDIFF_BASE_API ){
+    if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P && innerPrecise != HIGH_PERFORMANCE) {
+        return ge::GRAPH_FAILED;
+    }
+
+    if (tilingMod == TilingMod::CVDIFF_BASE_API && curShortSocName != platform_ascendc::SocVersion::ASCEND310P){
         OPS_ERR_IF(inputLayout != InputLayout::SH,
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "inputLayout need to be SH"),
@@ -4147,7 +4280,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiOptionalInput(ContextPar
                                                 "The size must equal 1 and the value must equal Q headNums(%u)", qHeads),
                     return ge::GRAPH_FAILED);
     }
-    
+
     return ge::GRAPH_SUCCESS;
 }
 
