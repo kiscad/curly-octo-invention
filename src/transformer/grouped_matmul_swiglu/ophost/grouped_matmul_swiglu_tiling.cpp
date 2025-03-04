@@ -1,0 +1,146 @@
+/**
+ * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/*!
+ * \file grouped_matmul_swiglu_tiling.cpp
+ * \brief
+ */
+#include "grouped_matmul_swiglu_tiling.h"
+#include <climits>
+#include <graph/utils/type_utils.h>
+#include "register/op_impl_registry.h"
+#include "log/ops_log.h"
+#include "error/ops_error.h"
+#include "tiling/tiling_base.h"
+using namespace ge;
+using namespace AscendC;
+
+template <typename T1, typename T2>
+static T1 CeilDiv(T1 a, T2 b)
+{
+    if (b == 0) {
+        return 0;
+    }
+    return (a + b - 1) / b;
+}
+
+namespace optiling {
+constexpr uint32_t X_INDEX = 0;
+constexpr uint32_t WEIGHT_INDEX = 1;
+constexpr uint32_t GROUPLIST_INDEX = 4;
+constexpr uint32_t SYS_WORKSPACE_SIZE = 16 * 1024 * 1024;
+
+struct GMMSwigluCompileInfo {
+  uint64_t ubSize_ = 0;
+  uint32_t aicNum_ = 0;
+  uint32_t baseN_ = 128;
+  uint32_t baseM_ = 128;
+};
+
+static uint64_t CalcMaxTmpSize(const uint32_t row, const uint64_t n) {
+  std::vector<int64_t> shape_vec = {row * n};
+  Shape shape(shape_vec);
+  uint32_t max;
+  uint32_t min;
+  GetSwiGLUMaxMinTmpSize(shape, 4, max, min, false);
+  uint32_t avarageTmp = (max + min) >> 1;
+  GetAscendQuantMaxMinTmpSize(shape, 4, max, min);
+  uint32_t avarage = (max + min) >> 1;
+  avarage = avarage > avarageTmp ? avarage : avarageTmp;
+  GetAscendDequantMaxMinTmpSize(shape, 4, max, min);
+  avarageTmp = (max + min) >> 1;
+  return avarage > avarageTmp ? avarage : avarageTmp;
+}
+
+static uint64_t CalRows(const uint64_t ubSize, const uint64_t n) {
+  uint64_t tokenSize = n << 2;
+  uint64_t expectSize = ubSize - tokenSize;
+  uint64_t rows = expectSize / (8 + tokenSize);
+  uint64_t realSize = (8 + tokenSize) * rows + CalcMaxTmpSize(rows, n);
+  while (expectSize < realSize) {
+    rows -= CeilDiv(realSize - expectSize, (8 + tokenSize) << 2);
+    realSize = (8 + tokenSize) * rows + CalcMaxTmpSize(rows, n);
+  }
+  return rows;
+}
+
+ASCENDC_EXTERN_C graphStatus TilingGMMSwiglu(gert::TilingContext* context) {
+  // set info
+  OPS_LOG_I(context->GetNodeName(), "Begin Run GMM Swiglu Tiling.");
+  
+  auto compileInfoPtr = context->GetCompileInfo<GMMSwigluCompileInfo>();
+  auto xTensor = context->GetInputTensor(X_INDEX);
+  OPS_LOG_E_IF_NULL(context, xTensor, return GRAPH_FAILED);
+  const uint64_t m = xTensor->GetStorageShape().GetDim(0);
+  const uint64_t k = xTensor->GetStorageShape().GetDim(1);
+  auto wTensor = context->GetInputTensor(WEIGHT_INDEX);
+  OPS_LOG_E_IF_NULL(context, wTensor, return GRAPH_FAILED);
+  const uint64_t n = wTensor->GetStorageShape().GetDim(1) * wTensor->GetStorageShape().GetDim(4);
+  auto groupListTensor = context->GetInputTensor(GROUPLIST_INDEX);
+  OPS_LOG_E_IF_NULL(context, groupListTensor, return GRAPH_FAILED);
+  const uint64_t groupNum = groupListTensor->GetStorageShape().GetDim(0);
+  GMMSwigluTilingData tilingData;
+  const uint64_t row = CalRows(compileInfoPtr->ubSize_, n);
+  tilingData.gmmSwigluBaseParams.set_groupNum(groupNum);
+  tilingData.gmmSwigluBaseParams.set_coreNum(compileInfoPtr->aicNum_);
+  tilingData.gmmSwigluBaseParams.set_K(k);
+  tilingData.gmmSwigluBaseParams.set_N(n);
+  tilingData.gmmSwigluBaseParams.set_M(m);
+  tilingData.gmmSwiglu.set_maxProcessRowNum(row);
+  tilingData.gmmSwiglu.set_groupListLen(groupNum);
+  tilingData.gmmSwiglu.set_tokenLen(n);
+  
+  OPS_LOG_D(context->GetNodeName(),
+            "grouped_matmul_swiglu_tiling, groupNum: %d, coreNum: %d, baseM: %d, baseN: %d, M: %d, K: %d, N: %d, row: %d",
+            groupNum, compileInfoPtr->aicNum_, compileInfoPtr->baseM_, compileInfoPtr->baseN_, m, k, n, row);
+  auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+  using namespace matmul_tiling;
+  MatmulApiTiling tiling(ascendcPlatform);
+  tiling.SetAType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_INT8);
+  tiling.SetBType(TPosition::GM, CubeFormat::NZ, matmul_tiling::DataType::DT_INT8);
+  tiling.SetCType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_INT32);
+  tiling.SetBias(false);
+  tiling.SetShape(compileInfoPtr->baseM_, compileInfoPtr->baseN_, k);
+  tiling.SetOrgShape(m, n, k);
+  tiling.SetBufferSpace(-1, -1, -1);
+  OPS_ERR_IF(tiling.GetTiling(tilingData.mmTilingData) == -1,
+             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "grouped_matmul_swiglu_tiling, get tiling failed"),
+             return GRAPH_FAILED);
+
+  auto workspaceSizes = context->GetWorkspaceSizes(1);
+  workspaceSizes[0] = SYS_WORKSPACE_SIZE + (m * n * sizeof(int32_t));
+  context->SetTilingKey(0);
+  tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+  context->SetBlockDim(compileInfoPtr->aicNum_); // block dim is the number of aicube
+  context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
+  
+  OPS_LOG_D(context->GetNodeName(), "End Run GMM Swiglu Tiling");
+
+  return GRAPH_SUCCESS;
+}
+
+ASCENDC_EXTERN_C graphStatus TilingPrepareForGMMSwiglu(gert::TilingParseContext* context) {
+  // get info
+  fe::PlatFormInfos* platformInfoPtr = context->GetPlatformInfo();
+  OPS_LOG_E_IF_NULL(context, platformInfoPtr, return GRAPH_FAILED);
+  auto compileInfoPtr = context->GetCompiledInfo<GMMSwigluCompileInfo>();
+  OPS_LOG_E_IF_NULL(context, compileInfoPtr, return GRAPH_FAILED);
+
+  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+  compileInfoPtr->aicNum_ = ascendcPlatform.GetCoreNumAic();
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, compileInfoPtr->ubSize_);
+  OPS_LOG_D(context->GetNodeName(), "ubSize is %d, aicNum is %d", compileInfoPtr->ubSize_, compileInfoPtr->aicNum_);
+  return GRAPH_SUCCESS;
+}
+
+IMPL_OP_OPTILING(GroupedMatmulSwiglu)
+.Tiling(TilingGMMSwiglu)
+.TilingParse<GMMSwigluCompileInfo>(TilingPrepareForGMMSwiglu); 
+}  // namespace optiling
