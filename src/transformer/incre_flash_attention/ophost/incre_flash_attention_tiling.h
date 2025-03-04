@@ -239,6 +239,7 @@ enum IfaSocVersion : uint32_t {
 enum IfaLayout : uint32_t {
     BSH_BSND = 0,
     BNSD = 1,
+    NZ = 2,
 };
 
 constexpr uint32_t BYTE_BLOCK = 32;
@@ -445,6 +446,7 @@ private:
     uint32_t seqSize_ = 0;
     uint32_t batchSize_ = 0;
     IfaLayout inputLayout_ = IfaLayout::BSH_BSND;
+    IfaLayout inputKvLayout_ = IfaLayout::BSH_BSND;
     uint32_t sMax_ = 0;
     uint32_t qSeqSize_ = 1; // 默认S1 = 1
     uint32_t blockTypeSize_ = 0; // 计算中间量大小

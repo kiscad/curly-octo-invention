@@ -328,10 +328,14 @@ ge::graphStatus IFATiling::SetQuantFlag()
 
 ge::graphStatus IFATiling::ProcessBaseInputs()
 {
-    if ((CheckBaseInputsNull() != ge::GRAPH_SUCCESS) || (QKVPreProcess() != ge::GRAPH_SUCCESS) ||
-        (InputAttrsPreProcess() != ge::GRAPH_SUCCESS) || (KvShapePostProcess() != ge::GRAPH_SUCCESS) ||
-        (CheckQKOutShape() != ge::GRAPH_SUCCESS) || (CheckInputFormatAndLimits() != ge::GRAPH_SUCCESS) ||
-        (SetL2CacheFlag() != ge::GRAPH_SUCCESS) || (SetQuantFlag() != ge::GRAPH_SUCCESS) ||
+    if ((CheckBaseInputsNull() != ge::GRAPH_SUCCESS) ||
+        (QKVPreProcess() != ge::GRAPH_SUCCESS) ||
+        (InputAttrsPreProcess() != ge::GRAPH_SUCCESS) ||
+        (KvShapePostProcess() != ge::GRAPH_SUCCESS) ||
+        (CheckQKOutShape() != ge::GRAPH_SUCCESS) ||
+        (CheckInputFormatAndLimits() != ge::GRAPH_SUCCESS) ||
+        (SetL2CacheFlag() != ge::GRAPH_SUCCESS) ||
+        (SetQuantFlag() != ge::GRAPH_SUCCESS) ||
         (InitInOutMode() != ge::GRAPH_SUCCESS)) {
             return ge::GRAPH_FAILED;
         }
@@ -371,15 +375,14 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
     sMax_ = maxBlockNumPerBatch_ * blockSize_;
     seqSize_ = sMax_;
     uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
-     // inputLayout 本身语义为q的layout，这里复用为PA的layout
-     // mla模式下 S > 1 Q的BNSD和BSH不再等价，修改后影响Q offset计算
-     // mla模式下，kvN=1，BNSD和BSH等价，因此这里先规避, 后续增加参数分别区分Q和KV的Layout
-    if (!ropeFlag_) {
-        if (kDimNum == 3U) { // BSH
-            inputLayout_ = IfaLayout::BSH_BSND;
-        } else { // BNSD
-            inputLayout_ = IfaLayout::BNSD;
-        }
+    if (kDimNum == 3U) { // BSH
+        inputKvLayout_ = IfaLayout::BSH_BSND;
+        inputLayout_ = IfaLayout::BSH_BSND; // 兼容非mla模板的PA场景
+    } else if (kDimNum == 4U) { // BNSD
+        inputKvLayout_ = IfaLayout::BNSD;
+        inputLayout_ = IfaLayout::BNSD; // 兼容非mla模板的PA场景
+    } else if (kDimNum == 5U) { // NZ: block_num, N, D/12, block_size, 16
+        inputKvLayout_ = IfaLayout::NZ;
     }
 
     const std::string inputLayoutStr = context_->layOut;
@@ -448,6 +451,7 @@ ge::graphStatus IFATiling::KvShapePostProcess()
         kvListSeqLens_.push_back(seqSize);
     }
     seqSize_ = sMax_;
+    inputKvLayout_ = inputLayout_;
     return ge::GRAPH_SUCCESS;
 }
 
@@ -1917,6 +1921,24 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint8_t paVal = pageAttentionFlag_ == true ? 1 * 2 : 0;
     uint8_t antiquantModeVal = antiquantMode_ == PER_TOKEN_MODE ? 1 * 4 : 0;
     uint64_t modeVal = sysPrefixFlag_ ? 2 : 1;
+    uint8_t kvLayoutVal = 0;
+
+    if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+        switch (inputKvLayout_) {
+            case IfaLayout::NZ:
+                kvLayoutVal = 2;
+                break;
+            case IfaLayout::BSH_BSND:
+                kvLayoutVal = 1;
+                break;
+            case IfaLayout::BNSD:
+                kvLayoutVal = 0;
+                break;
+            default:
+                OPS_LOG_E(context_->opName, "not support inputKvLayout%u", kvLayoutVal);
+                return ge::GRAPH_FAILED;
+        }
+    }
 
     // page attention 新模板上线后删除这里的特殊处理
     if (pageAttentionFlag_ && sMax_ == 0) {
@@ -1983,10 +2005,10 @@ ge::graphStatus IFATiling::GenTilingKey()
         modeVal * IFA_TILINGKEYOFFSET + (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
     if (antiquantMode_ == PER_TOKEN_MODE || antiquantMode_ == PER_CHANNEL_MODE){
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                            (paVal + splitKvVal + antiquantModeVal));
+                                                            (paVal + splitKvVal + antiquantModeVal), 0, kvLayoutVal);
     } else {
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                            (paVal + splitKvVal), antiquantMode_);
+                                                            (paVal + splitKvVal), antiquantMode_, kvLayoutVal);
     }
     OPS_LOG_D(context_->opName, "IFA tilingKey:%llu", context_->tilingKey);
 

@@ -1004,6 +1004,26 @@ TEST_F(Ts_Ifa_Ascend910B2, case_pa_bnsd)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
+TEST_F(Ts_Ifa_Ascend910B2, case_pa_nz)
+{
+    IfaCase cs;
+    cs.mParam.b = 2;
+    cs.mParam.n = 128;
+    cs.mParam.s = 1024;
+    cs.mParam.d = 512;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 128;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.blockSize = 128;
+    cs.mParam.actualSeqLength = {1, 1, 1};
+    cs.mParam.blocktable = {5, 5};
+    ASSERT_TRUE(cs.Init());
+    cs.key = Tensor("key", {16, 1, 32, 128, 16}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
+    cs.value = Tensor("value", {16, 1, 32, 128, 16}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
 TEST_F(Ts_Ifa_Ascend910B2, case_quant_offset2_scale2)
 {
     IfaCase cs;

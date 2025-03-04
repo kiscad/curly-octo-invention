@@ -172,14 +172,14 @@ constexpr uint32_t REPEATE_STRIDE_UP_BOUND = 256; // repeat stride不能超过25
 
 enum class LAYOUT {
     BSH = 0,
-    SBH,
     BNSD,
-    BSND
+    BSND,
+    NZ
 };
 
 template <typename Q_T, typename KV_T, typename OUT_T, typename ORIGIN_T, const bool PAGE_ATTENTION = false,
           const bool FLASH_DECODE = false, LAYOUT LAYOUT_T = LAYOUT::BSH, const uint8_t ANTIQUANT_MODE = 0,
-          const bool SHARED_PREFIX = false, typename... Args>
+          const bool SHARED_PREFIX = false, LAYOUT KV_LAYOUT_T = LAYOUT::BSH, typename... Args>
 struct IFAType {
     using queryType = Q_T;
     using kvType = KV_T;
@@ -190,6 +190,7 @@ struct IFAType {
     static constexpr LAYOUT layout = LAYOUT_T;
     static constexpr uint8_t antiquantMode = ANTIQUANT_MODE;
     static constexpr bool sharedPrefix = SHARED_PREFIX;
+    static constexpr LAYOUT kvLayout = KV_LAYOUT_T;
 };
 
 constexpr uint32_t FP32_BLOCK_ELEMENT_NUM = BYTE_BLOCK / sizeof(float);
@@ -690,6 +691,40 @@ private:
     TEventID srcEventIds_[BUFFER_NUM];
     TEventID dstEventIds_[BUFFER_NUM];
     uint8_t bufferId_ = 0;
+};
+
+#define PRE_LOAD_NUM_MLA 2
+struct ExtraInfoMla {
+    uint32_t loop;
+    uint32_t bIdx;
+    uint32_t n2Idx;
+    uint32_t gIdx;
+    uint32_t s2Idx;
+    uint32_t bn2IdxInCurCore;
+    uint32_t curSInnerLoopTimes;
+    uint64_t tensorAOffset;
+    uint64_t tensorBOffset;
+    uint64_t tensorARopeOffset;
+    uint64_t tensorBRopeOffset;
+    uint64_t attenOutOffset;
+    uint64_t pseShiftCoreOffset;
+    uint64_t attenMaskOffset;
+    uint64_t antiqKeyParamOffset;
+    uint64_t antiqValueParamOffset;
+    uint64_t antiqKeyParamOffsetPerToken;
+    uint64_t antiqValueParamOffsetPerToken;
+    uint64_t perChannelQuantOffset;
+    uint32_t actualSingleProcessSInnerSize;
+    uint32_t actualSingleProcessSInnerSizeAlign;
+    bool isFirstSInnerLoop;
+    bool needSetOrgShape;
+    bool isChangeBatch;
+    uint32_t s2BatchOffset;
+    uint32_t gSize;
+    uint32_t s1Size;
+    uint32_t s2Size;
+    uint32_t gSizeV;
+    uint32_t gSizeVStart;
 };
 
 #endif // IFA_PUBLIC_DEFINE_H
