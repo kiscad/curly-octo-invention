@@ -145,6 +145,11 @@ src:
             options:
               - grouped_matmul
 
+    grouped_matmul_swiglu:
+      module: True
+      src:
+        - src/transformer/grouped_matmul_swiglu
+
     incre_flash_attention:
       module: True
       src:

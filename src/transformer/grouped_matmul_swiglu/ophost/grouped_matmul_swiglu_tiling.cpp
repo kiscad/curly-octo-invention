@@ -45,7 +45,7 @@ struct GMMSwigluCompileInfo {
 };
 
 static uint64_t CalcMaxTmpSize(const uint32_t row, const uint64_t n) {
-  std::vector<int64_t> shape_vec = {row * n};
+  std::vector<int64_t> shape_vec = {static_cast<int64_t>(row * n)};
   Shape shape(shape_vec);
   uint32_t max;
   uint32_t min;
