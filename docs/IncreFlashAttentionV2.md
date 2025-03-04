@@ -108,7 +108,7 @@
 
   - numKeyValueHeads（int64\_t，计算输入 ）：Host侧的int64\_t，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景，默认为0，表示和query的head个数相等；numHeads与numKeyValueHeads的比值不能大于64。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
-    - Atlas 推理系列加速卡产品：仅支持默认值0
+    - Atlas 推理系列加速卡产品：仅支持取值0
 
   - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，[数据格式](common/数据格式.md)支持ND。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、INT8、BFLOAT16

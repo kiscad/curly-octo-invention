@@ -62,11 +62,11 @@
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8
       - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
 
-  - pseShift（aclTensor\*，计算输入）：Device侧的aclTensor，可选参数。不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。输入shape类型需为（B, N, Q_S, KV_S）或（1, N, Q_S, KV_S），其中Q_S为query的shape中的S，KV_S为key和value的shape中的S。对于pseShift的KV_S为非32对齐的场景，建议padding到32字节来提高性能，多余部分的填充值不做要求。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](# 约束与限制)。
+  - pseShift（aclTensor\*，计算输入）：Device侧的aclTensor，可选参数。不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。输入shape类型需为（B, N, Q_S, KV_S）或（1, N, Q_S, KV_S），其中Q_S为query的shape中的S，KV_S为key和value的shape中的S。对于pseShift的KV_S为非32对齐的场景，建议padding到32字节来提高性能，多余部分的填充值不做要求。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16，且在pseShift为FLOAT16类型时，要求此时的query为FLOAT16或INT8类型，而在pseShift为BFLOAT16类型时，要求此时的query为BFLOAT16类型。在query、key、value为FLOAT16且pseShift存在的情况下，默认走高精度模式
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
-  - attenMask（aclTensor\*，计算输入）：Device侧的aclTensor，代表下三角全为0上三角全为负无穷的倒三角mask矩阵，不支持[非连续的Tensor](common/非连续的Tensor.md)。[数据格式](common/数据格式.md)支持ND。如果不使用该功能可传入nullptr。通常建议shape输入Q_S, KV_S; B, Q_S, KV_S; 1, Q_S, KV_S; B, 1, Q_S, KV_S; 1, 1, Q_S, KV_S，其中Q_S为query的shape中的S，KV_S为key和value的shape中的S，对于attenMask的KV_S为非32对齐的场景，建议padding到32对齐来提高性能，多余部分填充成1。综合约束请见[约束与限制](# 约束与限制)。
+  - attenMask（aclTensor\*，计算输入）：Device侧的aclTensor，代表下三角全为0上三角全为负无穷的倒三角mask矩阵，不支持[非连续的Tensor](common/非连续的Tensor.md)。[数据格式](common/数据格式.md)支持ND。如果不使用该功能可传入nullptr。通常建议shape输入Q_S, KV_S; B, Q_S, KV_S; 1, Q_S, KV_S; B, 1, Q_S, KV_S; 1, 1, Q_S, KV_S，其中Q_S为query的shape中的S，KV_S为key和value的shape中的S，对于attenMask的KV_S为非32对齐的场景，建议padding到32对齐来提高性能，多余部分填充成1。综合约束请见[约束与限制](#约束与限制)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持BOOL、INT8和UINT8
       - Atlas 推理系列加速卡产品：仅支持BOOL
 
@@ -110,11 +110,11 @@
 
   - preTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和前几个Token计算关联。用户不特意指定时可传入默认值2147483647。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
-      - Atlas 推理系列加速卡产品：仅支持默认值2147483647
+      - Atlas 推理系列加速卡产品：仅支持取值2147483647
 
   - nextTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和后几个Token计算关联。用户不特意指定时可传入默认值0。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
-      - Atlas 推理系列加速卡产品：仅支持默认值0和2147483647
+      - Atlas 推理系列加速卡产品：仅支持取值0和2147483647
 
   - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND（输入为BNSD时，输出格式为BSND）。用户不特意指定时可传入默认值"BSH"。
     
@@ -123,7 +123,7 @@
 
   - numKeyValueHeads（int64\_t，计算输入）：Host侧的int，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景。用户不特意指定时可传入默认值0，表示key/value和query的head个数相等。限制：需要满足numHeads整除numKeyValueHeads，numHeads与numKeyValueHeads的比值不能大于64，且在BSND、BNSD、BNSD_BSND场景下，需要与shape中的key/value的N轴shape值相同，否则报错。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
-      - Atlas 推理系列加速卡产品：仅支持默认值0
+      - Atlas 推理系列加速卡产品：仅支持取值0
 
   - sparseMode（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT64。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
@@ -132,10 +132,10 @@
       -  sparseMode为2时，代表leftUpCausal模式的mask，需要传入优化后的attenmask矩阵（2048\*2048）。
       -  sparseMode为3时，代表rightDownCausal模式的mask，均对应以左顶点为划分的下三角场景，需要传入优化后的attenmask矩阵（2048\*2048）。
       -  sparseMode为4时，代表band模式的mask，需要传入优化后的attenmask矩阵（2048\*2048）。
-      -  sparseMode为5、6、7、8时，分别代表prefix、global、dilated、block\_local，**均暂不支持**。用户不特意指定时可传入默认值0。综合约束请见[约束与限制](# 约束与限制)。
-    - Atlas 推理系列加速卡产品：仅支持默认值0
+      -  sparseMode为5、6、7、8时，分别代表prefix、global、dilated、block\_local，**均暂不支持**。用户不特意指定时可传入默认值0。综合约束请见[约束与限制](#约束与限制)。
+    - Atlas 推理系列加速卡产品：仅支持取值0
 
-  - innerPrecise（int64\_t，计算输入）：Host侧的int，一共4种模式：0、1、2、3。一共两位bit位，第0位（bit0）表示高精度或者高性能选择，第1位（bit1）表示是否做行无效修正。数据类型支持INT64。Q_S>1时，sparse_mode为0或1，并传入用户自定义mask的情况下，建议开启行无效。综合约束请见[约束与限制](# 约束与限制)。
+  - innerPrecise（int64\_t，计算输入）：Host侧的int，一共4种模式：0、1、2、3。一共两位bit位，第0位（bit0）表示高精度或者高性能选择，第1位（bit1）表示是否做行无效修正。数据类型支持INT64。Q_S>1时，sparse_mode为0或1，并传入用户自定义mask的情况下，建议开启行无效。综合约束请见[约束与限制](#约束与限制)。
     - innerPrecise为0时，代表开启高精度模式，且不做行无效修正。
     
     - innerPrecise为1时，代表高性能模式，且不做行无效修正。
