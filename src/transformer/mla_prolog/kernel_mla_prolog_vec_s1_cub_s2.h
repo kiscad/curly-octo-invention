@@ -304,15 +304,9 @@
      int64_t weightUkOffset;
      int64_t qnResOffset;   // BS, N, Dq
      int64_t mmQnLoopTime;
-     if (blockIdx_ < 16) {
-         mmQnLoopTime = int64_t(baseParams_->numHeadSize / 32U);
+     if (blockIdx_ < baseParams_->mm4BlockNum) {
+         mmQnLoopTime = int64_t(baseParams_->numHeadSize / 32U * 2U);
          int64_t numHeadOffset = blockIdx_ * mmQnLoopTime;
-         qcOffset = int64_t(baseParams_->dimHeadSizeQc + baseParams_->dimHeadRope) * numHeadOffset;  // (128 + 64) * idx
-         weightUkOffset = int64_t(baseParams_->dimHeadSizeQc) * int64_t(baseParams_->headSizeCkv) * numHeadOffset;   // (128 * 512) * idx
-         qnResOffset = int64_t(baseParams_->headSizeCkv) * numHeadOffset;
-     } else {
-         mmQnLoopTime = int64_t(baseParams_->numHeadSize / 32U) * 2;
-         int64_t numHeadOffset = (blockIdx_ - 8) * mmQnLoopTime;
          qcOffset = int64_t(baseParams_->dimHeadSizeQc + baseParams_->dimHeadRope) * numHeadOffset;  // (128 + 64) * idx
          weightUkOffset = int64_t(baseParams_->dimHeadSizeQc) * int64_t(baseParams_->headSizeCkv) * numHeadOffset;   // (128 * 512) * idx
          qnResOffset = int64_t(baseParams_->headSizeCkv) * numHeadOffset;
@@ -435,7 +429,6 @@
      if (blockIdx_ >= baseParams_->mm4BlockNum) {
          return;
      }
-     // int64_t subLoopTimes = (blockIdx_ < 16) ? 1 : 2;
      // MatmulQcQr ──> MatmulQn ──> query_out
      // [32, 128] * [128, 512] = [32, 512]
      // [32, 2, 128] * [2, 128, 512] = [32, 2, 512]

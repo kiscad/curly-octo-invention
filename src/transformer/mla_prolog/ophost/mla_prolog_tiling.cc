@@ -197,8 +197,7 @@ ge::graphStatus MlaPrologTiling::FillMatmul3Tiling()
 ge::graphStatus MlaPrologTiling::FillMatmul4Tiling()
 {
     uint32_t M = stepBatchSize_;
-    mm4BlockNum_ = aicNum_;
-    singlecoreHeadSizeCkvKr_ = (headSizeCkv_ + dimHeadSizeQc_) / mm4BlockNum_;
+    mm4BlockNum_ = 16U;
 
     matmul_tiling::DataType bmm4DataType;
     if (!GetMatmulType(mmDateType_, &bmm4DataType)) {

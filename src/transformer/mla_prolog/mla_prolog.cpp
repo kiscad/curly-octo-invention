@@ -59,7 +59,7 @@ extern "C" __global__ __aicore__ void mla_prolog(__gm__ uint8_t *tokenX, __gm__ 
     } else if (TILING_KEY_IS(10000000000000001)) {
         // input int8, cache_mode PA_BSND
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, int8_t, CACHE_MODE::CACHE_MODE_PA_BSND);
-    } else if (TILING_KEY_IS(10000000000000003)) {
+    } else if (TILING_KEY_IS(10000000000000002)) {
         // input int8, cache_mode PA_NZ
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, int8_t, CACHE_MODE::CACHE_MODE_PA_NZ);
     } else if (TILING_KEY_IS(10000000000000010)) {
