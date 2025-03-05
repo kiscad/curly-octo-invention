@@ -145,12 +145,6 @@ BEGIN_TILING_DATA_DEF(PromptAttentionSeqParams)
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionSeqParamsOp, PromptAttentionSeqParams)
 
-BEGIN_TILING_DATA_DEF(PromptAttentionSplitCoreParams)
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, startBlkArray);
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, endBlkArray);
-END_TILING_DATA_DEF;
-REGISTER_TILING_DATA_CLASS(PromptAttentionSplitCoreParamsOp, PromptAttentionSplitCoreParams);
-
 BEGIN_TILING_DATA_DEF(PromptAttentionSingleCoreParams)
     TILING_DATA_FIELD_DEF(uint32_t, singleProcessSInnerSize);
     TILING_DATA_FIELD_DEF(uint32_t, singleProcessSOuterSize);
@@ -225,10 +219,7 @@ REGISTER_TILING_DATA_CLASS(PromptFlashAttention, PromptFlashAttentionTilingData)
 
 BEGIN_TILING_DATA_DEF(PromptFlashAttentionBaseApiTilingData)
     TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionBaseApiBaseParams, promptAttentionBaseApiBaseParams);
-    TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionSplitCoreParams, promptAttentionSplitCoreParams);
 END_TILING_DATA_DEF;
-REGISTER_TILING_DATA_CLASS(PromptFlashAttention_1000000000000112288, PromptFlashAttentionBaseApiTilingData)
-REGISTER_TILING_DATA_CLASS(PromptFlashAttention_1000000000000122288, PromptFlashAttentionBaseApiTilingData)
 REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000002004000012, PromptFlashAttentionBaseApiTilingData)
 REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000000004001012, PromptFlashAttentionBaseApiTilingData)
 REGISTER_TILING_DATA_CLASS(PromptFlashAttention_2000000010004001012, PromptFlashAttentionBaseApiTilingData)
@@ -355,9 +346,9 @@ protected:
     ge::graphStatus CheckBaseApiRequiredInput(ContextParamsForPFATiling& contextKeyParams);
     ge::graphStatus CheckBaseApiOptionalInput(ContextParamsForPFATiling& contextKeyParams);
     ge::graphStatus CheckBaseApiPse(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* pseShiftShape);
-    void SetBaseApiTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths,
+    void SetBaseApiTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
                             std::vector<int64_t>& actualSeqLengthsKV);
-    void SetBaseApiSeqTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths,
+    void SetBaseApiSeqTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths, 
                                 std::vector<int64_t>& actualSeqLengthsKV);
 
     ge::graphStatus CheckBaseApiMaskBasic(ContextParamsForPFATiling &contextKeyParams,
@@ -378,7 +369,6 @@ protected:
     void SetBaseApiOtherMaskInfo(ContextParamsForPFATiling &contextKeyParams, const gert::StorageShape *pseShiftShape);
     ge::graphStatus SetBaseApiAlibiMaskInfo(ContextParamsForPFATiling &contextKeyParams,
                                             const gert::StorageShape *pseShiftShape);
-    ge::graphStatus AtbSplitBlock(ContextParamsForPFATiling& contextKeyParams);
 
 protected:
     ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;

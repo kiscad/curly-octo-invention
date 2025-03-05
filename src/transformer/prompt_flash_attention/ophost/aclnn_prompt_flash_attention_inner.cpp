@@ -135,6 +135,11 @@ static aclnnStatus CheckDimsAndLayout(const aclTensor *query, const aclTensor *k
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
                 "layout is BSND, input shape dim should be 4, but got %lu", qDimNum);
         return ACLNN_ERR_PARAM_INVALID;
+    } else if ((qDimNum != DIM_NUM_3) && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_3 && (inputLayout[LAYOUT_STR_LENGTH_0] == 'B' && inputLayout[LAYOUT_STR_LENGTH_1] == 'S' &&
+               inputLayout[LAYOUT_STR_LENGTH_2] == 'H')) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID,
+                "layout is BSH, input shape dim should be 3, but got %lu", qDimNum);
+        return ACLNN_ERR_PARAM_INVALID;
     } else if ((qDimNum != DIM_NUM_3) && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_3 && (inputLayout[LAYOUT_STR_LENGTH_0] == 'N' && inputLayout[LAYOUT_STR_LENGTH_1] == 'S' &&
                inputLayout[LAYOUT_STR_LENGTH_2] == 'D')) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
@@ -190,17 +195,8 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
     // query: (B,S1,N1*D)
     // key/value: (B,S2,N2*D)
     if (shapeInfo.dimNum == DIM_NUM_3 && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_3 && inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'H') {
-        uint64_t dSize = 0;
-        uint64_t dSizeV = 0;
-        if (qShape[INDEX_3] == 16) {
-            // NZ 格式
-            dSize = qShape[1] * 16 / headNum;
-            dSizeV = headNumKV == 0 ? vShape[1] * 16 / headNum :  vShape[1] * 16 / headNumKV;
-        } else {
-            dSize = qShape[INDEX_2] / headNum;
-            dSizeV = headNumKV == 0 ? vShape[INDEX_2] / headNum : vShape[INDEX_2] / headNumKV;
-        }
-
+        uint64_t dSize = qShape[2] / headNum;
+        uint64_t dSizeV = headNumKV == 0 ? vShape[INDEX_2] / headNum : vShape[INDEX_2] / headNumKV;
         if (dSize == 0) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input query shape is (B[%ld], S[%ld], H[%ld]), input num_head N is %ld, "
                     "corresponding headsize D = H/N = %ld, is invalid.",
@@ -209,15 +205,6 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
         }
 
         shapeInfo.axes.b = qShape[0];
-        if (qShape[INDEX_3] == 16) {
-            shapeInfo.axes.n2 = kShape[1] * 16 / dSize;
-            shapeInfo.axes.s1 = qShape[INDEX_2];
-            shapeInfo.axes.s2 = kShape[INDEX_2];
-        } else {
-            shapeInfo.axes.n2 = kShape[INDEX_2] / dSize;
-            shapeInfo.axes.s1 = qShape[1];
-            shapeInfo.axes.s2 = kShape[1];
-        }
         shapeInfo.axes.n2 = kShape[INDEX_2] / dSize;
         shapeInfo.axes.s1 = qShape[1];
         shapeInfo.axes.s2 = kShape[1];
@@ -232,19 +219,11 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
     if (shapeInfo.dimNum == DIM_NUM_4 && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_4 && inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'N' &&
         inputLayout[INDEX_3] == 'D') {
         shapeInfo.axes.b = qShape[0];
-        if (qShape[INDEX_3] == 16) {
-            shapeInfo.axes.n2 = headNumKV;
-            shapeInfo.axes.s1 = qShape[INDEX_2];
-            shapeInfo.axes.s2 = kShape[INDEX_2];
-            shapeInfo.axes.d = qShape[1] * 16 / headNum;
-            shapeInfo.axes.dV = vShape[1] * 16 / headNumKV;
-        } else {
-            shapeInfo.axes.n2 = kShape[INDEX_2];
-            shapeInfo.axes.s1 = qShape[1];
-            shapeInfo.axes.s2 = kShape[1];
-            shapeInfo.axes.d = qShape[INDEX_3];
-            shapeInfo.axes.dV = vShape[INDEX_3];
-        }
+        shapeInfo.axes.n2 = kShape[INDEX_2];
+        shapeInfo.axes.s1 = qShape[1];
+        shapeInfo.axes.s2 = kShape[1];
+        shapeInfo.axes.d = qShape[INDEX_3];
+        shapeInfo.axes.dV = vShape[INDEX_3];
         shapeInfo.inputLayout = InputLayout::BSND;
         shapeInfo.l0InputLayoutStr = "BSND";
     }
@@ -266,21 +245,12 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
     // key/value: (B,N2,S2,D)
     if (shapeInfo.dimNum == DIM_NUM_4 && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_4 && inputLayout[0] == 'B' && inputLayout[1] == 'N' && inputLayout[2] == 'S' &&
         inputLayout[INDEX_3] == 'D') {
-        if (qShape[INDEX_3] == 16) {
-            shapeInfo.axes.b = qShape[0] / headNum;
-            shapeInfo.axes.n2 = headNumKV;
-            shapeInfo.axes.s1 = qShape[INDEX_2];
-            shapeInfo.axes.s2 = kShape[INDEX_2];
-            shapeInfo.axes.d = qShape[1] * 16;
-            shapeInfo.axes.dV = vShape[1] * 16;
-        } else {
-            shapeInfo.axes.b = qShape[0];
-            shapeInfo.axes.n2 = kShape[1];
-            shapeInfo.axes.s1 = qShape[INDEX_2];
-            shapeInfo.axes.s2 = kShape[INDEX_2];
-            shapeInfo.axes.d = qShape[INDEX_3];
-            shapeInfo.axes.dV = vShape[INDEX_3];
-        }
+        shapeInfo.axes.b = qShape[0];
+        shapeInfo.axes.n2 = kShape[1];
+        shapeInfo.axes.s1 = qShape[INDEX_2];
+        shapeInfo.axes.s2 = kShape[INDEX_2];
+        shapeInfo.axes.d = qShape[INDEX_3];
+        shapeInfo.axes.dV = vShape[INDEX_3];
         if (strnlen(inputLayout, LAYOUT_STR_LENGTH_9) == LAYOUT_STR_LENGTH_9 && inputLayout[4] == '_' && inputLayout[5] == 'B' && inputLayout[6] == 'S' && inputLayout[7] == 'N' &&   // 4,5,6,7 : The 5th, 6th, 7th and 8th characters
             inputLayout[8] == 'D') {  // 8 : The ninth character
             shapeInfo.inputLayout = InputLayout::BNSD_BSND;
