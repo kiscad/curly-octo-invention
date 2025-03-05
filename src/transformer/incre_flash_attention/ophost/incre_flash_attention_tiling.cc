@@ -183,7 +183,7 @@ ge::graphStatus IFATiling::SetL2CacheFlag()
         l2CacheOffFlag_ = 1;
     }
 
-    OPS_LOG_D(context_->opName, "l2CacheOffFlag_:%u, kvSize:%llu, kvTypeSize:%u, l2CacheSize:%u", l2CacheOffFlag_,
+    OPS_LOG_D(context_->opName, "l2CacheOffFlag_: %u, kvSize: %llu, kvTypeSize: %u, l2CacheSize: %u", l2CacheOffFlag_,
               kvSize, kvTypeSize, l2CacheSize);
     return ge::GRAPH_SUCCESS;
 }
@@ -589,8 +589,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
     } else {
         // pa场景必须带actual_seq_lens
         if (pageAttentionFlag_ && (!isWorkspace_)) {
-            OPS_LOG_E(context_->opName, "data of actual_seq_lengths can not be nullptr in pageAttention scene");
-            return ge::GRAPH_FAILED;
+            OPS_LOG_W(context_->opName, "data of actual_seq_lengths can not be nullptr in pageAttention scene");
         }
         maxActualseq_ = sMax_;
     }
@@ -2010,7 +2009,8 @@ ge::graphStatus IFATiling::GenTilingKey()
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
                                                             (paVal + splitKvVal), antiquantMode_, kvLayoutVal);
     }
-    OPS_LOG_D(context_->opName, "IFA tilingKey:%llu", context_->tilingKey);
+
+    OPS_LOG_D(context_->opName, "IFA tilingKey: %llu", context_->tilingKey);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -2039,7 +2039,7 @@ ge::graphStatus IFATiling::CalcBlockDim()
         }
     }
     context_->blockDim = ascendcPlatform.CalcTschBlockDim(aivNum, aicNum, aivNum); // 暂时与当前代码一致
-    OPS_LOG_D(context_->opName, "IFA block dim:%u aivNum:%u aicNum:%u", context_->blockDim, aivNum, aicNum);
+    OPS_LOG_D(context_->opName, "IFA block dim: %u aiv Num: %u aic Num: %u", context_->blockDim, aivNum, aicNum);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -2191,7 +2191,7 @@ ge::graphStatus IFATiling::ConvertContext(gert::TilingContext &context, IncreFla
     ifaContext.kvPaddingSize.desc = context.GetOptionalInputDesc(KV_PADDING_SIZE_INPUT_INDEX);
 
     auto attrs = context.GetAttrs();
-    OPS_ERR_IF(attrs == nullptr, OPS_LOG_E(context.GetNodeName(), "attrs got from ge is nullptr"),
+    OPS_ERR_IF(attrs == nullptr, OPS_LOG_E(context.GetNodeName(), "attrs got from GE is nullptr"),
                return ge::GRAPH_FAILED);
 
     ifaContext.numHeads = attrs->GetAttrPointer<uint32_t>(NUM_HEADS_ATTR_INDEX);
@@ -2202,7 +2202,7 @@ ge::graphStatus IFATiling::ConvertContext(gert::TilingContext &context, IncreFla
     ifaContext.innerPrecise = attrs->GetAttrPointer<uint32_t>(INNER_PRECISE_ATTR_INDEX);
 
     OPS_ERR_IF(context.GetWorkspaceSizes(1) == nullptr,
-               OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "workSpaceSize got from ge is nullptr"),
+               OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "workSpaceSize got from GE is nullptr"),
                return ge::GRAPH_FAILED);
     ifaContext.workSpaces = context.GetWorkspaceSizes(1);
     return ge::GRAPH_SUCCESS;
@@ -2240,7 +2240,7 @@ ge::graphStatus IFATiling::IncreFlashAttentionSetTilingData(gert::TilingContext 
                                                             IncreFlashAttentionTilingDataV2 &tilingData)
 {
     OPS_ERR_IF(context.GetRawTilingData() == nullptr,
-               OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "RawTilingData got from ge context is nullptr."),
+               OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "RawTilingData got from GE context is nullptr."),
                return GRAPH_FAILED);
     tilingData.SaveToBuffer(context.GetRawTilingData()->GetData(), context.GetRawTilingData()->GetCapacity());
     context.GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
