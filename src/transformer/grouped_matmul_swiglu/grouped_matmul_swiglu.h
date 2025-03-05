@@ -300,24 +300,16 @@ template <typename mmType, bool sync, typename CHANNELDTYPE>
 __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::UpdateVecConfig(uint32_t blockIdx, VecConfig& vecConfig)
 {
     // 第一步 读取grouplist reduceSum 计算总数据个数
-    int64_t curStartIdx = vecConfig.startIdx;
     int64_t prevM = 0;
     for (uint32_t groupIdx = 0; groupIdx < gmmSwiglu->groupListLen; groupIdx++){
         int64_t currM = groupListGM.GetValue(groupIdx);
         int64_t tempM = currM - prevM;
         prevM = currM;
         vecConfig.M += tempM;
-        if (curStartIdx >= 0 && curStartIdx - tempM < 0) {
-            vecConfig.curGroupIdx = groupIdx;
-            vecConfig.nextUpadteInterVal = tempM - curStartIdx;
-        }
-        curStartIdx -= tempM;
     }
-
     // 第二步 计算分核
     uint32_t eachCoreTaskNum = (vecConfig.M + aivCoreNum - 1) / aivCoreNum;
     vecConfig.usedCoreNum = vecConfig.M >= aivCoreNum ? aivCoreNum : vecConfig.M;
-
     uint32_t tailCoreIdx = vecConfig.M - (eachCoreTaskNum - 1) * vecConfig.usedCoreNum;
     vecConfig.taskNum = blockIdx < tailCoreIdx ? eachCoreTaskNum : eachCoreTaskNum - 1;
     vecConfig.startIdx = blockIdx < tailCoreIdx 
@@ -326,7 +318,18 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::UpdateVecCo
     vecConfig.curIdx = vecConfig.startIdx;
     vecConfig.startOffset = vecConfig.startIdx * gmmSwiglu->tokenLen;
     vecConfig.curOffset = vecConfig.startOffset;
-
+    int64_t curStartIdx = vecConfig.startIdx;
+    prevM = 0;
+    for (uint32_t groupIdx = 0; groupIdx < gmmSwiglu->groupListLen; groupIdx++){
+        int64_t currM = groupListGM.GetValue(groupIdx);
+        int64_t tempM = currM - prevM;
+        prevM = currM;
+        if (curStartIdx >= 0 && curStartIdx - tempM < 0) {
+            vecConfig.curGroupIdx = groupIdx;
+            vecConfig.nextUpadteInterVal = tempM - curStartIdx;
+        }
+        curStartIdx -= tempM;
+    }
     // 第三步 计算总数据量
     vecConfig.outLoopNum = (vecConfig.taskNum + gmmSwiglu->maxProcessRowNum - 1) / gmmSwiglu->maxProcessRowNum;
     vecConfig.tailLoopNum = vecConfig.taskNum % gmmSwiglu->maxProcessRowNum;
@@ -358,10 +361,10 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::customDataC
 
     for (uint32_t i = 0; i < vecConfig.innerLoopNum; i++){
         float scale = perTokenScaleGM.GetValue(vecConfig.curIdx);
-        // PRINTF("scale %f", scale);
         set_flag(PIPE_S, PIPE_V, EVENT_ID0);
         wait_flag(PIPE_S, PIPE_V, EVENT_ID0);
         Muls(_inMMLocal_2[i * gmmSwiglu->tokenLen], _inMMLocal_2[i * gmmSwiglu->tokenLen], scale, gmmSwiglu->tokenLen);
+        vecConfig.curIdx++;
     }
     mmOutQueue.EnQue(_inMMLocal_2);
 }
@@ -371,7 +374,13 @@ template <typename DTYPE_CS>
 __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::UpdateChannelScale(uint32_t loopIdx){
     // 更新perChannel
     if (unlikely(vecConfig.nextUpadteInterVal == 0)) {
-        vecConfig.curGroupIdx++;
+        int64_t loop = gmmSwiglu->groupListLen - vecConfig.curGroupIdx;
+        while (loop--) {
+            int64_t curTemp = groupListGM.GetValue(vecConfig.curGroupIdx);
+            vecConfig.curGroupIdx++;
+            int64_t nextTemp = groupListGM.GetValue(vecConfig.curGroupIdx);
+            if(nextTemp != curTemp){break;}
+        }
         LocalTensor<float> _inChannel = perChannelScaleInQueue.DeQue<float>();
         DataCopyExtParams copyParams{1, static_cast<uint32_t>(gmmSwiglu->tokenLen * sizeof(DTYPE_CS)), 0, 0, 0};
         DataCopyPadExtParams<DTYPE_CS> padParams{false, 0 ,0, 0};
@@ -383,7 +392,7 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::UpdateChann
         } else {
             DataCopyPad(_inChannel, perChannelScaleGM[vecConfig.curGroupIdx * gmmSwiglu->tokenLen], copyParams, padParams);
         }
-        vecConfig.nextUpadteInterVal = groupListGM.GetValue(vecConfig.curGroupIdx);
+        vecConfig.nextUpadteInterVal = groupListGM.GetValue(vecConfig.curGroupIdx) - groupListGM.GetValue(vecConfig.curGroupIdx);
         PipeBarrier<PIPE_ALL>();
         perChannelScaleInQueue.EnQue(_inChannel);
     }
@@ -436,7 +445,7 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::Quant(uint3
     PipeBarrier<PIPE_ALL>();
     WholeReduceMax(workspaceLocal, workspaceLocal, (gmmSwiglu->tokenLen / 2) / 64, 1, 1, 1, 8, ReduceOrder::ORDER_ONLY_VALUE);
     PipeBarrier<PIPE_ALL>();
-    float quantScale = workspaceLocal.GetValue(0) / 127;
+    float quantScale = workspaceLocal.GetValue(0) / 127.0f;
     PipeBarrier<PIPE_ALL>();
     LocalTensor<float> quantScaleLocal = quantScaleOutQueue.DeQue<float>();
     PipeBarrier<PIPE_ALL>();
