@@ -121,6 +121,11 @@ src:
         - src/transformer/flash_attention_score_grad/OWNERS
         - tests/ut/ops_test/src/transformer/detect_flash_attention/OWNERS
 
+    detect_mat_mul:
+      module: True
+      src:
+        - src/transformer/detect_mat_mul
+
     ffn:
       module: True
       src:

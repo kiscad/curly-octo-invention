@@ -19,6 +19,7 @@ BUILD_DIR=${CURRENT_DIR}/build
 OUTPUT_DIR=${CURRENT_DIR}/output
 USER_ID=$(id -u)
 PARENT_JOB="false"
+HOST_TILING="false"
 CHECK_COMPATIBLE="true"
 ASAN="false"
 UBSAN="false"
@@ -225,6 +226,10 @@ while [[ $# -gt 0 ]]; do
         PARENT_JOB="true"
         shift
         ;;
+    --enable_host_tiling)
+        HOST_TILING="true"
+        shift
+        ;;
     --disable-check-compatible|--disable-check-compatiable)
         CHECK_COMPATIBLE="false"
         shift
@@ -357,6 +362,10 @@ fi
 
 if [ -n "${OPS_COMPILE_OPTIONS}" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DOPS_COMPILE_OPTIONS=${OPS_COMPILE_OPTIONS}"
+fi
+
+if [ "${HOST_TILING}" == "true"];then
+    CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_HOST_TILING=true"
 fi
 
 if [ -n "${ascend_package_path}" ];then
