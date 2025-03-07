@@ -92,10 +92,10 @@
       - Atlas 推理系列产品：数据类型支持UINT64，功能暂不支持，需传空指针。
   -   offsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的偏移量，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas 推理系列产品：功能暂不支持，需传空指针。
-  -   antiquantScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的缩放因子，[数据格式](common/数据格式.md)支持ND，长度与weight相同。综合约束请参见[约束与限制](# 约束与限制)。
+  -   antiquantScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的缩放因子，[数据格式](common/数据格式.md)支持ND，长度与weight相同。综合约束请参见[约束与限制](#约束与限制)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16。
       - Atlas 推理系列产品：数据类型支持FLOAT16，功能暂不支持，需传空指针。
-  -   antiquantOffsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的偏移量，[数据格式](common/数据格式.md)支持ND，长度与weight相同。综合约束请参见[约束与限制](# 约束与限制)。
+  -   antiquantOffsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的偏移量，[数据格式](common/数据格式.md)支持ND，长度与weight相同。综合约束请参见[约束与限制](#约束与限制)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16。
       - Atlas 推理系列产品：数据类型支持FLOAT16，功能暂不支持，需传空指针。
   -   perTokenScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的由x量化引入的缩放因子，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，只支持1维且长度与x相同。

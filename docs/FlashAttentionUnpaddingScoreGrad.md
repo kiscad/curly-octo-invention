@@ -67,13 +67,13 @@ Atlas A2 训练系列产品
 ### aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize
 
 - **参数说明：**
-  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](# 约束与限制)。
+  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#约束与限制)。
 
-  - keyIn（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](# 约束与限制)。
+  - keyIn（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#约束与限制)。
 
-  - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](# 约束与限制)。
+  - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#约束与限制)。
 
-  - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持、FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](# 约束与限制)。
+  - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持、FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#约束与限制)。
 
   - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，表示位置编码。数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024。alibi位置编码场景，preTokens和nextTokens必须配置下三角，且Sq和Skv是等长的。
 
@@ -87,19 +87,19 @@ Atlas A2 训练系列产品
 
   - paddingMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，**预留参数暂未使用，调用时该参数需传空**。
 
-  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max,S2Max\]。综合约束请见[约束与限制](# 约束与限制)。如不使用该参数，可传入nullptr。
+  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max,S2Max\]。综合约束请见[约束与限制](#约束与限制)。如不使用该参数，可传入nullptr。
 
-  - softmaxMaxOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](# 约束与限制)。
+  - softmaxMaxOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#约束与限制)。
 
-  - softmaxSumOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](# 约束与限制)。
+  - softmaxSumOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#约束与限制)。
 
   - softmaxInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，**预留参数暂未使用，调用时该参数需传空**。
 
   - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型和shape与query一致，[数据格式](common/数据格式.md)支持ND。
 
-  - prefixOptional（aclIntArray\*，计算输入）：Device侧的aclTensor，代表prefix稀疏计算场景每个Batch的N值。数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](# 约束与限制)。如不使用该参数，可传入nullptr。
+  - prefixOptional（aclIntArray\*，计算输入）：Device侧的aclTensor，代表prefix稀疏计算场景每个Batch的N值。数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#约束与限制)。如不使用该参数，可传入nullptr。
 
-  - actualSeqQLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64。[数据格式](common/数据格式.md)支持ND。描述了每个Batch对应的query S大小。综合约束请见[约束与限制](# 约束与限制)。
+  - actualSeqQLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64。[数据格式](common/数据格式.md)支持ND。描述了每个Batch对应的query S大小。综合约束请见[约束与限制](#约束与限制)。
 
   - actualSeqKvLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64。[数据格式](common/数据格式.md)支持ND。描述了每个Batch对应的key/value S大小。
 
@@ -113,13 +113,13 @@ Atlas A2 训练系列产品
 
   - scaleValue（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。一般设置为D^-0.5。
 
-  - keepProb（double，计算输入）：Host侧的double，代表dropMaskOptional中1的比例，数据类型支持DOUBLE。综合约束请见[约束与限制](# 约束与限制)。一般设置为1.0。
+  - keepProb（double，计算输入）：Host侧的double，代表dropMaskOptional中1的比例，数据类型支持DOUBLE。综合约束请见[约束与限制](#约束与限制)。一般设置为1.0。
 
   - preTokens（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，数据类型支持INT64。用户不特意指定时可传入默认值2147483647。
 
   - nextTokens（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，数据类型支持INT64。用户不特意指定时可传入默认值2147483647。
 
-  - headNum（int64\_t，计算输入）：Host侧的int64\_t，代表head个数，数据类型支持INT64。综合约束请见[约束与限制](# 约束与限制)。
+  - headNum（int64\_t，计算输入）：Host侧的int64\_t，代表head个数，数据类型支持INT64。综合约束请见[约束与限制](#约束与限制)。
 
   - inputLayout（string\*，计算输入）：Host侧的string，代表输入query、keyIn、value的数据排布格式，支持TND。
 
