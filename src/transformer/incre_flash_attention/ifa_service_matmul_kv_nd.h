@@ -698,7 +698,6 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm1(const ExtraInfoMla &info)
     CopyInMm1AToL1(qTensor, info);
     CopyInMm1ARopeToL1(qRopeTensor, info);
     SetFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
-    WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
 
     const uint32_t nSplitSize = 64; // n方向切分
     uint32_t nloops = (info.actualSingleProcessSInnerSize + nSplitSize - 1) / nSplitSize;
@@ -760,7 +759,6 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm1(const ExtraInfoMla &info)
             CopyInMm1BRopeToL1(kRopeTensor, info, n, subNSizeAct); // 拷贝 64 * 64
         }
         SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
-        WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
 
         uint32_t kSplitSize = (mSize <= 64) ? 256 : 128;
         uint32_t kSize = BlockAlign<KV_T>(headDim) + BlockAlign<KV_T>(headDimRope);
@@ -777,17 +775,17 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm1(const ExtraInfoMla &info)
 
             WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0A_PP_SIZE / sizeof(KV_T))];
-
+            if (n == 0 && k == 0) {
+                WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
+            }
             LoadDataMm1A(aL0Tensor, qTensor, k, kSplitSize, mSize, subKSize);
-
-            SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-            WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-
-            WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
             LocalTensor<KV_T> bL0Tensor = bL0TensorPingPong[(bL0BufIter % 2) * (L0B_PP_SIZE / sizeof(KV_T))];
 
+            if (k == 0) {
+                WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
+            }
             LoadDataMm1B(bL0Tensor, kTensor, k, kSplitSize, subKSize, subNSize);
-
+            
             SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
             WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
 
@@ -803,8 +801,6 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm1(const ExtraInfoMla &info)
 
             SetFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             aL0BufIter++;
-
-            SetFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
             bL0BufIter++;
         }
 
@@ -846,7 +842,6 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm2(const ExtraInfoMla &info)
     WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0 + qL1BufIter % 2);
     CopyInMm2AToL1(pTensor, info);
     SetFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
-    WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
 
     uint32_t nSplitSize = (mSize <= 64) ? 256 : 128;
     uint32_t nLoops = (nSize + nSplitSize - 1) / nSplitSize;
@@ -917,18 +912,20 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm2(const ExtraInfoMla &info)
             }
 
             SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
-            WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
 
             WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
 
+            if (n == 0 && k == 0) {
+                WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0 + qL1BufIter % 2);
+            }
             LoadDataMm2A(aL0Tensor, pTensor, mSize, k, subKSize); // 64 * 128
-
-            SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-            WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
 
             uint32_t nL0Loops = nSplitSize / 128;
             for (uint32_t i = 0; i < nL0Loops; i++) { // nSplitSize(256) 按照 128 切分两份，这里需要处理尾块
+                if (i == 0) {
+                    WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
+                }
                 WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
                 LocalTensor<KV_T> bL0Tensor = bL0TensorPingPong[(bL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
 
