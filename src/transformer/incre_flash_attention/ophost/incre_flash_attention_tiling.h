@@ -59,6 +59,7 @@ TILING_DATA_FIELD_DEF(uint32_t, pseShiftFlag)
 TILING_DATA_FIELD_DEF(uint32_t, pseShiftB)
 TILING_DATA_FIELD_DEF(uint32_t, pseShiftS)
 TILING_DATA_FIELD_DEF(uint32_t, selectWithByteMaskTmpMinSize)
+TILING_DATA_FIELD_DEF(uint32_t, actualLenDimsQ)
 TILING_DATA_FIELD_DEF(uint32_t, actualLenDims)
 TILING_DATA_FIELD_DEF(uint32_t, kvPaddingFlag)
 TILING_DATA_FIELD_DEF(uint32_t, msdIterNum)
@@ -76,7 +77,11 @@ END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionBaseParamsOp, IncreFlashAttentionBaseParams)
 
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionCoreParams)
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreBEnd);
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreN2End);
 TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSidxEnd); // 50:MAX_CORE_NUM  coreSidxEnd数组首地址要保证8字节对齐
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreS1OuterEnd);
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreS2End);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionCoreParamsOp, IncreFlashAttentionCoreParams);
 
@@ -89,6 +94,7 @@ TILING_DATA_FIELD_DEF(uint32_t, formerCoreNum);
 TILING_DATA_FIELD_DEF(uint32_t, blockSplitBn2Range);
 TILING_DATA_FIELD_DEF(uint32_t, tailSplitedBatchRange);
 TILING_DATA_FIELD_DEF(uint32_t, groupSplitSize);
+TILING_DATA_FIELD_DEF(uint32_t, s1SplitSize);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionSingleCoreParamsOp, IncreFlashAttentionSingleCoreParams)
 
@@ -103,14 +109,26 @@ TILING_DATA_FIELD_DEF(uint32_t, s2)
 TILING_DATA_FIELD_DEF(uint32_t, sInnerLoopSize)
 TILING_DATA_FIELD_DEF(uint32_t, accumOutSize)
 TILING_DATA_FIELD_DEF(uint32_t, logSumExpSize)
-END_TILING_DATA_DEF
+END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionSplitKVParamsOp, IncreFlashAttentionSplitKVParams)
+
+// TND的相关参数都放这里
+BEGIN_TILING_DATA_DEF(IncreFlashAttentionTNDSplitCoreParams)
+TILING_DATA_FIELD_DEF(uint32_t, tndFDCoreArrLen);
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 25, tndFDCoreBArr);
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 25, tndFDCoreN2Arr);
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 25, tndFDCoreS1Arr);
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 25, tndFDCoreKVSplitArr);
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 26, tndFDCoreStartKVSplitNum);
+END_TILING_DATA_DEF
+REGISTER_TILING_DATA_CLASS(IncreFlashAttentionTNDSplitCoreParamsOp, IncreFlashAttentionTNDSplitCoreParams)
 
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionTilingData)
 TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, bmm1TilingData);
 TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, bmm2TilingData);
 TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionBaseParams, baseParams);
 TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionSplitKVParams, splitKVParams);
+TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionTNDSplitCoreParams, tndSplitCoreParams);
 TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionCoreParams, increFlashAttentionCoreParams);
 TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionSingleCoreParams, increFlashAttentionSingleCoreParams);
 TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionSingleCoreTensorSize, increFlashAttentionSingleCoreTensorSize);
@@ -169,6 +187,7 @@ struct IncreFlashAttentionContext {
     RequiredParaInfo value;
     OptionalParaInfo pseShift;
     OptionalParaInfo attenMask;
+    OptionalParaInfo actualSeqLengthsQ;
     OptionalParaInfo actualSeqLengths;
     OptionalParaInfo deqScale1;
     OptionalParaInfo quantScale1;
@@ -240,6 +259,7 @@ enum IfaLayout : uint32_t {
     BSH_BSND = 0,
     BNSD = 1,
     NZ = 2,
+    TND = 3,
 };
 
 constexpr uint32_t BYTE_BLOCK = 32;
@@ -258,6 +278,7 @@ constexpr uint32_t L0C_SIZE = 128 * 1024;
 constexpr uint32_t DIM_BNSD = 4;
 constexpr uint32_t DIM_BNSD_OR_BNSD = 4;
 constexpr uint32_t DIM_BSH = 3;
+constexpr uint32_t DIM_TND = 3;
 constexpr uint32_t DIM_PER_TOKEN_KvSplit = 2;
 constexpr uint32_t DIM_PER_TOKEN = 3;
 constexpr uint32_t PER_CHANNEL_MODE = 0;
@@ -276,6 +297,7 @@ constexpr uint32_t DIM_PER_TENSOR = 1;
 constexpr uint32_t PER_TOKEN_N = 0;
 constexpr uint32_t PER_TOKEN_B = 1;
 constexpr uint32_t PER_TOKEN_S = 2;
+constexpr uint32_t FIA_TND_SG_BASIC_SIZE = 128;   // TND格式，cube M轴的tiling大小
 
 
 class IFATiling {
@@ -508,6 +530,7 @@ private:
     bool isOutQuantPerChnOut_ = false;
     bool isOutQuantTypeBf16_ = false;
 
+    uint32_t actualLenDimsQ_ = 0;
     uint32_t actualLenDims_ = 0;
     uint32_t maxActualseq_ = 0;
     bool isSameActualseq_ = true;
@@ -547,6 +570,7 @@ private:
     uint32_t blockSplitBn2Range_ = 0;
     uint32_t tailSplitedBatchRange_ = 0;
     uint32_t groupSplitSize_ = 0;
+    uint32_t s1SplitSize_ = 0;
     uint32_t gOuter_ = 1;
     uint32_t sparseMode_ = 3;
 
@@ -554,7 +578,7 @@ private:
     // softmaxLse
     bool softmaxLseFlag_ = false;
     bool tilingSinkFlag_ = false;
-    
+
     bool ropeFlag_ = false;
 
     bool sysPrefixFlag_ = false;
