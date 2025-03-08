@@ -99,7 +99,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
     contextKeyParams.valueAntiquantScaleShape = context->GetOptionalInputShape(VALUE_ANTIQUANT_SCALE_INDEX);
     contextKeyParams.KeyAntiquantOffsetShape = context->GetOptionalInputShape(KEY_ANTIQUANT_OFFSET_INDEX);
     contextKeyParams.valueAntiquantOffsetShape = context->GetOptionalInputShape(VALUE_ANTIQUANT_OFFSET_INDEX);
-
+ 
     contextKeyParams.KeyAntiquantScaleType = (context->GetOptionalInputDesc(KEY_ANTIQUANT_SCALE_INDEX) != nullptr) ?
                                               context->GetOptionalInputDesc(KEY_ANTIQUANT_SCALE_INDEX)->GetDataType() : contextKeyParams.inputDataType;
     contextKeyParams.valueAntiquantScaleType = (context->GetOptionalInputDesc(VALUE_ANTIQUANT_SCALE_INDEX) != nullptr) ?
@@ -108,7 +108,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
                                                 context->GetOptionalInputDesc(KEY_ANTIQUANT_OFFSET_INDEX)->GetDataType() : contextKeyParams.inputDataType;
     contextKeyParams.valueAntiquantOffsetType = (context->GetOptionalInputDesc(VALUE_ANTIQUANT_OFFSET_INDEX) != nullptr) ?
                                                  context->GetOptionalInputDesc(VALUE_ANTIQUANT_OFFSET_INDEX)->GetDataType() : contextKeyParams.inputDataType;
-
+ 
     contextKeyParams.hasKeyAntiquantScale = (context->GetOptionalInputTensor(KEY_ANTIQUANT_SCALE_INDEX) == nullptr) ? false : true ;
     contextKeyParams.hasValueAntiquantScale = (context->GetOptionalInputTensor(VALUE_ANTIQUANT_SCALE_INDEX) == nullptr) ? false : true ;
 
@@ -363,9 +363,7 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.attenOut.desc = context.GetOutputDesc(ATTENTION_OUT_INDEX);
     ifaContext.attenOut.shape = context.GetOutputShape(ATTENTION_OUT_INDEX);
 
-    ifaContext.actualSeqLengthsQ.tensor = context.GetOptionalInputTensor(ACTUAL_SEQ_Q_INDEX);
     ifaContext.actualSeqLengths.tensor = context.GetOptionalInputTensor(ACTUAL_SEQ_KV_INDEX);
-
     ifaContext.deqScale1.tensor = context.GetOptionalInputTensor(DEQUANT_SCALE1_INDEX);
     ifaContext.quantScale1.tensor = context.GetOptionalInputTensor(QUANT_SCALE1_INDEX);
     ifaContext.deqScale2.tensor = context.GetOptionalInputTensor(DEQUANT_SCALE2_INDEX);
@@ -421,7 +419,7 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     return ge::GRAPH_SUCCESS;
 }
 
-FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
+ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
 {
     if (context == nullptr) {
         OPS_LOG_E("FusedInferAttentionScore", "tiling context is nullptr!");
@@ -452,16 +450,7 @@ FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingCont
                return ge::GRAPH_FAILED);
     const string inputLayoutStr = string(attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX));
     int64_t s = 0;
-    int64_t b = 0;
-    if (inputLayoutStr == "TND") {
-        auto actualSeqQ = context->GetInputShape(ACTUAL_SEQ_Q_INDEX);
-        OPS_ERR_IF(actualSeqQ == nullptr,
-                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "actualSeqLengthsQ is null!"),
-                   return ge::GRAPH_FAILED);
-        b = actualSeqQ->GetStorageShape().GetDim(0);
-    } else {
-        b = tempQ->GetStorageShape().GetDim(0);
-    }
+    int64_t b = tempQ->GetStorageShape().GetDim(0);
     bool lseFlag = *attrs->GetAttrPointer<bool>(SOFTMAX_LSE_FLAG_INDEX);
     bool usingIFA = false;
     if (inputLayoutStr == "SH") {
@@ -469,8 +458,6 @@ FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingCont
         return ge::GRAPH_FAILED;
     } else if (inputLayoutStr == "BNSD" || inputLayoutStr == "BNSD_BSND") {
         s = tempQ->GetStorageShape().GetDim(2); // 2: When inputLayoutStr is BNSD or BNSD_BSND, the second dimension of Q is s
-    } else if (inputLayoutStr == "TND") {
-        s = tempQ->GetStorageShape().GetDim(0);
     } else {
         s = tempQ->GetStorageShape().GetDim(1);
     }
@@ -503,22 +490,6 @@ FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingCont
                                                tempOut->GetStorageShape().GetDim(1),
                                                tempOut->GetStorageShape().GetDim(2)),
                    return ge::GRAPH_FAILED);
-    } else if (inputLayoutStr == "TND") {
-        auto dim = tempQ->GetStorageShape().GetDimNum();
-        OPS_ERR_IF((dim != 3),
-                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Dim of TND Query should be 3! It's %lu now.",
-                                                                        dim),
-                    return ge::GRAPH_FAILED);
-        tempD = tempQ->GetStorageShape().GetDim(2); // 2: Obtain the second dimension
-        OPS_ERR_IF((tempQ->GetStorageShape() != tempOut->GetStorageShape()),
-                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-                                                "Layout TND and Query shape size[%ld, %ld, %ld] does NOT match "
-                                                "Attention Out shape size[%ld, %ld, %ld]!",
-                                                tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1),
-                                                tempQ->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(0),
-                                                tempOut->GetStorageShape().GetDim(1),
-                                                tempOut->GetStorageShape().GetDim(2)),
-                    return ge::GRAPH_FAILED);
     } else {
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 4),
                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 4!"),
@@ -565,7 +536,7 @@ FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingCont
     auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX);
     bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16); // mla mtp mode
 
-    if ((inputLayoutStr == "TND") || ((s == 1 || isMlaMtp ) && ((inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND")))) {
+    if ((s == 1 || isMlaMtp ) && ((inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND"))) {
         usingIFA = true;
     }
 
@@ -579,7 +550,6 @@ FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingCont
                                               .value = {nullptr, nullptr},
                                               .pseShift = {nullptr, nullptr},
                                               .attenMask = {nullptr, nullptr},
-                                              .actualSeqLengthsQ = {nullptr, nullptr}, // Initialize ifa context
                                               .actualSeqLengths = {nullptr, nullptr}, // Initialize ifa context
                                               .deqScale1 = {nullptr, nullptr},
                                               .quantScale1 = {nullptr, nullptr},

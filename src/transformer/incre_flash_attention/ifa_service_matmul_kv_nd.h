@@ -336,13 +336,11 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::CopyInMm1AToL1(LocalTensor<KV_T> &l1
                                                                                 const ExtraInfoMla &info)
 {
     auto srcGm = queryGm[info.tensorAOffset];
-    if constexpr (LAYOUT_T != LAYOUT::TND) {
-        if (qSeqSize == 1 || LAYOUT_T == LAYOUT::BNSD) {
-            CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDim, headDim);
-            return;
-        }
+    if (qSeqSize == 1 || LAYOUT_T == LAYOUT::BNSD) {
+        CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDim, headDim);
+        return;
     }
-
+    
     Nd2NzParams nd2nzPara;
     nd2nzPara.ndNum = info.s1Size;
     nd2nzPara.nValue = info.gSize;
@@ -364,7 +362,7 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::CopyInMm1ARopeToL1(LocalTensor<KV_T>
         CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDimRope, headDimRope);
         return;
     }
-
+    
     Nd2NzParams nd2nzPara;
     nd2nzPara.ndNum = info.s1Size;
     nd2nzPara.nValue = info.gSize;
@@ -687,7 +685,7 @@ template <typename IFAT>
 __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm1(const ExtraInfoMla &info)
 {
     uint32_t mSizeAct = info.gSize * info.s1Size;
-
+    
     if (info.isChangeBatch) {
         // InitKeyGm(info.bIdx);
     }
@@ -976,7 +974,7 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm2(const ExtraInfoMla &info)
             } else {
                 fixParams.quantPre = QuantMode_t::F322F16;
             }
-
+            
             if (qSeqSize == 1) {
                 Fixpipe(attentionOutGm[info.attenOutOffset + nSplitSize * n], cL0Tensor, fixParams);
             } else {
@@ -989,7 +987,7 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm2(const ExtraInfoMla &info)
                                 cL0Tensor[info.gSize * 16 * i], fixParams);
                     }
                 }
-            }
+            }   
         } else {
             Fixpipe(mm2ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n], cL0Tensor, fixParams);
         }

@@ -92,7 +92,6 @@ public:
         gert::TilingContext *ctx = nullptr;
         ge::graphStatus ret = ge::GRAPH_SUCCESS;
         gert::Tensor *actualSeqLengthsTensor = nullptr;
-        gert::Tensor *actualSeqLengthsQTensor = nullptr;
     };
 
     int64_t h;

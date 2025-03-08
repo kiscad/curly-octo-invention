@@ -174,17 +174,8 @@ enum class LAYOUT {
     BSH = 0,
     BNSD,
     BSND,
-    NZ,
-    TND
+    NZ
 };
-
-struct TNDFDSplitInfo {
-    uint32_t bIdx;
-    uint32_t n2Idx;
-    uint32_t s1Idx;
-    uint32_t kvSplitNum;  // [B, N2, S1]确定后，kv被切分的份数
-};
-
 
 template <typename Q_T, typename KV_T, typename OUT_T, typename ORIGIN_T, const bool PAGE_ATTENTION = false,
           const bool FLASH_DECODE = false, LAYOUT LAYOUT_T = LAYOUT::BSH, const uint8_t ANTIQUANT_MODE = 0,
@@ -708,11 +699,9 @@ struct ExtraInfoMla {
     uint32_t bIdx;
     uint32_t n2Idx;
     uint32_t gIdx;
-    uint32_t s1Idx;
     uint32_t s2Idx;
     uint32_t bn2IdxInCurCore;
     uint32_t curSInnerLoopTimes;
-    uint64_t tndBIdxOffset;
     uint64_t tensorAOffset;
     uint64_t tensorBOffset;
     uint64_t tensorARopeOffset;
@@ -736,8 +725,6 @@ struct ExtraInfoMla {
     uint32_t s2Size;
     uint32_t gSizeV;
     uint32_t gSizeVStart;
-    uint32_t tndIsS2SplitCore;
-    uint32_t tndCoreStartKVSplitPos;
 };
 
 #endif // IFA_PUBLIC_DEFINE_H

@@ -186,7 +186,6 @@ bool IfaCase::InitOpInfo()
                                  &quantScale1, &deqScale2, &quantScale2, &quantOffset2, &antiquantScale,
                                  &antiquantOffset, &blocktable, &kvPaddingSize});
     rst = rst && mCtx.SetOutputs({&attentionOut});
-    rst = rst && mCtx.SetTilingDataMaxSize(4392);  // 4392: the size of tiling data
     rst = rst && mCtx.SetAttrs({{"num_head", mParam.numHeads},
                                 {"scale_value", mParam.scaleValue},
                                 {"input_layout", mParam.layout},

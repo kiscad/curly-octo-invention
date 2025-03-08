@@ -136,7 +136,7 @@ bool PfaCase::InitOpInfo()
     rst = rst && mCtx.SetInputs({&query, &key, &value, &pseShift, &attenMask, &actualSeqLengths, &actualSeqLengthsKV,
                                  &deqScale1, &quantScale1, &deqScale2, &quantScale2, &quantOffset2});
     rst = rst && mCtx.SetOutputs({&attentionOut});
-    rst = rst && mCtx.SetTilingDataMaxSize(4392);  // 4392: the size of tiling data
+    rst = rst && mCtx.SetTilingDataMaxSize(4096);
     rst = rst && mCtx.SetAttrs({{"num_heads", mParam.numHeads},
                                 {"scale_value", mParam.scaleValue},
                                 {"pre_tokens", mParam.preTokens},
