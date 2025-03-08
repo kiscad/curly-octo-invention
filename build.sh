@@ -364,7 +364,7 @@ if [ -n "${OPS_COMPILE_OPTIONS}" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DOPS_COMPILE_OPTIONS=${OPS_COMPILE_OPTIONS}"
 fi
 
-if [ "${HOST_TILING}" == "true"];then
+if [ "${HOST_TILING}" == "true" ];then
     CUSTOM_OPTION="${CUSTOM_OPTION} -DENABLE_HOST_TILING=true"
 fi
 
