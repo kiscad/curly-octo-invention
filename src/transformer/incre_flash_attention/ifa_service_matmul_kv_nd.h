@@ -685,11 +685,6 @@ template <typename IFAT>
 __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm1(const ExtraInfoMla &info)
 {
     uint32_t mSizeAct = info.gSize * info.s1Size;
-    
-    if (info.isChangeBatch) {
-        // InitKeyGm(info.bIdx);
-    }
-
     uint32_t mSize = Align(mSizeAct, 16U);
     LocalTensor<Q_T> qTensor = qL1Tensor[(qL1BufIter % 2) * L1_Q_SIZE / sizeof(Q_T)];
     LocalTensor<Q_T> qRopeTensor = qTensor[mSize * BlockAlign<Q_T>(headDim)];
@@ -830,10 +825,6 @@ template <typename IFAT>
 __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm2(const ExtraInfoMla &info)
 {
     uint32_t mSizeAct = info.gSize * info.s1Size;
-    if (info.isChangeBatch) {
-        // InitValueGm(info.bIdx);
-    }
-
     uint32_t mSize = Align(mSizeAct, 16U);
     uint32_t nSize = BlockAlign<KV_T>(headDim);
 

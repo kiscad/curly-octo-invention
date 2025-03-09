@@ -108,7 +108,6 @@ protected:
 
     __aicore__ inline void LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t idx, uint32_t kSplitSize, uint32_t mSize, uint32_t kSize);
     __aicore__ inline void LoadDataMm1B(LocalTensor<KV_T>& bL0Tensor, LocalTensor<KV_T>& bL1Tensor, uint32_t idx, uint32_t kSplitSize, uint32_t kSize, uint32_t nSize);
-    __aicore__ inline void LoadDataMm2AOld(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t mSize, uint32_t subKid, uint32_t subKSize);
     __aicore__ inline void LoadDataMm2A(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t mSize, uint32_t startKL1, uint32_t kL0SizeAlign);
     __aicore__ inline void LoadDataMm2B(LocalTensor<KV_T>& bL0Tensor, LocalTensor<KV_T>& bL1Tensor, uint32_t idx, uint32_t nSize, uint32_t kSize);
     __aicore__ inline void LoadDataMm2B(LocalTensor<KV_T> &bL0Tensor, LocalTensor<KV_T> &bL1Tensor, uint32_t bL1Offset,
@@ -622,42 +621,6 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::CopyInMm2BToL1ForPA(LocalTensor<KV_T
     }
 }
 
-
-template <typename IFAT>
-__aicore__ inline void IfaMatmulKvNz<IFAT>::LoadDataMm2AOld(LocalTensor<KV_T> &aL0Tensor,
-                                                                              LocalTensor<KV_T> &aL1Tensor, uint32_t mSize, uint32_t subKidx, uint32_t subKSize)
-{
-    // 加载 64 * 128
-    uint32_t mLoops = mSize / 16;
-
-    uint32_t kSplitSize = 128;
-
-    LocalTensor<KV_T> aL1SrcTensor = aL1Tensor[mSize * kSplitSize * subKidx];
-
-    for (uint32_t i = 0; i < mLoops; i++) {
-        LoadData2DParams loadData2DParams;
-        loadData2DParams.startIndex = 0;
-
-        if constexpr (KVINT4) {
-            loadData2DParams.repeatTimes = subKSize / 64;
-        } else {
-            loadData2DParams.repeatTimes = subKSize / (32 / sizeof(KV_T));
-        }
-        loadData2DParams.srcStride = mSize / 16;
-        loadData2DParams.dstGap = 0;
-        loadData2DParams.ifTranspose = false;
-
-        LocalTensor<KV_T> tmpSrcTensor;
-        if constexpr (KVINT4) {
-            tmpSrcTensor = aL1SrcTensor[i * 16 * 64];
-        } else {
-            tmpSrcTensor = aL1SrcTensor[i * 16 * (32 / sizeof(KV_T))];
-        }
-        LoadData(aL0Tensor[i * 16 * subKSize], tmpSrcTensor, loadData2DParams);
-    }
-}
-
-
 template <typename IFAT>
 __aicore__ inline void IfaMatmulKvNz<IFAT>::LoadDataMm2A(LocalTensor<KV_T> &aL0Tensor, LocalTensor<KV_T> &aL1Tensor,
                                                          uint32_t mSize, uint32_t startKL1, uint32_t kL0SizeAlign)
@@ -728,8 +691,6 @@ template <typename IFAT>
 __aicore__ inline void IfaMatmulKvNz<IFAT>::LoadDataMm2B(LocalTensor<KV_T> &bL0Tensor, LocalTensor<KV_T> &bL1Tensor,
                                                          uint32_t bL1Offset, uint32_t nSize, uint32_t kSize,
                                                          uint32_t kL1Size)
-// __aicore__ inline void IfaMatmulKvNz<IFAT>::LoadDataMm2B(LocalTensor<KV_T> &bL0Tensor, LocalTensor<KV_T> &bL1Tensor,
-//                                                          uint32_t idx, uint32_t nSize, uint32_t kSize)
 {
     // L1 128 * 256; L0 64 * 128
     // kSize为16对齐, nSize为C0对齐
@@ -764,11 +725,6 @@ template <typename IFAT>
 __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm1(const ExtraInfoMla &info)
 {
     uint32_t mSizeAct = info.gSize * info.s1Size;
-    
-    if (info.isChangeBatch) {
-        // InitKeyGm(info.bIdx);
-    }
-
     uint32_t mSize = Align(mSizeAct, 16U);
     LocalTensor<Q_T> qTensor = qL1Tensor;
     LocalTensor<Q_T> qRopeTensor = qTensor[mSize * BlockAlign<Q_T>(headDim)];
@@ -841,7 +797,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm1(const ExtraInfoMla &info)
         SetFlag<HardEvent::MTE2_MTE1>(KP_EVENT0 + (kpL1BufIter % 2));
         WaitFlag<HardEvent::MTE2_MTE1>(KP_EVENT0 + (kpL1BufIter % 2));
 
-        uint32_t kSplitSize = (mSize <= 64) ? 256 : 128;
+        uint32_t kSplitSize = 128;
         uint32_t kSize = BlockAlign<KV_T>(headDim) + BlockAlign<KV_T>(headDimRope);
         uint32_t kLoops = (kSize + kSplitSize - 1) / kSplitSize;
         uint32_t subKSize = kSplitSize;
@@ -906,18 +862,12 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm1(const ExtraInfoMla &info)
     }
 
     SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT1);
-
-    // DumpTensor(mm1ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * mmResUbSize], 11, mmResUbSize);
 }
 
 template <typename IFAT>
 __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm2(const ExtraInfoMla &info)
 {
     uint32_t mSizeAct = info.gSize * info.s1Size;
-    if (info.isChangeBatch) {
-        // InitValueGm(info.bIdx);
-    }
-
     uint32_t mSize = Align(mSizeAct, 16U);
     uint32_t nSize = BlockAlign<KV_T>(headDim);
 
@@ -999,14 +949,6 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm2(const ExtraInfoMla &info)
             SetFlag<HardEvent::MTE2_MTE1>(V_EVENT0 + (vL1BufIter % 2));
             WaitFlag<HardEvent::MTE2_MTE1>(V_EVENT0 + (vL1BufIter % 2));
 
-            // WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
-            // LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
-
-            // LoadDataMm2AOld(aL0Tensor, pTensor, mSize, k, subKSize); // 64 * 128
-
-            // SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-            // WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-
             uint32_t baseK = 128;
             uint32_t baseN = 128;
             uint32_t kL0Loops = (subKSizeAct + baseK - 1) / baseK;
@@ -1054,9 +996,6 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm2(const ExtraInfoMla &info)
 
                 PipeBarrier<PIPE_M>();
             }
-
-            // SetFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
-            // aL0BufIter++;
 
             SetFlag<HardEvent::MTE1_MTE2>(V_EVENT0 + (vL1BufIter % 2));
             vL1BufIter++;

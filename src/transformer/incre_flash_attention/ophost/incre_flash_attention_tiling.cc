@@ -229,7 +229,8 @@ ge::graphStatus IFATiling::QKVPreProcess()
         sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
         headDim_ = context_->query.shape->GetStorageShape().GetDim(2) / numHeads_; // 2, dim of H
         sOfHeadnum = numHeads_;
-        if (*context_->kvHeadNums) {
+        uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
+        if ((*context_->kvHeadNums) && (kDimNum == 3U)) { // 3, dim of kv when the layout of kv is BSH
             sOfHeadnum = headDim_ * numHeads_ * numKvHeads_ / context_->key.shape->GetStorageShape().GetDim(2); // 2, dim of H
         }
     } else if (layout == "BSND") {
