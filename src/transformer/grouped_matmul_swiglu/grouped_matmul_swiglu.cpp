@@ -21,8 +21,8 @@ using namespace GROUPED_MATMUL_SWIGLU;
 constexpr MatmulConfig NZ_CFG_MDL = GetMDLConfig(false, false, 0, true, false, false, false);
 constexpr MatmulConfig GetMMCFG() { 
     MatmulConfig MM_CFG = NZ_CFG_MDL;
-    MM_CFG.singleCoreM= 16; MM_CFG.singleCoreN= 256; MM_CFG.singleCoreK= 7168;
-    MM_CFG.basicM= 16; MM_CFG.basicN= 256; MM_CFG.basicK= 256;
+    MM_CFG.singleCoreM = 128; MM_CFG.singleCoreN= 128; MM_CFG.singleCoreK= 7168;
+    MM_CFG.basicM= 128; MM_CFG.basicN= 128; MM_CFG.basicK= 256;
     return MM_CFG;}
 #define MM_DTYPE_Y int32_t
 

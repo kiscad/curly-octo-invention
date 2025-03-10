@@ -332,7 +332,9 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::UpdateVecCo
     }
     // 第三步 计算总数据量
     vecConfig.outLoopNum = (vecConfig.taskNum + gmmSwiglu->maxProcessRowNum - 1) / gmmSwiglu->maxProcessRowNum;
-    vecConfig.tailLoopNum = vecConfig.taskNum % gmmSwiglu->maxProcessRowNum;
+    vecConfig.tailLoopNum = vecConfig.taskNum % gmmSwiglu->maxProcessRowNum 
+                            ? vecConfig.taskNum % gmmSwiglu->maxProcessRowNum 
+                            : gmmSwiglu->maxProcessRowNum;
     pipe->Reset();
     // 第四步 申请空间
     pipe->InitBuffer(mmOutQueue, 1, gmmSwiglu->maxProcessRowNum * gmmSwiglu->tokenLen * sizeof(int32_t));
@@ -358,14 +360,18 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::customDataC
     
     mmOutQueue.EnQue(_inMMLocal_1);
     LocalTensor<float> _inMMLocal_2 = mmOutQueue.DeQue<float>();
-
+    set_flag(PIPE_S, PIPE_V, EVENT_ID0);
     for (uint32_t i = 0; i < vecConfig.innerLoopNum; i++){
+        wait_flag(PIPE_S, PIPE_V, EVENT_ID0);
         float scale = perTokenScaleGM.GetValue(vecConfig.curIdx);
         set_flag(PIPE_S, PIPE_V, EVENT_ID0);
         wait_flag(PIPE_S, PIPE_V, EVENT_ID0);
         Muls(_inMMLocal_2[i * gmmSwiglu->tokenLen], _inMMLocal_2[i * gmmSwiglu->tokenLen], scale, gmmSwiglu->tokenLen);
+        set_flag(PIPE_S, PIPE_V, EVENT_ID0);
         vecConfig.curIdx++;
     }
+    wait_flag(PIPE_S, PIPE_V, EVENT_ID0);
+    vecConfig.curOffset = vecConfig.curIdx * gmmSwiglu->tokenLen;
     mmOutQueue.EnQue(_inMMLocal_2);
 }
 
@@ -379,7 +385,10 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::UpdateChann
             int64_t curTemp = groupListGM.GetValue(vecConfig.curGroupIdx);
             vecConfig.curGroupIdx++;
             int64_t nextTemp = groupListGM.GetValue(vecConfig.curGroupIdx);
-            if(nextTemp != curTemp){break;}
+            if(nextTemp != curTemp){
+                vecConfig.nextUpadteInterVal = nextTemp - curTemp;
+                break;
+            }
         }
         LocalTensor<float> _inChannel = perChannelScaleInQueue.DeQue<float>();
         DataCopyExtParams copyParams{1, static_cast<uint32_t>(gmmSwiglu->tokenLen * sizeof(DTYPE_CS)), 0, 0, 0};
@@ -392,7 +401,6 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::UpdateChann
         } else {
             DataCopyPad(_inChannel, perChannelScaleGM[vecConfig.curGroupIdx * gmmSwiglu->tokenLen], copyParams, padParams);
         }
-        vecConfig.nextUpadteInterVal = groupListGM.GetValue(vecConfig.curGroupIdx) - groupListGM.GetValue(vecConfig.curGroupIdx);
         PipeBarrier<PIPE_ALL>();
         perChannelScaleInQueue.EnQue(_inChannel);
     }
