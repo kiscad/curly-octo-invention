@@ -2413,12 +2413,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<float, half, PrecType::BMM1_FP1
                                    (mask_type == AttentonMaskType::MASK_TYPE_ALIBI && alibi_compress_offset > 0))
                                       ? 1
                                       : 0;
-            AscendC::PRINTF("xxxxxxxxxxxxxxxx addr_q_scalar %d\n", addr_q_scalar);
-            AscendC::PRINTF("xxxxxxxxxxxxxxxx head_idx0 %d\n", head_idx0);
-            AscendC::PRINTF("xxxxxxxxxxxxxxxx stride_qo %d\n", stride_qo);
-            AscendC::PRINTF("xxxxxxxxxxxxxxxx m_idx0 %d\n", m_idx0);
-            AscendC::PRINTF("xxxxxxxxxxxxxxxx pp_m_scalar %d\n", pp_m_scalar);
-            AscendC::PRINTF("xxxxxxxxxxxxxxxx BLOCK_SIZE %d\n", BLOCK_SIZE);
+                                      
             int64_t q_offset = addr_q_scalar + head_idx0 * stride_qo + m_idx0 * pp_m_scalar * BLOCK_SIZE;
             int64_t k_offset = addr_k_scalar + head_idx0 / group_num * stride_kv + (n_idx0 + window_offset) * pp_n_scalar * BLOCK_SIZE;
             int64_t v_offset = addr_v_scalar + head_idx0 / group_num * stride_kv + (n_idx0 + window_offset) * pp_n_scalar * BLOCK_SIZE;
