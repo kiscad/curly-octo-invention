@@ -131,6 +131,9 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
             GMMA8W4PreProcess op1; \
             op1.Init(x, x, user1, gmmBaseParams_, &tPipe); \
             op1.Process(); \
+            tPipe.Reset(); \
+            tPipe.Destroy(); \
+            tPipe.Init(); \
         } \
         CrossCoreSetFlag<0x0, PIPE_MTE3>(0x8); \
         CrossCoreWaitFlag(0x8); \

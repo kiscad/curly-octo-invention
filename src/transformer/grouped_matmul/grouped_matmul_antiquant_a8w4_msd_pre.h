@@ -103,45 +103,40 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
     xLowHalfTensor2 = vecOutQueueA5.AllocTensor<half>();
     xLowI16Tensor = vecOutQueue0F.AllocTensor<int16_t>();
     Duplicate(xLowI16Tensor, static_cast<int16_t>(0x0F0F), MASK);   // get rid of high 4 bits in every int8
+
+    const size_t LEN_128 = 128;     // 16bit operator
+    const size_t LEN_VK = (vK / 2) / 128;   // align to 128
+    SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
     SetFlag<HardEvent::MTE3_V>(EVENT_ID0);
     SetFlag<HardEvent::MTE3_V>(EVENT_ID1);
-
     for(int xloop = startNum; xloop < startNum + currentNum; xloop++){
-        WaitFlag<HardEvent::MTE3_V>(EVENT_ID0);
-        WaitFlag<HardEvent::MTE3_V>(EVENT_ID1);
         uint64_t startAddr = xloop * vK;
+        WaitFlag<HardEvent::V_MTE2>(EVENT_ID0);
         DataCopy(xTensor, xGm[startAddr], vK);
-        PipeBarrier<PIPE_ALL>();
+        SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
+        WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
         Cast(xHighHalfTensor, xTensor, AscendC::RoundMode::CAST_NONE, vK);
-        PipeBarrier<PIPE_V>();
         const half one_eight = static_cast<half>(0.0625);   // left move int8 to int4
         Muls(xHighHalfTensor, xHighHalfTensor, one_eight, vK);
-        PipeBarrier<PIPE_V>();
+        WaitFlag<HardEvent::MTE3_V>(EVENT_ID1);
         Cast(xHighI4Tensor, xHighHalfTensor, AscendC::RoundMode::CAST_FLOOR, vK);
-
         SetFlag<HardEvent::V_MTE3>(EVENT_ID0);
         WaitFlag<HardEvent::V_MTE3>(EVENT_ID0);
-
         DataCopy(yGm[startAddr], xHighI4Tensor.ReinterpretCast<int8_t>(), vK / 2);  // 2: size int8 -> int4
-        SetFlag<HardEvent::MTE3_V>(EVENT_ID0);
-
-        const size_t LEN_128 = 128;     // 16bit operator
-        const size_t LEN_VK = (vK / 2) / 128;   // align to 128
+        SetFlag<HardEvent::MTE3_V>(EVENT_ID1);
         And(xLowHalfTensor.ReinterpretCast<int16_t>(), xTensor.ReinterpretCast<int16_t>(), xLowI16Tensor, LEN_128, LEN_VK, {1,1,1,8,8,0});
-        PipeBarrier<PIPE_V>();
+        SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
         Cast(xLowHalfTensor2.ReinterpretCast<half>(), xLowHalfTensor.ReinterpretCast<int8_t>(), AscendC::RoundMode::CAST_NONE, vK);
-        PipeBarrier<PIPE_V>();
         const half MINUS_EIGHT = static_cast<half>(-8);     // shrink 0~15 to -8~7
         Adds(xHighHalfTensor, xLowHalfTensor2, MINUS_EIGHT, vK);
-        PipeBarrier<PIPE_V>();
+        WaitFlag<HardEvent::MTE3_V>(EVENT_ID0);
         Cast(xLowI4Tensor, xHighHalfTensor.ReinterpretCast<half>(), AscendC::RoundMode::CAST_NONE, vK);
-
         SetFlag<HardEvent::V_MTE3>(EVENT_ID1);
         WaitFlag<HardEvent::V_MTE3>(EVENT_ID1);
-
         DataCopy(yGm[startAddr + vK / TWO], xLowI4Tensor.ReinterpretCast<int8_t>(), vK / TWO);                          
-        SetFlag<HardEvent::MTE3_V>(EVENT_ID1);
+        SetFlag<HardEvent::MTE3_V>(EVENT_ID0);
     }
+    WaitFlag<HardEvent::V_MTE2>(EVENT_ID0);
     WaitFlag<HardEvent::MTE3_V>(EVENT_ID0);
     WaitFlag<HardEvent::MTE3_V>(EVENT_ID1);
 
