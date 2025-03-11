@@ -88,6 +88,7 @@ static constexpr int64_t SPARE_ALIGN_D_DIM_SIZE = 16;
 static constexpr int64_t MAX_BSN_DIMS_SIZE = 65535;
 static constexpr int64_t MAX_LAYOUT_SIZE = 5;
 static constexpr int64_t PSE_TYPE_V1 = 1; // add and mul
+static const int64_t HEAD_DIM_8 = 8;
 static const int64_t HEAD_DIM_72 = 72;
 static const int64_t HEAD_DIM_88 = 88;
 static const int64_t HEAD_DIM_192 = 192;
@@ -149,6 +150,9 @@ static int64_t getSeqLenQSum(const aclIntArray *actualSeqQLenOptional) {
 bool CheckTndIsNeedPad(const FagInShapeInfo &fagShape, const aclIntArray *actualSeqQLenOptional,
                        const aclIntArray *actualSeqKvLenOptional, int64_t dDim, double keepProb)
 {
+    if (fagShape.inputLayoutStr == "TND" && fagShape.dDim % HEAD_DIM_8 == 0) {
+        return false;
+    }
     int64_t sKvLenMax = 0;
     int64_t sQLenSum = 0;
     int64_t deterministicValue = 0;
