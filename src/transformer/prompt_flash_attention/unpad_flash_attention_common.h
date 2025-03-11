@@ -93,20 +93,15 @@ __aicore__ inline void SyncStart()
     SET_FLAG(MTE3, V, EVENT_ID3);
     SET_FLAG(MTE1, MTE3, EVENT_ID0);
     SET_FLAG(MTE1, MTE3, EVENT_ID1);
-
     SET_FLAG(MTE1, MTE2, EVENT_ID0);
     SET_FLAG(MTE1, MTE2, EVENT_ID1);
     SET_FLAG(MTE1, MTE2, EVENT_ID2);
     SET_FLAG(MTE1, MTE2, EVENT_ID3);
-#if __CCE_AICORE__ == 100
-    SET_FLAG(V, MTE2, EVENT_ID0);
-#else
     SET_FLAG(MTE1, MTE2, EVENT_ID4);
     SET_FLAG(MTE1, MTE2, EVENT_ID5);
     SET_FLAG(MTE1, MTE2, EVENT_ID6);
     SET_FLAG(MTE1, MTE2, EVENT_ID7);
     SET_FLAG(V, MTE2, EVENT_ID6);
-#endif
 }
 
 __aicore__ inline void SyncEnd()
@@ -115,12 +110,10 @@ __aicore__ inline void SyncEnd()
     WAIT_FLAG(MTE1, MTE2, EVENT_ID1);
     WAIT_FLAG(MTE1, MTE2, EVENT_ID2);
     WAIT_FLAG(MTE1, MTE2, EVENT_ID3);
-#if __CCE_AICORE__ != 100
     WAIT_FLAG(MTE1, MTE2, EVENT_ID4);
     WAIT_FLAG(MTE1, MTE2, EVENT_ID5);
     WAIT_FLAG(MTE1, MTE2, EVENT_ID6);
     WAIT_FLAG(MTE1, MTE2, EVENT_ID7);
-#endif
     WAIT_FLAG(V, MTE1, EVENT_ID0);
     WAIT_FLAG(V, MTE1, EVENT_ID1);
     WAIT_FLAG(MTE1, MTE3, EVENT_ID0);
@@ -137,17 +130,9 @@ __aicore__ inline void SyncEnd()
     WAIT_FLAG(M, MTE1, EVENT_ID1);
     WAIT_FLAG(M, MTE1, EVENT_ID2);
     WAIT_FLAG(M, MTE1, EVENT_ID3);
-#if __CCE_AICORE__ == 100
-    WAIT_FLAG(V, MTE2, EVENT_ID0);
-#else
     WAIT_FLAG(V, MTE2, EVENT_ID6);
-#endif
     PIPE_BARRIER(ALL);
 }
-
-template <typename T, typename SType, PrecType prec_type1>
-__aicore__ inline void SoftmaxExp(AscendC::LocalTensor<half> dst, AscendC::LocalTensor<SType> src,
-                                  AscendC::LocalTensor<T> tmp, uint32_t pSize);
 
 template <typename T, PrecType prec_type2>
 __aicore__ inline void UpdateExp(AscendC::LocalTensor<T> src, uint32_t repeat);
@@ -179,11 +164,6 @@ public:
                                 int32_t ntokensQReal, int32_t maskStrideReal, int64_t lognOffsetReal,
                                 int32_t cubeUpdateSwitch = 0)
     {
-        m = mReal;
-        n = nReal;
-        k = kReal;
-        d = kReal;
-
         srcqOffset = srcqOffsetReal;
         srckOffset = srckOffsetReal;
         srcvOffset = srcvOffsetReal;
@@ -200,11 +180,6 @@ public:
         lognOffset = lognOffsetReal;
     }
 
-    __aicore__ inline void SetParams(half torIn, int32_t kvCopyStrideIn)
-    {
-        tor = torIn;
-        kvCopyStride = kvCopyStrideIn;
-    }
     __aicore__ inline void SetEncoderParams(SType torIn, int32_t kvCopyStrideIn, int32_t isSqrtIn, int32_t precTypeIn)
     {
         tor = torIn;
@@ -216,58 +191,13 @@ public:
         }
     }
 
-    __aicore__ inline void InitKVgmBatchwise(uint64_t kBatchPtr, uint64_t vBatchPtr)
-    {
-        gmSrck = reinterpret_cast<__gm__ uint8_t *>(kBatchPtr);
-        gmSrcv = reinterpret_cast<__gm__ uint8_t *>(vBatchPtr);
-    }
-
-    __aicore__ inline void InitDec(int32_t mReal, int32_t nReal, int32_t kReal, int64_t srcqOffsetReal,
-                                   int64_t srckOffsetReal, int64_t srcvOffsetReal, int64_t srcmOffsetReal,
-                                   int64_t dstoOffsetReal, int32_t initGReal, int32_t wrapOReal, int32_t ntokensQReal,
-                                   int32_t maskStrideReal)
-    {
-        m = mReal;
-        n = nReal;
-        k = kReal;
-        d = kReal;
-
-        srcqOffset = srcqOffsetReal;
-        srckOffset = srckOffsetReal;
-        srcvOffset = srcvOffsetReal;
-        srcmOffset0 = srcmOffsetReal;
-        dstoOffset = dstoOffsetReal;
-        maskStride = maskStrideReal;
-
-        initG = initGReal;
-        wrapO = wrapOReal;
-        ntokensQ = ntokensQReal;
-
-        const uint32_t lsUbuf_offset = 0;
-        const uint32_t lpUbuf_offset = DEC_UB_UINT8_BLOCK_SIZE * 2;
-        const uint32_t ls32Ubuf_offset = DEC_UB_UINT8_BLOCK_SIZE * 4;
-        const uint32_t maskUbuf_offset = DEC_UB_UINT8_BLOCK_SIZE * 8;
-        const uint32_t loUbuf_offset = DEC_UB_UINT8_BLOCK_SIZE * 10;
-
-        lsUbuf_tensor = buf.GetBuffer<BufferType::ASCEND_UB, half>(lsUbuf_offset);
-        lpUbuf_tensor = buf.GetBuffer<BufferType::ASCEND_UB, half>(lpUbuf_offset);
-        ls32Ubuf_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(ls32Ubuf_offset);
-        maskUbuf_tensor = buf.GetBuffer<BufferType::ASCEND_UB, half>(maskUbuf_offset);
-        loUbuf_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(loUbuf_offset);
-    }
-
 public:
     __aicore__ inline void FlashAttentionNzPrefillCompute(
         const int32_t fm, const int32_t fn, const int32_t fk, const int32_t bn, const int32_t __m0, const int32_t __n0,
         const int32_t __n1, const int32_t pp_n_scalar, const int32_t q_tight, const int32_t add_mask_n0,
         const int32_t add_mask_n1, const int32_t long_seq, const SType alibi_coeff, const SType delta0,
         const SType delta1, const uint32_t scale_type, const uint32_t alibi_left_align);
-    __aicore__ inline void FlashAttentionNzDecoderCompute(const int32_t fm, const int32_t fn, const int32_t fk,
-                                                          const int32_t bn, const int32_t __m0, const int32_t __n0,
-                                                          const int32_t __n1, const int32_t pp_n_scalar, half local_tor,
-                                                          const uint32_t scale_type);
 
-public:
     __aicore__ inline void
     Run(const PromptFlashAttentionBaseApiTilingData *__restrict tilingData,
         __gm__ uint8_t *__restrict__ alibi_coeff_gm,AscendC::GlobalTensor<int64_t> actualSeqLengthsGm,AscendC::GlobalTensor<int64_t> actualSeqLengthsKVGm,
@@ -283,8 +213,6 @@ public:
     __aicore__ inline void SoftmaxUpdate(int32_t fm, int32_t fk, int32_t oSize, int32_t Pingflag, int32_t initGgO,
                                          int32_t mD64);
     __aicore__ inline void UpdateOutput(int32_t fm, int32_t fk, int32_t oSize, int32_t mD64, int32_t __m0);
-    __aicore__ inline void UpdateFP32(const int32_t fm, const int32_t fk, const int32_t __n1, uint32_t initGgO);
-    __aicore__ inline void UpdateFP16(const int32_t fm, const int32_t fk, const int32_t __n1, uint32_t initGgO);
     __aicore__ inline void SoftMax(const int32_t fm, const int32_t fn, const int32_t fk, const int32_t bn,
                                    const int32_t __m0, const int32_t __n0, const int32_t __n1,
                                    const int32_t add_mask_n0, const int32_t add_mask_n1, const SType alibi_coeff,
@@ -317,17 +245,7 @@ public:
         uint64_t maskValue = (subMask << 48) + (subMask << 32) + (subMask << 16) + subMask;
         AscendC::SetVectorMask<int8_t>(maskValue, maskValue);
     }
-    __aicore__ void __set_vcg_mask_fp32(int32_t len)
-    {
-        if (len > 8) {
-            AscendC::SetVectorMask<int8_t>((uint64_t)-1, (uint64_t)-1);
-            return;
-        }
-        uint64_t subMask = ((uint64_t)1 << len) - 1;
-        uint64_t maskValue = (subMask << 48) + (subMask << 32) + (subMask << 16) + subMask + (subMask << 56) +
-                             (subMask << 40) + (subMask << 24) + (subMask << 8);
-        AscendC::SetVectorMask<int8_t>(0x0, maskValue);
-    }
+
     __aicore__ void ExpandToBlockHalf(AscendC::LocalTensor<half> dst_tensor, AscendC::LocalTensor<half> src_tensor,
                                       int32_t len)
     {
@@ -440,10 +358,6 @@ public:
 
     SType tor = 0;
     int32_t precType = 0;
-    int32_t m = 0;
-    int32_t n = 0;
-    int32_t k = 0;
-    int32_t d = 0;
     int32_t ntokensQ = 0;
     int32_t kvCopyStride = 0;
     int64_t srcqOffset = 0;
@@ -459,12 +373,10 @@ public:
     int32_t isSqrt = 0;
     int32_t cubeUpdateO = 0;
     int32_t lpUbufSize = L0AB_HALF_BUF_SIZE;
-
     int32_t q_seqlen_aligned = 0;
     int32_t kv_seqlen_aligned = 0;
     uint32_t q_seqlen_real = 0;
     uint32_t kv_seqlen_real = 0;
-
     int32_t pp_m_scalar = 0;
     int32_t pp_n_scalar = 0;
     uint64_t addr_q_scalar = 0; // batch offset
@@ -474,7 +386,6 @@ public:
     uint32_t cur_total_qblk = 0;
     uint32_t cur_proc_num = 0;
     uint64_t totalQBlkNum = 0;
-
     uint64_t addrQSeqOffset = 0;
     uint64_t addrKSeqOffset = 0;
     uint64_t addrVSeqOffset = 0;
@@ -562,19 +473,9 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
     int32_t fm, int32_t fk, int32_t oSize, int32_t Pingflag, int32_t initGgO, int32_t mD64)
 {
     if (cubeUpdateO == 0 && initGgO == 0) { // 需要更新O
-        if constexpr (prec_type2 == PrecType::BMM1_FP16_EXP_FP32) {
-            conv_v<ArchType::ASCEND_V200, half, float>(tvUbuf_tensor.ReinterpretCast<float>(),
-                                                    dmUbuf_tensor[Pingflag * UB_HALF_LINE_SIZE], mD64, 1, 1, uint16_t(8),
-                                                    uint16_t(4));
-        } else if constexpr (prec_type2 == PrecType::BMM1_FP32_EXP_FP32) {
-            ub_to_ub<ArchType::ASCEND_V200, float>(tvUbuf_tensor.ReinterpretCast<float>(),
-                                                dmUbuf_tensor.ReinterpretCast<float>()[Pingflag * UB_FLOAT_LINE_SIZE], // 256
-                                                0, 1, fm / 8, 0, 0);
-        } else {
-            ub_to_ub<ArchType::ASCEND_V200, half>(tvUbuf_tensor,
-                                                dmUbuf_tensor[Pingflag * UB_HALF_LINE_SIZE],
-                                                0, 1, fm / 16, 0, 0);
-        }
+        conv_v<ArchType::ASCEND_V200, half, float>(tvUbuf_tensor.ReinterpretCast<float>(),
+                                                dmUbuf_tensor[Pingflag * UB_HALF_LINE_SIZE], mD64, 1, 1, uint16_t(8),
+                                                uint16_t(4));
         PIPE_BARRIER(V);
         UpdateExp<T, prec_type2>(tvUbuf_tensor.ReinterpretCast<float>(), mD64);
         PIPE_BARRIER(V);
@@ -599,31 +500,13 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
         );
 
         PIPE_BARRIER(V);
-        if constexpr (prec_type2 == PrecType::BMM1_FP32_EXP_FP32) {
-            ExpandToBlockFloat(tvUbuf_tensor.ReinterpretCast<float>(),
-                                dmUbuf_tensor.ReinterpretCast<float>()[Pingflag * UB_FLOAT_LINE_SIZE],
-                                fm);
-        } else {
-            ExpandToBlockHalf(tvUbuf_tensor, // broadcast(m_j-1 - m_j)
-                          dmUbuf_tensor[Pingflag * UB_HALF_LINE_SIZE], fm);
-        }
+        ExpandToBlockHalf(tvUbuf_tensor, // broadcast(m_j-1 - m_j)
+                      dmUbuf_tensor[Pingflag * UB_HALF_LINE_SIZE], fm);
 
-
-        if constexpr (prec_type2 == PrecType::BMM1_FP16_EXP_FP32) {
-            conv_v<ArchType::ASCEND_V200, half, float>(tvUbuf_tensor.ReinterpretCast<float>()[fm * BLOCK_SIZE / 2],
-                                                   tvUbuf_tensor,
-                                                   fm * BLOCK_SIZE / 64, // repeat
-                                                   1, 1, uint16_t(8), uint16_t(4));
-        } else if constexpr (prec_type2 == PrecType::BMM1_FP32_EXP_FP32) {
-            ub_to_ub<ArchType::ASCEND_V200, float>(tvUbuf_tensor.ReinterpretCast<float>()[fm * BLOCK_SIZE],
-                                                tvUbuf_tensor.ReinterpretCast<float>(),
-                                                0, 1, fm * BLOCK_SIZE / 8, 0, 0);
-        } else {
-            ub_to_ub<ArchType::ASCEND_V200, half>(tvUbuf_tensor[fm * BLOCK_SIZE],
-                                                  tvUbuf_tensor,
-                                                  0, 1, fm * BLOCK_SIZE / 16, 0, 0);
-        }
-
+        conv_v<ArchType::ASCEND_V200, half, float>(tvUbuf_tensor.ReinterpretCast<float>()[fm * BLOCK_SIZE / 2],
+                                               tvUbuf_tensor,
+                                               fm * BLOCK_SIZE / 64, // repeat
+                                               1, 1, uint16_t(8), uint16_t(4));
         PIPE_BARRIER(V);
         UpdateExp<T, prec_type2>(tvUbuf_tensor.ReinterpretCast<T>()[fm * BLOCK_SIZE / 4 * sizeof(SType)],
                                                 fm * BLOCK_SIZE / FLOAT_VECTOR_SIZE);
@@ -695,30 +578,27 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
     int32_t fm, int32_t fk, int32_t oSize, int32_t mD64, int32_t __m0)
 {
     if (wrapO == 1) {
-        if constexpr(prec_type2 == PrecType::BMM1_FP16_EXP_FP32 || prec_type2 == PrecType::BMM1_FP32_EXP_FP32
-                    || prec_type2 == PrecType::BMM2_ONLINE_SOFTMAX_FP16) {
-            conv_v<ArchType::ASCEND_V200, T, half>(glUbuf_tensor.template ReinterpretCast<half>(),
-                                                       glUbuf_tensor,
-                                                       mD64,        // repeat
-                                                       1,           // dstBlockStride
-                                                       1,           // srcBlockStride
-                                                       uint16_t(4), // dstRepeatStride
-                                                       uint16_t(8)  // srcRepeatStride
+        conv_v<ArchType::ASCEND_V200, T, half>(glUbuf_tensor.template ReinterpretCast<half>(),
+                                                   glUbuf_tensor,
+                                                   mD64,        // repeat
+                                                   1,           // dstBlockStride
+                                                   1,           // srcBlockStride
+                                                   uint16_t(4), // dstRepeatStride
+                                                   uint16_t(8)  // srcRepeatStride
+        );
+        PIPE_BARRIER(V);
+        for (int32_t vconvIdx = 0; vconvIdx < 2; ++vconvIdx) {
+            conv_v<ArchType::ASCEND_V200, T, half>(goUbuf_tensor.template ReinterpretCast<half>()[vconvIdx * oSize / 2],
+                                                    goUbuf_tensor[vconvIdx * oSize / 2],
+                                                    oSize / 2 / FLOAT_VECTOR_SIZE, // repeat
+                                                    1,                             // dstBlockStride
+                                                    1,                             // srcBlockStride
+                                                    uint16_t(4),                   // dstRepeatStride
+                                                    uint16_t(8)                    // srcRepeatStride
             );
             PIPE_BARRIER(V);
-            for (int32_t vconvIdx = 0; vconvIdx < 2; ++vconvIdx) {
-                conv_v<ArchType::ASCEND_V200, T, half>(goUbuf_tensor.template ReinterpretCast<half>()[vconvIdx * oSize / 2],
-                                                        goUbuf_tensor[vconvIdx * oSize / 2],
-                                                        oSize / 2 / FLOAT_VECTOR_SIZE, // repeat
-                                                        1,                             // dstBlockStride
-                                                        1,                             // srcBlockStride
-                                                        uint16_t(4),                   // dstRepeatStride
-                                                        uint16_t(8)                    // srcRepeatStride
-                );
-                PIPE_BARRIER(V);
-            }
-            ExpandToBlockHalf(tvUbuf_tensor, glUbuf_tensor.template ReinterpretCast<half>(), fm);
         }
+        ExpandToBlockHalf(tvUbuf_tensor, glUbuf_tensor.template ReinterpretCast<half>(), fm);
         for (int32_t vdivIdx = 0; vdivIdx < (fk / BLOCK_SIZE); ++vdivIdx) { // Oi / li
             div_v<ArchType::ASCEND_V200, half>(goUbuf_tensor.template ReinterpretCast<half>()[vdivIdx * fm * BLOCK_SIZE],
                                                goUbuf_tensor.template ReinterpretCast<half>()[vdivIdx * fm * BLOCK_SIZE],
@@ -801,11 +681,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<float, half, PrecType::BMM1_FP1
     PIPE_BARRIER(V);
 
     if (scaleType == 1) {
-#if __CCE_AICORE__ == 100
-        WAIT_FLAG(V, MTE2, EVENT_ID0);
-#else
         WAIT_FLAG(V, MTE2, EVENT_ID6);
-#endif
         AscendC::GlobalTensor<half> logn_gm_tensor;
         logn_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(gmSrcLogn));
         gm_to_ub<ArchType::ASCEND_V200, half>(logn_ub_tensor, logn_gm_tensor[lognOffset], 0, 1, fm / BLOCK_SIZE, 0, 0);
@@ -848,11 +724,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<float, half, PrecType::BMM1_FP1
             __set_mask(VECTOR_SIZE);
         }
         PIPE_BARRIER(V);
-#if __CCE_AICORE__ == 100
-                SET_FLAG(V, MTE2, EVENT_ID0);
-#else
-                SET_FLAG(V, MTE2, EVENT_ID6);
-#endif
+        SET_FLAG(V, MTE2, EVENT_ID6);
     }
 
 
@@ -869,9 +741,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<float, half, PrecType::BMM1_FP1
     WAIT_FLAG(V, MTE1, EVENT_ID0);
     // Mask Ping Load UB
     if ((gmSrcm != nullptr) && (add_mask_n0 == 1)) {
-#if __CCE_AICORE__ != 100
         WAIT_FLAG(MTE2, MTE1, Pingflag + 2);
-#endif
         l1_to_ub<ArchType::ASCEND_V200, half>(loUbuf_tensor.ReinterpretCast<half>()[Pingflag * L0AB_HALF_BUF_SIZE],
                                               l1maskBufAddr_tensor[Pingflag * L0AB_HALF_BUF_SIZE],
                                               1,                    // nBurst, 次数
@@ -1234,9 +1104,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<float, half, PrecType::BMM1_FP1
         WAIT_FLAG(V, MTE1, EVENT_ID0);
         if ((gmSrcm != nullptr) && (add_mask_n1 == 1)) {
             // Mask Pong Load UB
-#if __CCE_AICORE__ != 100
             WAIT_FLAG(MTE2, MTE1, Pongflag + 2);
-#endif
             l1_to_ub<ArchType::ASCEND_V200, half>(loUbuf_tensor.ReinterpretCast<half>()[Pongflag * L0AB_HALF_BUF_SIZE],
                                                   l1maskBufAddr_tensor[Pongflag * L0AB_HALF_BUF_SIZE],
                                                   1,                    // nBurst, 次数
@@ -1250,6 +1118,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<float, half, PrecType::BMM1_FP1
                 if (srcmOffset1) {
                     if (isSqrt == 1) {
                         mul_v<ArchType::ASCEND_V200, half>(
+
                             loUbuf_tensor.ReinterpretCast<half>()[Pongflag * L0AB_HALF_BUF_SIZE],
                             loUbuf_tensor.ReinterpretCast<half>()[Pongflag * L0AB_HALF_BUF_SIZE],
                             loUbuf_tensor.ReinterpretCast<half>()[Pongflag * L0AB_HALF_BUF_SIZE],
@@ -1623,7 +1492,6 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
         }
     }
 
-#if __CCE_AICORE__ != 100
     //  Mask Preload L1
     if (gmSrcm != nullptr) {
         if (add_mask_n0 == 1) {
@@ -1643,7 +1511,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
             }
         }
     }
-#endif
+
     WAIT_FLAG(M, MTE1, Pingflag);
     if (initGgO == 1) {
         WAIT_FLAG(MTE2, MTE1, Pingflag);
@@ -1684,12 +1552,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
     }
 
     SET_FLAG(MTE1, M, Pingflag);
-
-#if __CCE_AICORE__ == 100
-    WAIT_FLAG(MTE1, MTE2, Pingflag + 2);
-#else
     WAIT_FLAG(MTE1, MTE2, Pingflag + 4);
-#endif
 
     if (kvCopyStride <= STRIDE_UPPER_BOUND + fn) {
         gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
@@ -1714,15 +1577,9 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
         0,
         0 // dstStride
     );
-
-#if __CCE_AICORE__ == 100
-    SET_FLAG(MTE1, MTE2, Pingflag + 2);
-#else
     SET_FLAG(MTE1, MTE2, Pingflag + 4);
-#endif
     SET_FLAG(MTE1, M, Pingflag + 2);
 
-#if __CCE_AICORE__ != 100
     WAIT_FLAG(MTE1, MTE2, Pingflag + 6);
     if (kvCopyStride <= STRIDE_UPPER_BOUND + fn) {
         gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
@@ -1736,7 +1593,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
         }
     }
     SET_FLAG(MTE2, MTE1, Pingflag + 4);
-#endif
+
     // bmm1 ping
     WAIT_FLAG(MTE1, M, Pingflag + 2);
     WAIT_FLAG(MTE1, M, Pingflag);
@@ -1789,11 +1646,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
             }
         }
         SET_FLAG(MTE1, M, Pongflag);
-#if __CCE_AICORE__ == 100
-        WAIT_FLAG(MTE1, MTE2, Pongflag + 2);
-#else
         WAIT_FLAG(MTE1, MTE2, Pongflag + 4);
-#endif
         if (kvCopyStride <= STRIDE_UPPER_BOUND + bn) {
             gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
                 l1kPongBuf_tensor, gmSrck_tensor[(int64_t)srckOffset + Pongflag * pp_n_scalar * BLOCK_SIZE], bn,
@@ -1818,14 +1671,9 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
             0,
             0 // dstStride
         );
-#if __CCE_AICORE__ == 100
-        SET_FLAG(MTE1, MTE2, Pongflag + 2);
-#else
         SET_FLAG(MTE1, MTE2, Pongflag + 4);
-#endif
         SET_FLAG(MTE1, M, Pongflag + 2);
 
-#if __CCE_AICORE__ != 100
         WAIT_FLAG(MTE1, MTE2, Pongflag + 6);
         if (kvCopyStride <= STRIDE_UPPER_BOUND + bn) {
             gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
@@ -1841,7 +1689,6 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
             }
         }
         SET_FLAG(MTE2, MTE1, Pongflag + 4);
-#endif
         WAIT_FLAG(MTE1, M, Pongflag + 2);
         WAIT_FLAG(MTE1, M, Pongflag);
         WAIT_FLAG(V, M, Pongflag);
@@ -1853,30 +1700,6 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
         SET_FLAG(M, MTE1, Pongflag + 2);
     }
     // 2. ################ Bmm1 Pong Ends #######################
-
-#if __CCE_AICORE__ == 100
-    //  Mask Preload L1 for 910
-    if (gmSrcm != nullptr) {
-        if (add_mask_n0 == 1) {
-            WAIT_FLAG(MTE1, MTE2, Pingflag + 2);
-            gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
-                l1maskBufAddr_tensor[Pingflag * L0AB_HALF_BUF_SIZE], gmSrcm_tensor[srcmOffset0], fm, maskStride, fm, fn,
-                fn, fn);
-            SET_FLAG(MTE2, MTE1, Pingflag + 2);
-            WAIT_FLAG(MTE2, MTE1, Pingflag + 2);
-        }
-        if (__n1 != -1) {
-            if (add_mask_n1 == 1) {
-                WAIT_FLAG(MTE1, MTE2, Pongflag + 2);
-                gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
-                    l1maskBufAddr_tensor[Pongflag * L0AB_HALF_BUF_SIZE], gmSrcm_tensor[srcmOffset1], fm, maskStride, fm,
-                    bn, bn, bn); //maskStride
-                SET_FLAG(MTE2, MTE1, Pongflag + 2);
-                WAIT_FLAG(MTE2, MTE1, Pongflag + 2);
-            }
-        }
-    }
-#endif
     SoftMax(fm, fn, fk, bn, __m0, __n0, __n1, add_mask_n0, add_mask_n1,
             alibi_coeff, delta0, delta1, scale_type, alibi_left_align, initGgDm
             );
@@ -1886,24 +1709,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
 
     // 5. ################ Bmm2 Ping Starts #######################
     if (cubeUpdateO == 0) {
-#if __CCE_AICORE__ == 100
-        WAIT_FLAG(MTE1, MTE2, Pingflag + 2);
-        if (kvCopyStride <= STRIDE_UPPER_BOUND + fn) {
-            gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
-                l1vPingBuf_tensor, gmSrcv_tensor[(int64_t)srcvOffset], fn, kvCopyStride, fn, fk, fk, fk);
-        } else {
-            for (int32_t l1vBurstIdx = 0; l1vBurstIdx < (fk / BLOCK_SIZE); ++l1vBurstIdx) {
-                gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
-                    l1vPingBuf_tensor[l1vBurstIdx * fn * BLOCK_SIZE],
-                    gmSrcv_tensor[(int64_t)srcvOffset + l1vBurstIdx * kvCopyStride * BLOCK_SIZE], fn, fn, fn, BLOCK_SIZE,
-                    BLOCK_SIZE, BLOCK_SIZE);
-            }
-        }
-        SET_FLAG(MTE2, MTE1, Pingflag + 2);
-        WAIT_FLAG(MTE2, MTE1, Pingflag + 2);
-#else
         WAIT_FLAG(MTE2, MTE1, Pingflag + 4);
-#endif
         WAIT_FLAG(M, MTE1, Pingflag + 2);
         // 16 is blocksize in format zN
         if (fk == 16) {
@@ -1929,11 +1735,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
             }
         }
         SET_FLAG(MTE1, M, Pingflag + 2);
-    #if __CCE_AICORE__ == 100
-        SET_FLAG(MTE1, MTE2, Pingflag + 2);
-    #else
         SET_FLAG(MTE1, MTE2, Pingflag + 6);
-    #endif
         // BMM2 P LOAD Ping
         WAIT_FLAG(V, MTE3, Pingflag);
         WAIT_FLAG(MTE1, MTE3, Pingflag);
@@ -2005,26 +1807,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
     // 5. ################ Bmm2 Ping Ends #######################
     // 6. ################ Bmm2 Pong Starts #######################
     if (__n1 != -1) {
-#if __CCE_AICORE__ == 100
-        WAIT_FLAG(MTE1, MTE2, Pongflag + 2);
-        if (kvCopyStride <= STRIDE_UPPER_BOUND + bn) {
-            gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
-                l1vPongBuf_tensor, gmSrcv_tensor[(int64_t)srcvOffset + Pongflag * pp_n_scalar * BLOCK_SIZE], bn,
-                kvCopyStride, bn, fk, fk, fk);
-        } else {
-            for (int32_t l1vBurstIdx = 0; l1vBurstIdx < (fk / BLOCK_SIZE); ++l1vBurstIdx) {
-                gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
-                    l1vPongBuf_tensor[l1vBurstIdx * bn * BLOCK_SIZE],
-                    gmSrcv_tensor[(int64_t)srcvOffset + Pongflag * pp_n_scalar * BLOCK_SIZE +
-                                  l1vBurstIdx * kvCopyStride * BLOCK_SIZE],
-                    bn, bn, bn, BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
-            }
-        }
-        SET_FLAG(MTE2, MTE1, Pongflag + 2);
-        WAIT_FLAG(MTE2, MTE1, Pongflag + 2);
-#else
         WAIT_FLAG(MTE2, MTE1, Pongflag + 4);
-#endif
         WAIT_FLAG(M, MTE1, Pongflag + 2);
         // 16 is blocksize in format zN
         if (fk == 16) {
@@ -2049,11 +1832,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
                 );
             }
         }
-#if __CCE_AICORE__ == 100
-        SET_FLAG(MTE1, MTE2, Pongflag + 2);
-#else
         SET_FLAG(MTE1, MTE2, Pongflag + 6);
-#endif
         SET_FLAG(MTE1, M, Pongflag + 2);
         // BMM2 P LOAD Pong
         WAIT_FLAG(MTE1, MTE3, Pongflag);
@@ -2275,10 +2054,8 @@ __aicore__ inline void UnpadFlashAttentionCommon<T, SType, prec_type1, prec_type
 
     q_seqlen_aligned = (q_seqlen_real + BLOCK_SIZE - 1) / BLOCK_SIZE * BLOCK_SIZE;
     kv_seqlen_aligned = (kv_seqlen_real + BLOCK_SIZE - 1) / BLOCK_SIZE * BLOCK_SIZE;
-
     int32_t embeddingSizeAligned = (heads + BLOCK_SIZE - 1) / BLOCK_SIZE * BLOCK_SIZE;
     int32_t tilingK = embeddingSizeAligned < BLOCK_LIMIT ? BLOCK_LIMIT : embeddingSizeAligned;
-
     int32_t nUbd = GetMin((PP_BLOCK_BUFFER_SIZE / tilingK / BLOCK_SIZE) * BLOCK_SIZE, kv_seqlen_aligned); // hidden_size = 40 ➡️ n_blk=256 n_blk = 64
     int32_t nIbd = (nUbd > PP_NN[PP_NN_NUM - 1]) ? (PP_NN_NUM - 1) : (nUbd / PP_INDEX - 1);
 
@@ -2343,9 +2120,7 @@ __aicore__ inline void UnpadFlashAttentionCommon<float, half, PrecType::BMM1_FP1
         kv_copy_stride = max_seqlen;
         uint64_t stride_batch_kv = batch_size * max_seqlen * kv_real_heads * embd * 2;
     }
-
     SetEncoderParams(tor, kv_copy_stride, is_sqrt, 0);
-
     SET_FLAG(S, MTE2, EVENT_ID0);
     WAIT_FLAG(S, MTE2, EVENT_ID0);
 
@@ -2523,7 +2298,6 @@ __aicore__ inline void UnpadFlashAttentionCommon<float, half, PrecType::BMM1_FP1
 
             Init(round_m0, round_n0, round_k0, q_offset, k_offset, v_offset, mask_offset0,
                                        mask_offset1, o_offset, init_g, wrap_o, q_tokens, mask_stride, logn_offset);
-
             FlashAttentionNzPrefillCompute(round_m0, round_n0, round_k0, round_n1, __m0, __n0,
                                                                  __n1, pp_n_scalar, q_tight, add_mask_n0, add_mask_n1,
                                                                  long_seq, alibi_coeff, delta0, delta1, scaleType, alibi_left_align);

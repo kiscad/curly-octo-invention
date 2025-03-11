@@ -833,6 +833,23 @@ TEST_F(Ts_Pfa_Ascend910B2, case_pfa_7)
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
+TEST_F(Ts_Pfa_Ascend310P3, case_pfa_8)
+{
+    PfaCase cs;
+    cs.mParam.b = 1;
+    cs.mParam.n = 40;
+    cs.mParam.s = 1000;
+    cs.mParam.d = 16;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.kvDataType = ge::DT_FLOAT16;
+    cs.mParam.attenMaskType = AttenMaskShapeType::B_N_1_S;
+    cs.mParam.actualSeqLength = {1000};
+    cs.mParam.numHeads = 40;
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_TRUE(cs.Init());
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
 TEST_F(Ts_Pfa_Ascend310P3, prompt_flash_attention_tiling_8)
 {
     PfaCase cs;
