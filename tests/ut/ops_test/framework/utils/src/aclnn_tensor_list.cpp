@@ -24,7 +24,8 @@ namespace {
 std::map<ge::DataType, aclDataType> geDtype2AclDtypeMap = {
     {ge::DataType::DT_FLOAT16, ACL_FLOAT16}, {ge::DataType::DT_BF16, ACL_BF16},   {ge::DataType::DT_FLOAT, ACL_FLOAT},
     {ge::DataType::DT_BOOL, ACL_BOOL},       {ge::DataType::DT_UINT8, ACL_UINT8}, {ge::DataType::DT_INT4, ACL_INT4},
-    {ge::DataType::DT_INT8, ACL_INT8},       {ge::DataType::DT_INT32, ACL_INT32}, {ge::DataType::DT_INT64, ACL_INT64}};
+    {ge::DataType::DT_INT8, ACL_INT8},       {ge::DataType::DT_INT32, ACL_INT32}, {ge::DataType::DT_INT64, ACL_INT64},
+    {ge::DataType::DT_UINT64, ACL_UINT64}};
 }
 
 using namespace ops::adv::tests::utils;
@@ -85,6 +86,35 @@ aclDataType AclnnTensorList::GetAclDataType() const
 aclTensorList *AclnnTensorList::GetAclTensorList() const
 {
     return aclTensorList_;
+}
+
+uint8_t *AclnnTensorList::AllocDevDataNz(int32_t initVal, int64_t minSize)
+{
+    int size = this->shapesView_.size();
+    if (size <= 0) {
+        return nullptr;
+    }
+    aclTensor** tensors = reinterpret_cast<aclTensor**>(malloc(size * sizeof(aclTensor*)));
+    if (tensors == nullptr) {
+        return nullptr;
+    }
+    for (int i = 0; i < size; i++) {
+        aclTensor** tmpTensor = tensors + i;
+        this->shape_ = this->shapes_[i];
+        if (TensorIntf::AllocDevData(initVal, minSize) == nullptr) {
+            return nullptr;
+        }
+        /* 调用 aclCreateTensor 创建 aclTensor  */
+        *tmpTensor = aclCreateTensor(shapesView_[i].data(), shapesView_[i].size(), aclDataType_, aclTensorListDataStrides_[i].data(), 0,
+                                     aclFormat::ACL_FORMAT_FRACTAL_NZ, shapesView_[i].data(), shapesView_[i].size(), devData_);
+        if (tmpTensor == nullptr) {
+            LOG_ERR("aclCreateTensor failed, Tensor(%s))", name_.c_str());
+            this->FreeDevData();
+        }
+    }
+    aclTensorList_ = aclCreateTensorList(tensors, size);
+    free(tensors);
+    return devData_;
 }
 
 uint8_t *AclnnTensorList::AllocDevData(int32_t initVal, int64_t minSize)

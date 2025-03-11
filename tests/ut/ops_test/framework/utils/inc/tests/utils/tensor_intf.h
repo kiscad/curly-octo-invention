@@ -72,6 +72,7 @@ public:
     uint8_t *GetDevData() const;
     int64_t GetDevDataSize() const;
 
+    virtual uint8_t *AllocDevDataNz(int32_t initVal, int64_t minSize);
     virtual uint8_t *AllocDevData(int32_t initVal, int64_t minSize);
     virtual void FreeDevData();
 

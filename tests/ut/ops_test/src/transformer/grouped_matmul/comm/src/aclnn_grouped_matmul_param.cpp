@@ -100,10 +100,13 @@ bool AclnnGroupedMatmulParam::Init()
         std::vector<TensorIntf *>{&aclnnX, &aclnnWeight, &aclnnBias, &aclnnScale, &aclnnOffset, &aclnnAntiquantScale,
                                   &aclnnAntiquantOffset, &aclnnGroupListTensor, &aclnnPerTokenScale, &aclnnY}) {
         t->FreeDevData();
+        auto tFormat = t->GetFormat();
         if (t->GetExpDataSize() <= 0) {
             continue;
         }
-        auto *devData = t->AllocDevData(0, 0);
+        uint8_t *devData = nullptr;
+        if (tFormat == ge::Format::FORMAT_FRACTAL_NZ) { devData = t->AllocDevDataNz(0, 0); }
+        else { devData = t->AllocDevData(0, 0); }
         if (devData == nullptr) {
             return false;
         }

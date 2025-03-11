@@ -168,6 +168,25 @@ int64_t TensorIntf::GetDevDataSize() const
     return devDataSize_;
 }
 
+uint8_t *TensorIntf::AllocDevDataNz(int32_t initVal, int64_t minSize)
+{
+    if (devData_ != nullptr) {
+        return devData_;
+    }
+    devDataSize_ = std::max(this->GetExpDataSize(), minSize);
+    devData_ = this->AllocDevDataImpl(devDataSize_);
+    if (devData_ == nullptr) {
+        goto ErrRet;
+    }
+    if (!this->MemSetDevDataImpl(devData_, devDataSize_, initVal, devDataSize_)) {
+        goto ErrRet;
+    }
+    return devData_;
+ErrRet:
+    this->FreeDevData();
+    return nullptr;
+}
+
 uint8_t *TensorIntf::AllocDevData(int32_t initVal, int64_t minSize)
 {
     if (devData_ != nullptr) {

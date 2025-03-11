@@ -34,6 +34,7 @@ public:
     aclDataType GetAclDataType() const;
     aclTensorList *GetAclTensorList() const;
 
+    uint8_t *AllocDevDataNz(int32_t initVal, int64_t minSize) override;
     uint8_t *AllocDevData(int32_t initVal, int64_t minSize) override;
     void FreeDevData() override;
 

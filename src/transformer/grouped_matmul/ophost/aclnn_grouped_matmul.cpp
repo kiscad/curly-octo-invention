@@ -57,6 +57,7 @@ static constexpr size_t SEPARATED_WEIGHT_DIM = 2;
 static constexpr size_t SPLIT_M_SINGLE_WEIGHT_DIM = 3;
 static constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
 static constexpr int64_t END_ACT_TYPE_ENUM = 6;
+static constexpr size_t ALIGN_INT4 = 64;
 
 enum class GMMApiVersion {
     V1,
@@ -1314,6 +1315,11 @@ static aclnnStatus TransWeightToNz(GroupedMatmulParams &gmmParams, aclOpExecutor
       int64_t n = gmmParams.transposeWeight ? shape.GetDim(shape.GetDimNum() - 2) : shape.GetDim(shape.GetDimNum() - 1);
       DataType dtype = weight->GetDataType();
       // 32: matmul api requires n axis aligning with 32 bytes
+      if (dtype == DataType::DT_INT4) {
+        CHECK_COND(n % ALIGN_INT4 == 0, ACLNN_ERR_PARAM_INVALID,
+                  "output n axis should align with 32 Bytes, but now is %ld", n);
+        continue;
+      }
       CHECK_COND(n % static_cast<int64_t>(32 / std::max<int>(1, op::TypeSize(dtype))) == 0, ACLNN_ERR_PARAM_INVALID,
                  "output n axis should align with 32 Bytes, but now is %ld", n);
     }
