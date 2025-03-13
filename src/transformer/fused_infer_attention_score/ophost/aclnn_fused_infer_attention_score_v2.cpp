@@ -48,6 +48,7 @@ extern aclnnStatus aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
 
 extern aclnnStatus aclnnInnerFusedInferAttentionScore(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
                                                       const aclrtStream stream);
+extern "C" aclnnStatus __attribute__((weak)) NnopbaseDisableOptionalInput(void *executor, const size_t irIndex);
 
 void TensorPreProcess(const aclTensorList *key, const aclTensorList *value, const aclTensorList *&tensorListKey,
                       const aclTensorList *&tensorListValue)
@@ -185,6 +186,12 @@ aclnnStatus aclnnFusedInferAttentionScoreV2GetWorkspaceSize(
         numHeads, scaleValue, preTokens, nextTokens,
         inputLayout, numKeyValueHeads, sparseMode, innerPrecise, blockSize, antiquantMode, softmaxLseFlag,
         keyAntiquantMode, valueAntiquantMode, attentionOut, placeHolder, workspaceSize, executor);
+    if (ret == 0) {
+        if (NnopbaseDisableOptionalInput != nullptr) {
+            NnopbaseDisableOptionalInput(*executor, 24U); // 24 is input irIndex
+            NnopbaseDisableOptionalInput(*executor, 25U); // 25 is input irIndex
+        }
+    }
     if (softmaxLseFlag == false) {
         aclDestroyTensor(tempTensor);
     }
