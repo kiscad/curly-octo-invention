@@ -93,6 +93,7 @@ __aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR wor
 
 __aicore__ inline void GMMA8W4PreProcess::Process()
 {
+    if (coreId >= usedCoreNum) { return; }
     constexpr int32_t MASK = 128;
     xTensor = vecInQueueX.AllocTensor<int8_t>();
     xHighI4Tensor = vecOutQueueA1.AllocTensor<int4b_t>();
