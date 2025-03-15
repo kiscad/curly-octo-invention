@@ -8,11 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License. 
  */
 
-/*!
- * \file mla_prolog_tiling.h
- * \brief
- */
-
 #ifndef MLA_PROLOG_TILING_H
 #define MLA_PROLOG_TILING_H
 

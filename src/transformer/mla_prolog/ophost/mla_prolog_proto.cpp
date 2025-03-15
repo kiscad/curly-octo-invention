@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -8,10 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License. 
  */
 
-/*!
- * \file mla_prolog_proto.cpp
- * \brief
- */
 #include <graph/utils/type_utils.h>
 #include <register/op_impl_registry.h>
 #include "log/ops_log.h"
@@ -27,6 +23,10 @@ const uint32_t QUERY_INDEX = 0;
 const uint32_t QUERY_ROPE_INDEX = 1;
 const uint32_t KV_CACHE_OUT_INDEX = 2;
 const uint32_t KR_CACHE_OUT_INDEX = 3;
+const uint32_t QUERY_DIM_NUM = 4;
+const uint32_t QUERY_ROPE_DIM_NUM = 4;
+const uint32_t DIM_INDEX_NUM_3 = 3;
+const uint32_t DIM_INDEX_NUM_2 = 2;
 }  // namespace
 namespace ops {
 static ge::graphStatus InferShapeMlaProlog(gert::InferShapeContext* context) {
@@ -57,17 +57,17 @@ static ge::graphStatus InferShapeMlaProlog(gert::InferShapeContext* context) {
   OPS_LOG_E_IF_NULL(context, krCacheOutShape, return ge::GRAPH_FAILED)
 
   // Set output shape
-  queryShape->SetDimNum(4);
+  queryShape->SetDimNum(QUERY_DIM_NUM);
   queryShape->SetDim(0, tokenXShape->GetDim(0));
   queryShape->SetDim(1, tokenXShape->GetDim(1));       // 1: Obtain the second dimension
-  queryShape->SetDim(2, weightUkShape->GetDim(0));       // 1: DIM_NUM_2
-  queryShape->SetDim(3, weightUkShape->GetDim(2));       // 2: DIM_NUM_3
+  queryShape->SetDim(DIM_INDEX_NUM_2, weightUkShape->GetDim(0));
+  queryShape->SetDim(DIM_INDEX_NUM_3, weightUkShape->GetDim(DIM_INDEX_NUM_2));
 
-  queryRopeShape->SetDimNum(4);
+  queryRopeShape->SetDimNum(QUERY_ROPE_DIM_NUM);
   queryRopeShape->SetDim(0, tokenXShape->GetDim(0));
   queryRopeShape->SetDim(1, tokenXShape->GetDim(1));       // 1: Obtain the second dimension
-  queryRopeShape->SetDim(2, weightUkShape->GetDim(0));       // 1: DIM_NUM_2
-  queryRopeShape->SetDim(3, repoSinShape->GetDim(2));       // 2: DIM_NUM_3
+  queryRopeShape->SetDim(DIM_INDEX_NUM_2, weightUkShape->GetDim(0));
+  queryRopeShape->SetDim(DIM_INDEX_NUM_3, repoSinShape->GetDim(DIM_INDEX_NUM_2));
 
   *kvCacheOutShape = *kvCacheShape;
   *krCacheOutShape = *krCacheShape;

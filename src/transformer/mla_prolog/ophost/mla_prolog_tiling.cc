@@ -1,16 +1,11 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
-
-/*!
- * \file mla_prolog_tiling.cc
- * \brief
  */
 
 #include "mla_prolog_tiling.h"
@@ -245,12 +240,17 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
     auto weightDqShape = context_->weightDq.shape;
     auto weightDqDim0 = weightDqShape->GetStorageShape().GetDim(0);
     auto weightDqDim1 = weightDqShape->GetStorageShape().GetDim(1);
-    auto weightDqDim2 = weightDqShape->GetStorageShape().GetDim(2);
-    auto weightDqDim3 = weightDqShape->GetStorageShape().GetDim(3);
     OPS_LOG_I(context_->opName, "weightDq format is %u, dtype is %s, dimnum is %lu", weightDqFormat,
         TypeUtils::DataTypeToSerialString(weightDqType).c_str(), weightDqDimNum);
-    OPS_LOG_I(context_->opName, "weightDq shape is [%ld, %ld, %ld, %ld]",
-        weightDqDim0, weightDqDim1, weightDqDim2, weightDqDim3);
+    if (weightDqDimNum == MLA_PROLOG_DIM_NUM_4) {
+        auto weightDqDim2 = weightDqShape->GetStorageShape().GetDim(2);
+        auto weightDqDim3 = weightDqShape->GetStorageShape().GetDim(3);
+        OPS_LOG_I(context_->opName, "weightDq shape is [%ld, %ld, %ld, %ld]",
+            weightDqDim0, weightDqDim1, weightDqDim2, weightDqDim3);
+    } else {
+        OPS_LOG_I(context_->opName, "weightDq shape is [%ld, %ld]",
+            weightDqDim0, weightDqDim1);
+    }
 
     auto weightUqQrFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightUqQr.desc->GetStorageFormat()));
     auto weightUqQrType = context_->weightUqQr.desc->GetDataType();
@@ -258,12 +258,17 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
     auto weightUqQrShape = context_->weightUqQr.shape;
     auto weightUqQrDim0 = weightUqQrShape->GetStorageShape().GetDim(0);
     auto weightUqQrDim1 = weightUqQrShape->GetStorageShape().GetDim(1);
-    auto weightUqQrDim2 = weightUqQrShape->GetStorageShape().GetDim(2);
-    auto weightUqQrDim3 = weightUqQrShape->GetStorageShape().GetDim(3);
     OPS_LOG_I(context_->opName, "weightUqQr format is %u, dtype is %s, dimnum is %lu", weightUqQrFormat,
         TypeUtils::DataTypeToSerialString(weightUqQrType).c_str(), weightUqQrDimNum);
-    OPS_LOG_I(context_->opName, "weightUqQr shape is [%ld, %ld, %ld, %ld]",
-        weightUqQrDim0, weightUqQrDim1, weightUqQrDim2, weightUqQrDim3);
+    if (weightUqQrDimNum == MLA_PROLOG_DIM_NUM_4) {
+        auto weightUqQrDim2 = weightUqQrShape->GetStorageShape().GetDim(2);
+        auto weightUqQrDim3 = weightUqQrShape->GetStorageShape().GetDim(3);
+        OPS_LOG_I(context_->opName, "weightUqQr shape is [%ld, %ld, %ld, %ld]",
+            weightUqQrDim0, weightUqQrDim1, weightUqQrDim2, weightUqQrDim3);
+    } else {
+        OPS_LOG_I(context_->opName, "weightUqQr shape is [%ld, %ld]",
+            weightUqQrDim0, weightUqQrDim1);
+    }
 
     auto weightUkFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightUk.desc->GetStorageFormat()));
     auto weightUkType = context_->weightUk.desc->GetDataType();
@@ -283,12 +288,17 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
     auto weightDkvKrShape = context_->weightDkvKr.shape;
     auto weightDkvKrDim0 = weightDkvKrShape->GetStorageShape().GetDim(0);
     auto weightDkvKrDim1 = weightDkvKrShape->GetStorageShape().GetDim(1);
-    auto weightDkvKrDim2 = weightDkvKrShape->GetStorageShape().GetDim(2);
-    auto weightDkvKrDim3 = weightDkvKrShape->GetStorageShape().GetDim(3);
     OPS_LOG_I(context_->opName, "weightDkvKr format is %u, dtype is %s, dimnum is %lu", weightDkvKrFormat,
         TypeUtils::DataTypeToSerialString(weightDkvKrType).c_str(), weightDkvKrDimNum);
-    OPS_LOG_I(context_->opName, "weightDkvKr shape is [%ld, %ld, %ld, %ld]",
-        weightDkvKrDim0, weightDkvKrDim1, weightDkvKrDim2, weightDkvKrDim3);
+    if (weightDkvKrDimNum == MLA_PROLOG_DIM_NUM_4) {
+        auto weightDkvKrDim2 = weightDkvKrShape->GetStorageShape().GetDim(2);
+        auto weightDkvKrDim3 = weightDkvKrShape->GetStorageShape().GetDim(3);
+        OPS_LOG_I(context_->opName, "weightDkvKr shape is [%ld, %ld, %ld, %ld]",
+            weightDkvKrDim0, weightDkvKrDim1, weightDkvKrDim2, weightDkvKrDim3);
+    } else{
+        OPS_LOG_I(context_->opName, "weightDkvKr shape is [%ld, %ld]",
+            weightDkvKrDim0, weightDkvKrDim1);
+    }
 
     auto rmsnormGammaCqFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->rmsnormGammaCq.desc->GetStorageFormat()));
     auto rmsnormGammaCqType = context_->rmsnormGammaCq.desc->GetDataType();
@@ -474,7 +484,6 @@ ge::graphStatus MlaPrologTiling::CheckRequiresParams()
 
 ge::graphStatus MlaPrologTiling::CheckFormat()
 {
-    auto tokenXFormat = context_->tokenX.desc->GetOriginFormat();
     auto weightDqFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightDq.desc->GetStorageFormat()));
     OPS_ERR_IF((weightDqFormat != ge::FORMAT_FRACTAL_NZ),
         OPS_LOG_E(context_->opName, "weightDq format is %s, witch should be NZ.", ge::GetFormatName(weightDqFormat)),
@@ -483,7 +492,6 @@ ge::graphStatus MlaPrologTiling::CheckFormat()
     OPS_ERR_IF((weightUqQrFormat != ge::FORMAT_FRACTAL_NZ),
         OPS_LOG_E(context_->opName, "weightUqQr format is %s, witch should be NZ.", ge::GetFormatName(weightUqQrFormat)),
         return ge::GRAPH_FAILED);
-    auto weightUkFormat = context_->weightUk.desc->GetOriginFormat();
     auto weightDkvKrFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightDkvKr.desc->GetStorageFormat()));
     OPS_ERR_IF((weightDkvKrFormat != ge::FORMAT_FRACTAL_NZ),
         OPS_LOG_E(context_->opName, "weightDkvKr format is %s, witch should be NZ.", ge::GetFormatName(weightDkvKrFormat)),
@@ -623,14 +631,14 @@ ge::graphStatus MlaPrologTiling::CheckDimNum()
         OPS_LOG_E(context_->opName, "tokenX dim num should be 3, but is %lu.", tokenXDimNum),
         return ge::GRAPH_FAILED);
 
-    auto headSizeCqDimNum = context_->weightDq.shape->GetStorageShape().GetDimNum();
-    OPS_ERR_IF((headSizeCqDimNum != MLA_PROLOG_DIM_NUM_4), 
-        OPS_LOG_E(context_->opName, "weightDq dim num should be 4, but is %lu.", headSizeCqDimNum),
+    auto weightDqDimNum = context_->weightDq.shape->GetStorageShape().GetDimNum();
+    OPS_ERR_IF((weightDqDimNum != MLA_PROLOG_DIM_NUM_4 && weightDqDimNum != MLA_PROLOG_DIM_NUM_2), 
+        OPS_LOG_E(context_->opName, "weightDq dim num should be 2 or 4, but is %lu.", weightDqDimNum),
         return ge::GRAPH_FAILED);
 
     auto weightUqQrDimNum = context_->weightUqQr.shape->GetStorageShape().GetDimNum();
-    OPS_ERR_IF((weightUqQrDimNum != MLA_PROLOG_DIM_NUM_4), 
-        OPS_LOG_E(context_->opName, "weightUqQr dim num should be 4, but is %lu.", weightUqQrDimNum),
+    OPS_ERR_IF((weightUqQrDimNum != MLA_PROLOG_DIM_NUM_4 && weightUqQrDimNum != MLA_PROLOG_DIM_NUM_2), 
+        OPS_LOG_E(context_->opName, "weightUqQr dim num should be 2 or 4, but is %lu.", weightUqQrDimNum),
         return ge::GRAPH_FAILED);
 
     auto weightUkDimNum = context_->weightUk.shape->GetStorageShape().GetDimNum();
@@ -639,8 +647,8 @@ ge::graphStatus MlaPrologTiling::CheckDimNum()
         return ge::GRAPH_FAILED);
 
     auto weightDkvKrDimNum = context_->weightDkvKr.shape->GetStorageShape().GetDimNum();
-    OPS_ERR_IF((weightDkvKrDimNum != MLA_PROLOG_DIM_NUM_4), 
-        OPS_LOG_E(context_->opName, "weightDkvKr dim num should be 4, but is %lu.", weightDkvKrDimNum),
+    OPS_ERR_IF((weightDkvKrDimNum != MLA_PROLOG_DIM_NUM_4 && weightDkvKrDimNum != MLA_PROLOG_DIM_NUM_2), 
+        OPS_LOG_E(context_->opName, "weightDkvKr dim num should be 2 or 4, but is %lu.", weightDkvKrDimNum),
         return ge::GRAPH_FAILED);
 
     auto rmsnormGammaCqDimNum = context_->rmsnormGammaCq.shape->GetStorageShape().GetDimNum();
@@ -711,28 +719,49 @@ ge::graphStatus MlaPrologTiling::CheckShape()
         batchSize_, seq1Size_, headSizeX_,  tokenXDim0, tokenXDim1, tokenXDim2),
         return ge::GRAPH_FAILED);
 
-    auto weightDqDim0 = context_->weightDq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
-    auto weightDqDim1 = context_->weightDq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
-    auto weightDqDim2 = context_->weightDq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
-    auto weightDqDim3 = context_->weightDq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_3);
+    auto weightDqDimNum = context_->weightDq.shape->GetStorageShape().GetDimNum();
+    auto weightDqShape = context_->weightDq.shape;
+    auto weightDqDim0 = weightDqShape->GetStorageShape().GetDim(0);
+    auto weightDqDim1 = weightDqShape->GetStorageShape().GetDim(1);
     auto headSizeCqAxisSize = headSizeCq_ / axisSize_;
     auto headSizeXAxisSize = headSizeX_ / axisSize_;
-    OPS_ERR_IF((weightDqDim0 != headSizeCqAxisSize) || (weightDqDim1 != headSizeXAxisSize) ||
-        (weightDqDim2 != axisSize_) || (weightDqDim3 != axisSize_),
-        OPS_LOG_E(context_->opName, "shape of weightDq should be [%u, %u, %u, %u], but is [%lu, %lu, %lu, %lu].",
-        headSizeCqAxisSize, headSizeXAxisSize, axisSize_, axisSize_, weightDqDim0, weightDqDim1, weightDqDim2, weightDqDim3),
-        return ge::GRAPH_FAILED);
+
+    if (weightDqDimNum == MLA_PROLOG_DIM_NUM_4) {
+        auto weightDqDim2 = weightDqShape->GetStorageShape().GetDim(2);
+        auto weightDqDim3 = weightDqShape->GetStorageShape().GetDim(3);
+        OPS_ERR_IF((weightDqDim0 != headSizeCqAxisSize) || (weightDqDim1 != headSizeXAxisSize) ||
+            (weightDqDim2 != axisSize_) || (weightDqDim3 != axisSize_),
+            OPS_LOG_E(context_->opName, "shape of weightDq should be [%u, %u, %u, %u], but is [%lu, %lu, %lu, %lu].",
+            headSizeCqAxisSize, headSizeXAxisSize, axisSize_, axisSize_, weightDqDim0, weightDqDim1, weightDqDim2, weightDqDim3),
+            return ge::GRAPH_FAILED);
+    } else {
+        headSizeCqAxisSize = headSizeCq_ ;
+        headSizeXAxisSize = headSizeX_;
+        OPS_ERR_IF((weightDqDim1 != headSizeCqAxisSize) || (weightDqDim0 != headSizeXAxisSize),
+            OPS_LOG_E(context_->opName, "shape of weightDq should be [%u, %u], but is [%lu, %lu].",
+            headSizeXAxisSize, headSizeCqAxisSize, weightDqDim0, weightDqDim1),
+            return ge::GRAPH_FAILED);
+    }
 
     auto weightUqQrDim0 = context_->weightUqQr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     auto weightUqQrDim1 = context_->weightUqQr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
-    auto weightUqQrDim2 = context_->weightUqQr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
-    auto weightUqQrDim3 = context_->weightUqQr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_3);
+    auto weightUqQrDimNum = context_->weightUqQr.shape->GetStorageShape().GetDimNum();
     auto numHeadQcAndRope = numHeadSize_ * (dimHeadSizeQc_ + dimHeadRope_) / axisSize_;
-    OPS_ERR_IF((weightUqQrDim0 != numHeadQcAndRope) || (weightUqQrDim1 != headSizeCqAxisSize) ||
-        (weightUqQrDim2 != axisSize_) || (weightUqQrDim3 != axisSize_),
-        OPS_LOG_E(context_->opName, "shape of weightUqQr should be [%u, %u, %u, %u], but is [%lu, %lu, %lu, %lu].",
-        numHeadQcAndRope, headSizeCqAxisSize, axisSize_, axisSize_, weightUqQrDim0, weightUqQrDim1, weightUqQrDim2, weightUqQrDim3),
-        return ge::GRAPH_FAILED);
+    if (weightUqQrDimNum == MLA_PROLOG_DIM_NUM_4) {
+        auto weightUqQrDim2 = context_->weightUqQr.shape->GetStorageShape().GetDim(2);
+        auto weightUqQrDim3 = context_->weightUqQr.shape->GetStorageShape().GetDim(3);
+        OPS_ERR_IF((weightUqQrDim0 != numHeadQcAndRope) || (weightUqQrDim1 != headSizeCqAxisSize) ||
+            (weightUqQrDim2 != axisSize_) || (weightUqQrDim3 != axisSize_),
+            OPS_LOG_E(context_->opName, "shape of weightUqQr should be [%u, %u, %u, %u], but is [%lu, %lu, %lu, %lu].",
+            numHeadQcAndRope, headSizeCqAxisSize, axisSize_, axisSize_, weightUqQrDim0, weightUqQrDim1, weightUqQrDim2, weightUqQrDim3),
+            return ge::GRAPH_FAILED);
+    } else {
+        numHeadQcAndRope = numHeadSize_ * (dimHeadSizeQc_ + dimHeadRope_);
+        OPS_ERR_IF((weightUqQrDim1 != numHeadQcAndRope) || (weightUqQrDim0 != headSizeCqAxisSize),
+            OPS_LOG_E(context_->opName, "shape of weightUqQr should be [%u, %u], but is [%lu, %lu].",
+            headSizeCqAxisSize, numHeadQcAndRope, weightUqQrDim0, weightUqQrDim1),
+            return ge::GRAPH_FAILED);
+    }
 
     auto weightUkDim0 = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     auto weightUkDim1 = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
@@ -742,16 +771,26 @@ ge::graphStatus MlaPrologTiling::CheckShape()
         numHeadSize_, dimHeadSizeQc_, headSizeCkv_,  weightUkDim0, weightUkDim1, weightUkDim2),
         return ge::GRAPH_FAILED);
 
-    auto weightDkvKrDim0 = context_->weightDkvKr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
-    auto weightDkvKrDim1 = context_->weightDkvKr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
-    auto weightDkvKrDim2 = context_->weightDkvKr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
-    auto weightDkvKrDim3 = context_->weightDkvKr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_3);
+    auto weightDkvKrDimNum = context_->weightDkvKr.shape->GetStorageShape().GetDimNum();
+    auto weightDkvKrShape = context_->weightDkvKr.shape;
+    auto weightDkvKrDim0 = weightDkvKrShape->GetStorageShape().GetDim(0);
+    auto weightDkvKrDim1 = weightDkvKrShape->GetStorageShape().GetDim(1);
     auto ckvAndDrAxisSize = (headSizeCkv_ + dimHeadRope_) / axisSize_;
-    OPS_ERR_IF((weightDkvKrDim0 != ckvAndDrAxisSize) || (weightDkvKrDim1 != headSizeXAxisSize) ||
-        (weightDkvKrDim2 != axisSize_) || (weightDkvKrDim3 != axisSize_),
-        OPS_LOG_E(context_->opName, "shape of weightDkvKr should be [%u, %u, %u, %u], but is [%lu, %lu, %lu, %lu].",
-            ckvAndDrAxisSize, headSizeXAxisSize, axisSize_, axisSize_, weightDkvKrDim0, weightDkvKrDim1, weightDkvKrDim2, weightDkvKrDim3),
-        return ge::GRAPH_FAILED);
+    if (weightDkvKrDimNum == MLA_PROLOG_DIM_NUM_4) {
+        auto weightDkvKrDim2 = weightDkvKrShape->GetStorageShape().GetDim(2);
+        auto weightDkvKrDim3 = weightDkvKrShape->GetStorageShape().GetDim(3);
+        OPS_ERR_IF((weightDkvKrDim0 != ckvAndDrAxisSize) || (weightDkvKrDim1 != headSizeXAxisSize) ||
+            (weightDkvKrDim2 != axisSize_) || (weightDkvKrDim3 != axisSize_),
+            OPS_LOG_E(context_->opName, "shape of weightDkvKr should be [%u, %u, %u, %u], but is [%lu, %lu, %lu, %lu].",
+                ckvAndDrAxisSize, headSizeXAxisSize, axisSize_, axisSize_, weightDkvKrDim0, weightDkvKrDim1, weightDkvKrDim2, weightDkvKrDim3),
+            return ge::GRAPH_FAILED);
+    } else{
+        ckvAndDrAxisSize = (headSizeCkv_ + dimHeadRope_);
+        OPS_ERR_IF((weightDkvKrDim1 != ckvAndDrAxisSize) || (weightDkvKrDim0 != headSizeXAxisSize),
+            OPS_LOG_E(context_->opName, "shape of weightDkvKr should be [%u, %u], but is [%lu, %lu].",
+                headSizeXAxisSize, ckvAndDrAxisSize, weightDkvKrDim0, weightDkvKrDim1),
+            return ge::GRAPH_FAILED);
+    }
 
     auto rmsnormGammaCqDim0 = context_->rmsnormGammaCq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     OPS_ERR_IF((rmsnormGammaCqDim0 != headSizeCq_), 
@@ -901,16 +940,23 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     seq1Size_ = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     headSizeX_ = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
 
-    axisSize_ = 32U / ge::GetSizeByDataType(mmDateType_);
-    // weightDq : [He, Hcq] -> [headSizeX_, headSizeCq_] -> [headSizeX_ / 16, headSizeCq_ / 16, 16, 16]
-    headSizeCq_ = axisSize_ * context_->weightDq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
-
+    auto weightDqDimNum = context_->weightDq.shape->GetStorageShape().GetDimNum();
+    if (weightDqDimNum == MLA_PROLOG_DIM_NUM_4) {
+        axisSize_ = 32U / ge::GetSizeByDataType(mmDateType_);
+        // weightDq : [He, Hcq] -> [headSizeX_, headSizeCq_] -> [headSizeX_ / 16, headSizeCq_ / 16, 16, 16]
+        headSizeCq_ = axisSize_ * context_->weightDq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
+    } else if (weightDqDimNum == MLA_PROLOG_DIM_NUM_2) {
+        headSizeCq_ = context_->weightDq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
+    } else {
+        OPS_LOG_E(context_->opName, "Only support weightDq dim num is 2 or 4, actually is %lu", weightDqDimNum);
+        return ge::GRAPH_FAILED;
+    }
     // weightUk : [N, D, Hckv] -> [numHeadSize_, dimHeadSizeQc_, headSizeCkv_]
     numHeadSize_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     dimHeadSizeQc_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     headSizeCkv_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
 
-    // weightUqQr : [Hcq, N * (D + Dr)] -> [headSizeCq_, numHeadSize_, N * (dimHeadSizeQc_ + dimHeadRope_)]
+    // weightUqQr : [Hcq, N * (D + Dr)] -> [headSizeCq_, numHeadSize_ * (dimHeadSizeQc_ + dimHeadRope_)]
     // -> [(dimHeadSizeQc_ + dimHeadRope_) / 16, headSizeCq_ / 16, 16, 16]
     // numHeadSize_ = context_->weightUqQr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     headSizeQc_ = dimHeadSizeQc_ * numHeadSize_;
