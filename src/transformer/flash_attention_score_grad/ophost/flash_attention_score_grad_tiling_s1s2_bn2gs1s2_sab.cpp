@@ -725,9 +725,10 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetBaseShapeInf
             }
             fBaseParams.sumS1S2Product += fBaseParams.actualSeqQlen[i] * fBaseParams.actualSeqKvlen[i];
         }
+
         uint64_t tailZeroCount = 0;
         for (auto i = seqQShapeSize - 1; i >= 1; --i) {
-            if (qValue[i] == 0) {
+            if (fBaseParams.actualSeqQlen[i] == 0) {
                 ++tailZeroCount;
             } else {
                 break;

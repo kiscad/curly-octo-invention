@@ -677,7 +677,7 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_seqlen_dim_long)
                        "",                                                     /* DebugInfo */
                        OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
                               ExpectInfo(true,                                 /* ExpectSuccess */
-                                         10000000001101033434UL,               /* ExpectTilingKey */
+                                         10000000011010000134UL,               /* ExpectTilingKey */
                                          ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                        FaParam(2049, 2, 1, 32, 32, 32,                         /* B, N2, G, S1, S2, D */
                                ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
