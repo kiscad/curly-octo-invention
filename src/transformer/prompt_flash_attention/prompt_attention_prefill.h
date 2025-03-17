@@ -117,7 +117,6 @@ __aicore__ inline void PromptAttentionPrefill<T, prec_type2>::Init(__gm__ uint8_
     this->query = _query;
     this->key = _key;
     this->value = _value;
-    _attenMask = nullptr;
     this->attenMask = _attenMask;
     this->attentionOut = _attentionOut;
     this->actualSeqLengths = _actualSeqLengths;
@@ -186,7 +185,7 @@ __aicore__ inline void PromptAttentionPrefill<T, prec_type2>::InitTilingData()
 
     alibi_left_align=tilingData->promptAttentionBaseApiBaseParams.alibiLeftAlign;
 
-    maskType = 0;
+    maskType = tilingData->promptAttentionBaseApiBaseParams.maskType;
     maskStride = maxSeqlen;
     headMaskStride = 0;
     batchMaskStride = maxSeqlen;
