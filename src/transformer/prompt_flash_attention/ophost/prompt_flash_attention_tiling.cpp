@@ -2467,6 +2467,12 @@ void PromptFlashAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForPFATili
 
 ge::graphStatus PromptFlashAttentionTiling::CheckBaseAPISupportScenarios(ContextParamsForPFATiling& contextKeyParams) {
     const int32_t* sparseMode = contextKeyParams.sparseMode;
+    
+    const std::unordered_set<int32_t> sparseModeRange = {20, 21, 22};
+    if (sparseModeRange.find(*sparseMode) == sparseModeRange.end()) {
+        return ge::GRAPH_FAILED;
+    }
+
     // 310 PFA 增加
     std::string layoutStr(contextKeyParams.layout);
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P && (layoutStr == "BSH" || layoutStr == "BNSD") &&
@@ -2474,11 +2480,6 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseAPISupportScenarios(Context
         atbRunFlag_ = true;
         return ge::GRAPH_SUCCESS;
     }
-    const std::unordered_set<int32_t> sparseModeRange = {20, 21, 22};
-    if (sparseModeRange.find(*sparseMode) == sparseModeRange.end()) {
-        return ge::GRAPH_FAILED;
-    }
-
     return ge::GRAPH_SUCCESS;
 }
 
@@ -3991,46 +3992,44 @@ ge::graphStatus PromptFlashAttentionTiling::SetBaseApiPseInfo(ContextParamsForPF
 ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiPse(ContextParamsForPFATiling &contextKeyParams,
                                                             const gert::StorageShape* pseShiftShape) {
     const int32_t* sparseMode = contextKeyParams.sparseMode;
+    if (pseShiftShape == nullptr) {
+        OPS_ERR_IF(*sparseMode != SPARSE_MODE_NONE,
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when mask is nullptr, sparseMode should be 20."),
+            return ge::GRAPH_FAILED);
+        return ge::GRAPH_SUCCESS;
+    }
     PromptAttentionBaseApiBaseParams* baseParams = &baseApiTilingData.promptAttentionBaseApiBaseParams;
     uint32_t batchSize = baseParams->get_batchSize();
     uint32_t kvHead = baseParams->get_kvHeadNumSize();
     uint32_t maxSeqLen = baseParams->get_maxSeqLen();
     uint32_t maxKvSeqLen = baseParams->get_maxKvSeqLen();
     bool compressHead = false;
-    OPS_ERR_IF((pseShiftShape != nullptr) && (pseShiftShape->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Shape size of pseShift is overflow."),
-                    return ge::GRAPH_FAILED);
-    if (sparseMode != nullptr) {
-        int32_t maskType = *sparseMode;
-        OPS_ERR_IF(contextKeyParams.pseShift != nullptr && maskType == SPARSE_MODE_NONE,
-                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "maskType is no mask, but mask is not nullptr."),
-                    return ge::GRAPH_FAILED);
-        if (tilingMod == TilingMod::CVDIFF_MLA) {
-            OPS_ERR_IF(maskType >= SPARSE_MODE_ALIBI,
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "MLA not support lookahead, alibi, swa mask"), return ge::GRAPH_FAILED);
-        }
-        if (maskType >= SPARSE_MODE_NORM) {
-            uint32_t maskDim = pseShiftShape->GetStorageShape().GetDimNum();
-            bool isLongSeq = (baseParams->get_isTriuMask())
-                            && (pseShiftShape->GetStorageShape().GetDim(maskDim - 1) == LONG_SEQ_LEN);
-            OPS_ERR_IF(baseParams->get_maxSeqLen() > UINT32_MAX, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "maxseq invalid."),
-                        return ge::GRAPH_FAILED);
-            OPS_ERR_IF(CheckBaseApiMaskBasic(contextKeyParams, pseShiftShape, isLongSeq, batchSize) != ge::GRAPH_SUCCESS,
-                       OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Check mask basic info failed."),
-                       return ge::GRAPH_FAILED);
-            OPS_ERR_IF(CheckBaseApiNormMask(contextKeyParams, pseShiftShape, maskType, batchSize, maxSeqLen, maxKvSeqLen, compressHead) != ge::GRAPH_SUCCESS,
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Norm mask check shape failed."),
-                        return ge::GRAPH_FAILED);
-            if (maskType == SPARSE_MODE_ALIBI) {
-                OPS_ERR_IF(CheckBaseApiAlibiMask(contextKeyParams, pseShiftShape, batchSize, maxSeqLen, maxKvSeqLen, kvHead, compressHead) != ge::GRAPH_SUCCESS,
-                           OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Alibi mask check shape failed."),
-                           return ge::GRAPH_FAILED);
-            }
-        }
-        OPS_ERR_IF(SetBaseApiPseInfo(contextKeyParams, pseShiftShape) != ge::GRAPH_SUCCESS,
-                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Set Pse Info failed."),
-                   return ge::GRAPH_FAILED);
+
+    if (tilingMod == TilingMod::CVDIFF_MLA) {
+        OPS_ERR_IF(*sparseMode >= SPARSE_MODE_ALIBI,
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "MLA not support lookahead, alibi, swa mask"), return ge::GRAPH_FAILED);
     }
+    if (*sparseMode >= SPARSE_MODE_NORM) {
+        uint32_t maskDim = pseShiftShape->GetStorageShape().GetDimNum();
+        bool isLongSeq = (baseParams->get_isTriuMask())
+                        && (pseShiftShape->GetStorageShape().GetDim(maskDim - 1) == LONG_SEQ_LEN);
+        OPS_ERR_IF(baseParams->get_maxSeqLen() > UINT32_MAX, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "maxseq more than UINT32_MAX."),
+                    return ge::GRAPH_FAILED);
+        OPS_ERR_IF(CheckBaseApiMaskBasic(contextKeyParams, pseShiftShape, isLongSeq, batchSize) != ge::GRAPH_SUCCESS,
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Check mask basic info failed."),
+                    return ge::GRAPH_FAILED);
+        OPS_ERR_IF(CheckBaseApiNormMask(contextKeyParams, pseShiftShape, *sparseMode, batchSize, maxSeqLen, maxKvSeqLen, compressHead) != ge::GRAPH_SUCCESS,
+                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Norm mask check shape failed."),
+                    return ge::GRAPH_FAILED);
+        if (*sparseMode == SPARSE_MODE_ALIBI) {
+            OPS_ERR_IF(CheckBaseApiAlibiMask(contextKeyParams, pseShiftShape, batchSize, maxSeqLen, maxKvSeqLen, kvHead, compressHead) != ge::GRAPH_SUCCESS,
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Alibi mask check shape failed."),
+                        return ge::GRAPH_FAILED);
+        }
+    }
+    OPS_ERR_IF(SetBaseApiPseInfo(contextKeyParams, pseShiftShape) != ge::GRAPH_SUCCESS,
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Set Pse Info failed."),
+                return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -4090,11 +4089,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiRequiredInput(ContextPar
     const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
     const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
-    const gert::StorageShape* pseShiftShape = contextKeyParams.pseShiftShape;
     const gert::StorageShape* attenMaskShape = contextKeyParams.attentionMaskShape;
-    const gert::StorageShape* deqScale1Shape = contextKeyParams.deqScale1Shape;
-    const gert::StorageShape* quantScale1Shape = contextKeyParams.scale1Shape;
-    const gert::StorageShape* deqScale2Shape = contextKeyParams.deqScale2Shape;
     const gert::StorageShape* quantScale2Shape = contextKeyParams.scale2Shape;
     const gert::StorageShape* quantOffset2Shape = contextKeyParams.offset2Shape;
     const gert::StorageShape* antiquantScaleShape = contextKeyParams.antiquantScaleShape;
@@ -4179,21 +4174,11 @@ ge::graphStatus PromptFlashAttentionTiling::CheckBaseApiRequiredInput(ContextPar
         OPS_ERR_IF((headNum / kvHeadNum > 64),
                    OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "GQA does not support groups larger than 64"),
                    return ge::GRAPH_FAILED);
-    } else {
-        if (attenMaskShape != nullptr) {
-            return ge::GRAPH_FAILED;
-        }
     }
-
-    if (pseShiftShape != nullptr) {
-        if (contextKeyParams.pseShiftDataType != ge::DT_FLOAT16 && contextKeyParams.pseShiftDataType != ge::DT_BF16) {
-            return ge::GRAPH_FAILED;
-        }
-    }
-
-    if (deqScale1Shape != nullptr || quantScale1Shape != nullptr || deqScale2Shape != nullptr || quantScale2Shape != nullptr || quantOffset2Shape != nullptr || antiquantScaleShape != nullptr || antiquantOffsetShape != nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+ 
+    OPS_ERR_IF((attenMaskShape != nullptr || quantScale2Shape != nullptr || quantOffset2Shape != nullptr || antiquantScaleShape != nullptr || antiquantOffsetShape != nullptr),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "PFA SH layout do not support attenMask or antiquant"),
+                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(SetInputLayout(contextKeyParams.layout) == GRAPH_FAILED,
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid input layout:%s.", contextKeyParams.layout),
