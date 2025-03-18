@@ -32,10 +32,13 @@ static const size_t ROPE_COS_INDEX = 8;
 static const size_t CACHE_INDEX_INDEX = 9;
 static const size_t KV_CACHE_INDEX = 10;
 static const size_t KR_CACHE_INDEX = 11;
-static const size_t DEQUANT_SCALE_CQ_INDEX = 12;
-static const size_t DEQUANT_SCALE_QC_QR_INDEX = 13;
-static const size_t DEQUANT_SCALE_CKV_KR_INDEX = 14;
-static const size_t QUANT_SCALE_CQ_INDEX = 15;
+static const size_t DEQUANT_SCALE_X_INDEX = 12;
+static const size_t DEQUANT_SCALE_W_DQ_INDEX = 13;
+static const size_t DEQUANT_SCALE_W_UQ_QR_INDEX = 14;
+static const size_t DEQUANT_SCALE_W_DKV_KR_INDEX = 15;
+static const size_t QUANT_SCALE_CKV_INDEX = 16;
+static const size_t QUANT_SCALE_CKR_INDEX = 17;
+static const size_t SMOOTH_SCALES_CQ_INDEX = 18;
 
 static const size_t ATTR_RMSNORM_EPSILON_CQ_INDEX = 0;
 static const size_t ATTR_RMSNORM_EPSILON_CKV_INDEX = 1;
@@ -98,10 +101,13 @@ static graphStatus MlaHostExecuteFunc(OpExecuteContext *host_api_ctx)
     auto krCacheOut = host_api_ctx->GetOutputTensor(KR_CACHE_OUT_INDEX);
     OPS_ERR_IF(krCacheOut == nullptr, OPS_LOG_E("aclnnfallback", "krCacheOut is null"), return GRAPH_FAILED);
 
-    auto dequantScaleCq = host_api_ctx->GetOptionalInputTensor(DEQUANT_SCALE_CQ_INDEX);
-    auto dequantScaleQcQr = host_api_ctx->GetOptionalInputTensor(DEQUANT_SCALE_QC_QR_INDEX);
-    auto dequantScaleCkvKr = host_api_ctx->GetOptionalInputTensor(DEQUANT_SCALE_CKV_KR_INDEX);
-    auto quantScaleCq = host_api_ctx->GetOptionalInputTensor(QUANT_SCALE_CQ_INDEX);
+    auto dequantScaleX = host_api_ctx->GetOptionalInputTensor(DEQUANT_SCALE_X_INDEX);
+    auto dequantScaleWDq = host_api_ctx->GetOptionalInputTensor(DEQUANT_SCALE_W_DQ_INDEX);
+    auto dequantScaleWUqQr = host_api_ctx->GetOptionalInputTensor(DEQUANT_SCALE_W_UQ_QR_INDEX);
+    auto dequantScaleWDkvKr = host_api_ctx->GetOptionalInputTensor(DEQUANT_SCALE_W_DKV_KR_INDEX);
+    auto quantScaleCkv = host_api_ctx->GetOptionalInputTensor(QUANT_SCALE_CKV_INDEX);
+    auto quantScaleCkr = host_api_ctx->GetOptionalInputTensor(QUANT_SCALE_CKR_INDEX);
+    auto smoothScalesCq = host_api_ctx->GetOptionalInputTensor(SMOOTH_SCALES_CQ_INDEX);
 
     auto attrs = host_api_ctx->GetAttrs();
     const double *getRmsnormEpsilonCq = attrs->GetAttrPointer<double>(ATTR_RMSNORM_EPSILON_CQ_INDEX);
@@ -116,10 +122,10 @@ static graphStatus MlaHostExecuteFunc(OpExecuteContext *host_api_ctx)
               rmsnormEpsilonCq, rmsnormEpsilonCkv);
 
     auto apiRet = EXEC_OPAPI_CMD(
-        aclnnMlaProlog, tokenX, weightDq, weightUqQr, weightUk, weightDkvKr, rmsnormGammaCq, 
-        rmsnormGammaCkv, ropeSin, ropeCos, cacheIndex, kvCache, krCache, 
-        dequantScaleCq, dequantScaleQcQr, dequantScaleCkvKr, quantScaleCq, rmsnormEpsilonCq, 
-        rmsnormEpsilonCkv, cacheMode, query, queryRope, kvCacheOut, krCacheOut);
+        aclnnMlaProlog, tokenX, weightDq, weightUqQr, weightUk, weightDkvKr, rmsnormGammaCq,
+        rmsnormGammaCkv, ropeSin, ropeCos, cacheIndex, kvCache, krCache, dequantScaleX,
+        dequantScaleWDq, dequantScaleWUqQr, dequantScaleWDkvKr, quantScaleCkv, quantScaleCkr, smoothScalesCq,
+        rmsnormEpsilonCq, rmsnormEpsilonCkv, cacheMode, query, queryRope, kvCacheOut, krCacheOut);
 
     OPS_ERR_IF(apiRet != GRAPH_SUCCESS, OPS_LOG_E("aclnnfallback", "apiRet faild:%u", apiRet), return GRAPH_FAILED);
 

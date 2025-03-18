@@ -44,10 +44,15 @@ constexpr uint32_t ROPE_COS_INPUT_INDEX = 8;
 constexpr uint32_t CACHE_INDEX_INPUT_INDEX = 9;
 constexpr uint32_t KV_CACHE_INPUT_INDEX = 10;
 constexpr uint32_t KR_CACHE_INPUT_INDEX = 11;
-constexpr uint32_t DEQUANT_SCALE_CQ_INPUT_INDEX = 12;
-constexpr uint32_t DEQUANT_SCALE_QC_QR_INPUT_INDEX = 13;
-constexpr uint32_t DEQUANT_SCALE_CKV_KR_INPUT_INDEX = 14;
-constexpr uint32_t QUANT_SCALE_CQ_INPUT_INDEX = 15;
+
+// INPUT(OPTION)
+constexpr uint32_t DEQUANT_SCALE_X_INDEX = 12;
+constexpr uint32_t DEQUANT_SCALE_W_DQ_INDEX = 13;
+constexpr uint32_t DEQUANT_SCALE_W_UQ_QR_INDEX = 14;
+constexpr uint32_t DEQUANT_SCALE_W_DKV_KR_INDEX = 15;
+constexpr uint32_t QUANT_SCALE_CKV_INDEX = 16;
+constexpr uint32_t QUANT_SCALE_CKR_INDEX = 17;
+constexpr uint32_t SMOOTH_SCALES_CQ_INDEX = 18;
 
 // OUTPUT
 constexpr uint32_t QUERY_OUTPUT_INDEX = 0;
@@ -71,9 +76,12 @@ constexpr uint32_t MLA_PROLOG_DIM_NUM_2 = 2;
 constexpr uint32_t MLA_PROLOG_DIM_NUM_3 = 3;
 constexpr uint32_t MLA_PROLOG_DIM_NUM_4 = 4;
 
+constexpr uint32_t MLA_PROLOG_SHAPE_NUM_1 = 1;
+
 BEGIN_TILING_DATA_DEF(MlaPrologBaseParams)
 TILING_DATA_FIELD_DEF(uint32_t, batchSize);       // batch size
 TILING_DATA_FIELD_DEF(uint32_t, stepBatchSize);   // batch size per step 32
+TILING_DATA_FIELD_DEF(uint32_t, tokenSize);  // token size = batchSize * seq1Size
 TILING_DATA_FIELD_DEF(uint32_t, seq1Size);        // seq1
 TILING_DATA_FIELD_DEF(uint32_t, seq2Size);        // seq2
 TILING_DATA_FIELD_DEF(uint32_t, headSizeX);       // head size of Input Hidden 7168
@@ -120,6 +128,7 @@ struct RequiredParaInfo {
 
 struct OptionalParaInfo {
     const gert::CompileTimeTensorDesc *desc;
+    const gert::StorageShape *shape;
     const gert::Tensor *tensor;
 };
 
@@ -131,8 +140,11 @@ enum CACHE_MODE {
 
 constexpr uint32_t NUM_BYTES_BF16 = 2;
 constexpr uint32_t NUM_BYTES_INT8 = 1;
+constexpr uint32_t NUM_BYTES_INT32 = 4;
+constexpr uint32_t NUM_BYTES_FP32 = 4;
 constexpr uint64_t MLA_PROLOG_TILINGKEY_BASE_OFFSET = uint64_t(10000000000000000UL);          // 10^16
 constexpr uint64_t MLA_PROLOG_TYPE_OFFSET = uint64_t(10UL);
+constexpr uint64_t MLA_PROLOG_QUANT_TYPE_OFFSET = uint64_t(100UL);
 
 struct MlaPrologContext {
     const char *opName;
@@ -149,10 +161,13 @@ struct MlaPrologContext {
     RequiredParaInfo cacheIndex;
     RequiredParaInfo kvCache;
     RequiredParaInfo krCache;
-    OptionalParaInfo dequantScaleCq;
-    OptionalParaInfo dequantScaleQcQr;
-    OptionalParaInfo dequantScaleCkvKr;
-    OptionalParaInfo quantScaleCq;
+    OptionalParaInfo dequantScaleX;
+    OptionalParaInfo dequantScaleWDq;
+    OptionalParaInfo dequantScaleWUqQr;
+    OptionalParaInfo dequantScaleWDkvKr;
+    OptionalParaInfo quantScaleCkv;
+    OptionalParaInfo quantScaleCkr;
+    OptionalParaInfo smoothScalesCq;
     RequiredParaInfo query;
     RequiredParaInfo queryRope;
     RequiredParaInfo kvCacheOut;
@@ -200,6 +215,7 @@ private:
 
     uint32_t batchSize_ = 0;
     uint32_t seq1Size_ = 0;
+    uint32_t tokenSize_ = 0;
     uint32_t seq2Size_ = 0;
     uint32_t stepBatchSize_ = 0;
     uint32_t headSizeX_ = 0;
@@ -231,8 +247,14 @@ private:
     CACHE_MODE cacheMode_ = CACHE_MODE_BNSD;
 
     ge::DataType mmDateType_ = ge::DT_BF16;
-    uint32_t axisSize_ = 0;
-    bool antiQuantFlag_ = false;
+    uint32_t weightDqAxisSize_ = 0;
+    uint32_t weightUqQrAxisSize_ = 0;
+    uint32_t weightDkvKrAxisSize_ = 0;
+    uint32_t fixAxisSize_ = 16;
+    bool batchSeqFusedFlag_ = false;       // BS合轴标记
+    bool kvCacheQuantFlag_ = false;        // KVcache量化标记
+    bool qcQrPerTokenQuant_ = false;       // mmQcQr量化标记
+    bool cqCkvKrPerTokenQuant_ = false;    // mmCq mmCkvkr量化标记
 
     size_t ubSize_ = 0;
     size_t l1Size_ = 0;

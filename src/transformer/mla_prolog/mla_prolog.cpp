@@ -34,8 +34,8 @@ using namespace MlaProlog;
         COPY_TILING_DATA_BASE_PARAMS(tiling);                                                                          \
         templateClass<MLAPType<__VA_ARGS__>> op(&pipe, tilingData, tilingDataBaseParams);                              \
         op.Init(tokenX, weightDq, weightUqQr, weightUk, weightDkvKr, rmsnormGammaCq, rmsnormGammaCkv, ropeSin,         \
-                ropeCos, cacheIndex, kvCacheOut, krCacheOut, dequantScaleCq, dequantScaleQcQr,                         \
-                dequantScaleCkvKr, quantScaleCq, queryOut, queryRopeOut, workspace);                                   \
+                ropeCos, cacheIndex, kvCacheOut, krCacheOut, dequantScaleX, dequantScaleWDq, dequantScaleWUqQr,         \
+                dequantScaleWDkvKr, quantScaleCkv, quantScaleCkr, smoothScalesCq, queryOut, queryRopeOut, workspace);  \
         op.Process();                                                                                                  \
     } while (0)
 
@@ -45,31 +45,42 @@ extern "C" __global__ __aicore__ void mla_prolog(__gm__ uint8_t *tokenX, __gm__ 
                                                  __gm__ uint8_t *rmsnormGammaCkv, __gm__ uint8_t *ropeSin,
                                                  __gm__ uint8_t *ropeCos, __gm__ uint8_t *cacheIndex,
                                                  __gm__ uint8_t *kvCache, __gm__ uint8_t *krCache,
-                                                 __gm__ uint8_t *dequantScaleCq, __gm__ uint8_t *dequantScaleQcQr,
-                                                 __gm__ uint8_t *dequantScaleCkvKr, __gm__ uint8_t *quantScaleCq, 
+                                                 __gm__ uint8_t *dequantScaleX, __gm__ uint8_t *dequantScaleWDq,
+                                                 __gm__ uint8_t *dequantScaleWUqQr, __gm__ uint8_t *dequantScaleWDkvKr,
+                                                 __gm__ uint8_t *quantScaleCkv, __gm__ uint8_t *quantScaleCkr,
+                                                 __gm__ uint8_t *smoothScalesCq,
                                                  __gm__ uint8_t *queryOut, __gm__ uint8_t *queryRopeOut,
                                                  __gm__ uint8_t *kvCacheOut, __gm__ uint8_t *krCacheOut,
                                                  __gm__ uint8_t *workspace, __gm__ uint8_t *tiling) {
 
     TPipe pipe;
 
-    if (TILING_KEY_IS(10000000000000000)) {
-        // input int8, cache_mode BNSD
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, int8_t, CACHE_MODE::CACHE_MODE_BNSD);
-    } else if (TILING_KEY_IS(10000000000000001)) {
-        // input int8, cache_mode PA_BSND
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, int8_t, CACHE_MODE::CACHE_MODE_PA_BSND);
-    } else if (TILING_KEY_IS(10000000000000002)) {
-        // input int8, cache_mode PA_NZ
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, int8_t, CACHE_MODE::CACHE_MODE_PA_NZ);
-    } else if (TILING_KEY_IS(10000000000000010)) {
-        // input bfloat16_t, cache_mode BNSD
+    if (TILING_KEY_IS(10000000000000010)) {
+        // input BF16, cache_mode BNSD
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_BNSD);
     } else if (TILING_KEY_IS(10000000000000011)) {
-        // input bfloat16_t, cache_mode PA_BSND
+        // input BF16, cache_mode PA_BSND
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_BSND);
     } else if (TILING_KEY_IS(10000000000000012)) {
-        // input bfloat16_t, cache_mode PA_NZ
+        // input BF16, cache_mode PA_NZ
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_NZ);
+    } else if (TILING_KEY_IS(10000000000000020)) {
+        // quant scenario MMQcQr量化, cache_mode BNSD
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_BNSD);
+    } else if (TILING_KEY_IS(10000000000000021)) {
+        // quant scenario MMQcQr量化, cache_mode PA_BSND
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_BSND);
+    } else if (TILING_KEY_IS(10000000000000022)) {
+        // quant scenario MMQcQr量化, cache_mode PA_NZ
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_NZ);
+    } else if (TILING_KEY_IS(10000000000000120)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode BNSD
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_BNSD);
+    } else if (TILING_KEY_IS(10000000000000121)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_BSND
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_BSND);
+    } else if (TILING_KEY_IS(10000000000000122)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_NZ);
     }
 }

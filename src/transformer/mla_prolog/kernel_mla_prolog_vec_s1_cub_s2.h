@@ -38,8 +38,10 @@ public:
                                 __gm__ uint8_t *rmsnormGammaCq, __gm__ uint8_t *rmsnormGammaCkv,
                                 __gm__ uint8_t *ropeSin, __gm__ uint8_t *ropeCos,
                                 __gm__ uint8_t *cacheIndex, __gm__ uint8_t *kvCache, __gm__ uint8_t *krCache,
-                                __gm__ uint8_t *dequantScaleCq, __gm__ uint8_t *dequantScaleQcQr,
-                                __gm__ uint8_t *dequantScaleCkvKr, __gm__ uint8_t *quantScaleCq,
+                                __gm__ uint8_t *dequantScaleX, __gm__ uint8_t *dequantScaleWDq,
+                                __gm__ uint8_t *dequantScaleWUqQr, __gm__ uint8_t *dequantScaleWDkvKr,
+                                __gm__ uint8_t *quantScaleCkv, __gm__ uint8_t *quantScaleCkr,
+                                __gm__ uint8_t *smoothScalesCq,
                                 __gm__ uint8_t *queryOut, __gm__ uint8_t *queryRopeOut, __gm__ uint8_t *workspace);
     __aicore__ inline void Process();
     __aicore__ inline void MMParamInit();
@@ -152,10 +154,10 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Init(__gm__ uint8_t *tokenX, 
                                                         __gm__ uint8_t *rmsnormGammaCkv, __gm__ uint8_t *ropeSin,
                                                         __gm__ uint8_t *ropeCos, __gm__ uint8_t *cacheIndex,
                                                         __gm__ uint8_t *kvCache, __gm__ uint8_t *krCache,
-                                                        __gm__ uint8_t *dequantScaleCq,
-                                                        __gm__ uint8_t *dequantScaleQcQr,
-                                                        __gm__ uint8_t *dequantScaleCkvKr,
-                                                        __gm__ uint8_t *quantScaleCq, __gm__ uint8_t *queryOut,
+                                                        __gm__ uint8_t *dequantScaleX, __gm__ uint8_t *dequantScaleWDq,
+                                                        __gm__ uint8_t *dequantScaleWUqQr, __gm__ uint8_t *dequantScaleWDkvKr,
+                                                        __gm__ uint8_t *quantScaleCkv, __gm__ uint8_t *quantScaleCkr,
+                                                        __gm__ uint8_t *smoothScalesCq, __gm__ uint8_t *queryOut,
                                                         __gm__ uint8_t *queryRopeOut, __gm__ uint8_t *workspace) {
 #ifdef USE_MM_API_MLAP
     if ASCEND_IS_AIC {
