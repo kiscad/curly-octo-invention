@@ -135,8 +135,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
             tPipe.Destroy(); \
             tPipe.Init(); \
         } \
-        CrossCoreSetFlag<0x0, PIPE_MTE3>(0x8); \
-        CrossCoreWaitFlag(0x8); \
+        SyncAll<false>(); \
         if ASCEND_IS_AIC { \
             mm.SetSubBlockIdx(0); \
             mm.Init(&mmTilingData_, &tPipe); \
