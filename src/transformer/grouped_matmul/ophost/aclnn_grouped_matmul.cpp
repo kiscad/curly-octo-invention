@@ -39,25 +39,42 @@ using namespace op;
 extern "C" {
 #endif
 
-static constexpr int64_t X_Y_SEPARATED = 0;  // x,y no split
-static constexpr int64_t Y_SEPARATED = 1;   // x split
-static constexpr int64_t X_SEPARATED = 2;   // y split
-static constexpr int64_t NO_SEPARATED = 3;  // x,y split
-static constexpr int64_t MAX_GROUP_LIST_SIZE_ARRAY = 128;
-static constexpr int64_t MAX_GROUP_LIST_SIZE_TENSOR = 1024;
-static constexpr int64_t NO_SPLIT = -1;
-static constexpr int64_t SPLIT_M = 0;
-static constexpr int64_t SPLIT_K = 2;
-static constexpr int64_t SPLIT_N = 1;
-static constexpr int64_t MAX_INNER_AXIS = 65535;
+namespace {
+  static constexpr int64_t X_Y_SEPARATED = 0;  // x,y no split
+  static constexpr int64_t Y_SEPARATED = 1;   // x split
+  static constexpr int64_t X_SEPARATED = 2;   // y split
+  static constexpr int64_t NO_SEPARATED = 3;  // x,y split
+  static constexpr int64_t MAX_GROUP_LIST_SIZE_ARRAY = 128;
+  static constexpr int64_t MAX_GROUP_LIST_SIZE_TENSOR = 1024;
+  static constexpr int64_t NO_SPLIT = -1;
+  static constexpr int64_t SPLIT_M = 0;
+  static constexpr int64_t SPLIT_K = 2;
+  static constexpr int64_t SPLIT_N = 1;
+  static constexpr int64_t MAX_INNER_AXIS = 65535;
 
-static constexpr size_t MAX_FM_DIM = 6;
-static constexpr size_t MIN_FM_DIM = 2;
-static constexpr size_t SEPARATED_WEIGHT_DIM = 2;
-static constexpr size_t SPLIT_M_SINGLE_WEIGHT_DIM = 3;
-static constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
-static constexpr int64_t END_ACT_TYPE_ENUM = 6;
-static constexpr size_t ALIGN_INT4 = 64;
+  static constexpr size_t MAX_FM_DIM = 6;
+  static constexpr size_t MIN_FM_DIM = 2;
+  static constexpr size_t SEPARATED_WEIGHT_DIM = 2;
+  static constexpr size_t SPLIT_M_SINGLE_WEIGHT_DIM = 3;
+  static constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
+  static constexpr int64_t END_ACT_TYPE_ENUM = 6;
+  static constexpr size_t ALIGN_INT4 = 64;
+  static constexpr uint64_t INT4_PER_INT32 = 8;
+  
+  static void UnpackInt32ToInt4(const aclTensorList *&weightIn)
+  {
+    OP_LOGD("Unpack int32 to int4 start.");
+    auto tmpWeight = const_cast<aclTensorList *>(weightIn);
+    for (size_t i = 0; i < tmpWeight->Size();++i) {
+      op::Shape weightShape = (*tmpWeight)[i]->GetViewShape();
+      auto viewShapeDim = weightShape.GetDimNum();
+      weightShape[viewShapeDim - 1] = weightShape[viewShapeDim - 1] * INT4_PER_INT32;
+      (*tmpWeight)[i]->SetViewShape(weightShape);
+      (*tmpWeight)[i]->SetDataType(DataType::DT_INT4);
+    }
+    OP_LOGD("Unpack int32 to int4 finished.");
+  }
+}
 
 enum class GMMApiVersion {
     V1,
@@ -1593,6 +1610,12 @@ aclnnStatus aclnnGroupedMatmulV4GetWorkspaceSize(const aclTensorList *x, const a
                         activationQuantScaleOptional, activationQuantOffsetOptional,
                         groupListOptional, splitItem, groupType, groupListType, actType),
                  DFX_OUT(out, activationFeatureOutOptional, dynQuantScaleOutOptional));
+  
+  if ((*weight)[0]->GetDataType() == DataType::DT_INT32) {
+    // convert weight from int32 to int4
+    UnpackInt32ToInt4(weight);
+  }
+  
   bool is310P = GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P;
   bool supportedCaseOn310P = x->Size() == 1 && out->Size() == 1 && weight->Size() == 1 && groupType == 0;
   CHECK_COND((is310P && supportedCaseOn310P) || !is310P, ACLNN_ERR_PARAM_INVALID,
