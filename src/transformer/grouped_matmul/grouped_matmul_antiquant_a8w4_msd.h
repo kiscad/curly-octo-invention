@@ -198,6 +198,9 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::Process()
     mnConfig.singleN = mnConfig.baseN;
     mnConfig.blockDimN = Ceil(tiling->n, mnConfig.singleN);
     mnConfig.singleN = Ceil(tiling->n, mnConfig.blockDimN);
+    if ASCEND_IS_AIC {
+        SyncAll<false>();
+    }
     for (uint32_t groupIdx = 0, preCount = 0; groupIdx < tiling->groupNum; ++groupIdx) {
         int32_t m = static_cast<int32_t>(groupTokensGm.GetValue(groupIdx));
         if (m <= 0) {

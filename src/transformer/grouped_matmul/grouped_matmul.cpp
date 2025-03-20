@@ -129,14 +129,12 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling); \
         if ASCEND_IS_AIV { \
             GMMA8W4PreProcess op1; \
-            op1.Init(x, x, user1, gmmBaseParams_, &tPipe); \
+            op1.Init(x, x, groupList, user1, gmmBaseParams_, &tPipe); \
             op1.Process(); \
             tPipe.Reset(); \
             tPipe.Destroy(); \
             tPipe.Init(); \
-        } \
-        SyncAll<false>(); \
-        if ASCEND_IS_AIC { \
+        } else if ASCEND_IS_AIC { \
             mm.SetSubBlockIdx(0); \
             mm.Init(&mmTilingData_, &tPipe); \
         } \

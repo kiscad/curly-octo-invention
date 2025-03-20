@@ -27,10 +27,13 @@
 namespace GROUPED_MATMUL{
 using namespace AscendC;
 #define BUFFER_NUM_A8W4_PRE 1
+constexpr int TWO = 2;
+constexpr int EIGHT = 8;
+constexpr size_t LEN_128 = 128;     // 16bit operator
 class GMMA8W4PreProcess {
 public:
     __aicore__ inline GMMA8W4PreProcess(){};
-    __aicore__ inline void Init(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GMMBaseParams& tilingData, TPipe *pipe);
+    __aicore__ inline void Init(GM_ADDR x, GM_ADDR y, GM_ADDR groupList, GM_ADDR workspace, GMMBaseParams& tilingData, TPipe *pipe);
     __aicore__ inline void Process();
 private:
     TQue<QuePosition::VECIN, BUFFER_NUM_A8W4_PRE> vecInQueueX, vecInQueueXBak;
@@ -51,24 +54,21 @@ private:
     LocalTensor<int16_t> xLowI16Tensor;
     GlobalTensor<int8_t> xGm;
     GlobalTensor<int8_t> yGm;
-    uint32_t vM;
+    GlobalTensor<int64_t> groupListGm;
     uint32_t vK;
     uint32_t vKAlign;
-    uint32_t usedCoreNum;
-    uint32_t eachCoreTask; // = vM / usedCoreNum
-    uint32_t tailCoreId; // = vM - usedCoreNum * eachCoreTask;
+    uint32_t totalGroup{0};
+    uint32_t blockDim;
     uint32_t coreId;
     uint32_t currentNum;
     uint32_t startNum;
-    const int TWO = 2;
-    const int EIGHT = 8;
 };
 
-__aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GMMBaseParams& tilingData, TPipe *pipe){
+__aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR groupList, GM_ADDR workspace, GMMBaseParams& tilingData, TPipe *pipe){
     xGm.SetGlobalBuffer(GetTensorAddr<int8_t>(0, x));
     yGm.SetGlobalBuffer(GetTensorAddr<int8_t>(0, y));
+    groupListGm.SetGlobalBuffer((__gm__ int64_t *)groupList);
 
-    vM = tilingData.m;
     vK = tilingData.k;
     pipe->InitBuffer(vecInQueueX, BUFFER_NUM_A8W4_PRE, vK * sizeof(int8_t)); // 2KB
     pipe->InitBuffer(vecOutQueueA1, BUFFER_NUM_A8W4_PRE, vK * sizeof(int4b_t)); // 1KB
@@ -82,18 +82,16 @@ __aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR wor
     constexpr int BUFFER_SIZE_256B = 128 * sizeof(int16_t);
     pipe->InitBuffer(vecOutQueue0F, BUFFER_NUM_A8W4_PRE, BUFFER_SIZE_256B); // 256 B
 
-    usedCoreNum = tilingData.usedCoreNumA8W4Pre;
-    eachCoreTask = tilingData.eachCoreTaskA8W4Pre;
-    tailCoreId = tilingData.tailCoreIdA8W4Pre;
-
-    coreId = GetBlockIdx();
-    currentNum = coreId < tailCoreId ? eachCoreTask : eachCoreTask - 1;
-    startNum = coreId < tailCoreId ? eachCoreTask * coreId : (eachCoreTask-1) * (coreId) + tailCoreId;
+    uint32_t groupNum = static_cast<uint32_t>(tilingData.groupNum);
+    for(int groupIdx = 0; groupIdx < groupNum; groupIdx++) {
+        totalGroup += static_cast<int32_t>(groupListGm.GetValue(groupIdx));
+    }
+    startNum = GetBlockIdx();
+    blockDim = GetBlockNum() * GetTaskRation();
 }
 
 __aicore__ inline void GMMA8W4PreProcess::Process()
 {
-    if (coreId >= usedCoreNum) { return; }
     constexpr int32_t MASK = 128;
     xTensor = vecInQueueX.AllocTensor<int8_t>();
     xHighI4Tensor = vecOutQueueA1.AllocTensor<int4b_t>();
@@ -105,13 +103,12 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
     xLowI16Tensor = vecOutQueue0F.AllocTensor<int16_t>();
     Duplicate(xLowI16Tensor, static_cast<int16_t>(0x0F0F), MASK);   // get rid of high 4 bits in every int8
 
-    const size_t LEN_128 = 128;     // 16bit operator
     const size_t LEN_VK = (vK / 2) / 128;   // align to 128
     const half one_eight = static_cast<half>(0.0625);
     SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
     SetFlag<HardEvent::MTE3_V>(EVENT_ID0);
     SetFlag<HardEvent::MTE3_V>(EVENT_ID1);
-    for(int xloop = startNum; xloop < startNum + currentNum; xloop++){
+    for(uint32_t xloop = startNum; xloop < totalGroup; xloop += blockDim){
         uint64_t startAddr = xloop * vK;
         WaitFlag<HardEvent::V_MTE2>(EVENT_ID0);
         DataCopy(xTensor, xGm[startAddr], vK);
@@ -145,7 +142,7 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
     WaitFlag<HardEvent::V_MTE2>(EVENT_ID0);
     WaitFlag<HardEvent::MTE3_V>(EVENT_ID0);
     WaitFlag<HardEvent::MTE3_V>(EVENT_ID1);
-
+    SyncAll<false>();
     vecInQueueX.FreeTensor(xTensor);
     vecOutQueueA1.FreeTensor(xHighI4Tensor);
     vecOutQueueA2.FreeTensor(xLowI4Tensor);

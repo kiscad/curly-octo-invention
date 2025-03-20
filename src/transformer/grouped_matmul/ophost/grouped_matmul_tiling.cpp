@@ -1076,7 +1076,6 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
       OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);  // check compileInfoPtr is not null
       const uint32_t& aicNum = compileInfoPtr->aicNum;  // get aicNum from compileInfo
-      const uint32_t& aivNum = compileInfoPtr->aivNum;  // get aicNum from compileInfo
       if (aicNum == 0) {  // invaild value
         return ge::GRAPH_FAILED;
       }
@@ -1097,15 +1096,6 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       tilingData.gmmBaseParams.set_quantGroupNum(context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1));
       tilingData.gmmBaseParams.set_m(context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(0));
       context->SetBlockDim(aicNum);
-
-      //pre
-      uint32_t vM = m;
-      uint32_t eachCoreTaskPre = (vM + aivNum - 1) / (aivNum);        // 127 / 40 =  4
-      uint32_t usedCoreNumPre = (vM + eachCoreTaskPre - 1) / eachCoreTaskPre;  //127 / 4 = 32
-      uint32_t tailCoreIdPre = vM % usedCoreNumPre == 0 ? usedCoreNumPre : vM % usedCoreNumPre;  // 127 % 32 = 31
-      tilingData.gmmBaseParams.set_usedCoreNumA8W4Pre(usedCoreNumPre);  // for A8W4 MSD PRE
-      tilingData.gmmBaseParams.set_eachCoreTaskA8W4Pre(eachCoreTaskPre);  // for A8W4 MSD PRE
-      tilingData.gmmBaseParams.set_tailCoreIdA8W4Pre(tailCoreIdPre);  // for A8W4 MSD PRE
 
       //GEMM Tiling
       constexpr uint32_t A8W4_MSD_BASE_M = 128;
