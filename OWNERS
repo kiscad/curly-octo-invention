@@ -29,6 +29,10 @@ approvers:
 - crystalhu
 - yu-xinjie62
 - zhu-yijun-Julius
+- yangyang016
+- fang-guocan
+- tang-weiwei2
+- zhengjia_gaffey
 
 reviewers:
 - li-xulong
@@ -64,6 +68,16 @@ reviewers:
 - crystalhu
 - yu-xinjie62
 - zhu-yijun-Julius
+- chen-kang30
+- chq317
+- zhao-yingchao
+- chaotang233
+- luanma_bl
+- fanqirui
+- wuyi_huawei
+- chenbinbin199309
+- xu-binglin
+- shi-ray
 
 files:
   "blacklist.txt":
