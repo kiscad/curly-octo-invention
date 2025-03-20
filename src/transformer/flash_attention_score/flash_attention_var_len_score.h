@@ -91,6 +91,15 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
             int64_t accumSize = (i == 0) ? 0 : ((__gm__ int64_t *)actualSeqQlenAddr)[i - 1];
             if (actualS1Len < 0 && accumSize > 0) {
                 actualS1Len = this->s1Size - accumSize;
+                int64_t frontCoreNum = actualS1Len % this->tilingData->multiCoreParams.coreNum;
+                int64_t splitFactor = frontCoreNum > 0 ? 1 : 0;
+                int64_t s1SizeInner = (actualS1Len / this->tilingData->multiCoreParams.coreNum);
+                int64_t innerOffset1 = (s1SizeInner + splitFactor) * (this->blockIdx >= frontCoreNum ?
+                                       frontCoreNum : this->blockIdx);
+                int64_t innerOffset2 = s1SizeInner * (this->blockIdx >= frontCoreNum ?
+                                       this->blockIdx - frontCoreNum : 0);
+                accumSize = accumSize + innerOffset1 + innerOffset2;
+                actualS1Len = s1SizeInner + (this->blockIdx >= frontCoreNum ? 0 : splitFactor);
             }
             AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD],
                                          actualS1Len * this->n2GD, static_cast<INPUT_T>(0.0));
