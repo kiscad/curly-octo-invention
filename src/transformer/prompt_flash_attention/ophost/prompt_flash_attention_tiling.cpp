@@ -2665,7 +2665,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     if ((curShortSocName == platform_ascendc::SocVersion::ASCEND910B)) {
         OPS_ERR_IF(innerPrecise == APPROXIMATE_COMPUTATION,
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "not support APPROXIMATE_COMPUTATION when curShortSocName is ASCEND910B"),
+                "not support APPROXIMATE_COMPUTATION when curShortSocName is Atlas A2"),
                 return ge::GRAPH_FAILED);
     }
     if (((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PERFORMANCE)) ||

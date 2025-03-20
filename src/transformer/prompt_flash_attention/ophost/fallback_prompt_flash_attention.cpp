@@ -22,6 +22,8 @@ using namespace gert;
 static const size_t QUERY_INDEX = 0;
 static const size_t KEY_INDEX = 1;
 static const size_t VALUE_INDEX = 2;
+static const size_t INNER_PRECISE_MIN = 0;
+static const size_t INNER_PRECISE_MAX = 4;
 
 static graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
 {
@@ -91,8 +93,9 @@ static graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
   int64_t sparseMode = *getSparseMode;
   int64_t innerPrecise = *getInnerPrecise;
 
-  if (innerPrecise < 0 || innerPrecise > 3) {   // innerPrecise=2,3 corresponds to high-precision mode with invalid rows.
-    OPS_LOG_E("aclnnfallback", "invalid innerPrecise(%ld). Only support 0~3 now.", innerPrecise);
+  if (innerPrecise < INNER_PRECISE_MIN || innerPrecise > INNER_PRECISE_MAX) {   // innerPrecise=2,3 corresponds to high-performance or high-precision mode with invalid rows.
+    // 4 is for approximate computation. only for 310p
+    OPS_LOG_E("aclnnfallback", "invalid innerPrecise(%ld). Only support 0~4 now.", innerPrecise);
     return GRAPH_FAILED;
   }
   OPS_LOG_D("aclnnFallback",
