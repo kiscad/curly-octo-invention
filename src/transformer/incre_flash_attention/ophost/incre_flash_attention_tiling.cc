@@ -382,8 +382,6 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
     } else if (kDimNum == 4U) { // BNSD
         inputKvLayout_ = IfaLayout::BNSD;
         inputLayout_ = IfaLayout::BNSD; // 兼容非mla模板的PA场景
-    } else if (kDimNum == 5U) { // NZ: block_num, N, D/12, block_size, 16
-        inputKvLayout_ = IfaLayout::NZ;
     }
 
     const std::string inputLayoutStr = context_->layOut;

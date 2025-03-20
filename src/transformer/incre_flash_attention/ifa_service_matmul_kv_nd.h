@@ -561,7 +561,7 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::CopyInMm2BToL1(LocalTensor<KV_T> &bL
         dStride = headDim * kvHeadNum;
     }
     // 拷贝 128 * 256
-    auto srcGm = keyGm[info.tensorBOffset + subKid * kSplitSize * dStride + subNid * nSplitSize];
+    auto srcGm = valueGm[info.tensorBOffset + subKid * kSplitSize * dStride + subNid * nSplitSize];
     CopyGmToL1(bL1Tensor, srcGm, subKSize, subNSize, dStride);
 }
 

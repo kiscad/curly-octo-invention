@@ -533,9 +533,9 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "BNSD_BSND layout is not supported when S is 1!"),
                return ge::GRAPH_FAILED);
 
-    auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX);
-    bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16); // mla mtp mode
-
+    // auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX)
+    // bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16) // mla mtp mode
+    bool isMlaMtp = false;
     if ((s == 1 || isMlaMtp ) && ((inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND"))) {
         usingIFA = true;
     }
