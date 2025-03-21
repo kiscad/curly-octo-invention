@@ -24,25 +24,28 @@ template<typename T>
 class PromptFlashAttentionEmptyTensor {
 public:
     __aicore__ inline PromptFlashAttentionEmptyTensor() {};
-    __aicore__ inline void Init(__gm__ uint8_t*  attentionOut,
-                                const PromptFlashAttentionTilingData* __restrict tiling);
+    __aicore__ inline void Init(__gm__ uint8_t *attentionOut, const PromptFlashAttentionTilingData *__restrict tiling,
+                                TPipe *tPipe);
     __aicore__ inline void Process();
 
 protected:
+    TPipe *pipe;
     const PromptFlashAttentionTilingData* __restrict tilingData;
     GlobalTensor<T> attentionOutGm;
 };
 
 template<typename T>
 __aicore__ inline void PromptFlashAttentionEmptyTensor<T>::Init(__gm__ uint8_t*  attentionOut,
-                                                               const PromptFlashAttentionTilingData* __restrict tiling) {
+                                                                const PromptFlashAttentionTilingData* __restrict tiling,
+                                                                TPipe *tPipe) {
+    pipe = tPipe;
     attentionOutGm.SetGlobalBuffer((__gm__ T*)attentionOut);
     tilingData = tiling;
 }
 
 template<typename T>
 __aicore__ inline void PromptFlashAttentionEmptyTensor<T>::Process() {
-        uint32_t tmp_block_idx = GetBlockIdx();
+    uint32_t tmp_block_idx = GetBlockIdx();
     auto &initParams = tilingData->promptAttentionInitOutputParams;
     uint32_t tailSize = initParams.totalOutputSize - tmp_block_idx * initParams.singleCoreSize;
     uint32_t singleInitOutputSize = tailSize < initParams.singleCoreSize ? tailSize : initParams.singleCoreSize;

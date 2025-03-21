@@ -565,9 +565,10 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
     #endif
     if (TILING_KEY_IS(1000000000000000020)) {
         // kv is empty tensor, return zero output
+        TPipe tPipe;
         INVOKE_PFA_TILING_DATA(tiling);
         PromptFlashAttentionEmptyTensor<half> op;
-        op.Init(attentionOut, tiling_data);
+        op.Init(attentionOut, tiling_data, &tPipe);
         op.Process();
         return;
     }
