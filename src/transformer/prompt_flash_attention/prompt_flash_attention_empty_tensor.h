@@ -47,8 +47,11 @@ template<typename T>
 __aicore__ inline void PromptFlashAttentionEmptyTensor<T>::Process() {
     uint32_t tmp_block_idx = GetBlockIdx();
     auto &initParams = tilingData->promptAttentionInitOutputParams;
-    uint32_t tailSize = initParams.totalOutputSize - tmp_block_idx * initParams.singleCoreSize;
-    uint32_t singleInitOutputSize = tailSize < initParams.singleCoreSize ? tailSize : initParams.singleCoreSize;
-    InitOutput<T>(attentionOutGm[tmp_block_idx * initParams.singleCoreSize], singleInitOutputSize, 0);
+    int32_t tailSize = (int32_t)initParams.totalOutputSize - tmp_block_idx * (int32_t)initParams.singleCoreSize;
+    if (tailSize > 0) {
+        uint32_t singleInitOutputSize =
+            tailSize < initParams.singleCoreSize ? static_cast<uint32_t>(tailSize) : initParams.singleCoreSize;
+        InitOutput<T>(attentionOutGm[tmp_block_idx * (int64_t)initParams.singleCoreSize], singleInitOutputSize, 0);
+    }
 }
 #endif  // PROMPT_FLASH_ATTENTION_EMPTY_TENSOR_H
