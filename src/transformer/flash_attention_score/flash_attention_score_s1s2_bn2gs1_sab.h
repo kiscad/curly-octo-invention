@@ -1654,8 +1654,12 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
                 static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize),
                 static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize)};
             if (this->softmaxReduceSize == 1) {
-                AdjustSoftMaxRes<T, T, false, 1>(sumTensor, maxTensor, this->negativeIntScalar,
-                                                 this->positiveFloatScalar, softmaxShapeInfo);
+                int32_t calcCnt = (extraInfo.s1RealSize * 4 - 1 + 256) / 256 * 256 / 4;
+                LocalTensor<uint8_t> maskTensor = this->softmaxTempBuf.template Get<uint8_t>();
+                CompareScalar(maskTensor, maxTensor, static_cast<T>(this->negativeFloatScalar),
+                              AscendC::CMPMODE::NE, calcCnt);
+                Select(sumTensor, maskTensor, sumTensor, static_cast<T>(this->positiveFloatScalar),
+                       AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, calcCnt);
             } else {
                 AdjustSoftMaxRes<T, T>(sumTensor, maxTensor, this->negativeIntScalar,
                                        this->positiveFloatScalar, softmaxShapeInfo);
@@ -1766,8 +1770,12 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
                     static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize),
                     static_cast<uint32_t>(extraInfo.s1RealSize), static_cast<uint32_t>(fp32BaseSize)};
                 if (this->softmaxReduceSize == 1) {
-                    AdjustSoftMaxRes<T, T, false, 1>(sumTensor, maxTensor, this->negativeIntScalar,
-                                                     this->positiveFloatScalar, softmaxFullShapeInfo);
+                    int32_t calcCnt = (extraInfo.s1RealSize * 4 - 1 + 256) / 256 * 256 / 4;
+                    LocalTensor<uint8_t> maskTensor = this->softmaxTempBuf.template Get<uint8_t>();
+                    CompareScalar(maskTensor, maxTensor, static_cast<T>(this->negativeFloatScalar),
+                                  AscendC::CMPMODE::NE, calcCnt);
+                    Select(sumTensor, maskTensor, sumTensor, static_cast<T>(this->positiveFloatScalar),
+                           AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, calcCnt);
                 } else {
                     AdjustSoftMaxRes<T, T>(sumTensor, maxTensor, this->negativeIntScalar,
                                            this->positiveFloatScalar, softmaxFullShapeInfo);
