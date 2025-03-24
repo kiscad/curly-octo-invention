@@ -132,18 +132,23 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
     this->n2G = this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize;
     this->n2GD = this->tilingData->inputParams.n2Size * this->gD;
     this->s1Size = this->tilingData->inputParams.s1Size;
+    this->gD2 = this->tilingData->inputParams.gSize * this->d2Size;
+    this->n2D2 = this->tilingData->inputParams.n2Size * this->d2Size;
+    this->n2GD2 = this->tilingData->inputParams.n2Size * this->gD2;
+
     // 计算切分轴的乘积
     this->s2BaseN2D = this->s2BaseSize * this->n2D;
     this->s2BaseNratioSize = this->s2BaseSize * this->tilingData->coreParams.nRatio;
 
     // layout(bs)ND
     this->s1BaseN2GD = this->s1BaseSize * this->n2GD;
+    this->s1BaseN2GD2 = this->s1BaseSize * this->n2GD2;
     this->s2BaseNratioN2D = this->s2BaseN2D * this->tilingData->coreParams.nRatio;
 
     // layout(bs)ND
     this->mm1Ka = this->n2GD;
     this->mm1Kb = this->n2D;
-    this->mm2Kb = this->n2D;
+    this->mm2Kb = this->n2D2;
     if constexpr (hasPse == true) {
         this->pseInfo.gSize = this->tilingData->inputParams.gSize;
         this->pseInfo.pseShapeType = this->tilingData->inputParams.pseShapeType;

@@ -45,6 +45,13 @@ static const int64_t TND_UNPAD_MAX_S2 = 1024;
 static const int64_t TND_UNPAD_MAX_S1_SUM = 160 * 1024;
 static const int64_t TND_UNPAD_MAX_DDIM = 96;
 
+static const int64_t FRACTAL_NUM = 16L;
+static const int64_t D_SPECIFIC_SIZE_96 = 96L;
+static const int64_t S2_REUSE_SIZE_512 = 512L;
+static const int64_t s2sizeLimitMin = 1024;
+static const int64_t SAMEAB_D_LIMIT_128 = 128L;
+static const int64_t SAMEAB_D_LIMIT_196 = 196L;
+
 struct AxesInfo {
     int64_t b;
     int64_t n1;
@@ -333,6 +340,37 @@ bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOpt
     return true;
 }
 
+bool  IsCapableSameAB(const FaShapeInfo &shapeInfo, const aclTensor *query)
+{
+    if (query->GetDataType() == op::DataType::DT_FLOAT) {
+        return false;
+    }
+    if ((shapeInfo.axes.d % FRACTAL_NUM != 0 || shapeInfo.axes.d == D_SPECIFIC_SIZE_96) && (shapeInfo.axes.s2 >= S2_REUSE_SIZE_512)) {
+        return true;
+    }
+    if (shapeInfo.axes.s2 > s2sizeLimitMin && shapeInfo.axes.d > SAMEAB_D_LIMIT_128 && shapeInfo.axes.d < SAMEAB_D_LIMIT_196) {
+        return true;
+    }
+    return false;
+}
+
+bool isSupportMLA(const FaShapeInfo &shapeInfo, const aclTensor *query)
+{
+    // TND模板支持MLA
+    if(shapeInfo.inputLayout == InputLayout::TND) {
+        return true;
+    }
+    // SameAB模板支持MLA
+    if(IsCapableSameAB(shapeInfo, query)) {
+        return true;
+    }
+    // S1S2模板支持MLA
+    if (shapeInfo.axes.s2 > s2sizeLimitMin) {
+        return true;
+    }
+    return false;
+}
+
 aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const aclTensor *value,
                             const aclTensor *realShiftOptional, int64_t pseType)
 {
@@ -421,7 +459,7 @@ aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, const ac
         }
     }
 
-    if (shapeInfo.axes.d != shapeInfo.axes.dv) {
+    if ((shapeInfo.axes.d != shapeInfo.axes.dv) && (!isSupportMLA(shapeInfo, query))) {
         shapeInfo.needPadValue = true;
         if (shapeInfo.inputLayout == InputLayout::SBH) {
             shapeInfo.reshapedValueBefore.assign({shapeInfo.axes.s2, shapeInfo.axes.b, shapeInfo.axes.n2, shapeInfo.axes.dv});

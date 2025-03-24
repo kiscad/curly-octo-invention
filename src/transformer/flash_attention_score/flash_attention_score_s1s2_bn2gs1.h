@@ -173,7 +173,9 @@ protected:
     uint32_t s1BaseSize;
     uint32_t s2BaseSize;
     uint32_t dSize;
+    uint32_t d2Size;
     int64_t dSizeAlign16;
+    int64_t d2SizeAlign16;
     int64_t s1Size;
     int64_t s2Size;
     int64_t s1OuterSize;
@@ -232,6 +234,21 @@ protected:
     int64_t n2GD;
     int64_t bN2GD;
     int64_t gS2;
+
+    //MLA D不等长，V和OUT为D2
+    int64_t gD2;
+    int64_t n2S2D2;
+    int64_t s2D2;
+    int64_t s1BaseD2;
+    int64_t s1D2;
+    int64_t gS1D2;
+    int64_t n2GS1D2;
+    int64_t n2D2;
+    int64_t bN2D2;
+    int64_t n2GD2;
+    int64_t bN2GD2;
+    int64_t s1BaseN2GD2;
+    int64_t s1BaseBN2GD2;
 
     // s2base*N之后的长度
     int64_t s2BaseNratioSize;
@@ -356,7 +373,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     // 补齐到512， 统一按T处理
     int64_t mm1ResultSize = s1BaseSize * s2BaseSize;
     int64_t mmNRatioOffset = CeilDiv(mm1ResultSize * this->tilingData->coreParams.nRatio, 128) * 128 * sizeof(T);
-    int64_t mm2ResultSize = s1BaseSize * dSizeAlign16;
+    int64_t mm2ResultSize = s1BaseSize * d2SizeAlign16;
     int64_t mm2Offset = CeilDiv(mm2ResultSize, 128) * 128 * 4;
     int64_t bmm1AndVec1Ratio = GM_DOUBLE_BUFFER;
     int64_t vector1OffsetPing = 0;
@@ -425,7 +442,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     this->s1BaseSize = this->tilingData->coreParams.s1BaseSize;
     this->s2BaseSize = this->tilingData->coreParams.s2BaseSize;
     this->dSize = this->tilingData->inputParams.dSize;
-    this->dSizeAlign16 = CeilDiv(this->tilingData->inputParams.dSize, 16) * 16;
+    this->d2Size = this->tilingData->coreParams.d2Size;
+    this->dSizeAlign16 = CeilDiv(this->dSize, 16) * 16;
+    this->d2SizeAlign16 = CeilDiv(this->d2Size, 16) * 16;
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -495,6 +514,17 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
     this->n2GS1D = this->tilingData->inputParams.n2Size * this->gS1D;
     this->n2GS1S2 = this->tilingData->inputParams.n2Size * this->gS1S2;
 
+    this->gD2 = this->tilingData->inputParams.gSize * d2Size;
+    this->n2D2 = this->tilingData->inputParams.n2Size * d2Size;
+    this->s1D2 = this->tilingData->inputParams.s1Size * d2Size;
+    this->gS1D2 = this->tilingData->inputParams.gSize * this->s1D2;
+    this->n2GS1D2 = this->tilingData->inputParams.n2Size * this->gS1D2;
+    this->s2D2 = this->tilingData->inputParams.s2Size * d2Size;
+    this->n2S2D2 = this->tilingData->inputParams.n2Size * this->s2D2;
+    this->bN2D2 = this->tilingData->inputParams.bSize * n2D2;
+    this->n2GD2 = this->tilingData->inputParams.n2Size * this->gD2;
+    this->bN2GD2 = this->tilingData->inputParams.bSize * n2GD2;
+
     // 计算切分轴的乘积
     this->s2BaseN2D = this->s2BaseSize * this->n2D;
     this->s2BaseNratioSize = this->s2BaseSize * this->tilingData->coreParams.nRatio;
@@ -503,26 +533,29 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
     if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BSH) {
         // BSH/BSNGD
         this->s1BaseN2GD = this->s1BaseSize * this->n2GD;
+        this->s1BaseN2GD2 = this->s1BaseSize * this->n2GD2;
         this->s2BaseNratioN2D = this->s2BaseN2D * this->tilingData->coreParams.nRatio;
         this->mm1Ka = this->n2GD;
         this->mm1Kb = this->n2D;
-        this->mm2Kb = this->n2D;
+        this->mm2Kb = this->n2D2;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_SBH) {
         // SBH/SBNGD
         this->bN2G = this->tilingData->inputParams.bSize * this->n2G;
         this->s1BaseBN2GD = s1BaseSize * this->tilingData->inputParams.bSize * this->n2GD;
+        this->s1BaseBN2GD2 = s1BaseSize * this->tilingData->inputParams.bSize * this->n2GD2;
         this->s2BaseBN2D = this->tilingData->inputParams.bSize * this->s2BaseN2D;
         this->s2BaseNratioBN2D = this->s2BaseBN2D * this->tilingData->coreParams.nRatio;
         this->mm1Ka = this->bN2GD;
         this->mm1Kb = this->bN2D;
-        this->mm2Kb = this->bN2D;
+        this->mm2Kb = this->bN2D2;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BNSD) {
         // BNSD
         this->s1BaseD = this->s1BaseSize * this->dSize;
+        this->s1BaseD2 = this->s1BaseSize * this->d2Size;
         this->s2BaseNratioD = this->s2BaseNratioSize * this->dSize;
         this->mm1Ka = this->dSize;
         this->mm1Kb = this->dSize;
-        this->mm2Kb = this->dSize;
+        this->mm2Kb = this->d2Size;
     }
 
     if (this->tilingData->inputParams.pseShapeType == pse1S2) {
@@ -1936,31 +1969,31 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 
     if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BSH) {
         // BSH/BSND
-        bOffset = extraInfo.boIdx * this->n2S2D;
-        s2Offset = extraInfo.s2StartIdx * this->n2D + extraInfo.s2LoopCount * s2BaseNratioSize * this->n2D;
-        n2Offset = extraInfo.n2oIdx * dSize;
+        bOffset = extraInfo.boIdx * this->n2S2D2;
+        s2Offset = extraInfo.s2StartIdx * this->n2D2 + extraInfo.s2LoopCount * s2BaseNratioSize * this->n2D2;
+        n2Offset = extraInfo.n2oIdx * d2Size;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_SBH) {
         // SBH/SBND
-        s2Offset = extraInfo.s2StartIdx * this->bN2D + extraInfo.s2LoopCount * s2BaseNratioSize * this->bN2D;
-        bOffset = extraInfo.boIdx * this->n2D;
-        n2Offset = extraInfo.n2oIdx * dSize;
+        s2Offset = extraInfo.s2StartIdx * this->bN2D2 + extraInfo.s2LoopCount * s2BaseNratioSize * this->bN2D2;
+        bOffset = extraInfo.boIdx * this->n2D2;
+        n2Offset = extraInfo.n2oIdx * d2Size;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BNSD) {
         // BNSD
-        bOffset = extraInfo.boIdx * this->n2S2D;
-        n2Offset = extraInfo.n2oIdx * this->s2D;
-        s2Offset = extraInfo.s2StartIdx * dSize + extraInfo.s2LoopCount * s2BaseNratioSize * dSize;
+        bOffset = extraInfo.boIdx * this->n2S2D2;
+        n2Offset = extraInfo.n2oIdx * this->s2D2;
+        s2Offset = extraInfo.s2StartIdx * d2Size + extraInfo.s2LoopCount * s2BaseNratioSize * d2Size;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
         // TND
-        bOffset = extraInfo.s2SizeAcc * this->n2D;
-        s2Offset = extraInfo.s2StartIdx * this->n2D + extraInfo.s2LoopCount * this->s2BaseNratioSize * this->n2D;
-        n2Offset = extraInfo.n2oIdx * this->dSize;
+        bOffset = extraInfo.s2SizeAcc * this->n2D2;
+        s2Offset = extraInfo.s2StartIdx * this->n2D2 + extraInfo.s2LoopCount * this->s2BaseNratioSize * this->n2D2;
+        n2Offset = extraInfo.n2oIdx * this->d2Size;
     }
 
     int64_t vCoreOffset = bOffset + n2Offset + s2Offset;
-    this->bmm2.SetOrgShape(extraInfo.s1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->dSize);
+    this->bmm2.SetOrgShape(extraInfo.s1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->d2Size);
     this->bmm2.SetTensorA(this->stage1Res[extraInfo.taskIdMod2]);
     this->bmm2.SetTensorB(this->valueGm[vCoreOffset]);
-    this->bmm2.SetTail(extraInfo.s1RealSize, this->dSize, extraInfo.s2RealSize);
+    this->bmm2.SetTail(extraInfo.s1RealSize, this->d2Size, extraInfo.s2RealSize);
 
     if constexpr (enableL1Reuse) {
         this->bmm2.template IterateAll<false>(this->mm2Res[extraInfo.taskIdMod2], false, false, true,
@@ -1998,28 +2031,28 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         if (s1oIdx == vec2LoopLimit - 1) {
             extraInfo.vec2S1RealSize = extraInfo.s1RealSize - s1oIdx * extraInfo.vec2S1BaseSize;
         }
-        int64_t mm2ResCalcSize = extraInfo.vec2S1RealSize * dSize;
-        int64_t mm2ResOffset = s1oIdx * extraInfo.vec2S1BaseSize * dSize;
+        int64_t mm2ResCalcSize = extraInfo.vec2S1RealSize * d2Size;
+        int64_t mm2ResOffset = s1oIdx * extraInfo.vec2S1BaseSize * d2Size;
         SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
         WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-        int64_t dAlign8 = (this->dSize + 7) / 8 * 8;
+        int64_t dAlign8 = (this->d2Size + 7) / 8 * 8;
         if constexpr (IsSameType<T, INPUT_T>::value == false && layOutType == LayOutTypeEnum::LAYOUT_TND) {
             Nz2NdInfo nz2NdInfo;
             nz2NdInfo.ndFirstAxisRealSize = extraInfo.s1RealSize;
             nz2NdInfo.ndFirstAxisBaseSize = extraInfo.vec2S1BaseSize;
             nz2NdInfo.ndFirstAxisLoopSize = extraInfo.vec2S1RealSize;
-            nz2NdInfo.ndLastAxis = this->dSizeAlign16;
+            nz2NdInfo.ndLastAxis = this->d2SizeAlign16;
             nz2NdInfo.loopIdx = s1oIdx;
             event_t eventIdVToMTE2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
             SetFlag<HardEvent::V_MTE2>(eventIdVToMTE2);
             WaitFlag<HardEvent::V_MTE2>(eventIdVToMTE2);
             LocalTensor<T> tempUb = this->stage1PongBuf.template Get<T>();
             NzToNd(nz2NdInfo, this->mm2Res[extraInfo.taskIdMod2], tempUb, stage2BufTensor);
-            mm2ResCalcSize = extraInfo.vec2S1RealSize * dSizeAlign16;
-            mm2ResOffset = s1oIdx * extraInfo.vec2S1BaseSize * dSizeAlign16;
+            mm2ResCalcSize = extraInfo.vec2S1RealSize * d2SizeAlign16;
+            mm2ResOffset = s1oIdx * extraInfo.vec2S1BaseSize * d2SizeAlign16;
             pipe_barrier(PIPE_V);
         } else {
-            if (likely(this->dSizeAlign16 == this->dSize)) {
+            if (likely(this->d2SizeAlign16 == this->d2Size)) {
                 DataCopy(stage2BufTensor, this->mm2Res[extraInfo.taskIdMod2][mm2ResOffset], mm2ResCalcSize);
             } else {
                 DataCopyParams dataCopyParams;
@@ -2027,20 +2060,20 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                 dataCopyParams.blockCount = extraInfo.vec2S1RealSize;
                 dataCopyParams.dstStride = 0;
                 dataCopyParams.srcStride = 0;
-                dataCopyParams.blockLen = this->dSize * 4;
-                dataCopyPadParams.rightPadding = this->dSizeAlign16 - this->dSize;
+                dataCopyParams.blockLen = this->d2Size * 4;
+                dataCopyPadParams.rightPadding = this->d2SizeAlign16 - this->d2Size;
                 dataCopyPadParams.paddingValue = 0;
                 if (dataCopyPadParams.rightPadding > blockSize) {
                     // 8对齐场景，内部vector需要16对齐，我们在data copy的时候需要手动补0
                     dataCopyPadParams.rightPadding -= blockSize;
                     dataCopyParams.dstStride = 1;
                     Duplicate<T>(stage2BufTensor[dAlign8], 0, blockSize, extraInfo.vec2S1RealSize, 0,
-                                 this->dSizeAlign16 * sizeof(T) / blockBytes);
+                                 this->d2SizeAlign16 * sizeof(T) / blockBytes);
                 }
                 DataCopyPad(stage2BufTensor, this->mm2Res[extraInfo.taskIdMod2][mm2ResOffset], dataCopyParams,
                             dataCopyPadParams);
-                mm2ResCalcSize = extraInfo.vec2S1RealSize * dSizeAlign16;
-                mm2ResOffset = s1oIdx * extraInfo.vec2S1BaseSize * dSizeAlign16;
+                mm2ResCalcSize = extraInfo.vec2S1RealSize * d2SizeAlign16;
+                mm2ResOffset = s1oIdx * extraInfo.vec2S1BaseSize * d2SizeAlign16;
             }
         }
 
@@ -2092,13 +2125,13 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     BinaryRepeatParams repeatParams;
     repeatParams.src0BlkStride = 0;
     repeatParams.src0RepStride = 1;
-    repeatParams.src1RepStride = dSizeAlign16 / blockSize;
-    repeatParams.dstRepStride = dSizeAlign16 / blockSize;
+    repeatParams.src1RepStride = d2SizeAlign16 / blockSize;
+    repeatParams.dstRepStride = d2SizeAlign16 / blockSize;
 
     // s1长度可能会超过255限制，修改成双重循环
     // 根据一次最多计算的byte数量，对bmm2Res分组mul
-    int32_t loop = dSizeAlign16 / repeatMaxSize;
-    int32_t remain = dSizeAlign16 % repeatMaxSize;
+    int32_t loop = d2SizeAlign16 / repeatMaxSize;
+    int32_t remain = d2SizeAlign16 % repeatMaxSize;
     if (this->softmaxReduceSize == 1) {
         LocalTensor<T> softmaxTemp = this->softmaxTempBuf.template Get<T>();
         Brcb(softmaxTemp, expUb, (extraInfo.s1RealSize + 7) / 8, {1, 8});
@@ -2130,12 +2163,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 
     BinaryRepeatParams repeatParams;
     repeatParams.src0BlkStride = 1;
-    repeatParams.src0RepStride = dSizeAlign16 / blockSize;
+    repeatParams.src0RepStride = d2SizeAlign16 / blockSize;
     repeatParams.src1BlkStride = 0;
     repeatParams.src1RepStride = 1;
-    repeatParams.dstRepStride = dSizeAlign16 / blockSize;
-    int32_t loop = dSizeAlign16 / repeatMaxSize;
-    int32_t remain = dSizeAlign16 % repeatMaxSize;
+    repeatParams.dstRepStride = d2SizeAlign16 / blockSize;
+    int32_t loop = d2SizeAlign16 / repeatMaxSize;
+    int32_t remain = d2SizeAlign16 % repeatMaxSize;
 
     LocalTensor<float> sumUb;
     sumUb = softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<float>();
@@ -2190,50 +2223,67 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
 
     DataCopyParams dataCopyParams;
-    dataCopyParams.blockLen = this->dSize * sizeof(INPUT_T);
+    dataCopyParams.blockLen = this->d2Size * sizeof(INPUT_T);
     dataCopyParams.srcStride = 0;
     if constexpr (IsSameType<INPUT_T, float>::value) {
-        if (this->dSizeAlign16 - this->dSize >= blockSize) {
+        if (this->d2SizeAlign16 - this->d2Size >= blockSize) {
             dataCopyParams.srcStride = 1;
         }
     }
     int64_t dstStride = 0;
-    int64_t attenOutOffset = this->dSize;
-    int64_t datacopyOffset = this->dSize;
+    int64_t attenOutOffset = this->d2Size;
+    int64_t datacopyOffset = this->d2Size;
+    int64_t bOffset = extraInfo.boIdx * this->n2GS1D2;
+    int64_t n2Offset = extraInfo.n2oIdx * this->gS1D2;
+    int64_t gOffset = extraInfo.goIdx * this->s1D2;
+    int64_t s1Offset = extraInfo.s1oIdx * this->s1BaseD2;
 
     if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BSH) {
-        datacopyOffset = this->n2GD;
-        attenOutOffset = this->n2GD;
-        dstStride = (this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize - 1) * this->dSize *
+        datacopyOffset = this->n2GD2;
+        attenOutOffset = this->n2GD2;
+        dstStride = (this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize - 1) * this->d2Size *
                     sizeof(INPUT_T);
+        bOffset = extraInfo.boIdx * this->n2GS1D2;
+        s1Offset = extraInfo.s1oIdx * this->s1BaseN2GD2;
+        n2Offset = extraInfo.n2oIdx * this->gD2;
+        gOffset = extraInfo.goIdx * d2Size;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_SBH) {
-        datacopyOffset = this->bN2G * this->dSize;
-        attenOutOffset = this->bN2GD;
+        datacopyOffset = this->bN2G * this->d2Size;
+        attenOutOffset = this->bN2GD2;
         dstStride = (this->tilingData->inputParams.bSize * this->tilingData->inputParams.n2Size *
                          this->tilingData->inputParams.gSize -
                      1) *
-                    this->dSize * sizeof(INPUT_T);
+                    this->d2Size * sizeof(INPUT_T);
+        s1Offset = extraInfo.s1oIdx * this->s1BaseBN2GD2;
+        bOffset = extraInfo.boIdx * this->n2GD2;
+        n2Offset = extraInfo.n2oIdx * this->gD2;
+        gOffset = extraInfo.goIdx * d2Size;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
-        datacopyOffset = this->n2GD;
-        attenOutOffset = this->n2GD;
-        dstStride = (this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize - 1) * this->dSize *
+        datacopyOffset = this->n2GD2;
+        attenOutOffset = this->n2GD2;
+        dstStride = (this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize - 1) * this->d2Size *
                     sizeof(INPUT_T);
+        bOffset = extraInfo.s1SizeAcc * this->n2GD2;
+        s1Offset = extraInfo.s1oIdx * this->s1BaseN2GD2;
+        n2Offset = extraInfo.n2oIdx * this->gD2;
+        gOffset = extraInfo.goIdx * this->d2Size;
     }
+    int64_t outCoreOffset = bOffset + n2Offset + gOffset + s1Offset;
 
     // dataCopyParams.dstStride类型定义uint16_t，65535是其最大值
     if (likely(dstStride <= 65535)) {
         dataCopyParams.blockCount = extraInfo.vec2S1RealSize;
         dataCopyParams.dstStride = static_cast<uint16_t>(dstStride);
-        DataCopyPad(this->attentionOutGm[extraInfo.qCoreOffset + s1oIdx * extraInfo.vec2S1BaseSize * attenOutOffset],
+        DataCopyPad(this->attentionOutGm[outCoreOffset + s1oIdx * extraInfo.vec2S1BaseSize * attenOutOffset],
                     attenOut, dataCopyParams);
     } else {
         dataCopyParams.blockCount = 1;
         dataCopyParams.dstStride = 0;
 
         for (int32_t i = 0; i < extraInfo.vec2S1RealSize; i++) {
-            DataCopyPad(this->attentionOutGm[extraInfo.qCoreOffset +
+            DataCopyPad(this->attentionOutGm[outCoreOffset +
                                              s1oIdx * extraInfo.vec2S1BaseSize * attenOutOffset + i * datacopyOffset],
-                        attenOut[i * this->dSizeAlign16], dataCopyParams);
+                        attenOut[i * this->d2SizeAlign16], dataCopyParams);
         }
     }
 }

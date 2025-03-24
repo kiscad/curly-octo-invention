@@ -246,7 +246,7 @@ TILING_DATA_FIELD_DEF(int32_t, gBaseSize);
 TILING_DATA_FIELD_DEF(int32_t, gBaseTailSize);
 TILING_DATA_FIELD_DEF(int64_t, gOuterSize);
 TILING_DATA_FIELD_DEF(int32_t, nRatio);
-TILING_DATA_FIELD_DEF(int32_t, rsvd);
+TILING_DATA_FIELD_DEF(int32_t, d2Size);
 TILING_DATA_FIELD_DEF(int64_t, s1SparseValidSize);
 TILING_DATA_FIELD_DEF(int64_t, s2SparseValidSize);
 TILING_DATA_FIELD_DEF(int64_t, pseAlibiBaseS1);

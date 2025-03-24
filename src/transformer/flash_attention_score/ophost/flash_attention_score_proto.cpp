@@ -35,6 +35,10 @@ ge::graphStatus InferShapeFlashAttentionScore(gert::InferShapeContext *context)
     }
     const gert::Shape *queryShape = context->GetInputShape(0);
     OPS_LOG_E_IF_NULL(context, queryShape, return ge::GRAPH_FAILED)
+    const gert::Shape *keyShape = context->GetInputShape(1);
+    OPS_LOG_E_IF_NULL(context, keyShape, return ge::GRAPH_FAILED)
+    const gert::Shape *valueShape = context->GetInputShape(2);
+    OPS_LOG_E_IF_NULL(context, valueShape, return ge::GRAPH_FAILED)
     auto attrs = context->GetAttrs();
     const auto *queryDesc = context->GetInputDesc(0);
     OPS_LOG_E_IF_NULL(context, queryDesc, return ge::GRAPH_FAILED)
@@ -112,7 +116,23 @@ ge::graphStatus InferShapeFlashAttentionScore(gert::InferShapeContext *context)
     gert::Shape *attentionOutShape = context->GetOutputShape(3);
     OPS_LOG_E_IF_NULL(context, attentionOutShape, return ge::GRAPH_FAILED)
     *attentionOutShape = *queryShape;
-
+    if (inputLayoutStr == "BNSD" || inputLayoutStr == "BSND") {
+        auto shapeD2 = valueShape->GetDim(3);
+        attentionOutShape->SetDim(3, shapeD2);
+    } else if (inputLayoutStr == "SBH" || inputLayoutStr == "BSH") {
+        auto h1 =  queryShape->GetDim(2);
+        auto h2 =  keyShape->GetDim(2);
+        auto h3 =  valueShape->GetDim(2);
+        auto N1 = *headNum;
+        auto D1 = h1 / N1;
+        auto N2 = h2 / D1;
+        auto D2 = h3 / N2;
+        attentionOutShape->SetDim(2, N1 * D2);
+    } else{
+        //TND
+        auto shapeD2 = valueShape->GetDim(2);
+        attentionOutShape->SetDim(2, shapeD2);
+    }
     return GRAPH_SUCCESS;
 }
 

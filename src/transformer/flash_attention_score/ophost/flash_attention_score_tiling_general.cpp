@@ -378,8 +378,8 @@ protected:
     virtual bool AnalyzeDtype();
     bool AnalyzeAttrs();
     bool AnalyzeLayout();
-    bool Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, size_t layoutLen);
-    bool Analyze4DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, size_t layoutLen);
+    bool Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape, size_t layoutLen);
+    bool Analyze4DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape, size_t layoutLen);
     bool AnalyzeOptionalInput();
     bool MatchTemplate();
     virtual void CalcS1S2BasicBlock(const BufferNum &bufferNum);
@@ -444,12 +444,14 @@ protected:
     int64_t bSize;
     int64_t gSize;
     int64_t dSize;
+    int64_t d2Size;
     int64_t n1Size;
     int64_t n2Size;
     int64_t s1Size;
     int64_t s2Size;
     int64_t s1StrideSize; // query Shape S inner axes, for bmm1
     int64_t s2StrideSize; // key Shape S inner axes, for bmm1
+    int64_t vs2StrideSize;
     int64_t preTokens;
     int64_t nextTokens;
     int64_t s1SparseValidSize;
@@ -483,6 +485,7 @@ protected:
     int64_t alignedS1;
     int64_t alignedS2;
     int64_t alignedD;
+    int64_t alignedD2;
 
     int64_t s1BasicBlock;
     int64_t s2BasicBlock;
@@ -849,6 +852,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetShapeAttrsInfo()
     alignedS1 = AlignUp(s1Size, FRACTAL_NUM);
     alignedS2 = AlignUp(s2Size, FRACTAL_NUM);
     alignedD = AlignUp(dSize, FRACTAL_NUM);
+    alignedD2 = AlignUp(d2Size, FRACTAL_NUM);
 
     OPS_ERR_IF(alignedS1 <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedS1 %ld.", alignedS1),
         return ge::GRAPH_FAILED);
@@ -912,6 +916,7 @@ void FlashAttentionScoreTilingBase::Reset()
 
     s1StrideSize = 0LL;
     s2StrideSize = 0LL;
+    vs2StrideSize = 0LL;
     preTokens = std::numeric_limits<int32_t>::max();
     nextTokens = std::numeric_limits<int32_t>::max();
     sparseMode = static_cast<int64_t>(NO_MASK);
@@ -931,6 +936,7 @@ void FlashAttentionScoreTilingBase::Reset()
     alignedS1 = 0LL;
     alignedS2 = 0LL;
     alignedD = 0LL;
+    alignedD2 = 0LL;
 
     s1BasicBlock = std::numeric_limits<int64_t>::max();
     s2BasicBlock = std::numeric_limits<int64_t>::max();
@@ -1047,13 +1053,14 @@ bool FlashAttentionScoreTilingBase::AnalyzeLayout()
 {
     auto &queryShape = context_->GetInputShape(0)->GetStorageShape();
     auto &keyShape = context_->GetInputShape(1)->GetStorageShape();
+    auto &valueShape = context_->GetInputShape(2)->GetStorageShape();
 
     size_t layoutLen = strlen(inputLayout);
     OPS_LOG_D(context_, "Get input_layout [%s].", inputLayout);
     OPS_ERR_IF(queryShape.GetDimNum() != layoutLen || keyShape.GetDimNum() != layoutLen,
                OPS_REPORT_VECTOR_INNER_ERR(opName, "Invalid layout[%s].", inputLayout), return false);
-    OPS_ERR_IF(!Analyze3DimLayout(queryShape, keyShape, layoutLen) ||
-                   !Analyze4DimLayout(queryShape, keyShape, layoutLen),
+    OPS_ERR_IF(!Analyze3DimLayout(queryShape, keyShape, valueShape, layoutLen) ||
+                !Analyze4DimLayout(queryShape, keyShape, valueShape, layoutLen),
                OPS_REPORT_VECTOR_INNER_ERR(opName, "Get unsupported layout: %s", inputLayout), return false);
     OPS_ERR_IF(gSize == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "gSize is zero."), return false);
     OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "n2Size is zero."), return false);
@@ -1094,11 +1101,12 @@ void FlashAttentionScoreTilingBase::GetActualSeqLenData(int64_t inputIdx, std::a
     }
 }
 
-bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape,
+bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape,
                                                       size_t layoutLen)
 {
     int64_t h1 = 0;
     int64_t h2 = 0;
+    int64_t h3 = 0;
     if (layoutLen == 3UL) {
         if (inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'H') { // 2: H idx
             s1Size = queryShape.GetDim(1);
@@ -1106,8 +1114,10 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             s2Size = keyShape.GetDim(1);
             h1 = queryShape.GetDim(2); // 2: H idx
             h2 = keyShape.GetDim(2);   // 2: H idx
+            h3 = valueShape.GetDim(2); // 2: H idx
             s1StrideSize = h1;
             s2StrideSize = h2;
+            vs2StrideSize = h3;
             tilingData.inputParams.set_layoutType(LAYOUT_BSH);
             tilingKeyLayout = LayoutType::LAYOUT_BSH;
         } else if (inputLayout[0] == 'S' && inputLayout[1] == 'B' && inputLayout[2] == 'H') { // 2: H idx
@@ -1116,8 +1126,10 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             bSize = queryShape.GetDim(1);
             h1 = queryShape.GetDim(2); // 2: H idx
             h2 = keyShape.GetDim(2);   // 2: H idx
+            h3 = valueShape.GetDim(2); // 2: H idx
             s1StrideSize = h1 * bSize;
             s2StrideSize = h2 * bSize;
+            vs2StrideSize = h3 * bSize;
             tilingData.inputParams.set_layoutType(LAYOUT_SBH);
             tilingKeyLayout = LayoutType::LAYOUT_SBH;
         } else if (inputLayout[0] == 'T' && inputLayout[1] == 'N' && inputLayout[2] == 'D') {
@@ -1176,10 +1188,13 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "N2 is zero."), return false);
             gSize = queryShape.GetDim(1) / n2Size;
             dSize = queryShape.GetDim(2);
+            d2Size = valueShape.GetDim(2);
             h1 = n1Size * dSize;
             h2 = n2Size * dSize;
+            h3 = n2Size * d2Size;
             s1StrideSize = gSize * n2Size * dSize;
             s2StrideSize = n2Size * dSize;
+            vs2StrideSize = n2Size * d2Size;
             tilingData.inputParams.set_layoutType(LAYOUT_TND);
             tilingKeyLayout = LayoutType::LAYOUT_TND;
             int32_t count512to1024 = 0;
@@ -1210,12 +1225,13 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
         dSize = h1 / n1Size;
         gSize = h1 / h2;
         n2Size = h2 / dSize;
+        d2Size = h3 / n2Size;
     }
 
     return true;
 }
 
-bool FlashAttentionScoreTilingBase::Analyze4DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape,
+bool FlashAttentionScoreTilingBase::Analyze4DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape,
                                                       size_t layoutLen)
 {
     if (layoutLen == 4UL) {
@@ -1231,9 +1247,11 @@ bool FlashAttentionScoreTilingBase::Analyze4DimLayout(const gert::Shape &querySh
                                                    queryShape.GetDim(2)),
                        return false);
             gSize = queryShape.GetDim(2) / n2Size; // 2: N idx
-            dSize = queryShape.GetDim(3);          // 3: D idx
+            dSize = queryShape.GetDim(3);          // 3: D1 idx
+            d2Size = valueShape.GetDim(3);         // 3: D2 idx
             s1StrideSize = gSize * n2Size * dSize;
             s2StrideSize = n2Size * dSize;
+            vs2StrideSize = n2Size * d2Size;
             tilingData.inputParams.set_layoutType(LAYOUT_BSND);
             tilingKeyLayout = LayoutType::LAYOUT_BSND;
         } else if (inputLayout[0] == 'B' && inputLayout[1] == 'N' &&
@@ -1249,9 +1267,11 @@ bool FlashAttentionScoreTilingBase::Analyze4DimLayout(const gert::Shape &querySh
             gSize = queryShape.GetDim(1) / n2Size;
             s1Size = queryShape.GetDim(2); // 2: S idx
             s2Size = keyShape.GetDim(2);   // 2: S idx
-            dSize = queryShape.GetDim(3);  // 3: D idx
+            dSize = queryShape.GetDim(3);  // 3: D1 idx
+            d2Size = valueShape.GetDim(3); // 3: D2 idx
             s1StrideSize = dSize;
             s2StrideSize = dSize;
+            vs2StrideSize = d2Size;
             tilingData.inputParams.set_layoutType(LAYOUT_BNSD);
             tilingKeyLayout = LayoutType::LAYOUT_BNSD;
         } else {
@@ -1771,6 +1791,7 @@ void FlashAttentionScoreTilingBase::SetCoreParams()
     int64_t s1Vec2BaseSize = 8 * 1024 * 2 / (alignedD * inputDtypeBytes);
     coreParams.set_s1Vec2BaseSize(std::min(s1Vec2BaseSize, S1_VEC2_BASE_SIZE_MAX));
     coreParams.set_s1Vec2BaseTailSize(s1Size % coreParams.get_s1Vec2BaseSize());
+    coreParams.set_d2Size(d2Size);
     SetMultiBatchCoreParams();
 }
 
@@ -3351,25 +3372,25 @@ protected:
         bmm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
         bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
         bmm2.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmm2OutDtype);
-        bmm2.SetShape(singleM, dSize,
+        bmm2.SetShape(singleM, d2Size,
                       std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size));
-        bmm2.SetOrgShape(s1Size, s2StrideSize, std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size),
-                         s2StrideSize);
+        bmm2.SetOrgShape(s1Size, vs2StrideSize, std::min(tmpS2BasicBlock * tilingData.coreParams.get_nRatio(), s2Size),
+                         vs2StrideSize);
         bmm2.SetBias(false);
         if (bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
             return false;
         }
-        if (dSize > BMM1_BASICBLOCK_K_64 && dSize <= BMM1_BASICBLOCK_K_128) {
+        if (d2Size > BMM1_BASICBLOCK_K_64 && d2Size <= BMM1_BASICBLOCK_K_128) {
             int64_t baseM = std::min(BMM2_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
-            int64_t baseN = std::min(BMM2_BASICBLOCK_N_128, AlignUp(dSize, FRACTAL_NUM));
+            int64_t baseN = std::min(BMM2_BASICBLOCK_N_128, AlignUp(d2Size, FRACTAL_NUM));
             bmm2.SetFixSplit(baseM, baseN);
         }
         if (matmulPolicyType == MATMUL_POLICY_UNSPLITK) {
             int64_t baseM = std::min(BMM2_BASICBLOCK_M_128, AlignUp(s1Size, FRACTAL_NUM));
-            int64_t baseN = AlignUp(dSize, FRACTAL_NUM);
+            int64_t baseN = AlignUp(d2Size, FRACTAL_NUM);
             bmm2.SetFixSplit(baseM, baseN);
         }
-        if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
+        if (d2Size == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
             tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::ALL) &&
             singleM >= BMM2_BASICBLOCK_M_64) {
             if (bmm2.SetFixSplit(BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_M_64, BMM2_BASICBLOCK_K_256) != 0) {
@@ -3439,7 +3460,7 @@ protected:
 
         // UB不常驻，stage1占用3倍的空间，stage2占用4倍空间
         workspaces[0] = static_cast<size_t>((bmm1Bytes * SPACE_NUM_3 +
-                                            SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) *
+                                            SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD2 * calcTypeSize) *
                                             aicNum) + WORK_SPACE_RESERVE_SIZE;
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             pseAlibiBaseS2 = s2sizeLimitMin;
