@@ -18,7 +18,6 @@
 
 #include "mla_prolog_comm.h"
 #include "service_matmul.h"
-//#include "service_quant_matmul.h"
 #include "service_rms_norm.h"
 #include "service_gather_sin_cos.h"
 #include "service_rotary_position_embedding.h"

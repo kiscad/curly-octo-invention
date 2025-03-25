@@ -759,21 +759,12 @@ bool IFATiling::EnableCubeViewMM()
     if (headDim_ != 128) {
         return false;
     }
-    // if (IsFlashDecode(aicNum_, IfaPerfMode::CUBE_VIEW_MM) == true) {
-    //     return false;
-    // }
     if (innerPrecise_ == IFA_HIGH_PRECISION){
         return false;
     }
     if(softmaxLseFlag_){
         return false;
     }
-    // if(kvPaddingSizeFlag_){
-    //     return false;
-    // }
-    // if(pseShiftFlag_){
-    //     return false;
-    // }
 
     std::string layOutStr = context_->layOut;
     if (layOutStr == "BSH" || layOutStr == "BSND") {
@@ -791,14 +782,6 @@ bool IFATiling::EnableCubeViewMM()
     if (antiQuantFlag_) {
         if (inputKvType_ == ge::DT_INT4) {
             return false;
-        }
-        if (kvAntiParamSplitFlag_) {
-            // 启用时需要打开注释
-            // uint32_t tmpAntiquantMode = *context_->keyAntiquantMode;
-            // if ((tmpAntiquantMode == DEQUANT_PER_TOKEN_PA_MODE) ||
-            //     (tmpAntiquantMode == DEQUANT_PER_TOKEN_HEAD_PA_MODE)) {
-            //     return false;
-            // }
         }
     }
     return false;
@@ -849,25 +832,12 @@ bool IFATiling::EnableCubeViewMMFullLoad()
     if(softmaxLseFlag_){
         return false;
     }
-    // if(kvPaddingSizeFlag_){
-    //     return false;
-    // }
-    // if(pseShiftFlag_){
-    //     return false;
-    // }
-    // if (!batchContinuousFlag_) {
-    //     return false;
-    // }
-
     std::string layOutStr = context_->layOut;
     if (layOutStr == "BSH" || layOutStr == "BSND") {
         // 拷贝KV时, DataCopy ND2NZ指令不支持行Stride大于等于65536
         if (headDim_ * numKvHeads_ >= 65536) {
             return false;
         }
-        // if ((!pageAttentionFlag_) && (numKvHeads_ > 1)) {
-        //     return false;
-        // }
     }
 
     if (!DealSameSeqEachBatch()) {
@@ -887,17 +857,6 @@ bool IFATiling::EnableCubeViewMMFullLoad()
     if (antiQuantFlag_) {
         if (inputKvType_ == ge::DT_INT4) {
             return false;
-        }
-        if (kvAntiParamSplitFlag_) {
-            // 启用时需要打开注释
-            // uint32_t tmpAntiquantMode = *context_->keyAntiquantMode;
-            // if ((tmpAntiquantMode == DEQUANT_PER_TOKEN_PA_MODE) ||
-            //     (tmpAntiquantMode == DEQUANT_PER_TOKEN_HEAD_PA_MODE)) {
-            //     return false;
-            // }
-            // if (antiquantMode_ == PER_CHANNEL_TOKEN_MODE) {
-            //     return false;
-            // }
         }
         return false;
     } else {

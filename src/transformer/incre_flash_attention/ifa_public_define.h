@@ -591,10 +591,6 @@ __aicore__ inline void RowMaxForLongColumnCount(LocalTensor<float> &dstUb, Local
     RowMax(dstUb, srcUb, dealRowCount, newColumnCount, newActualColumnCount);
 }
 
-// #define USE_MM_API
-// #define ENABLE_DUMP_DATA
-// #define L1_LAYOUT_zN
-
 #ifdef ENABLE_DUMP_DATA
 #define DO_DUMP_DATA(srcTensor, id, len) AscendC::DumpTensor(srcTensor, id, len)
 #else

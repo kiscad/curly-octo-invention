@@ -121,14 +121,6 @@ protected:
     TQue<QuePosition::A1, 1> inputQueL1A;
     TQue<QuePosition::B1, 1> inputQueL1B;
 
-    // // L1_A
-    // TBuf<TPosition::A1> tmpBufL1A;
-    // LocalTensor<KV_T> aL1TensorPingPong[2];
-    // BufferManager<TPosition::A1, 2> l1aBufferManager;
-    // // L1_B
-    // TBuf<TPosition::B1> tmpBufL1B;
-    // LocalTensor<KV_T> bL1TensorPingPong[2];
-    // BufferManager<TPosition::B1, 2> l1bBufferManager;
     // L0_A
     TBuf<TPosition::A2> tmpBufL0A;
     LocalTensor<KV_T> aL0TensorPingPong[2];
@@ -148,21 +140,11 @@ protected:
     TQue<QuePosition::VECIN, 1> inputQue2;   // 16K, inque
     TQue<QuePosition::VECIN, 1> inputQue3;
     TQue<QuePosition::VECOUT, 1> outputQue1; // 32K, outque
-    // TQue<QuePosition::VECOUT, 1> outputQue2; // 8K, outque
 
     // 临时tbuf
     TBuf<> tmpBuff1; // 32K
     TBuf<> tmpBuff2; // 32K
     TBuf<> tmpBuff3; // 2K
-
-    // TBuf<> qAmaxBuff[N_BUFFER];   // N_BUFFER * (2K + 256B)
-    // TBuf<> softmaxResAmaxBuff[N_BUFFER];        // 2K + 256B
-    /* UB End */
-
-
-    // antiquant msd
-    // LocalTensor<T> aMaxBmm1Ub[N_BUFFER];
-    // LocalTensor<T> aMaxBmm2Ub[N_BUFFER];
 
     GlobalTensor<Q_T> queryGm;
     GlobalTensor<KV_T> keyGm;
@@ -443,13 +425,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::Init(
         tmpBlockIdx = GetBlockIdx(); // cube:0-23
         aiCoreIdx = tmpBlockIdx;
     }
-    // // Only one vector core use one cube core when B*N number is less than half of core number
-    // if (tmpBlockIdx & 0x1) {
-    //     // KERNEL_TYPE_MIX_AIC_1_1启用,使用opc编译时GetTaskRation()为1,ccec编译时GetTaskRation()为2
-    //     tmpBlockIdx = (tmpBlockIdx + GetBlockNum() * GetTaskRation()) / 2;
-    // } else {
-    //     tmpBlockIdx = tmpBlockIdx / 2;
-    // }
 
 #ifdef USE_MM_API
     if ASCEND_IS_AIC {
@@ -589,27 +564,12 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenS2FullLo
     vec0LoopCombineCnt = CalcLoopCombineCnt(BASE_BLOCK_MAX_ELEMENT_NUM, headDimAlign, N_BUFFER);
     vec1LoopCombineCnt = CalcLoopCombineCnt(BASE_BLOCK_MAX_ELEMENT_NUM, singleProcessSInnerSizeAlign, vec0LoopCombineCnt);
     vec2LoopCombineCnt = CalcLoopCombineCnt(BASE_BLOCK_MAX_ELEMENT_NUM, headDimAlign, vec1LoopCombineCnt);
-    // PRINTF("vec0LoopCombineCnt:%d vec1LoopCombineCnt:%d vec2LoopCombineCnt:%d\n",
-    //     vec0LoopCombineCnt, vec1LoopCombineCnt, vec2LoopCombineCnt);
 }
 
 template <typename IFAT> __aicore__ inline uint32_t IncreFlashAttentionAttenS2FullLoad<IFAT>::CalcLoopCombineCnt(
     uint32_t maxElementNum, uint32_t columnCount, uint32_t maxLoopCombineCnt)
 {
     return 1;
-    // uint32_t loopCombineCnt = maxElementNum / columnCount / gSizeVector / dealBN2Num;
-    // // loopCombineCnt需要在[1, N_BUFFER]之间, 并且为N_BUFFER的约数
-    // if (loopCombineCnt == 0) {
-    //     loopCombineCnt = 1;
-    // } else {
-    //     if (loopCombineCnt > maxLoopCombineCnt) {
-    //         loopCombineCnt = maxLoopCombineCnt;
-    //     }
-    //     while (maxLoopCombineCnt % loopCombineCnt != 0) {
-    //         loopCombineCnt--;
-    //     }
-    // }
-    // return loopCombineCnt;
 }
 
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::InitTilingData()
@@ -750,7 +710,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenS2FullLo
         pipe->InitBuffer(inputQue2, 1, BUFFER_SIZE_BYTE_16K); // vec0 in query
         pipe->InitBuffer(inputQue3, 2, BUFFER_SIZE_BYTE_1K); // vec0 in antiquant_param
         pipe->InitBuffer(outputQue1, 2, BUFFER_SIZE_BYTE_16K);
-        // pipe->InitBuffer(outputQue2, 2, BUFFER_SIZE_BYTE_8K + BUFFER_SIZE_BYTE_256B); // vec0 out queryPreProcess
 
         // tmpBuff
         pipe->InitBuffer(tmpBuff1, BUFFER_SIZE_BYTE_32K); // vec0 compute
@@ -761,14 +720,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenS2FullLo
         // L1
         pipe->InitBuffer(inputQueL1A, 2, 32 * KV_LOAD_TO_L1_ROW_NUM * sizeof(KV_T)); // mm1:msdIterNum * gSize * headDimAlign, mm2:msdIterNum * gSize * singleProcessSInnerSize
         pipe->InitBuffer(inputQueL1B, 2, KV_LOAD_TO_L1_ROW_NUM * headDimAlign * sizeof(KV_T));
-        // L1A
-        // pipe->InitBuffer(tmpBufL1A, 2 * 16 * 1024); // mm1:msdIterNum * gSize * headDimAlign, mm2:msdIterNum * gSize * singleProcessSInnerSize
-        // aL1TensorPingPong[0] = tmpBufL1A.Get<KV_T>();
-        // aL1TensorPingPong[1] = aL1TensorPingPong[0][16 * 1024];
-        // // L1B
-        // pipe->InitBuffer(tmpBufL1B, 2 * 1024 * headDimAlign);
-        // bL1TensorPingPong[0] = tmpBufL1B.Get<KV_T>();
-        // bL1TensorPingPong[1] = bL1TensorPingPong[0][1024 * headDimAlign];
         // L0A
         pipe->InitBuffer(tmpBufL0A, 2 * 32 * 256); // mm1:16*128, mm2:16*256
         aL0TensorPingPong[0] = tmpBufL0A.Get<KV_T>();
@@ -829,19 +780,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::InitAntiquant(
                 valueAntiqOffsetGm.SetGlobalBuffer((__gm__ ANTIQ_PARAMS_T *)valueAntiquantOffset);
             }
         }
-        // for (int i = 0; i < N_BUFFER; i++) {
-        //     aMaxBmm1Ub[i] = qAmaxBuff[i].Get<T>();
-        //     aMaxBmm2Ub[i] = softmaxResAmaxBuff[i].Get<T>();
-        // }
-        // if constexpr (ANTIQUANT_PER_TOKEN) {
-        //     // qRowSumUb = qRowSumBuff.Get<T>();
-        //     // softmaxScaleResRowSumUb = softmaxResRowSumBuff.Get<T>();
-        // } else if constexpr (ANTIQUANT_PER_CHANNEL) {
-        //     // qRowSumUb = qRowSumBuff.Get<T>();
-        //     // softmaxResRowSumUb = softmaxResRowSumBuff.Get<T>();
-        //     antiqScaleUb = antiqScaleBuff.Get<T>();
-        //     antiqOffsetUb = antiqOffsetBuff.Get<T>();
-        // }
     }
 }
 
@@ -1266,12 +1204,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::AntiquantMatmul
     uint32_t baseOffset = startRow * columnCount;
     uint32_t copySize = dealRowCount * columnCount;
 
-    // if constexpr (SHARED_PREFIX) {
-    //     if (calcSysPrefixFlag) {
-    //         baseOffset += bIdx * gSize * msdIterNum * columnCount;
-    //     }
-    // }
-
     T scale = 1;
     uint32_t offset = baseOffset;
     for (uint32_t i = 0; i < msdIterNum; i++) {
@@ -1445,19 +1377,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::SoftmaxFlashV2C
     LocalTensor<T> &mmResUb, LocalTensor<uint8_t> &softmaxTmpUb, uint32_t startRow, uint32_t dealRowCount,
     uint32_t columnCount, uint32_t actualColumnCount, uint32_t combineHeadStart, uint32_t combineHeadNum)
 {
-    // SoftMaxShapeInfo srcShape{combineHeadNum * dealRowCount, columnCount, combineHeadNum * dealRowCount, actualColumnCount};
-    // SoftMax<T>(mmResUb, mmResUb, softmaxTmpUb, tilingData->softmaxFlashTilingData, srcShape);
-    // // LocalTensor<T> tmpUb = softmaxTmpUb.template ReinterpretCast<T>();
-    // // LocalTensor<T> softmaxSumUb = tmpUb[0];
-    // // LocalTensor<T> softmaxMaxUb = tmpUb[combineHeadNum * dealRowCount * BLOCK_ELEMENT_NUM];
-    // // LocalTensor<T> softmaxExpUb = tmpUb[combineHeadNum * dealRowCount * BLOCK_ELEMENT_NUM * 2];
-    // // Duplicate(softmaxMaxUb, SOFTMAX_MIN_NUM, combineHeadNum * dealRowCount * 32 / sizeof(T));
-    // // Duplicate(softmaxSumUb, FLOAT_ZERO, combineHeadNum * dealRowCount * 32 / sizeof(T));
-    // // pipe_barrier(PIPE_V);
-    // // SoftmaxFlash<T, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
-    // //   mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb,
-    // //   tilingData->softmaxFlashTilingData, true, srcShape);
-
     LocalTensor<T> softmaxMaxUb = softmaxTmpUb.template ReinterpretCast<T>();
     LocalTensor<T> softmaxExpUb = softmaxMaxUb[combineHeadNum * dealRowCount * BLOCK_ELEMENT_NUM];
     LocalTensor<uint8_t> sharedTmpBuffer = softmaxTmpUb[2 * combineHeadNum * dealRowCount * BLOCK_ELEMENT_NUM * sizeof(T)];
@@ -2469,12 +2388,9 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::ComputeSingleMm
     uint32_t bIdx, uint32_t n2Idx, uint32_t s2BatchOffset, uint64_t queryGmOffset, uint64_t keyGmOffset, uint64_t mm1ResGmOffset)
 {
     LocalTensor<KV_T> aL1Tensor = inputQueL1A.AllocTensor<KV_T>();
-    // LocalTensor<KV_T> aL1Tensor = aL1TensorPingPong[l1aBufferManager.GetBuffer()];
     CopyInMm1AToL1(aL1Tensor, queryGmOffset);
     inputQueL1A.EnQue(aL1Tensor);
-    // l1aBufferManager.EnQue();
     inputQueL1A.DeQue<KV_T>();
-    // l1aBufferManager.DeQue();
 
     constexpr uint32_t nCopyRowCount = KV_LOAD_TO_L1_ROW_NUM;
     uint32_t nCopyTimes = (singleProcessSInnerSize + nCopyRowCount - 1) / nCopyRowCount;
@@ -2488,8 +2404,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::ComputeSingleMm
         // A:16*128 B:1024*128 A*B^T INT8  M=16 N=1024 K128 baseM=16 baseN=256 baseK=128
         // A、B全载到L1，B的N方向按照256切分，计算4次
         LocalTensor<KV_T> bL1Tensor = inputQueL1B.AllocTensor<KV_T>();
-        // LocalTensor<KV_T> bL1Tensor = bL1TensorPingPong[l1bBufferManager.GetBuffer()];
-
         if constexpr (PAGE_ATTENTION) {
             uint64_t blockTableBaseOffset = bIdx * maxBlockNumPerBatch;
             uint32_t curSeqIdx = s2BatchOffset + nCopyIdx * nCopyRowCount;
@@ -2519,10 +2433,7 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::ComputeSingleMm
             CopyInMm1BToL1(bL1Tensor, keyGmOffset, nCopyIdx, nCopyRowCount, nActCopyRowCount, nActCopyRowCountAlign);
         }
         inputQueL1B.EnQue(bL1Tensor);
-        // l1bBufferManager.EnQue();
         inputQueL1B.DeQue<KV_T>();
-        // l1bBufferManager.DeQue();
-
         LocalTensor<MM_OUT_T> cL0Tensor = cL0TensorPingPong[l0cBufferManager.GetBuffer()];
         {
 
@@ -2577,8 +2488,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::ComputeSingleMm
             l0aBufferManager.ReleaseBuffer();
         }
         inputQueL1B.FreeTensor(bL1Tensor);
-        // l1bBufferManager.ReleaseBuffer();
-
         l0cBufferManager.EnQue();
         l0cBufferManager.DeQue();
         FixpipeParamsV220 fixParams;
@@ -2591,7 +2500,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::ComputeSingleMm
         l0cBufferManager.ReleaseBuffer();
     }
     inputQueL1A.FreeTensor(aL1Tensor);
-    // l1aBufferManager.ReleaseBuffer();
 }
 
 template <typename IFAT>
@@ -2902,12 +2810,9 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::ComputeSingleMm
         }
         // P[16, 1024] FP16/BF16; V[1024, 128] INT8
         LocalTensor<KV_T> aL1Tensor = inputQueL1A.AllocTensor<KV_T>();
-        // LocalTensor<KV_T> aL1Tensor = aL1TensorPingPong[l1aBufferManager.GetBuffer()];
         CopyInMm2AToL1(aL1Tensor, vec1ResGmOffset, kCopyIdx, kCopyRowCount, kActCopyRowCountAlign);
         inputQueL1A.EnQue(aL1Tensor);
-        // l1aBufferManager.EnQue();
         LocalTensor<KV_T> bL1Tensor = inputQueL1B.AllocTensor<KV_T>();
-        // LocalTensor<KV_T> bL1Tensor = bL1TensorPingPong[l1bBufferManager.GetBuffer()];
         if constexpr (PAGE_ATTENTION) {
             uint64_t blockTableBaseOffset = bIdx * maxBlockNumPerBatch;
             uint32_t curSeqIdx = s2BatchOffset + kCopyIdx * kCopyRowCount;
@@ -2938,14 +2843,10 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::ComputeSingleMm
             CopyInMm2BToL1(bL1Tensor, valueGmOffset, kCopyIdx, kCopyRowCount, kActCopyRowCount);
         }
         inputQueL1B.EnQue(bL1Tensor);
-        // l1bBufferManager.EnQue();
 
         {
             LocalTensor<KV_T> aL1Tensor = inputQueL1A.DeQue<KV_T>();
-            // l1aBufferManager.DeQue();
             LocalTensor<KV_T> bL1Tensor = inputQueL1B.DeQue<KV_T>();
-            // l1bBufferManager.DeQue();
-
             constexpr uint32_t baseK = 256 / sizeof(KV_T);
             uint32_t kLoopTimes = (kActCopyRowCountAlign + baseK - 1) / baseK;
             uint32_t kTailAlign = kActCopyRowCountAlign - (kLoopTimes - 1) * baseK;
@@ -3011,9 +2912,7 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::ComputeSingleMm
             }
 
             inputQueL1A.FreeTensor(aL1Tensor);
-            // l1aBufferManager.ReleaseBuffer();
             inputQueL1B.FreeTensor(bL1Tensor);
-            // l1bBufferManager.ReleaseBuffer();
         }
     }
 
@@ -3108,14 +3007,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::Process()
 
 #ifndef USE_MM_API
     if ASCEND_IS_AIC {
-        // mte1WaitMmadEventIds[0] = GetTPipePtr()->AllocEventID<HardEvent::M_MTE1>();
-        // mte1WaitMmadEventIds[1] = GetTPipePtr()->AllocEventID<HardEvent::M_MTE1>();
-        // mmadWaitMte1EventIds[0] = GetTPipePtr()->AllocEventID<HardEvent::MTE1_M>();
-        // mmadWaitMte1EventIds[1] = GetTPipePtr()->AllocEventID<HardEvent::MTE1_M>();
-        // fixpipeWaitMmadEventIds = GetTPipePtr()->AllocEventID<HardEvent::M_FIX>();
-        // mmadWaitFixpipeEventIds = GetTPipePtr()->AllocEventID<HardEvent::FIX_M>();
-        // l1aBufferManager.Init();
-        // l1bBufferManager.Init();
         l0aBufferManager.Init();
         l0bBufferManager.Init();
         l0cBufferManager.Init();
@@ -3193,14 +3084,6 @@ __aicore__ inline void IncreFlashAttentionAttenS2FullLoad<IFAT>::Process()
 
 #ifndef USE_MM_API
     if ASCEND_IS_AIC {
-        // GetTPipePtr()->ReleaseEventID<HardEvent::M_MTE1>(mte1WaitMmadEventIds[0]);
-        // GetTPipePtr()->ReleaseEventID<HardEvent::M_MTE1>(mte1WaitMmadEventIds[1]);
-        // GetTPipePtr()->ReleaseEventID<HardEvent::MTE1_M>(mmadWaitMte1EventIds[0]);
-        // GetTPipePtr()->ReleaseEventID<HardEvent::MTE1_M>(mmadWaitMte1EventIds[1]);
-        // GetTPipePtr()->ReleaseEventID<HardEvent::M_FIX>(fixpipeWaitMmadEventIds);
-        // GetTPipePtr()->ReleaseEventID<HardEvent::FIX_M>(mmadWaitFixpipeEventIds);
-        // l1aBufferManager.Destory();
-        // l1bBufferManager.Destory();
         l0aBufferManager.Destory();
         l0bBufferManager.Destory();
         l0cBufferManager.Destory();

@@ -1266,17 +1266,7 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     numHeadSize_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     dimHeadSizeQc_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     headSizeCkv_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
-
-    // weightUqQr : [Hcq, N * (D + Dr)] -> [headSizeCq_, numHeadSize_, N * (dimHeadSizeQc_ + dimHeadRope_)]
-    // -> [(dimHeadSizeQc_ + dimHeadRope_) / 16, headSizeCq_ / 16, 16, 16] || [(dimHeadSizeQc_ + dimHeadRope_) / 32, headSizeCq_ / 16, 16, 32]
-    // numHeadSize_ = context_->weightUqQr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     headSizeQc_ = dimHeadSizeQc_ * numHeadSize_;
-
-    // weightDkvKr : [He, Hckv + Dr] -> [headSizeX_, headSizeCkv_ + dimHeadRope_]
-    // auto headSizeckvDr = context_->weightDkvKr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
-
-    // ropeSin/ropeCos BF16 : [B, S, Dr] -> [batchSize_, seq1Size_, dimHeadRope_]
-    // ropeSin/ropeCos INT8 : [T, Dr] -> [TokenSize, dimHeadRope_]
     if (batchSeqFusedFlag_) {
         dimHeadRope_ = context_->ropeCos.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     } else {
