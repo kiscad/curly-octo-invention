@@ -215,7 +215,9 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::Process()
             mnConfig.mIdx = (curBlock - preCount) / mnConfig.blockDimN;
             mnConfig.nIdx = (curBlock - preCount) % mnConfig.blockDimN;
             MMCompute(groupIdx, mnConfig);
-            VectorCompute(groupIdx, mnConfig);
+            if ASCEND_IS_AIV {
+                VectorCompute(groupIdx, mnConfig);
+            }
             curBlock += tiling->coreNum;
         }
         preCount = curCount % tiling->coreNum;
@@ -267,7 +269,6 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::MMCompute(uint32_t groupIdx, M
 template <typename mmType>
 __aicore__ inline void GMMA8W4MSDCompute<mmType>::VectorCompute(uint32_t groupIdx, MNConfig& mnConfig)
 {
-    if ASCEND_IS_AIC return;
     uint32_t curCubeSingleN = mnConfig.singleN;
     if (mnConfig.nIdx == mnConfig.blockDimN - 1) { curCubeSingleN = tiling->n - mnConfig.nIdx * mnConfig.singleN; }
     uint32_t curCubeSingleM = mnConfig.singleM / 2; // 2: 2 lines int4 to 1 line int8

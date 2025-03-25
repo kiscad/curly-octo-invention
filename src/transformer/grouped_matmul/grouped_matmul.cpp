@@ -118,15 +118,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
 
 #define GMM_CV_SPLIT_IMP_A8W4_MSD(computeClass, cfg)   \
     do { \
-        using aT = MatmulType<TPosition::GM, CubeFormat::ND, DTYPE_X_DEV_A8W4MSD, false>; \
-        using bT = MatmulType<TPosition::GM, CubeFormat::NZ, DTYPE_WEIGHT_DEV_A8W4MSD, false>; \
-        using biasT = MatmulType<TPosition::GM, CubeFormat::ND, int32_t, false>; \
-        using cT = MatmulType<TPosition::GM, CubeFormat::ND, half, false>; \
-        using matmulType = MMImplType<aT, bT, cT, biasT, cfg>; \
-        matmulType::MT mm; \
         GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling); \
-        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling); \
-        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling); \
         if ASCEND_IS_AIV { \
             GMMA8W4PreProcess op1; \
             op1.Init(x, x, groupList, user1, gmmBaseParams_, &tPipe); \
@@ -134,7 +126,16 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
             tPipe.Reset(); \
             tPipe.Destroy(); \
             tPipe.Init(); \
-        } else if ASCEND_IS_AIC { \
+        }\
+        using aT = MatmulType<TPosition::GM, CubeFormat::ND, DTYPE_X_DEV_A8W4MSD, false>; \
+        using bT = MatmulType<TPosition::GM, CubeFormat::NZ, DTYPE_WEIGHT_DEV_A8W4MSD, false>; \
+        using biasT = MatmulType<TPosition::GM, CubeFormat::ND, int32_t, false>; \
+        using cT = MatmulType<TPosition::GM, CubeFormat::ND, half, false>; \
+        using matmulType = MMImplType<aT, bT, cT, biasT, cfg>; \
+        matmulType::MT mm; \
+        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling); \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling); \
+        if ASCEND_IS_AIC { \
             mm.SetSubBlockIdx(0); \
             mm.Init(&mmTilingData_, &tPipe); \
         } \

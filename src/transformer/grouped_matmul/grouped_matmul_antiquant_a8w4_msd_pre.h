@@ -30,6 +30,7 @@ using namespace AscendC;
 constexpr int TWO = 2;
 constexpr int EIGHT = 8;
 constexpr size_t LEN_128 = 128;     // 16bit operator
+constexpr int DATA_BLOCK_SIZE_32 = 32;
 class GMMA8W4PreProcess {
 public:
     __aicore__ inline GMMA8W4PreProcess(){};
@@ -44,6 +45,9 @@ private:
     TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueueA4;
     TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueueA5;
     TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueue0F;
+    TQue<QuePosition::VECIN, BUFFER_NUM_A8W4_PRE> vecInQueueG;
+    TQue<QuePosition::VECIN, BUFFER_NUM_A8W4_PRE> vecInQueueGF;
+    TQue<QuePosition::VECIN, BUFFER_NUM_A8W4_PRE> vecInWork;
 
     LocalTensor<int8_t> xTensor;
     LocalTensor<half> xHighHalfTensor;
@@ -52,6 +56,9 @@ private:
     LocalTensor<int4b_t> xHighI4Tensor;
     LocalTensor<int4b_t> xLowI4Tensor;
     LocalTensor<int16_t> xLowI16Tensor;
+    LocalTensor<int64_t> groupListTensor;
+    LocalTensor<float> groupListFTensor;
+    LocalTensor<float> workTensor;
     GlobalTensor<int8_t> xGm;
     GlobalTensor<int8_t> yGm;
     GlobalTensor<int64_t> groupListGm;
@@ -62,6 +69,7 @@ private:
     uint32_t coreId;
     uint32_t currentNum;
     uint32_t startNum;
+    uint32_t groupNum;
 };
 
 __aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR groupList, GM_ADDR workspace, GMMBaseParams& tilingData, TPipe *pipe){
@@ -81,11 +89,10 @@ __aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR gro
 
     constexpr int BUFFER_SIZE_256B = 128 * sizeof(int16_t);
     pipe->InitBuffer(vecOutQueue0F, BUFFER_NUM_A8W4_PRE, BUFFER_SIZE_256B); // 256 B
-
-    uint32_t groupNum = static_cast<uint32_t>(tilingData.groupNum);
-    for(int groupIdx = 0; groupIdx < groupNum; groupIdx++) {
-        totalGroup += static_cast<int32_t>(groupListGm.GetValue(groupIdx));
-    }
+    groupNum = static_cast<uint32_t>(tilingData.groupNum);
+    pipe->InitBuffer(vecInQueueG, BUFFER_NUM_A8W4_PRE, Ceil(groupNum * sizeof(int64_t), DATA_BLOCK_SIZE_32));
+    pipe->InitBuffer(vecInQueueGF, BUFFER_NUM_A8W4_PRE, Ceil(groupNum * sizeof(float), DATA_BLOCK_SIZE_32));
+    pipe->InitBuffer(vecInWork, BUFFER_NUM_A8W4_PRE, BUFFER_SIZE_256B * sizeof(float));
     startNum = GetBlockIdx();
     blockDim = GetBlockNum() * GetTaskRation();
 }
@@ -96,7 +103,6 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
     xTensor = vecInQueueX.AllocTensor<int8_t>();
     xHighI4Tensor = vecOutQueueA1.AllocTensor<int4b_t>();
     xLowI4Tensor = vecOutQueueA2.AllocTensor<int4b_t>();
-
     xHighHalfTensor = vecOutQueueA3.AllocTensor<half>();
     xLowHalfTensor = vecOutQueueA4.AllocTensor<half>();
     xLowHalfTensor2 = vecOutQueueA5.AllocTensor<half>();
@@ -105,6 +111,24 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
 
     const size_t LEN_VK = (vK / 2) / 128;   // align to 128
     const half one_eight = static_cast<half>(0.0625);
+    //先计算要处理的group数
+    groupListTensor = vecInQueueG.AllocTensor<int64_t>();
+    groupListFTensor = vecInQueueGF.AllocTensor<float>();
+    workTensor = vecInWork.AllocTensor<float>();
+    DataCopyParams dataCopyParams{1, static_cast<uint16_t>(groupNum * sizeof(int64_t)), 0, 0};
+    DataCopyPadParams padParams{false, 0, 0, 0};
+    DataCopyPad(groupListTensor, groupListGm, dataCopyParams, padParams);
+    SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    Cast(groupListFTensor, groupListTensor, AscendC::RoundMode::CAST_ROUND, groupNum);
+    pipe_barrier(PIPE_V);
+    ReduceSum(groupListFTensor, groupListFTensor, workTensor, groupNum);
+    pipe_barrier(PIPE_V);
+    Cast(groupListTensor, groupListFTensor, AscendC::RoundMode::CAST_ROUND, 1);
+    SetFlag<HardEvent::V_S>(EVENT_ID0);
+    WaitFlag<HardEvent::V_S>(EVENT_ID0);
+    totalGroup = groupListTensor.GetValue(0);
+
     SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
     SetFlag<HardEvent::MTE3_V>(EVENT_ID0);
     SetFlag<HardEvent::MTE3_V>(EVENT_ID1);
@@ -151,6 +175,9 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
     vecOutQueueA4.FreeTensor(xLowHalfTensor);
     vecOutQueueA5.FreeTensor(xLowHalfTensor2);
     vecOutQueue0F.FreeTensor(xLowI16Tensor);
+    vecInQueueG.FreeTensor(groupListTensor);
+    vecInQueueGF.FreeTensor(groupListFTensor);
+    vecInWork.FreeTensor(workTensor);
 }
 
 } // namespace
