@@ -983,13 +983,6 @@ ge::graphStatus IFATiling::ProcessAttenMask()
  
     if (ropeFlag_ && qSeqSize_ > 1) {
        sparseMode_ = 3;
-#if 0
-       sparseMode_ = context_->sparseMode != nullptr ? *context_->sparseMode : 0;
-       if (sparseMode_ != 3) {
-          OPS_LOG_E(context_->opName, "sparseMode [%d] not support.", sparseMode_);
-          return ge::GRAPH_FAILED;
-       }
-#endif
        attenMaskFlag_ = true;
        return ge::GRAPH_SUCCESS;
     }

@@ -174,9 +174,6 @@ protected:
     TBuf<> softmaxResAmaxBuff[PRE_LOAD_NUM_MLA];        // 2K + 256B
     TBuf<> qRowSumBuff[PRE_LOAD_NUM_MLA];               // 2K + 256B
     TBuf<> softmaxResRowSumBuff[PRE_LOAD_NUM_MLA];      // 2K + 256B
-    // TBuf<> softmaxMaxBuff[PRE_LOAD_NUM_MLA]; // PRE_LOAD_NUM_MLA * 2K
-    // TBuf<> softmaxExpBuff[PRE_LOAD_NUM_MLA]; // PRE_LOAD_NUM_MLA * 2K
-    // TBuf<> softmaxSumBuff[PRE_LOAD_NUM_MLA]; // PRE_LOAD_NUM_MLA * 2K
 
     TBuf<> softmaxMaxBuff; // PRE_LOAD_NUM_MLA * 2K
     TBuf<> softmaxExpBuff; // PRE_LOAD_NUM_MLA * 2K
@@ -662,14 +659,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         // 预留空间2K = 64 * 32，支持 gSize = 64
         // brcb 操作每次操作8*32字节输出，startRow接近64时，
         // 输出最多可能超出2k空间7*32字节， 这里预留256B防止越界
-        for (int i = 0; i < PRE_LOAD_NUM_MLA; i++) {
-#if 0
-            pipe->InitBuffer(qAmaxBuff[i], BUFFER_SIZE_BYTE_256B + BUFFER_SIZE_BYTE_256B);
-            pipe->InitBuffer(softmaxResAmaxBuff[i], BUFFER_SIZE_BYTE_256B + BUFFER_SIZE_BYTE_256B); // perToken使用,perChannel不需要
-            pipe->InitBuffer(qRowSumBuff[i], BUFFER_SIZE_BYTE_256B + BUFFER_SIZE_BYTE_256B); // perToken,systenfix,lse需要使用,perChannel不需要
-            pipe->InitBuffer(softmaxResRowSumBuff[i], BUFFER_SIZE_BYTE_256B + BUFFER_SIZE_BYTE_256B); // perToken,systenfix需要使用,perChannel不需要
-#endif
-        }
 
         pipe->InitBuffer(softmaxMaxBuff, BUFFER_SIZE_BYTE_2K * PRE_LOAD_NUM_MLA);
         pipe->InitBuffer(softmaxExpBuff, BUFFER_SIZE_BYTE_2K * PRE_LOAD_NUM_MLA);
@@ -2045,7 +2034,6 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ElewiseCompute(const ExtraInfoMla &inf
     Muls(mmResUb, mmResUb, static_cast<T>(tilingData->baseParams.scaleValue), dealRowCount * columnCount);
     pipe_barrier(PIPE_V);
 
-    // return; // todo mask
     // pse shift mask
     if (pseShiftFlag) {
         PseShiftCopyIn(info, startRow, dealRowCount, actualColumnCount);
@@ -2579,7 +2567,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::DealAntiqBmm1Re
         VecMulMat(tmpAFloorUb, antiqScalePerTokenUb, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
         inputQue1.FreeTensor(antiqScalePerTokenUb);
         pipe_barrier(PIPE_V);
-        // RowSum(tmpAMax, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
         RowSumForLongColumnCount(tmpAMax, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
         pipe_barrier(PIPE_V);
         Brcb(softmaxScaleResRowSumUb[info.loop % (PRE_LOAD_NUM_MLA)][baseOffset], tmpAMax, (dealRowCount + 7) / 8, {1, 8});
@@ -3007,8 +2994,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
 
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CalcParams(uint32_t loop, ExtraInfoMla &info, TaskContext &task) {
-    // uint32_t kvIdx = loop / PRE_LOAD_NUM_MLA * PRE_LOAD_NUM_MLA + loop;
-
     info.loop = loop;
     info.bIdx = task.bidx;
     info.n2Idx = task.nidx;
@@ -3045,11 +3030,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CalcParams(uint
     info.bn2IdxInCurCore = bn2IdxInCurCore - 1;
     if (info.isFirstSInnerLoop) {
         if constexpr (LAYOUT_T == LAYOUT::BNSD) {
-            // tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
-            // B,N2,S2,D
-            // tensorBCoreOffset =
-            //    bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
-            // B,N2,G,1,D
             tensorACoreOffset = info.bIdx * qHeadNum * qSeqSize * headDim + info.n2Idx * gSize * qSeqSize * headDim +
                                 info.gIdx * gSizeSub * qSeqSize * headDim;
             tensorARopeCoreOffset = info.bIdx * qHeadNum * qSeqSize * headDimRope +
@@ -3324,7 +3304,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
             SyncAll();
             if ASCEND_IS_AIV {
                 // 多核同步
-                // SyncAll();
                 FlashDecodeCompute();
             }
         }

@@ -2140,7 +2140,6 @@ IncreFlashAttentionAttenPreload<IFAT>::ElewiseCompute(uint32_t loop, LocalTensor
     Muls(mmResUb, mmResUb, static_cast<T>(tilingData->baseParams.scaleValue), dealRowCount * columnCount);
     pipe_barrier(PIPE_V);
 
-    // return; // todo mask
     // pse shift mask
     if (pseShiftFlag) {
         PseShiftCopyIn(loop, startRow, dealRowCount, actualColumnCount);
@@ -2592,7 +2591,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreload<IFAT>::DealAntiqBmm1ResBa
         VecMulMat(tmpAFloorUb, antiqScalePerTokenUb, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
         inputQue1.FreeTensor(antiqScalePerTokenUb);
         pipe_barrier(PIPE_V);
-        // RowSum(tmpAMax, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
         RowSumForLongColumnCount(tmpAMax, tmpAFloorUb, dealRowCount, columnCount, actualColumnCount);
         pipe_barrier(PIPE_V);
         Brcb(softmaxScaleResRowSumUb[loop % (PRE_LOAD_NUM)][baseOffset], tmpAMax, (dealRowCount + 7) / 8, {1, 8});
@@ -3022,7 +3020,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreload<
 
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreload<IFAT>::CalcParams(uint32_t loop) {
-    // uint32_t kvIdx = loop / PRE_LOAD_NUM * PRE_LOAD_NUM + loop;
     ExtraInfo& info = extraInfo[loop % (PRE_LOAD_NUM)];
     info.loop = loop;
     if (loop != 0) {
@@ -3487,7 +3484,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreload<IFAT>::ComputeMm1(uint32_
         // A:16*128 B:1024*128 A*B^T INT8  M=16 N=1024 K128 baseM=16 baseN=256 baseK=128
         // A、B全载到L1，B的N方向按照256切分，计算4次
         LocalTensor<KV_T> bL1Tensor = inputQueL1B.AllocTensor<KV_T>();
-        // LocalTensor<KV_T> bL1Tensor = bL1TensorPingPong[l1bBufferManager.GetBuffer()];
         if constexpr (PAGE_ATTENTION) {
             uint64_t blockTableBaseOffset = info.bIdx * maxBlockNumPerBatch;
             uint32_t curSeqIdx = info.s2BatchOffset + nCopyIdx * nCopyRowCount;
@@ -3586,7 +3582,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreload<IFAT>::ComputeMm1(uint32_
         l0cBufferManager.ReleaseBuffer();
     }
     inputQueL1A.FreeTensor(aL1Tensor);
-    // l1aBufferManager.ReleaseBuffer();
 }
 #else
 template <typename IFAT>
@@ -3611,7 +3606,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreload<IFAT>::ComputeMm1(uint32_
                 orgKa, headDim, info.actualSingleProcessSInnerSizeAlign);
         }
     }
-    // SetMM1OrgShape(info);
     if constexpr (ANTIQUANT) {
         mm.SetTensorA(queryPreProcessResGm[(info.bn2IdxInCurCore % (PRE_LOAD_NUM)) * bmm2ResUbSize]);
     } else {
@@ -3985,7 +3979,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreload<IFAT>::ComputeMm2(uint32_
                 info.actualSingleProcessSInnerSizeAlign, tilingData->baseParams.seqSize, headDimAlign);
         }
     }
-    //   SetMM2OrgShape(info);
     bmm2.SetTensorA(vec1ResGm[(loop % (PRE_LOAD_NUM)) * mmResUbSize]);
     bmm2.SetTensorB(valueGm[info.tensorBOffset]);
     if constexpr (KVINT4) {
@@ -4101,7 +4094,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreload<IFAT>::Process()
             SyncAll();
             if ASCEND_IS_AIV {
                 // 多核同步
-                // SyncAll();
                 FlashDecodeCompute();
             }
         }
