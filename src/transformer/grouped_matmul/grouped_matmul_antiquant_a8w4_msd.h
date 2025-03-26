@@ -42,11 +42,11 @@ using namespace AscendC;
 #define DTYPE_X_DEV_A8W4MSD int4b_t
 #define DTYPE_WEIGHT_DEV_A8W4MSD int4b_t
 #define DTYPE_SCALE_DEV_A8W4MSD uint64_t
-constexpr MatmulConfig GMM_CFG_MDL = GetMDLConfig(false, false, 0, false, false, false, false);
 
 constexpr uint64_t SYNC_AIV_TO_AIC = 3;
 constexpr uint64_t SYNC_AIC_TO_AIV = 5;
 constexpr uint32_t BUFFER_NUM = 1;
+constexpr uint32_t MM_BASE_BLOCK_OFFSET = 32768; // baseM * baseN = 128 * 256
 
 template <typename T>
 __aicore__ inline void DataCopyPad2DA8W4(const LocalTensor<T> dst, const GlobalTensor<T> src, uint32_t dim1, uint32_t dim0,
@@ -208,6 +208,7 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::Process()
          }
         mnConfig.m = static_cast<uint32_t>(m) * 2;      // 2: int8 has been split in 2 int4
         mnConfig.blockDimM = Ceil(mnConfig.m, mnConfig.singleM);
+        mm.SetOrgShape(mnConfig.m, tiling->n, tiling->k);
         uint32_t curCount = preCount + mnConfig.blockDimN * mnConfig.blockDimM;
         uint32_t curBlock = coreIdx >= preCount ? coreIdx : coreIdx + tiling->coreNum;
 
@@ -228,16 +229,16 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::Process()
 template <typename mmType>
 __aicore__ inline void GMMA8W4MSDCompute<mmType>::MMCompute(uint32_t groupIdx, MNConfig& mnConfig)
 {
-    mnConfig.workSpaceOffset = mnConfig.singleN * mnConfig.singleM * \
+    mnConfig.workSpaceOffset = MM_BASE_BLOCK_OFFSET * \
                                    (coreIdx + (cubeCount % tiling->parallNum) * tiling->coreNum);
     if ASCEND_IS_AIC {
         uint32_t tailN = mnConfig.nIdx * mnConfig.singleN;
         uint32_t curSingleN = mnConfig.singleN;
-        if (mnConfig.nIdx == mnConfig.blockDimN - 1) {
+        if (unlikely(mnConfig.nIdx == mnConfig.blockDimN - 1)) {
             curSingleN = tiling->n - tailN;
         }
         uint32_t curSingleM = mnConfig.singleM;
-        if (mnConfig.mIdx == mnConfig.blockDimM - 1) {
+        if (unlikely(mnConfig.mIdx == mnConfig.blockDimM - 1)) {
             curSingleM = mnConfig.m - mnConfig.mIdx * mnConfig.singleM;
         }
 
@@ -246,7 +247,6 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::MMCompute(uint32_t groupIdx, M
         if (cubeCount >= tiling->parallNum) {
             CrossCoreWaitFlag(SYNC_AIV_TO_AIC);
         }
-        mm.SetOrgShape(mnConfig.m, tiling->n, tiling->k);
         mm.SetSingleShape(curSingleM, curSingleN, quantGroupSize); // 8, 256, 512 --> 514us
         for (uint32_t loopK = 0; loopK < tiling->quantGroupNum; loopK++) {
             mm.SetTensorA(xGm[xOffset + loopK * quantGroupSize]);
@@ -257,10 +257,9 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::MMCompute(uint32_t groupIdx, M
             mm.SetTensorB(weightSlice);
             mm.SetQuantVector(scaleGm[groupIdx * tiling->n * tiling->quantGroupNum + loopK * tiling->n + tailN]);
             uint64_t worskspaceOffset = mnConfig.workSpaceOffset;
-            while (mm.Iterate()) {
-                mm.GetTensorC(mmOutGm[worskspaceOffset], loopK == 0 ? 0 : 1, true);
-                worskspaceOffset += (mnConfig.baseM * mnConfig.baseN);
-            }
+            mm.Iterate();
+            mm.GetTensorC(mmOutGm[worskspaceOffset], loopK == 0 ? 0 : 1, true);
+            worskspaceOffset += MM_BASE_BLOCK_OFFSET;
         }
         CrossCoreSetFlag<2, PIPE_FIX>(SYNC_AIC_TO_AIV);  // 2: mode为2, group内同步
     }

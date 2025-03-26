@@ -89,7 +89,7 @@ constexpr uint64_t SYNC_AIV_AIC_FLAG = 3;
 constexpr uint64_t SYNC_AIC_AIV_FLAG = 5;
 constexpr uint64_t SYNC_MODE2 = 2;
 
-template<class AT_, class BT_, class CT_, class BiasT_, const MatmulConfig& MM_CFG = CFG_MDL>
+template<class AT_, class BT_, class CT_, class BiasT_, const auto& MM_CFG = CFG_MDL>
 struct MMType {
   using AT = AT_;
   using BT = BT_;
@@ -98,7 +98,7 @@ struct MMType {
   using MT = matmul::Matmul<AT, BT, CT, BiasT, MM_CFG>;
 };
 
-template<class AT_, class BT_, class CT_, class BiasT_, const MatmulConfig& MM_CFG = CFG_MDL>
+template<class AT_, class BT_, class CT_, class BiasT_, const auto& MM_CFG = CFG_MDL>
 struct MMImplType {
   using AT = AT_;
   using BT = BT_;

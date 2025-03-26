@@ -1098,9 +1098,9 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       context->SetBlockDim(aicNum);
 
       //GEMM Tiling
-      constexpr uint32_t A8W4_MSD_BASE_M = 128;
+      constexpr uint32_t A8W4_MSD_BASE_M = 64;
       constexpr uint32_t A8W4_MSD_BASE_K = 256;
-      constexpr uint32_t A8W4_MSD_BASE_N = 256;
+      constexpr uint32_t A8W4_MSD_BASE_N = 512;
       matmul_tiling::PlatformInfo platformInfo;
       InitPlatformInfo(compileInfoPtr, platformInfo);
       matmul_tiling::MultiCoreMatmulTiling mm(platformInfo);

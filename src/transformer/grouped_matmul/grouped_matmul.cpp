@@ -41,7 +41,10 @@ constexpr MatmulConfig matmulCFG = NZ_CFG_MDL;
 constexpr CubeFormat wFormat = CubeFormat::ND;
 constexpr MatmulConfig matmulCFG = CFG_MDL;
 #endif
-constexpr MatmulConfig A8W4_GMM_CFG_MDL = GetMDLConfig(false, false, 0, false, false, false, false);
+
+#if defined(GMM_ANTI_QUANT_A8W4_MSD)
+constexpr MatmulConfig A8W4_GMM_CFG_MDL = GetNormalConfig();
+#endif
 
 template <bool trans = false>
 using xType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_X, trans>;
