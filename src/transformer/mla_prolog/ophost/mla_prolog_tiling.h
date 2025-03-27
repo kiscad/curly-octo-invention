@@ -29,7 +29,7 @@
 #define MLA_EXTERN_C
 #endif
 
-namespace optiling { 
+namespace optiling {
 
 // INPUT
 constexpr uint32_t TOKEN_X_INPUT_INDEX = 0;
@@ -240,9 +240,9 @@ private:
     uint32_t singlecoreHeadSizeQcQr_ = 0;
     uint32_t singlecoreHeadSizeCkvKr_ = 0;
 
-    float reciprocalCq_ = 0.00001;
+    float reciprocalCq_ = 0.00001f;
     float epsilonCq_ = 1.0;
-    float reciprocalCkv_ = 0.00001;
+    float reciprocalCkv_ = 0.00001f;
     float epsilonCkv_ = 1.0;
     CACHE_MODE cacheMode_ = CACHE_MODE_BNSD;
 

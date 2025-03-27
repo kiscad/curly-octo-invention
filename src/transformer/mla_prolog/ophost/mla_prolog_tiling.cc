@@ -1276,12 +1276,12 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     headSizeQr_ = dimHeadRope_ * numHeadSize_;
 
     // cacheIndex : [B, S] -> [batchSize_, seq1Size_]
-    OPS_ERR_IF((headSizeCq_ == 0) || (headSizeCkv_ == 0), 
+    OPS_ERR_IF((headSizeCq_ == 0) || (headSizeCkv_ == 0),
         OPS_LOG_E(context_->opName, "headSizeCq(%u) and headSizeCq(%u) should not be 0", headSizeCq_, headSizeCkv_),
         return ge::GRAPH_FAILED);
-    reciprocalCq_ = 1.0 / (headSizeCq_);
+    reciprocalCq_ = 1.0f / (headSizeCq_);
     epsilonCq_ = *context_->rmsNormEspilonCq;
-    reciprocalCkv_ = 1.0 / (headSizeCkv_);
+    reciprocalCkv_ = 1.0f / (headSizeCkv_);
     epsilonCkv_ = *context_->rmsNormEspilonCkv;
 
     auto cacheMode = std::string(context_->cacheMode);

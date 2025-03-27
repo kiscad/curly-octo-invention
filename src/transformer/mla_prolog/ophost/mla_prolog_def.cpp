@@ -126,8 +126,8 @@ public:
             .ParamType(REQUIRED)
             .DataType({ge::DT_BF16, ge::DT_BF16, ge::DT_BF16, ge::DT_BF16, ge::DT_BF16})
             .FormatList({ge::FORMAT_ND});
-        this->Attr("rmsnorm_epsilon_cq").AttrType(OPTIONAL).Float(1e-05);
-        this->Attr("rmsnorm_epsilon_ckv").AttrType(OPTIONAL).Float(1e-05);
+        this->Attr("rmsnorm_epsilon_cq").AttrType(OPTIONAL).Float(1e-05f);
+        this->Attr("rmsnorm_epsilon_ckv").AttrType(OPTIONAL).Float(1e-05f);
         this->Attr("cache_mode").AttrType(OPTIONAL).String("BNSD");
         OpAICoreConfig aicore_config;
         aicore_config.DynamicCompileStaticFlag(true)
