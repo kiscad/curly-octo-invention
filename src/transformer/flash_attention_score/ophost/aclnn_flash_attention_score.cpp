@@ -427,6 +427,13 @@ aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, const ac
         return ACLNN_ERR_PARAM_INVALID;
     }
 
+    if ((actualSeqQLenOptional != nullptr && actualSeqKvLenOptional != nullptr) && 
+                    (actualSeqQLenOptional->Size() > 3 * 1024 || actualSeqKvLenOptional->Size() > 3 * 1024)) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, 
+                "actualSeqQLen size and actualSeqKvLen size must <= 3096, but got %ld ", actualSeqQLenOptional->Size());
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+
     if (shapeInfo.axes.n2 == 0 || shapeInfo.axes.d == 0) {
         return ACLNN_SUCCESS;
     }
