@@ -22,8 +22,8 @@ using namespace gert;
 static const size_t QUERY_INDEX = 0;
 static const size_t KEY_INDEX = 1;
 static const size_t VALUE_INDEX = 2;
-static const size_t INNER_PRECISE_MIN = 0;
-static const size_t INNER_PRECISE_MAX = 4;
+static const int64_t INNER_PRECISE_MIN = 0;
+static const int64_t INNER_PRECISE_MAX = 4;
 
 static graphStatus PromptHostExecuteFunc(OpExecuteContext* host_api_ctx)
 {
