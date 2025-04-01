@@ -150,10 +150,10 @@ src:
             options:
               - grouped_matmul
 
-    grouped_matmul_swiglu:
+    grouped_matmul_swiglu_quant:
       module: True
       src:
-        - src/transformer/grouped_matmul_swiglu
+        - src/transformer/grouped_matmul_swiglu_quant
 
     incre_flash_attention:
       module: True
