@@ -373,15 +373,15 @@ $$
 在计算得到输入$x$对应的Key/Value结果后，将Key/Value的结果更新到KVCache的对应位置。当前引入cacheIndex来标识计算结果在KVCache中的存储位置。cacheIndex是一个2维的Tensor，shape为[B, S]，标识Query中每个Token的目标更新位置。当前KVCache主要支持非PA（Page Attention）场景、PA场景（ND格式存储和NZ格式存储）。
 
 PA场景
-- KVCache使用ND格式存储，其更新流程如图2所示。
+- KVCache使用ND格式存储，其更新流程如图3所示。
   - 假设Query中Token/序列长度为S1，cacheIndex中第二维的某个具体数值代表了本轮计算得到的KVCache要更新到KVCache的第几行；如图中的11代表要更新到第11行的位置，该位置位于Block2。
-  - 图2 KVCacheScatter操作（PA场景-ND格式）
-  ![KVCacheScatter_PA_ND](fig/KVCacheScatter_PA_ND.jpg)
-- KVCache使用NZ格式存储，其更新流程如图3所示。数据分形格式的介绍可以参考官网指南-[数据排布格式
+  - 图3 KVCacheScatter操作（PA场景-ND格式）
+  ![KVCacheScatter_PA_ND](../fig/KVCacheScatter_PA_ND.jpg)
+- KVCache使用NZ格式存储，其更新流程如图4所示。数据分形格式的介绍可以参考官网指南-[数据排布格式
 ](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/80RC3alpha003/devguide/opdevg/ascendcopdevg/atlas_ascendc_10_0104.html)。
   - 当前按NZ格式存储KVCache时，是将整个Block存储成NZ格式；小块内是以行为主(Row Major)的排布，形状如Z字型；块与块之间是以列为主的排布，形状如N字形。将完整的H(Hidden States)按32B长度的小块进行分块后，在ND格式下连续存储的小块，在NZ格式下需要需要跳$32B * BlockSize$存储，即需要设置stride为$32B * BlockSize$。
-  - 图3 KVCacheScatter操作（PA场景-NZ格式）
-  ![KVCacheScatter_PA_ND](fig/PA_NZ.jpg)
+  - 图4 KVCacheScatter操作（PA场景-NZ格式）
+  ![PA_NZ](../fig/PA_NZ.jpg)
 
 
 
