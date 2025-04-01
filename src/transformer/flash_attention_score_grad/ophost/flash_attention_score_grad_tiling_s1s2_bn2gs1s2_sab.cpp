@@ -76,6 +76,8 @@ constexpr uint32_t BIT_NUMS = 8;
 constexpr uint32_t S2_NZ_SIZE = 128;
 constexpr uint32_t S1_NZ_SIZE = 128;
 constexpr uint32_t MM12_ND2NZ_SIZE = 5000;
+constexpr int64_t TOTAL_SIZE = 189 * 1024;
+constexpr int64_t VEC_SPLIT_NUM = 3;
 constexpr float HALF = 0.5f;
 const char* TEMPLATE_NAME_SAME_AB = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb";
 
@@ -1022,6 +1024,18 @@ float FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::CalculateMaskRatio()
 
 void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::AdjustCvInner()
 {
+    if (context_->GetDeterministic()) {
+        int64_t vecBlockNum = fBaseParams.coreNum / VEC_SPLIT_NUM;
+        int64_t s1CalcInner = (fBaseParams.s1CvInner + vecBlockNum - 1) / vecBlockNum;
+        int64_t s2CalcInner = (fBaseParams.s2CvInner + vecBlockNum - 1) / vecBlockNum;
+        int64_t dAlign = (fBaseParams.d + INPUT_ALIGN - 1) / INPUT_ALIGN * INPUT_ALIGN;
+        if (s1CalcInner * dAlign * sizeof(float) * DB_NUM > TOTAL_SIZE ||
+            s2CalcInner * dAlign * sizeof(float) * DB_NUM > TOTAL_SIZE) {
+            fBaseParams.s1CvInner = SAMEAB_S1_256;
+            fBaseParams.s2CvInner = SAMEAB_S1_256;
+            return;
+        }
+    }
     // calculate best cvInner
     if (fBaseParams.isSparse == false && fBaseParams.s2 < 4 * SAMEAB_S1_BASE) {
         if (fBaseParams.d == 64 && fBaseParams.s1 >= fBaseParams.s1CvInner && fBaseParams.s2 >= fBaseParams.s2CvInner) {
