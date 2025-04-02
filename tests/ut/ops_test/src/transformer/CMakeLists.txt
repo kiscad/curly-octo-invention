@@ -11,6 +11,7 @@ set(flash_attention_score_alias flash_attention)
 set(flash_attention_score_grad_alias flash_attention)
 set(detect_flash_attention_score_alias detect_flash_attention)
 set(detect_flash_attention_score_grad_alias detect_flash_attention)
+set(mla_prolog_alias mla_prolog)
 
 set(_CLANG_NOT_SUPPORTED_OP_LIST
         ffn
@@ -19,6 +20,7 @@ set(_CLANG_NOT_SUPPORTED_OP_LIST
         prompt_flash_attention
         fused_infer_attention_score
         detect_flash_attention
+        mla_prolog
 )
 
 OpsTestUt_AddSubdirectory(CLANG_NOT_SUPPORTED_OP_LIST ${_CLANG_NOT_SUPPORTED_OP_LIST})

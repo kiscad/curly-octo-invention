@@ -194,6 +194,19 @@ src:
               - incre_flash_attention
               - prompt_flash_attention
               - fused_infer_attention_score
+
+    mla_prolog:
+      module: True
+      src:
+        - src/transformer/mla_prolog
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/mla_prolog
+            options:
+              - mla_prolog
+
     moe_init_routing_v2:
       module: True
       src:
