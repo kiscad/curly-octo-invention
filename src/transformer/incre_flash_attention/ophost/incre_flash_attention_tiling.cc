@@ -1599,10 +1599,10 @@ ge::graphStatus IFATiling::CalcWorkSpace()
     }
     if (perfMode_ != IfaPerfMode::BMM_ALL_BY_VEC) {
         workspaceSize_ += preLoadNum * (mmResUbSize_ * coreNum_ * mmResElemSize);
-        workspaceSize_ += preLoadNum * (size_t)((float)(mmResUbSize_ * coreNum_ * vec1ResElemSize) * kvDtypeRatio);
+        workspaceSize_ += preLoadNum * static_cast<size_t>(static_cast<float>(mmResUbSize_ * coreNum_ * vec1ResElemSize) * kvDtypeRatio);
         workspaceSize_ += preLoadNum * bmm2ResUbSize_ * coreNum_ * bmm2ResElemSize;
         workspaceSize_ += preLoadNum * bmm2ResUbSize_ * coreNum_ * vec2ResElemSize;
-        workspaceSize_ += preLoadNum * (size_t)((float)(bmm2ResUbSize_ * coreNum_ * qPreProcResElemSize) * kvDtypeRatio);
+        workspaceSize_ += preLoadNum * static_cast<size_t>(static_cast<float>(bmm2ResUbSize_ * coreNum_ * qPreProcResElemSize) * kvDtypeRatio);
         if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
             uint32_t tmpWsNum = 1; // 1块workspace: aMaxBmm1Gm
             if (antiquantMode_ == PER_TOKEN_MODE) {
@@ -1786,8 +1786,7 @@ void IFATiling::AdjustPABmm2Tiling() const
               targetBaseK);
 }
 
-bool IFATiling::GetBmm1Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType,
-                              const uint32_t M)
+bool IFATiling::GetBmm1Tiling(const matmul_tiling::DataType &kvType, const uint32_t M)
 {
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
     matmul_tiling::MatmulApiTiling bmm1(ascendcPlatform);
@@ -1840,8 +1839,7 @@ bool IFATiling::GetBmm1Tiling(const matmul_tiling::DataType &qType, const matmul
     return true;
 }
 
-bool IFATiling::GetBmm2Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType,
-                              const uint32_t M)
+bool IFATiling::GetBmm2Tiling(const matmul_tiling::DataType &kvType, const uint32_t M)
 {
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
     matmul_tiling::MatmulApiTiling bmm2(ascendcPlatform);
@@ -1889,7 +1887,7 @@ bool IFATiling::FillTilingBmm()
     if (isSysPrefixTiling_) {
         M *= batchSizeQ_;
     }
-    return GetBmm1Tiling(qType, kvType, M) && GetBmm2Tiling(qType, kvType, M);
+    return GetBmm1Tiling(kvType, M) && GetBmm2Tiling(kvType, M);
 }
 
 bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmType)
