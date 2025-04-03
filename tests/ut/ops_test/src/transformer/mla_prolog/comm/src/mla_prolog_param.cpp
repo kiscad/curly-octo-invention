@@ -78,33 +78,32 @@ bool MlaPrologParam::Init()
             return false;
     }
 
-    tokenX = Tensor("tokenX", {B, S, He}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
-    weightDq = Tensor("weightDq", {Hcq/16, He/16, 16, 16}, "1", ge::DataType::DT_BF16, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT);
-    weightUqQr = Tensor("weightUqQr", {N*(D+Dr)/16, Hcq/16, 16, 16}, "1", ge::DataType::DT_BF16, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT);
-    weightUqQr = Tensor("weightUqQr", {N*(D+Dr)/16, Hcq/16, 16, 16}, "1", ge::DataType::DT_BF16, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT);
-    weightUk = Tensor("weightUk", {N, D, Hckv}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
-    weightDkvKr = Tensor("weightDkvKr", {(Hckv+Dr)/16, He/16, 16, 16}, "1", ge::DataType::DT_BF16, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT);
-    rmsnormGammaCq = Tensor("rmsnormGammaCq", {Hcq}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
-    rmsnormGammaCkv = Tensor("rmsnormGammaCkv", {Hckv}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
-    ropeSin = Tensor("ropeSin", {B, S, Dr}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
-    ropeCos = Tensor("ropeCos", {B, S, Dr}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
-    cacheIndex = Tensor("cacheIndex", {B, S}, "1", ge::DataType::DT_INT64, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
-    kvCache = Tensor("kvCache", shape1, cacheMode.c_str(), ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
-    krCache = Tensor("krCache", shape2, cacheMode.c_str(), ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["tokenX"] = Tensor("tokenX", {B, S, He}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["weightDq"] = Tensor("weightDq", {Hcq/16, He/16, 16, 16}, "1", ge::DataType::DT_BF16, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["weightUqQr"] = Tensor("weightUqQr", {N*(D+Dr)/16, Hcq/16, 16, 16}, "1", ge::DataType::DT_BF16, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["weightUk"] = Tensor("weightUk", {N, D, Hckv}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["weightDkvKr"] = Tensor("weightDkvKr", {(Hckv+Dr)/16, He/16, 16, 16}, "1", ge::DataType::DT_BF16, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["rmsnormGammaCq"] = Tensor("rmsnormGammaCq", {Hcq}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["rmsnormGammaCkv"] = Tensor("rmsnormGammaCkv", {Hckv}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["ropeSin"] = Tensor("ropeSin", {B, S, Dr}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["ropeCos"] = Tensor("ropeCos", {B, S, Dr}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["cacheIndex"] = Tensor("cacheIndex", {B, S}, "1", ge::DataType::DT_INT64, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["kvCache"] = Tensor("kvCache", shape1, cacheMode.c_str(), ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
+    mTensorList["krCache"] = Tensor("krCache", shape2, cacheMode.c_str(), ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT);
 
-    dequantScaleX = Tensor("dequantScaleX", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
-    dequantScaleWDq = Tensor("dequantScaleWDq", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
-    dequantScaleWUqQr = Tensor("dequantScaleWUqQr", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
-    dequantScaleWDkvKr = Tensor("dequantScaleWDkvKr", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
-    quantScaleCkv = Tensor("quantScaleCkv", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
-    quantScaleCkr = Tensor("quantScaleCkr", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
-    smoothScalesCq = Tensor("smoothScalesCq", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    mTensorList["dequantScaleX"] = Tensor("dequantScaleX", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    mTensorList["dequantScaleWDq"] = Tensor("dequantScaleWDq", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    mTensorList["dequantScaleWUqQr"] = Tensor("dequantScaleWUqQr", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    mTensorList["dequantScaleWDkvKr"] = Tensor("dequantScaleWDkvKr", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    mTensorList["quantScaleCkv"] = Tensor("quantScaleCkv", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    mTensorList["quantScaleCkr"] = Tensor("quantScaleCkr", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    mTensorList["smoothScalesCq"] = Tensor("smoothScalesCq", {}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
 
-    kvCacheOut = Tensor("kvCacheOut", shape1, cacheMode.c_str(), ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
-    krCacheOut = Tensor("krCacheOut", shape2, cacheMode.c_str(), ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+    mTensorList["kvCacheOut"] = Tensor("kvCacheOut", shape1, cacheMode.c_str(), ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+    mTensorList["krCacheOut"] = Tensor("krCacheOut", shape2, cacheMode.c_str(), ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
 
-    queryOut = Tensor("query", {B, S, N, Hckv}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
-    queryRopeOut = Tensor("queryRope", {B, S, N, Dr}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+    mTensorList["queryOut"] = Tensor("query", {B, S, N, Hckv}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+    mTensorList["queryRopeOut"] = Tensor("queryRope", {B, S, N, Dr}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
 
     return InitParam();
 }
@@ -116,20 +115,9 @@ bool MlaPrologParam::InitParam()
         dequantScaleXData, dequantScaleWDqData, dequantScaleWUqQrData, dequantScaleWDkvKrData, quantScaleCkvData,
         quantScaleCkrData, smoothScalesCqData};
 
-    std::vector<Tensor> paramList = {tokenX, weightDq, weightUqQr, weightUk, weightDkvKr,
-        rmsnormGammaCq, rmsnormGammaCkv, ropeSin, ropeCos, cacheIndex, kvCache, krCache,
-        dequantScaleX, dequantScaleWDq, dequantScaleWUqQr, dequantScaleWDkvKr, quantScaleCkv,
-        quantScaleCkr, smoothScalesCq};
-
-    if (paramListData.size() != paramList.size())
-    {
-        LOG_ERR("paramListData size %zu is not equal to paramList size %zu", paramListData.size(), paramList.size());
-        return false;
-    }
-
     for (size_t i = 0; i < paramListData.size(); i++) {
         if (!paramListData[i].empty()) {
-            paramList[i] = paramListData[i][0];
+            mTensorList[paramListData[i][0].Name()] = paramListData[i][0];
         }
     }
     return true;

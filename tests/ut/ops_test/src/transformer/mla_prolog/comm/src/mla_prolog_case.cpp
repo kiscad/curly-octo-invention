@@ -152,10 +152,13 @@ bool MlaPrologCase::InitOpInfoCtx()
 {
     bool rst = mCtx.SetOpName(mOpInfo.mName.c_str());
     rst = rst && mCtx.SetDeterministic(mOpInfo.mCtr.mDeterministic);
-    rst = rst && mCtx.SetInputs({&mParam.tokenX, &mParam.weightDq, &mParam.weightUqQr, &mParam.weightUk, &mParam.weightDkvKr,
-                                        &mParam.rmsnormGammaCq, &mParam.rmsnormGammaCkv, &mParam.ropeSin, &mParam.ropeCos,
-                                        &mParam.cacheIndex, &mParam.kvCache, &mParam.krCache, &mParam.dequantScaleX, &mParam.dequantScaleWDq, &mParam.dequantScaleWUqQr, &mParam.dequantScaleWDkvKr, &mParam.quantScaleCkv, &mParam.quantScaleCkr, &mParam.smoothScalesCq});
-    rst = rst && mCtx.SetOutputs({&mParam.queryOut, &mParam.queryRopeOut, &mParam.kvCacheOut, &mParam.krCacheOut});
+    rst = rst && mCtx.SetInputs({&mParam.mTensorList["tokenX"], &mParam.mTensorList["weightDq"], &mParam.mTensorList["weightUqQr"], &mParam.mTensorList["weightUk"], &mParam.mTensorList["weightDkvKr"],
+                                        &mParam.mTensorList["rmsnormGammaCq"], &mParam.mTensorList["rmsnormGammaCkv"], &mParam.mTensorList["ropeSin"], &mParam.mTensorList["ropeCos"],
+                                        &mParam.mTensorList["cacheIndex"], &mParam.mTensorList["kvCache"], &mParam.mTensorList["krCache"], &mParam.mTensorList["dequantScaleX"], 
+                                        &mParam.mTensorList["dequantScaleWDq"], &mParam.mTensorList["dequantScaleWUqQr"], &mParam.mTensorList["dequantScaleWDkvKr"], 
+                                        &mParam.mTensorList["quantScaleCkv"], &mParam.mTensorList["quantScaleCkr"], &mParam.mTensorList["smoothScalesCq"]});
+    rst = rst && mCtx.SetOutputs({&mParam.mTensorList["queryOut"], &mParam.mTensorList["queryRopeOut"], &mParam.mTensorList["kvCacheOut"], &mParam.mTensorList["krCacheOut"]});
+
     rst = rst && mCtx.SetAttrs({{"rmsnorm_epsilon_cq", mParam.rmsnormEpsilonCq},
                                        {"rmsnorm_epsilon_ckv", mParam.rmsnormEpsilonCkv},
                                        {"cache_mode", mParam.cacheMode}});

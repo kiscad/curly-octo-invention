@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <vector>
+#include <map>
 #include "graph/types.h"
 #include "tests/utils/log.h"
 #include "tests/utils/tensor.h"
@@ -76,8 +77,7 @@ public:
     std::vector<Tensor> smoothScalesCqData = {};
 
     /* 输入输出 */
-    Tensor tokenX, weightDq, weightUqQr, weightUk, weightDkvKr, rmsnormGammaCq, rmsnormGammaCkv, ropeSin, ropeCos, cacheIndex, kvCache, krCache,
-    dequantScaleX, dequantScaleWDq, dequantScaleWUqQr, dequantScaleWDkvKr, quantScaleCkv, quantScaleCkr, smoothScalesCq, queryOut, queryRopeOut, kvCacheOut, krCacheOut;
+    std::map<std::string, Tensor> mTensorList;
 
 public:
     MlaPrologParam() = default;
