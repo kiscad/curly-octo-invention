@@ -17,6 +17,7 @@
 #define SERVICE_RMS_NORM_H
 
 #include "mla_prolog_comm.h"
+#include "service_dynamic_quant.h"
 
 namespace MlaProlog {
 
@@ -136,15 +137,80 @@ __aicore__ inline void RmsNorm(const GlobalTensor<T1>& inputGm, const GlobalTens
 
     // Calc: xFp32Local = xFp32Local * xSquareLocal [1, col] * [col]
     pipe_barrier(PIPE_V);
-    Mul(xFp32Local, xFp32Local, xSquareLocal, col);
-    pipe_barrier(PIPE_V);
-
-    // Cast xFp32 to outputLocal
-    pipe_barrier(PIPE_V);
-    Cast(outputLocal, xFp32Local, RoundMode::CAST_RINT, cnt);
-    pipe_barrier(PIPE_V);
+    if constexpr (std::is_same<C, O>::value) {
+        Mul(outputLocal, xFp32Local, xSquareLocal, col);
+        pipe_barrier(PIPE_V);
+    } else {
+        Mul(xFp32Local, xFp32Local, xSquareLocal, col);
+        pipe_barrier(PIPE_V);
+    
+        // Cast xFp32 to outputLocal
+        pipe_barrier(PIPE_V);
+        Cast(outputLocal, xFp32Local, RoundMode::CAST_RINT, cnt);
+        pipe_barrier(PIPE_V);
+    }
 }
 
+template <typename T, typename C, typename O>
+__aicore__ inline void RmsNormPostQuantPerChannel(const LocalTensor<T> &inputLocal, const GlobalTensor<C> &quantScaleGm,
+                                                  int64_t row, int64_t col, const LocalTensor<uint8_t> &shareTmpUb,
+                                                  const LocalTensor<O> outLocal)
+{
+    int64_t cnt = row * col;
+    LocalTensor<C> quantScaleLocal = shareTmpUb.ReinterpretCast<C>();
+    DataCopy(quantScaleLocal, quantScaleGm, cnt);
+    SetFlag<HardEvent::MTE2_V>(EVENT_ID1);
+
+    LocalTensor<C> inFp32;
+    if constexpr (std::is_same<T, float>::value){
+        inFp32 = inputLocal;
+    } else {
+        inFp32 = shareTmpUb.ReinterpretCast<C>()[cnt];
+        Cast(inFp32, inputLocal, RoundMode::CAST_NONE, cnt);
+        pipe_barrier(PIPE_V);
+    }
+
+    WaitFlag<HardEvent::MTE2_V>(EVENT_ID1);
+    Mul(inFp32, inFp32, quantScaleLocal, cnt);
+    pipe_barrier(PIPE_V);
+
+    LocalTensor<int32_t> tmpInt32 = shareTmpUb.ReinterpretCast<int32_t>();
+    LocalTensor<half> tmpHalf = shareTmpUb.ReinterpretCast<half>()[cnt];
+    Cast(tmpInt32, inFp32, RoundMode::CAST_RINT, cnt);
+    pipe_barrier(PIPE_V);
+    SetDeqScale(static_cast<half>(1.0));
+    pipe_barrier(PIPE_V);
+    Cast(tmpHalf, tmpInt32, RoundMode::CAST_ROUND, cnt);
+    pipe_barrier(PIPE_V);
+
+    Cast(outLocal, tmpHalf, RoundMode::CAST_TRUNC, cnt);
+    pipe_barrier(PIPE_V);
 }
+// bf16, bf16, float, bf16, int8
+// 只支持对单个batch的处理 row为1
+template <typename T1, typename T2, typename C, typename O1, typename O2>
+__aicore__ inline void RmsNormWithPostQuant(const GlobalTensor<T1> &inputGm, const GlobalTensor<T2> &gammaGm,
+                                            float reciprocal, float epsilon, float quantScale, int64_t row, int64_t col,
+                                            LocalTensor<uint8_t> &shareTmpUb, LocalTensor<O2> &outputLocal,
+                                            GlobalTensor<float> smoothGm, GlobalTensor<float> &quantScaleGm,
+                                            float &dequantScale, bool isDynamic = false)
+{
+    //dynamic quant 接口约束，rmsnorm 结果必须为 float
+    LocalTensor<float> tmpOut = shareTmpUb.ReinterpretCast<float>();
+    LocalTensor<uint8_t> sharedBuf = shareTmpUb.ReinterpretCast<uint8_t>()[row * col * sizeof(float)];
+    RmsNorm<T1, T2, C, float>(inputGm, gammaGm, reciprocal, epsilon, quantScale, row, col, sharedBuf, tmpOut);
+    if (isDynamic) {
+        SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
+        WaitFlag<HardEvent::V_MTE2>(EVENT_ID0);
+        DynamicQuant<float, float, C, C, O2>(tmpOut, smoothGm, row, col, sharedBuf, dequantScale, outputLocal);
+    } else {
+        SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
+        WaitFlag<HardEvent::V_MTE2>(EVENT_ID0);
+        RmsNormPostQuantPerChannel(tmpOut, quantScaleGm, row, col, sharedBuf, outputLocal);
+    }
+}
+
+
+} // namespace MlaProlog
 
 #endif

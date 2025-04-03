@@ -29,22 +29,27 @@ __aicore__ inline void GatherTokenIndex(const GlobalTensor<int64_t>& tokenIndexG
 // 只支持对单个batch的处理 row为1
 template <typename T, typename O>
 __aicore__ inline void GatherSinCos(const GlobalTensor<T>& cosGm, const GlobalTensor<T>& sinGm, int64_t tokenIndex,
-                                    LocalTensor<uint8_t>& shareTmpUb, int64_t row, int64_t col,
+                                    int64_t curVecToken, LocalTensor<uint8_t>& shareTmpUb, int64_t row, int64_t col,
                                     LocalTensor<O>& cosLocal, LocalTensor<O>& sinLocal) {
     int64_t offset = col * tokenIndex;
+    int64_t curDataSize = col * curVecToken;
     if constexpr (IsSameType<O, float>::value) {
         auto tmpUbBf16 = shareTmpUb.ReinterpretCast<bfloat16_t>();
-        DataCopy(tmpUbBf16, cosGm[offset], col);
-        DataCopy(tmpUbBf16[col], sinGm[offset], col);
+        DataCopy(tmpUbBf16, cosGm[offset], curDataSize);
+        DataCopy(tmpUbBf16[curDataSize], sinGm[offset], curDataSize);
         event_t event = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
         SetFlag<HardEvent::MTE2_V>(event);
         WaitFlag<HardEvent::MTE2_V>(event);
-        Cast(cosLocal, tmpUbBf16, RoundMode::CAST_NONE, col);
-        Cast(sinLocal, tmpUbBf16[col], RoundMode::CAST_NONE, col);
+        Cast(cosLocal, tmpUbBf16, RoundMode::CAST_NONE, curDataSize);
+        Cast(sinLocal, tmpUbBf16[curDataSize], RoundMode::CAST_NONE, curDataSize);
     } else {
-        DataCopy(cosLocal, cosGm[offset], col);
-        DataCopy(sinLocal, sinGm[offset], col);
+        DataCopy(cosLocal, cosGm[offset], curDataSize);
+        DataCopy(sinLocal, sinGm[offset], curDataSize);
     }
+    pipe_barrier(PIPE_V);
+    uint8_t blockNumPerRow = col / (32 / sizeof(O));
+    Muls<O>(sinLocal, sinLocal, -1.0f, col >> 1, curVecToken, {1, 1, blockNumPerRow, blockNumPerRow});
+    pipe_barrier(PIPE_V);
 }
 
 }

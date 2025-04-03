@@ -40,11 +40,45 @@ enum CACHE_MODE {
     CACHE_MODE_BNSD = 0,
     CACHE_MODE_PA_BSND = 1,
     CACHE_MODE_PA_NZ = 2,
+    CACHE_MODE_PA_BS = 3,
 };
 
-template <typename X_T, CACHE_MODE C_M, typename... Args>
+#ifdef ENABLE_DUMP_DATA
+#define DO_DUMP_DATA(srcTensor, id, len) AscendC::DumpTensor(srcTensor, id, len)
+#else
+#define DO_DUMP_DATA(srcTensor, id, len)
+#endif
+
+// mte2 <> mte1
+#define A_EVENT0 EVENT_ID4
+#define A_EVENT1 EVENT_ID5
+#define B_EVENT0 EVENT_ID6
+#define B_EVENT1 EVENT_ID7
+
+// m <> mte1
+#define L0A_EVENT0 EVENT_ID3
+#define L0A_EVENT1 EVENT_ID4
+#define L0B_EVENT0 EVENT_ID5
+#define L0B_EVENT1 EVENT_ID6
+
+// fix <> m
+#define L0C_EVENT0 EVENT_ID3
+#define L0C_EVENT1 EVENT_ID4
+
+#define L1_A_SIZE   (128 * 1024) // 512 / 4
+#define L1_B_SIZE   (128 * 1024) // 512 / 4
+#define L0A_PP_SIZE   (32 * 1024)
+#define L0B_PP_SIZE   (32 * 1024)
+#define L0C_PP_SIZE   (64 * 1024)
+
+#define L1_A_SIZE   (128 * 1024) // Ping buffer size
+#define L1_B_SIZE   (128 * 1024)
+
+template <typename X_T, typename W_T, typename C_T, CACHE_MODE C_M, typename... Args>
 struct MLAPType {
     using mmInputType = bfloat16_t;        // tokenX的类型与weight的类型一致
+    using mmQcQrInputType = bfloat16_t;
+    using mmQnInputType = bfloat16_t;     // matmul 计算Qn的输入类型
     using mmCqOutputType = bfloat16_t;     // matmul计算Cq的输出类型
     using mmCkvKrOutputType = bfloat16_t;  // matmul计算CkvKr的输出类型
     using mmQcQrOutputType = bfloat16_t;   // matmul计算QcQr的输出类型
@@ -60,23 +94,48 @@ struct MLAPType {
     static constexpr CACHE_MODE cacheMode = C_M;
 };
 
-// template <CACHE_MODE C_M, typename... Args>
-// struct MLAPType<int8_t, C_M> {
-//     using mmInputType = int8_t;          // tokenX的类型与weight的类型一致
-//     using mmCqOutputType = half;      // matmul计算Cq的输出类型
-//     using mmCkvKrOutputType = half;   // matmul计算CkvKr的输出类型
-//     using mmQcQrOutputType = half;    // matmul计算QcQr的输出类型
-//     using mmQnOutputType = half;      // matmul计算Qn的输出类型
-//     using rmsNormGammaType = half;    // gamma的输入类型
-//     using rmsNormComputType = float;  //
-//     using rmsNormCqOutputType = int8_t; // 支持量化
-//     using rmsNormCkvOutputType = half;  //
-//     using ropeSinCosType = half;      // sin cos的输入类型
-//     using ropeComputType = float;   
-//     using ropeOutputType = half;      // 
-//     using cacheType = half;           // query query_rope kvcache krcahe的类型一致
-//     static constexpr CACHE_MODE cacheMode = C_M;
-// };
+template <CACHE_MODE C_M, typename... Args>
+struct MLAPType<bfloat16_t, int8_t, bfloat16_t, C_M, Args...> {
+    using mmInputType = bfloat16_t;
+    using mmQcQrInputType = int8_t;
+    using mmQnInputType = bfloat16_t;          // tokenX的类型与weight的类型一致
+    using mmCqOutputType = bfloat16_t;      // matmul计算Cq的输出类型
+    using mmCkvKrOutputType = bfloat16_t;   // matmul计算CkvKr的输出类型
+    using mmQcQrOutputType = int32_t;    // matmul计算QcQr的输出类型
+    using mmQnOutputType = bfloat16_t;      // matmul计算Qn的输出类型
+    using rmsNormGammaType = bfloat16_t;    // gamma的输入类型
+    using rmsNormComputType = float;  //
+    using rmsNormCqOutputType = int8_t; // 支持量化
+    using rmsNormCkvOutputType = bfloat16_t;  //
+    using ropeSinCosType = bfloat16_t;      // sin cos的输入类型
+    using ropeComputType = float;   
+    using ropeOutputType = bfloat16_t;      // 
+    using cacheType = bfloat16_t;           // query query_rope kvcache krcahe的类型一致
+    static constexpr CACHE_MODE cacheMode = C_M;
+};
+
+template <CACHE_MODE C_M, typename... Args>
+struct MLAPType<bfloat16_t, int8_t, int8_t, C_M, Args...> {
+    using mmInputType = bfloat16_t;
+    using mmQcQrInputType = int8_t;
+    using mmQnInputType = bfloat16_t;          // tokenX的类型与weight的类型一致
+    using mmCqOutputType = bfloat16_t;      // matmul计算Cq的输出类型
+    using mmCkvKrOutputType = bfloat16_t;   // matmul计算CkvKr的输出类型
+    using mmQcQrOutputType = int32_t;    // matmul计算QcQr的输出类型
+    using mmQnOutputType = bfloat16_t;      // matmul计算Qn的输出类型
+    using rmsNormGammaType = bfloat16_t;    // gamma的输入类型
+    using rmsNormComputType = float;  //
+    using rmsNormCqOutputType = int8_t; // 支持量化
+    using rmsNormCkvOutputType = int8_t;  //
+    using ropeSinCosType = bfloat16_t;      // sin cos的输入类型
+    using ropeComputType = float;   
+    using ropeOutputType = bfloat16_t;      // 
+    using ropeKroutputType = int8_t;
+    using cacheType = int8_t;           // query query_rope kvcache krcahe的类型一致
+    static constexpr CACHE_MODE cacheMode = C_M;
+};
+
+#ifdef USE_MM_API_MLAP
 
 using MMParams = struct MMParams {
   uint32_t m;
@@ -90,8 +149,17 @@ using MMParams = struct MMParams {
   uint32_t baseM;
   uint32_t baseN;
   uint32_t baseK;
+  uint32_t stepK;
   uint32_t needSetOrgShape;
 };
+
+struct MMBufParams {
+  uint32_t aL1BufIter = 0;
+  uint32_t bL1BufIter = 0;
+  TBuffAddr aL1BufAddr;
+  TBuffAddr bL1BufAddr;
+};
+
 
 constexpr MatmulConfig CFG_MDL_EXCEED_INIT{.doNorm = false,
                                            .doBasicBlock = false,
@@ -126,5 +194,39 @@ constexpr MatmulConfig CFG_MDL_EXCEED_INIT{.doNorm = false,
                                            .enableQuantVector = false,
                                            .enableSetDefineData = true,
                                            .iterateMode = IterateMode::ITERATE_MODE_ALL};
+#else
 
+using MMParams = struct MMParams {
+  uint32_t m;
+  uint32_t n;
+  uint32_t k;
+  uint32_t orgM;
+  uint32_t orgN;
+  uint32_t orgKa;
+  uint32_t orgKb;
+  uint32_t orgKc;
+  uint32_t baseM;
+  uint32_t baseN;
+  uint32_t baseK;
+  uint32_t stepK;
+  uint32_t needSetOrgShape;
+  uint32_t kL1SplitSize;
+  uint32_t kSplitSize;
+  uint32_t nSplitSize;
+};
+
+template<typename I, typename O>
+struct MMBufParams {
+  uint32_t aL1BufIter = 0;
+  uint32_t bL1BufIter = 0;
+  uint32_t aL0BufIter = 0;
+  uint32_t bL0BufIter = 0;
+  uint32_t cL0BufIter = 0;
+  LocalTensor<I> aL1Tensor;
+  LocalTensor<I> bL1Tensor;
+  LocalTensor<I> aL0TensorPingPong;
+  LocalTensor<I> bL0TensorPingPong;
+  LocalTensor<O> cL0TensorPingPong;
+};
+#endif
 #endif

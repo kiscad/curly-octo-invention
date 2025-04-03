@@ -23,15 +23,11 @@ const uint32_t QUERY_INDEX = 0;
 const uint32_t QUERY_ROPE_INDEX = 1;
 const uint32_t KV_CACHE_OUT_INDEX = 2;
 const uint32_t KR_CACHE_OUT_INDEX = 3;
-const uint32_t QUERY_DIM_NUM = 4;
-const uint32_t QUERY_ROPE_DIM_NUM = 4;
-const uint32_t DIM_INDEX_NUM_3 = 3;
-const uint32_t DIM_INDEX_NUM_2 = 2;
 }  // namespace
 namespace ops {
 static ge::graphStatus InferShapeMlaProlog(gert::InferShapeContext* context) {
   OPS_LOG_I(context->GetNodeName(), "Enter MlaProlog infershape impl.");
-  // tokenX shape : (B, S, He) or (T, He)
+  // tokenX shape : (B, S, He) | (T, He)
   const gert::Shape* tokenXShape = context->GetInputShape(TOKEN_X_INDEX);
   OPS_LOG_E_IF_NULL(context, tokenXShape, return ge::GRAPH_FAILED)
   const gert::Shape* weightUkShape = context->GetInputShape(WEIGHT_UK_INDEX);
@@ -43,10 +39,10 @@ static ge::graphStatus InferShapeMlaProlog(gert::InferShapeContext* context) {
   const gert::Shape* krCacheShape = context->GetInputShape(KR_CACHE_INDEX);
   OPS_LOG_E_IF_NULL(context, krCacheShape, return ge::GRAPH_FAILED)
 
-  // query: (B, S, N, Hckv) or (T, N, Hckv)
+  // query: (B, S, N, Hckv) | (T, N, Hckv)
   gert::Shape* queryShape = context->GetOutputShape(QUERY_INDEX);
   OPS_LOG_E_IF_NULL(context, queryShape, return ge::GRAPH_FAILED)
-  // queryRope: (B, S, N, Hckv)
+  // queryRope: (B, S, N, Dr) | (T, N, Dr)
   gert::Shape* queryRopeShape = context->GetOutputShape(QUERY_ROPE_INDEX);
   OPS_LOG_E_IF_NULL(context, queryRopeShape, return ge::GRAPH_FAILED)
   // kvCacheOut: (B, Nkv, Skv, Hckv)
@@ -57,31 +53,28 @@ static ge::graphStatus InferShapeMlaProlog(gert::InferShapeContext* context) {
   OPS_LOG_E_IF_NULL(context, krCacheOutShape, return ge::GRAPH_FAILED)
 
   // Set output shape
-  // case 1: matching with the input tokenX shape: (B, S, He) dim = 3
-  if (tokenXShape->GetDimNum() == DIM_INDEX_NUM_3) {
-    queryShape->SetDimNum(QUERY_DIM_NUM);
+  if (tokenXShape->GetDimNum() == 3) {
+    queryShape->SetDimNum(4);   // (B, S, N, Hckv)
     queryShape->SetDim(0, tokenXShape->GetDim(0));
     queryShape->SetDim(1, tokenXShape->GetDim(1));       // 1: Obtain the second dimension
-    queryShape->SetDim(DIM_INDEX_NUM_2, weightUkShape->GetDim(0));
-    queryShape->SetDim(DIM_INDEX_NUM_3, weightUkShape->GetDim(DIM_INDEX_NUM_2));
+    queryShape->SetDim(2, weightUkShape->GetDim(0));      // 1: DIM_NUM_2
+    queryShape->SetDim(3, weightUkShape->GetDim(2));     // 2: DIM_NUM_3
 
-    queryRopeShape->SetDimNum(QUERY_ROPE_DIM_NUM);
+    queryRopeShape->SetDimNum(4);   // (B, S, N, Dr)
     queryRopeShape->SetDim(0, tokenXShape->GetDim(0));
     queryRopeShape->SetDim(1, tokenXShape->GetDim(1));       // 1: Obtain the second dimension
-    queryRopeShape->SetDim(DIM_INDEX_NUM_2, weightUkShape->GetDim(0));
-    queryRopeShape->SetDim(DIM_INDEX_NUM_3, repoSinShape->GetDim(DIM_INDEX_NUM_2));
-  }
-
-  if (tokenXShape->GetDimNum() == DIM_INDEX_NUM_2) {
-    queryShape->SetDimNum(DIM_INDEX_NUM_3);
+    queryRopeShape->SetDim(2, weightUkShape->GetDim(0));      // 1: DIM_NUM_2
+    queryRopeShape->SetDim(3, repoSinShape->GetDim(2));       // 2: DIM_NUM_3
+  } else {
+    queryShape->SetDimNum(3);   // (T, N, Hckv)
     queryShape->SetDim(0, tokenXShape->GetDim(0));
-    queryShape->SetDim(1, weightUkShape->GetDim(0));
-    queryShape->SetDim(DIM_INDEX_NUM_2, weightUkShape->GetDim(DIM_INDEX_NUM_2));
+    queryShape->SetDim(1, weightUkShape->GetDim(0));      // 1: DIM_NUM_2
+    queryShape->SetDim(2, weightUkShape->GetDim(2));      // 2: DIM_NUM_3
 
-    queryRopeShape->SetDimNum(DIM_INDEX_NUM_3);
+    queryRopeShape->SetDimNum(3);   // (T, N, Dr)
     queryRopeShape->SetDim(0, tokenXShape->GetDim(0));
-    queryRopeShape->SetDim(1, weightUkShape->GetDim(0));
-    queryRopeShape->SetDim(DIM_INDEX_NUM_2, repoSinShape->GetDim(1));
+    queryRopeShape->SetDim(1, weightUkShape->GetDim(0));      // 1: DIM_NUM_2
+    queryRopeShape->SetDim(2, repoSinShape->GetDim(1));      // 2: DIM_NUM_3
   }
 
   *kvCacheOutShape = *kvCacheShape;

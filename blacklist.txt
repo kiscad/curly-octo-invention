@@ -251,3 +251,5 @@ src/transformer/mla_prolog/service_rms_norm.h
 src/transformer/mla_prolog/service_rotary_position_embedding.h
 src/transformer/mla_prolog/service_rotary_position_embedding.h
 src/transformer/mla_prolog/service_scatter_cache.h
+src/transformer/mla_prolog/service_dequant.h
+src/transformer/mla_prolog/service_dynamic_quant.h

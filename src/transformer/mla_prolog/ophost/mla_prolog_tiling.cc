@@ -19,6 +19,23 @@ using namespace ge;
 using namespace AscendC;
 namespace optiling {
 
+std::unordered_map<ge::DataType, uint32_t> DTYPE_TO_SIZE {
+    {ge::DT_BF16, 2},
+    {ge::DT_FLOAT16, 2},
+    {ge::DT_INT8, 1},
+    {ge::DT_INT32, 4}
+
+};
+
+template <typename T>
+inline T CeilDiv(T a, T b)
+{
+    if (b == 0) {
+        return b;
+    }
+    return (a + b - 1) / b;
+}
+
 template <typename T> inline T Align(T num, T rnd)
 {
     return (((rnd) == 0) ? 0 : (((num) + (rnd)-1) / (rnd) * (rnd)));
@@ -66,6 +83,11 @@ bool MlaPrologTiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType
     return false;
 }
 
+uint32_t MlaPrologTiling::CalcSingleCoreN(uint32_t n, uint32_t coreNum, uint32_t alignNum)
+{
+    return CeilDiv(n, alignNum * coreNum) * alignNum;
+}
+
 // singlecoreHeadSizeCq = headSizeCq / mm1CoreNum // 1536 / 24 == 64
 // singlecoreStepBatchSize = 1
 
@@ -78,10 +100,12 @@ bool MlaPrologTiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType
 ge::graphStatus MlaPrologTiling::FillMatmul1Tiling()
 {
     uint32_t M = stepBatchSize_;
-    mm1BlockNum_ = aicNum_;
-    singlecoreHeadSizeCq_ = headSizeCq_ / mm1BlockNum_;
+    auto dataType = context_->weightDq.desc->GetDataType();
+    singlecoreHeadSizeCq_ = CalcSingleCoreN(headSizeCq_, aicNum_, BLOCK_SIZE / DTYPE_TO_SIZE[dataType]);
+    mm1BlockNum_ = CeilDiv(headSizeCq_, singlecoreHeadSizeCq_);
 
     matmul_tiling::DataType bmm1DataType;
+
     if (!GetMatmulType(mmDateType_, &bmm1DataType)) {
         OPS_LOG_E(context_->opName, "get matmul type error");
         return false;
@@ -116,11 +140,18 @@ ge::graphStatus MlaPrologTiling::FillMatmul1Tiling()
 ge::graphStatus MlaPrologTiling::FillMatmul2Tiling()
 {
     uint32_t M = stepBatchSize_;
-    uint32_t baseN = 64U;
-    mm2BlockNum_ = (headSizeCkv_ + dimHeadRope_) / baseN;
-    singlecoreHeadSizeCkvKr_ = (headSizeCkv_ + dimHeadRope_) / mm2BlockNum_;
+    if (aicNum_ >= 9) {
+        uint32_t baseN = 64U;
+        mm2BlockNum_ = (headSizeCkv_ + dimHeadRope_) / baseN;
+        singlecoreHeadSizeCkvKr_ = baseN;
+    } else {
+        auto dataType = context_->weightDkvKr.desc->GetDataType();
+        singlecoreHeadSizeCkvKr_ = CalcSingleCoreN(headSizeCkv_ + dimHeadRope_, aicNum_, BLOCK_SIZE / DTYPE_TO_SIZE[dataType]);
+        mm2BlockNum_ = CeilDiv(headSizeCkv_ + dimHeadRope_, singlecoreHeadSizeCkvKr_);
+    }
 
     matmul_tiling::DataType bmm2DataType;
+    
     if (!GetMatmulType(mmDateType_, &bmm2DataType)) {
         OPS_LOG_E(context_->opName, "get matmul type error");
         return false;
@@ -154,8 +185,10 @@ ge::graphStatus MlaPrologTiling::FillMatmul2Tiling()
 ge::graphStatus MlaPrologTiling::FillMatmul3Tiling()
 {
     uint32_t M = stepBatchSize_;
-    mm3BlockNum_ = aicNum_;
-    singlecoreHeadSizeQcQr_ = numHeadSize_ * (dimHeadSizeQc_ + dimHeadRope_) / mm3BlockNum_;
+    auto dataType = context_->weightUqQr.desc->GetDataType();
+    auto oriM = numHeadSize_ * (dimHeadSizeQc_ + dimHeadRope_);
+    singlecoreHeadSizeQcQr_ = CalcSingleCoreN(oriM, aicNum_, BLOCK_SIZE / DTYPE_TO_SIZE[dataType]);
+    mm3BlockNum_ = CeilDiv(oriM, singlecoreHeadSizeQcQr_);
 
     matmul_tiling::DataType bmm3DataType;
     auto weightUqQrType = context_->weightUqQr.desc->GetDataType();
@@ -200,7 +233,8 @@ ge::graphStatus MlaPrologTiling::FillMatmul3Tiling()
 ge::graphStatus MlaPrologTiling::FillMatmul4Tiling()
 {
     uint32_t M = stepBatchSize_;
-    mm4BlockNum_ = 16U;
+    singlecoreNumHeadSize_ = CeilDiv(numHeadSize_, aicNum_);
+    mm4BlockNum_ = CeilDiv(numHeadSize_, singlecoreNumHeadSize_);
 
     matmul_tiling::DataType bmm4DataType;
     auto weightUkType = context_->weightUk.desc->GetDataType();
@@ -355,15 +389,13 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
     auto ropeCosShape = context_->ropeCos.shape;
     auto ropeCosDim0 = ropeCosShape->GetStorageShape().GetDim(0);
     auto ropeCosDim1 = ropeCosShape->GetStorageShape().GetDim(1);
-
     OPS_LOG_I(context_->opName, "ropeCos format is %u, dtype is %s, dimnum is %lu", ropeCosFormat,
         TypeUtils::DataTypeToSerialString(ropeCosType).c_str(), ropeCosDimNum);
     if (ropeCosDimNum == MLA_PROLOG_DIM_NUM_2) {
         OPS_LOG_I(context_->opName, "ropeCos shape is [%ld, %ld]", ropeCosDim0, ropeCosDim1);
     } else if (ropeCosDimNum == MLA_PROLOG_DIM_NUM_3) {
-        auto ropeCosDim2 = ropeCosShape->GetStorageShape().GetDim(2);
-        OPS_LOG_I(context_->opName, "ropeCos shape is [%ld, %ld, %ld]",
-            ropeCosDim0, ropeCosDim1, ropeCosDim2);
+        auto ropeCosDim2 = ropeSinShape->GetStorageShape().GetDim(2);
+        OPS_LOG_I(context_->opName, "ropeCos shape is [%ld, %ld, %ld]", ropeCosDim0, ropeCosDim1, ropeCosDim2);
     }
 
     auto cacheIndexFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->cacheIndex.desc->GetStorageFormat()));
@@ -371,11 +403,15 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
     auto cacheIndexDimNum = context_->cacheIndex.shape->GetStorageShape().GetDimNum();
     auto cacheIndexShape = context_->cacheIndex.shape;
     auto cacheIndexDim0 = cacheIndexShape->GetStorageShape().GetDim(0);
-    auto cacheIndexDim1 = cacheIndexShape->GetStorageShape().GetDim(1);
     OPS_LOG_I(context_->opName, "cacheIndex format is %u, dtype is %s, dimnum is %lu", cacheIndexFormat,
         TypeUtils::DataTypeToSerialString(cacheIndexType).c_str(), cacheIndexDimNum);
-    OPS_LOG_I(context_->opName, "cacheIndex shape is [%ld, %ld]",
-        cacheIndexDim0, cacheIndexDim1);
+    if (cacheIndexDimNum == MLA_PROLOG_DIM_NUM_1) {
+        OPS_LOG_I(context_->opName, "cacheIndex shape is [%ld]", cacheIndexDim0);
+    } else if (cacheIndexDimNum == MLA_PROLOG_DIM_NUM_2) {
+        auto cacheIndexDim1 = cacheIndexShape->GetStorageShape().GetDim(1);
+        OPS_LOG_I(context_->opName, "cacheIndex shape is [%ld, %ld]", cacheIndexDim0, cacheIndexDim1);
+    }
+    
 
     auto kvCacheFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->kvCache.desc->GetStorageFormat()));
     auto kvCacheType = context_->kvCache.desc->GetDataType();
@@ -495,16 +531,13 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
     auto queryDim0 = queryShape->GetStorageShape().GetDim(0);
     auto queryDim1 = queryShape->GetStorageShape().GetDim(1);
     auto queryDim2 = queryShape->GetStorageShape().GetDim(2);
-
     OPS_LOG_I(context_->opName, "query format is %u, dtype is %s, dimnum is %lu", queryFormat,
         TypeUtils::DataTypeToSerialString(queryType).c_str(), queryDimNum);
     if (queryDimNum == MLA_PROLOG_DIM_NUM_3) {
-        OPS_LOG_I(context_->opName, "query shape is [%ld, %ld, %ld]",
-            queryDim0, queryDim1, queryDim2);
-    } else if (ropeSinDimNum == MLA_PROLOG_DIM_NUM_4) {
+        OPS_LOG_I(context_->opName, "query shape is [%ld, %ld, %ld]", queryDim0, queryDim1, queryDim2);
+    } else if (queryDimNum == MLA_PROLOG_DIM_NUM_4) {
         auto queryDim3 = queryShape->GetStorageShape().GetDim(3);
-        OPS_LOG_I(context_->opName, "query shape is [%ld, %ld, %ld, %ld]",
-            queryDim0, queryDim1, queryDim2, queryDim3);
+        OPS_LOG_I(context_->opName, "query shape is [%ld, %ld, %ld, %ld]", queryDim0, queryDim1, queryDim2, queryDim3);
     }
 
     auto queryRopeFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->queryRope.desc->GetStorageFormat()));
@@ -514,16 +547,13 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
     auto queryRopeDim0 = queryRopeShape->GetStorageShape().GetDim(0);
     auto queryRopeDim1 = queryRopeShape->GetStorageShape().GetDim(1);
     auto queryRopeDim2 = queryRopeShape->GetStorageShape().GetDim(2);
-
     OPS_LOG_I(context_->opName, "queryRope format is %u, dtype is %s, dimnum is %lu", queryRopeFormat,
         TypeUtils::DataTypeToSerialString(queryRopeType).c_str(), queryRopeDimNum);
     if (queryRopeDimNum == MLA_PROLOG_DIM_NUM_3) {
-        OPS_LOG_I(context_->opName, "queryRope shape is [%ld, %ld, %ld]",
-            queryRopeDim0, queryRopeDim1, queryRopeDim2);
+        OPS_LOG_I(context_->opName, "queryRope shape is [%ld, %ld, %ld]", queryRopeDim0, queryRopeDim1, queryRopeDim2);
     } else if (queryRopeDimNum == MLA_PROLOG_DIM_NUM_4) {
         auto queryRopeDim3 = queryRopeShape->GetStorageShape().GetDim(3);
-        OPS_LOG_I(context_->opName, "queryRope shape is [%ld, %ld, %ld, %ld]",
-            queryRopeDim0, queryRopeDim1, queryRopeDim2, queryRopeDim3);
+        OPS_LOG_I(context_->opName, "queryRope shape is [%ld, %ld, %ld, %ld]", queryRopeDim0, queryRopeDim1, queryRopeDim2, queryRopeDim3);
     }
 
     auto kvCacheOutFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->kvCacheOut.desc->GetStorageFormat()));
@@ -557,7 +587,6 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
 
 ge::graphStatus MlaPrologTiling::CheckRequiresParams()
 {
-    OPS_LOG_I(context_->opName, "check CheckRequiresParams");
     OPS_ERR_IF((context_->tokenX.shape == nullptr) || (context_->tokenX.desc == nullptr),
         OPS_LOG_E(context_->opName, "shape or desc of tokenX is null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->weightDq.shape == nullptr) || (context_->weightDq.desc == nullptr),
@@ -1052,6 +1081,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
             batchSize_, seq1Size_, cacheIndexDim0, cacheIndexDim1),
             return ge::GRAPH_FAILED);
     }
+
     auto cacheMode = std::string(context_->cacheMode);
     if (cacheMode == "BNSD") {
         auto kvCacheDim0 = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
@@ -1266,7 +1296,15 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     numHeadSize_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     dimHeadSizeQc_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     headSizeCkv_ = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
+
+    // weightUqQr : [Hcq, N * (D + Dr)] -> [headSizeCq_, numHeadSize_, N * (dimHeadSizeQc_ + dimHeadRope_)];
+    // -> [(dimHeadSizeQc_ + dimHeadRope_) / 16, headSizeCq_ / 16, 16, 16] || [(dimHeadSizeQc_ + dimHeadRope_) / 32, headSizeCq_ / 16, 16, 32];
     headSizeQc_ = dimHeadSizeQc_ * numHeadSize_;
+
+    // weightDkvKr : [He, Hckv + Dr] -> [headSizeX_, headSizeCkv_ + dimHeadRope_];
+
+    // ropeSin/ropeCos BF16 : [B, S, Dr] -> [batchSize_, seq1Size_, dimHeadRope_];
+    // ropeSin/ropeCos INT8 : [T, Dr] -> [TokenSize, dimHeadRope_]
     if (batchSeqFusedFlag_) {
         dimHeadRope_ = context_->ropeCos.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     } else {
@@ -1276,7 +1314,7 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     headSizeQr_ = dimHeadRope_ * numHeadSize_;
 
     // cacheIndex : [B, S] -> [batchSize_, seq1Size_]
-    OPS_ERR_IF((headSizeCq_ == 0) || (headSizeCkv_ == 0),
+    OPS_ERR_IF((headSizeCq_ == 0) || (headSizeCkv_ == 0), 
         OPS_LOG_E(context_->opName, "headSizeCq(%u) and headSizeCq(%u) should not be 0", headSizeCq_, headSizeCkv_),
         return ge::GRAPH_FAILED);
     reciprocalCq_ = 1.0f / (headSizeCq_);
@@ -1310,8 +1348,13 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
         return ge::GRAPH_FAILED;
     }
 
-    stepBatchSize_ = std::min(32U, tokenSize_);
-    vectorBlockNum_ = std::min(32U, tokenSize_);
+    stepBatchSize_ = std::min(128U, tokenSize_);
+    if (dimHeadSizeQc_ == 128) {
+        stepNumHeadDequant_ = std::min(64U, numHeadSize_);
+    } else {
+        stepNumHeadDequant_ = std::min(16U, numHeadSize_);
+    }
+    vectorBlockNum_ = std::min(stepBatchSize_, aivNum_);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -1320,6 +1363,8 @@ ge::graphStatus MlaPrologTiling::FillTiling()
 {
     baseParams_->set_batchSize(batchSize_);
     baseParams_->set_stepBatchSize(stepBatchSize_);
+    baseParams_->set_stepNumHeadDequant(stepNumHeadDequant_);
+    baseParams_->set_ubBufferSize(ubBufferSize_);
     baseParams_->set_tokenSize(tokenSize_);
     baseParams_->set_seq1Size(seq1Size_);
     baseParams_->set_seq2Size(seq2Size_);
@@ -1339,6 +1384,10 @@ ge::graphStatus MlaPrologTiling::FillTiling()
     baseParams_->set_mm2BlockNum(mm2BlockNum_);
     baseParams_->set_mm3BlockNum(mm3BlockNum_);
     baseParams_->set_mm4BlockNum(mm4BlockNum_);
+    baseParams_->set_mm1SingleCoreN(singlecoreHeadSizeCq_);
+    baseParams_->set_mm2SingleCoreN(singlecoreHeadSizeCkvKr_);
+    baseParams_->set_mm3SingleCoreN(singlecoreHeadSizeQcQr_);
+    baseParams_->set_mm4SingleCoreBatch(singlecoreNumHeadSize_);
     baseParams_->set_vectorBlockNum(vectorBlockNum_);
     baseParams_->set_reciprocalCq(reciprocalCq_);
     baseParams_->set_epsilonCq(epsilonCq_);
@@ -1351,7 +1400,7 @@ ge::graphStatus MlaPrologTiling::FillTiling()
 ge::graphStatus MlaPrologTiling::CalcWorkSpace()
 {
     workspaceSize_ = libapiSize_;
-    workspaceSize_ += stepBatchSize_ * headSizeCq_ * NUM_BYTES_BF16;
+    workspaceSize_ += stepBatchSize_ * headSizeCq_ * NUM_BYTES_BF16 * 2;
     workspaceSize_ += stepBatchSize_ * (headSizeCkv_ + dimHeadRope_) * NUM_BYTES_BF16;
     workspaceSize_ += stepBatchSize_ * numHeadSize_ * (dimHeadSizeQc_ + dimHeadRope_) * NUM_BYTES_INT32;
     workspaceSize_ += stepBatchSize_ * numHeadSize_ * dimHeadSizeQc_ * NUM_BYTES_BF16;
@@ -1360,6 +1409,27 @@ ge::graphStatus MlaPrologTiling::CalcWorkSpace()
         context_->workSpaces[0] = workspaceSize_;
     }
     OPS_LOG_I(context_->opName, "Tiling info: workspaceSize_ = %zu", workspaceSize_);
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus MlaPrologTiling::CalcUbBufferSize()
+{
+    uint32_t gatherBufferSize = 2 * dimHeadRope_ * NUM_BYTES_BF16 * CeilDiv(stepBatchSize_, aivNum_);
+    uint32_t rmsNormCqBufferSize = 24 * 2024 + 2048 * 4;
+    uint32_t rmsNormCkvBufSize = 8 * 1024 + 128 * 4;
+    uint32_t ropeKrBufferSize = 8 * 1024;
+    uint32_t ropeQrBufferSize = headSizeQr_ * (4 * NUM_BYTES_FP32 + NUM_BYTES_BF16);
+    uint32_t mmQnPreDequantBufferSize = stepNumHeadDequant_ * dimHeadSizeQc_ *
+        (NUM_BYTES_FP32 * 2 + NUM_BYTES_INT32 + NUM_BYTES_BF16);
+    std::vector<uint32_t> bufferSizeList = {gatherBufferSize, rmsNormCqBufferSize, rmsNormCkvBufSize, ropeKrBufferSize,
+        ropeQrBufferSize, mmQnPreDequantBufferSize};
+    ubBufferSize_ = *std::max_element(bufferSizeList.begin(), bufferSizeList.end());
+    if (ubBufferSize_ > ubSize_) {
+        uint32_t ubSize = ubSize_;
+        OPS_LOG_E(context_->opName, "exceed ub buffer limits, need %u, only have %u", ubBufferSize_, ubSize);
+        return ge::GRAPH_FAILED;
+    }
+    OPS_LOG_I(context_->opName, "Tiling info: ubBufferSize_ = %zu", ubBufferSize_);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -1431,6 +1501,7 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
         FillMatmul2Tiling() != ge::GRAPH_SUCCESS ||
         FillMatmul3Tiling() != ge::GRAPH_SUCCESS ||
         FillMatmul4Tiling() != ge::GRAPH_SUCCESS ||
+        CalcUbBufferSize() != ge::GRAPH_SUCCESS ||
         FillTiling() != ge::GRAPH_SUCCESS ||
         CalcWorkSpace() != ge::GRAPH_SUCCESS ||
         GenTilingKey() != ge::GRAPH_SUCCESS) {

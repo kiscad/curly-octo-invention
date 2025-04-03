@@ -16,6 +16,7 @@
 #include <vector>
 #include <queue>
 #include <map>
+#include <unordered_map>
 #include <set>
 #include "register/tilingdata_base.h"
 #include "tiling/tiling_api.h"
@@ -46,13 +47,13 @@ constexpr uint32_t KV_CACHE_INPUT_INDEX = 10;
 constexpr uint32_t KR_CACHE_INPUT_INDEX = 11;
 
 // INPUT(OPTION)
-constexpr uint32_t DEQUANT_SCALE_X_INDEX = 12;
-constexpr uint32_t DEQUANT_SCALE_W_DQ_INDEX = 13;
-constexpr uint32_t DEQUANT_SCALE_W_UQ_QR_INDEX = 14;
-constexpr uint32_t DEQUANT_SCALE_W_DKV_KR_INDEX = 15;
-constexpr uint32_t QUANT_SCALE_CKV_INDEX = 16;
-constexpr uint32_t QUANT_SCALE_CKR_INDEX = 17;
-constexpr uint32_t SMOOTH_SCALES_CQ_INDEX = 18;
+static const size_t DEQUANT_SCALE_X_INDEX = 12;
+static const size_t DEQUANT_SCALE_W_DQ_INDEX = 13;
+static const size_t DEQUANT_SCALE_W_UQ_QR_INDEX = 14;
+static const size_t DEQUANT_SCALE_W_DKV_KR_INDEX = 15;
+static const size_t QUANT_SCALE_CKV_INDEX = 16;
+static const size_t QUANT_SCALE_CKR_INDEX = 17;
+static const size_t SMOOTH_SCALES_CQ_INDEX = 18;
 
 // OUTPUT
 constexpr uint32_t QUERY_OUTPUT_INDEX = 0;
@@ -81,6 +82,8 @@ constexpr uint32_t MLA_PROLOG_SHAPE_NUM_1 = 1;
 BEGIN_TILING_DATA_DEF(MlaPrologBaseParams)
 TILING_DATA_FIELD_DEF(uint32_t, batchSize);       // batch size
 TILING_DATA_FIELD_DEF(uint32_t, stepBatchSize);   // batch size per step 32
+TILING_DATA_FIELD_DEF(uint32_t, stepNumHeadDequant);    // head size per step when dequant before mmqn
+TILING_DATA_FIELD_DEF(uint32_t, ubBufferSize);  // ub share buffer size
 TILING_DATA_FIELD_DEF(uint32_t, tokenSize);  // token size = batchSize * seq1Size
 TILING_DATA_FIELD_DEF(uint32_t, seq1Size);        // seq1
 TILING_DATA_FIELD_DEF(uint32_t, seq2Size);        // seq2
@@ -101,6 +104,10 @@ TILING_DATA_FIELD_DEF(uint32_t, mm2BlockNum);     // 9   Ckv
 TILING_DATA_FIELD_DEF(uint32_t, mm3BlockNum);     // 24  QcQr
 TILING_DATA_FIELD_DEF(uint32_t, mm4BlockNum);     // 24  Qn
 TILING_DATA_FIELD_DEF(uint32_t, vectorBlockNum);  // 32
+TILING_DATA_FIELD_DEF(uint32_t, mm1SingleCoreN);  // single headSizeCq
+TILING_DATA_FIELD_DEF(uint32_t, mm2SingleCoreN);  // single headSizeCkv+headSizeKr
+TILING_DATA_FIELD_DEF(uint32_t, mm3SingleCoreN);  // single headSizeQc+headSizeQr
+TILING_DATA_FIELD_DEF(uint32_t, mm4SingleCoreBatch);  // single numHeadSize
 TILING_DATA_FIELD_DEF(float, reciprocalCq);       // 1 / headSizeCq
 TILING_DATA_FIELD_DEF(float, epsilonCq);
 TILING_DATA_FIELD_DEF(float, reciprocalCkv);      // 1 / headSizeCkv
@@ -138,6 +145,7 @@ enum CACHE_MODE {
     CACHE_MODE_PA_NZ = 2,
 };
 
+constexpr uint32_t BLOCK_SIZE = 32;
 constexpr uint32_t NUM_BYTES_BF16 = 2;
 constexpr uint32_t NUM_BYTES_INT8 = 1;
 constexpr uint32_t NUM_BYTES_INT32 = 4;
@@ -209,8 +217,10 @@ private:
     ge::graphStatus FillMatmul2Tiling();
     ge::graphStatus FillMatmul3Tiling();
     ge::graphStatus FillMatmul4Tiling();
-    ge::graphStatus CalcWorkSpace();
+    uint32_t CalcSingleCoreN(uint32_t n, uint32_t coreNum, uint32_t alignNum=16);
     bool GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmType);
+    ge::graphStatus CalcWorkSpace();
+    ge::graphStatus CalcUbBufferSize();
     ge::graphStatus GenTilingKey();
 
     uint32_t batchSize_ = 0;
@@ -218,6 +228,8 @@ private:
     uint32_t tokenSize_ = 0;
     uint32_t seq2Size_ = 0;
     uint32_t stepBatchSize_ = 0;
+    uint32_t stepNumHeadDequant_ = 0;
+    uint32_t ubBufferSize_ = 0;
     uint32_t headSizeX_ = 0;
     uint32_t headSizeCq_ = 0;
     uint32_t headSizeCkv_ = 0;
@@ -239,6 +251,7 @@ private:
     uint32_t singlecoreHeadSizeCq_ = 0;
     uint32_t singlecoreHeadSizeQcQr_ = 0;
     uint32_t singlecoreHeadSizeCkvKr_ = 0;
+    uint32_t singlecoreNumHeadSize_ = 0;
 
     float reciprocalCq_ = 0.00001f;
     float epsilonCq_ = 1.0;
