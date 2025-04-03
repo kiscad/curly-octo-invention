@@ -1889,7 +1889,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
     }
 
     int64_t vCoreOffset = bOffset + n2Offset + s2Offset;
-    bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->d2Size);        //感觉还是不对
+    bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->d2Size);
 
     bmm2.SetTensorA(this->stage1Res[extraInfo.taskIdMod2]);
 

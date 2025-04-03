@@ -217,6 +217,8 @@ REG_OP(FlashAttentionScoreGrad)
     .OPTIONAL_INPUT(prefix, TensorType({DT_INT64}))
     .OPTIONAL_INPUT(actual_seq_qlen, TensorType({DT_INT64}))
     .OPTIONAL_INPUT(actual_seq_kvlen, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(q_start_idx, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(kv_start_idx, TensorType({DT_INT64}))
     .OUTPUT(dq, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OUTPUT(dk, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OUTPUT(dv, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
@@ -229,6 +231,7 @@ REG_OP(FlashAttentionScoreGrad)
     .REQUIRED_ATTR(input_layout, String)
     .ATTR(inner_precise, Int, 0)
     .ATTR(sparse_mode, Int, 0)
+    .ATTR(pse_type, Int, 1)
     .OP_END_FACTORY_REG(FlashAttentionScoreGrad)
 ```
 
@@ -486,3 +489,4 @@ REG_OP(FlashAttentionScoreGrad)
     return 0;
   }
   ```
+

@@ -117,7 +117,7 @@ Atlas A2 训练系列产品
 - 输入key/value的shape必须一致。
 - 关于数据shape的约束，其中：
     -   T(B*S)：取值范围为1\~1M。
-    -   B：取值范围为1\~2K。带prefixOptional的时候B最大支持1K。
+    -   B：取值范围为1\~3K。带prefixOptional的时候B最大支持1K。
     -   N：取值范围为1\~256。
     -   S：取值范围为1\~1M。
     -   D：取值范围为1\~512。
@@ -128,6 +128,7 @@ Atlas A2 训练系列产品
 - sparse_mode=8时，当每个sequence的q、kv等长时支持可选输入realShiftOptional，针对全局做pse生成。支持q方向进行外切，需要外切前每个sequence的q、kv等长，外切后传入的actualSeqQLenOptional[0] - actualSeqKvLenOptional[0] + qStartIdxOptional - kvStartIdxOptional == 0（本功能属实验性功能）。
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入realShiftOptional。
 - attenMaskOptional输入不支持补pad，即attenMaskOptional中不能存在某一行全1的场景。
+- sparse_mode=3时，不支持无效行计算，需要满足每个batch的Sq<=Skv。
 - 支持actualSeqQLenOptional中某个Batch上的S长度为0；如果存在S为0的情况，不支持pse输入，
   假设真实的S长度为\[2,2,0,2,2\]，则传入的actualSeqQLenOptional为\[2,4,4,6,8\]。
 - pseType为2或3的时候，当前只支持Sq和Skv等长。
