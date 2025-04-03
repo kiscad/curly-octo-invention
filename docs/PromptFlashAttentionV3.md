@@ -74,14 +74,14 @@
       - 当传入长度为1时，所有Batch将使用相同的seqlen
       - 当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值
       - 其他长度的传入将不被支持
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64，支持TND格式。当query的inputLayout为TND时，该入参必须传入，且该入参的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与key/value的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过key/value中对应batch的序列长度。关于seqlen的传入长度有以下规则：
       - 当传入长度为1时，所有Batch将使用相同的seqlen
       - 当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值
       - 其他长度的传入将不被支持
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64，支持TND格式。当key/value的inputLayout为TND时，该入参必须传入，且该入参的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - deqScale1（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，表示BMM1后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
@@ -117,9 +117,11 @@
       - Atlas 推理系列加速卡产品：仅支持取值0和2147483647
 
   - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND（输入为BNSD时，输出格式为BSND）。用户不特意指定时可传入默认值"BSH"。
-    
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：支持TND（不支持左padding、tensorlist、pse、page attention、伪量化、全量化、后量化，仅支持Q_S大于1）
+      - Atlas 推理系列加速卡产品：当前不支持TND
+
      **说明：**
-     query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
+     query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N、T表示所有Batch输入样本序列长度的累加和。
 
   - numKeyValueHeads（int64\_t，计算输入）：Host侧的int，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景。用户不特意指定时可传入默认值0，表示key/value和query的head个数相等。限制：需要满足numHeads整除numKeyValueHeads，numHeads与numKeyValueHeads的比值不能大于64，且在BSND、BNSD、BNSD_BSND场景下，需要与shape中的key/value的N轴shape值相同，否则报错。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
@@ -133,6 +135,7 @@
       -  sparseMode为3时，代表rightDownCausal模式的mask，对应以右顶点为划分的下三角场景，需要传入优化后的attenmask矩阵（2048\*2048）。
       -  sparseMode为4时，代表band模式的mask，需要传入优化后的attenmask矩阵（2048\*2048）。
       -  sparseMode为5、6、7、8时，分别代表prefix、global、dilated、block\_local，**均暂不支持**。用户不特意指定时可传入默认值0。综合约束请见[约束与限制](#约束与限制)。
+      -  inputLayout为TND时，sparseMode仅支持0/3。
     - Atlas 推理系列加速卡产品：仅支持取值0
 
   - innerPrecise（int64\_t，计算输入）：Host侧的int，一共4种模式：0、1、2、3。一共两位bit位，第0位（bit0）表示高精度或者高性能选择，第1位（bit1）表示是否做行无效修正。数据类型支持INT64。Q_S>1时，sparse_mode为0或1，并传入用户自定义mask的情况下，建议开启行无效。综合约束请见[约束与限制](#约束与限制)。
@@ -194,6 +197,11 @@
               -   B=20,Q_N=1,Q_S=2097152,D=256,KV_N=1,KV_S=2097152;
               -   B=1,Q_N=10,Q_S=2097152,D=512,KV_N=1,KV_S=2097152。
         -   支持D轴小于等于512。inputLayout为BSH或者BSND时，要求N*D小于65535。
+        -   TND场景下query，key，value输入的综合限制：
+              -   T小于等于65536;
+              -   N等于8/16/32/64/128，且Q_N、K_N、V_N相等;
+              -   Q_D、K_D等于192，V_D等于128/192;
+              -   数据类型仅支持BFLOAT16。
     -   Atlas 推理系列加速卡产品： 
         -   支持B轴小于等于128；
         -   支持N轴小于等于256；   
