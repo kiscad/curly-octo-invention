@@ -30,6 +30,10 @@ if (NOT BUILD_OPEN_PROJECT)
             detect_flash_attention_score_grad.cpp
             aclnn_detect_flash_attention_score_grad.cpp
     )
+    target_sources(opapi_detect PRIVATE
+                aclnn_detect_flash_attention_score_grad.cpp
+                detect_flash_attention_score_grad.cpp
+        )
 endif ()
 
 target_sources(optiling PRIVATE

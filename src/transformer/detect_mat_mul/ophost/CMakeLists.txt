@@ -32,6 +32,12 @@ if (NOT BUILD_OPEN_PROJECT)
                 matmul_stress_detect.cpp
                 aclnn_detect_matmul.cpp
     )
+    target_sources(opapi_detect PRIVATE
+                aclnn_detect_matmul.cpp
+                matmul_stress_detect.cpp
+                cube_util.cpp
+                matmul_util.cpp
+    )
 endif ()
 
 target_sources(optiling PRIVATE
