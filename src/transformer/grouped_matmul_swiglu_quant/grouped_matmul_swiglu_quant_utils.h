@@ -21,18 +21,47 @@
 
 namespace GROUPED_MATMUL_SWIGLU_QUANT {
 using namespace AscendC;
+constexpr uint32_t INT8_BITS = 8;  // a int8 number has 8 bits
+constexpr int32_t MKN_LIST_LEN = 128;  // 128: predefined array legnth
+constexpr uint32_t UB_BLOCK_UNIT_SIZE = 32;  // 32: a block has 32 bytes data
+constexpr uint32_t THRESHOLD_BLOCK_NUM = 8;
+constexpr uint32_t UB_BLOCK_DOUBLE_UNIT_SIZE = 64;  // 64: a block has 64 bytes data
+constexpr uint32_t HALF_UB_BLOCK_UNIT_SIZE = UB_BLOCK_UNIT_SIZE / 2;  // 2: a float16 data has two bytes
+constexpr uint32_t SINGLE_CORE_M = 128;
+constexpr uint32_t SINGLE_CORE_N = 256;
+constexpr uint32_t SINGLE_CORE_K = 7168;
+constexpr uint32_t BASIC_M = 128;
+constexpr uint32_t BASIC_N = 256;
+constexpr uint32_t BASIC_K = 128;
+constexpr uint32_t STEP_M = 1;
+constexpr uint32_t STEP_N = 1;
+constexpr uint32_t STEP_Ka = 4;
+constexpr uint32_t STEP_Kb = 4;
+constexpr uint32_t DEPTH_A1 = 8;
+constexpr uint32_t DEPTH_B1 = 8;
 constexpr MatmulConfig NZ_CFG_MDL = GetMDLConfig(false, false, 0, true, false, false, false);
 constexpr MatmulConfig GetMMCFG() { 
     MatmulConfig MM_CFG = NZ_CFG_MDL;
-    MM_CFG.singleCoreM = 128; 
-    MM_CFG.singleCoreN= 128; 
-    MM_CFG.singleCoreK= 7168;
-    MM_CFG.basicM= 128; 
-    MM_CFG.basicN= 128; 
-    MM_CFG.basicK= 256;
+    MM_CFG.singleCoreM = SINGLE_CORE_M; 
+    MM_CFG.singleCoreN= SINGLE_CORE_N; 
+    MM_CFG.singleCoreK= SINGLE_CORE_K;
+    MM_CFG.basicM= BASIC_M; 
+    MM_CFG.basicN= BASIC_N; 
+    MM_CFG.basicK= BASIC_K;
     return MM_CFG;
 }
 
+constexpr static MatmulApiStaticTiling GetMMTiling(const MatmulApiStaticTiling& mmTiling)
+{
+  MatmulApiStaticTiling tiling = mmTiling;
+  tiling.stepM = STEP_M;
+  tiling.stepN = STEP_N;
+  tiling.stepKa = STEP_Ka;
+  tiling.stepKb = STEP_Kb;
+  tiling.depthA1 = DEPTH_A1;
+  tiling.depthB1 = DEPTH_B1;
+  return tiling;
+}
 template<class AT_, class BT_, class CT_, class BiasT_, const MatmulConfig& MM_CFG>
 struct MMImplType {
   using AT = AT_;
@@ -40,7 +69,7 @@ struct MMImplType {
   using CT = CT_;
   using BiasT = BiasT_;
   static constexpr MatmulConfig cfg = GetMMCFG();
-  static constexpr auto mdl = GetMatmulApiTiling<AT, BT, CT, BiasT>(cfg);
+  static constexpr MatmulApiStaticTiling mdl = GetMMTiling(GetMatmulApiTiling<AT, BT, CT, BiasT>(cfg));
   using MT = matmul::MatmulImpl<AT, BT, CT, BiasT, mdl>;
 };
 
@@ -79,56 +108,6 @@ struct VecConfig {
   int64_t tailLoopNum = 0;
   int64_t nextUpadteInterVal = 0;
 };
-
-
-
-constexpr uint32_t INT8_BITS = 8;  // a int8 number has 8 bits
-constexpr int32_t MKN_LIST_LEN = 128;  // 128: predefined array legnth
-constexpr uint32_t UB_BLOCK_UNIT_SIZE = 32;  // 32: a block has 32 bytes data
-constexpr uint32_t UB_BLOCK_DOUBLE_UNIT_SIZE = 64;  // 64: a block has 64 bytes data
-constexpr uint32_t HALF_UB_BLOCK_UNIT_SIZE = UB_BLOCK_UNIT_SIZE / 2;  // 2: a float16 data has two bytes
-constexpr MatmulConfig matmulCFGUnitFlag{false, false, true, 0, 0, 0, false, false, false, false, false, 0, 0, 0,
-                                         0, 0, 0, 0, true};
-
-
-enum class ActiveType {
-  INVALID_TYPE = 0,
-  RELU,
-  GELU_TANH,
-  GELU_ERR_FUNC,
-  FASTGELU,
-  SILU
-};
-
-template <typename T>
-__aicore__ inline T GreatestCommonDivisor(T a, T b) {
-    T c = a;
-    if (a < b) {
-      a = b;
-      b = c;
-    }
-    while (b != 0) {
-      c = a;
-      a = b;
-      b = c % b;
-    }
-    return a;
-}
-
-template <typename T>
-__aicore__ inline T LeastCommonMultiple(T a, T b) {
-    return a * b / GreatestCommonDivisor(a, b);
-}
-
-template <typename T>
-__aicore__ inline T Max(T a, T b) {
-    return a > b ? a : b;
-}
-
-template <typename T>
-__aicore__ inline T Min(T a, T b) {
-    return a > b ? b : a;
-}
 
 template <uint32_t base, typename T = uint32_t>
 __aicore__ inline T AlignUp(T a) {

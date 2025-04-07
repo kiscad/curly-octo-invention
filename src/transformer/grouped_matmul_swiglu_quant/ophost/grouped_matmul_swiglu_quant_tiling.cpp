@@ -40,8 +40,8 @@ constexpr uint32_t SYS_WORKSPACE_SIZE = 16 * 1024 * 1024;
 struct GMMSwigluCompileInfo {
   uint64_t ubSize_ = 0;
   uint32_t aicNum_ = 0;
-  uint32_t baseN_ = 128;
   uint32_t baseM_ = 128;
+  uint32_t baseN_ = 256;
 };
 
 static uint64_t CalcMaxTmpSize(const uint32_t row, const uint64_t n) {
@@ -130,7 +130,6 @@ ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) 
   context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
   
   OPS_LOG_D(context->GetNodeName(), "End Run GMM Swiglu Tiling");
-
   return GRAPH_SUCCESS;
 }
 

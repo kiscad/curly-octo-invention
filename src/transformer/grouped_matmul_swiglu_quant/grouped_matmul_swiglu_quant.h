@@ -17,10 +17,6 @@
 
 #include "grouped_matmul_swiglu_quant_utils.h"
 namespace GROUPED_MATMUL_SWIGLU_QUANT {
-/*@brief store variables for core split configuration
-*/
-constexpr uint32_t thresholdBlockNum = 8;
-
 /** @brief intenal computation class
 */
 template <class mmType, bool sync = false, typename CHANNELDTYPE = float>
@@ -154,7 +150,7 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::Process() {
 
             uint32_t curCount = count + mnConfig.blockDimM * mnConfig.blockDimN;
             uint32_t curBlock = blockIdx >= count ? blockIdx : blockIdx + gmmBaseParams->coreNum;
-            uint32_t thresholdM_dimN = thresholdBlockNum * mnConfig.blockDimN;
+            uint32_t thresholdM_dimN = THRESHOLD_BLOCK_NUM * mnConfig.blockDimN;
 
             while (curBlock < curCount) {
                 MNBlockIdxCompute(mnConfig, curBlock, count, thresholdM_dimN);
@@ -237,7 +233,9 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::MMCompute(u
     uint64_t outOffset = mnConfig.mIdx * mnConfig.singleM * mnConfig.n + tailN;
     xGM.SetGlobalBuffer((__gm__ int8_t *)xTensorPtr + mnConfig.xBaseOffset);
     weightGM.SetGlobalBuffer((__gm__ int8_t *)weightTensorPtr + mnConfig.wBaseOffset + GetWOffset(tailN, mnConfig.k));
-    weightGM.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+    if (mnConfig.blockDimM == 1){
+        weightGM.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+    }
     mnConfig.workSpaceOffset = outOffset + mnConfig.yBaseOffset;
     mm.SetOrgShape(mnConfig.m, mnConfig.n, mnConfig.k);
     mm.SetSingleShape(curSingleM, curSingleN, mnConfig.k);
