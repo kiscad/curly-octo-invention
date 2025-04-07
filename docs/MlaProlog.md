@@ -3,12 +3,12 @@
 # MlaProlog
 
 ## 支持的产品型号
-- 昇腾910B AI处理器。
+- Atlas A2 训练系列产品/Atlas 800I A2 推理产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)
 
 ## 功能描述
--  **算子功能**：推理场景，Multi-Head Latent Attention前处理的计算。主要计算过程分为四路，首先对输入x乘以WeightDq进行下采样和RmsNorm后分为两路，第一路乘以WeightUq和WeightUk经过两次上采样后得到query；第二路乘以WeightQr后经过旋转位置编码（ROPE）得到query_rope；第三路是输入x乘以WeightDkv进行下采样和RmsNorm后传入Cache中得到kvCache；第四路是输入x乘以Wkr后经过旋转位置编码后传入另一个Cache中得到krCache。
+-  **算子功能**：推理场景，Multi-Head Latent Attention前处理的计算。主要计算过程分为四路，首先对输入$x$乘以$W^{DQ}$进行下采样和RmsNorm后分为两路，第一路乘以$W^{UQ}$和$W^{UK}$经过两次上采样后得到$q^N$；第二路乘以$W^{QR}$后经过旋转位置编码（ROPE）得到$q^R$；第三路是输入$x$乘以$W^{DKV}$进行下采样和RmsNorm后传入Cache中得到$k^C$；第四路是输入$x$乘以$W^{KR}$后经过旋转位置编码后传入另一个Cache中得到$k^R$。
 -  **计算公式**：
 
 RmsNorm公式
@@ -24,25 +24,31 @@ $$
 Query计算公式，包括下采样，RmsNorm和两次上采样
 
 $$
-c^Q = RmsNorm(x \cdot W^{DQ})  \\
+c^Q = RmsNorm(x \cdot W^{DQ})
+$$
 
-    q^C = c^Q \cdot W^{UQ}  \\
+$$
+q^C = c^Q \cdot W^{UQ}
+$$
 
-    q^N = q^C \cdot W^{UK}  \\
+$$
+q^N = q^C \cdot W^{UK}
 $$
 
 对Query的进行ROPE旋转位置编码
 
 $$
-c^R = ROPE(c^Q \cdot W^{QR}) \\
+q^R = ROPE(c^Q \cdot W^{QR})
 $$
 
 Key计算公式，包括下采样和RmsNorm，将计算结果存入cache
 
 $$
-c^{KV} = RmsNorm(x \cdot W^{DKV})  \\
+c^{KV} = RmsNorm(x \cdot W^{DKV})
+$$
 
-  k^C = Cache(c^{KV}) \\
+$$
+k^C = Cache(c^{KV})
 $$
 
 对Key进行ROPE旋转位置编码，并将结果存入cache
@@ -53,7 +59,7 @@ $$
 
 ## 实现原理
 
-详细实现原理参考[MLAProlog算子设计介绍](./common/MLAProlog算子设计介绍.md)。
+详细实现原理参考[MlaProlog算子设计介绍](./common/MlaProlog算子设计介绍.md)。
 
 ## 算子执行接口
 每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnMlaPrologGetWorkspaceSize”接口获取入参并根据流程计算所需workspace大小，再调用“aclnnMlaProlog”接口执行计算。
@@ -69,34 +75,33 @@ $$
 ### aclnnMlaPrologGetWorkspaceSize
 ```
 shape格式字段含义：
-  - B：BatchSize 模型一次可以处理的样本数
-  - S：序列长度
-  - He：dim D维度 隐藏层维度
-  - Hcq：q_lora_rank参数 q低秩矩阵维度
-  - N：head数
-  - Hckv：kv_lora_rank参数 k、v低秩矩阵维度
-  - D：qk_nope_head_dim参数 qk不含位置编码维度
-  - Dr：qk_nope_head_dim参数 qk位置编码维度
-  - Nkv：kv的head数
-  - Skv：kv的序列长度
-  - BlockNum：PA场景下的块数
-  - BlockSize：PA场景下的块大小
+  - B：Batch 表示输入样本批量大小，取值范围：1~65536
+  - S：Seq-Length 表示输入样本序列长度，取值范围：1~16
+  - He：Head-Size 表示隐藏层的大小，取值固定为：7168
+  - Hcq：q低秩矩阵维度，取值固定为：1536
+  - N：Head-Num 表示多头数，取值范围：32、64、128
+  - Hckv：kv低秩矩阵维度，取值固定为：512
+  - D：qk不含位置编码维度，取值固定为：128
+  - Dr：qk位置编码维度，取值固定为：64
+  - Nkv：kv的head数，取值固定为：1
+  - BlockNum：PagedAttention场景下的块数，取值为计算B*Skv/BlockSize的值后再向上取整，其中Skv表示kv的序列长度
+  - BlockSize：PagedAttention场景下的块大小，取值范围：16、128
 ```
 
 - **参数说明：**
 
-  - tokenX（aclTensor\*，计算输入）：表示输入的tensor，用于计算Q和K的x，Device侧的aclTensor。shape支持3维，格式为(B,S,He)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - tokenX（aclTensor\*，计算输入）：表示输入的tensor，用于计算Query和Key的x，Device侧的aclTensor。shape支持3维，格式为(B,S,He)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - weightDq（aclTensor\*，计算输入）：表示用于计算Query的下采样权重矩阵，对应公式中的$W^{DQ}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
   - weightUqQr（aclTensor\*，计算输入）：表示用于计算Query的上采样权重矩阵和Query的位置编码权重矩阵，对应公式中的$W^{UQ}$和$W^{QR}$，Device侧的aclTensor。其shape支持2维，格式为(Hcq,N*(D+Dr))，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
-  - weightUk（aclTensor\*，计算输入）：表示用于计算Query的第二次上采样权重，对应公式中的$W^{UQ}$，Device侧的aclTensor。其shape支持3维，格式为(N,D,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - weightDkvKr（aclTensor\*，计算输入）：表示用于计算Key的上采样权重矩阵和Key的位置编码权重矩阵，对应公式中的$W^{DKV}$和$W^{KR}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hckv+Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
-  - rmsnormGammaCq（aclTensor\*，计算输入）：表示计算Query的rmsNorm公式中的$\gamma$参数，Device侧的aclTensor。其shape支持1维，格式为(Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - rmsnormGammaCkv（aclTensor\*，计算输入）：表示计算Key的rmsNorm公式中的$\gamma$参数，Device侧的aclTensor。其shape支持1维，格式为(Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - weightUk（aclTensor\*，计算输入）：表示用于计算Key的上采样权重，对应公式中的$W^{UK}$，Device侧的aclTensor。其shape支持3维，格式为(N,D,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - weightDkvKr（aclTensor\*，计算输入）：表示用于计算Key的下采样权重矩阵和Key的位置编码权重矩阵，对应公式中的$W^{DKV}$和$W^{KR}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hckv+Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
+  - rmsnormGammaCq（aclTensor\*，计算输入）：表示计算$c^Q$的RmsNorm公式中的$\gamma$参数，Device侧的aclTensor。其shape支持1维，格式为(Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - rmsnormGammaCkv（aclTensor\*，计算输入）：表示计算$c^{KV}$的RmsNorm公式中的$\gamma$参数，Device侧的aclTensor。其shape支持1维，格式为(Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - ropeSin（aclTensor\*，计算输入）：表示用于计算旋转位置编码的正弦参数矩阵，Device侧的aclTensor。其shape支持3维，格式为(B,S,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - ropeCos（aclTensor\*，计算输入）：表示用于计算旋转位置编码的余弦参数矩阵，Device侧的aclTensor。其shape支持3维，格式为(B,S,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - cacheIndex（aclTensor\*，计算输入）：表示用于计算旋转位置编码的序列索引，Device侧的aclTensor。其shape支持2维，格式为(B,S)，dtype支持INT64，[数据格式](common/数据格式.md)支持ND格式。
-  - kvCacheRef（aclTensor\*，计算输入）：表示用于cache索引的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**。
-  - krCacheRef（aclTensor\*，计算输入）：表示用于key位置编码的cache，Device侧的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**。
+  - cacheIndex（aclTensor\*，计算输入）：表示用于存储kvCache和krCache的索引，Device侧的aclTensor。其shape支持2维，格式为(B,S)，dtype支持INT64，[数据格式](common/数据格式.md)支持ND格式。
+  - kvCacheRef（aclTensor\*，计算输入）：表示用于cache索引的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**，更新后结果对应公式中的$k^C$。
+  - krCacheRef（aclTensor\*，计算输入）：表示用于key位置编码的cache，Device侧的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**，更新后结果对应公式中的$k^R$。
   - dequantScaleX（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
   - dequantScaleWDq（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
   - dequantScaleWUqQr（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
@@ -104,10 +109,10 @@ shape格式字段含义：
   - quantScaleCkv（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
   - quantScaleCkr（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
   - smoothScalesCq（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - rmsnormEpsilonCq（double，计算输入）：表示计算Query的rmsnorm公式中的$\epsilon$参数，用户不特意指定时可传入默认值1e-05。
-  - rmsnormEpsilonCkv（double，计算输入）：表示计算Key的rmsnorm公式中的$\epsilon$参数，用户不特意指定时可传入默认值1e-05。
-  - cacheMode（char\*，计算输入）：表示kvCache的模式，支持"PA_BSND"，"PA_NZ"，用户不特意指定时刻传入默认值"PA_BSND"。
-  - query（aclTensor\*，计算输出）：表示Query的输出tensor，对应公式中的$q^C$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - rmsnormEpsilonCq（double，计算输入）：表示计算$c^Q$的RmsNorm公式中的$\epsilon$参数，用户不特意指定时建议传入1e-05。
+  - rmsnormEpsilonCkv（double，计算输入）：表示计算$c^{KV}$的RmsNorm公式中的$\epsilon$参数，用户不特意指定时建议传入1e-05。
+  - cacheMode（char\*，计算输入）：表示kvCache的模式，支持"PA_BSND"，"PA_NZ"，用户不特意指定时建议传入"PA_BSND"。
+  - query（aclTensor\*，计算输出）：表示Query的输出tensor，对应公式中的$q^N$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - queryRope（aclTensor\*，计算输出）：表示Query位置编码的输出tensor，对应公式中的$q^R$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - workspaceSize（uint64_t\*，计算输出）：返回需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor\*\*，计算输出）：返回op执行器，包含了算子计算流程。
@@ -120,7 +125,7 @@ shape格式字段含义：
   ```
   第一段接口完成入参校验，若出现以下错误码，则对应原因为：
   - 返回161001（ACLNN_ERR_PARAM_NULLPTR）：必须传入的参数中存在空指针。
-  - 返回161002（ACLNN_ERR_PARAM_INVALID）：入参的数据类型不在支持的范围之内。
+  - 返回161002（ACLNN_ERR_PARAM_INVALID）：输入参数的shape、dtype和数据类型不在支持的范围之内。
   - 返回361001（ACLNN_ERR_RUNTIME_ERROR）：API内存调用npu runtime的接口异常。
   ```
 
@@ -188,25 +193,10 @@ REG_OP(MlaProlog)
   通过aclnn单算子调用示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
 
 ```Cpp
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
-/*!
- * \file test_mla_prolog.cpp
- * \brief
- */
-
-#include "acl/acl.h"
-#include "aclnnop/aclnn_mla_prolog.h"
 #include <iostream>
 #include <vector>
+#include "acl/acl.h"
+#include "aclnnop/aclnn_mla_prolog.h"
 
 #define CHECK_RET(cond, return_expr) \
   do {                               \
@@ -307,7 +297,7 @@ int main() {
     std::vector<int64_t> ropeCosShape = {32, 1, 64};  // B,S,Dr
     std::vector<int64_t> cacheIndexShape = {32, 1};  // B,S
     std::vector<int64_t> kvCacheShape = {32, 1, 288, 512};  // BolckNum,BlockSize,Nkv,Hckv
-    std::vector<int64_t> krCacheShape = {32, 1, 288, 64};  // BolckNum,BlockSize,Nkv,Hckv
+    std::vector<int64_t> krCacheShape = {32, 1, 288, 64};  // BolckNum,BlockSize,Nkv,Dr
     std::vector<int64_t> queryShape = {32, 1, 32, 512};  // B,S,N,Hckv
     std::vector<int64_t> queryRopeShape = {32, 128, 32, 64};  // B,S,N,Dr
     double rmsnormEpsilonCq = 1e-5;

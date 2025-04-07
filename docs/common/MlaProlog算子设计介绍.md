@@ -1,11 +1,11 @@
 声明：本文使用[Creative Commons License version 4.0](https://creativecommons.org/licenses/by/4.0/legalcode)许可协议，转载、引用或修改等操作请遵循此许可协议。
 
-# MLA PROLOG算子设计介绍
+# MlaProlog算子设计介绍
 
-为不断优化提升Multi-Head Latent Attention推理性能，提出支持Multi-Head Latent Attention前处理融合算子需求。
+近年来，随着人工智能技术的快速发展，大模型在自然语言处理、计算机视觉、多模态交互等领域取得了显著突破。然而，模型的复杂度和规模呈指数级增长，对底层计算框架和硬件算力提出了更高的要求。
+传统的矩阵运算（如GEMM）和注意力机制实现方式在应对超大规模参数模型时，逐渐暴露出计算效率低、内存占用高、并行扩展性不足等问题，制约了模型训练和推理的实时性能及资源利用率。
 
-Multi-Head Latent Attention前处理融合算子减少了头开销，增加其他优化设计，提升性能。
-
+在此背景下，DeepSeek团队提出Mla算子需求，需要对算法和硬件进行协同优化，通过算子融合，减少算子调用和头开销时间，在保证模型精度的前提下，降低推理延迟、并减少硬件资源消耗，MlaProlog算子正是Mla算子前处理融合部分。
 
 ## 实现原理
 
@@ -24,10 +24,7 @@ Multi-Head Latent Attention前处理融合算子减少了头开销，增加其�
 
 具体的计算公式，参见[完整计算公式](#完整计算公式)章节
 
-
-### 计算过程
-
-#### 数据切分
+## 数据切分设计
 
 由于硬件buffer大小是有限的，而计算的数据量又是巨大的，无法一次计算完，那么就需要进行tiling切分，shape不同会导致算子的切分轴不同，而算子的切分轴，会影响模板的功能及性能。需要考虑如下几个点：
 
@@ -37,7 +34,7 @@ b. 每一个核心被分配的计算量相对均匀，避免出现某些核计�
 
 c. AIC和AIV之间处理的数据量要符合其对应的算力，避免AIC或AIV出现长时间的空闲。 
 
-MLA PROLOG算子有多个Matmul运算：
+MlaProlog算子有多个Matmul运算：
 
 1、MatmulCq:将BS合轴，做为M轴，HeadSizeCq为N轴，HeadSizeX为K轴，核间对HeadSizeCq按照cube核数进行切分，每个核分配一定的子块
 
@@ -47,78 +44,9 @@ MLA PROLOG算子有多个Matmul运算：
 
 4、MatmulQn：将BS合轴，做为M轴，HeadSizeCkv为N轴，dimHeadSizeQc为K轴
 
+## 流水设计
 
-#### 主流程
-
-```c
-// 单核计算伪码
-void Process() {
-    loops = compute_step_this_core(); //计算当前core的循环次数
-    // 
-    for (i = 0; i < loops; i++) {
-        updateCurrentStepSize(i, stepSize, allTokenSize); 	//刷新当前轮的计算的M轴大小
-	
-        if ASCEND_IS_AIC {
-			
-            MatmulCq(tokenXOffset, weightDqOffset, cqResOffset);
-            CrossCoreSetFlag<0x2, PIPE_FIX>(SYNC_MMCQ_NORMSCQ_FLG);     	//cube与vector同步
-
-            MatmulCkvKr(tokenXOffset, weightDkvKrOffset, ckvKrResOffset);
-            CrossCoreSetFlag<0x2, PIPE_FIX>(SYNC_MMCKVKR_NORMROPE_FLG);	 	//cube与vector同步
-
-            CrossCoreWaitFlag(SYNC_MMCQ_NORMSCQ_FLG);                  		// MatmulQcQr依赖RmsNormCq的输出，需要插入CV核间同步
-			
-            MatmulQcQr(weightUqQrOffset, qcQrResOffset);
-            CrossCoreSetFlag<0x2, PIPE_FIX>(SYNC_MMQCQR_ROPEQR_FLG);		//cube与vector同步
-
-
-            // 由于 MatmulQn 和 MatmulQcQr的分核策略不一样，MatmulQn又依赖MatmulQcQr的输出
-            // 需要等所有cube核上的MatmulQcQr执行完后才能启动MatmulQn
-            CrossCoreSetFlag<0x0, PIPE_FIX>(SYNC_ALL_CUBE_FLG);
-            CrossCoreWaitFlag(SYNC_ALL_CUBE_FLG);
-			
-            MatmulQn(qcOffset, weightUkOffset, qnResOffset, mmQnLoopTime);  // MatmulQn的结果直接输出到 queryOut, qnOffset需要按Batch轴偏移
-
-	    }
-		
-       if ASCEND_IS_AIV {
-			
-            GetSinCos(tokenIndex);
-
-	    CrossCoreWaitFlag(SYNC_MMCQ_NORMSCQ_FLG);								// wait MatmulCq
-			
-	    CrossCoreSetFlag<0x0, PIPE_MTE3>(SYNC_ALL_VECTOR_FLG);				
-	    CrossCoreWaitFlag(SYNC_ALL_VECTOR_FLG);
-			
-            RmsNormCq(rmsNormCqOffset);
-			
-	    // 由于RmsNormCq和MatmulQcQr的分核策略不一样，需要等所有vector上的RmsNormCq执行完成后才能启动MatmulQcQr
-	    // 需要所有vector核上的RmsNormCq执行完成后，才发起MatmulQcQr的执行
-	    CrossCoreSetFlag<0x0, PIPE_MTE3>(SYNC_ALL_VECTOR_FLG);
-	    CrossCoreWaitFlag(SYNC_ALL_VECTOR_FLG);
-
-	    CrossCoreSetFlag<0x2, PIPE_MTE3>(SYNC_MMCQ_NORMSCQ_FLG);				// 保障MatmulQcQr等RmsNormCq
-
-
-	    CrossCoreWaitFlag(SYNC_MMCKVKR_NORMROPE_FLG);							    // wait MatmulCkvKr
-
-	    CrossCoreSetFlag<0x0, PIPE_MTE3>(SYNC_ALL_VECTOR_FLG);				
-	    CrossCoreWaitFlag(SYNC_ALL_VECTOR_FLG);
-	    RmsNormRopeScatterCkvKr(tokenIndex, rmsNormCkvOffset, ropeKrOffset);
-
-	    CrossCoreWaitFlag(SYNC_MMQCQR_ROPEQR_FLG);								// wait MatmulQcQr
-
-	    CrossCoreSetFlag<0x0, PIPE_MTE3>(SYNC_ALL_VECTOR_FLG);				
-	    CrossCoreWaitFlag(SYNC_ALL_VECTOR_FLG);
-	    RopeQr(ropeQrOffset, ropeQrResOffset);				 
-        }
-    }
-}
-```
-
-#### 流水设计
-
-MLA PROLOG融合算子包含了Vector计算和Cube计算，Vector侧和Cube侧的计算存在依赖关系，因此需要进行CV流水设计，
+MlaProlog融合算子包含了Vector计算和Cube计算，Vector侧和Cube侧的计算存在依赖关系，因此需要进行CV流水设计，
 否则C侧和V侧很有可能是串行流水的效果，不能达到并行计算的目的，无法使得融合算子性能达到最优：
 
 图2 流水控制图：
@@ -139,8 +67,77 @@ MLA PROLOG融合算子包含了Vector计算和Cube计算，Vector侧和Cube侧�
 
 6、Vector核运算前，需要做vector的全核同步（SYNC_ALL_VECTOR)，确保数据流水搬运
 
-#### 完整计算公式
-结合前序章节的流程图，整个MLA Prolog的完整计算公式如下：
+## 主流程
+
+```c
+// 单核计算伪码
+void Process() {
+    loops = compute_step_this_core(); //计算当前core的循环次数
+    // 
+    for (i = 0; i < loops; i++) {
+        updateCurrentStepSize(i, stepSize, allTokenSize); 	//刷新当前轮的计算的M轴大小
+  
+        if ASCEND_IS_AIC {
+      
+            MatmulCq(tokenXOffset, weightDqOffset, cqResOffset);
+            CrossCoreSetFlag<0x2, PIPE_FIX>(SYNC_MMCQ_NORMSCQ_FLG);     	//cube与vector同步
+
+            MatmulCkvKr(tokenXOffset, weightDkvKrOffset, ckvKrResOffset);
+            CrossCoreSetFlag<0x2, PIPE_FIX>(SYNC_MMCKVKR_NORMROPE_FLG);	 	//cube与vector同步
+
+            CrossCoreWaitFlag(SYNC_MMCQ_NORMSCQ_FLG);                  		// MatmulQcQr依赖RmsNormCq的输出，需要插入CV核间同步
+      
+            MatmulQcQr(weightUqQrOffset, qcQrResOffset);
+            CrossCoreSetFlag<0x2, PIPE_FIX>(SYNC_MMQCQR_ROPEQR_FLG);		//cube与vector同步
+
+
+            // 由于 MatmulQn 和 MatmulQcQr的分核策略不一样，MatmulQn又依赖MatmulQcQr的输出
+            // 需要等所有cube核上的MatmulQcQr执行完后才能启动MatmulQn
+            CrossCoreSetFlag<0x0, PIPE_FIX>(SYNC_ALL_CUBE_FLG);
+            CrossCoreWaitFlag(SYNC_ALL_CUBE_FLG);
+      
+            MatmulQn(qcOffset, weightUkOffset, qnResOffset, mmQnLoopTime);  // MatmulQn的结果直接输出到 queryOut, qnOffset需要按Batch轴偏移
+
+      }
+    
+       if ASCEND_IS_AIV {
+      
+            GetSinCos(tokenIndex);
+
+      CrossCoreWaitFlag(SYNC_MMCQ_NORMSCQ_FLG);								// wait MatmulCq
+      
+      CrossCoreSetFlag<0x0, PIPE_MTE3>(SYNC_ALL_VECTOR_FLG);				
+      CrossCoreWaitFlag(SYNC_ALL_VECTOR_FLG);
+      
+            RmsNormCq(rmsNormCqOffset);
+      
+      // 由于RmsNormCq和MatmulQcQr的分核策略不一样，需要等所有vector上的RmsNormCq执行完成后才能启动MatmulQcQr
+      // 需要所有vector核上的RmsNormCq执行完成后，才发起MatmulQcQr的执行
+      CrossCoreSetFlag<0x0, PIPE_MTE3>(SYNC_ALL_VECTOR_FLG);
+      CrossCoreWaitFlag(SYNC_ALL_VECTOR_FLG);
+
+      CrossCoreSetFlag<0x2, PIPE_MTE3>(SYNC_MMCQ_NORMSCQ_FLG);				// 保障MatmulQcQr等RmsNormCq
+
+
+      CrossCoreWaitFlag(SYNC_MMCKVKR_NORMROPE_FLG);							    // wait MatmulCkvKr
+
+      CrossCoreSetFlag<0x0, PIPE_MTE3>(SYNC_ALL_VECTOR_FLG);				
+      CrossCoreWaitFlag(SYNC_ALL_VECTOR_FLG);
+      RmsNormRopeScatterCkvKr(tokenIndex, rmsNormCkvOffset, ropeKrOffset);
+
+      CrossCoreWaitFlag(SYNC_MMQCQR_ROPEQR_FLG);								// wait MatmulQcQr
+
+      CrossCoreSetFlag<0x0, PIPE_MTE3>(SYNC_ALL_VECTOR_FLG);				
+      CrossCoreWaitFlag(SYNC_ALL_VECTOR_FLG);
+      RopeQr(ropeQrOffset, ropeQrResOffset);				 
+        }
+    }
+}
+```
+
+
+## 完整计算公式
+结合前序章节的流程图，整个MlaProlog的完整计算公式如下：
 
 $$
 q^N = RmsNorm(x \cdot W^{DQ}) \cdot W^{UQ} \cdot W^{UK} \tag{a}
@@ -160,7 +157,7 @@ $$
 
 完整计算流程可以分解为以下的基本计算单元。
 
-#### MatmulCq
+### MatmulCq
 对输入$x$乘以Query下采样矩阵$W^{DQ}$进行下采样操作得到压缩后的Query矩阵$c^Q$。
 $$
 c^Q = x \cdot W^{DQ} \tag{1}
@@ -168,7 +165,7 @@ $$
 
 本章节（以及后续章节）涉及的矩阵乘法模块使用AscendC Kernel API中Matmul高阶API实现。相关API使用可以参考官网[算子实现->矩阵编程（高阶API）](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/80RC3alpha003/devguide/opdevg/ascendcopdevg/atlas_ascendc_10_0041.html)开发指南。
 
-#### RMSNormCq
+### RMSNormCq
 对压缩后的$Q$矩阵按行进行RMSNorm(均方根归一化)操作。RMSNorm操作需要传入两个超参$\gamma$和$\epsilon$，对应到接口文档中的$rmsnormGammaCq$和$rmsnormEpsilonCq$。
 $$
 c_{norm}^Q = RmsNorm(c^Q) \tag{2}
@@ -181,7 +178,7 @@ $$
 RMS(x) = \sqrt{\frac{1}{N} \sum_{j=1}^{N} x_i^2 + \epsilon} \tag{4}  
 $$
 
-#### MatmulCkvKr
+### MatmulCkvKr
 对输入$x$乘以Key/Value下采样矩阵（Key/Value共享相同的下采样矩阵）得到压缩后的Key/Value矩阵$c^{KV}$。
 $$
 c^{KV} = x \cdot W^{DKV} \tag{5}
@@ -195,7 +192,7 @@ $$
 c^{KV}k^R = x \cdot [W^{DKV}|W^{KR}] = [x \cdot W^{DKV}|x \cdot W^{KR}] \tag{7}
 $$
 
-#### RMSNormCkv
+### RMSNormCkv
 对压缩后的$KV$矩阵按行进行RMSNorm(均方根归一化)操作。RMSNorm操作需要传入两个超参$\gamma$和$\epsilon$，对应到接口文档中的$rmsnormGammaCkv$和$rmsnormEpsilonCkv$。
 $$
 c_{norm}^{KV} = RmsNorm(c^{KV}) \tag{8}
@@ -203,7 +200,7 @@ $$
 RmsNorm的计算参考公式3-4.
 
 
-#### MatmulQcQr
+### MatmulQcQr
 对归一化的$C^q$矩阵乘上Query上采样矩阵$W^{UQ}$得到$q^C$矩阵。
 $$
 q^C = c_{norm}^Q \cdot W^{UQ} \tag{9}
@@ -217,7 +214,7 @@ $$
 q^Cq^R = c_{norm}^Q \cdot [W^{UQ}|W^{QR}] = [c_{norm}^Q \cdot W^{UQ}|c_{norm}^Q \cdot W^{QR}] \tag{11}
 $$
 
-#### RotaryPosEmb
+### RotaryPosEmb
 旋转位置编码（Rotary Position Embedding, RoPE）是论文[Roformer](https://arxiv.org/abs/2104.09864)提出的一种位置编码算法，其原始计算公式如下：
 $$
 f_{\{q,k\}}(x_m, m) = R_{\Theta,m}^{d}W_{\{q,k\}}x_m \tag{12}
@@ -356,20 +353,20 @@ x_{d-2}
 \tag{15}
 $$
 
-在整个MLA Prolog算子中，需要对$q^R$矩阵和$k^R$矩阵执行$ROPE$计算得到最终的$queryRope$和$keyRope$信息，$keyRope$信息最终要更新到$KRCache$中。
+在整个MlaProlog算子中，需要对$q^R$矩阵和$k^R$矩阵执行$ROPE$计算得到最终的$queryRope$和$keyRope$信息，$keyRope$信息最终要更新到$KRCache$中。
 $$
 q^R = ROPE(q^R)
 $$
 $$
 k^R = ROPE(k^R)
 $$
-#### MatmulQn
+### MatmulQn
 对$q^C$矩阵乘上Key的上采样矩阵$W^{UK}$得到最终的Query矩阵$q^N$。
 $$
 q^N = q^C \cdot W^{UK} \tag{16}
 $$
 
-#### KVCache
+### KVCache
 在计算得到输入$x$对应的Key/Value结果后，将Key/Value的结果更新到KVCache的对应位置。当前引入cacheIndex来标识计算结果在KVCache中的存储位置。cacheIndex是一个2维的Tensor，shape为[B, S]，标识Query中每个Token的目标更新位置。当前KVCache主要支持非PA（Page Attention）场景、PA场景（ND格式存储和NZ格式存储）。
 
 PA场景
@@ -385,7 +382,7 @@ PA场景
 
 
 
-#### KRCache
+### KRCache
 在计算得到输入$x$对应的KeyRope结果后，将KeyRope结果更新到KRCache的对应位置。当前引入cacheIndex来标识计算结果在KRCache中的存储位置。
 
 KRCache的更新逻辑同KVCache。

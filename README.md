@@ -297,7 +297,7 @@ cann-ops-adv仓提供了如下融合算子的代码实现设计，方便开发�
 - [GroupedMatmul算子设计介绍](./docs/common/GroupedMatmul算子设计介绍.md)
 - [IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)
 - [PFA算子设计介绍](./docs/common/PFA算子设计介绍.md)
-- [MLAProlog算子设计介绍](./docs/common/MLAProlog算子设计介绍.md)
+- [MlaProlog算子设计介绍](./docs/common/MlaProlog算子设计介绍.md)
 - [MoeInitRoutingV2算子设计介绍](./docs/common/MoeInitRoutingV2算子设计介绍.md)
 
 ## 贡献指南
