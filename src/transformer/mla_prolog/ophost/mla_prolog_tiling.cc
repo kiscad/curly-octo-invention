@@ -413,7 +413,6 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
         OPS_LOG_I(context_->opName, "cacheIndex shape is [%ld, %ld]", cacheIndexDim0, cacheIndexDim1);
     }
     
-
     auto kvCacheFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->kvCache.desc->GetStorageFormat()));
     auto kvCacheType = context_->kvCache.desc->GetDataType();
     auto kvCacheDimNum = context_->kvCache.shape->GetStorageShape().GetDimNum();

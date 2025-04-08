@@ -52,6 +52,9 @@ __aicore__ inline void ScatterCache(const LocalTensor<T>& inputLocal, GlobalTens
 template <typename T, bool isNz>
 __aicore__ inline void ScatterCache(const LocalTensor<T>& inputLocal, GlobalTensor<T>& cacheGm,
                                     int64_t blockSize, int64_t paTokenIndex, int64_t row, int64_t col) {
+    if (paTokenIndex < 0) {
+        return;
+    }
     if constexpr (!isNz) {
         DataCopy(cacheGm[paTokenIndex * col], inputLocal, col);
     } else {

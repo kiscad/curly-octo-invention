@@ -78,7 +78,6 @@ __aicore__ inline void DynamicQuant(const LocalTensor<T1>& inputLocal, const Glo
     // Calc: deQuantScaleLocal[rowIdx] = 1 / scaleRecip
     C scaleRecip = xScaleLocal.GetValue(0);
     outputScaleValue = 1 / scaleRecip;
-    // deQuantScaleLocal.SetValue(rowIdx, 1 / scaleRecip);
     // Calc: xSmoothLocal = xSmoothLocal * scaleRecip
     Muls(xSmoothLocal, xSmoothLocal, scaleRecip, cnt);
     pipe_barrier(PIPE_V);

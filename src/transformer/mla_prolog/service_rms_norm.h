@@ -34,6 +34,142 @@ namespace MlaProlog {
  */
 
 // 只支持对单个batch的处理 row为1
+template <typename T1, typename T2, typename T3, typename C, typename O>
+__aicore__ inline void RmsNormDynamicQuant(const GlobalTensor<T1>& inputGm, 
+                               const GlobalTensor<T2>& gammaGm, const GlobalTensor<T3>& smoothGm,
+                               float reciprocal, float epsilon, float &outputScaleValue, int64_t row, int64_t col,
+                               LocalTensor<uint8_t>& shareTmpUb, LocalTensor<O>& outputLocal) {
+    int64_t cnt = row * col;
+    uint32_t gammaLocalOffset = (2 * col + 8) * 2;
+    uint32_t smoothLocalOffset = 3 * col + 8;
+    LocalTensor<C> xFp32Local = shareTmpUb.ReinterpretCast<C>();
+
+    // load input [1, col]
+    DataCopyExtParams copyParams{1, static_cast<uint32_t>(col * sizeof(T1)), 0, 0, 0};
+    DataCopyPadExtParams<T1> padParams{false, 0, 0, 0};
+    if constexpr (std::is_same<T1, float>::value) {
+        DataCopyPad(xFp32Local, inputGm, copyParams, padParams);
+        SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    } else {
+        LocalTensor<T1> inputLocal = shareTmpUb.ReinterpretCast<T1>()[gammaLocalOffset + col];
+        DataCopyPad(inputLocal, inputGm, copyParams, padParams);
+
+        SetFlag<HardEvent::MTE2_V>(EVENT_ID1);
+        WaitFlag<HardEvent::MTE2_V>(EVENT_ID1);
+        // Cast input to fp32 [1, col]
+        Cast(xFp32Local, inputLocal, RoundMode::CAST_NONE, cnt);
+        pipe_barrier(PIPE_V);
+    }
+
+    // load gamma [col]
+    LocalTensor<T2> gammaLocal = shareTmpUb.ReinterpretCast<T2>()[gammaLocalOffset];
+    DataCopy(gammaLocal, gammaGm, cnt);
+    SetFlag<HardEvent::MTE2_V>(EVENT_ID2);
+
+    // load smooth input [1, col]
+    LocalTensor<C> smoothLocal = shareTmpUb.ReinterpretCast<C>()[smoothLocalOffset];
+    DataCopyExtParams copyParamsSmooth{1, static_cast<uint32_t>(col * sizeof(T3)), 0, 0, 0};
+    DataCopyPadExtParams<T3> padParamsSmooth{false, 0, 0, 0};
+    DataCopyPad(smoothLocal, smoothGm, copyParamsSmooth, padParamsSmooth);
+    SetFlag<HardEvent::MTE2_V>(EVENT_ID3);
+
+    // Calc: xSquare = xFp32 * xFp32, xSquare shape is [1, col]
+    if constexpr (std::is_same<T1, float>::value) {
+        WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    }
+    LocalTensor<C> xSquareLocal = xFp32Local[col];
+    pipe_barrier(PIPE_V);
+    Mul(xSquareLocal, xFp32Local, xFp32Local, cnt);
+    pipe_barrier(PIPE_V);
+
+    uint64_t repeatTimesAdd = static_cast<uint64_t>(cnt) >> 6;
+    Add(xSquareLocal, xSquareLocal[64], xSquareLocal, 64, repeatTimesAdd - 1, {1, 1, 1, 0, 8, 0});
+    pipe_barrier(PIPE_V);
+    LocalTensor<C> xSumLocal = xFp32Local[col * 2];
+    pipe_barrier(PIPE_V);
+    WholeReduceSum(xSumLocal, xSquareLocal, 1 * 64, 1, 8, 1, 8);
+
+    // Calc: xSum = xSum * reciprocal
+    pipe_barrier(PIPE_V);
+    Muls<C>(xSumLocal, xSumLocal, reciprocal, 1);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xSum = xSum + epsilon
+    pipe_barrier(PIPE_V);
+    Adds<C>(xSumLocal, xSumLocal, epsilon, 1);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xSum = sqrt(xSum)
+    pipe_barrier(PIPE_V);
+    Sqrt(xSumLocal, xSumLocal, 1);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xSquare[1, 8] = brc(xSum[1,1])
+    pipe_barrier(PIPE_V);
+    Brcb(xSquareLocal, xSumLocal, 1, {1, 1});
+    pipe_barrier(PIPE_V);
+
+    // Calc: xFp32Local = xFp32Local / xSquareLocal
+    pipe_barrier(PIPE_V);
+    uint64_t mask[2] = {UINT64_MAX, UINT64_MAX};
+    Div(xFp32Local, xFp32Local, xSquareLocal, mask, col / 64, {1, 1, 0, 8, 8, 0});
+    pipe_barrier(PIPE_V);
+
+    // Cast gammaLocal to xSquareLocal (bf16 -> fp32) [col]
+    WaitFlag<HardEvent::MTE2_V>(EVENT_ID2);
+    pipe_barrier(PIPE_V);
+    Cast(xSquareLocal, gammaLocal, RoundMode::CAST_NONE, col);
+    pipe_barrier(PIPE_V);
+
+    // Calc: xFp32Local = xFp32Local * xSquareLocal [1, col] * [col]
+    Mul(xFp32Local, xFp32Local, xSquareLocal, col);
+    pipe_barrier(PIPE_V);
+
+    // calc DynamicQuant
+    // Calc: xFp32Local = xFp32Local * smoothLocal, xFp32Local shape is [1, col]
+    WaitFlag<HardEvent::MTE2_V>(EVENT_ID3);
+    LocalTensor<C> xScaleLocal = xFp32Local[col];
+    Mul(xFp32Local, xFp32Local, smoothLocal, cnt);
+    pipe_barrier(PIPE_V);
+
+    Abs(xScaleLocal, xFp32Local, cnt);
+    pipe_barrier(PIPE_V);
+
+    // Do Inplace ReduceMax: xScaleLocal[0] stores maxRowValue(xScaleLocal)
+    // 64 = fp32 element nums per repeat; calcNum >> 6 = calcNum / 64;
+    uint64_t repeatTimes = static_cast<uint64_t>(cnt) >> 6;
+    Max(xScaleLocal, xScaleLocal[64], xScaleLocal, 64, repeatTimes - 1, {1, 1, 1, 0, 8, 0});
+    pipe_barrier(PIPE_V);
+    WholeReduceMax(xScaleLocal, xScaleLocal, 64, 1, 8, 1, 8);
+    pipe_barrier(PIPE_V);
+    // Construct: maxInt8Tensor = [127.0, 127.0, ..., 127.0], maxInt8Tensor shape is [1, 8]
+    LocalTensor<C> maxInt8Tensor = shareTmpUb.ReinterpretCast<C>()[2 * col];
+    Duplicate<C>(maxInt8Tensor, static_cast<C>(127.0), 8);
+    pipe_barrier(PIPE_V);
+    // Calc: xScaleLocal[0] = 127.0 / xScaleLocal[0]
+    Div(xScaleLocal, maxInt8Tensor, xScaleLocal, 8);
+    SetFlag<HardEvent::V_S>(EVENT_ID1);
+    WaitFlag<HardEvent::V_S>(EVENT_ID1);
+    // Calc: deQuantScaleLocal[rowIdx] = 1 / scaleRecip
+    C scaleRecip = xScaleLocal.GetValue(0);
+    outputScaleValue = 1 / scaleRecip;
+    // Calc: xFp32Local = xFp32Local * scaleRecip
+    Muls(xFp32Local, xFp32Local, scaleRecip, cnt);
+    pipe_barrier(PIPE_V);
+    // Calc: outputLocal = CastFloatToInt8(smoothLocal) [CastPath: float->int32->half->int8]
+    LocalTensor<int32_t> tempInt32 = shareTmpUb.ReinterpretCast<int32_t>();
+    LocalTensor<half> tempHalf = shareTmpUb.ReinterpretCast<half>();
+    Cast(tempInt32, xFp32Local, RoundMode::CAST_RINT, cnt);
+    pipe_barrier(PIPE_V);
+    SetDeqScale(static_cast<half>(1.0));
+    pipe_barrier(PIPE_V);
+    Cast(tempHalf, tempInt32, RoundMode::CAST_ROUND, cnt);
+    pipe_barrier(PIPE_V);
+    Cast(outputLocal, tempHalf, RoundMode::CAST_TRUNC, cnt);
+    pipe_barrier(PIPE_V);
+}
+
+// 只支持对单个batch的处理 row为1
 template <typename T1, typename T2, typename C, typename O>
 __aicore__ inline void RmsNorm(const GlobalTensor<T1>& inputGm, const GlobalTensor<T2>& gammaGm, 
                                float reciprocal, float epsilon, float quantScale, int64_t row, int64_t col,
@@ -42,6 +178,8 @@ __aicore__ inline void RmsNorm(const GlobalTensor<T1>& inputGm, const GlobalTens
     uint32_t gammaLocalOffset = (2 * col + 8) * 2;
     LocalTensor<C> xFp32Local = shareTmpUb.ReinterpretCast<C>();
 
+    SetFlag<HardEvent::V_MTE2>(EVENT_ID1);
+    WaitFlag<HardEvent::V_MTE2>(EVENT_ID1); // wait for vector operations to finish
     // load input [1, col]
     DataCopyExtParams copyParams{1, static_cast<uint32_t>(col * sizeof(T1)), 0, 0, 0};
     DataCopyPadExtParams<T1> padParams{false, 0, 0, 0};
@@ -198,12 +336,11 @@ __aicore__ inline void RmsNormWithPostQuant(const GlobalTensor<T1> &inputGm, con
     //dynamic quant 接口约束，rmsnorm 结果必须为 float
     LocalTensor<float> tmpOut = shareTmpUb.ReinterpretCast<float>();
     LocalTensor<uint8_t> sharedBuf = shareTmpUb.ReinterpretCast<uint8_t>()[row * col * sizeof(float)];
-    RmsNorm<T1, T2, C, float>(inputGm, gammaGm, reciprocal, epsilon, quantScale, row, col, sharedBuf, tmpOut);
+    
     if (isDynamic) {
-        SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
-        WaitFlag<HardEvent::V_MTE2>(EVENT_ID0);
-        DynamicQuant<float, float, C, C, O2>(tmpOut, smoothGm, row, col, sharedBuf, dequantScale, outputLocal);
+        RmsNormDynamicQuant<T1, T2, float, C, O2>(inputGm, gammaGm, smoothGm, reciprocal, epsilon, dequantScale, row, col, sharedBuf, outputLocal);
     } else {
+        RmsNorm<T1, T2, C, float>(inputGm, gammaGm, reciprocal, epsilon, quantScale, row, col, sharedBuf, tmpOut);
         SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
         WaitFlag<HardEvent::V_MTE2>(EVENT_ID0);
         RmsNormPostQuantPerChannel(tmpOut, quantScaleGm, row, col, sharedBuf, outputLocal);

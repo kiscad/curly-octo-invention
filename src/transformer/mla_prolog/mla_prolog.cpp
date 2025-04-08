@@ -89,6 +89,5 @@ extern "C" __global__ __aicore__ void mla_prolog(__gm__ uint8_t *tokenX, __gm__ 
     } else if (TILING_KEY_IS(10000000000000122)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, CACHE_MODE::CACHE_MODE_PA_NZ);
-    }
-    
+    }   
 }
