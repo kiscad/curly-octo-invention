@@ -308,6 +308,7 @@ protected:
     constexpr static int64_t C0_SIZE = 16;
     constexpr static int64_t VEC_REPEAT = 8;
     constexpr static uint32_t CAL_BLOCK_NUM = 32 / sizeof(T2);
+    constexpr static uint32_t BLOCK = 32;
     constexpr static int64_t PER_COPY_MAX_NUM = 255;
 
     int64_t pingPongDropOffset;
@@ -378,10 +379,7 @@ protected:
                                            LocalTensor<T2> &mulResInner, LocalTensor<T2> &dvDropResInner,
                                            const int64_t &nCvIndex);
 
-    __aicore__ inline void NZCopyIn(int64_t mmOffset, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr,
-                                    int64_t sQ, int64_t sKVAlign);
-    __aicore__ inline void NZ2ND(LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor, int64_t sQ,
-                                 int64_t sKVAlign, int64_t srcBatchOffset, int64_t dstBatchOffset);
+    __aicore__ inline void Mm12OutProcess(GlobalTensor<T2> &matmulOutGm, LocalTensor<T2> &outLocalTensor, const int64_t nCvIndex);
 };
 
 
@@ -1007,47 +1005,8 @@ __aicore__ inline void
     SetFlag<HardEvent::V_MTE2>(eventIdVToMte2);
     WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2);
 
-    pipe_barrier(PIPE_V);
-    DataCopyParams intriParams;
-    intriParams.blockCount = static_cast<uint16_t>(nIn * g * sQ);
-    intriParams.blockLen = static_cast<uint16_t>(sKV * vecCalcDTypeSize);
-    intriParams.srcStride = 0;
-    intriParams.dstStride = sKVStride;
+    Mm12OutProcess(matmulResultBuffer1, dpMatmmulResUb, nCvIndex);
 
-    if (nCvIndex == 0) {
-        mm1.WaitIterateBatch();
-        mm1.End();
-    }
-    if constexpr (MMPre_OUT_FORMAT == CubeFormat::ND) {
-        DataCopyPad(dpMatmmulResUb, matmulResultBuffer1[nCvIndex * oriNIn * g * sQ * sKV], intriParams,
-                    {true, 0, static_cast<uint8_t>(sKVAlignVec - sKV - sKVStride * FP32_PER_BLOCK_NUM), 0});
-
-        event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
-        SetFlag<HardEvent::MTE2_V>(mte2WaitV);
-        WaitFlag<HardEvent::MTE2_V>(mte2WaitV);
-    } else {
-        int64_t mmOffset = nCvIndex * oriNIn * g * sQ * sKVAlign;
-        NZCopyIn(mmOffset, matmulResultBuffer1, dpMatmmulResUb, sQ, oriNIn * g * sKVAlign);
-
-        event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
-        SetFlag<HardEvent::MTE2_V>(mte2WaitV);
-        WaitFlag<HardEvent::MTE2_V>(mte2WaitV);
-        auto tmpTensor = vecInQue1.AllocTensor<T2>();
-        DataCopy(tmpTensor, dpMatmmulResUb, sQ * nIn * g * sKVAlign + nIn * g * sKVAlign / C0_SIZE * VEC_REPEAT);
-        pipe_barrier(PIPE_V);
-        for (int64_t i = 0; i < nIn * g; i++) {
-            int64_t sQLoop = (sQ + PER_COPY_MAX_NUM - 1) / PER_COPY_MAX_NUM;
-            int64_t sQTail = sQ % PER_COPY_MAX_NUM;
-            for(int64_t sQLoopIdx = 0; sQLoopIdx < sQLoop; sQLoopIdx++){
-                int64_t sQReal = (sQLoopIdx == sQLoop - 1) ? sQTail : PER_COPY_MAX_NUM;
-                sQReal = (sQReal == 0) ? PER_COPY_MAX_NUM : sQReal;
-                int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT) + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
-                int64_t dstBatchOffset = i * sQ * sKVAlign + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
-                NZ2ND(dpMatmmulResUb, tmpTensor, sQReal, sKVAlign, srcBatchOffset, dstBatchOffset);
-            }
-        }
-        vecInQue1.FreeTensor(tmpTensor);
-    }
 
     if (isDrop) {
         pipe_barrier(PIPE_V);
@@ -1147,51 +1106,57 @@ __aicore__ inline void
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
-          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
+          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT, S1TemplateType s1TemplateType,
+          S2TemplateType s2TemplateType, DTemplateType dTemplateType>
 __aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::NZCopyIn(
-    int64_t mmOffset, GlobalTensor<T2> &mmWspGm, LocalTensor<T2> &mmTensorCurr, int64_t sQ, int64_t sKVAlign)
+FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType,
+                                  s2TemplateType, dTemplateType>::Mm12OutProcess(GlobalTensor<T2> &matmulOutGm,
+                                                                                 LocalTensor<T2> &outLocalTensor,
+                                                                                 const int64_t nCvIndex)
 {
     DataCopyParams intriParams;
-    intriParams.blockCount = sKVAlign / C0_SIZE;
-    intriParams.blockLen = sQ * C0_SIZE / CAL_BLOCK_NUM;
-    intriParams.srcStride = 0;
-    intriParams.dstStride = 1;
-    DataCopy(mmTensorCurr, mmWspGm[mmOffset], intriParams);
-}
+    event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
 
-template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
-          const CubeFormat MMPre_OUT_FORMAT, const CubeFormat MMNext_OUT_FORMAT,
-          S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType>
-__aicore__ inline void
-    FlashAttentionScoreGradUngs1s2Bbn<T1, T2, MM_CFG, IS_BF16, layout, MMPre_OUT_FORMAT, MMNext_OUT_FORMAT, s1TemplateType, s2TemplateType, dTemplateType>::NZ2ND(
-    LocalTensor<T2> &mmTensorCurr, LocalTensor<T2> &tmpTensor, int64_t sQ, int64_t sKVAlign, int64_t srcBatchOffset, int64_t dstBatchOffset)
-{
-    CopyRepeatParams nz2ndParams;
-    nz2ndParams.srcStride = sQ * C0_SIZE / CAL_BLOCK_NUM + 1;
-    nz2ndParams.dstStride = C0_SIZE / CAL_BLOCK_NUM;
-    nz2ndParams.srcRepeatSize = C0_SIZE / CAL_BLOCK_NUM;
-    nz2ndParams.dstRepeatSize = sKVAlign / CAL_BLOCK_NUM;
-
-    uint16_t c0Repeat = C0_SIZE / CAL_BLOCK_NUM;
-    uint16_t c1Repeat = sKVAlign / C0_SIZE / VEC_REPEAT;
-    uint16_t c1Remain = sKVAlign / C0_SIZE % VEC_REPEAT;
-    uint16_t nRepeat = sQ;
-    for (uint16_t i = 0; i < c0Repeat; ++i) {
-        for (uint16_t j = 0; j < c1Repeat; ++j) {
-            Copy(mmTensorCurr[dstBatchOffset + i * CAL_BLOCK_NUM + j * VEC_REPEAT * C0_SIZE],
-                 tmpTensor[srcBatchOffset + i * CAL_BLOCK_NUM + j * VEC_REPEAT * (sQ * C0_SIZE + CAL_BLOCK_NUM)],
-                 VEC_REPEAT * CAL_BLOCK_NUM, nRepeat, nz2ndParams);
-        }
-        if (c1Remain > 0) {
-            Copy(mmTensorCurr[dstBatchOffset + i * CAL_BLOCK_NUM + c1Repeat * VEC_REPEAT * C0_SIZE],
-                 tmpTensor[srcBatchOffset + i * CAL_BLOCK_NUM
-                           + c1Repeat * VEC_REPEAT * (sQ * C0_SIZE + CAL_BLOCK_NUM)],
-                 VEC_REPEAT * c1Remain, nRepeat, nz2ndParams);
-        }
+    if (nCvIndex == 0) {
+        mm1.WaitIterateBatch();
+        mm1.End();
     }
-    pipe_barrier(PIPE_V);
+    if constexpr (MMPre_OUT_FORMAT == CubeFormat::ND) {
+        intriParams.blockCount = static_cast<uint16_t>(nIn * g * sQ);
+        intriParams.blockLen = static_cast<uint16_t>(sKV * sizeof(T2));
+        intriParams.srcStride = 0;
+        intriParams.dstStride = sKVStride;
+        DataCopyPad(outLocalTensor, matmulOutGm[nCvIndex * oriNIn * g * sQ * sKV], intriParams,
+                    {true, 0, static_cast<uint8_t>(sKVAlignVec - sKV - sKVStride * FP32_PER_BLOCK_NUM), 0});
+
+        SetFlag<HardEvent::MTE2_V>(mte2WaitV);
+        WaitFlag<HardEvent::MTE2_V>(mte2WaitV);
+    } else {
+        // NZ copy in
+        auto tmpTensor = vecInQue1.AllocTensor<T2>();
+        DataCopy(tmpTensor, matmulOutGm[nCvIndex * oriNIn * g * sQ * sKVAlign], oriNIn * g * sKVAlign * sQ);
+        SetFlag<HardEvent::MTE2_V>(mte2WaitV);
+        WaitFlag<HardEvent::MTE2_V>(mte2WaitV);
+
+        // NZ to ND
+        intriParams.blockCount = sQ;
+        intriParams.blockLen = C0_SIZE * sizeof(T2) / BLOCK;
+        intriParams.srcStride = 0;
+        intriParams.dstStride = (sKVAlign - C0_SIZE) * sizeof(T2) / BLOCK;
+        uint32_t loop = sKVAlign / C0_SIZE;
+        for (uint64_t i = 0; i < nIn * g; ++i) {
+            uint64_t batchOffset = i * sQ * sKVAlign;
+            uint64_t inOffset = 0;
+            uint64_t outOffset = 0;
+            for (uint64_t j = 0; j < loop; ++j) {
+                DataCopy(outLocalTensor[batchOffset + outOffset], tmpTensor[batchOffset + inOffset], intriParams);
+                inOffset += C0_SIZE * sQ;
+                outOffset += C0_SIZE;
+            }
+        }
+
+        vecInQue1.FreeTensor(tmpTensor);
+    }
 }
 
 template <typename T1, typename T2, const MatmulConfig &MM_CFG, const bool IS_BF16, LayoutMode layout,
@@ -1225,47 +1190,8 @@ __aicore__ inline void
         clcAttenMask = CopyInAttenMask(attenMaskOffset);
     }
 
-    pipe_barrier(PIPE_V);
-    DataCopyParams intriParams;
-    intriParams.blockCount = static_cast<uint16_t>(nIn * g * sQ);
-    intriParams.blockLen = static_cast<uint16_t>(sKV * vecCalcDTypeSize);
-    intriParams.srcStride = 0;
-    intriParams.dstStride = sKVStride;
+    Mm12OutProcess(matmulResultBuffer2,reMatmulResInner, nCvIndex);
 
-    if (nCvIndex == 0) {
-        mm1.WaitIterateBatch();
-        mm1.End();
-    }
-
-    if constexpr (MMPre_OUT_FORMAT == CubeFormat::ND) {
-        DataCopyPad(reMatmulResInner, matmulResultBuffer2[nCvIndex * oriNIn * g * sQ * sKV], intriParams,
-                    {true, 0, static_cast<uint8_t>(sKVAlignVec - sKV - sKVStride * FP32_PER_BLOCK_NUM), 0});
-        event_t eventIdMte2ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
-        SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
-        WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
-    } else {
-        int64_t mmOffset = nCvIndex * oriNIn * g * sQ * sKVAlign;
-        NZCopyIn(mmOffset, matmulResultBuffer2, reMatmulResInner, sQ, oriNIn * g * sKVAlign);
-
-        event_t mte2WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
-        SetFlag<HardEvent::MTE2_V>(mte2WaitV);
-        WaitFlag<HardEvent::MTE2_V>(mte2WaitV);
-        auto tmpTensor = vecInQue1.AllocTensor<T2>();
-        DataCopy(tmpTensor, reMatmulResInner, sQ * nIn * g * sKVAlign + nIn * g * sKVAlign / C0_SIZE * VEC_REPEAT);
-        pipe_barrier(PIPE_V);
-        for (int64_t i = 0; i< nIn * g; i++) {
-            int64_t sQLoop = (sQ + PER_COPY_MAX_NUM - 1) / PER_COPY_MAX_NUM;
-            int64_t sQTail = sQ % PER_COPY_MAX_NUM;
-            for(int64_t sQLoopIdx = 0; sQLoopIdx < sQLoop; sQLoopIdx++){
-                int64_t sQReal = (sQLoopIdx == sQLoop - 1) ? sQTail : PER_COPY_MAX_NUM;
-                sQReal = (sQReal == 0) ? PER_COPY_MAX_NUM : sQReal;
-                int64_t srcBatchOffset = i * (sQ * sKVAlign + sKVAlign / C0_SIZE * VEC_REPEAT) + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
-                int64_t dstBatchOffset = i * sQ * sKVAlign + PER_COPY_MAX_NUM * sQLoopIdx * sKVAlign;
-                NZ2ND(reMatmulResInner, tmpTensor, sQReal, sKVAlign, srcBatchOffset, dstBatchOffset);
-            }
-        }
-        vecInQue1.FreeTensor(tmpTensor);
-    }
 
     if (pseSq != 0) {
         LocalTensor<T1> pseUb = vecInQue2.DeQue<T1>();
