@@ -38,6 +38,7 @@ private:
 private:
     int64_t sortNum;
     int64_t blockIdx;
+    int64_t needCoreNum;
 };
 
 __aicore__ inline void MoeV2SortOneCore::CopyIn()
@@ -128,6 +129,7 @@ __aicore__ inline void MoeV2SortOneCore::Init(GM_ADDR expertIdx, GM_ADDR expertT
     this->expertNum = tilingData->expertNum;
     this->expertTokensCountOrCumsumFlag = tilingData->expertTokensCountOrCumsumFlag;
     this->expertTokensBeforeCapacityFlag = tilingData->expertTokensBeforeCapacityFlag;
+    this->needCoreNum = tilingData->vbsComputeParamsOp.needCoreNum;
 
     expertIdxGm.SetGlobalBuffer((__gm__ int32_t *)expertIdx, this->tileLength);
     sortedexpertIdxGm.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t *>(workspace), this->tileLength);
@@ -157,7 +159,7 @@ __aicore__ inline void MoeV2SortOneCore::Init(GM_ADDR expertIdx, GM_ADDR expertT
 
 __aicore__ inline void MoeV2SortOneCore::Process()
 {
-    if (GetBlockIdx() < 1) {
+    if (GetBlockIdx() < this->needCoreNum) {
         CopyIn();
         SortCompute();
         CopyOut();

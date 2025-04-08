@@ -376,7 +376,8 @@ ge::graphStatus MoeInitRoutingV2TilingBase::PostTiling()
 
 void MoeInitRoutingV2TilingBase::Tiling4VBSOneCoreCompute(MoeV2VBSComputeTilingData *tilingData)
 {
-    tilingData->set_needCoreNum(1);
+    uint64_t needCoreNum = totalLength <=0 ? 0 : 1;
+    tilingData->set_needCoreNum(needCoreNum);
     tilingData->set_perCoreElements(totalLength);
     tilingData->set_perCoreLoops(1);
     tilingData->set_perCorePerLoopElements(tilingData->get_perCoreElements());

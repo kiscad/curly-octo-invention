@@ -41,6 +41,7 @@ private:
     const MoeV2GatherOutComputeTilingData *gatherOutTilingData_;
     int64_t blockIdx_;
     int64_t needCoreNum_;
+    int64_t sortNeedCoreNum_;
     int64_t coreRows_;
     int64_t perCoreRows_;
     int64_t k_;
@@ -251,10 +252,12 @@ __aicore__ inline void MoeV2FullLoad<T>::Init(GM_ADDR x, GM_ADDR expertIdx, GM_A
 {
     this->gatherOutTilingData_ = &(tilingData->gatherOutComputeParamsOp);
     this->blockIdx_ = GetBlockIdx();
-    this->k_ = tilingData->k;
     this->n_ = tilingData->n;
+    this->k_ = tilingData->k;
     this->cols_ = tilingData->cols;
+    this->sortNeedCoreNum_ = this->gatherOutTilingData_->needCoreNum;
     this->needCoreNum_ = this->gatherOutTilingData_->needCoreNum;
+    if (needCoreNum_ == 0){this->sortNeedCoreNum_ = tilingData->vbsComputeParamsOp.needCoreNum;}
     this->perCoreRows_ = this->gatherOutTilingData_->perCoreRows;
     this->activateRows_ = this->gatherOutTilingData_->activateRows;
     if (this->blockIdx_ == this->gatherOutTilingData_->needCoreNum - 1) {
@@ -262,9 +265,9 @@ __aicore__ inline void MoeV2FullLoad<T>::Init(GM_ADDR x, GM_ADDR expertIdx, GM_A
     } else {
         this->coreRows_ = this->gatherOutTilingData_->perCoreRows;
     }
-    this->expertNum = tilingData->expertNum;
-    this->dropPadMode = tilingData->dropPadMode;
     this->expertTokensCountOrCumsumFlag = tilingData->expertTokensCountOrCumsumFlag;
+    this->dropPadMode = tilingData->dropPadMode;
+    this->expertNum = tilingData->expertNum;
 
     this->tileLength = Align(tilingData->vbsComputeParamsOp.lastCorePerLoopElements, sizeof(int32_t));
     this->sortNum_ = Ceil(this->tileLength, ONE_REPEAT_SORT_NUM) * ONE_REPEAT_SORT_NUM;
@@ -300,18 +303,28 @@ __aicore__ inline void MoeV2FullLoad<T>::Init(GM_ADDR x, GM_ADDR expertIdx, GM_A
 
 template <typename T> __aicore__ inline void MoeV2FullLoad<T>::Process()
 {
-    if (this->blockIdx_ < this->needCoreNum_) {
+    if (this->blockIdx_ < this->sortNeedCoreNum_) {
         CopyIn();
         SortCompute();
         if (this->blockIdx_ == 0) {
             CopyOutIdx();
         }
-        if (this->blockIdx_ == this->needCoreNum_ - 1 && this->expertTokensCountOrCumsumFlag > EXERPT_TOKENS_NONE) {
+        if (this->blockIdx_ == this->sortNeedCoreNum_ - 1 && this->expertTokensCountOrCumsumFlag > EXERPT_TOKENS_NONE) {
             ComputeExpertTokenCountOrCumsum();
         } else {
             CopyOutEmpty();
         }
-        CopyOutX();
+    }
+    if (this->needCoreNum_ != 0) {
+        if (this->blockIdx_ < this->needCoreNum_) {
+            CopyOutX();
+        }
+        
+    }else{
+        if (this->blockIdx_ < this->sortNeedCoreNum_) {
+            LocalTensor<int32_t> expandedRowIdx = expandedRowIdxCopyOutQueue_.DeQue<int32_t>();
+            expandedRowIdxCopyOutQueue_.FreeTensor(expandedRowIdx);
+        }
     }
 }
 } // namespace MoeInitRoutingV2
