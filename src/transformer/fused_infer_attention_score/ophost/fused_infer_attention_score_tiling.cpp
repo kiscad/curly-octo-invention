@@ -410,7 +410,7 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.keyAntiquantMode = attrs->GetAttrPointer<uint32_t>(KEY_ANTIQUANT_MODE_INDEX);
     ifaContext.valueAntiquantMode = attrs->GetAttrPointer<uint32_t>(VALUE_ANTIQUANT_MODE_INDEX);
     ifaContext.innerPrecise = attrs->GetAttrPointer<uint32_t>(ATTR_INNER_PRECISE_INDEX);
-    // ifaContext.sparseMode = attrs->GetAttrPointer<uint32_t>(ATTR_SPARSE_MODE_INDEX);
+    ifaContext.sparseMode = attrs->GetAttrPointer<uint32_t>(ATTR_SPARSE_MODE_INDEX);
 
     OPS_ERR_IF(context.GetWorkspaceSizes(1) == nullptr,
                OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "workSpaceSize got from ge is nullptr"),
@@ -533,9 +533,8 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "BNSD_BSND layout is not supported when S is 1!"),
                return ge::GRAPH_FAILED);
 
-    // auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX)
-    // bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16) // mla mtp mode
-    bool isMlaMtp = false;
+    auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX);
+    bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16); // mla mtp mode
     if ((s == 1 || isMlaMtp ) && ((inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND"))) {
         usingIFA = true;
     }
@@ -580,7 +579,7 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .softmaxLseFlag = nullptr,
                                               .keyAntiquantMode = nullptr,
                                               .valueAntiquantMode = nullptr,
-                                           // .sparseMode = nullptr,
+                                              .sparseMode = nullptr,
                                               .workSpaces = nullptr,
                                               .kCache = {nullptr},
                                               .vCache = {nullptr},

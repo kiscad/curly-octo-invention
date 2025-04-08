@@ -16,6 +16,7 @@
 #include "kernel_operator.h"
 #include "kernel_operator_list_tensor_intf.h"
 // ifa must include before pfa
+#define FIA_ENABLE_MLA
 #include "../incre_flash_attention/incre_flash_attention.cpp"
 #include "../prompt_flash_attention/prompt_flash_attention.cpp"
 

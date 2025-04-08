@@ -144,6 +144,9 @@ constexpr MatmulConfig CFG_MDL_EXCEED_INIT_CALLBACK{.doNorm = false,
 
 constexpr SoftmaxConfig IFA_SOFTMAX_FLASHV2_CFG = {false}; // 将isCheckTiling设置为false
 
+#define IFA_SOFTMAX_WITHOUT_BRC
+constexpr SoftmaxConfig IFA_SOFTMAX_FLASHV2_CFG_WITHOUT_BRC = {false, 0, 0, SoftmaxMode::SOFTMAX_OUTPUT_WITHOUT_BRC}; // 将isCheckTiling设置为false, 输入输出的max&sum&exp的shape为(m, 1)
+
 constexpr float FLOAT_ZERO = 0;
 constexpr float FLOAT_MAX = FLT_MAX;
 
@@ -693,8 +696,8 @@ private:
 struct ExtraInfoMla {
     uint32_t loop;
     uint32_t bIdx;
-    uint32_t n2Idx;
     uint32_t gIdx;
+    uint32_t s1Idx;
     uint32_t s2Idx;
     uint32_t bn2IdxInCurCore;
     uint32_t curSInnerLoopTimes;
@@ -703,24 +706,20 @@ struct ExtraInfoMla {
     uint64_t tensorARopeOffset;
     uint64_t tensorBRopeOffset;
     uint64_t attenOutOffset;
-    uint64_t pseShiftCoreOffset;
     uint64_t attenMaskOffset;
-    uint64_t antiqKeyParamOffset;
-    uint64_t antiqValueParamOffset;
-    uint64_t antiqKeyParamOffsetPerToken;
-    uint64_t antiqValueParamOffsetPerToken;
-    uint64_t perChannelQuantOffset;
     uint32_t actualSingleProcessSInnerSize;
     uint32_t actualSingleProcessSInnerSizeAlign;
     bool isFirstSInnerLoop;
-    bool needSetOrgShape;
     bool isChangeBatch;
     uint32_t s2BatchOffset;
     uint32_t gSize;
     uint32_t s1Size;
     uint32_t s2Size;
-    uint32_t gSizeV;
-    uint32_t gSizeVStart;
+    uint32_t mSize;
+    uint32_t mSizeV;
+    uint32_t mSizeVStart;
+    bool isBmm2Output;
+    static constexpr uint32_t n2Idx = 0;
 };
 
 #endif // IFA_PUBLIC_DEFINE_H

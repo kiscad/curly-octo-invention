@@ -74,7 +74,7 @@ void IFATiling::SetCoreNum()
         if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
             coreNum_ = aicNum_; // use aiv num when compute mm by vec
         } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
-            coreNum_ = IsFlashDecode(aicNum_, perfMode_) ? aicNum_ : 16;
+            coreNum_ = aicNum_;
         } else {
             coreNum_ = aivNum_; // split core by vec core
         }
@@ -160,6 +160,7 @@ ge::graphStatus IFATiling::SetL2CacheFlag()
             return ge::GRAPH_FAILED;
     }
 
+    kvTypeSize_ = kvTypeSize;
     uint64_t kvSize = 0;
     auto batchOfQuery = context_->query.shape->GetStorageShape().GetDim(0);
     auto batchOfKey = context_->key.shape->GetStorageShape().GetDim(0);
@@ -213,6 +214,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
     nNumOfQInOneGroup_ = numHeads_ / numKvHeads_;
     groupSplitSize_ = nNumOfQInOneGroup_;
     gOuter_ = 1;
+    s1Outer_ = 1;
 
     std::string layout(context_->layOut);
     uint32_t sOfQuery = 0;
@@ -262,6 +264,12 @@ ge::graphStatus IFATiling::QKVPreProcess()
         headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
     }
 
+    if ((context_->queryRope.tensor != nullptr && context_->keyRope.tensor == nullptr) ||
+        (context_->queryRope.tensor == nullptr && context_->keyRope.tensor != nullptr)) {
+        OPS_LOG_E(context_->opName, "queryRope and keyRope must be valid tensor both");
+        return ge::GRAPH_FAILED;
+    }
+
     if (context_->keyRope.tensor != nullptr && context_->queryRope.tensor != nullptr) {
         ropeFlag_ = true;
     }
@@ -278,6 +286,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
     }
 
     qSeqSize_ = sOfQuery;
+    s1SplitSize_ = qSeqSize_;
     return ge::GRAPH_SUCCESS;
 }
 
@@ -376,12 +385,20 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
     sMax_ = maxBlockNumPerBatch_ * blockSize_;
     seqSize_ = sMax_;
     uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
-    if (kDimNum == 3U) { // BSH
-        inputKvLayout_ = IfaLayout::BSH_BSND;
-        inputLayout_ = IfaLayout::BSH_BSND; // 兼容非mla模板的PA场景
-    } else if (kDimNum == 4U) { // BNSD
-        inputKvLayout_ = IfaLayout::BNSD;
-        inputLayout_ = IfaLayout::BNSD; // 兼容非mla模板的PA场景
+    if (!ropeFlag_) {
+        if (kDimNum == 3U) { // BSH
+            inputLayout_ = IfaLayout::BSH_BSND;
+        } else {
+            inputLayout_ = IfaLayout::BNSD;
+        }
+    } else {
+        if (kDimNum == 3U) { // BSH
+            inputKvLayout_ = IfaLayout::BSH_BSND;
+        } else if (kDimNum == 4U) { // BNSD
+            inputKvLayout_ = IfaLayout::BNSD;
+        } else if (kDimNum == 5U) { // NZ: block_num, N, D/12, block_size, 16
+            inputKvLayout_ = IfaLayout::NZ;
+        }
     }
 
     const std::string inputLayoutStr = context_->layOut;
@@ -509,8 +526,7 @@ ge::graphStatus IFATiling::ProcessOptionalTensors()
         (ProcessDequant2() != ge::GRAPH_SUCCESS) ||
         (ProcessAntiQuant() != ge::GRAPH_SUCCESS) ||
         (ProcessBlockTable() != ge::GRAPH_SUCCESS) ||
-        (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS) ||
-        (ProcessMlaRope() != ge::GRAPH_SUCCESS)) {
+        (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS)) {
         return ge::GRAPH_FAILED;
     }
 
@@ -518,6 +534,11 @@ ge::graphStatus IFATiling::ProcessOptionalTensors()
     if ((ProcessSharedPrefix() != ge::GRAPH_SUCCESS) || (ProcessSharedPrefixLen() != ge::GRAPH_SUCCESS)) {
         return ge::GRAPH_FAILED;
     }
+
+    if ((ProcessMlaRope() != ge::GRAPH_SUCCESS)) {
+        return ge::GRAPH_FAILED;
+    }
+
     return ge::GRAPH_SUCCESS;
 }
 
@@ -1221,18 +1242,34 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen()
 
 ge::graphStatus IFATiling::ProcessMlaRope()
 {
-    return ge::GRAPH_SUCCESS;
+    if (!ropeFlag_) {
+        return ge::GRAPH_SUCCESS;
+    }
+
+    if (CheckMlaQueryRope() != ge::GRAPH_SUCCESS || CheckMlaKeyRope() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+    return checkMlaMisc();
 }
 
 ge::graphStatus IFATiling::Split()
 {
     if (ropeFlag_) {
-       // mla 模式支持G切分
-       groupSplitSize_ = 128 / qSeqSize_;
-       if (groupSplitSize_ > nNumOfQInOneGroup_){
-           groupSplitSize_ = nNumOfQInOneGroup_;
-       }      
-       gOuter_ = (nNumOfQInOneGroup_ + groupSplitSize_ - 1) / groupSplitSize_;
+        if (inputLayout_ == IfaLayout::BSH_BSND) {
+            s1SplitSize_ = gMax_ / nNumOfQInOneGroup_;
+            if (s1SplitSize_ > qSeqSize_){
+                s1SplitSize_ = qSeqSize_;
+            }
+            s1Outer_ = (qSeqSize_ + s1SplitSize_ - 1) / s1SplitSize_;
+        } else {
+            // mla 模式支持G切分
+            groupSplitSize_ = gMax_ / qSeqSize_;
+            groupSplitSize_ -= (groupSplitSize_ & 1);
+            if (groupSplitSize_ > nNumOfQInOneGroup_){
+                groupSplitSize_ = nNumOfQInOneGroup_;
+            }
+            gOuter_ = (nNumOfQInOneGroup_ + groupSplitSize_ - 1) / groupSplitSize_;
+        }
     }
 
     if (IsFlashDecode(coreNum_, perfMode_)) {
@@ -1247,7 +1284,12 @@ ge::graphStatus IFATiling::Split()
 
 ge::graphStatus IFATiling::SplitBN()
 {
-    uint32_t bn = batchSize_ * numKvHeads_ * gOuter_;
+    uint32_t bn;
+    if (inputLayout_ == IfaLayout::BSH_BSND) {
+        bn = batchSize_ * numKvHeads_ * s1Outer_;
+    } else {
+        bn = batchSize_ * numKvHeads_ * gOuter_;
+    }
 
     for (uint32_t i = 0; i < MAX_CORE_NUM; i++) {
         startIdxEachCore_[i] = bn;
@@ -1257,7 +1299,8 @@ ge::graphStatus IFATiling::SplitBN()
         return SplitBN_V0();
     }
 
-    if (actualLenDims_ == 1 || bn <= coreNum_ || (actualLenDims_ == 0 && kvListSeqLens_.size() == 1)) {
+    if (actualLenDims_ == 1 || bn <= coreNum_ || (actualLenDims_ == 0 && kvListSeqLens_.size() == 1) ||
+        DealSameSeqEachBatch()) {
         return SplitBN_V0();
     }
 
@@ -1277,9 +1320,15 @@ ge::graphStatus IFATiling::SplitBN()
 
 std::vector<int64_t> IFATiling::InitSparseValidArray(const int64_t *actualLens)
 {
-    std::vector<int64_t> res((batchSize_ * numKvHeads_ * gOuter_));
+    uint32_t outer;
+    if (inputLayout_ == IfaLayout::BSH_BSND) {
+        outer = s1Outer_;
+    } else {
+        outer = gOuter_;
+    }
+    std::vector<int64_t> res((batchSize_ * numKvHeads_ * outer));
     for (uint32_t b = 0; b < batchSize_; b++) {
-        for (uint32_t n = 0; n < numKvHeads_ * gOuter_; n++) {
+        for (uint32_t n = 0; n < numKvHeads_ * outer; n++) {
             int64_t estimatedLoad = seqSize_;
             if (actualLens != nullptr) {
                 estimatedLoad = actualLens[b];
@@ -1290,7 +1339,7 @@ std::vector<int64_t> IFATiling::InitSparseValidArray(const int64_t *actualLens)
                     estimatedLoad = 1;
                 }
             }
-            res[b * numKvHeads_ * gOuter_ + n] = estimatedLoad;
+            res[b * numKvHeads_ * outer + n] = estimatedLoad;
         }
     }
     return res;
@@ -1415,7 +1464,17 @@ void IFATiling::SetSparseStartIdx(const std::vector<int64_t> &sparseValidArray, 
 
 ge::graphStatus IFATiling::SplitBN_V0()
 {
-    uint32_t bn = batchSize_ * numKvHeads_ * gOuter_;
+    uint32_t bn;
+    if (inputLayout_ == IfaLayout::BSH_BSND) {
+        bn = batchSize_ * numKvHeads_ * s1Outer_;
+    } else {
+        bn = batchSize_ * numKvHeads_ * gOuter_;
+    }
+    // MLA场景，在单核的最大负载不变的情况下，尽可能少的启动核
+    if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+        coreNum_ = static_cast<uint32_t>(CeilDivision(static_cast<int64_t>(bn), 
+            CeilDivision(static_cast<int64_t>(bn), static_cast<int64_t>(aicNum_))));
+    }
     formerCoreNum_ = bn % coreNum_;
     if (formerCoreNum_ == 0) {
         blockSplitBn2Range_ = bn / coreNum_;
@@ -1592,24 +1651,29 @@ ge::graphStatus IFATiling::CalcWorkSpace()
 
     workspaceSize_ = libapiSize_;
     uint32_t preLoadNum = 1;
+    uint32_t actCoreNum = coreNum_;
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
         preLoadNum = PRE_LOAD_NUM;
     } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
         preLoadNum = PRE_LOAD_NUM_MLA;
+        if (isWorkspace_) {
+            actCoreNum = aicNum_;
+        }
     }
+
     if (perfMode_ != IfaPerfMode::BMM_ALL_BY_VEC) {
-        workspaceSize_ += preLoadNum * (mmResUbSize_ * coreNum_ * mmResElemSize);
-        workspaceSize_ += preLoadNum * static_cast<size_t>(static_cast<float>(mmResUbSize_ * coreNum_ * vec1ResElemSize) * kvDtypeRatio);
-        workspaceSize_ += preLoadNum * bmm2ResUbSize_ * coreNum_ * bmm2ResElemSize;
-        workspaceSize_ += preLoadNum * bmm2ResUbSize_ * coreNum_ * vec2ResElemSize;
-        workspaceSize_ += preLoadNum * static_cast<size_t>(static_cast<float>(bmm2ResUbSize_ * coreNum_ * qPreProcResElemSize) * kvDtypeRatio);
+        workspaceSize_ += preLoadNum * (mmResUbSize_ * actCoreNum * mmResElemSize);
+        workspaceSize_ += preLoadNum * (size_t)((float)(mmResUbSize_ * actCoreNum * vec1ResElemSize) * kvDtypeRatio);
+        workspaceSize_ += preLoadNum * bmm2ResUbSize_ * actCoreNum * bmm2ResElemSize;
+        workspaceSize_ += preLoadNum * bmm2ResUbSize_ * actCoreNum * vec2ResElemSize;
+        workspaceSize_ += preLoadNum * (size_t)((float)(bmm2ResUbSize_ * actCoreNum * qPreProcResElemSize) * kvDtypeRatio);
         if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
             uint32_t tmpWsNum = 1; // 1块workspace: aMaxBmm1Gm
             if (antiquantMode_ == PER_TOKEN_MODE) {
                 tmpWsNum = 4; // 4块workspace: aMaxBmm1Gm/qRowSumGm/softmaxResAmaxGm/softmaxResRowSumGm
             }
-            workspaceSize_ += preLoadNum * (size_t)((float)(coreNum_ * dealBN2Num_ * nNumOfQInOneGroup_ * 32)) * tmpWsNum;
-            workspaceSize_ += preLoadNum * (size_t)((float)(coreNum_ * dealBN2Num_ * nNumOfQInOneGroup_ * 32)); // SoftmaxSumGm
+            workspaceSize_ += preLoadNum * (size_t)((float)(actCoreNum * dealBN2Num_ * nNumOfQInOneGroup_ * 32)) * tmpWsNum;
+            workspaceSize_ += preLoadNum * (size_t)((float)(actCoreNum * dealBN2Num_ * nNumOfQInOneGroup_ * 32)); // SoftmaxSumGm
         }
     }
     if (splitKVFlag_) {
@@ -1617,24 +1681,24 @@ ge::graphStatus IFATiling::CalcWorkSpace()
         auto logSumExpSize = 2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);
         workspaceSize_ += (accumOutSize + logSumExpSize) * blockTypeSize_;
         if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
-            workspaceSize_ += static_cast<size_t>(coreNum_) * 32; // 每个核SyncAll软同步需要32Byte记录状态
+            workspaceSize_ += static_cast<size_t>(actCoreNum) * 32; // 每个核SyncAll软同步需要32Byte记录状态
         }
     }
     if (pageAttentionFlag_) {
-        workspaceSize_ += coreNum_ * mmPACallBackDataSize * 2; // bmm1 bmm2 2份
+        workspaceSize_ += actCoreNum * mmPACallBackDataSize * 2; // bmm1 bmm2 2份
     }
 
     if (isSysPrefixTiling_) {
         if (antiQuantFlag_) {
             size_t blockSize = nNumOfQInOneGroup_ * BYTE_BLOCK * batchSizeQ_;
-            workspaceSize_ += coreNum_ * blockSize * 4; // 4, rowMax1 rowMax2 rowSum1 rowSum2
+            workspaceSize_ += actCoreNum * blockSize * 4; // 4, rowMax1 rowMax2 rowSum1 rowSum2
         }
 
         size_t blockSize = nNumOfQInOneGroup_ * BYTE_BLOCK * batchSizeQ_;
-        workspaceSize_ += coreNum_ * blockSize * 3; // 3, sum log exp
+        workspaceSize_ += actCoreNum * blockSize * 3; // 3, sum log exp
 
         if (!antiQuantFlag_) {
-            workspaceSize_ += batchSizeQ_ * nNumOfQInOneGroup_ * headDimAlign_ * 2 * coreNum_; // 2:fp16/bf16
+            workspaceSize_ += batchSizeQ_ * nNumOfQInOneGroup_ * headDimAlign_ * 2 * actCoreNum; // 2:fp16/bf16
         }
     }
 
@@ -1646,6 +1710,9 @@ ge::graphStatus IFATiling::CalcWorkSpace()
 
 ge::graphStatus IFATiling::FillTiling()
 {
+    if (ropeFlag_) {
+        return FillTilingMla();
+    }
     FillTilingBaseParams();
     FillTilingSplitKV();
     FillTilingCoreParams();
@@ -1888,6 +1955,72 @@ bool IFATiling::FillTilingBmm()
         M *= batchSizeQ_;
     }
     return GetBmm1Tiling(kvType, M) && GetBmm2Tiling(kvType, M);
+}
+
+ge::graphStatus IFATiling::FillTilingMla()
+{
+    FillTilingBaseParamsMla();
+    FillTilingSplitKVMla();
+    FillTilingCoreParamsMla();
+    FillTilingSingleCoreParamsMla();
+    FillTilingSingleCoreTensorSizeMla();
+    return ge::GRAPH_SUCCESS;
+}
+
+void IFATiling::FillTilingBaseParamsMla()
+{
+    tilingDataMla_.baseParams.set_batchSize(batchSize_);
+    tilingDataMla_.baseParams.set_seqSize(sMax_);
+    tilingDataMla_.baseParams.set_qSeqSize(qSeqSize_);
+    tilingDataMla_.baseParams.set_blockSize(blockSize_);
+    tilingDataMla_.baseParams.set_maxBlockNumPerBatch(maxBlockNumPerBatch_);
+    tilingDataMla_.baseParams.set_scaleValue(scaleValue_);
+    tilingDataMla_.baseParams.set_nNumOfQInOneGroup(numHeads_ / numKvHeads_);
+    tilingDataMla_.baseParams.set_actualLenDims(actualLenDims_);
+    tilingDataMla_.baseParams.set_attenMaskFlag(attenMaskFlag_ ? 1 : 0);
+    tilingDataMla_.baseParams.set_attenMaskSize(attenMaskSize_);
+}
+
+// for flash decode
+void IFATiling::FillTilingSplitKVMla()
+{
+    tilingDataMla_.splitKVParams.set_s2(kvSplitPart_);
+    uint32_t sInnerLoopSize_ = (maxActualseq_ + (kvSplitPart_ - 1)) / kvSplitPart_;
+    if (pageAttentionFlag_) {
+        sInnerLoopSize_ = Align(sInnerLoopSize_, blockSize_);
+        OPS_LOG_D(context_->opName, "PA FlashDecode is enabled, sInnerLoopSize is %d, blockSize is %d",
+                  sInnerLoopSize_, blockSize_);
+    }
+    if (inputKvType_ == ge::DT_INT4) {
+        sInnerLoopSize_ = Align(sInnerLoopSize_, 2U);
+    }
+    tilingDataMla_.splitKVParams.set_sInnerLoopSize(sInnerLoopSize_);
+    tilingDataMla_.splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_);
+    tilingDataMla_.splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *
+                                                (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
+    if (!splitKVFlag_) {
+        tilingDataMla_.splitKVParams.set_s2(0);
+    }
+}
+
+void IFATiling::FillTilingCoreParamsMla()
+{
+    uint32_t *coreStartIdx = tilingDataMla_.increFlashAttentionCoreParams.get_coreSidxEnd();
+    memcpy_s(coreStartIdx, MAX_AIC_CORE_NUM * sizeof(uint32_t), startIdxEachCore_, MAX_AIC_CORE_NUM * sizeof(uint32_t));
+}
+
+void IFATiling::FillTilingSingleCoreParamsMla()
+{
+    tilingDataMla_.increFlashAttentionSingleCoreParams.set_singleProcessSInnerSize(sInnerSize_);
+    tilingDataMla_.increFlashAttentionSingleCoreParams.set_usedCoreNum(usedCoreNum_);
+    tilingDataMla_.increFlashAttentionSingleCoreParams.set_groupSplitSize(groupSplitSize_);
+    tilingDataMla_.increFlashAttentionSingleCoreParams.set_s1SplitSize(s1SplitSize_);
+}
+
+void IFATiling::FillTilingSingleCoreTensorSizeMla()
+{
+    tilingDataMla_.increFlashAttentionSingleCoreTensorSize.set_mmResUbSize(mmResUbSize_);
+    tilingDataMla_.increFlashAttentionSingleCoreTensorSize.set_bmm2ResUbSize(bmm2ResUbSize_);
 }
 
 bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmType)
@@ -2239,6 +2372,13 @@ ge::graphStatus IFATiling::IncreFlashAttentionSetTilingData(gert::TilingContext 
     OPS_ERR_IF(context.GetRawTilingData() == nullptr,
                OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "RawTilingData got from GE context is nullptr."),
                return GRAPH_FAILED);
+
+    if (ropeFlag_) {
+        tilingDataMla_.SaveToBuffer(context.GetRawTilingData()->GetData(), context.GetRawTilingData()->GetCapacity());
+        context.GetRawTilingData()->SetDataSize(tilingDataMla_.GetDataSize());
+        return ge::GRAPH_SUCCESS;
+    }
+
     tilingData.SaveToBuffer(context.GetRawTilingData()->GetData(), context.GetRawTilingData()->GetCapacity());
     context.GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
 
@@ -2312,7 +2452,7 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .softmaxLseFlag = nullptr,
                                           .keyAntiquantMode = nullptr,
                                           .valueAntiquantMode = nullptr,
-                                         // .sparseMode = nullptr,
+                                          .sparseMode = nullptr,
                                           .workSpaces = nullptr,
                                           .kCache = {nullptr},
                                           .vCache = {nullptr},

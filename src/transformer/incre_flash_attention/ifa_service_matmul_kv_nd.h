@@ -136,12 +136,12 @@ protected:
     uint32_t bmm2ResUbSize = 0U;
 
     uint64_t qHeadNum = 0ULL;
-    uint64_t kvHeadNum = 0ULL;
+    static constexpr uint64_t kvHeadNum = 1ULL;
     uint64_t gSize = 0ULL;
 
     uint64_t qSeqSize = 1ULL;
-    uint64_t headDim = 0ULL;
-    uint64_t headDimRope = 64ULL;
+    static constexpr uint64_t headDim = 512ULL;
+    static constexpr uint64_t headDimRope = 64ULL;
 
 private:
     // L1
@@ -201,9 +201,6 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::InitParams(uint64_t qHeadNum, uint64
                                                        uint32_t bmm2ResUbSize)
 {
     this->qHeadNum = qHeadNum;
-    this->kvHeadNum = kvHeadNum;
-    this->headDim = headDim;
-    this->headDimRope = headDimRope;
     this->qSeqSize = qSeqSize;
     this->mmResUbSize = mmResUbSize;
     this->bmm2ResUbSize = bmm2ResUbSize;
@@ -336,21 +333,7 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::CopyInMm1AToL1(LocalTensor<KV_T> &l1
                                                                                 const ExtraInfoMla &info)
 {
     auto srcGm = queryGm[info.tensorAOffset];
-    if (qSeqSize == 1 || LAYOUT_T == LAYOUT::BNSD) {
-        CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDim, headDim);
-        return;
-    }
-    
-    Nd2NzParams nd2nzPara;
-    nd2nzPara.ndNum = info.s1Size;
-    nd2nzPara.nValue = info.gSize;
-    nd2nzPara.dValue = headDim;
-    nd2nzPara.srcDValue = headDim;
-    nd2nzPara.dstNzC0Stride = Align((info.s1Size * info.gSize), 16U);
-    nd2nzPara.dstNzNStride = 1;
-    nd2nzPara.srcNdMatrixStride = gSize * headDim;
-    nd2nzPara.dstNzMatrixStride = info.gSize * 32 / sizeof(Q_T);
-    DataCopy(l1Tensor, srcGm, nd2nzPara);
+    CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDim, headDim);
 }
 
 template <typename IFAT>
@@ -358,21 +341,7 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::CopyInMm1ARopeToL1(LocalTensor<KV_T>
                                                                                     const ExtraInfoMla &info)
 {
     auto srcGm = qRopeGm[info.tensorARopeOffset];
-    if (qSeqSize == 1 || LAYOUT_T == LAYOUT::BNSD) {
-        CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDimRope, headDimRope);
-        return;
-    }
-    
-    Nd2NzParams nd2nzPara;
-    nd2nzPara.ndNum = info.s1Size;
-    nd2nzPara.nValue = info.gSize;
-    nd2nzPara.dValue = headDimRope;
-    nd2nzPara.srcDValue = headDimRope;
-    nd2nzPara.dstNzC0Stride = Align((info.s1Size * info.gSize), 16U);
-    nd2nzPara.dstNzNStride = 1;
-    nd2nzPara.srcNdMatrixStride = gSize * headDimRope;
-    nd2nzPara.dstNzMatrixStride = info.gSize * 32 / sizeof(Q_T);
-    DataCopy(l1Tensor, srcGm, nd2nzPara);
+    CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDimRope, headDimRope);
 }
 
 template <typename IFAT>
@@ -962,13 +931,13 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm2(const ExtraInfoMla &info)
         fixParams.dstStride = headDim; // headdimAlign mm2ResGm两行之间的间隔
         fixParams.ndNum = 1;
 
-        if (!FLASH_DECODE && info.curSInnerLoopTimes == 1) {
+        if (info.isBmm2Output) {
             if constexpr (IsSameType<OUT_T, bfloat16_t>::value) {
                 fixParams.quantPre = QuantMode_t::F322BF16;
             } else {
                 fixParams.quantPre = QuantMode_t::F322F16;
             }
-            
+
             if (qSeqSize == 1) {
                 Fixpipe(attentionOutGm[info.attenOutOffset + nSplitSize * n], cL0Tensor, fixParams);
             } else {
@@ -981,7 +950,7 @@ __aicore__ inline void IfaMatmulKvNd<IFAT>::ComputeMm2(const ExtraInfoMla &info)
                                 cL0Tensor[info.gSize * 16 * i], fixParams);
                     }
                 }
-            }   
+            }
         } else {
             Fixpipe(mm2ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n], cL0Tensor, fixParams);
         }

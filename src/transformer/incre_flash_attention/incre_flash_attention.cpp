@@ -19,7 +19,16 @@
 #include "incre_flash_attention_split_Bbn2s2_Us2.h"
 #include "incre_flash_attention_preload.h"
 #include "incre_flash_attention_s2_full_load.h"
+
+#ifdef FIA_ENABLE_MLA
+// mla模板使用私有tiling结构，框架编译时根据一组DType预编译获取keylist，根据keylist找到对应的tiling结构
+// 在这组DType中，若没有mla模板的key，包含mla模板编译会报错：unknown type name 'IncreFlashAttentionTilingDataMla'
+#if ((ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY == DT_FLOAT16)) || \
+    ((ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_BF16))
 #include "incre_flash_attention_preload_mla.h"
+#endif
+#endif // FIA_ENABLE_MLA
+
 #endif
 using namespace AscendC;
 
@@ -79,10 +88,11 @@ using namespace AscendC;
         op.Process();                                                                                                  \
     } while (0)
 
+#ifdef FIA_ENABLE_MLA
 #define INVOKE_IFA_NO_KFC_MLA_OP_IMPL(templateClass, ...)                                                              \
     do {                                                                                                               \
         templateClass<IFAType<__VA_ARGS__>> op;                                                                        \
-        COPY_TILING_DATA_ALL(tiling);                                                                    \
+        COPY_TILING_DATA_MLA(tiling);                                                                    \
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, blocktable, kvPaddingSize, queryRope,        \
                 keyRope, attentionOut, softmaxLse, user, tiling_data, tiling, &tPipe);                                 \
         op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,    \
@@ -90,11 +100,20 @@ using namespace AscendC;
         op.Process();                                                                                                  \
     } while (0)
 
+#else
+#define INVOKE_IFA_NO_KFC_MLA_OP_IMPL(templateClass, ...)  do {} while (0)
+#endif
+
 #define COPY_TILING_DATA_ALL(tiling)                                                                        \
     GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase, tiling_data_in, tiling);                       \
     const IncreFlashAttentionTilingData *__restrict tiling_data = &tiling_data_in;                                     \
     const TCubeTiling *__restrict bmm1tiling = nullptr;                                                                \
     const TCubeTiling *__restrict bmm2tiling = nullptr;
+
+#define COPY_TILING_DATA_MLA(tiling)                                                                                   \
+    GET_TILING_DATA_WITH_STRUCT(IncreFlashAttentionTilingDataMla, tiling_data_in, tiling);                                         \
+    const IncreFlashAttentionTilingDataMla *__restrict tiling_data = &tiling_data_in;
+
 
 #ifdef __DAV_C220_CUBE__
 #define COPY_TILING_DATA(tiling, need_cube)                                                                            \

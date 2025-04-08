@@ -21,6 +21,7 @@
 #include "error/ops_error.h"
 #include "register/op_def_registry.h"
 
+
 using namespace ge;
 using namespace AscendC;
 namespace optiling {
@@ -86,40 +87,57 @@ ge::graphStatus IFATiling::CheckBaseInputsNull() {
     return ge::GRAPH_SUCCESS;
 }
 
+bool IFATiling::IsSupportFormat(const ge::Format format)
+{
+    if (format == ge::FORMAT_ND) {
+        return true;
+    }
+    if (format == ge::FORMAT_NCHW) {
+        return true;
+    }
+    if (format == ge::FORMAT_NHWC) {
+        return true;
+    }
+    if (format == ge::FORMAT_NCDHW) {
+        return true;
+    }
+    return false;
+}
+
 ge::graphStatus IFATiling::CheckInputParameterFormat()
 {
     auto qFormat = context_->query.desc->GetOriginFormat();
     auto kFormat = context_->key.desc->GetOriginFormat();
     auto vFormat = context_->value.desc->GetOriginFormat();
 
-    OPS_ERR_IF((qFormat != ge::FORMAT_ND && qFormat != ge::FORMAT_NCHW && qFormat != ge::FORMAT_NHWC),
-               OPS_LOG_E(context_->opName, "Query format %u should be ND/NCHW/NHWC", qFormat), return ge::GRAPH_FAILED);
-    OPS_ERR_IF((kFormat != ge::FORMAT_ND && kFormat != ge::FORMAT_NCHW && kFormat != ge::FORMAT_NHWC),
-               OPS_LOG_E(context_->opName, "Key format %u should be ND/NCHW/NHWC", kFormat), return ge::GRAPH_FAILED);
-    OPS_ERR_IF((vFormat != ge::FORMAT_ND && vFormat != ge::FORMAT_NCHW && vFormat != ge::FORMAT_NHWC),
-               OPS_LOG_E(context_->opName, "Value format %u should be ND/NCHW/NHWC", vFormat), return ge::GRAPH_FAILED);
+    OPS_ERR_IF((!IsSupportFormat(qFormat)),
+               OPS_LOG_E(context_->opName, "Query format %u should be ND/NCHW/NHWC/NCDHW", qFormat), return ge::GRAPH_FAILED);
+    OPS_ERR_IF((!IsSupportFormat(kFormat)),
+               OPS_LOG_E(context_->opName, "Key format %u should be ND/NCHW/NHWC/NCDHW", kFormat), return ge::GRAPH_FAILED);
+    OPS_ERR_IF((!IsSupportFormat(vFormat)),
+               OPS_LOG_E(context_->opName, "Value format %u should be ND/NCHW/NHWC/NCDHW", vFormat), return ge::GRAPH_FAILED);
     if(context_->attenMask.desc != nullptr){
         auto mFormat = context_->attenMask.desc->GetOriginFormat();
-        OPS_ERR_IF((mFormat != ge::FORMAT_ND && mFormat != ge::FORMAT_NCHW && mFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "atten_mask format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(mFormat)),
+                OPS_LOG_E(context_->opName, "atten_mask format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     if(context_->kvPaddingSize.desc != nullptr){
         auto kvPaddingFormat = context_->kvPaddingSize.desc->GetOriginFormat();
-        OPS_ERR_IF((kvPaddingFormat != ge::FORMAT_ND && kvPaddingFormat != ge::FORMAT_NCHW && kvPaddingFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "padding_size format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(kvPaddingFormat)),
+                OPS_LOG_E(context_->opName, "padding_size format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     if(context_->keySharedPrefix.desc != nullptr){
         auto kPrefixFormat = context_->keySharedPrefix.desc->GetOriginFormat();
-        OPS_ERR_IF((kPrefixFormat != ge::FORMAT_ND && kPrefixFormat != ge::FORMAT_NCHW && kPrefixFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "k_prefix format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(kPrefixFormat)),
+                OPS_LOG_E(context_->opName, "k_prefix format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     if(context_->valueSharedPrefix.desc != nullptr){
         auto vPrefixFormat = context_->valueSharedPrefix.desc->GetOriginFormat();
-        OPS_ERR_IF((vPrefixFormat != ge::FORMAT_ND && vPrefixFormat != ge::FORMAT_NCHW && vPrefixFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "v_prefix format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(vPrefixFormat)),
+                OPS_LOG_E(context_->opName, "v_prefix format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
   return ge::GRAPH_SUCCESS;
@@ -129,38 +147,38 @@ ge::graphStatus IFATiling::CheckInputAntiquantFormat()
 {
     if(context_->antiquantScale.desc != nullptr){
         auto aScaleFormat = context_->antiquantScale.desc->GetOriginFormat();
-        OPS_ERR_IF((aScaleFormat != ge::FORMAT_ND && aScaleFormat != ge::FORMAT_NCHW && aScaleFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "antiquantScale format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(aScaleFormat)),
+                OPS_LOG_E(context_->opName, "antiquantScale format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     if(context_->antiquantOffset.desc != nullptr){
         auto aOffsetFormat = context_->antiquantOffset.desc->GetOriginFormat();
-        OPS_ERR_IF((aOffsetFormat != ge::FORMAT_ND && aOffsetFormat != ge::FORMAT_NCHW && aOffsetFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "antiquantOffset format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(aOffsetFormat)),
+                OPS_LOG_E(context_->opName, "antiquantOffset format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     if(context_->keyAntiquantScale.desc != nullptr){
         auto kScaleFormat = context_->keyAntiquantScale.desc->GetOriginFormat();
-        OPS_ERR_IF((kScaleFormat != ge::FORMAT_ND && kScaleFormat != ge::FORMAT_NCHW && kScaleFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "keyAntiquantScale format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(kScaleFormat)),
+                OPS_LOG_E(context_->opName, "keyAntiquantScale format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     if(context_->keyAntiquantOffset.desc != nullptr){
         auto kOffsetFormat = context_->keyAntiquantOffset.desc->GetOriginFormat();
-        OPS_ERR_IF((kOffsetFormat != ge::FORMAT_ND && kOffsetFormat != ge::FORMAT_NCHW && kOffsetFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "keyAntiquantOffset format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(kOffsetFormat)),
+                OPS_LOG_E(context_->opName, "keyAntiquantOffset format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     if(context_->valueAntiquantScale.desc != nullptr){
         auto vScaleFormat = context_->valueAntiquantScale.desc->GetOriginFormat();
-        OPS_ERR_IF((vScaleFormat != ge::FORMAT_ND && vScaleFormat != ge::FORMAT_NCHW && vScaleFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "valueAntiquantScale format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(vScaleFormat)),
+                OPS_LOG_E(context_->opName, "valueAntiquantScale format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     if(context_->valueAntiquantOffset.desc != nullptr){
         auto vOffsetFormat = context_->valueAntiquantOffset.desc->GetOriginFormat();
-        OPS_ERR_IF((vOffsetFormat != ge::FORMAT_ND && vOffsetFormat != ge::FORMAT_NCHW && vOffsetFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "valueAntiquantOffset format should be ND/NCHW/NHWC"),
+        OPS_ERR_IF((!IsSupportFormat(vOffsetFormat)),
+                OPS_LOG_E(context_->opName, "valueAntiquantOffset format should be ND/NCHW/NHWC/NCDHW"),
                 return ge::GRAPH_FAILED);
     }
     return ge::GRAPH_SUCCESS;
@@ -720,7 +738,7 @@ bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode) const
         perfMode != IfaPerfMode::CUBE_VIEW_MM_MLA && maxActualseq_ <= 1024) { // 1024, 经验值
         return false;
     }
-    if (ropeFlag_ && (qSeqSize_ > 1 || nNumOfQInOneGroup_ > 64)) {
+    if (ropeFlag_ && (qSeqSize_ > 1 || nNumOfQInOneGroup_ > 128)) {
         return false; // 投机推理 和 G > 64 切G待实现
     }
 
@@ -980,24 +998,37 @@ ge::graphStatus IFATiling::ProcessAttenMask()
         OPS_LOG_W(context_->opName, "atten_mask tensor exist, but atten_mask shape size is 0.");
         return ge::GRAPH_SUCCESS;
     }
- 
-    if (ropeFlag_ && qSeqSize_ > 1) {
-       sparseMode_ = 3;
-       attenMaskFlag_ = true;
-       return ge::GRAPH_SUCCESS;
+
+    ge::DataType attenMaskType = context_->attenMask.desc->GetDataType();
+    if (attenMaskType != ge::DT_BOOL && attenMaskType != ge::DT_INT8 && attenMaskType != ge::DT_UINT8) {
+        OPS_LOG_E(context_->opName, "not support atten_mask type %d, only support bool, int8 and uint8.",
+                  attenMaskType);
+        return ge::GRAPH_FAILED;
+    }
+
+    if (ropeFlag_ && (qSeqSize_ > 1U)) {
+        sparseMode_ = context_->sparseMode != nullptr ? *context_->sparseMode : 0;
+        OPS_ERR_IF(sparseMode_ != 3U, 
+            OPS_LOG_E(context_->opName, "sparseMode [%d] not support when qSeqSize > 1.", sparseMode_),
+            return ge::GRAPH_FAILED);
+
+        auto shape = context_->attenMask.tensor->GetStorageShape();
+        OPS_ERR_IF(shape.GetDimNum() != 2U,  // 2， 只支持2维shape
+            OPS_LOG_E(context_->opName, "maskShape[%lu] dimNum must be 2 when qSeqSize > 1.", shape.GetDimNum()),
+            return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF(shape.GetDim(0) != 2048 || shape.GetDim(1) != 2048, // 2048： 只支持 {2048， 2048}
+            OPS_LOG_E(context_->opName, "maskShape[%ld,%ld] must be [2048,2048] when qSeqSize > 1.", shape.GetDim(0), shape.GetDim(1)),
+            return ge::GRAPH_FAILED);
+
+        attenMaskFlag_ = true;
+        return ge::GRAPH_SUCCESS;
     }
 
     uint32_t batchSizeOfMask = maskShape->GetStorageShape().GetDim(0);
     if (batchSizeOfMask != batchSize_) {
         OPS_LOG_E(context_->opName, "batchSize[%u] of atten_mask must be equal to batchSize[%u] of query.",
                   batchSizeOfMask, batchSize_);
-        return ge::GRAPH_FAILED;
-    }
-
-    ge::DataType attenMaskType = context_->attenMask.desc->GetDataType();
-    if (attenMaskType != ge::DT_BOOL && attenMaskType != ge::DT_INT8 && attenMaskType != ge::DT_UINT8) {
-        OPS_LOG_E(context_->opName, "not support atten_mask type %d, only support bool, int8 and uint8.",
-                  attenMaskType);
         return ge::GRAPH_FAILED;
     }
 
@@ -1013,5 +1044,207 @@ ge::graphStatus IFATiling::ProcessAttenMask()
     attenMaskFlag_ = true;
     return ge::GRAPH_SUCCESS;
 }
+
+ge::graphStatus IFATiling::CheckMlaQueryRope()
+{
+    auto qRopeShape = context_->queryRope.tensor->GetStorageShape();
+
+    auto qShape = context_->query.shape->GetStorageShape();
+    OPS_ERR_IF(qRopeShape.GetDimNum() != qShape.GetDimNum(),
+        OPS_LOG_E(context_->opName, "queryRope and query shape dims must be equal\n"),
+        return ge::GRAPH_FAILED);
+
+    if (inputLayout_ == IfaLayout::BSH_BSND) {
+        OPS_ERR_IF(qRopeShape.GetDim(0) != qShape.GetDim(0),
+            OPS_LOG_E(context_->opName, "queryRope [%ld] and query [%ld] must have same 'B'", qRopeShape.GetDim(0),
+                      qShape.GetDim(0)),
+            return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF(qRopeShape.GetDim(1) != qShape.GetDim(1),
+            OPS_LOG_E(context_->opName, "queryRope [%ld] and query [%ld] must have same 'S'", qRopeShape.GetDim(1),
+                      qShape.GetDim(1)),
+            return ge::GRAPH_FAILED);
+
+        if (qRopeShape.GetDimNum() != 4U) {
+            headDimRope_ = qRopeShape.GetDim(2) / numHeads_; // 2: H
+            return ge::GRAPH_SUCCESS;
+        }
+
+        OPS_ERR_IF(qRopeShape.GetDim(2) != qShape.GetDim(2), // 2: N
+            OPS_LOG_E(context_->opName, "queryRope [%ld] and query [%ld] must have same 'N'", qRopeShape.GetDim(2),
+                      qShape.GetDim(2)),
+            return ge::GRAPH_FAILED);
+
+        headDimRope_ = qRopeShape.GetDim(3); // 3:D
+        return ge::GRAPH_SUCCESS;
+    }
+
+    if (inputLayout_ == IfaLayout::BNSD) {
+        OPS_ERR_IF ((qRopeShape.GetDim(0) != qShape.GetDim(0)) ||
+                    (qRopeShape.GetDim(1) != qShape.GetDim(1)) ||
+                    (qRopeShape.GetDim(2) != qShape.GetDim(2)), // 2: S
+            OPS_LOG_E(context_->opName,
+                      "queryRope [%ld, %ld, %ld, %ld] and query [%ld, %ld, %ld, %ld] must have same 'B', 'N' and 'S'",
+                       qRopeShape.GetDim(0), qRopeShape.GetDim(1), qRopeShape.GetDim(2), qRopeShape.GetDim(3),
+                       qShape.GetDim(0), qShape.GetDim(1), qShape.GetDim(2),qShape.GetDim(3)),
+            return ge::GRAPH_FAILED);
+
+        headDimRope_ = qRopeShape.GetDim(3); // 3:D
+        return ge::GRAPH_SUCCESS;
+    }
+
+    return ge::GRAPH_SUCCESS; // never here
+}
+
+ge::graphStatus IFATiling::CheckMlaKeyRope()
+{
+    if (!pageAttentionFlag_) {
+        OPS_LOG_E(context_->opName, "only PageAttention KvCache is supported in MLA mode");
+        return ge::GRAPH_FAILED;
+    }
+
+    auto keyRopeShape = context_->keyRope.tensor->GetStorageShape();
+    auto keyShape = context_->key.shape->GetStorageShape();
+
+    OPS_ERR_IF(keyRopeShape.GetShapeSize() == 0,
+        OPS_LOG_E(context_->opName, "empty keyRope Tensor is not supported\n"),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(keyShape.GetShapeSize() == 0,
+        OPS_LOG_E(context_->opName, "empty key Tensor is not supported\n"),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(keyRopeShape.GetDim(0) != keyShape.GetDim(0),
+        OPS_LOG_E(context_->opName, "KeyRope [%ld] and Key [%ld] must have same BlockCount", keyRopeShape.GetDim(0),
+                  keyShape.GetDim(0)),
+        return ge::GRAPH_FAILED);
+
+    if (inputKvLayout_ == IfaLayout::BSH_BSND) { // PA Dims=3
+        OPS_ERR_IF(
+            keyShape.GetDim(1) != blockSize_ ||
+            keyShape.GetDim(2) != (numKvHeads_ * headDim_),
+            OPS_LOG_E(context_->opName,
+                      "keyShape [%ld, %ld, %ld] must be consistent with [blockCount, blockSize, kvN * D]",
+                      keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2)),
+            return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF(
+            keyRopeShape.GetDim(1) != blockSize_ ||
+            keyRopeShape.GetDim(2) != (numKvHeads_ * headDimRope_),
+            OPS_LOG_E(context_->opName,
+                      "keyRopeShape [%ld, %ld, %ld] must be consistent with [blockCount, blockSize, kvN * D_Rope]",
+                      keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2)),
+            return ge::GRAPH_FAILED);
+
+        return ge::GRAPH_SUCCESS;
+    }
+
+    if (inputKvLayout_ == IfaLayout::BNSD) { // Dims = 4
+        OPS_ERR_IF(
+            keyShape.GetDim(1) != numKvHeads_ ||
+            keyShape.GetDim(2) != blockSize_ ||
+            keyShape.GetDim(3) != headDim_,
+            OPS_LOG_E(context_->opName,
+                      "keyShape [%ld, %ld, %ld, %ld] must be consistent with [blockCount, kvN, blockSize, D]",
+                      keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3)),
+            return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF(
+            keyRopeShape.GetDim(1) != numKvHeads_ ||
+            keyRopeShape.GetDim(2) != blockSize_ ||
+            keyRopeShape.GetDim(3) != headDimRope_,
+            OPS_LOG_E(context_->opName,
+                      " keyRopeShape [%ld, %ld, %ld, %ld] must be consistent with [blockCount, kvN, blockSize, D_Rope]",
+                      keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2), keyRopeShape.GetDim(3)),
+            return ge::GRAPH_FAILED);
+    }
+
+    if (inputKvLayout_ == IfaLayout::NZ) { // Dims = 5   [B， N， headDim / (32 / sizeof(KV)), block_size 32/sizeof(KV)]
+        OPS_ERR_IF(
+            (size_t)keyShape.GetDim(1) != numKvHeads_ ||
+            (size_t)keyShape.GetDim(2) != headDim_ / (32 / kvTypeSize_) ||
+            (size_t)keyShape.GetDim(3) != blockSize_ ||
+            (size_t)keyShape.GetDim(4) != 32 / kvTypeSize_,
+            OPS_LOG_E(context_->opName,
+                      "keyShape [%ld, %ld, %ld, %ld, %ld] must be consistent with [blockCount, kvN, D/(32/sizeof(KV)), "
+                      "blockSize, 32/sizeof(KV)]",
+                      keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3),
+                      keyShape.GetDim(4)),
+            return ge::GRAPH_FAILED);
+
+        OPS_ERR_IF(
+            (size_t)keyRopeShape.GetDim(1) != numKvHeads_ ||
+            (size_t)keyRopeShape.GetDim(2) != headDimRope_ / (32U / kvTypeSize_) ||
+            (size_t)keyRopeShape.GetDim(3) != blockSize_ ||
+            (size_t)keyRopeShape.GetDim(4) != 32U / kvTypeSize_,
+            OPS_LOG_E(context_->opName,
+                      "keyRopeShape [%ld, %ld, %ld, %ld, %ld] must be consistent with [blockCount, kvN, D_rope/(32/sizeof(KV)), blockSize, 32/sizeof(KV)]",
+                      keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2), keyRopeShape.GetDim(3),
+                      keyRopeShape.GetDim(4)),
+            return ge::GRAPH_FAILED);
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+
+// 本函数检查当前支持的MLA特性，泛化后删除
+ge::graphStatus IFATiling::checkMlaMisc()
+{
+    OPS_ERR_IF(numKvHeads_ != 1U,
+        OPS_LOG_E(context_->opName, "numKvHeads = %u, MLA only support {1}.", numKvHeads_),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(nNumOfQInOneGroup_ != 32U && nNumOfQInOneGroup_ != 64U && nNumOfQInOneGroup_ != 128U, // 32, 64, 128 只支持
+        OPS_LOG_E(context_->opName, "numHeads / numKvHeads = %u, MLA only support {32, 64, 128}.", nNumOfQInOneGroup_),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(headDim_ != 512U,
+        OPS_LOG_E(context_->opName, "headDim = %u, MLA only support {512}.", headDim_),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(headDimRope_ != 64U,
+        OPS_LOG_E(context_->opName, "headDimRope = %u, MLA only support {64}.", headDimRope_),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(pseShiftFlag_,
+        OPS_LOG_E(context_->opName, "pseShift is not supported in MLA."),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF (antiQuantFlag_,
+        OPS_LOG_E(context_->opName, "antiQuant is not supported in MLA."),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(kvPaddingSizeFlag_,
+        OPS_LOG_E(context_->opName, "kvPadding is not supported in MLA."),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(!batchContinuousFlag_,
+        OPS_LOG_E(context_->opName, "kvcache must be continues in MLA."),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(sysPrefixFlag_,
+        OPS_LOG_E(context_->opName, "SysPrefix is not supported in MLA."),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(softmaxLseFlag_,
+        OPS_LOG_E(context_->opName, "softmaxLse output is not supported in MLA."),
+        return ge::GRAPH_FAILED);
+ 
+    OPS_ERR_IF(outputType_ == ge::DT_INT8,
+        OPS_LOG_E(context_->opName, "postQuant is not supported in MLA."),
+        return ge::GRAPH_FAILED);
+
+    // Kv NZ blocksize：128
+    OPS_ERR_IF(inputKvLayout_ == IfaLayout::NZ && blockSize_ != 128U, // 128, NZ只支持
+        OPS_LOG_E(context_->opName, "blockSize = %u, MLA only support {128} when KvCache layout is NZ.", blockSize_),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(blockSize_ != 16U && blockSize_ != 128U, //16 , 128  只支持
+        OPS_LOG_E(context_->opName, "blockSize = %u, MLA only support {16, 128}.", blockSize_),
+        return ge::GRAPH_FAILED);
+
+    return ge::GRAPH_SUCCESS;
+}
+
 
 } // namespace optiling

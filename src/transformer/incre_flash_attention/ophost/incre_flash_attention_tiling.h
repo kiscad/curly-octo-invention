@@ -26,6 +26,7 @@
 #include "tiling/data_copy_transpose_tiling.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "register/op_def_registry.h"
+#include "incre_flash_attention_tiling_mla.h"
 
 constexpr uint32_t DEAL_BN2_NUM = 2;
 const uint32_t MAX_CORE_NUM = 50;
@@ -200,7 +201,7 @@ struct IncreFlashAttentionContext {
     const bool *softmaxLseFlag;
     const uint32_t *keyAntiquantMode;
     const uint32_t *valueAntiquantMode;
-    // const uint32_t *sparseMode;
+    const uint32_t *sparseMode;
 
     size_t *workSpaces;
     std::vector<gert::StorageShape *> kCache;
@@ -367,6 +368,12 @@ private:
     ge::graphStatus CheckInputFormatAndLimits();
     ge::graphStatus CheckInputParameterFormat();
     ge::graphStatus CheckInputAntiquantFormat();
+    bool IsSupportFormat(const ge::Format format);
+    
+    ge::graphStatus CheckMlaKeyRope();
+    ge::graphStatus CheckMlaQueryRope();
+    ge::graphStatus checkMlaMisc();
+
     bool CalcUbBmm();
     bool CalcUbSoftMax();
     bool CalcUbAttenMask();
@@ -422,6 +429,13 @@ private:
     bool GetBmm2Tiling(const matmul_tiling::DataType &kvType, const uint32_t M);
     bool FillTilingBmm(); // may fail
 
+    ge::graphStatus FillTilingMla();
+    void FillTilingBaseParamsMla();
+    void FillTilingSplitKVMla();
+    void FillTilingCoreParamsMla();
+    void FillTilingSingleCoreParamsMla();
+    void FillTilingSingleCoreTensorSizeMla();
+
     ge::graphStatus CalcSysPrefixWorkSpace();
     ge::graphStatus FillSysPrefixTiling();
     ge::graphStatus CalcSysPrefixBlockDim();
@@ -442,6 +456,7 @@ private:
     uint32_t antiquantParamsInPagedAttentionFlag_ = 0;
     uint32_t antiquantNum_ = 2;
 
+    uint32_t headDimRope_ = 64;
     uint32_t headDim_ = 0;
     uint32_t seqSize_ = 0;
     uint32_t batchSize_ = 0;
@@ -451,6 +466,7 @@ private:
     uint32_t qSeqSize_ = 1; // 默认S1 = 1
     uint32_t blockTypeSize_ = 0; // 计算中间量大小
     uint32_t kvSplitPart_ = 1;
+    size_t kvTypeSize_ = 2;
 
     uint32_t sMaxPrefix_ = 0;
     uint32_t maxActualPrefixLen_ = 0;
@@ -547,8 +563,11 @@ private:
     uint32_t blockSplitBn2Range_ = 0;
     uint32_t tailSplitedBatchRange_ = 0;
     uint32_t groupSplitSize_ = 0;
+    uint32_t s1SplitSize_ = 0;
     uint32_t gOuter_ = 1;
+    uint32_t s1Outer_ = 1;
     uint32_t sparseMode_ = 3;
+    uint32_t gMax_ = 128;
 
     uint32_t l2CacheOffFlag_ = 0;
     // softmaxLse
@@ -570,6 +589,8 @@ private:
     uint32_t blockSplitBn2RangeSp_ = 0;
     uint32_t tailSplitedBatchRangeSp_ = 0;
     uint32_t combinUsedCore_ = 0;
+
+    IncreFlashAttentionTilingDataMla tilingDataMla_;
 };
 
 std::string DataTypeToSerialString(ge::DataType type);
