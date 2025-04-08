@@ -20,6 +20,8 @@ namespace AscendC {
 namespace Impl {
 namespace Detail {
 
+static constexpr int64_t C0_ALIGN_SIZE = 16;
+
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>
 class FagCopyCubeInMM1HeadDim192 : public FagCopyCubeIn<IMPL, INPUT_TYPE, MM_CFG> {
     MATMUL_USE_MODULE(Context);
@@ -72,7 +74,8 @@ public:
                                              MATMUL_MODULE(Context)->isFirstBaseBlockB;
 
         if (posL1 < totalBlockNum - 1) {
-            this->offsetA[posL1 + 1] = this->offsetA[posL1] + tileHeight * tileWidth;
+            this->offsetA[posL1 + 1] = 
+                this->offsetA[posL1] + (tileHeight + C0_ALIGN_SIZE - 1) / C0_ALIGN_SIZE * C0_ALIGN_SIZE * tileWidth;
         }
 
         if (posL1 < tscmGlobal[tscmIndex].cacheSize || posL1 % cacheBaseBlockNum != 0) {
@@ -92,7 +95,7 @@ public:
             MATMUL_MODULE(Context)->CurrentTensorA,
             curRow,
             curCol,
-            tileHeight,
+            (tileHeight + C0_ALIGN_SIZE - 1) / C0_ALIGN_SIZE * C0_ALIGN_SIZE,
             MATMUL_MODULE(CopyCubeInParams)->GetSingleWidth()
         );
 
@@ -131,7 +134,8 @@ public:
         int32_t totalBlockNum = MATMUL_MODULE(CopyCubeInParams)->GetTotalCol() * 
                                 MATMUL_MODULE(CopyCubeInParams)->GetTotalRow();
         if (posL1 < totalBlockNum - 1) {
-            this->offsetB[posL1 + 1] = this->offsetB[posL1] + tileHeight * tileWidth;
+            this->offsetB[posL1 + 1] = 
+                this->offsetB[posL1] + tileHeight * ((tileWidth + C0_ALIGN_SIZE - 1) / C0_ALIGN_SIZE * C0_ALIGN_SIZE);
         }
 
         bool cacheHit = posL1 < tscmGlobal[tscmIndex].cacheSize || posL1 % cacheBaseBlockNum != 0;
@@ -153,7 +157,7 @@ public:
             curRow,
             curCol,
             MATMUL_MODULE(CopyCubeInParams)->GetSingleHeight(),
-            tileWidth
+            (tileWidth + C0_ALIGN_SIZE - 1) / C0_ALIGN_SIZE * C0_ALIGN_SIZE
         );
         
         if (posL1 == 0) {
