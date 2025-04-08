@@ -718,7 +718,6 @@ struct ExtraInfoMla {
     uint32_t mSize;
     uint32_t mSizeV;
     uint32_t mSizeVStart;
-    bool isBmm2Output;
     static constexpr uint32_t n2Idx = 0;
 };
 

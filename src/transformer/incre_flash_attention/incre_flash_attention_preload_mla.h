@@ -1121,20 +1121,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::SoftmaxFlashV2C
         softmaxMaxUb[softmaxOutOffset], mmResUb, softmaxExpUb[softmaxOutOffset],
         inSumTensor, inMaxTensor, softmaxTmpUb, newTiling, srcShape);
 #endif
-
-    if (info.isBmm2Output) {
-        pipe_barrier(PIPE_V);
-#ifdef IFA_SOFTMAX_WITHOUT_BRC
-        LocalTensor<T> tmpSoftmaxSumUb = softmaxTmpUb.template ReinterpretCast<T>();
-        Brcb(tmpSoftmaxSumUb, softmaxSumUb[softmaxOutOffset], (dealRowCount + 7) / 8, {1, 8});
-        pipe_barrier(PIPE_V);
-        RowDivs(mmResUb, mmResUb, tmpSoftmaxSumUb, dealRowCount,
-                columnCount, actualColumnCount);
-#else
-        RowDivs(mmResUb, mmResUb, softmaxSumUb[softmaxOutOffset], dealRowCount,
-                columnCount, actualColumnCount);
-#endif
-    }
 }
 
 template <typename IFAT>
@@ -1414,7 +1400,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CalcParams(uint
     info.s2Size = task.s2Size;
     info.gIdx = task.gidx;
     info.gSize = (task.gidx == gOuter - 1) ? gSizeTail : gSizeSub;
-    info.isBmm2Output = !FLASH_DECODE && info.curSInnerLoopTimes == 1;
 
     if ASCEND_IS_AIV {
         info.mSize = info.gSize * info.s1Size;
@@ -1520,10 +1505,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ProcessVec2L(co
     mSizeVStart = info.mSizeVStart;
     
     if (mSizeVector == 0) {
-        return;
-    }
-
-    if (info.isBmm2Output) {
         return;
     }
 

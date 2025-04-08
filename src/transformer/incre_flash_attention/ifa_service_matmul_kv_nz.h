@@ -980,29 +980,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm2(const ExtraInfoMla &info)
         fixParams.dstStride = headDim; // headdimAlign mm2ResGm两行之间的间隔
         fixParams.ndNum = 1;
 
-        if (info.isBmm2Output) {
-            if constexpr (IsSameType<OUT_T, bfloat16_t>::value) {
-                fixParams.quantPre = QuantMode_t::F322BF16;
-            } else {
-                fixParams.quantPre = QuantMode_t::F322F16;
-            }
-            
-            if (qSeqSize == 1) {
-                Fixpipe(attentionOutGm[info.attenOutOffset + nSplitSize * n], cL0Tensor, fixParams);
-            } else {
-                if (LAYOUT_T == LAYOUT::BNSD) {
-                    Fixpipe(attentionOutGm[info.attenOutOffset + nSplitSize * n], cL0Tensor, fixParams);
-                } else {
-                    for (uint32_t i = 0; i < info.s1Size; i++) {
-                        fixParams.mSize = info.gSize;
-                        Fixpipe(attentionOutGm[info.attenOutOffset + nSplitSize * n + i * gSize * headDim],
-                                cL0Tensor[info.gSize * 16 * i], fixParams);
-                    }
-                }
-            }   
-        } else {
-            Fixpipe(mm2ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n], cL0Tensor, fixParams);
-        }
+        Fixpipe(mm2ResGm[(info.loop % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n], cL0Tensor, fixParams);
 
         SetFlag<HardEvent::FIX_M>(L0C_EVENT0 + cL0BufIter % 2);
         cL0BufIter++;
