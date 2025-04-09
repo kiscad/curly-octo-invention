@@ -987,6 +987,25 @@ ge::graphStatus IFATiling::ProcessPseShift()
 
 ge::graphStatus IFATiling::ProcessAttenMask()
 {
+    // 与pfa保持一致，先判断sparsemode
+    sparseMode_ = context_->sparseMode != nullptr ? *context_->sparseMode : 0;
+
+    OPS_ERR_IF((ropeFlag_ && qSeqSize_ > 1U && sparseMode_ != 3U),
+               OPS_LOG_E(context_->opName, "when qSeqSize > 1, sparseMode only support '3' in MLA"),
+               return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((ropeFlag_ && qSeqSize_ > 1U && context_->attenMask.tensor == nullptr),
+               OPS_LOG_E(context_->opName, "when qSeqSize > 1, atten_mask tensor must not be null in MLA"),
+               return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((ropeFlag_ && qSeqSize_ == 1U && sparseMode_ != 0U),
+               OPS_LOG_E(context_->opName, "when qSeqSize = 1, sparseMode only support '0' in MLA"),
+               return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((ropeFlag_ && qSeqSize_ == 1U && context_->attenMask.tensor != nullptr),
+               OPS_LOG_E(context_->opName, "when qSeqSize = 1, atten_mask tensor must be null in MLA"),
+               return ge::GRAPH_FAILED);
+
     auto maskShape = context_->attenMask.tensor; // input shape = 4
     if (maskShape == nullptr) {
         attenMaskFlag_ = false;
@@ -1007,11 +1026,6 @@ ge::graphStatus IFATiling::ProcessAttenMask()
     }
 
     if (ropeFlag_ && (qSeqSize_ > 1U)) {
-        sparseMode_ = context_->sparseMode != nullptr ? *context_->sparseMode : 0;
-        OPS_ERR_IF(sparseMode_ != 3U, 
-            OPS_LOG_E(context_->opName, "sparseMode [%d] not support when qSeqSize > 1.", sparseMode_),
-            return ge::GRAPH_FAILED);
-
         auto shape = context_->attenMask.tensor->GetStorageShape();
         OPS_ERR_IF(shape.GetDimNum() != 2U,  // 2， 只支持2维shape
             OPS_LOG_E(context_->opName, "maskShape[%lu] dimNum must be 2 when qSeqSize > 1.", shape.GetDimNum()),
@@ -1047,11 +1061,16 @@ ge::graphStatus IFATiling::ProcessAttenMask()
 
 ge::graphStatus IFATiling::CheckMlaQueryRope()
 {
+    OPS_ERR_IF((context_->queryRope.desc->GetDataType() != context_->query.desc->GetDataType()),
+               OPS_LOG_E(context_->opName, "queryRope [%d] and query [%d] must have same dType",
+                         context_->queryRope.desc->GetDataType(), context_->query.desc->GetDataType()),
+               return ge::GRAPH_FAILED);
+
     auto qRopeShape = context_->queryRope.tensor->GetStorageShape();
 
     auto qShape = context_->query.shape->GetStorageShape();
     OPS_ERR_IF(qRopeShape.GetDimNum() != qShape.GetDimNum(),
-        OPS_LOG_E(context_->opName, "queryRope and query shape dims must be equal\n"),
+        OPS_LOG_E(context_->opName, "queryRope and query shape dims must be equal"),
         return ge::GRAPH_FAILED);
 
     if (inputLayout_ == IfaLayout::BSH_BSND) {
@@ -1102,6 +1121,11 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
         OPS_LOG_E(context_->opName, "only PageAttention KvCache is supported in MLA mode");
         return ge::GRAPH_FAILED;
     }
+
+    OPS_ERR_IF((context_->keyRope.desc->GetDataType() != context_->key.desc->GetDataType()),
+               OPS_LOG_E(context_->opName, "keyRope [%d] and key [%d] must have same dType",
+                         context_->keyRope.desc->GetDataType(), context_->key.desc->GetDataType()),
+               return ge::GRAPH_FAILED);
 
     auto keyRopeShape = context_->keyRope.tensor->GetStorageShape();
     auto keyShape = context_->key.shape->GetStorageShape();

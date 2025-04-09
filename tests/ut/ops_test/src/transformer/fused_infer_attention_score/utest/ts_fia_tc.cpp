@@ -960,6 +960,7 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla) // for mla
     cs.mParam.scaleValue = 1.0f;
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.blockSize = 128;
+    cs.mParam.sparse_mode = 3;
 
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
@@ -970,6 +971,7 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla) // for mla
     cs.queryRope = Tensor("queryRope", {32, 32, 2, 64}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
     cs.keyRope = Tensor("keyRope", {64, 1, 128, 64}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
     cs.blocktable = Tensor("blockTable", {32, 2}, "BNSD", ge::DT_INT32, ge::FORMAT_ND);
+    cs.attenMask = Tensor("attenMask", {2048, 2048}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
 
     cs.mOpInfo.mExp.mSuccess = true;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -988,6 +990,7 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla_bsh) // for mla
     cs.mParam.scaleValue = 1.0f;
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.blockSize = 128;
+    cs.mParam.sparse_mode = 3;
 
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {32, 2, 16384}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
@@ -998,6 +1001,8 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla_bsh) // for mla
     cs.queryRope = Tensor("queryRope", {32, 2, 2048}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
     cs.keyRope = Tensor("keyRope", {64, 128, 64}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
     cs.blocktable = Tensor("blockTable", {32, 2}, "BS", ge::DT_INT32, ge::FORMAT_ND);
+    cs.attenMask = Tensor("attenMask", {2048, 2048}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+
 
     cs.mOpInfo.mExp.mSuccess = true;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -1218,6 +1223,7 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla_kv_nz) // for mla kv nz
     cs.mParam.scaleValue = 1.0f;
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.blockSize = 128;
+    cs.mParam.sparse_mode = 3;
 
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {32, 2, 16384}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
@@ -1229,6 +1235,7 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla_kv_nz) // for mla kv nz
     cs.queryRope = Tensor("queryRope", {32, 2, 2048}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
     cs.keyRope = Tensor("keyRope", {64, 1, 4, 128, 16}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
     cs.blocktable = Tensor("blockTable", {32, 2}, "BNSD", ge::DT_INT32, ge::FORMAT_ND);
+    cs.attenMask = Tensor("attenMask", {2048, 2048}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
 
     cs.mOpInfo.mExp.mSuccess = true;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
@@ -1247,6 +1254,7 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla_kv_nz_bsnd) // for mla kv nz
     cs.mParam.scaleValue = 1.0f;
     cs.mParam.kvDataType = ge::DT_FLOAT16;
     cs.mParam.blockSize = 128;
+    cs.mParam.sparse_mode = 3;
 
     ASSERT_TRUE(cs.Init());
     cs.query = Tensor("query", {32, 2, 32, 512}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
@@ -1258,6 +1266,7 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla_kv_nz_bsnd) // for mla kv nz
     cs.queryRope = Tensor("queryRope", {32, 2, 32, 64}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
     cs.keyRope = Tensor("keyRope", {64, 1, 4, 128, 16}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
     cs.blocktable = Tensor("blockTable", {32, 2}, "BNSD", ge::DT_INT32, ge::FORMAT_ND);
+    cs.attenMask = Tensor("attenMask", {2048, 2048}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
 
     cs.mOpInfo.mExp.mSuccess = true;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
