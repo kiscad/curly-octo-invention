@@ -175,7 +175,7 @@ $$
 RmsNorm(x) = \gamma \cdot \frac{x_i}{RMS(x)}  \tag{3}
 $$
 $$
-RMS(x) = \sqrt{\frac{1}{N} \sum_{j=1}^{N} x_i^2 + \epsilon} \tag{4}  
+RMS(x) = \sqrt{\frac{1}{N} \sum_{i=1}^{N} x_i^2 + \epsilon} \tag{4}  
 $$
 
 ### MatmulCkvKr

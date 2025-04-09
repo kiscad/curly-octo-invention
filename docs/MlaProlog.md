@@ -18,7 +18,7 @@ $$
 $$
 
 $$
-\text{RMS}(x) = \sqrt{\frac{1}{N} \sum_{j=1}^{N} x_i^2 + \epsilon}
+\text{RMS}(x) = \sqrt{\frac{1}{N} \sum_{i=1}^{N} x_i^2 + \epsilon}
 $$
 
 Query计算公式，包括下采样，RmsNorm和两次上采样
@@ -64,7 +64,7 @@ $$
 ## 算子执行接口
 每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnMlaPrologGetWorkspaceSize”接口获取入参并根据流程计算所需workspace大小，再调用“aclnnMlaProlog”接口执行计算。
 
-* `aclnnStatus aclnnMlaPrologGetWorkspaceSize(const aclTensor *tokenX, const aclTensor *weightDq, const aclTensor *weightUqQr, const aclTensor *weightUk, const aclTensor *weightDkvKr, const aclTensor *rmsnormGammaCq, const aclTensor *rmsnormGammaCkv, const aclTensor *ropeSin, const aclTensor *ropeCos, const aclTensor *cacheIndex, aclTensor *kvCacheRef, aclTensor *krCacheRef, const aclTensor *dequantScaleX, const aclTensor *dequantScaleWDq, const aclTensor *dequantScaleWUqQr, const aclTensor *dequantScaleWDkvKr, const aclTensor *quantScaleCkv, const aclTensor *quantScaleCkr, const aclTensor *smoothScalesCq, double rmsnormEpsilonCq, double rmsnormEpsilonCkv, char *cacheMode, aclTensor *query, aclTensor *queryRope, uint64_t *workspaceSize, aclOpExecutor **executor)`
+* `aclnnStatus aclnnMlaPrologGetWorkspaceSize(const aclTensor *tokenX, const aclTensor *weightDq, const aclTensor *weightUqQr, const aclTensor *weightUk, const aclTensor *weightDkvKr, const aclTensor *rmsnormGammaCq, const aclTensor *rmsnormGammaCkv, const aclTensor *ropeSin, const aclTensor *ropeCos, const aclTensor *cacheIndex, aclTensor *kvCacheRef, aclTensor *krCacheRef, const aclTensor *dequantScaleXOptional, const aclTensor *dequantScaleWDqOptional, const aclTensor *dequantScaleWUqQrOptional, const aclTensor *dequantScaleWDkvKrOptional, const aclTensor *quantScaleCkvOptional, const aclTensor *quantScaleCkrOptional, const aclTensor *smoothScalesCqOptional, double rmsnormEpsilonCq, double rmsnormEpsilonCkv, char *cacheModeOptional, const aclTensor *queryOut, const aclTensor *queryRopeOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
 * `aclnnStatus aclnnMlaProlog(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)`
 
 **说明**：
@@ -91,7 +91,7 @@ shape格式字段含义：
 - **参数说明：**
 
   - tokenX（aclTensor\*，计算输入）：表示输入的tensor，用于计算Query和Key的x，Device侧的aclTensor。shape支持3维，格式为(B,S,He)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - weightDq（aclTensor\*，计算输入）：表示用于计算Query的下采样权重矩阵，对应公式中的$W^{DQ}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
+  - weightDq（aclTensor\*，计算输入）：表示用于计算Query的下采样权重矩阵，对应公式中的$W^{DQ}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式（可通过aclnnTransMatmulWeight将ND格式转为FRACTAL_NZ格式）。
   - weightUqQr（aclTensor\*，计算输入）：表示用于计算Query的上采样权重矩阵和Query的位置编码权重矩阵，对应公式中的$W^{UQ}$和$W^{QR}$，Device侧的aclTensor。其shape支持2维，格式为(Hcq,N*(D+Dr))，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
   - weightUk（aclTensor\*，计算输入）：表示用于计算Key的上采样权重，对应公式中的$W^{UK}$，Device侧的aclTensor。其shape支持3维，格式为(N,D,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - weightDkvKr（aclTensor\*，计算输入）：表示用于计算Key的下采样权重矩阵和Key的位置编码权重矩阵，对应公式中的$W^{DKV}$和$W^{KR}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hckv+Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
@@ -102,18 +102,18 @@ shape格式字段含义：
   - cacheIndex（aclTensor\*，计算输入）：表示用于存储kvCache和krCache的索引，Device侧的aclTensor。其shape支持2维，格式为(B,S)，dtype支持INT64，[数据格式](common/数据格式.md)支持ND格式。
   - kvCacheRef（aclTensor\*，计算输入）：表示用于cache索引的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**，更新后结果对应公式中的$k^C$。
   - krCacheRef（aclTensor\*，计算输入）：表示用于key位置编码的cache，Device侧的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**，更新后结果对应公式中的$k^R$。
-  - dequantScaleX（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - dequantScaleWDq（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - dequantScaleWUqQr（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - dequantScaleWDkvKr（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - quantScaleCkv（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - quantScaleCkr（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - smoothScalesCq（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - dequantScaleXOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - dequantScaleWDqOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - dequantScaleWUqQrOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - dequantScaleWDkvKrOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - quantScaleCkvOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - quantScaleCkrOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - smoothScalesCqOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
   - rmsnormEpsilonCq（double，计算输入）：表示计算$c^Q$的RmsNorm公式中的$\epsilon$参数，用户不特意指定时建议传入1e-05。
   - rmsnormEpsilonCkv（double，计算输入）：表示计算$c^{KV}$的RmsNorm公式中的$\epsilon$参数，用户不特意指定时建议传入1e-05。
-  - cacheMode（char\*，计算输入）：表示kvCache的模式，支持"PA_BSND"，"PA_NZ"，用户不特意指定时建议传入"PA_BSND"。
-  - query（aclTensor\*，计算输出）：表示Query的输出tensor，对应公式中的$q^N$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - queryRope（aclTensor\*，计算输出）：表示Query位置编码的输出tensor，对应公式中的$q^R$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - cacheModeOptional（char\*，计算输入）：表示kvCache的模式，支持"PA_BSND"，"PA_NZ"，用户不特意指定时建议传入"PA_BSND"。
+  - queryOut（aclTensor\*，计算输出）：表示Query的输出tensor，对应公式中的$q^N$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - queryRopeOut（aclTensor\*，计算输出）：表示Query位置编码的输出tensor，对应公式中的$q^R$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - workspaceSize（uint64_t\*，计算输出）：返回需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor\*\*，计算输出）：返回op执行器，包含了算子计算流程。
 
