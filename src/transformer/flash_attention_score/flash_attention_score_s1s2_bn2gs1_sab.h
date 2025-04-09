@@ -833,7 +833,7 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     extraInfo.s2RealSizeAlign64 = extraInfo.s2AlignedSize;
     extraInfo.s2RealSizeFloorAlign8 = extraInfo.s2RealSize / 8 * 8;
     extraInfo.s2LastLoop = false;
-    if (extraInfo.s2StartIdx + (extraInfo.s2LoopCount + 1) * extraInfo.s2RealSize > extraInfo.s2EndIdx) {
+    if (extraInfo.s2StartIdx + (extraInfo.s2LoopCount + 1) * extraInfo.s2RealSize >= extraInfo.s2EndIdx) {
         extraInfo.s2RealSize = extraInfo.s2EndIdx - extraInfo.s2LoopCount * extraInfo.s2RealSize - extraInfo.s2StartIdx;
         extraInfo.s2AlignedSize = Align(extraInfo.s2RealSize);
         extraInfo.s2RealSizeAlign64 = CeilDiv(extraInfo.s2RealSize, 64) * 64;
