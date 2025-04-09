@@ -2441,7 +2441,6 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .actualSharedPrefixLen = {nullptr, nullptr},
                                           .queryRope = {nullptr, nullptr},
                                           .keyRope = {nullptr, nullptr},
-                                          .keyRopeAntiquantScale = {nullptr, nullptr},
                                           .attenOut = {nullptr, nullptr},
                                           .numHeads = nullptr,
                                           .scaleValue = nullptr,

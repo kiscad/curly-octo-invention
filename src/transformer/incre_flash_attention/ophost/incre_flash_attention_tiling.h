@@ -189,7 +189,6 @@ struct IncreFlashAttentionContext {
     OptionalParaInfo actualSharedPrefixLen;
     OptionalParaInfo queryRope;
     OptionalParaInfo keyRope;
-    OptionalParaInfo keyRopeAntiquantScale;
 
     RequiredParaInfo attenOut;
     const uint32_t *numHeads;
