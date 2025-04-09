@@ -46,6 +46,7 @@ static const size_t VALUE_SHARED_PREFIX_INDEX = 22;
 static const size_t ACTUAL_SHARED_PREFIX_LEN_INDEX = 23;
 static const size_t QUERY_ROPE_INDEX = 24;
 static const size_t KEY_ROPE_INDEX = 25;
+static const size_t KEY_ROPE_ANTIQUANT_SCALE_INDEX = 26;
 
 static const size_t ATTR_N_INDEX = 0;
 static const size_t ATTR_SCALE_INDEX = 1;
@@ -112,6 +113,7 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     auto actualSharedPrefixLenGe = host_api_ctx->GetOptionalInputTensor(ACTUAL_SHARED_PREFIX_LEN_INDEX);
     auto queryRopeGe = host_api_ctx->GetOptionalInputTensor(QUERY_ROPE_INDEX);
     auto keyRopeGe = host_api_ctx->GetOptionalInputTensor(KEY_ROPE_INDEX);
+    auto keyRopeAntiquantScaleGe = host_api_ctx->GetOptionalInputTensor(KEY_ROPE_ANTIQUANT_SCALE_INDEX);
 
     std::vector<int64_t> actSeqArray;
     if (actualSeqLengthsGe != nullptr) {
@@ -190,7 +192,8 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
         aclnnFusedInferAttentionScoreV3, query, ge_tenserListKey, ge_tenserListValue, pseShiftGe, attenMaskGe,
         actSeqArray, actSeqArrayKv, deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScaleGe,
         antiquantOffsetGe, blocktableGe, queryPaddingGe, kvPaddingGe, keyAntiquantScaleGe, keyAntiquantOffsetGe,
-        valueAntiquantScaleGe, valueAntiquantOffsetGe, keySharedPrefixGe, valueSharedPrefixGe, actSeqSharedPrefix, queryRopeGe, keyRopeGe,
+        valueAntiquantScaleGe, valueAntiquantOffsetGe, keySharedPrefixGe, valueSharedPrefixGe, actSeqSharedPrefix, 
+        queryRopeGe, keyRopeGe, keyRopeAntiquantScaleGe,
         numHeads, dScaleValue, preTokens, nextTokens, layout, kvHeadNum, sparseMode, innerPrecise, blockSize,
         antiquantMode, softmaxLseFlag, keyAntiquantMode, valueAntiquantMode, output, softmaxLse);
 

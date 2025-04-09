@@ -395,6 +395,12 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.queryRope.desc = context.GetOptionalInputDesc(QUERY_ROPE_INDEX);
     ifaContext.keyRope.tensor = context.GetOptionalInputTensor(KEY_ROPE_INDEX);
     ifaContext.keyRope.desc = context.GetOptionalInputDesc(KEY_ROPE_INDEX);
+    ifaContext.keyRopeAntiquantScale.tensor = context.GetOptionalInputTensor(KEY_ROPE_ANTIQUANT_SCALE_INDEX);
+    ifaContext.keyRopeAntiquantScale.desc = context.GetOptionalInputDesc(KEY_ROPE_ANTIQUANT_SCALE_INDEX);
+
+    OPS_ERR_IF((ifaContext.keyRopeAntiquantScale.tensor != nullptr) || (ifaContext.keyRopeAntiquantScale.desc != nullptr),
+        OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "keyRopeAntiquantScale is not supoorted"),
+        return ge::GRAPH_FAILED);
 
     auto attrs = context.GetAttrs();
     OPS_ERR_IF(attrs == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "attrs got from ge is nullptr"),
@@ -568,6 +574,7 @@ ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .actualSharedPrefixLen = {nullptr, nullptr}, // Initialize ifa context
                                               .queryRope = {nullptr, nullptr},
                                               .keyRope = {nullptr, nullptr},
+                                              .keyRopeAntiquantScale = {nullptr, nullptr},
                                               .attenOut = {nullptr, nullptr},
                                               .numHeads = nullptr,
                                               .scaleValue = nullptr,

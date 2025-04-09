@@ -47,6 +47,7 @@ constexpr uint32_t VALUE_SHARED_PREFIX_INDEX = 22;
 constexpr uint32_t ACTUAL_SHARED_PREFIX_LEN_INDEX = 23;
 constexpr uint32_t QUERY_ROPE_INDEX = 24;
 constexpr uint32_t KEY_ROPE_INDEX = 25;
+constexpr uint32_t KEY_ROPE_ANTIQUANT_SCALE_INDEX = 26;
 } // namespace optiling
 
 #endif // FUSED_INFER_ATTENTION_SCORE_TILING_INPUT_INDEX_H
