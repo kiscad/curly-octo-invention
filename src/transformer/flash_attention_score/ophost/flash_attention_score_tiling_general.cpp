@@ -2723,8 +2723,13 @@ protected:
         s1BasicBlock = std::min(s1BasicBlock, alignedS1);
         s1BasicBlock = std::min(maxS1BaseSize_, s1BasicBlock);
         dVec2BasicBlock_ = alignedD;
-        s1Vec2BasicBlock_ = blockBUBSizeLimit_ / dVec2BasicBlock_ / FRACTAL_NUM * FRACTAL_NUM *
-                            DATA_TYPE_FP16 / inputDtypeBytes;
+        if (dVec2BasicBlock_ <= S1_VEC2_BASE_SIZE_MAX) {
+            s1Vec2BasicBlock_ = blockBUBSizeLimit_ / dVec2BasicBlock_ / FRACTAL_NUM * FRACTAL_NUM *
+                                DATA_TYPE_FP16 / inputDtypeBytes;
+        } else {
+            s1Vec2BasicBlock_ = blockBUBSizeLimit_ / dVec2BasicBlock_ *
+                                DATA_TYPE_FP16 / inputDtypeBytes;
+        }
         s1Vec2BasicBlock_ = std::min(s1Vec2BasicBlock_, alignedS1);
     }
 
