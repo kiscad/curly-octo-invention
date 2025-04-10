@@ -1593,8 +1593,14 @@ void IFATiling::SetDealBN2Num()
 
 bool IFATiling::CalcUbBmm()
 {
-    mmResUbSize_ = msdIterNum_ * nNumOfQInOneGroup_ * sInnerSizeAlign_ * qSeqSize_;
-    bmm2ResUbSize_ = msdIterNum_ * nNumOfQInOneGroup_ * headDimAlign_ * qSeqSize_;
+    uint32_t cubeMSize = nNumOfQInOneGroup_ * qSeqSize_;
+    if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+        if (cubeMSize > gMax_) {
+            cubeMSize = gMax_;
+        }
+    }
+    mmResUbSize_ = msdIterNum_ * sInnerSizeAlign_ * cubeMSize;
+    bmm2ResUbSize_ = msdIterNum_ * headDimAlign_ * cubeMSize;
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
         SetDealBN2Num();
         mmResUbSize_ *= dealBN2Num_;
