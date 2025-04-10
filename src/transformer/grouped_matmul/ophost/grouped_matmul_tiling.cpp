@@ -45,9 +45,6 @@ constexpr int64_t BEST_L1_PARTA = 256 * 1024;
 constexpr int64_t BEST_L1_PARTB = 128 * 1024;
 constexpr uint32_t L1_PARTA_SIZE = 256 * 1024;
 constexpr int32_t BEST_BASEN = 256;
-constexpr int32_t BEST_BASEN_QUANT_ONE_GROUP = 128;
-constexpr int32_t BEST_BASEM_QUANT_ONE_GROUP = 256;
-constexpr int32_t BEST_BASEK_QUANT_ONE_GROUP = 128;
 constexpr int32_t BEST_BASEN_MSD = 512;
 constexpr int32_t BEST_UB_BASEK = 256;
 constexpr int32_t BEST_UB_BASEN = 512;
@@ -162,7 +159,6 @@ class GMMTiling {
                                int64_t mInMM, uint32_t& mmStepKa, uint32_t& mmStepKb);
   ge::graphStatus SetBias(const gert::TilingContext* context, matmul_tiling::MultiCoreMatmulTiling& mm) const;
   int32_t FindBestSingleNPertoken(const uint32_t aicNum) const;
-  void FindBestUsedCoreNumOneGroup(const uint32_t aicNum);
   ge::graphStatus SetWorkspscesPerTokenQuant(const uint32_t aicNum, size_t* workspaces);
   void SetTilingDataIsSingleTensor();
   ge::graphStatus GetPerGroupNum(const gert::TilingContext* context);
@@ -577,9 +573,6 @@ ge::graphStatus GMMTiling::DivideUbAndSetWorkspace(gert::TilingContext* context,
     OPS_ERR_IF(SetWorkspscesPerTokenQuant(aicNum, workspaces) != ge::GRAPH_SUCCESS,
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetWorkspscesPerTokenQuant failed."),
                return ge::GRAPH_FAILED);
-  } else if (xDType_ == ge::DT_INT8 && yDtype_ == ge::DT_INT32) {
-    FindBestUsedCoreNumOneGroup(aicNum);
-    return ge::GRAPH_SUCCESS;
   }
   OPS_ERR_IF(GMMSetUbDivideBlk() != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
@@ -617,18 +610,6 @@ int32_t GMMTiling::FindBestSingleNPertoken(const uint32_t aicNum) const {
   return bestSingleN;
 }
 
-void GMMTiling::FindBestUsedCoreNumOneGroup(const uint32_t aicNum) {
-  if (groupNum_ > 1) {
-    return;
-  }
-  uint32_t totalCoreNums = CeilDiv(maxN_, baseN_);
-  // 3: if cube iterNum less or equal to 3, and more than half cores are unused in last iter, use less cores each iter
-  if ((aicNum * 3 > totalCoreNums && totalCoreNums % aicNum <= aicNum / 2) || totalCoreNums < aicNum) {  // 2: half of aicNum
-    uint32_t  cubeIterNum = CeilDiv(totalCoreNums, aicNum);
-    usedCoreNum_ = CeilDiv(totalCoreNums, cubeIterNum);
-  }
-}
-
 ge::graphStatus GMMTiling::SetWorkspscesPerTokenQuant(const uint32_t aicNum, size_t* workspaces) {
   if (aicNum == 0) {  // invaild value
     return ge::GRAPH_FAILED;
@@ -640,7 +621,6 @@ ge::graphStatus GMMTiling::SetWorkspscesPerTokenQuant(const uint32_t aicNum, siz
     int32_t bestSingleN = FindBestSingleNPertoken(aicNum);
     tilingData.gmmBaseParams.set_singleN(bestSingleN);
   } else {
-    FindBestUsedCoreNumOneGroup(aicNum);
     // 4： when do cv parallelism, four pieces of workspace are used for storing four cycles of matmul output
     workspaces[0] += 4 * baseM_ * baseN_ * usedCoreNum_ * sizeof(int32_t);
   }
@@ -1021,12 +1001,6 @@ ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const
   // 2048: min n for a16w8 msd to set baseN 512
   if (isA16W8Msd_ && maxN_ >= 2048 && !transposeWeight_) {
     baseN_ = BEST_BASEN_MSD;
-  } else if (xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8 && groupNum_ == 1) {
-    baseN_ = BEST_BASEN_QUANT_ONE_GROUP;
-    baseM_ = BEST_BASEM_QUANT_ONE_GROUP;
-    baseK_ = BEST_BASEK_QUANT_ONE_GROUP;
-    baseM_ = baseM_ > maxM_ ? SixteenAlign(maxM_, true) : baseM_;
-    return ge::GRAPH_SUCCESS;
   } else {
     baseN_ = BEST_BASEN;
   }

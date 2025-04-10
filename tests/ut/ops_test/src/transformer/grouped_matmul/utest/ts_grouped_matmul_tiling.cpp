@@ -237,7 +237,7 @@ const auto Tc_GroupedMatmul_Tiling_Case = ::testing::Values(
     GroupedMatmulCase( /* quant int32 weight NZ */
         "GroupedMatmul_Case12", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
-               ExpectInfo(true, 0, 8)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */        
+               ExpectInfo(true, 0, ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */        
         Param({GenTensorList("x", {{120, 8192}}, ge::DataType::DT_INT8),
                GenTensorList("weight", {{1, 32, 512, 16, 32}}, ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ),   
                GenTensorList("bias", {{0}}, ge::DataType::DT_INT32),
@@ -253,7 +253,7 @@ const auto Tc_GroupedMatmul_Tiling_Case = ::testing::Values(
     GroupedMatmulCase( /* per token quant weight NZ */
         "GroupedMatmul_Case13", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
-               ExpectInfo(true, 0, 8)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */        
+               ExpectInfo(true, 0, ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */        
         Param({GenTensorList("x", {{120, 8192}}, ge::DataType::DT_INT8),
                GenTensorList("weight", {{1, 32, 512, 16, 32}}, ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ),   
                GenTensorList("bias", {{0}}, ge::DataType::DT_INT32),
