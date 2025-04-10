@@ -40,7 +40,8 @@ extern aclnnStatus aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
     const aclTensor *blockTable, const aclTensor *queryPaddingSize, const aclTensor *kvPaddingSize,
     const aclTensor *keyAntiquantScale, const aclTensor *keyAntiquantOffset, const aclTensor *valueAntiquantScale,
     const aclTensor *valueAntiquantOffset, const aclTensor *keySharedPrefix, const aclTensor *valueSharedPrefix,
-    const aclIntArray *actualSharedPrefixLen, const aclTensor *query_rope, const aclTensor *key_rope, 
+    const aclIntArray *actualSharedPrefixLen, const aclTensor *query_rope,
+    const aclTensor *key_rope, const aclTensor *keyRopeAntiquantScale,
     int64_t numHeads, double scaleValue, int64_t preTokens,
     int64_t nextTokens, char *inputLayout, int64_t numKeyValueHeads, int64_t sparseMode, int64_t innerPrecise,
     int64_t blockSize, int64_t antiquantMode, bool softmaxLseFlag, int64_t keyAntiquantMode, int64_t valueAntiquantMode,
@@ -151,6 +152,7 @@ aclnnStatus aclnnFusedInferAttentionScoreV3GetWorkspaceSize(
     const aclIntArray *actualSharedPrefixLenOptional,
     const aclTensor *queryRopeOptional,
     const aclTensor *keyRopeOptional,
+    const aclTensor *keyRopeAntiquantScaleOptional,
     int64_t numHeads, double scaleValue, int64_t preTokens,
     int64_t nextTokens, char *inputLayout, int64_t numKeyValueHeads,
     int64_t sparseMode, int64_t innerPrecise, int64_t blockSize,
@@ -183,7 +185,8 @@ aclnnStatus aclnnFusedInferAttentionScoreV3GetWorkspaceSize(
         quantOffset2Optional, antiquantScaleOptional, antiquantOffsetOptional, blockTableOptional,
         queryPaddingSizeOptional, kvPaddingSizeOptional, keyAntiquantScaleOptional, keyAntiquantOffsetOptional,
         valueAntiquantScaleOptional, valueAntiquantOffsetOptional, tensorKeySharedPrefixOptional,
-        tensorValueSharedPrefixOptional, actualSharedPrefixLenOptional, queryRopeOptional, keyRopeOptional, numHeads, scaleValue, preTokens, nextTokens,
+        tensorValueSharedPrefixOptional, actualSharedPrefixLenOptional, queryRopeOptional,
+        keyRopeOptional, keyRopeAntiquantScaleOptional, numHeads, scaleValue, preTokens, nextTokens,
         inputLayout, numKeyValueHeads, sparseMode, innerPrecise, blockSize, antiquantMode, softmaxLseFlag,
         keyAntiquantMode, valueAntiquantMode, attentionOut, placeHolder, workspaceSize, executor);
     if (softmaxLseFlag == false) {
