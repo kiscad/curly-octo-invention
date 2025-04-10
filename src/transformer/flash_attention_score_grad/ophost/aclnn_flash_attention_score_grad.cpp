@@ -150,9 +150,6 @@ static int64_t getSeqLenQSum(const aclIntArray *actualSeqQLenOptional) {
 bool CheckTndIsNeedPad(const FagInShapeInfo &fagShape, const aclIntArray *actualSeqQLenOptional,
                        const aclIntArray *actualSeqKvLenOptional, int64_t dDim, double keepProb)
 {
-    if (fagShape.inputLayoutStr == "TND" && fagShape.dDim % HEAD_DIM_8 == 0) {
-        return false;
-    }
     int64_t sKvLenMax = 0;
     int64_t sQLenSum = 0;
     int64_t deterministicValue = 0;
@@ -163,6 +160,9 @@ bool CheckTndIsNeedPad(const FagInShapeInfo &fagShape, const aclIntArray *actual
         return true;
     }
     OP_LOGD("Fag aclnn deterministic is = %ld.", deterministicValue);
+    if (fagShape.inputLayoutStr == "TND" && fagShape.dDim % HEAD_DIM_8 == 0 && !deterministicValue) {
+        return false;
+    }
     // TND并且是非确定性计算
     if (fagShape.inputLayoutStr == "TND" && deterministicValue == 0 &&
         actualSeqQLenOptional != nullptr && actualSeqKvLenOptional != nullptr) {
