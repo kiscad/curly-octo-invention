@@ -10,7 +10,7 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
 
 ## 功能描述
 
--   算子功能：适配增量&全量推理场景的FlashAttention算子，既可以支持全量计算场景（PromptFlashAttention），也可支持增量计算场景（IncreFlashAttention）。当Query矩阵的S为1，进入IncreFlashAttention分支，其余场景进入PromptFlashAttention分支。FusedInferAttentionScoreV3相比于FusedInferAttentionScoreV2增加了queryRopeOptional,keyRopeOptional和keyRopeAntiquantScale参数(该参数当前版本暂不支持)。
+-   算子功能：适配增量&全量推理场景的FlashAttention算子，既可以支持全量计算场景（PromptFlashAttention），也可支持增量计算场景（IncreFlashAttention）。当Query矩阵的S为1，进入IncreFlashAttention分支，其余场景进入PromptFlashAttention分支。相比于FusedInferAttentionScoreV2，本接口新增queryRopeOptional、keyRopeOptional、keyRopeAntiquantScaleOptional参数。
 -   计算公式：详细内容可参考[PromptFlashAttentionV3](PromptFlashAttentionV3.md)及[IncreFlashAttentionV4](IncreFlashAttentionV4.md)。
 
 ## 实现原理
@@ -47,13 +47,13 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
         -  Q_S为1时建议shape输入(B,KV_S); (B,1,KV_S); (B,1,1,KV_S)。
     
         其中Q_S为query的shape中的S，KV_S为key和value的shape中的S，但如果Q_S、KV_S非16或32对齐，可以向上取到对齐的S。综合约束请见[约束与限制](#约束与限制)。
-        
-    - actualSeqLengthsOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，代表不同Batch中query的有效Sequence Length，数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和query的shape的S长度相同。限制：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length，Q_S为1时该参数无效。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。当query的inputLayout为TND时，该入参必须传入，且该入参的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值。
-    
-    - actualSeqLengthsKvOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可传入nullptr，代表不同Batch中key/value的有效Sequence Length。数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和key/value的shape的S长度相同。限制：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND时，该入参必须传入，且该入参的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值。
-    
+
+    - actualSeqLengthsOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，代表不同Batch中query的有效Sequence Length，数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和query的shape的S长度相同。限制：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length，Q_S为1时该参数无效。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。当query的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值。
+
+    - actualSeqLengthsKvOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可传入nullptr，代表不同Batch中key/value的有效Sequence Length。数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和key/value的shape的S长度相同。限制：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND时，该入参必须传入，且该入参元素的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值。
+
     - deqScale1Optional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持UINT64, FLOAT32。[数据格式](common/数据格式.md)支持ND，表示BMM1后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr，综合约束请见[约束与限制](#约束与限制)。
-    
+
     - quantScale1Optional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT32。[数据格式](common/数据格式.md)支持ND，表示BMM2前面的量化因子，支持per-tensor。 如不使用该功能时可传入nullptr，综合约束请见[约束与限制](#约束与限制)。
     
     - deqScale2Optional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持UINT64, FLOAT32。[数据格式](common/数据格式.md)支持ND，表示BMM2后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr，综合约束请见[约束与限制](#约束与限制)。
@@ -86,11 +86,11 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
     
     - actualSharedPrefixLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可传入nullptr，代表keySharedPrefix/valueSharedPrefix的有效Sequence Length。数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和keySharedPrefix/valueSharedPrefix的s长度相同。限制：该入参中的有效Sequence Length应该不大于keySharedPrefix/valueSharedPrefix中的Sequence Length。
 
-    - queryRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的query的rope信息，数据类型支持FLOAT16、BFLOAT16、INT8，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。仅支持Q_S等于1，其余场景该参数无效。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+    - queryRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的query的rope信息，数据类型支持FLOAT16、BFLOAT16，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。仅支持Q_S等于1-16，其余场景该参数无效。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
 
-    - keyRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的key的rope信息，数据类型支持FLOAT16、BFLOAT16、INT8，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。仅支持Q_S等于1，其余场景该参数无效。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+    - keyRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的key的rope信息，数据类型支持FLOAT16、BFLOAT16，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。仅支持Q_S等于1-16，其余场景该参数无效。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
 
-    - keyRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的key的rope信息的反量化因子，数据类型支持FLOAT16、BFLOAT16，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND，支持per-channel场景。D维度需要与keyRopeOptional的D维度相同。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+    - keyRopeAntiquantScaleOptional（aclTensor*，计算输入）：Device侧的aclTensor，表示MLA结构中的key的rope信息的反量化因子。预留参数，当前版本不生效，传入nullptr即可。
 
     - numHeads（int64\_t，计算输入）：Host侧的int，代表query的head个数，数据类型支持INT64，在BNSD场景下，需要与shape中的query的N轴shape值相同，否则执行异常。
     
@@ -100,14 +100,14 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
     
     - nextTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和后几个Token计算关联。数据类型支持INT64。用户不特意指定时可传入默认值2147483647，Q_S为1时该参数无效。
     
-    - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND，仅支持Q_S大于1)、TND(不支持左padding、tensorlist、pse、page attention、伪量化、全量化、后量化，仅支持Q_S大于1)。用户不特意指定时可传入默认值"BSH"。
+    - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND，仅支持Q_S大于1)、TND(不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化，综合约束请见[约束与限制](#约束与限制))。用户不特意指定时可传入默认值"BSH"。
     
        **说明**：
        query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N、T表示所有Batch输入样本序列长度的累加和。
     
     - numKeyValueHeads（int64\_t，计算输入）：Host侧的int，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景，数据类型支持INT64。用户不特意指定时可传入默认值0，表示key/value和query的head个数相等，需要满足numHeads整除numKeyValueHeads，numHeads与numKeyValueHeads的比值不能大于64。在BSND、BNSD、BNSD_BSND场景下，还需要与shape中的key/value的N轴shape值相同，否则执行异常。
     
-    - sparseMode（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT64。Q_S为1时该参数无效。inputLayout为TND时，sparseMode仅支持0/3。
+    - sparseMode（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT64。Q_S为1且不带rope输入时该参数无效。inputLayout为TND时，sparseMode仅支持0/3。
       -   sparseMode为0时，代表defaultMask模式，如果attenmask未传入则不做mask操作，忽略preTokens和nextTokens（内部赋值为INT\_MAX）；如果传入，则需要传入完整的attenmask矩阵（S1 \* S2），表示preTokens和nextTokens之间的部分需要计算。
       -   sparseMode为1时，代表allMask，必须传入完整的attenmask矩阵（S1 \* S2）。
       -   sparseMode为2时，代表leftUpCausal模式的mask，需要传入优化后的attenmask矩阵（2048\*2048）。
@@ -146,7 +146,7 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
     
     - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，数据类型支持FLOAT16、BFLOAT16、INT8。[数据格式](common/数据格式.md)支持ND。限制：当inputLayout为BNSD_BSND时，输入query的shape是BNSD，输出shape为BSND；其余情况该入参的shape需要与入参query的shape保持一致。
     
-    - softmaxLse（aclTensor\*，计算输出）：ring attention算法对query乘key的结果，先取max得到softmax_max。query乘key的结果减去softmax_max, 再取exp，接着求sum，得到softmax_sum。最后对softmax_sum取log，再加上softmax_max得到的结果。用户不特意指定时可传入默认值nullptr。数据类型支持FLOAT32，softmaxLseFlag为True时,shape必须为[B,N,Q_S,1],数据为inf的代表无效数据；softmaxLseFlag为False时，如果softmaxLse传入的Tensor非空，则直接返回该Tensor数据，如果softmaxLse传入的是nullptr，则返回shape为{1}全0的Tensor。
+    - softmaxLse（aclTensor\*，计算输出）：ring attention算法对query乘key的结果，先取max得到softmax_max。query乘key的结果减去softmax_max, 再取exp，接着求sum，得到softmax_sum。最后对softmax_sum取log，再加上softmax_max得到的结果。用户不特意指定时可传入默认值nullptr。数据类型支持FLOAT32，softmaxLseFlag为True时,一般情况下,shape必须为[B,N,Q_S,1],当inputLayout为TND时,shape必须为[T,N,1]。数据为inf的代表无效数据；softmaxLseFlag为False时，如果softmaxLse传入的Tensor非空，则直接返回该Tensor数据，如果softmaxLse传入的是nullptr，则返回shape为{1}全0的Tensor。
     
     - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
     
@@ -181,9 +181,6 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
 -   该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
 -   入参为空的处理：算子内部需要判断参数query是否为空，如果是空则直接返回。参数query不为空Tensor，参数key、value为空tensor（即S2为0），则attentionOut填充为全零。attentionOut为空Tensor时，AscendCLNN框架会处理。其余在上述参数说明中标注了"可传入nullptr"的入参为空指针时，不进行处理。
 -   参数key、value中对应tensor的shape需要完全一致；非连续场景下 key、value的tensorlist中的batch只能为1，个数等于query的B，N和D需要相等。由于tensorlist限制, 非连续场景下B不能大于256。
--   rope旋转编码约束：
-    - 输入query的S小于等于16
-    - 入参key_rope、value_rope需要同时存在。  
 - int8量化相关入参数量与输入、输出[数据格式](common/数据格式.md)的综合限制：
     - 输入为INT8，输出为INT8的场景：入参deqScale1、quantScale1、deqScale2、quantScale2需要同时存在，quantOffset2可选，不传时默认为0。
     - 输入为INT8，输出为FLOAT16的场景：入参deqScale1、quantScale1、deqScale2需要同时存在，若存在入参quantOffset2 或 quantScale2（即不为nullptr），则报错并返回。
@@ -197,6 +194,23 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
     - 支持对称量化和非对称量化：
       - 非对称量化模式下， antiquantScale和antiquantOffset参数需同时存在。
       - 对称量化模式下，antiquantOffset可以为空（即nullptr）；当antiquantOffset参数为空时，执行对称量化，否则执行非对称量化。
+-   TND场景下query，key，value输入的综合限制：
+    - T小于等于65536;
+    - N等于8/16/32/64/128，且Q_N、K_N、V_N相等;
+    - Q_D、K_D等于192，V_D等于128/192;
+    - 数据类型仅支持BFLOAT16；
+    - sparse模式仅支持sparse=0且不传mask，或sparse=3且传入mask；
+    - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv。
+-   queryRope和keyRope参数约束：
+    - queryRope的数据类型、数据格式与query一致，配置时要求query的s为1-16、n为32、64、128，d为512，queryRope的shape中b、n、s与query一致，d为64。
+    - keyRope的数据类型、数据格式与key一致，配置时要求key的n为1，d为512，keyRope的shape中b、n、s与key一致，d为64。
+    - queryRope和keyRope要求同时配置或同时不配置，不支持只配置其中一个。
+    - 输入queryRope和keyRope时，仅支持如下特性：
+      - sparse：sparse=0且不传mask，或sparse=3且传入mask；
+      - dtype：FP16、BF16；
+      - key&value支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
+      - inputLayout：BSH、BSND、BNSD，其中NZ输入不支持BNSD；
+      - 必须开启page attention：blockSize支持16、128，其中NZ输入不支持配置16。
 
 - **当Q_S大于1时**：
    -   query，key，value输入，功能使用限制如下：
@@ -208,11 +222,6 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
               - （3）B=20, Q_N=1, Q_S=2097152, D = 256, KV_N=1, KV_S=2097152;
               - （4）B=1, Q_N=10, Q_S=2097152, D = 512, KV_N=1, KV_S=2097152。
         -   query、key、value或attentionOut类型包含INT8时，D轴需要32对齐；query、key、value或attentionOut类型包含INT4时，D轴需要64对齐；类型全为FLOAT16、BFLOAT16时，D轴需16对齐。
-        -   TND场景下query，key，value输入的综合限制：
-              - T小于等于65536;
-              - N等于8/16/32/64/128，且Q_N、K_N、V_N相等;
-              - Q_D、K_D等于192，V_D等于128/192;
-              - 数据类型仅支持BFLOAT16。
    -   参数sparseMode当前仅支持值为0、1、2、3、4的场景，取其它值时会报错。
         -   sparseMode = 0时，attenMask如果为空指针,或者在左padding场景传入attenMask，则忽略入参preTokens、nextTokens。
         -   sparseMode = 2、3、4时，attenMask的shape需要为S,S或1,S,S或1,1,S,S,其中S的值需要固定为2048，且需要用户保证传入的attenMask为下三角，不传入attenMask或者传入的shape不正确报错。

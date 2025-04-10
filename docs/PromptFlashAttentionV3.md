@@ -74,14 +74,14 @@
       - 当传入长度为1时，所有Batch将使用相同的seqlen
       - 当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值
       - 其他长度的传入将不被支持
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64，支持TND格式。当query的inputLayout为TND时，该入参必须传入，且该入参的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64，支持TND格式。当query的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与key/value的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过key/value中对应batch的序列长度。关于seqlen的传入长度有以下规则：
       - 当传入长度为1时，所有Batch将使用相同的seqlen
       - 当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值
       - 其他长度的传入将不被支持
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64，支持TND格式。当key/value的inputLayout为TND时，该入参必须传入，且该入参的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64，支持TND格式。当key/value的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值
       - Atlas 推理系列加速卡产品：仅支持nullptr
 
   - deqScale1（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，表示BMM1后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
@@ -117,7 +117,7 @@
       - Atlas 推理系列加速卡产品：仅支持取值0和2147483647
 
   - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND（输入为BNSD时，输出格式为BSND）。用户不特意指定时可传入默认值"BSH"。
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：支持TND（不支持左padding、tensorlist、pse、page attention、伪量化、全量化、后量化，仅支持Q_S大于1）
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：支持TND（不支持pse、全量化、后量化）
       - Atlas 推理系列加速卡产品：当前不支持TND
 
      **说明：**
@@ -201,7 +201,9 @@
               -   T小于等于65536;
               -   N等于8/16/32/64/128，且Q_N、K_N、V_N相等;
               -   Q_D、K_D等于192，V_D等于128/192;
-              -   数据类型仅支持BFLOAT16。
+              -   数据类型仅支持BFLOAT16;
+              -   sparse模式仅支持sparse=0且不传mask，或sparse=3且传入mask；
+              -   当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv。
     -   Atlas 推理系列加速卡产品： 
         -   支持B轴小于等于128；
         -   支持N轴小于等于256；   
