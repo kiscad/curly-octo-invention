@@ -32,6 +32,30 @@ extern "C" {
 namespace {
 const uint64_t INT4_NUMS_IN_INT32 = 8;
 
+/**
+ * @brief for acl graph calculates the max workspace size based on the specific calculation process.
+ * declaration here for testcase to use by extern the interface
+ * @domain aclnn_ops_infer
+ */
+__attribute__((visibility("default"))) aclnnStatus aclnnFusedInferAttentionScoreV3GetMaxWorkspaceSize(
+    const aclTensor *query, const aclTensorList *key, const aclTensorList *value, const aclTensor *pseShiftOptional,
+    const aclTensor *attenMaskOptional, const aclIntArray *actualSeqLengthsOptional,
+    const aclIntArray *actualSeqLengthsKvOptional, const aclTensor *deqScale1Optional,
+    const aclTensor *quantScale1Optional, const aclTensor *deqScale2Optional, const aclTensor *quantScale2Optional,
+    const aclTensor *quantOffset2Optional, const aclTensor *antiquantScaleOptional,
+    const aclTensor *antiquantOffsetOptional, const aclTensor *blockTableOptional,
+    const aclTensor *queryPaddingSizeOptional, const aclTensor *kvPaddingSizeOptional,
+    const aclTensor *keyAntiquantScaleOptional, const aclTensor *keyAntiquantOffsetOptional,
+    const aclTensor *valueAntiquantScaleOptional, const aclTensor *valueAntiquantOffsetOptional,
+    const aclTensor *keySharedPrefixOptional, const aclTensor *valueSharedPrefixOptional,
+    const aclIntArray *actualSharedPrefixLenOptional, const aclTensor *queryRopeOptional,
+    const aclTensor *keyRopeOptional, const aclTensor *keyRopeAntiquantScaleOptional,
+    int64_t numHeads, double scaleValue, int64_t preTokens,
+    int64_t nextTokens, char *inputLayout, int64_t numKeyValueHeads, int64_t sparseMode, int64_t innerPrecise,
+    int64_t blockSize, int64_t antiquantMode, bool softmaxLseFlag, int64_t keyAntiquantMode, int64_t valueAntiquantMode,
+    const aclTensor *attentionOut, const aclTensor *softmaxLse, uint64_t *workspaceSize, aclOpExecutor **executor);
+
+
 extern aclnnStatus aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
     const aclTensor *query, const aclTensorList *key, const aclTensorList *value, const aclTensor *pseShift,
     const aclTensor *attenMask, const aclIntArray *actualSeqLengths, const aclIntArray *actualSeqLengthsKv,
@@ -126,6 +150,108 @@ void PrefixTensorPreProcessV3(const aclTensor *keyPrefix, const aclTensor *value
     OP_LOGD("The conversion of kvPrefix from int32 to int4 is completed.");
 }
 
+aclnnStatus FakeArray(const aclIntArray *inArray, aclIntArray *&outArray) {
+    OP_LOGD("start fake array");
+    if (inArray != nullptr) {
+        OP_LOGD("input array is not nullptr");
+        uint64_t size = inArray->Size();
+        // tiling侧认为有tensor但没有data就是计算最大workspace
+        outArray = aclCreateIntArray(nullptr, size);
+        if (outArray == nullptr) {
+            OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "Try alloc array failed");
+            return ACLNN_ERR_INNER_NULLPTR;
+        }
+    }
+    OP_LOGD("end fake array");
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus aclnnFusedInferAttentionScoreV3GetMaxWorkspaceSize(
+    const aclTensor *query, const aclTensorList *key, const aclTensorList *value,
+    const aclTensor *pseShiftOptional,
+    const aclTensor *attenMaskOptional,
+    const aclIntArray *actualSeqLengthsOptional,
+    const aclIntArray *actualSeqLengthsKvOptional,
+    const aclTensor *deqScale1Optional,
+    const aclTensor *quantScale1Optional,
+    const aclTensor *deqScale2Optional,
+    const aclTensor *quantScale2Optional,
+    const aclTensor *quantOffset2Optional,
+    const aclTensor *antiquantScaleOptional,
+    const aclTensor *antiquantOffsetOptional,
+    const aclTensor *blockTableOptional,
+    const aclTensor *queryPaddingSizeOptional,
+    const aclTensor *kvPaddingSizeOptional,
+    const aclTensor *keyAntiquantScaleOptional,
+    const aclTensor *keyAntiquantOffsetOptional,
+    const aclTensor *valueAntiquantScaleOptional,
+    const aclTensor *valueAntiquantOffsetOptional,
+    const aclTensor *keySharedPrefixOptional,
+    const aclTensor *valueSharedPrefixOptional,
+    const aclIntArray *actualSharedPrefixLenOptional,
+    const aclTensor *queryRopeOptional,
+    const aclTensor *keyRopeOptional,
+    const aclTensor *keyRopeAntiquantScaleOptional,
+    int64_t numHeads, double scaleValue, int64_t preTokens,
+    int64_t nextTokens, char *inputLayout, int64_t numKeyValueHeads,
+    int64_t sparseMode, int64_t innerPrecise, int64_t blockSize,
+    int64_t antiquantMode, bool softmaxLseFlag, int64_t keyAntiquantMode, int64_t valueAntiquantMode,
+    const aclTensor *attentionOut, const aclTensor *softmaxLse, uint64_t *workspaceSize, aclOpExecutor **executor)
+{
+    OP_LOGD("start aclnnFusedInferAttentionScoreV3GetMaxWorkspaceSize");
+    const aclTensorList *tensorListKey = key;
+    const aclTensorList *tensorListValue = value;
+    TensorPreProcessV3(key, value, tensorListKey, tensorListValue);
+
+    const aclTensor *tensorKeySharedPrefixOptional = keySharedPrefixOptional;
+    const aclTensor *tensorValueSharedPrefixOptional = valueSharedPrefixOptional;
+    PrefixTensorPreProcessV3(keySharedPrefixOptional, valueSharedPrefixOptional, tensorKeySharedPrefixOptional,
+                           tensorValueSharedPrefixOptional);
+
+    const aclTensor *placeHolder = nullptr;
+    const aclTensor *tempTensor = nullptr;
+    if (softmaxLseFlag == false) {
+        std::vector<int64_t> shape = {0};
+        int64_t addr = 0xff;
+        tempTensor = aclCreateTensor(shape.data(), shape.size(), aclDataType::ACL_FLOAT, shape.data(), 0, ACL_FORMAT_ND,
+                                     shape.data(), shape.size(), (void *)&addr);
+        placeHolder = tempTensor;
+    } else {
+        placeHolder = softmaxLse;
+    }
+
+    aclIntArray *fakeActualSeqLengthsOptional{nullptr};
+    aclIntArray *fakeActualSeqLengthsKvOptional{nullptr};
+    aclIntArray *fakeActualSharedPrefixLenOptional{nullptr};
+
+    // nullptr不处理， nullptr是空指针，这样不会影响原来就不传入actual seq length为空的逻辑
+    aclnnStatus ret = FakeArray(actualSeqLengthsOptional, fakeActualSeqLengthsOptional);
+    CHECK_RET_CODE(ret, "Try alloc fake actualSeqLengthsOptional failed");
+
+    ret = FakeArray(actualSeqLengthsKvOptional, fakeActualSeqLengthsKvOptional);
+    CHECK_RET_CODE(ret, "Try alloc fake actualSeqLengthsKvOptional failed");
+
+    ret = FakeArray(actualSharedPrefixLenOptional, fakeActualSharedPrefixLenOptional);
+    CHECK_RET_CODE(ret, "Try alloc fake actualSharedPrefixLenOptional failed");
+
+    ret = aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
+        query, tensorListKey, tensorListValue, pseShiftOptional, attenMaskOptional, fakeActualSeqLengthsOptional,
+        fakeActualSeqLengthsKvOptional, deqScale1Optional, quantScale1Optional, deqScale2Optional, quantScale2Optional,
+        quantOffset2Optional, antiquantScaleOptional, antiquantOffsetOptional, blockTableOptional,
+        queryPaddingSizeOptional, kvPaddingSizeOptional, keyAntiquantScaleOptional, keyAntiquantOffsetOptional,
+        valueAntiquantScaleOptional, valueAntiquantOffsetOptional, tensorKeySharedPrefixOptional,
+        tensorValueSharedPrefixOptional, fakeActualSharedPrefixLenOptional, queryRopeOptional,
+        keyRopeOptional, keyRopeAntiquantScaleOptional, numHeads, scaleValue, preTokens, nextTokens,
+        inputLayout, numKeyValueHeads, sparseMode, innerPrecise, blockSize, antiquantMode, softmaxLseFlag,
+        keyAntiquantMode, valueAntiquantMode, attentionOut, placeHolder, workspaceSize, executor);
+    if (softmaxLseFlag == false) {
+        aclDestroyTensor(tempTensor);
+    }
+    aclDestroyIntArray(fakeActualSeqLengthsOptional); // 只会成功，无需校验
+    aclDestroyIntArray(fakeActualSeqLengthsKvOptional);
+    aclDestroyIntArray(fakeActualSharedPrefixLenOptional);
+    return ret;
+}
 
 aclnnStatus aclnnFusedInferAttentionScoreV3GetWorkspaceSize(
     const aclTensor *query, const aclTensorList *key, const aclTensorList *value,

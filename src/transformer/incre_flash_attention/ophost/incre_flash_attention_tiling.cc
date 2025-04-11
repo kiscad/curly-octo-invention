@@ -545,6 +545,7 @@ ge::graphStatus IFATiling::ProcessOptionalTensors()
 ge::graphStatus IFATiling::ProcessActualSeqLen()
 {
     if (context_->actualSeqLengths.tensor == nullptr) {
+        OPS_LOG_D(context_->opName, "actual_seq_lengths is nullptr");
         maxActualseq_ = sMax_;
 
         // pa场景必须带actual_seq_lens；第1次tiling调用时(isWorkspace为true)
@@ -557,9 +558,11 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
         }
         return ge::GRAPH_SUCCESS;
     }
+    OPS_LOG_D(context_->opName, "actual_seq_lengths is not nullptr");
 
     actualSeqLenFlag_ = true;
     actualLenDims_ = context_->actualSeqLengths.tensor->GetShapeSize();
+    OPS_LOG_D(context_->opName, "number of elements in actual_seq_lengths is %u", actualLenDims_);
     if (actualLenDims_ == 0) {
         // pa场景必须带actual_seq_lens
         if (pageAttentionFlag_) {
@@ -580,6 +583,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
 
     const int64_t *actualLenData = context_->actualSeqLengths.tensor->GetData<int64_t>();
     if (actualLenData != nullptr) {
+        OPS_LOG_D(context_->opName, "data of actual_seq_lengths is not nullptr");
         uint32_t loop = ((actualLenDims_ == 1) && (kvListSeqLens_.size() == 1)) ? 1 : batchSize_;
         for (uint32_t i = 0; i < loop; i++) {
             int64_t actLen = (actualLenDims_ == 1) ? actualLenData[0] : actualLenData[i];
@@ -607,6 +611,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
             }
         }
     } else {
+        OPS_LOG_D(context_->opName, "data of actual_seq_lengths is nullptr");
         // pa场景必须带actual_seq_lens
         if (pageAttentionFlag_ && (!isWorkspace_)) {
             OPS_LOG_W(context_->opName, "data of actual_seq_lengths can not be nullptr in pageAttention scene");
