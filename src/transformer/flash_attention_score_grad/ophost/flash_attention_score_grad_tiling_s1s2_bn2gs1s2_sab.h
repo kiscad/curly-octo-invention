@@ -35,7 +35,8 @@ struct SameAbFuzzyBaseInfoParams { // 频繁使用的基础参数
     int64_t s1;
     int64_t s2;
     int64_t g;
-    int64_t d;
+    int64_t d; // query, key dim
+    int64_t value_d; // value dim
     uint32_t s1Align;
     int64_t s1Outer;
     uint32_t s1Inner;
@@ -85,10 +86,12 @@ struct SameAbFuzzyBaseInfoParams { // 频繁使用的基础参数
     uint32_t blockOuter;
     int64_t blockFactor;
 
-    int64_t qSize;
+    int64_t qSize; // 元素个数: tokens*head_num*group_ratio*head_dim
     int64_t kvSize;
+    int64_t vSize;
     int64_t qSizeAlign;
     int64_t kvSizeAlign;
+    int64_t vSizeAlign;
     int64_t dropMaskSize;
 
     uint32_t baseMN;

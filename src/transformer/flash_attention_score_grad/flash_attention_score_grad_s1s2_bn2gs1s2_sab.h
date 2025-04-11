@@ -174,6 +174,7 @@ public:
     using biasType2 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
 
     // policy 自定义
+    // dk => B,N2,1,S2,D
     Matmul<aType1, bType1, cType1, biasType1, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<nullptr, nullptr, nullptr>,
            AscendC::Impl::Detail::MM12ConstPolicySelector<DTEMPLATETYPE>::template Result> mm1;
     using modeTypeMm = typename AscendC::Conditional<
@@ -184,6 +185,7 @@ public:
                AscendC::Impl::Detail::MMDkvConstPolicySelector<DTEMPLATETYPE>::template Result>>::type;
     modeTypeMm mm3;
 
+    // dq => B,N2,G,S1,D
     using modeTypeMm4 = typename AscendC::Conditional<
         (MM2_OUT_FORMAT == CubeFormat::NZ),
         Matmul<aType2, bType2, cType2, biasType2, SAB_NORM_DISABLE_INIT, MatmulCallBackFunc<DataCopyOutForNz>,
@@ -275,7 +277,9 @@ protected:
     int64_t s1;
     int64_t s2;
     int64_t d;
+    int64_t value_d;
     int64_t dAlign;
+    int64_t value_dAlign;
     int64_t attenMaskDimS2;
 
     uint32_t baseMN;
@@ -407,7 +411,9 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::Init(
     s1 = TilingData->s1s2BNGS1S2BaseParams.s1;
     s2 = TilingData->s1s2BNGS1S2BaseParams.s2;
     d = TilingData->s1s2BNGS1S2BaseParams.d;
+    value_d = TilingData->s1s2BNGS1S2BaseParams.value_d;
     dAlign = (d + 15) / 16 * 16;
+    value_dAlign = (value_d + 15) / 16 * 16;
     attenMaskDimS2 = TilingData->s1s2BNGS1S2BaseParams.attenMaskS2Size;
 
     s1Token = TilingData->s1s2BNGS1S2BaseParams.s1Token;
@@ -449,6 +455,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::Init(
     int64_t maskPreBlockTotal = TilingData->preTilingData.maskPreBlockTotal;
     int64_t qPostBlockTotal = TilingData->postTilingData.qSizeAlign;
     int64_t kvPostBlockTotal = TilingData->postTilingData.kvSizeAlign;
+    int64_t vPostBlockTotal = TilingData->postTilingData.vSizeAlign;
 
     workspaceAddr = workspace;
 
@@ -468,7 +475,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::Init(
             maskWorkSpaceGm.SetGlobalBuffer((__gm__ uint8_t *)workspace + TilingData->preTilingData.dropBeginAddr);
         }
     }
-    // sfmg
+    // sfmg, softmax grad
     sfmgWorkspaceGm.SetGlobalBuffer((__gm__ T2 *)workspace + TilingData->preSfmgTilingData.sfmgPreBeginAddr / sizeof(T2));
     int64_t workspaceOffsets =
         (TilingData->preSfmgTilingData.sfmgPreBeginAddr + sfmgOutputSize * sizeof(float) + ADDR_ALIGN_SIZE) /
@@ -716,7 +723,7 @@ template <typename FAGT>
 __aicore__ inline bool FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::CalcValidBlock(
     int64_t& baseIdx, int64_t& startCoreId, DBParams& dbParam)
 {
-    if (bDimIdx >= b) {
+    if (bDimIdx >= b) { // 越界情形
         if (cCubeBlockIdx >= startCoreId) {
             dbParam.blockId = -1; // 没有数据需要处理
         }
@@ -901,16 +908,24 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeM
         s1_size = dbParam.s1CvExtendAlign;
     }
 
+    // dy * v need align the d to value_d.
+    int64_t specify_for_v_aTensorOffsetCv = dbParam.aTensorOffsetCv / d * value_d;
+    int64_t specify_for_v_bTensorOffsetCv = dbParam.bTensorOffsetCv / d * value_d;
+    int64_t specify_for_v_s1Stride = dbParam.s1Stride / d * value_d;
+    int64_t specify_for_v_s2Stride = dbParam.s2Stride / d * value_d;
+
     // mm-dyv
     mm1.SetSelfDefineData(MM_DYV_INDEX * 10 + pingpongIdx);
-    mm1.SetOrgShape(s1_size, dbParam.actualS2Len, dbParam.s1Stride, dbParam.s2Stride, dbParam.s2CvExtendAlign);
-    mm1.SetTail(dbParam.s1CvExtend, dbParam.s2CvExtend, d); // M N K
-    mm1.SetTensorA(dxGm[dbParam.aTensorOffsetCv]);
-    mm1.SetTensorB(valueGm[dbParam.bTensorOffsetCv], true);
+    mm1.SetOrgShape(s1_size, dbParam.actualS2Len, specify_for_v_s1Stride, specify_for_v_s2Stride, dbParam.s2CvExtendAlign);
+    mm1.SetTail(dbParam.s1CvExtend, dbParam.s2CvExtend, value_d); // M N K
+    mm1.SetTensorA(dxGm[specify_for_v_aTensorOffsetCv]);
+    mm1.SetTensorB(valueGm[specify_for_v_bTensorOffsetCv], true);
     mm1.template IterateAll<false>(mm1WorkspaceGm[pingpongIdx * cubeBaseMN], false, false, false);
 
     // mm-qk
     mm1.SetSelfDefineData(MM_QK_INDEX * 10 + pingpongIdx);
+    // mm m, n, ka, kb, kc
+    mm1.SetOrgShape(s1_size, dbParam.actualS2Len, dbParam.s1Stride, dbParam.s2Stride, dbParam.s2CvExtendAlign);
     mm1.SetTail(dbParam.s1CvExtend, dbParam.s2CvExtend, d); // M N K
     mm1.SetTensorA(queryGm[dbParam.aTensorOffsetCv]);
     mm1.SetTensorB(keyGm[dbParam.bTensorOffsetCv], true);
@@ -924,27 +939,34 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::DTMCompu
     pingpongIdx = dbParam.taskId % 2;
     int64_t dqOffset = 0;
     int64_t dkvOffset = 0;
+    int64_t dvOffset = 0;
     int64_t dqOrgN = 0;
     if constexpr (MM2_OUT_FORMAT == CubeFormat::ND) {
         dqOffset = dbParam.aTensorOffsetCv;
         dkvOffset = dbParam.bTensorOffsetCv;
+        dvOffset = dbParam.bTensorOffsetCv / d * value_d;
     } else if constexpr (INPUT_LAYOUT == TND) {  // TND Nz
         UpdateToken(dbParam.bIdx);
         if (dbParam.bIdx > 0) {
             dqOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[dbParam.bIdx - 1] * n2 * g * dAlign;
             dkvOffset = ((__gm__ int64_t *)actual_seq_kvlen_addr)[dbParam.bIdx - 1] * n2 * dAlign;
+            dvOffset = ((__gm__ int64_t *)actual_seq_kvlen_addr)[dbParam.bIdx - 1] * n2 * value_dAlign;
         }
         dqOffset += ((dbParam.n2Idx * g + dbParam.gIdx) * dbParam.actualS1Len) * dAlign + dbParam.s1oIdx * s1CvInner * C0_SIZE;
         dkvOffset += (dbParam.n2Idx * dbParam.actualS2Len) * dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
+        dvOffset += (dbParam.n2Idx * dbParam.actualS2Len) * value_dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
     } else {  // Other Nz
         dqOffset = (((dbParam.bIdx * n2 + dbParam.n2Idx) * g + dbParam.gIdx) * s1) * dAlign + dbParam.s1oIdx * s1CvInner * C0_SIZE;
         dkvOffset = ((dbParam.bIdx * n2 + dbParam.n2Idx) * s2) * dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
+        dvOffset = ((dbParam.bIdx * n2 + dbParam.n2Idx) * s2) * value_dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
     }
 
     uint64_t dqKc = dbParam.s1Stride;
     uint64_t dkvKc = dbParam.s2Stride;
+    uint64_t dvKc = dbParam.s2Stride / d * value_d;
     uint64_t dqOutMStride = dbParam.actualS1Len;
     uint64_t dkvOutMStride = dbParam.actualS2Len;
+    uint64_t dvOutMStride = dbParam.actualS2Len;
     if (dbParam.dqGroupId[cCubeBlockIdx] != OUTIDX) { //mm写出到dqDtmWsGm上
         dqOffset = pingpongIdx * cubeCoreNum * s1CvInner * dAlign + cCubeBlockIdx * s1CvInner * dAlign;
         dqKc = d;
@@ -952,8 +974,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::DTMCompu
     }
     if (dbParam.kvGroupId[cCubeBlockIdx] != OUTIDX) {
         dkvOffset = pingpongIdx * cubeCoreNum * s2CvInner * dAlign + cCubeBlockIdx * s2CvInner * dAlign;
+        dvOffset = pingpongIdx * cubeCoreNum * s2CvInner * value_dAlign + cCubeBlockIdx * s2CvInner * value_dAlign;
         dkvKc = d;
+        dvKc = value_d;
         dkvOutMStride = dbParam.s2CvExtend;
+        dvOutMStride = dbParam.s2CvExtend;
     }
 
     uint64_t s1_size = dbParam.actualS1Len;
@@ -965,6 +990,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::DTMCompu
     if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
         dqKc = d;
         dkvKc = d;
+        dvKc = value_d;
     }
 
     ///////////////////////////////////////////////////////////////
@@ -995,7 +1021,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::DTMCompu
     }
 
     mm3.SetOrgShape(s2_size, dbParam.s1Stride, s1_size, dbParam.actualS1Len, dkvKc);
-    mm3.SetTail(dbParam.s2CvExtend, -1, dbParam.s1CvExtend);
+    mm3.SetTail(dbParam.s2CvExtend, d, dbParam.s1CvExtend);
     mm3.SetTensorA(mulWorkSpaceGm[pingpongIdx * cubeBaseMN * 2], true);
     mm3.SetTensorB(queryGm[dbParam.aTensorOffsetCv]);
     if (dbParam.kvGroupId[cCubeBlockIdx] == OUTIDX) {
@@ -1008,18 +1034,22 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::DTMCompu
     ///////////////////////////////////////////////////////////////
     // Matmal5 dv
     ///////////////////////////////////////////////////////////////
-    // left [B, N2, G, S1, S2] right [B, N2, G, S1, D] output [B, N2, 1, S2, D]
-    mm3.SetTail(dbParam.s2CvExtend, -1, dbParam.s1CvExtend);
+    // left [B, N2, G, S1, S2] right [B, N2, G, S1, D2] output [B, N2, 1, S2, D2]
+    if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
+        mm3.SetUserDefInfo(dvOutMStride);
+    }
+    mm3.SetOrgShape(s2_size, dbParam.s1Stride / d * value_d, s1_size, dbParam.actualS1Len, dvKc);
+    mm3.SetTail(dbParam.s2CvExtend, value_d, dbParam.s1CvExtend);
     mm3.SetTensorA(dropWorkSpaceGm[pingpongIdx * cubeBaseMN * 2], true);
-    mm3.SetTensorB(dxGm[dbParam.aTensorOffsetCv]);
+    mm3.SetTensorB(dxGm[dbParam.aTensorOffsetCv / d * value_d]);
     if (dbParam.kvGroupId[cCubeBlockIdx] == OUTIDX) {
         if constexpr (IsSameType<T1, float>::value) {
-            mm3.template IterateAll<false>(dvGm[dkvOffset], 0, false, true);
+            mm3.template IterateAll<false>(dvGm[dvOffset], 0, false, true);
         } else {
-            mm3.template IterateAll<false>(dvWorkSpaceGm[dkvOffset], 0, false, true);
+            mm3.template IterateAll<false>(dvWorkSpaceGm[dvOffset], 0, false, true);
         }
      } else {
-        mm3.template IterateAll<false>(dvDtmWsGm[dkvOffset], 0, false, true);
+        mm3.template IterateAll<false>(dvDtmWsGm[dvOffset], 0, false, true);
      }
     mm3.End();
 }
@@ -1031,27 +1061,33 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeM
     pingpongIdx = dbParam.taskId % 2;
     int64_t dqOffset = 0;
     int64_t dkvOffset = 0;
+    int64_t dvOffset = 0;
     if constexpr (MM2_OUT_FORMAT == CubeFormat::ND) {
         dqOffset = dbParam.aTensorOffsetCv;
         dkvOffset = dbParam.bTensorOffsetCv;
+        dvOffset = dbParam.bTensorOffsetCv / d * value_d;
     } else if constexpr (INPUT_LAYOUT == TND) {  // TND Nz
         UpdateToken(dbParam.bIdx);
         if (dbParam.bIdx > 0) {
             dqOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[dbParam.bIdx - 1] * n2 * g * dAlign;
             dkvOffset = ((__gm__ int64_t *)actual_seq_kvlen_addr)[dbParam.bIdx - 1] * n2 * dAlign;
+            dvOffset = ((__gm__ int64_t *)actual_seq_kvlen_addr)[dbParam.bIdx - 1] * n2 * value_dAlign;
         }
         dqOffset += ((dbParam.n2Idx * g + dbParam.gIdx) * dbParam.actualS1Len) * dAlign + dbParam.s1oIdx * s1CvInner * C0_SIZE;
         dkvOffset += (dbParam.n2Idx * dbParam.actualS2Len) * dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
+        dvOffset += (dbParam.n2Idx * dbParam.actualS2Len) * value_dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
     } else {  // Other Nz
         dqOffset = (((dbParam.bIdx * n2 + dbParam.n2Idx) * g + dbParam.gIdx) * s1) * dAlign + dbParam.s1oIdx * s1CvInner * C0_SIZE;
         dkvOffset = ((dbParam.bIdx * n2 + dbParam.n2Idx) * s2) * dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
+        dvOffset = ((dbParam.bIdx * n2 + dbParam.n2Idx) * s2) * value_dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
     }
 
     uint64_t dqKc = dbParam.s1Stride;
     uint64_t dkvKc = dbParam.s2Stride;
-
+    uint64_t dvKc = dbParam.s2Stride / d * value_d;
     uint64_t s1_size = dbParam.actualS1Len;
     uint64_t s2_size = dbParam.s2CvExtendAlign * DTYPE_FACTOR;
+    uint64_t dvOutMStride = dbParam.actualS2Len;
     if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
         s1_size = dbParam.s1CvExtendAlign * DTYPE_FACTOR;
         s2_size = dbParam.s2CvExtendAlign;
@@ -1059,6 +1095,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeM
     if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
         dqKc = d;
         dkvKc = d;
+        dvKc = value_d;
     }
 
     ///////////////////////////////////////////////////////////////
@@ -1086,7 +1123,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeM
     }
     mm3.SetSelfDefineData(MM_DK0_INDEX * 10 + pingpongIdx);
     mm3.SetOrgShape(s2_size, dbParam.s1Stride, s1_size, dbParam.actualS1Len, dkvKc);
-    mm3.SetTail(dbParam.s2CvExtend, -1, dbParam.s1CvExtend);
+    mm3.SetTail(dbParam.s2CvExtend, d, dbParam.s1CvExtend);
     mm3.SetTensorA(mulWorkSpaceGm[pingpongIdx * cubeBaseMN * 2], true);
     mm3.SetTensorB(queryGm[dbParam.aTensorOffsetCv]);
     mm3.template IterateAll<false>(dkWorkSpaceGm[dkvOffset], true);
@@ -1095,22 +1132,24 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeM
     ///////////////////////////////////////////////////////////////
     // Matmal5 dv
     ///////////////////////////////////////////////////////////////
-    // left [B, N2, G, S1, S2] right [B, N2, G, S1, D] output [B, N2, 1, S2, D]
+    // left [B, N2, G, S1, S2] right [B, N2, G, S1, D2] output [B, N2, 1, S2, D2]
+
     mm3.SetSelfDefineData(MM_DV_INDEX * 10 + pingpongIdx);
-    mm3.SetTail(dbParam.s2CvExtend, -1, dbParam.s1CvExtend);
+    mm3.SetOrgShape(s2_size, dbParam.s1Stride / d * value_d, s1_size, dbParam.actualS1Len, dvKc);
+    mm3.SetTail(dbParam.s2CvExtend, value_d, dbParam.s1CvExtend);
     mm3.SetTensorA(dropWorkSpaceGm[pingpongIdx * cubeBaseMN * 2], true);
-    mm3.SetTensorB(dxGm[dbParam.aTensorOffsetCv]);
+    mm3.SetTensorB(dxGm[dbParam.aTensorOffsetCv / d * value_d]);
     if constexpr (IsSameType<T1, float>::value) {
         if (nextBlockId == -1) {
-            mm3.template IterateAll<true>(dvGm[dkvOffset], true);
+            mm3.template IterateAll<true>(dvGm[dvOffset], true);
         } else {
-            mm3.template IterateAll<false>(dvGm[dkvOffset], true);
+            mm3.template IterateAll<false>(dvGm[dvOffset], true);
         }
     } else {
         if (nextBlockId == -1) {
-            mm3.template IterateAll<true>(dvWorkSpaceGm[dkvOffset], true);
+            mm3.template IterateAll<true>(dvWorkSpaceGm[dvOffset], true);
         } else {
-            mm3.template IterateAll<false>(dvWorkSpaceGm[dkvOffset], true);
+            mm3.template IterateAll<false>(dvWorkSpaceGm[dvOffset], true);
         }
     }
     mm3.End();
@@ -1123,27 +1162,34 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeL
     pingpongIdx = dbParam.taskId % 2;
     int64_t dqOffset = 0;
     int64_t dkvOffset = 0;
+    int64_t dvOffset = 0;
     if constexpr (MM2_OUT_FORMAT == CubeFormat::ND) {
         dqOffset = dbParam.aTensorOffsetCv;
         dkvOffset = dbParam.bTensorOffsetCv;
+        // 在mla场景，d指qk的d，value_d指v的d，其余场景value_d一般和d相等
+        dvOffset = dbParam.bTensorOffsetCv / d * value_d;
     } else if constexpr (INPUT_LAYOUT == TND) {  // TND Nz
         UpdateToken(dbParam.bIdx);
         if (dbParam.bIdx > 0) {
             dqOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[dbParam.bIdx - 1] * n2 * g * dAlign;
             dkvOffset = ((__gm__ int64_t *)actual_seq_kvlen_addr)[dbParam.bIdx - 1] * n2 * dAlign;
+            dvOffset = ((__gm__ int64_t *)actual_seq_kvlen_addr)[dbParam.bIdx - 1] * n2 * value_dAlign;
         }
         dqOffset += ((dbParam.n2Idx * g + dbParam.gIdx) * dbParam.actualS1Len) * dAlign + dbParam.s1oIdx * s1CvInner * C0_SIZE;
         dkvOffset += (dbParam.n2Idx * dbParam.actualS2Len) * dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
+        dvOffset += (dbParam.n2Idx * dbParam.actualS2Len) * value_dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
     } else {  // Other Nz
         dqOffset = (((dbParam.bIdx * n2 + dbParam.n2Idx) * g + dbParam.gIdx) * s1) * dAlign + dbParam.s1oIdx * s1CvInner * C0_SIZE;
         dkvOffset = ((dbParam.bIdx * n2 + dbParam.n2Idx) * s2) * dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
+        dvOffset = ((dbParam.bIdx * n2 + dbParam.n2Idx) * s2) * value_dAlign + dbParam.s2oIdx * s2CvInner * C0_SIZE;
     }
 
     uint64_t dqKc = dbParam.s1Stride;
     uint64_t dkvKc = dbParam.s2Stride;
-
+    uint64_t dvKc = dbParam.s2Stride / d * value_d;
     uint64_t s1_size = dbParam.actualS1Len;
     uint64_t s2_size = dbParam.s2CvExtendAlign * DTYPE_FACTOR;
+    uint64_t dvOutMStride = dbParam.actualS2Len;
     if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
         s1_size = dbParam.s1CvExtendAlign * DTYPE_FACTOR;
         s2_size = dbParam.s2CvExtendAlign;
@@ -1151,6 +1197,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeL
     if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
         dqKc = d;
         dkvKc = d;
+        dvKc = value_d;
     }
 
     if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
@@ -1198,7 +1245,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeL
         } else {
             mm3.SetSelfDefineData(MM_DK1_INDEX * 10 + pingpongIdx);
         }
-        mm3.SetTail(s2SliceExtend, -1, dbParam.s1CvExtend);
+        mm3.SetTail(s2SliceExtend, d, dbParam.s1CvExtend);
         mm3.SetTensorA(mulWorkSpaceGm[pingpongIdx * cubeBaseMN * 2 + dSOffsetBias], true);
         mm3.SetTensorB(queryGm[dbParam.aTensorOffsetCv]);
         mm3.template IterateAll<false>(dkWorkSpaceGm[dkvOffset + dkOffsetBias], true);
@@ -1208,22 +1255,23 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::ComputeL
     ///////////////////////////////////////////////////////////////
     // Matmal5 dv
     ///////////////////////////////////////////////////////////////
-    // left [B, N2, G, S1, S2] right [B, N2, G, S1, D] output [B, N2, 1, S2, D]
+    // left [B, N2, G, S1, S2] right [B, N2, G, S1, D2] output [B, N2, 1, S2, D2]
     mm3.SetSelfDefineData(MM_DV_INDEX * 10 + pingpongIdx);
-    mm3.SetTail(dbParam.s2CvExtend, -1, dbParam.s1CvExtend);
+    mm3.SetOrgShape(s2_size, dbParam.s1Stride / d * value_d, s1_size, dbParam.actualS1Len, dvKc);
+    mm3.SetTail(dbParam.s2CvExtend, value_d, dbParam.s1CvExtend);
     mm3.SetTensorA(dropWorkSpaceGm[pingpongIdx * cubeBaseMN * DTYPE_FACTOR], true);
-    mm3.SetTensorB(dxGm[dbParam.aTensorOffsetCv]);
+    mm3.SetTensorB(dxGm[dbParam.aTensorOffsetCv / d * value_d]);
     if constexpr (IsSameType<T1, float>::value) {
         if (nextBlockId == -1) {
-            mm3.template IterateAll<true>(dvGm[dkvOffset], true);
+            mm3.template IterateAll<true>(dvGm[dvOffset], true);
         } else {
-            mm3.template IterateAll<false>(dvGm[dkvOffset], true);
+            mm3.template IterateAll<false>(dvGm[dvOffset], true);
         }
     } else {
         if (nextBlockId == -1) {
-            mm3.template IterateAll<true>(dvWorkSpaceGm[dkvOffset], true);
+            mm3.template IterateAll<true>(dvWorkSpaceGm[dvOffset], true);
         } else {
-            mm3.template IterateAll<false>(dvWorkSpaceGm[dkvOffset], true);
+            mm3.template IterateAll<false>(dvWorkSpaceGm[dvOffset], true);
         }
     }
     mm3.End();

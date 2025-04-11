@@ -210,6 +210,16 @@ public:
           return false;
         }
 
+        // Key Value D不等长情况不能处理
+        OPS_ERR_IF(((context_->GetInputShape(VALUE) == nullptr) || (context_->GetInputShape(KEY) == nullptr)),
+            OPS_REPORT_VECTOR_INNER_ERR(context_, "InputShape of value or key is nullptr."),
+            return ge::GRAPH_FAILED);
+        const gert::StorageShape *valueShape = context_->GetInputShape(VALUE);
+        const gert::StorageShape *keyShape = context_->GetInputShape(KEY);
+        if (!IsSameShape(keyShape, valueShape) && IsSameShapeButValueDLeEqD(keyShape, valueShape)) {
+            return false;
+        }
+
         if (gSqSkvSize <= BEST_BASIC_BLOCK_SIZE) {
             OPS_LOG_D(context_, "Ungs1s2Bbn isCapable check ok.");
             return true;

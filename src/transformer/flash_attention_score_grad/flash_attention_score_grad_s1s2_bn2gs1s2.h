@@ -207,6 +207,7 @@ protected:
     int64_t s1;
     int64_t s2;
     int64_t d;
+    int64_t value_d;
     int64_t attenMaskDimS2;
 
     uint32_t baseMN;
@@ -318,6 +319,32 @@ protected:
         All = 3
     };
     AttenMaskCompress AttenBandMode = AttenMaskCompress::All;
+
+    __aicore__ 
+    inline void AddMM1Offsets1(int64_t& _mm1aTensorOffsetCv1, int64_t& _bTensorOffsetCv1, int64_t _d) const 
+    {
+        if constexpr (INPUT_LAYOUT == TND) {
+            if (this->bDimIdx > 0) {
+                _mm1aTensorOffsetCv1 += ((__gm__ int64_t *)this->actual_seq_qlen_addr)[this->bDimIdx - 1] * this->n2 * this->g * _d;
+                _bTensorOffsetCv1 += ((__gm__ int64_t *)this->actual_seq_kvlen_addr)[this->bDimIdx - 1] * this->n2 * _d;
+            }
+            _mm1aTensorOffsetCv1 +=
+                ((this->s1oDimIdx * this->s1CvInner * this->n2 + this->n2DimIdx) * this->g + this->gDimIdx) * _d;
+            _bTensorOffsetCv1 += (this->nextS2CvBegin * this->n2 + this->n2DimIdx) * _d;
+        } else if constexpr (INPUT_LAYOUT == BNGSD) {
+            _mm1aTensorOffsetCv1 +=
+                (((this->bDimIdx * this->n2 + this->n2DimIdx) * this->g + this->gDimIdx) * this->s1 + this->s1oDimIdx * this->s1CvInner) * _d;
+            _bTensorOffsetCv1 += ((this->bDimIdx * this->n2 + this->n2DimIdx) * this->s2 + this->nextS2CvBegin) * _d;
+        } else if constexpr (INPUT_LAYOUT == SBNGD) {
+            _mm1aTensorOffsetCv1 +=
+                ((((this->s1oDimIdx * this->s1CvInner) * this->b + this->bDimIdx) * this->n2 + this->n2DimIdx) * this->g + this->gDimIdx) * _d;
+            _bTensorOffsetCv1 += ((this->nextS2CvBegin * this->b + this->bDimIdx) * this->n2 + this->n2DimIdx) * _d;
+        } else if constexpr (INPUT_LAYOUT == BSNGD) {
+            _mm1aTensorOffsetCv1 +=
+                (((this->bDimIdx * this->s1 + this->s1oDimIdx * this->s1CvInner) * this->n2 + this->n2DimIdx) * this->g + this->gDimIdx) * _d;
+            _bTensorOffsetCv1 += ((this->bDimIdx * this->s2 + this->nextS2CvBegin) * this->n2 + this->n2DimIdx) * _d;
+        }  
+    }
 };
 
 template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK, const uint32_t IS_PSE, const uint32_t IS_DROP,
@@ -360,6 +387,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     s1 = TilingData->s1s2BNGS1S2BaseParams.s1;
     s2 = TilingData->s1s2BNGS1S2BaseParams.s2;
     d = TilingData->s1s2BNGS1S2BaseParams.d;
+    value_d = TilingData->s1s2BNGS1S2BaseParams.value_d;
     attenMaskDimS2 = TilingData->s1s2BNGS1S2BaseParams.attenMaskS2Size;
 
     s1Token = TilingData->s1s2BNGS1S2BaseParams.s1Token;
@@ -447,6 +475,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
     int64_t maskPreBlockTotal = TilingData->preTilingData.maskPreBlockTotal;
     int64_t qPostBlockTotal = TilingData->postTilingData.qSizeAlign;
     int64_t kvPostBlockTotal = TilingData->postTilingData.kvSizeAlign;
+    int64_t vPostBlockTotal = TilingData->postTilingData.vSizeAlign;
+
 
     // init workspace address
     syncGlobal.SetGlobalBuffer((__gm__ int32_t *)workspace);
@@ -459,7 +489,8 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<
         (workspaceOffsets + kvPostBlockTotal * sizeof(float) + ADDR_ALIGN_SIZE) / ADDR_ALIGN_SIZE * ADDR_ALIGN_SIZE;
     dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace + workspaceOffsets / sizeof(T2));
     workspaceOffsets =
-        (workspaceOffsets + kvPostBlockTotal * sizeof(float) + ADDR_ALIGN_SIZE) / ADDR_ALIGN_SIZE * ADDR_ALIGN_SIZE;
+        (workspaceOffsets + vPostBlockTotal * sizeof(float) + ADDR_ALIGN_SIZE) / ADDR_ALIGN_SIZE * ADDR_ALIGN_SIZE;
+    
 
     if constexpr (IS_DROP == ENABLE) {
         if (!dropBitMode) {
@@ -559,13 +590,13 @@ FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, MM_O
 {
     int64_t transpse_stride = 0;
     if constexpr (INPUT_LAYOUT == BNGSD) {
-        transpse_stride = (d - dExtend) * sizeof(T1);
+        transpse_stride = (value_d - dExtend) * sizeof(T1);
     } else if constexpr (INPUT_LAYOUT == SBNGD) {
-        transpse_stride = (static_cast<int64_t>(b) * n2 * g * d - dExtend) * sizeof(T1);
+        transpse_stride = (static_cast<int64_t>(b) * n2 * g * value_d - dExtend) * sizeof(T1);
     } else if constexpr (INPUT_LAYOUT == BSNGD) {
-        transpse_stride = (n2 * g * d - dExtend) * sizeof(T1);
+        transpse_stride = (n2 * g * value_d - dExtend) * sizeof(T1);
     } else if constexpr (INPUT_LAYOUT == TND) {
-        transpse_stride = (n2 * g * d - dExtend) * sizeof(T1);
+        transpse_stride = (n2 * g * value_d - dExtend) * sizeof(T1);
     }
 
     // 如果n2*g*d = dExtend,但是不对齐，理应走DataCopyPad给后面补0
@@ -1983,9 +2014,11 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     s1CvExtendAlign = (s1CvExtend + 15) / 16 * 16;
     int64_t dqOffset = 0;
     int64_t dkvOffset = 0;
+    int64_t dvOffset = 0;
     int64_t s1StrideSize = 0;
     int64_t s2StrideSize = 0;
     int64_t dAlign = (d + 15) / 16 * 16;
+    int64_t dAlign2 = (value_d + 15) / 16 * 16;
     int64_t actualS1Len = 0;
     int64_t actualS2Len;
     if constexpr (INPUT_LAYOUT == TND) {
@@ -1998,8 +2031,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
             GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
             dqOffset = mm1aTensorOffsetCv / d * dAlign;
             dkvOffset = bTensorOffsetCv / d * dAlign;
+            dvOffset = bTensorOffsetCv / d * dAlign2;
             dqOffset += ((n2DimIdxTmp * g + gDimIdxTmp) * actualS1Len) * dAlign + s1oDimIdxTmp * s1CvInner * C0_SIZE;
             dkvOffset += (n2DimIdxTmp * actualS2Len) * dAlign + preS2CvBegin * C0_SIZE;
+            dvOffset += (n2DimIdxTmp * actualS2Len) * dAlign2 + preS2CvBegin * C0_SIZE;
         }
         mm1aTensorOffsetCv +=
             ((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner * n2 + n2DimIdxTmp) * g + gDimIdxTmp) * d;
@@ -2033,14 +2068,35 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
         if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
             dqOffset = (((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * g + gDimIdx) * s1) * dAlign + s1oDimIdx * s1CvInner * C0_SIZE;
             dkvOffset = ((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * s2) * dAlign + preS2CvBegin * C0_SIZE;
+            dvOffset = ((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * s2) * dAlign2 + preS2CvBegin * C0_SIZE;
         }
     }
     if constexpr (MM2_OUT_FORMAT == CubeFormat::ND) {
         dqOffset = mm1aTensorOffsetCv;
         dkvOffset = bTensorOffsetCv;
+        dvOffset = bTensorOffsetCv / d * value_d;
     }
 
     if (isStart == 1) {
+        if constexpr (INPUT_LAYOUT == TND) {
+            GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+            if (MM_OUT_FORMAT == CubeFormat::NZ) {
+                mm1.SetOrgShape(s1CvExtend, s2CvExtend, s1StrideSize / d * value_d, s2StrideSize / d * value_d, s2CvExtendAlign);
+            } else {
+                mm1.SetOrgShape(actualS1Len, actualS2Len, s1StrideSize / d * value_d, s2StrideSize / d * value_d, s2CvExtendAlign);
+            }
+        } else {
+            if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
+                mm1.SetOrgShape(s1CvExtend, s2, s1StrideSize / d * value_d, s2StrideSize / d * value_d, s2CvExtendAlign);
+            } else {
+                mm1.SetOrgShape(s1, s2, s1StrideSize / d * value_d, s2StrideSize / d * value_d, s2CvExtendAlign);
+            }
+        }
+        mm1.SetTail(s1CvExtend, s2CvExtend, value_d); // M N K
+        mm1.SetTensorA(dxGm[mm1aTensorOffsetCv / d * value_d]);
+        mm1.SetTensorB(valueGm[bTensorOffsetCv / d * value_d], true);
+        mm1.template IterateAll<false>(mm1WorkspaceGm, false, false, true);
+
         if constexpr (INPUT_LAYOUT == TND) {
             GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
             if (MM_OUT_FORMAT == CubeFormat::NZ) {
@@ -2055,11 +2111,6 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
                 mm1.SetOrgShape(s1, s2, s1StrideSize, s2StrideSize, s2CvExtendAlign);
             }
         }
-        mm1.SetTail(s1CvExtend, s2CvExtend, d); // M N K
-        mm1.SetTensorA(dxGm[mm1aTensorOffsetCv]);
-        mm1.SetTensorB(valueGm[bTensorOffsetCv], true);
-        mm1.template IterateAll<false>(mm1WorkspaceGm, false, false, true);
-
         mm1.SetTail(s1CvExtend, s2CvExtend, d); // M N K
         mm1.SetTensorA(queryGm[mm2aTensorOffsetCv]);
         mm1.SetTensorB(keyGm[bTensorOffsetCv], true);
@@ -2144,7 +2195,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     ///////////////////////////////////////////////////////////////
     LocalTensor<float> sfmgClc3 = vecClc3.Get<float>();
     if (s1CvRatio <= 1) {
-        CalcSoftMaxGrad(sfmgClc3, mm1aTensorOffsetCv, s1CvExtend);
+        CalcSoftMaxGrad(sfmgClc3, mm1aTensorOffsetCv / d * value_d, s1CvExtend);
     }
 
     mm1.WaitIterateAll();
@@ -2170,10 +2221,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
                     s1VecSize;
                 int64_t sfmgOffset = 0;
                 if (bDimIdxTmp > 0) {
-                    sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;
+                    sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * value_d;
                 }
-                sfmgOffset += (((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1IdxPing * s1VecSize) * n2 +
-                    n2DimIdxTmp) * g + gDimIdxTmp) * d;
+                sfmgOffset += ( ( ( static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1IdxPing * s1VecSize ) 
+                                  * n2 + n2DimIdxTmp ) * g + gDimIdxTmp ) * value_d;
                 CalcSoftMaxGradPingPong(curIdxPing, sfmgOffset, s1ExtendSubGraph, eventIdList);
 
                 if (curS1IdxPong < s1VecLoop) {
@@ -2181,10 +2232,10 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
                         s1VecSize;
                     int64_t sfmgOffset = 0;
                     if (bDimIdxTmp > 0) {
-                        sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;
+                        sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * value_d;
                     }
-                    sfmgOffset += (((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1IdxPong * s1VecSize) * n2 +
-                        n2DimIdxTmp) * g + gDimIdxTmp) * d;
+                    sfmgOffset += ( ( ( static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1IdxPong * s1VecSize ) 
+                                      * n2 + n2DimIdxTmp ) * g + gDimIdxTmp ) * value_d;
                     CalcSoftMaxGradPingPong(curIdxPong, sfmgOffset, s1ExtendSubGraph, eventIdList);
                 }
 
@@ -2234,31 +2285,20 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
                 int64_t sfmgOffset = 0;
                 if constexpr (INPUT_LAYOUT == TND) {
                     if (bDimIdxTmp > 0) {
-                        sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;;
+                        sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * value_d;
                     }
-                    sfmgOffset +=
-                        (((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1Idx * s1VecSize) * n2 + n2DimIdxTmp) * g +
-                        gDimIdxTmp) *
-                        d;
+                    sfmgOffset += ( ( ( static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner + curS1Idx * s1VecSize ) 
+                                      * n2 + n2DimIdxTmp ) * g + gDimIdxTmp) * value_d;
                 } else {
                     if constexpr (INPUT_LAYOUT == BNGSD) {
-                        sfmgOffset = (((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * g + gDimIdx) * s1 +
-                                    s1oDimIdx * s1CvInner + curS1Idx * s1VecSize) *
-                                    d;
+                        sfmgOffset = ( ( ( static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * g + gDimIdx ) 
+                                       * s1 + s1oDimIdx * s1CvInner + curS1Idx * s1VecSize ) * value_d;
                     } else if constexpr (INPUT_LAYOUT == SBNGD) {
-                        sfmgOffset =
-                            ((((static_cast<int64_t>(s1oDimIdx) * s1CvInner + curS1Idx * s1VecSize) * b + bDimIdx) * n2 +
-                            n2DimIdx) *
-                                g +
-                            gDimIdx) *
-                            d;
+                        sfmgOffset = ( ( ( ( static_cast<int64_t>(s1oDimIdx) * s1CvInner + curS1Idx * s1VecSize ) * b + bDimIdx ) 
+                                         * n2 + n2DimIdx ) * g + gDimIdx ) * value_d;
                     } else if constexpr (INPUT_LAYOUT == BSNGD) {
-                        sfmgOffset =
-                            (((static_cast<int64_t>(bDimIdx) * s1 + s1oDimIdx * s1CvInner + curS1Idx * s1VecSize) * n2 +
-                            n2DimIdx) *
-                                g +
-                            gDimIdx) *
-                            d;
+                        sfmgOffset = ( ( ( static_cast<int64_t>(bDimIdx) * s1 + s1oDimIdx * s1CvInner + curS1Idx * s1VecSize ) 
+                                         * n2 + n2DimIdx ) * g + gDimIdx ) * value_d;
                     }
                 }
                 LocalTensor<float> sfmgClc3 = vecClc3.Get<float>();
@@ -2297,40 +2337,34 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
         InitIndex(nextIndex);
         int64_t nextS2CvExtend = nextS2CvEnd - nextS2CvBegin;
         int64_t nextS2CvExtendAlign = (nextS2CvExtend + 15) / 16 * 16;
+
         int64_t mm1aTensorOffsetCv1 = 0;
-        int64_t mm2aTensorOffsetCv1 = 0;
         int64_t bTensorOffsetCv1 = 0;
+        AddMM1Offsets1(mm1aTensorOffsetCv1, bTensorOffsetCv1, this->value_d);
+
         if constexpr (INPUT_LAYOUT == TND) {
-            int64_t bDimIdxTmp = bDimIdx;
-            int64_t n2DimIdxTmp = n2DimIdx;
-            int64_t gDimIdxTmp = gDimIdx;
-            int64_t s1oDimIdxTmp = s1oDimIdx;
-            if (bDimIdxTmp > 0) {
-                mm1aTensorOffsetCv1 = ((__gm__ int64_t *)actual_seq_qlen_addr)[bDimIdxTmp - 1] * n2 * g * d;
-                bTensorOffsetCv1 = ((__gm__ int64_t *)actual_seq_kvlen_addr)[bDimIdxTmp - 1] * n2 * d;
+            GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+            if (MM_OUT_FORMAT == CubeFormat::NZ) {
+                mm1.SetOrgShape(s1CvExtend, s2CvExtend, s1StrideSize / d * value_d, s2StrideSize / d * value_d, nextS2CvExtendAlign);
+            } else {
+                mm1.SetOrgShape(actualS1Len, actualS2Len, s1StrideSize / d * value_d, s2StrideSize / d * value_d, nextS2CvExtendAlign);
             }
-            mm1aTensorOffsetCv1 +=
-                ((static_cast<int64_t>(s1oDimIdxTmp) * s1CvInner * n2 + n2DimIdxTmp) * g + gDimIdxTmp) * d;
-            mm2aTensorOffsetCv1 = mm1aTensorOffsetCv1;
-            bTensorOffsetCv1 += (nextS2CvBegin * n2 + n2DimIdxTmp) * d;
         } else {
-            if constexpr (INPUT_LAYOUT == BNGSD) {
-                mm1aTensorOffsetCv1 =
-                    (((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * g + gDimIdx) * s1 + s1oDimIdx * s1CvInner) * d;
-                mm2aTensorOffsetCv1 = mm1aTensorOffsetCv1;
-                bTensorOffsetCv1 = ((static_cast<int64_t>(bDimIdx) * n2 + n2DimIdx) * s2 + nextS2CvBegin) * d;
-            } else if constexpr (INPUT_LAYOUT == SBNGD) {
-                mm1aTensorOffsetCv1 =
-                    ((((static_cast<int64_t>(s1oDimIdx) * s1CvInner) * b + bDimIdx) * n2 + n2DimIdx) * g + gDimIdx) * d;
-                mm2aTensorOffsetCv1 = mm1aTensorOffsetCv1;
-                bTensorOffsetCv1 = ((static_cast<int64_t>(nextS2CvBegin) * b + bDimIdx) * n2 + n2DimIdx) * d;
-            } else if constexpr (INPUT_LAYOUT == BSNGD) {
-                mm1aTensorOffsetCv1 =
-                    (((static_cast<int64_t>(bDimIdx) * s1 + s1oDimIdx * s1CvInner) * n2 + n2DimIdx) * g + gDimIdx) * d;
-                mm2aTensorOffsetCv1 = mm1aTensorOffsetCv1;
-                bTensorOffsetCv1 = ((static_cast<int64_t>(bDimIdx) * s2 + nextS2CvBegin) * n2 + n2DimIdx) * d;
+            if constexpr (MM_OUT_FORMAT == CubeFormat::NZ) {
+                mm1.SetOrgShape(s1CvExtend, s2, s1StrideSize / d * value_d, s2StrideSize / d * value_d, nextS2CvExtendAlign);
+            } else {
+                mm1.SetOrgShape(s1, s2, s1StrideSize / d * value_d, s2StrideSize / d * value_d, nextS2CvExtendAlign);
             }
         }
+        mm1.SetTail(s1CvExtend, nextS2CvExtend, value_d);
+        mm1.SetTensorA(dxGm[mm1aTensorOffsetCv1]);
+        mm1.SetTensorB(valueGm[bTensorOffsetCv1], true);
+        mm1.template IterateAll<false>(mm1WorkspaceGm, false, false, true);
+
+        mm1aTensorOffsetCv1 = 0;
+        bTensorOffsetCv1 = 0;
+        AddMM1Offsets1(mm1aTensorOffsetCv1, bTensorOffsetCv1, this->d);
+
         if constexpr (INPUT_LAYOUT == TND) {
             GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
             if (MM_OUT_FORMAT == CubeFormat::NZ) {
@@ -2346,12 +2380,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
             }
         }
         mm1.SetTail(s1CvExtend, nextS2CvExtend, d);
-        mm1.SetTensorA(dxGm[mm1aTensorOffsetCv1]);
-        mm1.SetTensorB(valueGm[bTensorOffsetCv1], true);
-        mm1.template IterateAll<false>(mm1WorkspaceGm, false, false, true);
-
-        mm1.SetTail(s1CvExtend, nextS2CvExtend, d);
-        mm1.SetTensorA(queryGm[mm2aTensorOffsetCv1]);
+        mm1.SetTensorA(queryGm[mm1aTensorOffsetCv1]);
         mm1.SetTensorB(keyGm[bTensorOffsetCv1], true);
         mm1.template IterateAll<false>(mm2WorkspaceGm, false, false, true);
     }
@@ -2439,7 +2468,7 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
             mm3.SetOrgShape(s2CvExtendAlign, n2 * g * d, s1TndSize, actualS1Len, n2 * d);
         }
     }
-    mm3.SetTail(s2CvExtend, -1, preS1Extend);
+    mm3.SetTail(s2CvExtend, d, preS1Extend);
     mm3.SetTensorA(mulWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN], true);
     mm3.SetTensorB(queryGm[mm2aTensorOffsetCv]);
     mm3.template IterateAll<false>(dkWorkSpaceGm[dkvOffset], true);
@@ -2448,21 +2477,53 @@ __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2<T1, T2, IS_ATTEN_MASK
     ///////////////////////////////////////////////////////////////
     // Matmal5 dv
     ///////////////////////////////////////////////////////////////
-    // left [B, N2, G, S1, S2] right [B, N2, G, S1, D] output [B, N2, 1, S2, D]
-    mm3.SetTail(s2CvExtend, -1, preS1Extend);
+    // left [B, N2, G, S1, S2] right [B, N2, G, S1, D2] output [B, N2, 1, S2, D2]
+    if constexpr (INPUT_LAYOUT == BNGSD) {
+        if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
+            mm3.SetOrgShape(s2CvExtendAlign, value_d, s1_size);
+            mm3.SetSelfDefineData(s2);
+        } else {
+            mm3.SetOrgShape(s2CvExtendAlign, value_d, s1_size);
+        }
+    } else if constexpr (INPUT_LAYOUT == SBNGD) {
+        if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
+            mm3.SetOrgShape(s2CvExtendAlign, static_cast<int64_t>(b) * n2 * g * value_d, s1_size, s1, value_d);
+            mm3.SetSelfDefineData(s2);
+        } else {
+            mm3.SetOrgShape(s2CvExtendAlign, static_cast<int64_t>(b) * n2 * g * value_d, s1_size, s1,
+                        static_cast<int64_t>(b) * n2 * value_d);
+        }
+    } else if constexpr (INPUT_LAYOUT == BSNGD) {
+        if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
+            mm3.SetOrgShape(s2CvExtendAlign, n2 * g * value_d, s1_size, s1, value_d);
+            mm3.SetSelfDefineData(s2);
+        } else {
+            mm3.SetOrgShape(s2CvExtendAlign, n2 * g * value_d, s1_size, s1, n2 * value_d);
+        }
+    } else if constexpr (INPUT_LAYOUT == TND) {
+        GetSeqQlenKvlenByBidx(bDimIdxTmp, actualS1Len, actualS2Len);
+        if constexpr (MM2_OUT_FORMAT == CubeFormat::NZ) {
+            mm3.SetOrgShape(s2CvExtendAlign, n2 * g * value_d, s1TndSize, actualS1Len, value_d);
+            mm3.SetSelfDefineData(actualS2Len);
+        } else {
+            mm3.SetOrgShape(s2CvExtendAlign, n2 * g * value_d, s1TndSize, actualS1Len, n2 * value_d);
+        }
+    }
+
+    mm3.SetTail(s2CvExtend, value_d, preS1Extend);
     mm3.SetTensorA(dropWorkSpaceGm[pingpongIdx * coreNum * cubeBaseMN + cBlockIdx * cubeBaseMN], true);
-    mm3.SetTensorB(dxGm[mm1aTensorOffsetCv]);
+    mm3.SetTensorB(dxGm[mm1aTensorOffsetCv / d * value_d]);
     if constexpr (IsSameType<T1, float>::value) {
         if (nextIndex == 0) {
-            mm3.template IterateAll<true>(dvGm[dkvOffset], true);
+            mm3.template IterateAll<true>(dvGm[dvOffset], true);
         } else {
-            mm3.template IterateAll<false>(dvGm[dkvOffset], true);
+            mm3.template IterateAll<false>(dvGm[dvOffset], true);
         }
     } else {
         if (nextIndex == 0) {
-            mm3.template IterateAll<true>(dvWorkSpaceGm[dkvOffset], true);
+            mm3.template IterateAll<true>(dvWorkSpaceGm[dvOffset], true);
         } else {
-            mm3.template IterateAll<false>(dvWorkSpaceGm[dkvOffset], true);
+            mm3.template IterateAll<false>(dvWorkSpaceGm[dvOffset], true);
         }
     }
 

@@ -38,6 +38,7 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
     int64_t s2 = 0;
     int64_t g = 0;
     int64_t d = 0;
+    int64_t value_d = 0;
     uint32_t s1Align = 0;
     int64_t s1Outer = 0;
     uint32_t s1Inner = 0;
@@ -94,8 +95,10 @@ struct FuzzyBaseInfoParams { // 频繁使用的基础参数
 
     int64_t qSize = 0;
     int64_t kvSize = 0;
+    int64_t vSize = 0;
     int64_t qSizeAlign = 0;
     int64_t kvSizeAlign = 0;
+    int64_t vSizeAlign = 0;
     int64_t dropMaskSize = 0;
 
     uint32_t baseMN = 0;

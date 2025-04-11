@@ -128,12 +128,16 @@ ge::graphStatus CheckAttentionInShape(gert::TilingContext *context)
         return ge::GRAPH_FAILED;
     }
     for (size_t i = 0; i < queryShapeDim; i++) {
-        if (attentionInShape->GetStorageShape().GetDim(i) != queryShape->GetStorageShape().GetDim(i)) {
+        // No matter TND, SBH, BSH, BSND, BNSD, the last dim could be different
+        if (i == queryShapeDim - 1) {
+            continue;
+        } else if (attentionInShape->GetStorageShape().GetDim(i) != queryShape->GetStorageShape().GetDim(i)) {
             OPS_LOG_E(context, "The dim %zu of attentionIn shape is invalid, got %ld, should be %ld", i,
                       attentionInShape->GetStorageShape().GetDim(i), queryShape->GetStorageShape().GetDim(i));
             return ge::GRAPH_FAILED;
         }
     }
+    
     return ge::GRAPH_SUCCESS;
 }
 
@@ -258,6 +262,32 @@ bool IsSameShape(const gert::StorageShape *aShape, const gert::StorageShape *bSh
         auto dimB = bShape->GetStorageShape().GetDim(i);
         if (dimA != dimB) {
             return false;
+        }
+    }
+    return true;
+}
+
+bool IsSameShapeButValueDLeEqD(const gert::StorageShape *aShape, const gert::StorageShape *bShape) {
+    OPS_ERR_IF((aShape == nullptr) || (bShape == nullptr),
+               OPS_LOG_W("flash_attention_score_grad_tiling_common", "aShape or bShape is nullptr."),
+               return false);
+    uint32_t dimSizeA = aShape->GetStorageShape().GetDimNum();
+    uint32_t dimSizeB = bShape->GetStorageShape().GetDimNum();
+    if (dimSizeA != dimSizeB) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < dimSizeA; i++) {
+        if (i == dimSizeA - 1) {
+            auto dimD = aShape->GetStorageShape().GetDim(i);
+            auto dimValueD = bShape->GetStorageShape().GetDim(i);
+            return dimValueD <= dimD;
+        } else {
+            auto dimA = aShape->GetStorageShape().GetDim(i);
+            auto dimB = bShape->GetStorageShape().GetDim(i);
+            if (dimA != dimB) {
+                return false;
+            }
         }
     }
     return true;

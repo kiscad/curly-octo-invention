@@ -31,6 +31,7 @@ TILING_DATA_FIELD_DEF(int64_t, g);
 TILING_DATA_FIELD_DEF(int64_t, s1);
 TILING_DATA_FIELD_DEF(int64_t, s2);
 TILING_DATA_FIELD_DEF(int64_t, d);
+TILING_DATA_FIELD_DEF(int64_t, value_d);
 TILING_DATA_FIELD_DEF(float, scaleValue);
 TILING_DATA_FIELD_DEF(float, keepProb);
 TILING_DATA_FIELD_DEF(int64_t, s1Token); // pre_tokens

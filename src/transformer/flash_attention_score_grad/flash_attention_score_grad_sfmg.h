@@ -97,7 +97,7 @@ FlashAttentionScoreGradSfmg<T1, T2, TILING_TYPE, INPUT_LAYOUT>::Init(
     b = TilingData->preSfmgTilingData.b;
     n1 = TilingData->preSfmgTilingData.n2 * TilingData->preSfmgTilingData.g;
     s1 = TilingData->preSfmgTilingData.s1;
-    d = TilingData->preSfmgTilingData.d;
+    d = TilingData->preSfmgTilingData.value_d;
     int64_t blockNums = BLOCK_BYTE_SIZE / sizeof(T1);
     dAlign = (d + blockNums - 1) / blockNums * blockNums;
     actual_seq_qlen_addr = actual_seq_qlen;

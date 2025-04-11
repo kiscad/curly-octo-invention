@@ -88,6 +88,16 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::IsCapable()
         return false;
     }
 
+    // Key Value D不等长情况不能处理
+    OPS_ERR_IF(((context_->GetInputShape(VALUE) == nullptr) || (context_->GetInputShape(KEY) == nullptr)),
+        OPS_REPORT_VECTOR_INNER_ERR(context_, "InputShape of value or key is nullptr."),
+        return ge::GRAPH_FAILED);
+    const gert::StorageShape *valueShape = context_->GetInputShape(VALUE);
+    const gert::StorageShape *keyShape = context_->GetInputShape(KEY);
+    if (!IsSameShape(keyShape, valueShape) && IsSameShapeButValueDLeEqD(keyShape, valueShape)) {
+        return false;
+    }
+
     // G>1且BN2不能开满50%核的时候，需要借G轴开核
     if (td_.opInfo.get_G() > 1 &&
         td_.opInfo.get_B() * td_.opInfo.get_N2() * 2 <= static_cast<int64_t>(aicoreParams_.blockDim)) {
@@ -109,6 +119,15 @@ bool FlashAttentionScoreGradTilingDeterministic::IsCapable()
 {
     OPS_LOG_D(context_, "Get deterministic flag is %d", context_->GetDeterministic());
     if (context_->GetDeterministic() != 1) {
+        return false;
+    }
+
+    OPS_ERR_IF(((context_->GetInputShape(VALUE) == nullptr) || (context_->GetInputShape(KEY) == nullptr)),
+        OPS_REPORT_VECTOR_INNER_ERR(context_, "InputShape of value or key is nullptr."),
+        return ge::GRAPH_FAILED);
+    const gert::StorageShape *valueShape = context_->GetInputShape(VALUE);
+    const gert::StorageShape *keyShape = context_->GetInputShape(KEY);
+    if (!IsSameShape(keyShape, valueShape) && IsSameShapeButValueDLeEqD(keyShape, valueShape)) {
         return false;
     }
 
@@ -1777,11 +1796,11 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::GetBaseShapeInfo()
     const gert::StorageShape *vShape = context_->GetInputShape(VALUE);
     const gert::StorageShape *dyShape = context_->GetInputShape(DY);
 
-    auto ret = IsSameShape(qShape, dyShape);
+    auto ret = IsSameShapeButValueDLeEqD(qShape, dyShape);
     OPS_ERR_IF(!ret,
                 OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG different shapequeryShape and dyShape"),
                 return ge::GRAPH_FAILED);
-    ret = IsSameShape(kShape, vShape);
+    ret = IsSameShapeButValueDLeEqD(kShape, vShape);
     OPS_ERR_IF(!ret,
                 OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG different shape keyShape and valueShape"),
                 return ge::GRAPH_FAILED);

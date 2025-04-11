@@ -91,7 +91,9 @@ static constexpr int64_t PSE_TYPE_V1 = 1; // add and mul
 static const int64_t HEAD_DIM_8 = 8;
 static const int64_t HEAD_DIM_72 = 72;
 static const int64_t HEAD_DIM_88 = 88;
+static const int64_t HEAD_DIM_128 = 128;
 static const int64_t HEAD_DIM_192 = 192;
+
 static const int64_t SEQ_LEN_4096 = 4096;
 static constexpr size_t MIN_DIM = 3;
 static const int64_t TND_MAX_S2 = 1024;
@@ -264,8 +266,7 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
         return ACLNN_ERR_PARAM_INVALID;
     }
 
-    fagShape.needPadValueD = (fagShape.dDim != fagShape.dvDim);
-
+    fagShape.needPadValueD = (fagShape.dDim != fagShape.dvDim) && (!(fagShape.dDim == HEAD_DIM_192 && fagShape.dvDim == HEAD_DIM_128));
     fagShape.querySDimStrideSize = 0;
     fagShape.kvSDimStrideSize = 0;
     if (fagShape.inputLayoutStr == "BSND") { // stride is N * D
@@ -532,18 +533,18 @@ static void GetKvUnequalReshapeArray(const aclTensor *value, FagInShapeInfo fagS
     if (!(fagShape.needPadValueD)) {
         return;
     }
-
+ 
     if (!(fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH")) {
         return;
     }
-
+ 
     FVector<int64_t, DIM_NUM_4> valueReshapeBeforeList;
     FVector<int64_t, DIM_NUM_4> attenInReshapeBeforeList;
     FVector<int64_t, DIM_NUM_4> dvReshapeBeforeList;
     FVector<int64_t, DIM_NUM_3> valueReshapeAfterList;
     FVector<int64_t, DIM_NUM_3> attenInReshapeAfterList;
     FVector<int64_t, DIM_NUM_3> dvReshapeAfterList;
-
+ 
     if (fagShape.inputLayoutStr == "SBH") {
         auto bDim = value->GetViewShape().GetDim(1);
         valueReshapeBeforeList.assign({fagShape.s2Dim, bDim, fagShape.n2Dim, fagShape.dvDim});
@@ -561,13 +562,13 @@ static void GetKvUnequalReshapeArray(const aclTensor *value, FagInShapeInfo fagS
         dvReshapeBeforeList.assign({bDim, fagShape.s2Dim, fagShape.n2Dim, fagShape.dDim});
         dvReshapeAfterList.assign({bDim, fagShape.s2Dim, fagShape.n2Dim * fagShape.dvDim});
     }
-
+ 
     fagShapeArray.valueReshapeBefore = executor->AllocIntArray(valueReshapeBeforeList.data(), valueReshapeBeforeList.size());
     fagShapeArray.valueReshapeAfter = executor->AllocIntArray(valueReshapeAfterList.data(), valueReshapeAfterList.size());
-
+ 
     fagShapeArray.attenInReshapeBefore = executor->AllocIntArray(attenInReshapeBeforeList.data(), attenInReshapeBeforeList.size());
     fagShapeArray.attenInReshapeAfter = executor->AllocIntArray(attenInReshapeAfterList.data(), attenInReshapeAfterList.size());
-
+ 
     fagShapeArray.dvReshapeBefore = executor->AllocIntArray(dvReshapeBeforeList.data(), dvReshapeBeforeList.size());
     fagShapeArray.dvReshapeAfter = executor->AllocIntArray(dvReshapeAfterList.data(), dvReshapeAfterList.size());
 }
@@ -750,7 +751,7 @@ static aclnnStatus PaddingValueDim(const aclTensor **query, const aclTensor **ke
     if (!(fagShape.needPadValueD)) {
         return ACLNN_SUCCESS;
     }
-
+ 
     if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
         *value = l0op::Reshape(*value, fagShapeArray.valueReshapeBefore, executor);
         CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -759,18 +760,18 @@ static aclnnStatus PaddingValueDim(const aclTensor **query, const aclTensor **ke
         *attentionInOptional = l0op::Reshape(*attentionInOptional, fagShapeArray.attenInReshapeBefore, executor);
         CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
-
+ 
     int32_t dimNum = (fagShape.inputLayoutStr == "TND") ? DIM_NUM_3 : DIM_NUM_4;
     auto paddings = GeneratePaddings(dimNum, fagShape.dDim - fagShape.dvDim, executor);
     *value = l0op::Pad(*value, paddings, executor);
     CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-
+ 
     *dy = l0op::Pad(*dy, paddings, executor);
     CHECK_RET(*dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
-
+ 
     *attentionInOptional = l0op::Pad(*attentionInOptional, paddings, executor);
     CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-
+ 
     if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
         *value = l0op::Reshape(*value, fagShapeArray.valueReshapeAfter, executor);
         CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -779,22 +780,22 @@ static aclnnStatus PaddingValueDim(const aclTensor **query, const aclTensor **ke
         *attentionInOptional = l0op::Reshape(*attentionInOptional, fagShapeArray.attenInReshapeAfter, executor);
         CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
-
+ 
     return ACLNN_SUCCESS;
 }
-
+ 
 static aclnnStatus SliceDvOut(std::array<const aclTensor *, l0op::MAX_FAG_OUTPUT_CNT> &fagOut,
                               FagInShapeInfo fagShape, FagShapeArray fagShapeArray, aclOpExecutor *executor)
 {
     if (!(fagShape.needPadValueD)) {
         return ACLNN_SUCCESS;
     }
-
+ 
     if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
         fagOut[2] = l0op::Reshape(fagOut[2], fagShapeArray.dvReshapeBefore, executor);
         CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
-
+ 
     FVector<int64_t, MAX_DIM_NUM> dvOutSizeVector = ToShapeVector(fagOut[2]->GetViewShape());
     dvOutSizeVector.back() -= fagShape.dDim - fagShape.dvDim;
     auto dvOutSize = executor->AllocIntArray(dvOutSizeVector.data(), dvOutSizeVector.size());
@@ -814,7 +815,7 @@ static aclnnStatus SliceDvOut(std::array<const aclTensor *, l0op::MAX_FAG_OUTPUT
         fagOut[2] = l0op::Reshape(fagOut[2], fagShapeArray.dvReshapeAfter, executor);
         CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
-
+ 
     return ACLNN_SUCCESS;
 }
 
@@ -910,7 +911,7 @@ static aclnnStatus PreFlashAttentionScoreGrad(const aclTensor **query, const acl
     GetInputAndOutputBackwordReshapeArrayForSBH(*query, *key, fagShape, fagShapeArray, executor);
     GetKvUnequalReshapeArray(*value, fagShape, fagShapeArray, executor);
 
-    // KV Dim不等长时，将HeadDim Padding到与K相同
+    // 特定情况下，KV Dim不等长时，将HeadDim Padding到与K相同
     auto ret = PaddingValueDim(query, key, value, dy, attentionInOptional, fagShape, fagShapeArray, executor);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 

@@ -250,6 +250,7 @@ ge::graphStatus CheckShapeValid(gert::TilingContext *context, int64_t b, int64_t
 ge::graphStatus CheckTndShapeValid(gert::TilingContext *context, int64_t t1, int64_t n1, int64_t d);
 ge::graphStatus CheckDtypeValid(gert::TilingContext *context);
 bool IsSameShape(const gert::StorageShape *aShape, const gert::StorageShape *bShape);
+bool IsSameShapeButValueDLeEqD(const gert::StorageShape *aShape, const gert::StorageShape *bShape);
 bool isTndSABHit(gert::TilingContext *context);
 
 // dq/dv/dk vdup and dropMask bit2bool
@@ -262,6 +263,9 @@ TILING_DATA_FIELD_DEF(uint32_t, qPreBlockTail);
 TILING_DATA_FIELD_DEF(uint32_t, kvPreBlockFactor);
 TILING_DATA_FIELD_DEF(uint32_t, kvPreBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, kvPreBlockTail);
+TILING_DATA_FIELD_DEF(uint32_t, vPreBlockFactor);
+TILING_DATA_FIELD_DEF(uint32_t, vPreBlockTotal);
+TILING_DATA_FIELD_DEF(uint32_t, vPreBlockTail); 
 TILING_DATA_FIELD_DEF(uint32_t, maskCoreNum);
 TILING_DATA_FIELD_DEF(uint32_t, castBufferLen);
 TILING_DATA_FIELD_DEF(uint32_t, outputBufferLen);
@@ -273,6 +277,7 @@ TILING_DATA_FIELD_DEF(uint32_t, maskTailCoreLoop);
 TILING_DATA_FIELD_DEF(uint32_t, maskTailCoreLastLoopNum);
 TILING_DATA_FIELD_DEF(uint32_t, dropoutIsDivisibleBy8);
 TILING_DATA_FIELD_DEF(uint64_t, dropBeginAddr);
+TILING_DATA_FIELD_DEF(uint32_t, reserved); 
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PreParamsOp, PreParams)
 
@@ -296,6 +301,7 @@ TILING_DATA_FIELD_DEF(int64_t, n2);
 TILING_DATA_FIELD_DEF(int64_t, g);
 TILING_DATA_FIELD_DEF(int64_t, s1);
 TILING_DATA_FIELD_DEF(int64_t, d);
+TILING_DATA_FIELD_DEF(int64_t, value_d);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PreSfmgParamsOp, PreSfmgParams)
 
@@ -314,8 +320,13 @@ TILING_DATA_FIELD_DEF(uint32_t, kvPostBlockFactor);
 TILING_DATA_FIELD_DEF(uint32_t, kvPostBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, kvPostBaseNum);
 TILING_DATA_FIELD_DEF(uint32_t, kvPostTailNum);
+TILING_DATA_FIELD_DEF(uint32_t, vPostBlockFactor);
+TILING_DATA_FIELD_DEF(uint32_t, vPostBlockTotal);
+TILING_DATA_FIELD_DEF(uint32_t, vPostBaseNum);
+TILING_DATA_FIELD_DEF(uint32_t, vPostTailNum);
 TILING_DATA_FIELD_DEF(uint64_t, qSizeAlign);
 TILING_DATA_FIELD_DEF(uint64_t, kvSizeAlign);
+TILING_DATA_FIELD_DEF(uint64_t, vSizeAlign);
 TILING_DATA_FIELD_DEF(uint64_t, dqWorkSpaceOffset);
 TILING_DATA_FIELD_DEF(uint64_t, dkWorkSpaceOffset);
 TILING_DATA_FIELD_DEF(uint64_t, dvWorkSpaceOffset);
@@ -325,6 +336,7 @@ TILING_DATA_FIELD_DEF(int64_t, g);
 TILING_DATA_FIELD_DEF(int64_t, s1);
 TILING_DATA_FIELD_DEF(int64_t, s2);
 TILING_DATA_FIELD_DEF(int64_t, d);
+TILING_DATA_FIELD_DEF(int64_t, value_d);
 
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PostParamsOp, PostParams)
