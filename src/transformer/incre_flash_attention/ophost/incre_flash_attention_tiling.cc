@@ -264,11 +264,12 @@ ge::graphStatus IFATiling::QKVPreProcess()
         headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
     }
 
-    if ((context_->queryRope.tensor != nullptr && context_->keyRope.tensor == nullptr) ||
-        (context_->queryRope.tensor == nullptr && context_->keyRope.tensor != nullptr)) {
-        OPS_LOG_E(context_->opName, "queryRope and keyRope must be valid tensor both");
-        return ge::GRAPH_FAILED;
-    }
+    OPS_ERR_IF((context_->queryRope.tensor != nullptr && context_->keyRope.tensor == nullptr),
+        OPS_LOG_E(context_->opName, "KeyRope is null, but queryRope exists, they should be both null or exist. "),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((context_->queryRope.tensor == nullptr && context_->keyRope.tensor != nullptr),
+        OPS_LOG_E(context_->opName, "QueryRope is null, but keyRope exists, they should be both null or exist. "),
+        return ge::GRAPH_FAILED);
 
     if (context_->keyRope.tensor != nullptr && context_->queryRope.tensor != nullptr) {
         ropeFlag_ = true;
@@ -279,9 +280,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
                    return ge::GRAPH_FAILED);
 
     } else {
-        OPS_ERR_IF(sOfQuery > 16,
-                   OPS_LOG_E(context_->opName, " S of Query:%u is invalid, it should be no bigger than 16 in mla mode.",
-                             sOfQuery),
+        OPS_ERR_IF(sOfQuery > 16, OPS_LOG_E(context_->opName, "QueryS(%u) should not be bigger than 16 in MLA.", sOfQuery),
                    return ge::GRAPH_FAILED);
     }
 
@@ -398,6 +397,9 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
             inputKvLayout_ = IfaLayout::BNSD;
         } else if (kDimNum == 5U) { // NZ: block_num, N, D/12, block_size, 16
             inputKvLayout_ = IfaLayout::NZ;
+        } else {
+            OPS_LOG_E(context_->opName, "The dim of keyShape[%u] should be one of 3,4,5 in MLA. ", kDimNum);
+            return ge::GRAPH_FAILED;
         }
     }
 
@@ -1250,11 +1252,15 @@ ge::graphStatus IFATiling::ProcessMlaRope()
     if (!ropeFlag_) {
         return ge::GRAPH_SUCCESS;
     }
+    OPS_ERR_IF((inputKvLayout_ == IfaLayout::NZ && inputLayout_ != IfaLayout::BSH_BSND),
+        OPS_LOG_E(context_->opName, "When kv is NZ, layout only support {BSH, BSND}. "),
+        return ge::GRAPH_FAILED);
 
-    if (CheckMlaQueryRope() != ge::GRAPH_SUCCESS || CheckMlaKeyRope() != ge::GRAPH_SUCCESS) {
+    if (CheckMlaQueryRope() != ge::GRAPH_SUCCESS || CheckMlaAttrs() != ge::GRAPH_SUCCESS ||
+        CheckMlaKeyRope() != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
-    return checkMlaMisc();
+    return CheckMlaMisc();
 }
 
 ge::graphStatus IFATiling::Split()

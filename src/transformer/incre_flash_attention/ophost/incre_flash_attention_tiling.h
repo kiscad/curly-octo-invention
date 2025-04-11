@@ -372,7 +372,8 @@ private:
     
     ge::graphStatus CheckMlaKeyRope();
     ge::graphStatus CheckMlaQueryRope();
-    ge::graphStatus checkMlaMisc();
+    ge::graphStatus CheckMlaMisc();
+    ge::graphStatus CheckMlaAttrs();
 
     bool CalcUbBmm();
     bool CalcUbSoftMax();

@@ -497,6 +497,16 @@ FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingCont
     } else {
         s = tempQ->GetStorageShape().GetDim(1);
     }
+    // mla 拦截 只支持BSH BSND BNSD
+    OPS_ERR_IF((context->GetOptionalInputTensor(QUERY_ROPE_INDEX) != nullptr &&
+               (inputLayoutStr != "BSH" && inputLayoutStr != "BSND" && inputLayoutStr != "BNSD")),
+                OPS_LOG_E(context->GetNodeName(), "inputlayout(%s) only support {BSH, BSND, BNSD} in MLA. ", inputLayoutStr.c_str()),
+                return ge::GRAPH_FAILED);
+    // mla拦截 mla时actualSeqLengthsQ只能为null
+    OPS_ERR_IF((context->GetOptionalInputTensor(QUERY_ROPE_INDEX) != nullptr && context->GetOptionalInputTensor(ACTUAL_SEQ_Q_INDEX) != nullptr),
+                OPS_LOG_E(context->GetNodeName(), "actualSeqLengthsQ should be null in MLA. "),
+                return ge::GRAPH_FAILED);
+
     if (inputLayoutStr == "NSD") {
         b = 1;
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
@@ -591,7 +601,7 @@ FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingCont
                return ge::GRAPH_FAILED);
 
     auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX);
-    bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16); // mla mtp mode
+    bool isMlaMtp = (qRope != nullptr) && (s > 1); // mla mtp mode
     if ((s == 1 || isMlaMtp ) && ((inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND"))) {
         usingIFA = true;
     }

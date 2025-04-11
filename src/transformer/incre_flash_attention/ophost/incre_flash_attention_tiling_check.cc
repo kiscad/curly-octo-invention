@@ -639,6 +639,9 @@ ge::graphStatus IFATiling::CheckSupportKVLeftPadding()
         OPS_LOG_E(context_->opName, "When input Kv Dtypes is INT4 or INT32, KvLeftPadding is not supported currently.");
         return ge::GRAPH_FAILED;
     }
+    OPS_ERR_IF(ropeFlag_,
+        OPS_LOG_E(context_->opName, "kvPadding is not supported in MLA."),
+        return ge::GRAPH_FAILED);
     if (!batchContinuousFlag_ || !actualSeqLenFlag_ || pageAttentionFlag_) {
         OPS_LOG_D(context_->opName, "KVLeftPadding illegal condition:  \
       pagedAttention scene: %d, not isBatchContinues: %d, actualSeqLen not exist: %d.",
@@ -990,20 +993,20 @@ ge::graphStatus IFATiling::ProcessAttenMask()
     // 与pfa保持一致，先判断sparsemode
     sparseMode_ = context_->sparseMode != nullptr ? *context_->sparseMode : 0;
 
-    OPS_ERR_IF((ropeFlag_ && qSeqSize_ > 1U && sparseMode_ != 3U),
-               OPS_LOG_E(context_->opName, "when qSeqSize > 1, sparseMode only support '3' in MLA"),
+    OPS_ERR_IF((ropeFlag_ && qSeqSize_ > 1U && static_cast<int32_t>(sparseMode_) != 3),
+               OPS_LOG_E(context_->opName, "when queryS > 1, sparseMode(%d) only support 3 in MLA.", static_cast<int32_t>(sparseMode_)),
                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF((ropeFlag_ && qSeqSize_ > 1U && context_->attenMask.tensor == nullptr),
-               OPS_LOG_E(context_->opName, "when qSeqSize > 1, atten_mask tensor must not be null in MLA"),
+               OPS_LOG_E(context_->opName, "when queryS > 1 and sparse = 3, atten_mask tensor shape must be [2048, 2048] in MLA."),
                return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF((ropeFlag_ && qSeqSize_ == 1U && sparseMode_ != 0U),
-               OPS_LOG_E(context_->opName, "when qSeqSize = 1, sparseMode only support '0' in MLA"),
+    OPS_ERR_IF((ropeFlag_ && qSeqSize_ == 1U && static_cast<int32_t>(sparseMode_) != 0),
+               OPS_LOG_E(context_->opName, "when queryS = 1, sparseMode(%d) only support 0 in MLA.", static_cast<int32_t>(sparseMode_)),
                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF((ropeFlag_ && qSeqSize_ == 1U && context_->attenMask.tensor != nullptr),
-               OPS_LOG_E(context_->opName, "when qSeqSize = 1, atten_mask tensor must be null in MLA"),
+               OPS_LOG_E(context_->opName, "when queryS = 1, atten_mask tensor must be null in MLA."),
                return ge::GRAPH_FAILED);
 
     auto maskShape = context_->attenMask.tensor; // input shape = 4
@@ -1027,12 +1030,8 @@ ge::graphStatus IFATiling::ProcessAttenMask()
 
     if (ropeFlag_ && (qSeqSize_ > 1U)) {
         auto shape = context_->attenMask.tensor->GetStorageShape();
-        OPS_ERR_IF(shape.GetDimNum() != 2U,  // 2， 只支持2维shape
-            OPS_LOG_E(context_->opName, "maskShape[%lu] dimNum must be 2 when qSeqSize > 1.", shape.GetDimNum()),
-            return ge::GRAPH_FAILED);
-
-        OPS_ERR_IF(shape.GetDim(0) != 2048 || shape.GetDim(1) != 2048, // 2048： 只支持 {2048， 2048}
-            OPS_LOG_E(context_->opName, "maskShape[%ld,%ld] must be [2048,2048] when qSeqSize > 1.", shape.GetDim(0), shape.GetDim(1)),
+        OPS_ERR_IF(shape.GetDimNum() != 2U || shape.GetDim(0) != 2048 || shape.GetDim(1) != 2048,  // 2， 只支持2维shape
+            OPS_LOG_E(context_->opName, "when queryS > 1 and sparse = 3, atten_mask tensor shape must be [2048, 2048] in MLA."),
             return ge::GRAPH_FAILED);
 
         attenMaskFlag_ = true;
@@ -1115,6 +1114,26 @@ ge::graphStatus IFATiling::CheckMlaQueryRope()
     return ge::GRAPH_SUCCESS; // never here
 }
 
+ge::graphStatus IFATiling::CheckMlaAttrs()
+{
+    OPS_ERR_IF(numKvHeads_ != 1U,
+        OPS_LOG_E(context_->opName, "numKvHeads(%u) only support 1 in MLA.", numKvHeads_),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(nNumOfQInOneGroup_ != 32U && nNumOfQInOneGroup_ != 64U && nNumOfQInOneGroup_ != 128U, // 32, 64, 128 只支持
+        OPS_LOG_E(context_->opName, "numHeads / numKvHeads = %u, MLA only support {32, 64, 128}.", nNumOfQInOneGroup_),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(headDim_ != 512U,
+        OPS_LOG_E(context_->opName, "queryD(%u) only support 512 in MLA.", headDim_),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(headDimRope_ != 64U,
+        OPS_LOG_E(context_->opName, "headDimRope(%u) only support 64 in MLA.", headDimRope_),
+        return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus IFATiling::CheckMlaKeyRope()
 {
     if (!pageAttentionFlag_) {
@@ -1131,33 +1150,56 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
     auto keyShape = context_->key.shape->GetStorageShape();
 
     OPS_ERR_IF(keyRopeShape.GetShapeSize() == 0,
-        OPS_LOG_E(context_->opName, "empty keyRope Tensor is not supported\n"),
+        OPS_LOG_E(context_->opName, "empty keyRope Tensor is not supported in MLA."),
         return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(keyShape.GetShapeSize() == 0,
-        OPS_LOG_E(context_->opName, "empty key Tensor is not supported\n"),
+        OPS_LOG_E(context_->opName, "empty key Tensor is not supported in MLA."),
         return ge::GRAPH_FAILED);
 
+    int64_t minBlockCount = 0;
+    int64_t actualSeqKVPerBatch = 0;
+    int64_t blockNumPerBatch = 0;
+    auto batchOfQuery = context_->query.shape->GetStorageShape().GetDim(0);
+    const int64_t *actualLenData = context_->actualSeqLengths.tensor->GetData<int64_t>();
+    if (actualLenData != nullptr) {
+        for (int32_t i = 0; i < batchOfQuery; i++) {
+            actualSeqKVPerBatch = actualLenDims_ == 1 ? actualLenData[0] : actualLenData[i];
+            blockNumPerBatch = (actualSeqKVPerBatch + blockSize_ - 1) / blockSize_;
+            minBlockCount += blockNumPerBatch;
+        }
+    } else {
+        minBlockCount = keyShape.GetDim(0);
+    }
+    OPS_LOG_D(context_->opName, "minBlockCount:%ld. ", minBlockCount);
+
     OPS_ERR_IF(keyRopeShape.GetDim(0) != keyShape.GetDim(0),
-        OPS_LOG_E(context_->opName, "KeyRope [%ld] and Key [%ld] must have same BlockCount", keyRopeShape.GetDim(0),
+        OPS_LOG_E(context_->opName, "KeyRope(%ld) and Key(%ld) must have same BlockCount", keyRopeShape.GetDim(0),
                   keyShape.GetDim(0)),
         return ge::GRAPH_FAILED);
+    OPS_ERR_IF(keyRopeShape.GetDimNum() != keyShape.GetDimNum(),
+        OPS_LOG_E(context_->opName, "KeyRope(%ld) and Key(%ld) dimensions must be the same.", keyRopeShape.GetDimNum(),
+                  keyShape.GetDimNum()),
+        return ge::GRAPH_FAILED); 
 
     if (inputKvLayout_ == IfaLayout::BSH_BSND) { // PA Dims=3
         OPS_ERR_IF(
+            keyShape.GetDim(0) < minBlockCount ||
             keyShape.GetDim(1) != blockSize_ ||
             keyShape.GetDim(2) != (numKvHeads_ * headDim_),
             OPS_LOG_E(context_->opName,
-                      "keyShape [%ld, %ld, %ld] must be consistent with [blockCount, blockSize, kvN * D]",
-                      keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2)),
+                      "KeyShape [%ld, %ld, %ld] must be [>=%ld, %u, %u]. ",
+                      keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2),
+                      minBlockCount, blockSize_, (numKvHeads_ * headDim_)),
             return ge::GRAPH_FAILED);
 
         OPS_ERR_IF(
             keyRopeShape.GetDim(1) != blockSize_ ||
             keyRopeShape.GetDim(2) != (numKvHeads_ * headDimRope_),
             OPS_LOG_E(context_->opName,
-                      "keyRopeShape [%ld, %ld, %ld] must be consistent with [blockCount, blockSize, kvN * D_Rope]",
-                      keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2)),
+                      "KeyRopeShape [%ld, %ld, %ld] must be [%ld, %u, %u]. ",
+                      keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2),
+                      keyRopeShape.GetDim(0), blockSize_, (numKvHeads_ * headDimRope_)),
             return ge::GRAPH_FAILED);
 
         return ge::GRAPH_SUCCESS;
@@ -1165,12 +1207,14 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
 
     if (inputKvLayout_ == IfaLayout::BNSD) { // Dims = 4
         OPS_ERR_IF(
+            keyShape.GetDim(0) < minBlockCount ||
             keyShape.GetDim(1) != numKvHeads_ ||
             keyShape.GetDim(2) != blockSize_ ||
             keyShape.GetDim(3) != headDim_,
             OPS_LOG_E(context_->opName,
-                      "keyShape [%ld, %ld, %ld, %ld] must be consistent with [blockCount, kvN, blockSize, D]",
-                      keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3)),
+                      "KeyShape [%ld, %ld, %ld, %ld] must be [>=%ld, %u, %u, %u]. ",
+                      keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3),
+                      minBlockCount, numKvHeads_, blockSize_, headDim_),
             return ge::GRAPH_FAILED);
 
         OPS_ERR_IF(
@@ -1178,22 +1222,24 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
             keyRopeShape.GetDim(2) != blockSize_ ||
             keyRopeShape.GetDim(3) != headDimRope_,
             OPS_LOG_E(context_->opName,
-                      " keyRopeShape [%ld, %ld, %ld, %ld] must be consistent with [blockCount, kvN, blockSize, D_Rope]",
-                      keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2), keyRopeShape.GetDim(3)),
+                      "KeyRopeShape [%ld, %ld, %ld, %ld] must be [%ld, %u, %u, %u]. ",
+                      keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2), keyRopeShape.GetDim(3),
+                      keyRopeShape.GetDim(0), numKvHeads_, blockSize_, headDimRope_),
             return ge::GRAPH_FAILED);
     }
 
     if (inputKvLayout_ == IfaLayout::NZ) { // Dims = 5   [B， N， headDim / (32 / sizeof(KV)), block_size 32/sizeof(KV)]
         OPS_ERR_IF(
+            keyShape.GetDim(0) < minBlockCount ||
             (size_t)keyShape.GetDim(1) != numKvHeads_ ||
             (size_t)keyShape.GetDim(2) != headDim_ / (32 / kvTypeSize_) ||
             (size_t)keyShape.GetDim(3) != blockSize_ ||
             (size_t)keyShape.GetDim(4) != 32 / kvTypeSize_,
             OPS_LOG_E(context_->opName,
-                      "keyShape [%ld, %ld, %ld, %ld, %ld] must be consistent with [blockCount, kvN, D/(32/sizeof(KV)), "
-                      "blockSize, 32/sizeof(KV)]",
+                      "keyShape [%ld, %ld, %ld, %ld, %ld] must be [>=%ld, %u, %lu, %u, %lu]. ",
                       keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3),
-                      keyShape.GetDim(4)),
+                      keyShape.GetDim(4), minBlockCount, numKvHeads_, (headDim_ / (32 / kvTypeSize_)),
+                      blockSize_, (32 / kvTypeSize_)),
             return ge::GRAPH_FAILED);
 
         OPS_ERR_IF(
@@ -1202,9 +1248,10 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
             (size_t)keyRopeShape.GetDim(3) != blockSize_ ||
             (size_t)keyRopeShape.GetDim(4) != 32U / kvTypeSize_,
             OPS_LOG_E(context_->opName,
-                      "keyRopeShape [%ld, %ld, %ld, %ld, %ld] must be consistent with [blockCount, kvN, D_rope/(32/sizeof(KV)), blockSize, 32/sizeof(KV)]",
+                      "keyRopeShape [%ld, %ld, %ld, %ld, %ld] must be [%ld, %u, %lu, %u, %lu]. ",
                       keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2), keyRopeShape.GetDim(3),
-                      keyRopeShape.GetDim(4)),
+                      keyRopeShape.GetDim(4), keyRopeShape.GetDim(0), numKvHeads_, (headDimRope_ / (32U / kvTypeSize_)),
+                      blockSize_, (32U / kvTypeSize_)),
             return ge::GRAPH_FAILED);
     }
 
@@ -1212,34 +1259,14 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
 }
 
 // 本函数检查当前支持的MLA特性，泛化后删除
-ge::graphStatus IFATiling::checkMlaMisc()
+ge::graphStatus IFATiling::CheckMlaMisc()
 {
-    OPS_ERR_IF(numKvHeads_ != 1U,
-        OPS_LOG_E(context_->opName, "numKvHeads = %u, MLA only support {1}.", numKvHeads_),
-        return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(nNumOfQInOneGroup_ != 32U && nNumOfQInOneGroup_ != 64U && nNumOfQInOneGroup_ != 128U, // 32, 64, 128 只支持
-        OPS_LOG_E(context_->opName, "numHeads / numKvHeads = %u, MLA only support {32, 64, 128}.", nNumOfQInOneGroup_),
-        return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(headDim_ != 512U,
-        OPS_LOG_E(context_->opName, "headDim = %u, MLA only support {512}.", headDim_),
-        return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(headDimRope_ != 64U,
-        OPS_LOG_E(context_->opName, "headDimRope = %u, MLA only support {64}.", headDimRope_),
-        return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(pseShiftFlag_,
         OPS_LOG_E(context_->opName, "pseShift is not supported in MLA."),
         return ge::GRAPH_FAILED);
 
     OPS_ERR_IF (antiQuantFlag_,
         OPS_LOG_E(context_->opName, "antiQuant is not supported in MLA."),
-        return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(kvPaddingSizeFlag_,
-        OPS_LOG_E(context_->opName, "kvPadding is not supported in MLA."),
         return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(!batchContinuousFlag_,
