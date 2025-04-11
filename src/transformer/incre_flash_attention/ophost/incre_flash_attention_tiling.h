@@ -209,7 +209,6 @@ struct IncreFlashAttentionContext {
     std::vector<gert::StorageShape *> vCache;
     uint64_t tilingKey;
     uint32_t blockDim;
-    const bool *tilingSinkFlag;
 };
 
 enum class TilingInOutMode : uint32_t {
@@ -573,7 +572,6 @@ private:
     uint32_t l2CacheOffFlag_ = 0;
     // softmaxLse
     bool softmaxLseFlag_ = false;
-    bool tilingSinkFlag_ = false;
     
     bool ropeFlag_ = false;
 

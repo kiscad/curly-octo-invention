@@ -1569,10 +1569,7 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
     sInnerSizeTail_ = seqSize - (sInnerLoopTimes_ - 1) * sInnerSize_;
     // tiling下沉 && flash decoder场景时，sInnerSize_基块大小不按照真实值修改
     // 否则会导致 tiling下沉 && flash decoder 场景时开辟workspace空间大小小于真实运行时所需的workspace大小
-    if (context_->tilingSinkFlag != nullptr) {
-        tilingSinkFlag_ = *context_->tilingSinkFlag;
-    }
-    if (sInnerSize_ > seqSize && (!(tilingSinkFlag_ && splitKVFlag_))) {
+    if (sInnerSize_ > seqSize && (!(isWorkspace_ && splitKVFlag_))) {
         sInnerSize_ = seqSize;
     }
     if (inputKvType_ == ge::DT_INT4) {
@@ -2357,6 +2354,9 @@ ge::graphStatus IFATiling::RunBigKernelTiling(IncreFlashAttentionContext &contex
     this->tilingDataPrefix_ = &tilingData.tilingPrefix;
     this->isWorkspace_ = isWorkspace;
 
+    if (this->context_->actualSeqLengths.tensor && !this->context_->actualSeqLengths.tensor->GetData<int64_t>()) {
+        this->isWorkspace_ = true;
+    }
     if ((GetNpuInfo() != ge::GRAPH_SUCCESS) || (PreProcess() != ge::GRAPH_SUCCESS)) {
         return ge::GRAPH_FAILED;
     }
@@ -2469,8 +2469,7 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .kCache = {nullptr},
                                           .vCache = {nullptr},
                                           .tilingKey = 0,
-                                          .blockDim = 0,
-                                          .tilingSinkFlag = nullptr};
+                                          .blockDim = 0};
     if (IFATiling::ConvertContext(*context, ifaContext) != ge::GRAPH_SUCCESS) {
         OPS_LOG_E(context->GetNodeName(), "Error occurred while converting tilingContext to ifa context");
         return ge::GRAPH_FAILED;
