@@ -57,9 +57,11 @@ struct AxesInfo {
     int64_t s2;
     int64_t d;
     int64_t dV;
+    int64_t t1;
+    int64_t t2;
 };
 
-enum class InputLayout { SH, BSH, NSD, BNSD, BSND, BNSD_BSND, NONE, };
+enum class InputLayout { SH, BSH, NSD, BNSD, BSND, BNSD_BSND, TND, NONE, };
 
 static const std::unordered_map<DataType, string> StrDataTypePfa = {
     {DataType::DT_FLOAT, "DT_FLOAT"},
@@ -140,6 +142,11 @@ static aclnnStatus CheckDimsAndLayout(const aclTensor *query, const aclTensor *k
                inputLayout[LAYOUT_STR_LENGTH_2] == 'D')) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
                 "layout is NSD, input shape dim should be 3, but got %lu", qDimNum);
+        return ACLNN_ERR_PARAM_INVALID;
+    } else if ((qDimNum != DIM_NUM_3) && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_3 && (inputLayout[LAYOUT_STR_LENGTH_0] == 'T' && inputLayout[LAYOUT_STR_LENGTH_1] == 'N' &&
+                inputLayout[LAYOUT_STR_LENGTH_2] == 'D')) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID,
+                "layout is TND, input shape dim should be 3, but got %lu", qDimNum);
         return ACLNN_ERR_PARAM_INVALID;
     } else if ((qDimNum != DIM_NUM_2) && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_2 && (inputLayout[LAYOUT_STR_LENGTH_0] == 'S' && inputLayout[LAYOUT_STR_LENGTH_1] == 'H')) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
@@ -228,6 +235,20 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
         shapeInfo.l0InputLayoutStr = "BSH";
     }
 
+    // TND
+    if (shapeInfo.dimNum == DIM_NUM_3 && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_3 && inputLayout[0] == 'T' && inputLayout[1] == 'N' && inputLayout[2] == 'D') {
+        shapeInfo.axes.b = 1;
+        shapeInfo.axes.n2 = kShape[1];
+        shapeInfo.axes.s1 = 1;
+        shapeInfo.axes.s2 = 1;
+        shapeInfo.axes.t1 = qShape[0];
+        shapeInfo.axes.t2 = kShape[0];
+        shapeInfo.axes.d = qShape[INDEX_2];
+        shapeInfo.axes.dV = vShape[INDEX_2];
+        shapeInfo.inputLayout = InputLayout::TND;
+        shapeInfo.l0InputLayoutStr = "TND";
+    }
+
     // query: (B,S1,N1,D)
     // key/value: (B,S2,N2,D)
     if (shapeInfo.dimNum == DIM_NUM_4 && strnlen(inputLayout, LAYOUT_STR_LENGTH_4) >= LAYOUT_STR_LENGTH_4 && inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'N' &&
@@ -279,11 +300,17 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "D should <= 512, but the D of query is %ld and the D of value is %ld.", shapeInfo.axes.d, shapeInfo.axes.dV);
         return ACLNN_ERR_PARAM_INVALID;
     }
-
-    OP_LOGD("Analysis axis success. "
+    if (inputLayout[0] == 'T' && inputLayout[1] == 'N' && inputLayout[2] == 'D') {
+        OP_LOGD("Analysis axis success. "
+            "The axis result: [t1]: %ld, [t2]: %ld, [n1]: %ld, [n2]: %ld, [d]: %ld, [dV]: %ld",
+            shapeInfo.axes.t1, shapeInfo.axes.t2, shapeInfo.axes.n1, shapeInfo.axes.n2, shapeInfo.axes.d,
+            shapeInfo.axes.dV);
+    } else {
+        OP_LOGD("Analysis axis success. "
             "The axis result: [B]: %ld, [n1]: %ld, [n2]: %ld, [s1]: %ld, [s2]: %ld, [d]: %ld, [dV]: %ld",
             shapeInfo.axes.b, shapeInfo.axes.n1, shapeInfo.axes.n2, shapeInfo.axes.s1, shapeInfo.axes.s2,
             shapeInfo.axes.d, shapeInfo.axes.dV);
+    }
     return ACLNN_SUCCESS;
 }
 
@@ -332,15 +359,12 @@ static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTenso
                     "the output type can't be int8.", shapeInfo.axes.d, shapeInfo.axes.dV);
             return ACLNN_ERR_PARAM_INVALID;
         }
-        if (shapeInfo.axes.d > 128) {  // 128 : When D of query and value are different, D > 128, it should be aligned with 256, and D <= 128, it should be aligned with 32B.
-            shapeInfo.basicBlock = PAD_BASIC_BLOCK_256;
-        }
     } else if ((queryDataType == DataType::DT_INT8) || (keyDataType == DataType::DT_INT8) ||
               (valueDataType == DataType::DT_INT8) || (outputDataType == DataType::DT_INT8)) {
               shapeInfo.basicBlock = PAD_BASIC_BLOCK;
     }
 
-    if (shapeInfo.axes.d % shapeInfo.basicBlock != 0 || shapeInfo.axes.d > shapeInfo.axes.dV) {
+    if (shapeInfo.axes.d % shapeInfo.basicBlock != 0) {
         shapeInfo.needPad = true;
         shapeInfo.padNum =
             (shapeInfo.axes.d + shapeInfo.basicBlock - 1) / shapeInfo.basicBlock * shapeInfo.basicBlock -

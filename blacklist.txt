@@ -99,6 +99,12 @@ src/transformer/prompt_flash_attention/prompt_flash_attention_base_mla_high_prec
 src/transformer/prompt_flash_attention/prompt_flash_attention_base_mla.h
 src/transformer/prompt_flash_attention/prompt_attention_prefill.h
 src/transformer/prompt_flash_attention/unpad_flash_attention_common.h
+src/transformer/prompt_flash_attention/mla_common.h
+src/transformer/prompt_flash_attention/mla_custom_matmul_policy_common.h
+src/transformer/prompt_flash_attention/mla_custom_matmul_policy_d128.h
+src/transformer/prompt_flash_attention/mla_custom_matmul_policy_d192.h
+src/transformer/prompt_flash_attention/prompt_flash_attention_s1s2_bns1_mla.h
+src/transformer/prompt_flash_attention/prompt_flash_attention_var_len_score_sab.h
 src/utils/inc/kernel/common_func.h
 src/utils/inc/kernel/mem.h
 src/utils/inc/kernel/hardware.h

@@ -25,7 +25,9 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext* c
   OPS_LOG_I(context->GetNodeName(), "Enter PromptFlashAttention infershape impl.");
   // query shape : (B, S, H)
   const gert::Shape* query_shape = context->GetInputShape(0);
+  const gert::Shape* value_shape = context->GetInputShape(2);
   OPS_LOG_E_IF_NULL(context, query_shape, return ge::GRAPH_FAILED)
+  OPS_LOG_E_IF_NULL(context, value_shape, return ge::GRAPH_FAILED)
 
   // attentionOut: (B, S, H)
   gert::Shape* attentionOutShape = context->GetOutputShape(0);
@@ -43,6 +45,11 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext* c
     attentionOutShape->SetDim(1, query_shape->GetDim(2));       // 2: Obtain the second dimension
     attentionOutShape->SetDim(2, query_shape->GetDim(1));       // 2: DIM_NUM_2
     attentionOutShape->SetDim(3, query_shape->GetDim(3));       // 3: DIM_NUM_3
+  } else if (inputLayout == "TND") {
+    *attentionOutShape = *query_shape;
+    attentionOutShape->SetDim(0, query_shape->GetDim(0));
+    attentionOutShape->SetDim(1, query_shape->GetDim(1));
+    attentionOutShape->SetDim(2, value_shape->GetDim(2));
   } else {
     *attentionOutShape = *query_shape;
   }

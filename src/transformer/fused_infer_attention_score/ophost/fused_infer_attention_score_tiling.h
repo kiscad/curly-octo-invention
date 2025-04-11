@@ -25,6 +25,12 @@
 #include "fused_infer_attention_score_tiling_input_index.h"
 #include "fused_infer_attention_score_tiling_output_index.h"
 
+#ifdef ASCENDC_OP_TEST
+#define FIA_EXTERN_C extern "C"
+#else
+#define FIA_EXTERN_C
+#endif
+
 namespace optiling {
 
 BEGIN_TILING_DATA_DEF(FusedInferAttentionScoreTilingData)
@@ -223,10 +229,13 @@ REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_2000000010004010112, PromptF
 REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_2000000800004000212, PromptFlashAttentionBaseApiTilingData)
 REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_2000000800004001212, PromptFlashAttentionBaseApiTilingData)
 REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_2000000800004010212, PromptFlashAttentionBaseApiTilingData)
+
+REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_4000000000000000000, MLAGeneralTilingData)
+REGISTER_TILING_DATA_CLASS(FusedInferAttentionScore_4000000000000000001, MLAGeneralTilingData)
 extern "C" {
 ge::graphStatus DeviceDoOpTilingIncreFlashAttention(gert::TilingContext *context);
 ge::graphStatus DeviceDoOpTilingFusedInferAttentionScore(gert::TilingContext *context);
 }
-ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context);
+FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context);
 } // namespace optiling
 #endif // AIR_CXX_RUNTIME_V2_OP_IMPL_FUSEDINFERATTENTIONSCORE_H_

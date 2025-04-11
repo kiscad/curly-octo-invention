@@ -12,6 +12,13 @@
  * \file prompt_flash_attention.cpp
  * \brief
  */
+#ifdef KFC_L1_RESERVER_SIZE
+#undef KFC_L1_RESERVER_SIZE
+#define KFC_L1_RESERVER_SIZE 0
+#else
+#define KFC_L1_RESERVER_SIZE 0
+#endif
+
 #include "kernel_operator.h"
 #if (__CCE_AICORE__ > 200)
 #include "prompt_flash_attention_base.h"
@@ -26,6 +33,8 @@
 #include "prompt_flash_attention_base_api_high_precision_no_mask.h"
 #include "prompt_flash_attention_base_mla.h"
 #include "prompt_flash_attention_base_mla_high_precision.h"
+#include "prompt_flash_attention_s1s2_bns1_mla.h"
+#include "prompt_flash_attention_var_len_score_sab.h"
 #include "prompt_flash_attention_empty_tensor.h"
 #else
 #include "unpad_flash_attention_common.h"
@@ -73,6 +82,28 @@
         op.InitQuant(deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2);                                \
         op.Process();                                                                                                   \
     } while (0)
+#define INVOKE_PFA_GENERAL_OP_IMPL_WITH_MMPOLICY(templateClass, ...)                                                    \
+    TPipe tPipe;                                                                                                        \
+    do {                                                                                                                \
+        INVOKE_PFA_TILING_DATA_MLA(tiling);                                                                             \
+        templateClass<__VA_ARGS__> op;                                                                                  \
+        matmul::GlobalL1Array l1Array[matmul::L1_BUF_NUM];                                                              \
+        matmul::l1Global = l1Array;                                                                                     \
+        matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                                 \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                      \
+        op.Init(query, key, value, attenMask, attentionOut, softmaxLse, user, tilingData, &tPipe);                                  \
+        op.Process();                                                                                                   \
+    } while (0)
+// PFA TND
+#define INVOKE_PFA_GENERAL_OP_IMPL_VAR_LEN(templateClass, ...)                                                          \
+    TPipe tPipe;                                                                                                        \
+    do {                                                                                                                \
+        INVOKE_PFA_TILING_DATA_MLA(tiling);                                                                             \
+        templateClass<__VA_ARGS__> op;                                                                                  \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2, bmm2tiling); \
+        op.UnpackInit(query, key, value, attenMask, actualSeqLengths, actualSeqLengthsKV, attentionOut, softmaxLse, user, tilingData, &tPipe);   \
+        op.Process();                                                                                                   \
+    } while (0)
 #define INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(templateClass, ...)                                                              \
     do {                                                                                                                \
         if (query == nullptr) {return;}                                                                                 \
@@ -101,12 +132,25 @@
 #define INVOKE_PFA_TILING_DATA_BASE_API(tiling)                                                                        \
     GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionBaseApiTilingData, tiling_data_in, tiling);                        \
     const PromptFlashAttentionBaseApiTilingData* __restrict tiling_data = &tiling_data_in
+
+#define INVOKE_PFA_TILING_DATA_MLA(tiling)                                                                             \
+    GET_TILING_DATA_MEMBER(MLAGeneralTilingData, bmm1TilingData, bmm1TilingDataVar, tiling);                           \
+    GET_TILING_DATA_MEMBER(MLAGeneralTilingData, bmm2TilingData, bmm2TilingDataVar, tiling);                           \
+    const MLAGeneralTilingData * __restrict tilingData = nullptr;                                                      \
+    const TCubeTiling* __restrict bmm1tiling = &bmm1TilingDataVar;                                                     \
+    const TCubeTiling* __restrict bmm2tiling = &bmm2TilingDataVar 
 #else
 #define INVOKE_PFA_TILING_DATA(tiling)                                                                                 \
     GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionTilingData, tiling_data_in, tiling);                               \
     const PromptFlashAttentionTilingData* __restrict tiling_data = &tiling_data_in;                                    \
     const TCubeTiling* __restrict bmm1tiling = &(tiling_data->bmm1TilingDataRect);                                     \
     const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingDataRect)
+
+#define INVOKE_PFA_TILING_DATA_MLA(tiling)                                                                              \
+    GET_TILING_DATA_WITH_STRUCT(MLAGeneralTilingData, tiling_data_in, tiling);                                          \
+    const MLAGeneralTilingData * __restrict tilingData = &tiling_data_in;                                               \
+    const TCubeTiling* __restrict bmm1tiling = &(tilingData->bmm1TilingData);                                           \
+    const TCubeTiling* __restrict bmm2tiling = &(tilingData->bmm2TilingData)
 
 #define INVOKE_PFA_TILING_DATA_BASE_API(tiling)                                                                        \
     GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionBaseApiTilingData, tiling_data_in, tiling);                        \
@@ -423,6 +467,12 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                                                 PFATypeNew<PromptFlashAttentionBaseApiTilingData, bfloat16_t, bfloat16_t, bfloat16_t, float, bfloat16_t, float, bfloat16_t, Mode::HighPrecision>);
         } else if (TILING_KEY_IS(2000000010004010112)) {
             INVOKE_PFA_GENERAL_OP_IMPL_MLA(PromptFlashAttentionBaseMLAHighPrecision, PFAHighPrecisionMLAType<PromptFlashAttentionBaseApiTilingData, bfloat16_t, true>);
+        } else if (TILING_KEY_IS(4000000000000000000)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameAB, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
+                                                    LayOutTypeEnum::LAYOUT_TND, true, bfloat16_t, float);
+        } else if (TILING_KEY_IS(4000000000000000001)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameAB, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
+                                                    LayOutTypeEnum::LAYOUT_TND, false, bfloat16_t, float);
         }
 
         #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16)

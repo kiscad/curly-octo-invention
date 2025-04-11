@@ -137,7 +137,7 @@ __aicore__ inline void Bit2Int8CopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTen
 __aicore__ inline int32_t Align(int32_t shape)
 {
     int32_t alignFactor = 16;
-    int32_t alignedSize = CeilDiv(shape, alignFactor) * alignFactor;
+    int32_t alignedSize = CeilDiv<int32_t, int32_t>(shape, alignFactor) * alignFactor;
     return alignedSize;
 }
 
