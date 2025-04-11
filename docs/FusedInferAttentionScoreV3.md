@@ -206,7 +206,7 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品
     - keyRope的数据类型、数据格式与key一致，配置时要求key的n为1，d为512，keyRope的shape中b、n、s与key一致，d为64。
     - queryRope和keyRope要求同时配置或同时不配置，不支持只配置其中一个。
     - 输入queryRope和keyRope时，仅支持如下特性：
-      - sparse：sparse=0且不传mask，或sparse=3且传入mask；
+      - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
       - dtype：FP16、BF16；
       - key&value支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
       - inputLayout：BSH、BSND、BNSD，其中NZ输入不支持BNSD；
