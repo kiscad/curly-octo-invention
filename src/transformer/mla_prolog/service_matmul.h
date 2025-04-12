@@ -110,7 +110,7 @@ __aicore__ inline void MatmulImplNormal(MMType &mm, const GlobalTensor<T> &tenso
   uint32_t subNL1SplitSize = nL1SplitSize;
   mm.SetOrgShape(para.orgM, para.orgN, kL1StepSize, kL1StepSize, para.orgKc);
 
-  uint32_t kStart = blockIdx % kOuterloops;
+  uint32_t kStart = 0;
   for (int64_t nL1 = 0; nL1 < nL1loops; nL1++) {
     if (nL1 == nL1loops - 1) {
       subNL1SplitSize = nInput - (nL1loops - 1) * nL1SplitSize;
@@ -179,7 +179,7 @@ __aicore__ inline void MatmulImplNormalPreload(MMType &mm, const GlobalTensor<T>
   uint32_t subNL1SplitSize = nL1SplitSize;
   mm.SetOrgShape(para.orgM, para.orgN, kL1StepSize, kL1StepSize, para.orgKc);
 
-  uint32_t kStart = blockIdx % kOuterloops;
+  uint32_t kStart = 0;
   for (int64_t nL1 = 0; nL1 < nL1loops; nL1++) {
     if (nL1 == nL1loops - 1) {
       subNL1SplitSize = nInput - (nL1loops - 1) * nL1SplitSize;
