@@ -1407,7 +1407,7 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
 
     // cacheIndex : [B, S] -> [batchSize_, seq1Size_]
     OPS_ERR_IF((headSizeCq_ == 0) || (headSizeCkv_ == 0), 
-        OPS_LOG_E(context_->opName, "headSizeCq(%u) and headSizeCq(%u) should not be 0", headSizeCq_, headSizeCkv_),
+        OPS_LOG_E(context_->opName, "Hcq(%u) and Hckv(%u) should not be 0", headSizeCq_, headSizeCkv_),
         return ge::GRAPH_FAILED);
     reciprocalCq_ = 1.0f / (headSizeCq_);
     epsilonCq_ = *context_->rmsNormEspilonCq;
@@ -1584,8 +1584,8 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
         std::bind(&MlaPrologTiling::CheckDataType, this),
         std::bind(&MlaPrologTiling::CheckFormat, this),
         std::bind(&MlaPrologTiling::CheckDimNum, this),
-        std::bind(&MlaPrologTiling::ProcessBaseInputs, this),
         std::bind(&MlaPrologTiling::PreventEmptyTensor, this),
+        std::bind(&MlaPrologTiling::ProcessBaseInputs, this),
         std::bind(&MlaPrologTiling::CheckShape, this),
         std::bind(&MlaPrologTiling::FillMatmul1Tiling, this),
         std::bind(&MlaPrologTiling::FillMatmul2Tiling, this),
