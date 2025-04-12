@@ -210,6 +210,7 @@ private:
     ge::graphStatus CheckDataType();
     ge::graphStatus CheckFormat();
     ge::graphStatus CheckDimNum();
+    ge::graphStatus PreventEmptyTensor();
     ge::graphStatus CheckShape();
     ge::graphStatus ProcessBaseInputs();
     ge::graphStatus FillTiling();

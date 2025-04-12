@@ -11,6 +11,7 @@
 #include "mla_prolog_tiling.h"
 #include <numeric>
 #include <algorithm>
+#include <functional>
 #include <graph/utils/type_utils.h>
 #include "error/ops_error.h"
 #include "register/op_def_registry.h"
@@ -39,6 +40,18 @@ inline T CeilDiv(T a, T b)
 template <typename T> inline T Align(T num, T rnd)
 {
     return (((rnd) == 0) ? 0 : (((num) + (rnd)-1) / (rnd) * (rnd)));
+}
+
+int64_t GetShapeSize(const gert::Shape &shape) {
+    size_t dimNum { shape.GetDimNum() };
+    if (dimNum == 0U) {
+        return 0;
+    }
+    int64_t shapeSize { 1 };
+    for (size_t i = 0; i < shape.GetDimNum(); i++) {
+        shapeSize *= shape.GetDim(i);
+    }
+    return shapeSize;
 }
 
 ge::graphStatus MlaPrologTiling::GetNpuInfo()
@@ -413,6 +426,7 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
         OPS_LOG_I(context_->opName, "cacheIndex shape is [%ld, %ld]", cacheIndexDim0, cacheIndexDim1);
     }
     
+
     auto kvCacheFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->kvCache.desc->GetStorageFormat()));
     auto kvCacheType = context_->kvCache.desc->GetDataType();
     auto kvCacheDimNum = context_->kvCache.shape->GetStorageShape().GetDimNum();
@@ -817,12 +831,16 @@ ge::graphStatus MlaPrologTiling::CheckDimNum()
 
     auto headSizeCqDimNum = context_->weightDq.shape->GetStorageShape().GetDimNum();
     OPS_ERR_IF((headSizeCqDimNum != MLA_PROLOG_DIM_NUM_4) && (headSizeCqDimNum != MLA_PROLOG_DIM_NUM_2), 
-        OPS_LOG_E(context_->opName, "weightDq dim num should be 4 or 2, but is %lu.", headSizeCqDimNum),
+        OPS_LOG_E(context_->opName,
+            "weightDq dim num should be 4([Hcq/16, He/16, 16, 16]) or 2([He, Hcq]), but is %lu.",
+            headSizeCqDimNum),
         return ge::GRAPH_FAILED);
 
     auto weightUqQrDimNum = context_->weightUqQr.shape->GetStorageShape().GetDimNum();
     OPS_ERR_IF((weightUqQrDimNum != MLA_PROLOG_DIM_NUM_4) && ((weightUqQrDimNum != MLA_PROLOG_DIM_NUM_2)), 
-        OPS_LOG_E(context_->opName, "weightUqQr dim num should be 4 or 2, but is %lu.", weightUqQrDimNum),
+        OPS_LOG_E(context_->opName,
+            "weightUqQr dim num should be 4([N*(D+Dr)/16, Hcq/16, 16, 16]) or 2([Hcq, N*(D+Dr)]), but is %lu.",
+            weightUqQrDimNum),
         return ge::GRAPH_FAILED);
 
     auto weightUkDimNum = context_->weightUk.shape->GetStorageShape().GetDimNum();
@@ -832,7 +850,9 @@ ge::graphStatus MlaPrologTiling::CheckDimNum()
 
     auto weightDkvKrDimNum = context_->weightDkvKr.shape->GetStorageShape().GetDimNum();
     OPS_ERR_IF((weightDkvKrDimNum != MLA_PROLOG_DIM_NUM_4) && (weightDkvKrDimNum != MLA_PROLOG_DIM_NUM_2), 
-        OPS_LOG_E(context_->opName, "weightDkvKr dim num should be 4 or 2, but is %lu.", weightDkvKrDimNum),
+        OPS_LOG_E(context_->opName,
+            "weightDkvKr dim num should be 4([(Hckv+Dr)/16, He/16, 16, 16]) or 2([He, Hckv+Dr]), but is %lu.",
+            weightDkvKrDimNum),
         return ge::GRAPH_FAILED);
 
     auto rmsnormGammaCqDimNum = context_->rmsnormGammaCq.shape->GetStorageShape().GetDimNum();
@@ -936,15 +956,49 @@ ge::graphStatus MlaPrologTiling::CheckDimNum()
     return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus OpsErrIfEmpty(const char *opName, const gert::Shape &shape, const std::string &&inputName) {
+    OPS_ERR_IF(GetShapeSize(shape) == 0,
+        OPS_LOG_E(opName, "%s is an empty tensor, please check your inputs!", inputName.c_str()),
+        return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus MlaPrologTiling::PreventEmptyTensor() {
+    using StatusFunction = std::function<ge::graphStatus()>;
+
+    std::vector<StatusFunction> PreventEmptyFuncs {
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->tokenX.shape->GetStorageShape(), "tokenX"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->weightDq.shape->GetStorageShape(), "weightDq"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->weightUqQr.shape->GetStorageShape(), "weightUqQr"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->weightUk.shape->GetStorageShape(), "weightUk"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->weightDkvKr.shape->GetStorageShape(), "weightDkvKr"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->rmsnormGammaCq.shape->GetStorageShape(), "rmsnormGammaCq"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->rmsnormGammaCkv.shape->GetStorageShape(), "rmsnormGammaCkv"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->ropeSin.shape->GetStorageShape(), "ropeSin"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->ropeCos.shape->GetStorageShape(), "ropeCos"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->cacheIndex.shape->GetStorageShape(), "cacheIndex"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->kvCache.shape->GetStorageShape(), "kvCache"),
+        std::bind(&OpsErrIfEmpty, context_->opName, context_->krCache.shape->GetStorageShape(), "krCache")
+    };
+
+    for (const auto &func : PreventEmptyFuncs) {
+        if (func() != ge::GRAPH_SUCCESS) {
+            return ge::GRAPH_FAILED;
+        }
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus MlaPrologTiling::CheckShape()
 {
     auto tokenXDim0 = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     auto tokenXDim1 = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     OPS_ERR_IF(tokenXDim0 > 65536,
-        OPS_LOG_E(context_->opName, "BatchSize should not be greater than 65536, got %ld", tokenXDim0),
+        OPS_LOG_E(context_->opName, "B should not be greater than 65536, got %ld", tokenXDim0),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF(tokenXDim1 > 16,
-        OPS_LOG_E(context_->opName, "SeqLen should not be greater than 16, got %ld", tokenXDim1),
+        OPS_LOG_E(context_->opName, "S should not be greater than 16, got %ld", tokenXDim1),
         return ge::GRAPH_FAILED);
     if (batchSeqFusedFlag_) {
         OPS_ERR_IF((tokenXDim0 != tokenSize_) || (tokenXDim1 != headSizeX_), 
@@ -953,7 +1007,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
     } else {
         auto tokenXDim2 = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
         constexpr uint32_t FIXED_HE { 7168 };
-        OPS_ERR_IF(tokenXDim2 != FIXED_HE, OPS_LOG_E(context_->opName, "HeadDim supports 7168 only, got %lu", tokenXDim2),
+        OPS_ERR_IF(tokenXDim2 != FIXED_HE, OPS_LOG_E(context_->opName, "He supports 7168 only, got %lu", tokenXDim2),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF((tokenXDim0 != batchSize_) || (tokenXDim1 != seq1Size_) || (tokenXDim2 != headSizeX_), 
             OPS_LOG_E(context_->opName, "shape of tokenX should be [%u, %u, %u], but is [%lu, %lu, %lu].",
@@ -1011,14 +1065,14 @@ ge::graphStatus MlaPrologTiling::CheckShape()
     auto weightUkDim1 = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     auto weightUkDim2 = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
     OPS_ERR_IF(weightUkDim0 != 32 && weightUkDim0 != 64 && weightUkDim0 != 128,
-        OPS_LOG_E(context_->opName, "HeadNum supports 32, 64, 128 only, got %ld", weightUkDim0),
+        OPS_LOG_E(context_->opName, "N supports 32, 64, 128 only, got %ld", weightUkDim0),
         return ge::GRAPH_FAILED);
     constexpr uint32_t FIXED_D { 128 };
-    OPS_ERR_IF(weightUkDim1 != FIXED_D, OPS_LOG_E(context_->opName, "HeadDim supports 128 only, got %ld", weightUkDim1),
+    OPS_ERR_IF(weightUkDim1 != FIXED_D, OPS_LOG_E(context_->opName, "D supports 128 only, got %ld", weightUkDim1),
         return ge::GRAPH_FAILED);
     constexpr uint32_t FIXED_HCKV { 512 };
     OPS_ERR_IF(weightUkDim2 != FIXED_HCKV,
-        OPS_LOG_E(context_->opName, "HeadSizeCkv supports 512 only, got %ld", weightUkDim2),
+        OPS_LOG_E(context_->opName, "Hckv supports 512 only, got %ld", weightUkDim2),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF((weightUkDim0 != numHeadSize_) || (weightUkDim1 != dimHeadSizeQc_) || (weightUkDim2 != headSizeCkv_), 
         OPS_LOG_E(context_->opName, "shape of weightUk should be [%u, %u, %u], but is [%lu, %lu, %lu].",
@@ -1051,7 +1105,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
     auto rmsnormGammaCqDim0 = context_->rmsnormGammaCq.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     constexpr uint32_t FIXED_HCQ { 1536 };
     OPS_ERR_IF(rmsnormGammaCqDim0 != FIXED_HCQ,
-        OPS_LOG_E(context_->opName, "headSizeCq supports 1536 only, got %lu", rmsnormGammaCqDim0),
+        OPS_LOG_E(context_->opName, "Hcq supports 1536 only, got %lu", rmsnormGammaCqDim0),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF((rmsnormGammaCqDim0 != headSizeCq_), 
         OPS_LOG_E(context_->opName, "shape of rmsnormGammaCq should be [%u], but is [%lu].",
@@ -1074,7 +1128,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
     } else {
         auto ropeSinDim2 = context_->ropeSin.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
         OPS_ERR_IF(ropeSinDim2 != FIXED_DR,
-            OPS_LOG_E(context_->opName, "HeadDim of RopeCos/RopeSin supports 64 only, got %ld",
+            OPS_LOG_E(context_->opName, "Dr supports 64 only, got %ld",
                 ropeSinDim2),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF((ropeSinDim0 != batchSize_) || (ropeSinDim1 != seq1Size_) || (ropeSinDim2 != dimHeadRope_), 
@@ -1092,7 +1146,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
     } else {
         auto ropeCosDim2 = context_->ropeCos.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
         OPS_ERR_IF(ropeCosDim2 != FIXED_DR,
-            OPS_LOG_E(context_->opName, "HeadDim of RopeCos/RopeSin supports 64 only, got %ld",
+            OPS_LOG_E(context_->opName, "Dr supports 64 only, got %ld",
                 ropeCosDim2),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF((ropeCosDim0 != batchSize_) || (ropeCosDim1 != seq1Size_) || (ropeCosDim2 != dimHeadRope_), 
@@ -1161,7 +1215,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
         auto kvCacheDim2 = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
         auto kvCacheDim3 = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_3);
         OPS_ERR_IF(kvCacheDim1 != 16 && kvCacheDim1 != 128,
-            OPS_LOG_E(context_->opName, "blockSize supports 16 or 128 only, got %ld", kvCacheDim1),
+            OPS_LOG_E(context_->opName, "blocksize supports 16 or 128 only, got %ld", kvCacheDim1),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF(kvCacheDim2 != 1,
             OPS_LOG_E(context_->opName, "Nkv supports 1 only, got %ld", kvCacheDim2),
@@ -1521,23 +1575,32 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
     this->baseParams_ = &tilingData.baseParams;
     this->isWorkspace_ = isWorkspace;
 
-    if (GetNpuInfo() != ge::GRAPH_SUCCESS ||
-        CheckAllInputInfo() != ge::GRAPH_SUCCESS ||
-        CheckRequiresParams() != ge::GRAPH_SUCCESS ||
-        CheckDataType() != ge::GRAPH_SUCCESS ||
-        CheckFormat() != ge::GRAPH_SUCCESS ||
-        CheckDimNum() != ge::GRAPH_SUCCESS ||
-        ProcessBaseInputs() != ge::GRAPH_SUCCESS ||
-        CheckShape() != ge::GRAPH_SUCCESS ||
-        FillMatmul1Tiling() != ge::GRAPH_SUCCESS ||
-        FillMatmul2Tiling() != ge::GRAPH_SUCCESS ||
-        FillMatmul3Tiling() != ge::GRAPH_SUCCESS ||
-        FillMatmul4Tiling() != ge::GRAPH_SUCCESS ||
-        CalcUbBufferSize() != ge::GRAPH_SUCCESS ||
-        FillTiling() != ge::GRAPH_SUCCESS ||
-        CalcWorkSpace() != ge::GRAPH_SUCCESS ||
-        GenTilingKey() != ge::GRAPH_SUCCESS) {
-        return ge::GRAPH_FAILED;
+    using StatusFunction = std::function<ge::graphStatus()>;
+
+    std::vector<StatusFunction> tilingFuncs {
+        std::bind(&MlaPrologTiling::GetNpuInfo, this),
+        std::bind(&MlaPrologTiling::CheckAllInputInfo, this),
+        std::bind(&MlaPrologTiling::CheckRequiresParams, this),
+        std::bind(&MlaPrologTiling::CheckDataType, this),
+        std::bind(&MlaPrologTiling::CheckFormat, this),
+        std::bind(&MlaPrologTiling::CheckDimNum, this),
+        std::bind(&MlaPrologTiling::ProcessBaseInputs, this),
+        std::bind(&MlaPrologTiling::PreventEmptyTensor, this),
+        std::bind(&MlaPrologTiling::CheckShape, this),
+        std::bind(&MlaPrologTiling::FillMatmul1Tiling, this),
+        std::bind(&MlaPrologTiling::FillMatmul2Tiling, this),
+        std::bind(&MlaPrologTiling::FillMatmul3Tiling, this),
+        std::bind(&MlaPrologTiling::FillMatmul4Tiling, this),
+        std::bind(&MlaPrologTiling::CalcUbBufferSize, this),
+        std::bind(&MlaPrologTiling::FillTiling, this),
+        std::bind(&MlaPrologTiling::CalcWorkSpace, this),
+        std::bind(&MlaPrologTiling::GenTilingKey, this)
+    };
+
+    for (const auto& func: tilingFuncs) {
+        if (func() != ge::GRAPH_SUCCESS) {
+            return ge::GRAPH_FAILED;
+        }
     }
 
     context_->blockDim = aicNum_;
