@@ -51,7 +51,6 @@ constexpr auto GetMmCfgMdl(int sm, int sn, int sk, int bm, int bn, int bk) {
     CFG.basicN = bn;
     CFG.basicK = bk;
     CFG.enUnitFlag = false;
-    CFG.baseMN = 1;
 
     CFG.enableSetBias = false;
     CFG.enableQuantVector = false;
@@ -175,7 +174,7 @@ public:
     typedef MatmulType<TPosition::B1, CubeFormat::NZ, mmQcQrInputType, true> bQcQrType;
     typedef MatmulType<TPosition::GM, CubeFormat::ND, mmQcQrOutputType> cQcQrType;
     typedef MatmulType<TPosition::GM, CubeFormat::ND, mmQcQrInputType> biasQcQrType;
-    constexpr static auto CFGQcQr = GetMmCfgMdl(128, 1024, 128, 128, 256, 128);
+    constexpr static auto CFGQcQr = GetMmCfgMdl(128, 1024, 1536, 128, 256, 128);
     constexpr static auto mmQcQrTiling = GetMatmulApiTiling<aQcQrType, bQcQrType, cQcQrType, biasQcQrType>(CFGQcQr);
     constexpr static auto mmQcQrTilingUpdate = GetMMQcQrTiling(mmQcQrTiling);
     using mmQcQrType = MatmulImpl<aQcQrType, bQcQrType, cQcQrType, biasQcQrType, mmQcQrTilingUpdate>;
