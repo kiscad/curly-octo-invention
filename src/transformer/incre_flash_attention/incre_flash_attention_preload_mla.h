@@ -301,6 +301,9 @@ protected:
     __aicore__ inline void Bmm2CastAndCopyOut(const ExtraInfoMla &info, LocalTensor<T> &bmm2ResUb, uint32_t startRow, uint32_t dealRowCount,
                                               uint32_t columnCount, uint32_t actualColumnCount);
 
+    __aicore__ inline void DealInvalidRows(const ExtraInfoMla &info, LocalTensor<OUT_T> &attenOutUb, uint32_t startRow,
+                                           uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
+
     __aicore__ inline void CombineSplitKVRes();
     __aicore__ inline void CopyAccumOutIn(uint32_t splitKVIndex, uint32_t startRow, uint32_t dealRowCount);
     __aicore__ inline void CopyLseIn(uint32_t startRow, uint32_t dealRowCount);
@@ -1186,6 +1189,49 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::Bmm2DataCopyOutTrans(const ExtraInfoMl
 
 template <typename IFAT>
 __aicore__ inline void
+IncreFlashAttentionAttenPreloadMla<IFAT>::DealInvalidRows(const ExtraInfoMla &info, LocalTensor<OUT_T> &attenOutUb,
+                                                          uint32_t startRow, uint32_t dealRowCount,
+                                                          uint32_t columnCount, uint32_t actualColumnCount)
+{
+    uint32_t s1Tok = qSeqSize - info.s2Size;
+
+    if constexpr (LAYOUT_T == LAYOUT::BNSD) {
+        uint32_t s1 = (mSizeVStart + startRow) % info.s1Size;
+        for (uint32_t i = 0; i < dealRowCount;) {
+            if (s1 < s1Tok) {
+                uint32_t s1Num = s1Tok - s1;
+                if (i + s1Num > dealRowCount) {
+                    s1Num = dealRowCount - i;
+                }
+                Duplicate(attenOutUb[i * columnCount], static_cast<OUT_T>(FLOAT_ZERO), columnCount * s1Num);
+            }
+            i += info.s1Size - s1;
+            s1 = 0;
+        }
+        return;
+    }
+
+    // BSH
+    uint32_t s1 = info.s1Idx * s1SizeSub + (mSizeVStart + startRow) / info.gSize;
+    uint32_t gIdx = (mSizeVStart + startRow) % info.gSize;
+    for (uint32_t i = 0; i < dealRowCount;) {
+        if (s1 < s1Tok) {
+            uint32_t gNum = info.gSize - gIdx;
+            if (i + gNum > dealRowCount) {
+                gNum = dealRowCount - i;
+            }
+            Duplicate(attenOutUb[i * columnCount], static_cast<OUT_T>(FLOAT_ZERO), columnCount * gNum);
+            i += gNum;
+            s1++;
+            gIdx = 0;
+            continue;
+        }
+        break;
+    }
+}
+
+template <typename IFAT>
+__aicore__ inline void
 IncreFlashAttentionAttenPreloadMla<IFAT>::Bmm2ResCopyOut(const ExtraInfoMla &info, LocalTensor<T> &bmm2ResUb, uint32_t startRow,
                                                          uint32_t dealRowCount, uint32_t columnCount,
                                                          uint32_t actualColumnCount)
@@ -1209,6 +1255,12 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::Bmm2CastAndCopyOut(const ExtraInfoMla 
     } else {
         Cast(tmpBmm2ResCastTensor, bmm2ResUb, AscendC::RoundMode::CAST_ROUND, dealRowCount * columnCount);
     }
+
+    if (attenMaskFlag && (qSeqSize > info.s2Size)) {
+        pipe_barrier(PIPE_V);
+        DealInvalidRows(info, tmpBmm2ResCastTensor, startRow, dealRowCount, columnCount, actualColumnCount);
+    }
+
     outputQue1.EnQue(tmpBmm2ResCastTensor);
     outputQue1.DeQue<OUT_T>();
     Bmm2DataCopyOutTrans(info, tmpBmm2ResCastTensor, startRow, dealRowCount, columnCount, actualColumnCount);
