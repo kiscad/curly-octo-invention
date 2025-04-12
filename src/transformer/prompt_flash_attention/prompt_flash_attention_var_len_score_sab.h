@@ -88,10 +88,23 @@ __aicore__ inline void PromptFlashAttentionVarLenScoreSameAB<TILING_TYPE, implMo
             }
             AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD],
                                          actualS1Len * this->n2GD, static_cast<INPUT_T>(0.0));
-            if (this->tilingData->PFAinputParams.isSoftMaxLseEnable) {
-                AscendC::InitOutput<float>(this->softmaxLseGm[accumSize * this->n2G * 1],
-                                       actualS1Len * this->n2G * 1, static_cast<float>(0.0));
+        }
+    }
+
+    if (this->tilingData->PFAinputParams.isSoftMaxLseEnable) {
+        SyncAll(); // synchronize for attentionOutGm
+        int64_t tmpBlockIdx = GetBlockIdx();
+        const int64_t totalSoftMaxLseOutputSize = ((__gm__ int64_t *)actualSeqQlenAddr)[this->tilingData->PFAinputParams.bSize - 1] * this->n2G;
+        int64_t coreNum = this->tilingData->PFAmultiCoreParams.coreNum;
+        if (coreNum != 0 && tmpBlockIdx < coreNum) {
+            int64_t singleCoreLseSize = totalSoftMaxLseOutputSize / coreNum;
+            if (tmpBlockIdx == coreNum - 1) {
+                singleCoreLseSize += totalSoftMaxLseOutputSize % coreNum;
             }
+            const int64_t singleCoreLseSizeFinal = singleCoreLseSize;
+            AscendC::InitOutput<float>(this->softmaxLseGm[tmpBlockIdx * (totalSoftMaxLseOutputSize / coreNum)],
+                                        singleCoreLseSizeFinal, static_cast<float>(3e+99)); // 3e+99:set the value of invalid batch to inf
+            SyncAll(); // synchronize for softmaxLseGm
         }
     }
     this->InitBuffer();
