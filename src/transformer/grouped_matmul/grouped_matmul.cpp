@@ -131,7 +131,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
             tPipe.Init(); \
         }\
         using aT = MatmulType<TPosition::GM, CubeFormat::ND, DTYPE_X_DEV_A8W4MSD, false>; \
-        using bT = MatmulType<TPosition::GM, CubeFormat::NZ, DTYPE_WEIGHT_DEV_A8W4MSD, false>; \
+        using bT = MatmulType<TPosition::GM, wFormat, DTYPE_WEIGHT_DEV_A8W4MSD, false>; \
         using biasT = MatmulType<TPosition::GM, CubeFormat::ND, int32_t, false>; \
         using cT = MatmulType<TPosition::GM, CubeFormat::ND, half, false>; \
         using matmulType = MMImplType<aT, bT, cT, biasT, cfg>; \

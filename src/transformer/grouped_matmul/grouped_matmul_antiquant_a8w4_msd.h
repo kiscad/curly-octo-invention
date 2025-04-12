@@ -78,7 +78,7 @@ template <class mmType>
 class GMMA8W4MSDCompute {
 public:
     using aT = MatmulType<TPosition::GM, CubeFormat::ND, DTYPE_X_DEV_A8W4MSD>;
-    using bT = MatmulType<TPosition::GM, CubeFormat::NZ, DTYPE_WEIGHT_DEV_A8W4MSD>;
+    using bT = typename mmType::BT;
     using biasT = MatmulType<TPosition::GM, CubeFormat::ND, int32_t>;
     using cT = MatmulType<TPosition::GM, CubeFormat::ND, half>;
     using DTYPE_OUT = DTYPE_Y_A8W4MSD;
@@ -197,7 +197,6 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::Process()
     mnConfig.singleM = mnConfig.baseM;
     mnConfig.singleN = mnConfig.baseN;
     mnConfig.blockDimN = Ceil(tiling->n, mnConfig.singleN);
-    mnConfig.singleN = Ceil(tiling->n, mnConfig.blockDimN);
     if ASCEND_IS_AIC {
         SyncAll<false>();
     }
@@ -243,14 +242,24 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::MMCompute(uint32_t groupIdx, M
         }
 
         uint64_t xOffset = (mnConfig.offsetM + mnConfig.mIdx * mnConfig.singleM) * tiling->k;
-        uint64_t weightOffset = groupIdx * tiling->n * tiling->k + tailN * tiling->k;  // for no transpose nz weight
+        uint64_t weightOffset;
+        if constexpr (mmType::BT::format == CubeFormat::NZ) {
+            weightOffset = groupIdx * tiling->n * tiling->k + tailN * tiling->k;
+        } else {
+            weightOffset = groupIdx * tiling->n * tiling->k + tailN;
+        }
         if (cubeCount >= tiling->parallNum) {
             CrossCoreWaitFlag(SYNC_AIV_TO_AIC);
         }
         mm.SetSingleShape(curSingleM, curSingleN, quantGroupSize); // 8, 256, 512 --> 514us
+        GlobalTensor<DTYPE_WEIGHT_DEV_A8W4MSD> weightSlice;
         for (uint32_t loopK = 0; loopK < tiling->quantGroupNum; loopK++) {
             mm.SetTensorA(xGm[xOffset + loopK * quantGroupSize]);
-            auto weightSlice = weightGm[weightOffset + loopK * quantGroupSize * 64];  // 64: 64 int4 in 32B
+            if constexpr (mmType::BT::format == CubeFormat::NZ) { 
+                weightSlice = weightGm[weightOffset + loopK * quantGroupSize * 64];
+            } else {
+                weightSlice = weightGm[weightOffset + loopK * quantGroupSize * tiling->n];
+            }
             if (mnConfig.blockDimM == 1) {
                 weightSlice.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
             }
@@ -326,10 +335,16 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::ComputeDequantAndActivate(MNCo
     uint32_t loop = alignBaseN / 64; // 256B为64个float，alignBaseN需约束为64倍数
     uint8_t blkStride = static_cast<uint8_t>(alignBaseN * sizeof(float) / 32);  //32: 单位32B
     BinaryRepeatParams param(1, 1, 1, blkStride, blkStride, 0);
-    uint64_t mask = 64;     // float is 32 bit, mask continous mode [1,64], set all params involved in the computation
-    for (uint32_t i = 0; i < loop; i++) {  // 待优化为broadcast
+    uint64_t mask = 64;
+    uint64_t last = alignBaseN % 64;
+    for (uint32_t i = 0; i < loop; i++) {
         uint32_t offset = i * 64; // 每次64个元素
         Add(buffer2[offset], buffer3[offset], scaleInUb[offset], mask, curVecBaseM, param);
+    }
+    PipeBarrier<PIPE_V>();
+    if (unlikely(last > 0)) {
+        uint32_t offset = loop * 64;
+        Add(buffer2[offset], buffer3[offset], scaleInUb[offset], last, curVecBaseM, param);
     }
     PipeBarrier<PIPE_V>();
 

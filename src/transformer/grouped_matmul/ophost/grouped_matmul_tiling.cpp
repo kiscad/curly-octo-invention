@@ -1038,6 +1038,9 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
   OPS_LOG_E_IF_NULL(context, w0Desc, return ge::GRAPH_FAILED);
   ge::DataType weightDtype_ = w0Desc->GetDataType();
   if(xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT4) {     // A8W4 MSD
+      auto wFormat0 = static_cast<ge::Format>(ge::GetPrimaryFormat(w0Desc->GetStorageFormat()));
+      bool wNZ = wFormat0 == ge::FORMAT_FRACTAL_NZ;
+
       GMMTilingData tilingData;
       constexpr uint32_t cvParallNum = 4; // for cv collaboration
       constexpr uint32_t THIRTY_TWO = 32;
@@ -1079,14 +1082,17 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       InitPlatformInfo(compileInfoPtr, platformInfo);
       matmul_tiling::MultiCoreMatmulTiling mm(platformInfo);
       mm.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_INT4, false);
-      mm.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::NZ, matmul_tiling::DataType::DT_INT4, false);
+      if (wNZ) {
+        mm.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::NZ, matmul_tiling::DataType::DT_INT4, false);
+      } else {
+        mm.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_INT4, false);
+      }
       mm.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT16);
       mm.SetBias(false);
       mm.SetOrgShape(A8W4_MSD_BASE_M, n, k);
       mm.SetShape(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, k);
       mm.SetFixSplit(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, A8W4_MSD_BASE_K);
       if (mm.GetTiling(tilingData.mmTilingData) == -1){
-        std::cout << "GetTiling FAIED!!\n";
         return ge::GRAPH_FAILED;
       }
 
