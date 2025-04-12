@@ -50,50 +50,53 @@ int Init(int32_t deviceId, aclrtStream* stream) {
 }
 
 template <typename T>
-int CreateAclTensor(const std::vector<T>& hostData, const std::vector<int64_t>& shape, void** deviceAddr,
+int CreateAclTensorND(const std::vector<T>& shape, void** deviceAddr, void** hostAddr,
                     aclDataType dataType, aclTensor** tensor) {
     auto size = GetShapeSize(shape) * sizeof(T);
     // 调用aclrtMalloc申请device侧内存
     auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);
-
-    // 调用aclrtMemcpy将host侧数据拷贝到device侧内存上
-    ret = aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
-
-    // 计算连续tensor的strides
-    std::vector<int64_t> strides(shape.size(), 1);
-    for (int64_t i = shape.size() - 2; i >= 0; i--) {
-        strides[i] = shape[i + 1] * strides[i + 1];
-    }
-
+    // 调用aclrtMalloc申请host侧内存
+    ret = aclrtMalloc(hostAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);
     // 调用aclCreateTensor接口创建aclTensor
-    *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
+    *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, nullptr, 0, aclFormat::ACL_FORMAT_ND,
                               shape.data(), shape.size(), *deviceAddr);
+    // 调用aclrtMemcpy将host侧数据拷贝到device侧内存上
+    ret = aclrtMemcpy(*deviceAddr, size, *hostAddr, GetShapeSize(shape)*aclDataTypeSize(dataType), ACL_MEMCPY_HOST_TO_DEVICE);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
     return 0;
 }
 
 template <typename T>
-int CreateAclTensorNZ(const std::vector<T>& hostData, const std::vector<int64_t>& shape, void** deviceAddr,
+int CreateAclTensorNZ(const std::vector<T>& shape, void** deviceAddr, void** hostAddr,
                     aclDataType dataType, aclTensor** tensor) {
     auto size = GetShapeSize(shape) * sizeof(T);
     // 调用aclrtMalloc申请device侧内存
     auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);
-
-    // 调用aclrtMemcpy将host侧数据拷贝到device侧内存上
-    ret = aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
-
-    // 计算连续tensor的strides
-    std::vector<int64_t> strides(shape.size(), 1);
-    for (int64_t i = shape.size() - 2; i >= 0; i--) {
-        strides[i] = shape[i + 1] * strides[i + 1];
-    }
-
+    // 调用aclrtMalloc申请host侧内存
+    ret = aclrtMalloc(hostAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);
     // 调用aclCreateTensor接口创建aclTensor
-    *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_FRACTAL_NZ,
+    *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, nullptr, 0, aclFormat::ACL_FORMAT_FRACTAL_NZ,
                               shape.data(), shape.size(), *deviceAddr);
+    // 调用aclrtMemcpy将host侧数据拷贝到device侧内存上
+    ret = aclrtMemcpy(*deviceAddr, size, *hostAddr, GetShapeSize(shape)*aclDataTypeSize(dataType), ACL_MEMCPY_HOST_TO_DEVICE);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
+    return 0;
+}
+
+int TransToNZShape(std::vector<int64_t> &shapeND) {
+    int64_t inputParam1 = shapeND[0];
+    int64_t inputParam2 = shapeND[1];
+    int64_t h0 = 16;
+    int64_t newParam1 = inputParam2 / h0;
+    int64_t newParam2 = inputParam1 / h0;
+    shapeND[0] = newParam1;
+    shapeND[1] = newParam2;
+    shapeND.emplace_back(h0);
+    shapeND.emplace_back(h0);
     return 0;
 }
 
@@ -106,20 +109,20 @@ int main() {
     // check根据自己的需要处理
     CHECK_RET(ret == 0, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
     // 2. 构造输入与输出，需要根据API的接口定义构造
-    std::vector<int64_t> tokenXShape = {32, 1, 7168};  // B,S,He
+    std::vector<int64_t> tokenXShape = {8, 1, 7168};  // B,S,He
     std::vector<int64_t> weightDqShape = {7168, 1536};  // He,Hcq
     std::vector<int64_t> weightUqQrShape = {1536, 6144};  // Hcq,N*(D+Dr)
     std::vector<int64_t> weightUkShape = {32, 128, 512};  // N,D,Hckv
     std::vector<int64_t> weightDkvKrShape = {7168, 576};  // He,Hckv+Dr
     std::vector<int64_t> rmsnormGammaCqShape = {1536};  // Hcq
     std::vector<int64_t> rmsnormGammaCkvShape = {512};  // Hckv
-    std::vector<int64_t> ropeSinShape = {32, 1, 64};  // B,S,Dr
-    std::vector<int64_t> ropeCosShape = {32, 1, 64};  // B,S,Dr
-    std::vector<int64_t> cacheIndexShape = {32, 1};  // B,S
-    std::vector<int64_t> kvCacheShape = {32, 1, 288, 512};  // BolckNum,BlockSize,Nkv,Hckv
-    std::vector<int64_t> krCacheShape = {32, 1, 288, 64};  // BolckNum,BlockSize,Nkv,Hckv
-    std::vector<int64_t> queryShape = {32, 1, 32, 512};  // B,S,N,Hckv
-    std::vector<int64_t> queryRopeShape = {32, 128, 32, 64};  // B,S,N,Dr
+    std::vector<int64_t> ropeSinShape = {8, 1, 64};  // B,S,Dr
+    std::vector<int64_t> ropeCosShape = {8, 1, 64};  // B,S,Dr
+    std::vector<int64_t> cacheIndexShape = {8, 1};  // B,S
+    std::vector<int64_t> kvCacheShape = {16, 128, 1, 512};  // BolckNum,BlockSize,Nkv,Hckv
+    std::vector<int64_t> krCacheShape = {16, 128, 1, 64};  // BolckNum,BlockSize,Nkv,Dr
+    std::vector<int64_t> queryShape = {8, 1, 32, 512};  // B,S,N,Hckv
+    std::vector<int64_t> queryRopeShape = {8, 1, 32, 64};  // B,S,N,Dr
     double rmsnormEpsilonCq = 1e-5;
     double rmsnormEpsilonCkv = 1e-5;
     char cacheMode[] = "PA_BSND";
@@ -139,6 +142,21 @@ int main() {
     void* queryDeviceAddr = nullptr;
     void* queryRopeDeviceAddr = nullptr;
 
+    void* tokenXHostAddr = nullptr;
+    void* weightDqHostAddr = nullptr;
+    void* weightUqQrHostAddr = nullptr;
+    void* weightUkHostAddr = nullptr;
+    void* weightDkvKrHostAddr = nullptr;
+    void* rmsnormGammaCqHostAddr = nullptr;
+    void* rmsnormGammaCkvHostAddr = nullptr;
+    void* ropeSinHostAddr = nullptr;
+    void* ropeCosHostAddr = nullptr;
+    void* cacheIndexHostAddr = nullptr;
+    void* kvCacheHostAddr = nullptr;
+    void* krCacheHostAddr = nullptr;
+    void* queryHostAddr = nullptr;
+    void* queryRopeHostAddr = nullptr;
+
     aclTensor* tokenX = nullptr;
     aclTensor* weightDq = nullptr;
     aclTensor* weightUqQr = nullptr;
@@ -154,82 +172,60 @@ int main() {
     aclTensor* query = nullptr;
     aclTensor* queryRope = nullptr;
 
-    int64_t tokenXShapeSize = GetShapeSize(tokenXShape); //B,1,He
-    int64_t weightDqShapeSize = GetShapeSize(weightDqShape);  // He,Hcq
-    int64_t weightUqQrShapeSize = GetShapeSize(weightUqQrShape);  // Hcq,N*(D+Dr)
-    int64_t weightUkShapeSize = GetShapeSize(weightUkShape);  // N,D,Hckv
-    int64_t weightDkvKrShapeSize = GetShapeSize(weightDkvKrShape);  // He,Hckv+Dr
-    int64_t rmsnormGammaCqShapeSize = GetShapeSize(rmsnormGammaCqShape);  // Hcq
-    int64_t rmsnormGammaCkvShapeSize = GetShapeSize(rmsnormGammaCkvShape);  // Hckv
-    int64_t ropeSinShapeSize = GetShapeSize(ropeSinShape);  // B,S,Dr
-    int64_t ropeCosShapeSize = GetShapeSize(ropeCosShape);  // B,S,Dr
-    int64_t cacheIndexShapeSize = GetShapeSize(cacheIndexShape);  // B,S
-    int64_t kvCacheShapeSize = GetShapeSize(kvCacheShape);  // BolckNum,BlockSize,Nkv,Hckv
-    int64_t krCacheShapeSize = GetShapeSize(krCacheShape);  // BolckNum,BlockSize,Nkv,Dr
-    int64_t queryShapeSize = GetShapeSize(queryShape);  // B,S,N,Hckv
-    int64_t queryRopeShapeSize = GetShapeSize(queryRopeShape);  // B,S,N,Dr
-
-    std::vector<float> tokenXHostData(tokenXShapeSize, 1);
-    std::vector<float> weightDqHostData(weightDqShapeSize, 1);
-    std::vector<float> weightUqQrHostData(weightUqQrShapeSize, 1);
-    std::vector<float> weightUkHostData(weightUkShapeSize, 1);
-    std::vector<float> weightDkvKrHostData(weightDkvKrShapeSize, 1);
-    std::vector<float> rmsnormGammaCqHostData(rmsnormGammaCqShapeSize, 1);
-    std::vector<float> rmsnormGammaCkvHostData(rmsnormGammaCkvShapeSize, 1);
-    std::vector<float> ropeSinHostData(ropeSinShapeSize, 1);
-    std::vector<float> ropeCosHostData(ropeCosShapeSize, 1);
-    std::vector<float> cacheIndexHostData(cacheIndexShapeSize, 1);
-    std::vector<float> kvCacheHostData(kvCacheShapeSize, 1);
-    std::vector<float> krCacheHostData(krCacheShapeSize, 1);
-    std::vector<float> queryHostData(queryShapeSize, 1);
-    std::vector<float> queryRopeHostData(queryRopeShapeSize, 1);
+    // 转换三个NZ格式变量的shape
+    ret = TransToNZShape(weightDqShape);
+    CHECK_RET(ret == 0, LOG_PRINT("trans NZ shape failed.\n"); return ret);
+    ret = TransToNZShape(weightUqQrShape);
+    CHECK_RET(ret == 0, LOG_PRINT("trans NZ shape failed.\n"); return ret);
+    ret = TransToNZShape(weightDkvKrShape);
+    CHECK_RET(ret == 0, LOG_PRINT("trans NZ shape failed.\n"); return ret);
 
     // 创建tokenX aclTensor
-    ret = CreateAclTensor(tokenXHostData, tokenXShape, &tokenXDeviceAddr, aclDataType::ACL_BF16, &tokenX);
+    ret = CreateAclTensorND(tokenXShape, &tokenXDeviceAddr, &tokenXHostAddr, aclDataType::ACL_BF16, &tokenX);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建weightDq aclTensor
-    ret = CreateAclTensorNZ(weightDqHostData, weightDqShape, &weightDqDeviceAddr, aclDataType::ACL_BF16, &weightDq);
+    ret = CreateAclTensorNZ(weightDqShape, &weightDqDeviceAddr, &weightDqHostAddr, aclDataType::ACL_BF16, &weightDq);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建weightUqQr aclTensor
-    ret = CreateAclTensorNZ(weightUqQrHostData, weightUqQrShape, &weightUqQrDeviceAddr, aclDataType::ACL_BF16, &weightUqQr);
+    ret = CreateAclTensorNZ(weightUqQrShape, &weightUqQrDeviceAddr, &weightUqQrHostAddr, aclDataType::ACL_BF16, &weightUqQr);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建weightUk aclTensor
-    ret = CreateAclTensor(weightUkHostData, weightUkShape, &weightUkDeviceAddr, aclDataType::ACL_BF16, &weightUk);
+    ret = CreateAclTensorND(weightUkShape, &weightUkDeviceAddr, &weightUkHostAddr, aclDataType::ACL_BF16, &weightUk);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建weightDkvKr aclTensor
-    ret = CreateAclTensorNZ(weightDkvKrHostData, weightDkvKrShape, &weightDkvKrDeviceAddr, aclDataType::ACL_BF16, &weightDkvKr);
+    ret = CreateAclTensorNZ(weightDkvKrShape, &weightDkvKrDeviceAddr, &weightDkvKrHostAddr, aclDataType::ACL_BF16, &weightDkvKr);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建ropeSin aclTensor
-    ret = CreateAclTensor(ropeSinHostData, ropeSinShape, &ropeSinDeviceAddr, aclDataType::ACL_BF16, &ropeSin);
+    ret = CreateAclTensorND(ropeSinShape, &ropeSinDeviceAddr, &ropeSinHostAddr, aclDataType::ACL_BF16, &ropeSin);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建ropeCos aclTensor
-    ret = CreateAclTensor(ropeCosHostData, ropeCosShape, &ropeCosDeviceAddr, aclDataType::ACL_BF16, &ropeCos);
+    ret = CreateAclTensorND(ropeCosShape, &ropeCosDeviceAddr, &ropeCosHostAddr, aclDataType::ACL_BF16, &ropeCos);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建rmsnormGammaCq aclTensor
-    ret = CreateAclTensor(rmsnormGammaCqHostData, rmsnormGammaCqShape, &rmsnormGammaCqDeviceAddr, aclDataType::ACL_BF16, &rmsnormGammaCq);
+    ret = CreateAclTensorND(rmsnormGammaCqShape, &rmsnormGammaCqDeviceAddr, &rmsnormGammaCqHostAddr, aclDataType::ACL_BF16, &rmsnormGammaCq);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建rmsnormGammaCkv aclTensor
-    ret = CreateAclTensor(rmsnormGammaCkvHostData, rmsnormGammaCkvShape, &rmsnormGammaCkvDeviceAddr, aclDataType::ACL_BF16, &rmsnormGammaCkv);
+    ret = CreateAclTensorND(rmsnormGammaCkvShape, &rmsnormGammaCkvDeviceAddr, &rmsnormGammaCkvHostAddr, aclDataType::ACL_BF16, &rmsnormGammaCkv);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建cacheIndex aclTensor
-    ret = CreateAclTensor(cacheIndexHostData, cacheIndexShape, &cacheIndexDeviceAddr, aclDataType::ACL_INT64, &cacheIndex);
+    ret = CreateAclTensorND(cacheIndexShape, &cacheIndexDeviceAddr, &cacheIndexHostAddr, aclDataType::ACL_INT64, &cacheIndex);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建kvCache aclTensor
-    ret = CreateAclTensor(kvCacheHostData, kvCacheShape, &kvCacheDeviceAddr, aclDataType::ACL_BF16, &kvCache);
+    ret = CreateAclTensorND(kvCacheShape, &kvCacheDeviceAddr, &kvCacheHostAddr, aclDataType::ACL_BF16, &kvCache);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建krCache aclTensor
-    ret = CreateAclTensor(krCacheHostData, krCacheShape, &krCacheDeviceAddr, aclDataType::ACL_BF16, &krCache);
+    ret = CreateAclTensorND(krCacheShape, &krCacheDeviceAddr, &krCacheHostAddr, aclDataType::ACL_BF16, &krCache);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建query aclTensor
-    ret = CreateAclTensor(queryHostData, queryShape, &queryDeviceAddr, aclDataType::ACL_BF16, &query);
+    ret = CreateAclTensorND(queryShape, &queryDeviceAddr, &queryHostAddr, aclDataType::ACL_BF16, &query);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建queryRope aclTensor
-    ret = CreateAclTensor(queryRopeHostData, queryRopeShape, &queryRopeDeviceAddr, aclDataType::ACL_BF16, &queryRope);
+    ret = CreateAclTensorND(queryRopeShape, &queryRopeDeviceAddr, &queryRopeHostAddr, aclDataType::ACL_BF16, &queryRope);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
 
     // 3. 调用CANN算子库API，需要修改为具体的API
     uint64_t workspaceSize = 0;
-    aclOpExecutor* executor;
+    aclOpExecutor* executor = nullptr;
     // 调用aclnnMlaProlog第一段接口
     ret = aclnnMlaPrologGetWorkspaceSize(tokenX, weightDq, weightUqQr, weightUk, weightDkvKr, rmsnormGammaCq, rmsnormGammaCkv, ropeSin, ropeCos, cacheIndex, kvCache, krCache, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, rmsnormEpsilonCq, rmsnormEpsilonCkv, cacheMode, query, queryRope, &workspaceSize, &executor);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnMlaPrologGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
@@ -242,9 +238,11 @@ int main() {
     // 调用aclnnMlaProlog第二段接口
     ret = aclnnMlaProlog(workspaceAddr, workspaceSize, executor, stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnMlaProlog failed. ERROR: %d\n", ret); return ret);
+
     // 4. 固定写法，同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
+
     // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
     auto size = GetShapeSize(queryShape);
     std::vector<float> resultData(size, 0);
@@ -283,6 +281,23 @@ int main() {
     aclrtFree(krCacheDeviceAddr);
     aclrtFree(queryDeviceAddr);
     aclrtFree(queryRopeDeviceAddr);
+
+    // 8. 释放host 资源
+    aclrtFree(tokenXHostAddr);
+    aclrtFree(weightDqHostAddr);
+    aclrtFree(weightUqQrHostAddr);
+    aclrtFree(weightUkHostAddr);
+    aclrtFree(weightDkvKrHostAddr);
+    aclrtFree(rmsnormGammaCqHostAddr);
+    aclrtFree(rmsnormGammaCkvHostAddr);
+    aclrtFree(ropeSinHostAddr);
+    aclrtFree(ropeCosHostAddr);
+    aclrtFree(cacheIndexHostAddr);
+    aclrtFree(kvCacheHostAddr);
+    aclrtFree(krCacheHostAddr);
+    aclrtFree(queryHostAddr);
+    aclrtFree(queryRopeHostAddr);
+
     if (workspaceSize > 0) {
       aclrtFree(workspaceAddr);
     }
