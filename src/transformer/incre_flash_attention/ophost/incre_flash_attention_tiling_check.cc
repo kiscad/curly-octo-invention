@@ -1069,7 +1069,8 @@ ge::graphStatus IFATiling::CheckMlaQueryRope()
 
     auto qShape = context_->query.shape->GetStorageShape();
     OPS_ERR_IF(qRopeShape.GetDimNum() != qShape.GetDimNum(),
-        OPS_LOG_E(context_->opName, "queryRope and query shape dims must be equal"),
+        OPS_LOG_E(context_->opName, "queryRope(%ld) and query(%ld) dimensions must be the same.",
+                  qRopeShape.GetDimNum(), qShape.GetDimNum()),
         return ge::GRAPH_FAILED);
 
     if (inputLayout_ == IfaLayout::BSH_BSND) {
@@ -1174,7 +1175,7 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
     OPS_LOG_D(context_->opName, "minBlockCount:%ld. ", minBlockCount);
 
     OPS_ERR_IF(keyRopeShape.GetDim(0) != keyShape.GetDim(0),
-        OPS_LOG_E(context_->opName, "KeyRope(%ld) and Key(%ld) must have same BlockCount", keyRopeShape.GetDim(0),
+        OPS_LOG_E(context_->opName, "KeyRope(%ld) and Key(%ld) must have same BlockNum", keyRopeShape.GetDim(0),
                   keyShape.GetDim(0)),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF(keyRopeShape.GetDimNum() != keyShape.GetDimNum(),
@@ -1188,7 +1189,7 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
             keyShape.GetDim(1) != blockSize_ ||
             keyShape.GetDim(2) != (numKvHeads_ * headDim_),
             OPS_LOG_E(context_->opName,
-                      "KeyShape [%ld, %ld, %ld] must be [>=%ld, %u, %u]. ",
+                      "KeyShape [%ld, %ld, %ld] must be [>=%ld, %u, %u] in MLA.",
                       keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2),
                       minBlockCount, blockSize_, (numKvHeads_ * headDim_)),
             return ge::GRAPH_FAILED);
@@ -1197,7 +1198,7 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
             keyRopeShape.GetDim(1) != blockSize_ ||
             keyRopeShape.GetDim(2) != (numKvHeads_ * headDimRope_),
             OPS_LOG_E(context_->opName,
-                      "KeyRopeShape [%ld, %ld, %ld] must be [%ld, %u, %u]. ",
+                      "KeyRopeShape [%ld, %ld, %ld] must be [%ld, %u, %u].",
                       keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2),
                       keyRopeShape.GetDim(0), blockSize_, (numKvHeads_ * headDimRope_)),
             return ge::GRAPH_FAILED);
@@ -1212,7 +1213,7 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
             keyShape.GetDim(2) != blockSize_ ||
             keyShape.GetDim(3) != headDim_,
             OPS_LOG_E(context_->opName,
-                      "KeyShape [%ld, %ld, %ld, %ld] must be [>=%ld, %u, %u, %u]. ",
+                      "KeyShape [%ld, %ld, %ld, %ld] must be [>=%ld, %u, %u, %u] in MLA.",
                       keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3),
                       minBlockCount, numKvHeads_, blockSize_, headDim_),
             return ge::GRAPH_FAILED);
@@ -1222,7 +1223,7 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
             keyRopeShape.GetDim(2) != blockSize_ ||
             keyRopeShape.GetDim(3) != headDimRope_,
             OPS_LOG_E(context_->opName,
-                      "KeyRopeShape [%ld, %ld, %ld, %ld] must be [%ld, %u, %u, %u]. ",
+                      "KeyRopeShape [%ld, %ld, %ld, %ld] must be [%ld, %u, %u, %u].",
                       keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2), keyRopeShape.GetDim(3),
                       keyRopeShape.GetDim(0), numKvHeads_, blockSize_, headDimRope_),
             return ge::GRAPH_FAILED);
@@ -1236,7 +1237,7 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
             (size_t)keyShape.GetDim(3) != blockSize_ ||
             (size_t)keyShape.GetDim(4) != 32 / kvTypeSize_,
             OPS_LOG_E(context_->opName,
-                      "keyShape [%ld, %ld, %ld, %ld, %ld] must be [>=%ld, %u, %lu, %u, %lu]. ",
+                      "keyShape [%ld, %ld, %ld, %ld, %ld] must be [>=%ld, %u, %lu, %u, %lu] in MLA.",
                       keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3),
                       keyShape.GetDim(4), minBlockCount, numKvHeads_, (headDim_ / (32 / kvTypeSize_)),
                       blockSize_, (32 / kvTypeSize_)),
@@ -1248,7 +1249,7 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
             (size_t)keyRopeShape.GetDim(3) != blockSize_ ||
             (size_t)keyRopeShape.GetDim(4) != 32U / kvTypeSize_,
             OPS_LOG_E(context_->opName,
-                      "keyRopeShape [%ld, %ld, %ld, %ld, %ld] must be [%ld, %u, %lu, %u, %lu]. ",
+                      "keyRopeShape [%ld, %ld, %ld, %ld, %ld] must be [%ld, %u, %lu, %u, %lu].",
                       keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2), keyRopeShape.GetDim(3),
                       keyRopeShape.GetDim(4), keyRopeShape.GetDim(0), numKvHeads_, (headDimRope_ / (32U / kvTypeSize_)),
                       blockSize_, (32U / kvTypeSize_)),
@@ -1287,11 +1288,11 @@ ge::graphStatus IFATiling::CheckMlaMisc()
 
     // Kv NZ blocksize：128
     OPS_ERR_IF(inputKvLayout_ == IfaLayout::NZ && blockSize_ != 128U, // 128, NZ只支持
-        OPS_LOG_E(context_->opName, "blockSize = %u, MLA only support {128} when KvCache layout is NZ.", blockSize_),
+        OPS_LOG_E(context_->opName, "blockSize(%u), MLA only support {128} when KvCache layout is NZ.", blockSize_),
         return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(blockSize_ != 16U && blockSize_ != 128U, //16 , 128  只支持
-        OPS_LOG_E(context_->opName, "blockSize = %u, MLA only support {16, 128}.", blockSize_),
+        OPS_LOG_E(context_->opName, "blockSize(%u), MLA only support {16, 128} when KvCache layout is ND.", blockSize_),
         return ge::GRAPH_FAILED);
 
     return ge::GRAPH_SUCCESS;
