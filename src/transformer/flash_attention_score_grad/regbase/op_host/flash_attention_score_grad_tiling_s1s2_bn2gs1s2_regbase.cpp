@@ -13,9 +13,6 @@
  * \brief
  */
 #include "flash_attention_score_grad_tiling_s1s2_bn2gs1s2_regbase.h"
-
-#include <bits/stdc++.h>
-
 #include "tiling/tiling_templates_registry.h"
 #include "tiling/tiling_type.h"
 
