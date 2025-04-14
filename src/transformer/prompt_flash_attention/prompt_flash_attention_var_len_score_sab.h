@@ -86,8 +86,8 @@ __aicore__ inline void PromptFlashAttentionVarLenScoreSameAB<TILING_TYPE, implMo
             if (actualS1Len < 0 && accumSize > 0) {
                 actualS1Len = this->s1Size - accumSize;
             }
-            AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD],
-                                         actualS1Len * this->n2GD, static_cast<INPUT_T>(0.0));
+            AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD2],
+                                         actualS1Len * this->n2GD2, static_cast<INPUT_T>(0.0));
         }
     }
 
