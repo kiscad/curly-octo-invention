@@ -31,21 +31,32 @@ const std::array<const aclTensor *, MAX_FAG_OUTPUT_CNT> FlashAttentionScoreGrad(
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
     const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
     const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional,
-    const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValueOptional,
+    const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, const aclTensor *dScaleQOptional,
+    const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclTensor *dScaleDyOptional,
+    const aclTensor *dScaleOOptional, double scaleValueOptional,
     double keepProbOptional, int64_t preTockensOptional, int64_t nextTockensOptional, int64_t headNum,
     char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, int64_t pseTypeOptional,
-    aclOpExecutor *executor)
+    int64_t seed, int64_t offset, int64_t outDTypeOptional, aclOpExecutor *executor)
 {
     L0_DFX(FlashAttentionScoreGrad, query, key, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional,
            attenMaskOptional, softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional,
            prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional,
+           dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional,
            scaleValueOptional, keepProbOptional, preTockensOptional, nextTockensOptional, headNum,
-           inputLayout, innerPreciseOptional, sparseModeOptional, pseTypeOptional);
+           inputLayout, innerPreciseOptional, sparseModeOptional, pseTypeOptional, seed, offset, outDTypeOptional);
 
-    auto dqOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
-    auto dkOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
-    auto dvOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
-    auto dpseOut = executor->AllocTensor(query->GetDataType(), op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    DataType outputDtype = query->GetDataType();
+    if (outputDtype == DataType::DT_FLOAT8_E4M3FN || outputDtype == DataType::DT_FLOAT8_E5M2 || outputDtype == DataType::DT_HIFLOAT8) {
+        if (outDTypeOptional == 0) {
+            outputDtype = DataType::DT_FLOAT16;
+         } else {
+            outputDtype = DataType::DT_BF16;
+        }
+    }
+    auto dqOut = executor->AllocTensor(outputDtype, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    auto dkOut = executor->AllocTensor(outputDtype, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    auto dvOut = executor->AllocTensor(outputDtype, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    auto dpseOut = executor->AllocTensor(outputDtype, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
 
     const aclTensor *prefix = nullptr;
     if (prefixOptional) {
@@ -92,15 +103,36 @@ const std::array<const aclTensor *, MAX_FAG_OUTPUT_CNT> FlashAttentionScoreGrad(
         const_cast<aclTensor *>(kvStartIdxOptionalTensor)->SetOriginalFormat(Format::FORMAT_ND);
     }
 
+    if (dScaleQOptional == nullptr) {
+        dScaleQOptional = executor->AllocTensor(DataType::DT_FLOAT, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    }
+
+    if (dScaleKOptional == nullptr) {
+        dScaleKOptional = executor->AllocTensor(DataType::DT_FLOAT, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    }
+
+    if (dScaleVOptional == nullptr) {
+        dScaleVOptional = executor->AllocTensor(DataType::DT_FLOAT, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    }
+
+    if (dScaleDyOptional == nullptr) {
+        dScaleDyOptional = executor->AllocTensor(DataType::DT_FLOAT, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    }
+
+    if (dScaleOOptional == nullptr) {
+        dScaleOOptional = executor->AllocTensor(DataType::DT_FLOAT, op::Format::FORMAT_ND, op::Format::FORMAT_ND);
+    }
+
     auto ret = INFER_SHAPE(FlashAttentionScoreGrad,
                            OP_INPUT(query, key, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional,
                                     attenMaskOptional, softmaxMaxOptional, softmaxSumOptional, softmaxInOptional,
                                     attentionInOptional, prefix, actualSeqQLen, actualSeqKvLen,
-                                    qStartIdxOptionalTensor, kvStartIdxOptionalTensor),
+                                    qStartIdxOptionalTensor, kvStartIdxOptionalTensor,
+                                    dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional),
                            OP_OUTPUT(dqOut, dkOut, dvOut, dpseOut),
                            OP_ATTR(static_cast<float>(scaleValueOptional), static_cast<float>(keepProbOptional),
                                    preTockensOptional, nextTockensOptional, headNum, inputLayout, innerPreciseOptional,
-                                   sparseModeOptional, pseTypeOptional));
+                                   sparseModeOptional, pseTypeOptional, seed, offset, outDTypeOptional));
     if (ret != ACLNN_SUCCESS) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Fag InferShape failed.");
         return {nullptr, nullptr, nullptr, nullptr};
@@ -110,10 +142,12 @@ const std::array<const aclTensor *, MAX_FAG_OUTPUT_CNT> FlashAttentionScoreGrad(
         FlashAttentionScoreGrad,
         OP_INPUT(query, key, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
                  softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, prefix, actualSeqQLen,
-                 actualSeqKvLen, qStartIdxOptionalTensor, kvStartIdxOptionalTensor),
+                 actualSeqKvLen, qStartIdxOptionalTensor, kvStartIdxOptionalTensor,
+                 dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional),
         OP_OUTPUT(dqOut, dkOut, dvOut, dpseOut),
         OP_ATTR(static_cast<float>(scaleValueOptional), static_cast<float>(keepProbOptional), preTockensOptional,
-                nextTockensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional, pseTypeOptional));
+                nextTockensOptional, headNum, inputLayout, innerPreciseOptional, sparseModeOptional, pseTypeOptional,
+                seed, offset, outDTypeOptional));
     if (ret != ACLNN_SUCCESS) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Fag launch kernel failed.");
         return {nullptr, nullptr, nullptr, nullptr};

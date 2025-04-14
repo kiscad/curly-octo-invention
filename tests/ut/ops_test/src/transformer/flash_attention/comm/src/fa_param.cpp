@@ -320,6 +320,17 @@ bool FaParam::Init()
             Tensor("kvStartIdx", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
     }
 
+    deqScaleQ =
+            Tensor("deqScaleQ", {}, "None", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    deqScaleK =
+            Tensor("deqScaleK", {}, "None", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    deqScaleV =
+            Tensor("deqScaleV", {}, "None", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    deqScaleDy =
+            Tensor("deqScaleDy", {}, "None", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+    deqScaleO =
+            Tensor("deqScaleO", {}, "None", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
+
     /**
      * TensorData 初始化
      * 出于性能角度考虑, 此处仅申请 Tiling 阶段必需的 TensorData

@@ -29,14 +29,18 @@
 #define FAS_KERNEL_PARAM                                                                                               \
     (uint8_t * query, uint8_t * key, uint8_t * value, uint8_t * pse, uint8_t * dropMask, uint8_t * paddingMask,        \
      uint8_t * attenMask, uint8_t * prefix, uint8_t * actualSeqLengths, uint8_t * actualSeqLengthsKv,                  \
-     uint8_t * qStartIdx, uint8_t * kvStartIdx, uint8_t * softmaxMax, uint8_t * softmaxSum, uint8_t * softmaxOut,      \
-     uint8_t * attentionOut, uint8_t * workspace, uint8_t * tiling)
+     uint8_t * qStartIdx, uint8_t * kvStartIdx, uint8_t * deqScaleQ, uint8_t * deqScaleK, uint8_t * deqScaleV,         \
+     uint8_t * softmaxMax, uint8_t * softmaxSum, uint8_t * softmaxOut, uint8_t * attentionOut, uint8_t * workspace,    \
+     uint8_t * tiling)
+
 
 #define FAG_KERNEL_PARAM                                                                                               \
     (uint8_t * query, uint8_t * key, uint8_t * value, uint8_t * dy, uint8_t * pse_shift, uint8_t * drop_mask,          \
      uint8_t * padding_mask, uint8_t * atten_mask, uint8_t * softmax_max, uint8_t * softmax_sum, uint8_t * softmax_in, \
      uint8_t * attention_in, uint8_t * prefix, uint8_t * actual_seq_qlen, uint8_t * actual_seq_kvlen,                  \
-     uint8_t * q_start_idx, uint8_t * kv_start_idx, uint8_t * dq, uint8_t * dk, uint8_t * dv, uint8_t * dpse,          \
+     uint8_t * q_start_idx, uint8_t * kv_start_idx,                                                                    \
+     uint8_t * deqScaleQ, uint8_t * deqScaleK, uint8_t * deqScaleV, uint8_t * deqScaleDy, uint8_t * deqScaleO,         \
+     uint8_t * dq, uint8_t * dk, uint8_t * dv, uint8_t * dpse,                                                         \
      uint8_t * workspace, uint8_t * tiling_data)
 
 namespace ops::adv::tests::fa {

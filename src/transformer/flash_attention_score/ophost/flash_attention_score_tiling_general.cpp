@@ -23,101 +23,100 @@
 
 namespace optiling {
 namespace FA {
-const uint32_t BYTE_BLOCK = 32;
-const int64_t GM_ALIGN = 512;
-const int64_t FRACTAL_NUM = 16L;
-const int64_t PSE_DIM_NUM = 4L;
-const int64_t S1_VEC2_BASE_SIZE_MAX = 512L;
+static const uint32_t BYTE_BLOCK = 32;
+static const int64_t GM_ALIGN = 512;
+static const int64_t FRACTAL_NUM = 16L;
+static const int64_t PSE_DIM_NUM = 4L;
+static const int64_t S1_VEC2_BASE_SIZE_MAX = 512L;
 
-const int64_t BYTE_BIT_NUM = 8UL;
-const size_t PSE_INPUT_INDEX = 3UL;
-const size_t DROP_MASK_INPUT_INDEX = 4UL;
-const size_t ATTENTION_MASK_INPUT_INDEX = 6UL;
-const size_t PREFIX_INPUT_INDEX = 7UL;
-const size_t ACTUAL_SEQ_LENGTH_INPUT_INDEX = 8UL;
-const size_t ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX = 9UL;
-const size_t Q_START_IDX_INPUT_INDEX = 10UL;
-const size_t KV_START_IDX_INPUT_INDEX = 11UL;
-const size_t ATTEN_OUT_INDEX = 3UL;
-const size_t ATTENTION_MASK_DIM_NUM_4 = 4UL;
-const size_t ATTENTION_MASK_DIM_NUM_2 = 2UL;
-const int64_t BMM_SOFTMAX_RATIO = 4L;
-const int64_t MAX_AIV_NUM = 48L;
-const int64_t MAX_AIC_NUM = 24L;
-const int64_t AIV_AIC_NUM_RATIO = 2L;
-const int64_t DROP_MASK_ALIGN_UNIT = 256L; // input bits, and align to 32B in UB
-const int64_t HIGH_PERF_BUFFER_NUM = 6L;
-const int64_t HIGH_PERF_SUPPORT_S1_BASIC = 128L;
-const int64_t HIGH_PERF_SUPPORT_S2_BASIC = 128L;
-const int64_t HIGH_PERF_API_BUFFER_MULTIPLE = 2L;
-const int64_t HIGH_PERF_BLOCK_SIZE = 128L;
-const uint32_t PSE_ALIBI_S_SIZE = 1024;
-
-constexpr size_t WORK_SPACE_RESERVE_SIZE = 16 * 1024 * 1024;
-const int64_t ATTEN_MASK_S1_REV_INDEX = 2L;
-const int64_t ATTEN_MASK_COMPRESS_LIMIT = 2048L;
-const int64_t ATTEN_MASK_COMPRESS_PREFIX_LIMIT = 3072L;
-const int64_t MAX_VAR_LEN_SEQ_LEN = 4096L;
-const int64_t S2_REUSE_SIZE_512 = 512L;
-const int64_t S2_REUSE_SIZE_1024 = 1024L;
-const int64_t S1_REUSE_SIZE_3840 = 3840L;
-const int64_t S2_REUSE_SIZE_5120 = 5120L;
-const int64_t D_SPECIFIC_SIZE = 64L;
-const int64_t D_SPECIFIC_SIZE_96 = 96L;
-const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
-constexpr int64_t SAMEAB_TND_BASIC_SIZE = 8 * 1024L;
-constexpr int64_t COF[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
-constexpr int64_t SORA_TND_CASE_T1 = 10000;
-constexpr int64_t NUM_2 = 2L;
-constexpr int64_t NUM_5 = 5L;
-constexpr int64_t NUM_1024 = 1024L;
-constexpr int64_t NUM_512 = 512L;
-const int64_t BMM1_DEPTH_A1_2 = 2L;
-const int64_t BMM1_DEPTH_A1_3 = 3L;
-const int64_t BMM1_BASICBLOCK_M_128 = 128L;
-const int64_t BMM1_BASICBLOCK_N_256 = 256L;
-const int64_t BMM1_BASICBLOCK_N_128 = 128L;
-const int64_t BMM1_BASICBLOCK_K_64 = 64L;
-const int64_t BMM1_BASICBLOCK_K_128 = 128L;
-const int64_t S2_NZTOND_SIZE_64 = 64L;
-const int64_t SPACE_NUM_2 = 2L;
-const int64_t SPACE_NUM_3 = 3L;
-const int64_t SPACE_NUM_4 = 4L;
-const int64_t BMM2_BASICBLOCK_M_128 = 128L;
-const int64_t BMM2_BASICBLOCK_N_128 = 128L;
-const int64_t BMM2_BASICBLOCK_M_64 = 64L;
-const int64_t BMM2_BASICBLOCK_N_64 = 64L;
-const int64_t BMM2_BASICBLOCK_K_256 = 256L;
-const int64_t S2_SPECIFIC_SIZE_928 = 928L;
-const int64_t S2_NZTOND_SIZE_128 = 128L;
-const int64_t UB_BASIC_LIMIT_SIZE = 8 * 1024;
-const int64_t SLOPE_BN_DIM_NUM = 2L;
-const int64_t SLOPE_N_DIM_NUM = 1L;
-const int64_t L1REUSE_D_Limit = 128L;
-const int64_t L1REUSE_BNG_Limit = 10L;
-const int64_t L1REUSE_S2_Limit_1024 = 1024;
-const int64_t L1REUSE_S2_Limit_2048 = 2048L;
-const int64_t L1REUSE_S2_LIMIT_256 = 256;
-const int64_t L1REUSE_S2_LIMIT_4032 = 4032;
-const int64_t L1REUSE_S2_LIMIT_42192 = 42192;
-const int64_t AICAIV_RATIO_2 = 2L;
-const int64_t L1REUSE_S2_LIMIT_512 = 512;
-const int64_t L1REUSE_BNG_LIMIT_64 = 64;
-const int64_t L1REUSE_BNG_LIMIT_4800 = 4800L;
-const int64_t L1REUSE_D_LIMIT_144 = 144L;
-const int64_t INVALID_ROW_SPARSE_RATIO = 6L;
-const int64_t HEAD_DIM_MAX_VALUE = 768L;
-const int64_t DATA_TYPE_FP16 = 2L;
-const int64_t DATA_TYPE_FP32 = 4L;
-const int64_t SAMEAB_D_LIMIT_128 = 128L;
-const int64_t SAMEAB_D_LIMIT_196 = 196L;
-const int64_t SAMEAB_D_LIMIT_192 = 192L;
-const int64_t TND_S1_BASICBLOCK_128 = 128L;
-const int64_t TND_S1_BASICBLOCK_256 = 256L;
-const int64_t TND_S1_BASICBLOCK_512 = 512L;
-const int64_t SAMEAB_BASIC_BLOCK_OPTIMIZE = 2048L;
-constexpr uint64_t B4_L2_CACHESIZE = 96 * 1024 * 1024;
-const int64_t S2_SPECIFIC_SIZE_18432 = 18432L;
+static const int64_t BYTE_BIT_NUM = 8UL;
+static const size_t PSE_INPUT_INDEX = 3UL;
+static const size_t DROP_MASK_INPUT_INDEX = 4UL;
+static const size_t ATTENTION_MASK_INPUT_INDEX = 6UL;
+static const size_t PREFIX_INPUT_INDEX = 7UL;
+static const size_t ACTUAL_SEQ_LENGTH_INPUT_INDEX = 8UL;
+static const size_t ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX = 9UL;
+static const size_t Q_START_IDX_INPUT_INDEX = 10UL;
+static const size_t KV_START_IDX_INPUT_INDEX = 11UL;
+static const size_t ATTEN_OUT_INDEX = 3UL;
+static const size_t ATTENTION_MASK_DIM_NUM_4 = 4UL;
+static const size_t ATTENTION_MASK_DIM_NUM_2 = 2UL;
+static const int64_t BMM_SOFTMAX_RATIO = 4L;
+static const int64_t MAX_AIV_NUM = 48L;
+static const int64_t MAX_AIC_NUM = 24L;
+static const int64_t AIV_AIC_NUM_RATIO = 2L;
+static const int64_t DROP_MASK_ALIGN_UNIT = 256L; // input bits, and align to 32B in UB
+static const int64_t HIGH_PERF_BUFFER_NUM = 6L;
+static const int64_t HIGH_PERF_SUPPORT_S1_BASIC = 128L;
+static const int64_t HIGH_PERF_SUPPORT_S2_BASIC = 128L;
+static const int64_t HIGH_PERF_API_BUFFER_MULTIPLE = 2L;
+static const int64_t HIGH_PERF_BLOCK_SIZE = 128L;
+static const uint32_t PSE_ALIBI_S_SIZE = 1024;
+static constexpr size_t WORK_SPACE_RESERVE_SIZE = 16 * 1024 * 1024;
+static const int64_t ATTEN_MASK_S1_REV_INDEX = 2L;
+static const int64_t ATTEN_MASK_COMPRESS_LIMIT = 2048L;
+static const int64_t ATTEN_MASK_COMPRESS_PREFIX_LIMIT = 3072L;
+static const int64_t MAX_VAR_LEN_SEQ_LEN = 4096L;
+static const int64_t S2_REUSE_SIZE_512 = 512L;
+static const int64_t S2_REUSE_SIZE_1024 = 1024L;
+static const int64_t S1_REUSE_SIZE_3840 = 3840L;
+static const int64_t S2_REUSE_SIZE_5120 = 5120L;
+static const int64_t D_SPECIFIC_SIZE = 64L;
+static const int64_t D_SPECIFIC_SIZE_96 = 96L;
+static const int64_t BALANCE_LOAD_LIST_SIZE = 8L;
+static constexpr int64_t SAMEAB_TND_BASIC_SIZE = 8 * 1024L;
+static constexpr int64_t COF[BALANCE_LOAD_LIST_SIZE] = {256, 384, 512, 640, 768, 896, 960, 1024};
+static constexpr int64_t SORA_TND_CASE_T1 = 10000;
+static constexpr int64_t NUM_2 = 2L;
+static constexpr int64_t NUM_5 = 5L;
+static constexpr int64_t NUM_1024 = 1024L;
+static constexpr int64_t NUM_512 = 512L;
+static const int64_t BMM1_DEPTH_A1_2 = 2L;
+static const int64_t BMM1_DEPTH_A1_3 = 3L;
+static const int64_t BMM1_BASICBLOCK_M_128 = 128L;
+static const int64_t BMM1_BASICBLOCK_N_256 = 256L;
+static const int64_t BMM1_BASICBLOCK_N_128 = 128L;
+static const int64_t BMM1_BASICBLOCK_K_64 = 64L;
+static const int64_t BMM1_BASICBLOCK_K_128 = 128L;
+static const int64_t S2_NZTOND_SIZE_64 = 64L;
+static const int64_t SPACE_NUM_2 = 2L;
+static const int64_t SPACE_NUM_3 = 3L;
+static const int64_t SPACE_NUM_4 = 4L;
+static const int64_t BMM2_BASICBLOCK_M_128 = 128L;
+static const int64_t BMM2_BASICBLOCK_N_128 = 128L;
+static const int64_t BMM2_BASICBLOCK_M_64 = 64L;
+static const int64_t BMM2_BASICBLOCK_N_64 = 64L;
+static const int64_t BMM2_BASICBLOCK_K_256 = 256L;
+static const int64_t S2_SPECIFIC_SIZE_928 = 928L;
+static const int64_t S2_NZTOND_SIZE_128 = 128L;
+static const int64_t UB_BASIC_LIMIT_SIZE = static_cast<int64_t>(8) * 1024;
+static const int64_t SLOPE_BN_DIM_NUM = 2L;
+static const int64_t SLOPE_N_DIM_NUM = 1L;
+static const int64_t L1REUSE_D_LIMIT = 128L;
+static const int64_t L1REUSE_BNG_LIMIT = 10L;
+static const int64_t L1REUSE_S2_LIMIT_1024 = 1024;
+static const int64_t L1REUSE_S2_LIMIT_2048 = 2048L;
+static const int64_t L1REUSE_S2_LIMIT_256 = 256;
+static const int64_t L1REUSE_S2_LIMIT_4032 = 4032;
+static const int64_t L1REUSE_S2_LIMIT_42192 = 42192;
+static const int64_t AICAIV_RATIO_2 = 2L;
+static const int64_t L1REUSE_S2_LIMIT_512 = 512;
+static const int64_t L1REUSE_BNG_LIMIT_64 = 64;
+static const int64_t L1REUSE_BNG_LIMIT_4800 = 4800L;
+static const int64_t L1REUSE_D_LIMIT_144 = 144L;
+static const int64_t INVALID_ROW_SPARSE_RATIO = 6L;
+static const int64_t HEAD_DIM_MAX_VALUE = 768L;
+static const int64_t DATA_TYPE_FP16 = 2L;
+static const int64_t DATA_TYPE_FP32 = 4L;
+static const int64_t SAMEAB_D_LIMIT_128 = 128L;
+static const int64_t SAMEAB_D_LIMIT_196 = 196L;
+static const int64_t SAMEAB_D_LIMIT_192 = 192L;
+static const int64_t TND_S1_BASICBLOCK_128 = 128L;
+static const int64_t TND_S1_BASICBLOCK_256 = 256L;
+static const int64_t TND_S1_BASICBLOCK_512 = 512L;
+static const int64_t SAMEAB_BASIC_BLOCK_OPTIMIZE = 2048L;
+static constexpr uint64_t B4_L2_CACHESIZE = static_cast<uint64_t>(96) * 1024 * 1024;
+static const int64_t S2_SPECIFIC_SIZE_18432 = 18432L;
 
 enum LayoutType : uint8_t {
     None = 0,
@@ -180,7 +179,7 @@ enum PseType : uint8_t {
 
 
 enum PseEncodeType : uint8_t {
-    PES_ENCODE_NONE = 0,
+    PSE_ENCODE_NONE = 0,
     PSE_ENCODE_ALIBI_S2_FULL = 0x11, // shape: (1024, S2)
 };
 
@@ -811,7 +810,7 @@ bool FlashAttentionScoreTilingBase::GetSparseInfo(SparseEnum &sparseType)
 bool FlashAttentionScoreTilingBase::SetPseAlibiParams()
 {
     auto &inputParams = tilingData.inputParams;
-    inputParams.set_pseEncodeType(PES_ENCODE_NONE);
+    inputParams.set_pseEncodeType(PSE_ENCODE_NONE);
     auto pseShape = context_->GetOptionalInputShape(PSE_INPUT_INDEX);
     if (pseShape == nullptr || pseShape->GetStorageShape().GetDimNum() == 0) {
         return true;
@@ -2410,7 +2409,7 @@ protected:
         // 使能增量L1reuse条件：s2>=512且BNG>64且D<=128
         // 增量L1reuse与原始L1reuse互斥
         if ((s2Size >= L1REUSE_S2_LIMIT_512 && bSize * n2Size * gSize > L1REUSE_BNG_LIMIT_64 &&
-             dSize <= L1REUSE_D_Limit) ||
+             dSize <= L1REUSE_D_LIMIT) ||
             (bSize * n2Size * gSize >= L1REUSE_BNG_LIMIT_4800 && s2Size == BMM2_BASICBLOCK_K_256 &&
              dSize == L1REUSE_D_LIMIT_144)) {
             enableL1Reuse = true;
@@ -3036,9 +3035,9 @@ protected:
             enableL1Reuse = false;
             return;
         }
-        if (dSize > L1REUSE_D_Limit) {
-            OPS_LOG_D(context_, "Current condition [dSize(%ld) > L1REUSE_D_Limit(%ld)] does not enable L1Reuse", dSize,
-                      L1REUSE_D_Limit);
+        if (dSize > L1REUSE_D_LIMIT) {
+            OPS_LOG_D(context_, "Current condition [dSize(%ld) > L1REUSE_D_LIMIT(%ld)] does not enable L1Reuse", dSize,
+                      L1REUSE_D_LIMIT);
             return;
         }
         if (dSize == D_SPECIFIC_SIZE && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD &&
@@ -3053,8 +3052,8 @@ protected:
         }
 
         if ((tilingData.inputParams.get_layoutType() == LAYOUT_BSND || tilingData.inputParams.get_layoutType() ==
-            LAYOUT_BSH) && s2Size <= L1REUSE_S2_Limit_2048 && dSize <= D_SPECIFIC_SIZE &&
-            bSize * n1Size <= L1REUSE_BNG_Limit) {
+            LAYOUT_BSH) && s2Size <= L1REUSE_S2_LIMIT_2048 && dSize <= D_SPECIFIC_SIZE &&
+            bSize * n1Size <= L1REUSE_BNG_LIMIT) {
             OPS_LOG_D(context_, "Current condition [dSize(%ld) && layout(BSH/BSND) && BN(%ld)] does not enable L1Reuse",
                       dSize, bSize * n1Size);
             return;
@@ -3062,7 +3061,7 @@ protected:
 
         if (tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::CAUSAL) ||
             tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::PREFIX)) {
-            if (bSize * n1Size * gSize <= L1REUSE_BNG_Limit && s2Size <= L1REUSE_S2_Limit_2048) {
+            if (bSize * n1Size * gSize <= L1REUSE_BNG_LIMIT && s2Size <= L1REUSE_S2_LIMIT_2048) {
                 OPS_LOG_D(context_, "Current condition [BNG(%ld) && s2Size(%ld)] does not enable L1Reuse.",
                           bSize * n1Size * gSize, s2Size);
                 return;
@@ -3072,8 +3071,8 @@ protected:
         }
 
         if (tilingData.inputParams.get_sparseType() == static_cast<uint8_t>(SparseEnum::BAND)) {
-            if ((bSize * n1Size * gSize <= L1REUSE_BNG_Limit && maxValidS2Len <= L1REUSE_S2_Limit_2048) ||
-                (maxValidS2Len <= L1REUSE_S2_Limit_1024)) {
+            if ((bSize * n1Size * gSize <= L1REUSE_BNG_LIMIT && maxValidS2Len <= L1REUSE_S2_LIMIT_2048) ||
+                (maxValidS2Len <= L1REUSE_S2_LIMIT_1024)) {
                 OPS_LOG_D(context_, "Current condition [BNG(%ld) && maxValidS2Len(%ld)] does not enable L1Reuse.",
                           bSize * n1Size * gSize, maxValidS2Len);
                 return;
@@ -3247,7 +3246,7 @@ protected:
         auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
         auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
 
-        PseEncodeType pseEncodeType = PES_ENCODE_NONE;
+        PseEncodeType pseEncodeType = PSE_ENCODE_NONE;
         if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE) {
             if (s1Size == s2Size) {
                 OPS_ERR_IF(tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL),
@@ -3515,7 +3514,7 @@ protected:
         auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
         auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
 
-        PseEncodeType pseEncodeType = PES_ENCODE_NONE;
+        PseEncodeType pseEncodeType = PSE_ENCODE_NONE;
         if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE) {
             if (s1Size == s2Size) {
                 OPS_ERR_IF(tilingData.inputParams.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL),
@@ -3668,7 +3667,7 @@ protected:
         auto pseS1Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 2);
         auto pseS2Size = pseShape->GetStorageShape().GetDim(pseShape->GetStorageShape().GetDimNum() - 1);
 
-        PseEncodeType pseEncodeType = PES_ENCODE_NONE;
+        PseEncodeType pseEncodeType = PSE_ENCODE_NONE;
         OPS_LOG_D(context_, "[%s] pseS1Size:%ld, pseS2Size:%ld.", templateName, pseS1Size, pseS2Size);
         if (pseS1Size == PSE_ALIBI_S_SIZE) {
             for (int64_t i = 0L; i < bSize; ++i) {

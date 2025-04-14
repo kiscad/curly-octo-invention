@@ -95,7 +95,7 @@ struct FaShapeInfo {
     bool needPadValue = false;
 };
 
-void AnalysisAxisForBsh(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
+static void AnalysisAxisForBsh(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
 {
     shapeInfo.inputLayout = InputLayout::BSH;
     shapeInfo.l0InputLayoutStr = "BSH";
@@ -112,7 +112,7 @@ void AnalysisAxisForBsh(const Shape &qShape, const Shape &kShape, const Shape &v
     shapeInfo.axes.dv = vShape[2] / shapeInfo.axes.n2;
 }
 
-void AnalysisAxisForBsnd(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
+static void AnalysisAxisForBsnd(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
 {
     shapeInfo.inputLayout = InputLayout::BSND;
     shapeInfo.l0InputLayoutStr = "BSND";
@@ -125,7 +125,7 @@ void AnalysisAxisForBsnd(const Shape &qShape, const Shape &kShape, const Shape &
     shapeInfo.axes.dv = vShape[3];
 }
 
-void AnalysisAxisForTnd(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
+static void AnalysisAxisForTnd(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
 {
     shapeInfo.inputLayout = InputLayout::TND;
     shapeInfo.l0InputLayoutStr = "TND";
@@ -135,7 +135,7 @@ void AnalysisAxisForTnd(const Shape &qShape, const Shape &kShape, const Shape &v
     shapeInfo.axes.dv = vShape[DIM_NUM_2];
 }
 
-void AnalysisAxisForSbh(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
+static void AnalysisAxisForSbh(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
 {
     shapeInfo.inputLayout = InputLayout::SBH;
     shapeInfo.l0InputLayoutStr = "SBH";
@@ -152,7 +152,7 @@ void AnalysisAxisForSbh(const Shape &qShape, const Shape &kShape, const Shape &v
     shapeInfo.axes.dv = vShape[2] / shapeInfo.axes.n2;
 }
 
-void AnalysisAxisForBnsd(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
+static void AnalysisAxisForBnsd(const Shape &qShape, const Shape &kShape, const Shape &vShape, FaShapeInfo &shapeInfo)
 {
     shapeInfo.inputLayout = InputLayout::BNSD;
     shapeInfo.l0InputLayoutStr = "BNSD";
@@ -165,8 +165,8 @@ void AnalysisAxisForBnsd(const Shape &qShape, const Shape &kShape, const Shape &
     shapeInfo.axes.dv = vShape[3];
 }
 
-aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, const aclTensor *value, 
-                         const char *inputLayout, int64_t headNum, FaShapeInfo &shapeInfo)
+static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, const aclTensor *value, 
+                                const char *inputLayout, int64_t headNum, FaShapeInfo &shapeInfo)
 {
     Shape qShape = query->GetViewShape();
     Shape kShape = key->GetViewShape();
@@ -215,7 +215,7 @@ aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, const acl
     return ACLNN_SUCCESS;
 }
 
-void SetShapeInfoForBshBsnd(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
+static void SetShapeInfoForBshBsnd(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
 {
     if (alignedH1Size > MAX_STRIDE_S1) {
         shapeInfo.needTranspose = true;
@@ -244,7 +244,7 @@ void SetShapeInfoForBshBsnd(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
     }
 }
 
-void SetShapeInfoForSbh(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
+static void SetShapeInfoForSbh(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
 {
     if (shapeInfo.axes.b * alignedH1Size > MAX_STRIDE_S1) {
         shapeInfo.needTranspose = true;
@@ -303,8 +303,8 @@ static int64_t getSeqLenQSum(const aclIntArray *actualSeqQLenOptional) {
     return sQLenSum;
 }
 
-bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOptional,
-               const aclIntArray *actualSeqKvLenOptional)
+static bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOptional,
+                      const aclIntArray *actualSeqKvLenOptional)
 {
     if ((shapeInfo.axes.d == HEAD_DIM_72 || shapeInfo.axes.d == HEAD_DIM_88) &&
          shapeInfo.inputLayout != InputLayout::BNSD &&
@@ -340,7 +340,7 @@ bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOpt
     return true;
 }
 
-bool  IsCapableSameAB(const FaShapeInfo &shapeInfo, const aclTensor *query)
+static bool IsCapableSameAB(const FaShapeInfo &shapeInfo, const aclTensor *query)
 {
     if (query->GetDataType() == op::DataType::DT_FLOAT) {
         return false;
@@ -354,7 +354,7 @@ bool  IsCapableSameAB(const FaShapeInfo &shapeInfo, const aclTensor *query)
     return false;
 }
 
-bool isSupportMLA(const FaShapeInfo &shapeInfo, const aclTensor *query)
+static bool isSupportMLA(const FaShapeInfo &shapeInfo, const aclTensor *query)
 {
     // TND模板支持MLA
     if(shapeInfo.inputLayout == InputLayout::TND) {
@@ -371,8 +371,8 @@ bool isSupportMLA(const FaShapeInfo &shapeInfo, const aclTensor *query)
     return false;
 }
 
-aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const aclTensor *value,
-                            const aclTensor *realShiftOptional, int64_t pseType)
+static aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const aclTensor *value,
+                                   const aclTensor *realShiftOptional, int64_t pseType)
 {
     auto vDtype = value->GetDataType();
     auto kDtype = key->GetDataType();
@@ -410,10 +410,10 @@ aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const 
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, const aclTensor *value, 
-                          char *inputLayout, int64_t headNum, FaShapeInfo &shapeInfo, 
-                          const aclIntArray *actualSeqQLenOptional = nullptr,
-                          const aclIntArray *actualSeqKvLenOptional = nullptr)
+static aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, const aclTensor *value,
+                                 char *inputLayout, int64_t headNum, FaShapeInfo &shapeInfo,
+                                 const aclIntArray *actualSeqQLenOptional = nullptr,
+                                 const aclIntArray *actualSeqKvLenOptional = nullptr)
 {
     if (headNum <= 0) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "head_num must > 0, but got %ld", headNum);
@@ -503,10 +503,10 @@ static inline const aclTensor *GeneratePaddings(int32_t dimNum, int32_t padNum, 
     return padTensor;
 }
 
-aclnnStatus Contiguous(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
-                       const aclTensor *&realShiftOptional, const aclTensor *&dropMaskOptional,
-                       const aclTensor *&paddingMaskOptional, const aclTensor *&attenMaskOptional,
-                       aclOpExecutor *executor)
+static aclnnStatus Contiguous(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
+                              const aclTensor *&realShiftOptional, const aclTensor *&dropMaskOptional,
+                              const aclTensor *&paddingMaskOptional, const aclTensor *&attenMaskOptional,
+                              aclOpExecutor *executor)
 {
     query = l0op::Contiguous(query, executor);
     CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -533,8 +533,8 @@ aclnnStatus Contiguous(const aclTensor *&query, const aclTensor *&key, const acl
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus PreprocessQKV(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
-                          const struct FaShapeInfo &shapeInfo, aclOpExecutor *executor)
+static aclnnStatus PreprocessQKV(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
+                                 const struct FaShapeInfo &shapeInfo, aclOpExecutor *executor)
 {
     if (shapeInfo.needPadValue) {
         if (shapeInfo.inputLayout == InputLayout::SBH || shapeInfo.inputLayout == InputLayout::BSH) {
@@ -615,8 +615,8 @@ aclnnStatus PreprocessQKV(const aclTensor *&query, const aclTensor *&key, const 
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus Postprocess(const aclTensor *&l0AttentionOutOut, const aclTensor *attentionOutOut,
-                        struct FaShapeInfo &shapeInfo, aclOpExecutor *executor)
+static aclnnStatus Postprocess(const aclTensor *&l0AttentionOutOut, const aclTensor *attentionOutOut,
+                               struct FaShapeInfo &shapeInfo, aclOpExecutor *executor)
 {
     if (shapeInfo.inputLayout == InputLayout::SBH && shapeInfo.needPad && !shapeInfo.needTranspose) {
         // (S,B,Hp) -> (S,B,N,Dp)
@@ -694,9 +694,9 @@ aclnnStatus Postprocess(const aclTensor *&l0AttentionOutOut, const aclTensor *at
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckFaParam(const aclTensor *query, const aclTensor *key, const aclTensor *value, const char *inputLayout,
-    const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *attentionOutOut,
-    const uint64_t *workspaceSize, aclOpExecutor **executor)
+static aclnnStatus CheckFaParam(const aclTensor *query, const aclTensor *key, const aclTensor *value,
+    const char *inputLayout, const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut,
+    const aclTensor *attentionOutOut, const uint64_t *workspaceSize, aclOpExecutor **executor)
 {
     // 必须的参数指针判空
     CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -743,17 +743,15 @@ aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
     CHECK_RET(AnalysisInput(query, key, value, inputLayout, headNum, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-
     CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
-                         l0Executor) == ACLNN_SUCCESS,
-              ACLNN_ERR_INNER_NULLPTR);
+                         l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        nullptr, nullptr, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens, headNum,
-        shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, PSE_TYPE_V1, l0Executor);
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens,
+        headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, PSE_TYPE_V1, 0, 0, 0, l0Executor);
 
     CHECK_RET(l0FlashAttentionScoreOuts[0] != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(l0FlashAttentionScoreOuts[1] != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -824,17 +822,16 @@ aclnnStatus aclnnFlashAttentionVarLenScoreGetWorkspaceSize(
                             actualSeqKvLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-
     CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
-                         l0Executor) == ACLNN_SUCCESS,
-              ACLNN_ERR_INNER_NULLPTR);
+                         l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        actualSeqQLenOptional, actualSeqKvLenOptional, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens,
-        headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, PSE_TYPE_V1, l0Executor);
+        actualSeqQLenOptional, actualSeqKvLenOptional, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue,
+        keepProb, preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode,
+        PSE_TYPE_V1, 0, 0, 0, l0Executor);
 
     auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
     auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];
@@ -903,17 +900,16 @@ aclnnStatus aclnnFlashAttentionScoreV2GetWorkspaceSize(
     CHECK_RET(AnalysisInput(query, key, value, inputLayout, headNum, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-
     CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
-                         l0Executor) == ACLNN_SUCCESS,
-              ACLNN_ERR_INNER_NULLPTR);
+                         l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        nullptr, nullptr, qStartIdxOptional, kvStartIdxOptional, scaleValue, keepProb, preTokens, nextTokens, headNum,
-        shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, pseType, l0Executor);
+        nullptr, nullptr, qStartIdxOptional, kvStartIdxOptional, nullptr, nullptr, nullptr, scaleValue, keepProb,
+        preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode,
+        pseType, 0, 0, 0, l0Executor);
 
     auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
     auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];
@@ -985,7 +981,6 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
                             actualSeqKvLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-
     CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
                          l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
@@ -993,9 +988,9 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, scaleValue, keepProb,
-        preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, pseType,
-        l0Executor);
+        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, nullptr, nullptr, nullptr,
+        scaleValue, keepProb, preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise,
+        sparseMode, pseType, 0, 0, 0, l0Executor);
 
     auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
     auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];

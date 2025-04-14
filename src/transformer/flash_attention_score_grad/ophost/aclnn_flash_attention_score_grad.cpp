@@ -34,7 +34,7 @@ using namespace op;
 #ifdef __cplusplus
 extern "C" {
 #endif
-
+namespace {
 #define CHECK_SCALAR_TENSOR(condition)                                                                                             \
     do {                                                                                                                           \
         if (condition) {                                                                                                           \
@@ -102,7 +102,7 @@ static const int64_t TND_MAX_DDIM = 96;
 static const uint64_t DIM_NUM_4 = 4;
 static const uint64_t DIM_NUM_3 = 3;
 
-bool CheckIsNeedPad(const FagInShapeInfo &fagShape)
+static bool CheckIsNeedPad(const FagInShapeInfo &fagShape)
 {
     if (fagShape.dDim == HEAD_DIM_192 &&  fagShape.inputLayoutStr != "TND" && fagShape.needTranspose == false) {
         OP_LOGD("D=192, Scenarios that do not require pad processing");
@@ -149,7 +149,7 @@ static int64_t getSeqLenQSum(const aclIntArray *actualSeqQLenOptional) {
     return sQLenSum;
 }
 
-bool CheckTndIsNeedPad(const FagInShapeInfo &fagShape, const aclIntArray *actualSeqQLenOptional,
+static bool CheckTndIsNeedPad(const FagInShapeInfo &fagShape, const aclIntArray *actualSeqQLenOptional,
                        const aclIntArray *actualSeqKvLenOptional, int64_t dDim, double keepProb)
 {
     int64_t sKvLenMax = 0;
@@ -1038,8 +1038,9 @@ static aclnnStatus FlashAttentionScoreGradGetWorkspace(
         queryCngs, keyCngs, valueCngs, dyCngs, pseShiftOptionalCngs, dropMaskOptionalCngs, paddingMaskOptionalCngs,
         attenMaskOptionalCngs, softmaxMaxOptionalCngs, softmaxSumOptionalCngs, softmaxInOptionalCngs,
         attentionInOptionalCngs, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, nullptr, nullptr,
+        nullptr, nullptr, nullptr, nullptr, nullptr,
         scaleValue, keepProb, preTokens, nextTokens, headNum, inputLayoutUnderTrans,
-        innerPrecise, sparseMode, PSE_TYPE_V1, executor);
+        innerPrecise, sparseMode, PSE_TYPE_V1, 0, 0, 0, executor);
     CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
               ACLNN_ERR_INNER_NULLPTR);
 
@@ -1256,8 +1257,8 @@ static aclnnStatus FlashAttentionScoreGradV2GetWorkspace(
         queryCngs, keyCngs, valueCngs, dyCngs, pseShiftOptionalCngs, dropMaskOptionalCngs, paddingMaskOptionalCngs,
         attenMaskOptionalCngs, softmaxMaxOptionalCngs, softmaxSumOptionalCngs, softmaxInOptionalCngs,
         attentionInOptionalCngs, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional,
-        kvStartIdxOptional, scaleValue, keepProb, preTokens, nextTokens, headNum,
-        inputLayoutUnderTrans, innerPrecise, sparseMode, pseType, executor);
+        kvStartIdxOptional, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens,
+        headNum, inputLayoutUnderTrans, innerPrecise, sparseMode, pseType, 0, 0, 0, executor);
     CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
               ACLNN_ERR_INNER_NULLPTR);
 
@@ -1411,6 +1412,8 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2(void *workspace, uint64_t wo
     L2_DFX_PHASE_2(aclnnFlashAttentionUnpaddingScoreGradV2);
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
+} // namespace
+
 #ifdef __cplusplus
 }
 #endif

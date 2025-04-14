@@ -21,12 +21,14 @@ target_sources(op_host_aclnnInner PRIVATE
 target_sources(opapi PRIVATE
         flash_attention_score_grad.cpp
         aclnn_flash_attention_score_grad.cpp
+        ../regbase/op_host/aclnn_flash_attention_score_grad_regbase.cpp
 )
 
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(aclnn_ops_train PRIVATE
             flash_attention_score_grad.cpp
             aclnn_flash_attention_score_grad.cpp
+            ../regbase/op_host/aclnn_flash_attention_score_grad_regbase.cpp
     )
 endif ()
 
@@ -39,6 +41,8 @@ target_sources(optiling PRIVATE
         flash_attention_score_grad_tiling_s1s2_bn2gs1s2.cpp
         flash_attention_score_grad_tiling_s1s2_bn2gs1s2_sab.cpp
         flash_attention_score_grad_tiling_unpadded_attension.cpp
+        ../regbase/op_host/flash_attention_score_grad_tiling_common_regbase.cpp
+        ../regbase/op_host/flash_attention_score_grad_tiling_s1s2_bn2gs1s2_regbase.cpp
 )
 
 target_sources(opsproto PRIVATE

@@ -123,7 +123,8 @@ public:
 
     /* 输入输出 */
     Tensor query, key, value, dy, pse, dropMask, paddingMask, attenMask, prefix, softmaxMax, softmaxSum, softmaxRes,
-        attenRes, dq, dk, dv, dPse, actualSeqQLen, actualSeqKvLen, qStartIdx, kvStartIdx;
+        attenRes, dq, dk, dv, dPse, actualSeqQLen, actualSeqKvLen, qStartIdx, kvStartIdx, deqScaleQ, deqScaleK,
+        deqScaleV, deqScaleDy, deqScaleO;
 
 public:
     FaParam() = default;

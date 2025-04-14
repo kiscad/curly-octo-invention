@@ -613,7 +613,8 @@ public:
         // softmaxGrad，softmax，dropout计算所需要的tmpSize
         uint32_t maxTmpBufferSize = GetApiTmpBufferSize(bIn, sQ, sKVAlign);
         OPS_LOG_D(context_, "softmaxGradComputeSize is:%u.", maxTmpBufferSize);
-        int64_t usedBufferSize = queBufferSizeUb + maxTmpBufferSize + SOFTMAX_REMAIN_SIZE;
+        int64_t usedBufferSize = queBufferSizeUb + static_cast<int64_t>(maxTmpBufferSize) +
+                                static_cast<int64_t>(SOFTMAX_REMAIN_SIZE);
 
         int64_t ubSizeRemain = static_cast<int64_t>(aicoreParams_.ubSize) - usedBufferSize;
         if (ubSizeRemain >= 0) {

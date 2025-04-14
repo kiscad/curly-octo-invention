@@ -129,6 +129,9 @@ bool RunFlashAttention(void *func, uint64_t tilingKey, int64_t blockDim, std::ve
                 inputs[9]->GetDevData(),  // actSeqKVLens
                 inputs[10]->GetDevData(), // qStartIdx
                 inputs[11]->GetDevData(), // kvStartIdx
+                inputs[12]->GetDevData(), // deqScaleQ
+                inputs[13]->GetDevData(), // deqScaleK
+                inputs[14]->GetDevData(), // deqScaleV
                 outputs[0]->GetDevData(), // softmaxMax
                 outputs[1]->GetDevData(), // softmaxSum
                 outputs[2]->GetDevData(), // softmaxRes
@@ -161,6 +164,11 @@ bool RunFlashAttentionGrad(void *func, uint64_t tilingKey, int64_t blockDim, std
                 inputs[14]->GetDevData(), // actualSeqKvLen
                 inputs[15]->GetDevData(), // qStartIdx
                 inputs[16]->GetDevData(), // kvStartIdx
+                inputs[17]->GetDevData(), // deqScaleQ
+                inputs[18]->GetDevData(), // deqScaleK
+                inputs[19]->GetDevData(), // deqScaleV
+                inputs[20]->GetDevData(), // deqScaleDy
+                inputs[21]->GetDevData(), // deqScaleO
                 outputs[0]->GetDevData(), // dq
                 outputs[1]->GetDevData(), // dk
                 outputs[2]->GetDevData(), // dv
@@ -256,7 +264,8 @@ bool FaCase::InitOpInfoCtx()
     rst = rst && mForwardCtx.SetDeterministic(mForward.mCtr.mDeterministic);
     rst = rst && mForwardCtx.SetInputs({&mParam.query, &mParam.key, &mParam.value, &mParam.pse, &mParam.dropMask,
                                         &mParam.paddingMask, &mParam.attenMask, &mParam.prefix, &mParam.actualSeqQLen,
-                                        &mParam.actualSeqKvLen, &mParam.qStartIdx, &mParam.kvStartIdx});
+                                        &mParam.actualSeqKvLen, &mParam.qStartIdx, &mParam.kvStartIdx,
+                                        &mParam.deqScaleQ, &mParam.deqScaleK, &mParam.deqScaleV});
     rst = rst && mForwardCtx.SetOutputs({&mParam.softmaxMax, &mParam.softmaxSum, &mParam.softmaxRes, &mParam.attenRes});
     rst = rst && mForwardCtx.SetAttrs({{"scale_value", mParam.scale},
                                        {"keep_prob", mParam.keepProb},
@@ -277,7 +286,9 @@ bool FaCase::InitOpInfoCtx()
           mReverseCtx.SetInputs({&mParam.query, &mParam.key, &mParam.value, &mParam.dy, &mParam.pse, &mParam.dropMask,
                                  &mParam.paddingMask, &mParam.attenMask, &mParam.softmaxMax, &mParam.softmaxSum,
                                  &mParam.softmaxRes, &mParam.attenRes, &mParam.prefix, &mParam.actualSeqQLen,
-                                 &mParam.actualSeqKvLen, &mParam.qStartIdx, &mParam.kvStartIdx});
+                                 &mParam.actualSeqKvLen, &mParam.qStartIdx, &mParam.kvStartIdx,
+                                 &mParam.deqScaleQ, &mParam.deqScaleK, &mParam.deqScaleV,
+                                 &mParam.deqScaleDy, &mParam.deqScaleO});
     rst = rst && mReverseCtx.SetOutputs({&mParam.dq, &mParam.dk, &mParam.dv, &mParam.dPse});
     rst = rst && mReverseCtx.SetAttrs({{"scale_value", mParam.scale},
                                        {"keep_prob", mParam.keepProb},
