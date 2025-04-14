@@ -2804,8 +2804,14 @@ bool PromptFlashAttentionTiling::SetSparseStartIdxTND(const std::vector<int64_t>
 int64_t PromptFlashAttentionTiling::GetS2RealSize(uint8_t sparseType, int32_t bOutIdx, int64_t s1OutIdx)
 {
     int64_t s2RealSize = s2Size;
-    if (sparseType == 3) {
+    int64_t actualS1Len = actualSeqLenData[bOutIdx];
+    int64_t actualS2Len = actualSeqLenKvData[bOutIdx];
+
+    if (sparseType == static_cast<uint8_t>(SparseTypeEnum::CAUSAL)) {
         s2RealSize = s1BasicBlock * (s1OutIdx + 1);
+    } else if (sparseType == static_cast<uint8_t>(SparseTypeEnum::RIGHT_DOWN_CAUSAL)) {
+        s2RealSize = s1BasicBlock * (s1OutIdx + 1) + actualS2Len - actualS1Len;
+        s2RealSize = std::max(s2RealSize, static_cast<int64_t>(0));
     }
     return std::min(s2RealSize, actualSeqLenKvData[bOutIdx]);
 }
@@ -3504,6 +3510,10 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     OPS_ERR_IF(enablePA && (isActualSeqLengthsKVNull == 1) && (contextKeyParams.fromTilingSink == 0),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actual seq length kv can't be null when blockTable is not null"),
                         return ge::GRAPH_FAILED);
+    OPS_ERR_IF((inputLayout == InputLayout::TND) && ((actualLenDims > MAX_VAR_LEN_SEQ_LEN) || (actualLenDimsKV > MAX_VAR_LEN_SEQ_LEN)),
+                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                        "array length of actual_seq_lengths_q(%lu) and actual_seq_lengths_kv(%lu) must be less than or equal to %ld when input layout is TND.",
+                        actualLenDims, actualLenDimsKV,  MAX_VAR_LEN_SEQ_LEN), return ge::GRAPH_FAILED);
     if (inputLayout == (InputLayout::SH) && (actualLenDimsKV != 0)) {
         OPS_LOG_W(contextKeyParams.opName, "actual_seq_lengths_kv is useless for SH format!");
     }

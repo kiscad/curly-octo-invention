@@ -40,6 +40,7 @@ public:
         NONE,
         B_N_1_S,
         B_1_S,
+        SPARSE,
     };
 
     enum class QuantShapeType {
