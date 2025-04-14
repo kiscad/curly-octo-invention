@@ -44,6 +44,8 @@ __aicore__ inline void RmsNormDynamicQuant(const GlobalTensor<T1>& inputGm,
     uint32_t smoothLocalOffset = 3 * col + 8;
     LocalTensor<C> xFp32Local = shareTmpUb.ReinterpretCast<C>();
 
+    SetFlag<HardEvent::V_MTE2>(EVENT_ID1);
+    WaitFlag<HardEvent::V_MTE2>(EVENT_ID1); // wait for vector operations to finish
     // load input [1, col]
     DataCopyExtParams copyParams{1, static_cast<uint32_t>(col * sizeof(T1)), 0, 0, 0};
     DataCopyPadExtParams<T1> padParams{false, 0, 0, 0};
