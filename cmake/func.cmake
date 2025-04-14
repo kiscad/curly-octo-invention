@@ -108,7 +108,7 @@ function(add_compile_cmd_target)
     cmake_parse_arguments(CMD "" "COMPUTE_UNIT" "" ${ARGN})
 
     if(ADD_OPS_COMPILE_OPTION_V2)
-            set(OP_DEBUG_CONFIG_OPTION --opc-config-file ${ASCEND_CUSTOM_OPC_OPTIONS})
+        set(OP_DEBUG_CONFIG_OPTION --opc-config-file ${ASCEND_CUSTOM_OPC_OPTIONS})
     else()
         if(OP_DEBUG_CONFIG)
             set(OP_DEBUG_CONFIG_OPTION --op-debug-config ${OP_DEBUG_CONFIG})
@@ -119,26 +119,41 @@ function(add_compile_cmd_target)
     set(_OUT_DIR           ${ASCEND_BINARY_OUT_DIR}/${CMD_COMPUTE_UNIT})
     set(GEN_OUT_DIR        ${_OUT_DIR}/gen)
     set(COMPILE_CMD_TARGET generate_compile_cmd_${CMD_COMPUTE_UNIT})
+    set(FILE_PATTERN "GroupedMatmul_*json")
+
+    set(SED_SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/fix_format.sh)
+    file(WRITE ${SED_SCRIPT} 
+        "#!/bin/bash\n"
+        "if find ${GEN_OUT_DIR} -type f -name \"GroupedMatmul_*json\" -print0 | grep -q .; then\n"
+        "    echo \"Found files, performing sed operation...\"\n"
+        "    find ${GEN_OUT_DIR} -type f -name \"GroupedMatmul_*json\" -print0 | xargs -0 sed -i 's/FormatAgnostic/FormatDefault/g'\n"
+        "else\n"
+        "    echo \"No files found, skipping sed operation.\"\n"
+        "fi\n"
+    )
+    file(COPY ${SED_SCRIPT} DESTINATION ${CMAKE_CURRENT_BINARY_DIR} FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+
     add_custom_target(${COMPILE_CMD_TARGET} ALL
-            COMMAND mkdir -p ${GEN_OUT_DIR}
-            COMMAND ${HI_PYTHON} ${ASCENDC_CMAKE_UTIL_DIR}/ascendc_bin_param_build.py
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${GEN_OUT_DIR}
+        COMMAND ${HI_PYTHON} ${ASCENDC_CMAKE_UTIL_DIR}/ascendc_bin_param_build.py
             ${base_aclnn_binary_dir}/aic-${CMD_COMPUTE_UNIT}-ops-info.ini
             ${GEN_OUT_DIR}
             ${CMD_COMPUTE_UNIT}
             ${OP_TILING_KEY_OPTION}
             ${OP_DEBUG_CONFIG_OPTION}
-            COMMAND ${HI_PYTHON} ${ASCENDC_CMAKE_UTIL_DIR}/ascendc_bin_param_build.py
+        COMMAND ${HI_PYTHON} ${ASCENDC_CMAKE_UTIL_DIR}/ascendc_bin_param_build.py
             ${base_aclnn_binary_dir}/inner/aic-${CMD_COMPUTE_UNIT}-ops-info.ini
             ${GEN_OUT_DIR}
             ${CMD_COMPUTE_UNIT}
             ${OP_TILING_KEY_OPTION}
             ${OP_DEBUG_CONFIG_OPTION}
-            COMMAND ${HI_PYTHON} ${ASCENDC_CMAKE_UTIL_DIR}/ascendc_bin_param_build.py
+        COMMAND ${HI_PYTHON} ${ASCENDC_CMAKE_UTIL_DIR}/ascendc_bin_param_build.py
             ${base_aclnn_binary_dir}/exc/aic-${CMD_COMPUTE_UNIT}-ops-info.ini
             ${GEN_OUT_DIR}
             ${CMD_COMPUTE_UNIT}
             ${OP_TILING_KEY_OPTION}
             ${OP_DEBUG_CONFIG_OPTION}
+        COMMAND bash ${SED_SCRIPT}
     )
 
     add_dependencies(${COMPILE_CMD_TARGET} opbuild_gen_default opbuild_gen_inner opbuild_gen_exc)
