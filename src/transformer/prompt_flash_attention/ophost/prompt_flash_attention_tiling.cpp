@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include "tiling/data_copy_transpose_tiling.h"
 #include "error/ops_error.h"
 #include "prompt_flash_attention_tiling.h"
+#include "../regbase/ophost/prompt_flash_attention_tiling_v2.h"
 
 #include <cstdint>
 #include <sys/types.h>
@@ -308,6 +309,11 @@ static uint32_t PromptGcd(uint32_t a, uint32_t b)
 static ge::DataType ValidPfaDataType(ge::DataType type)
 {
     return (g_strDataTypePfa.find(type) == g_strDataTypePfa.end()) ? ge::DT_UNDEFINED : type;
+}
+
+std::string GetPfaDataTypeStr(ge::DataType type) {
+    ge::DataType findDype = (g_strDataTypePfa.find(type) == g_strDataTypePfa.end()) ? ge::DT_UNDEFINED : type;
+    return g_strDataTypePfa.at(findDype);
 }
 
 static ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, ContextParamsForPFATiling& contextKeyParams)
@@ -5638,100 +5644,36 @@ PFA_EXTERN_C ge::graphStatus TilingPromptFlashAttention(gert::TilingContext* con
         OPS_LOG_E("PromptFlashAttention", "tiling context GetRawTilingData is nullptr!");
         return ge::GRAPH_FAILED;
     }
-    PromptFlashAttentionTiling flashTiling(nullptr);
+
     PromptFlashAttentionTilingData tilingData;
     OPS_ERR_IF(memset_s(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity(),
                0, context->GetRawTilingData()->GetCapacity()) != EOK,
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "fail to memset tiling data"),
                return ge::GRAPH_FAILED);
-    ContextParamsForPFATiling contextParamsForPFATiling = {
-        .pseShift = nullptr,
-        .attentionMask = nullptr,
-        .actualSeqenceLengthQ = nullptr,
-        .actualSeqenceLengthKV = nullptr,
-        .antiquantScale = nullptr,
-        .antiquantOffset = nullptr, // Initialize pfa context
-        .queryPaddingSize = nullptr,
-        .kvPaddingSize = nullptr,
-        .blockTable = nullptr,
-        .keySharedPrefix = nullptr,
-        .valueSharedPrefix = nullptr,
-        .actualSharedPrefixLen = nullptr,
-        .KeyAntiquantScale = nullptr,
-        .valueAntiquantScale = nullptr, // Initialize pfa context
-        .KeyAntiquantOffset = nullptr,
-        .valueAntiquantOffset = nullptr,
-        .inputDataType = ge::DataType::DT_FLOAT16,
-        .kDataType = ge::DataType::DT_FLOAT16,
-        .vDataType = ge::DataType::DT_FLOAT16,
-        .pseShiftDataType = ge::DataType::DT_FLOAT16,
-        .maskDataType = ge::DataType::DT_FLOAT16,
-        .blockTableType = ge::DataType::DT_FLOAT16, // Initialize pfa context
-        .outputDataType = ge::DataType::DT_FLOAT16,
-        .opName = nullptr,
-        .queryInputShape = nullptr,
-        .keyInputShape = nullptr,
-        .valueInputShape = nullptr,
-        .pseShiftShape = nullptr,
-        .attentionMaskShape = nullptr,
-        .deqScale1Shape = nullptr, // Initialize pfa context
-        .scale1Shape = nullptr,
-        .deqScale2Shape = nullptr,
-        .scale2Shape = nullptr,
-        .offset2Shape = nullptr,
-        .antiquantScaleShape = nullptr,
-        .antiquantOffsetShape = nullptr,
-        .blockTableShape = nullptr,
-        .outputShape = nullptr, // Initialize pfa context
-        .lseoutputShape = nullptr,
-        .KeyAntiquantScaleShape = nullptr,
-        .valueAntiquantScaleShape = nullptr,
-        .KeyAntiquantOffsetShape = nullptr,
-        .valueAntiquantOffsetShape = nullptr,
-        .KeyAntiquantScaleType = ge::DataType::DT_FLOAT16,
-        .valueAntiquantScaleType = ge::DataType::DT_FLOAT16,
-        .KeyAntiquantOffsetType = ge::DataType::DT_FLOAT16, // Initialize pfa context
-        .valueAntiquantOffsetType = ge::DataType::DT_FLOAT16,
-        .innerPrecisePtr = nullptr,
-        .headsNumber = nullptr,
-        .sparseMode = nullptr,
-        .preToken = nullptr,
-        .nextToken = nullptr,
-        .scaleValue = nullptr,
-        .blockSize = nullptr, // Initialize pfa context
-        .layout = nullptr,
-        .numKeyValueHeads = nullptr,
-        .workspaceSize = nullptr,
-        .compileInfoPtr = nullptr,
-        .deqScaleType = ge::DataType::DT_FLOAT16,
-        .deqScale2Type = ge::DataType::DT_FLOAT16,
-        .quantScale2Type = ge::DataType::DT_FLOAT16,
-        .quantOffset2Type = ge::DataType::DT_FLOAT16, // Initialize pfa context
-        .isKvContinuous = 0,
-        .kTensorList = {nullptr},
-        .vTensorList = {nullptr},
-        .maxKVs  =0,
-        .fromFused = 0,
-        .emptyTensor = 0,
-        .isBSNDOut = 0,
-        .softmaxLseFlag = nullptr, // Initialize pfa context
-        .isSoftMaxLseEnable = false,
-        .fromTilingSink = 0,
-        .hasKeyAntiquantScale = 0,
-        .hasValueAntiquantScale = 0,
-        .isMsd = 0,
-        .keyAntiquantMode = nullptr,
-        .valueAntiquantMode = nullptr,
-        .hasKeyAntiquantOffset = 0 // Initialize pfa context
-    };
-    auto ret = ConvertContextToPFAParams(context, contextParamsForPFATiling);
+    ContextParamsForPFATiling contextParamsForPFATiling;
     uint64_t tilingKey = 7;  // 7: default tiling key
     uint32_t blockDimToBeSet;
-    ret = flashTiling.RunBigKernelTilingWithParams(contextParamsForPFATiling, tilingKey, blockDimToBeSet, tilingData);
-    tilingKey += BENCHMARK_TILING_KEY;
-    context->SetTilingKey(tilingKey);
-    context->SetBlockDim(blockDimToBeSet);
-    flashTiling.PromptFlashAttentionSetTilingData(context, tilingData);
-    return ret;
+    auto ret = ConvertContextToPFAParams(context, contextParamsForPFATiling);
+    OPS_ERR_IF(ret == ge::GRAPH_FAILED, OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "fail to convert to PFAParams"),
+        return ge::GRAPH_FAILED);
+    if ((contextParamsForPFATiling.compileInfoPtr->socShortName == platform_ascendc::SocVersion::ASCEND910_95) ||
+        (contextParamsForPFATiling.compileInfoPtr->socShortName == platform_ascendc::SocVersion::ASCEND910_55)) {
+        PromptFlashAttentionTilingV2 flashTilingV2(nullptr);
+        ret = flashTilingV2.RunBigKernelTilingWithParams(contextParamsForPFATiling, tilingKey, blockDimToBeSet, tilingData);
+        tilingKey += BENCHMARK_TILING_KEY;
+        context->SetTilingKey(tilingKey);
+        context->SetBlockDim(blockDimToBeSet);
+        flashTilingV2.PromptFlashAttentionSetTilingData(context, tilingData);
+        return ret;
+    } else {
+        PromptFlashAttentionTiling flashTiling(nullptr);
+        
+        ret = flashTiling.RunBigKernelTilingWithParams(contextParamsForPFATiling, tilingKey, blockDimToBeSet, tilingData);
+        tilingKey += BENCHMARK_TILING_KEY;
+        context->SetTilingKey(tilingKey);
+        context->SetBlockDim(blockDimToBeSet);
+        flashTiling.PromptFlashAttentionSetTilingData(context, tilingData);
+        return ret;
+    }
 }
 }

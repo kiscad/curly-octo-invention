@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@
 #include "fused_infer_attention_score_tiling_const.h"
 #include "fused_infer_attention_score_tiling_input_index.h"
 #include "fused_infer_attention_score_tiling_output_index.h"
+#include "../regbase/ophost/fused_infer_attention_score_tiling_v2.h"
 
 #ifdef ASCENDC_OP_TEST
 #define FIA_EXTERN_C extern "C"
@@ -32,7 +33,6 @@
 #endif
 
 namespace optiling {
-
 BEGIN_TILING_DATA_DEF(FusedInferAttentionScoreTilingData)
 TILING_DATA_FIELD_DEF(uint32_t, placeHolder);
 END_TILING_DATA_DEF;
@@ -236,6 +236,7 @@ extern "C" {
 ge::graphStatus DeviceDoOpTilingIncreFlashAttention(gert::TilingContext *context);
 ge::graphStatus DeviceDoOpTilingFusedInferAttentionScore(gert::TilingContext *context);
 }
+ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context);
 FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context);
 } // namespace optiling
 #endif // AIR_CXX_RUNTIME_V2_OP_IMPL_FUSEDINFERATTENTIONSCORE_H_

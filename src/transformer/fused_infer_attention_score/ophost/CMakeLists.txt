@@ -1,4 +1,4 @@
-# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -30,6 +30,7 @@ target_sources(opapi PRIVATE
 
 target_sources(optiling PRIVATE
         fused_infer_attention_score_tiling.cpp
+        ../regbase/ophost/fused_infer_attention_score_tiling_v2.cpp
         fused_infer_attention_score_tiling_register.cpp
         fallback_fused_infer_attention_score.cpp
 )
@@ -37,11 +38,17 @@ target_sources(optiling PRIVATE
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(opmaster_ct PRIVATE
         fused_infer_attention_score_tiling.cpp
+        ../regbase/ophost/fused_infer_attention_score_tiling_v2.cpp
     )
 endif ()
 
 target_include_directories(optiling PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../prompt_flash_attention/ophost
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../prompt_flash_attention/regbase/ophost
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../fused_infer_attention_score/ophost
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../fused_infer_attention_score/regbase/ophost
+
 )
 
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_fused_infer_attention_score.h

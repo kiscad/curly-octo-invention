@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -95,6 +95,10 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
     TILING_DATA_FIELD_DEF(uint32_t, hasKeyAntiquantOffset);
     TILING_DATA_FIELD_DEF(uint32_t, isMsd);
     TILING_DATA_FIELD_DEF(uint32_t, isQuant2FP16);
+    TILING_DATA_FIELD_DEF(uint32_t, ropeHeadSize);
+    TILING_DATA_FIELD_DEF(uint32_t, qkHeadSize);
+    TILING_DATA_FIELD_DEF(uint32_t, vHeadSize);
+    TILING_DATA_FIELD_DEF(uint32_t, gOfMla);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionBaseParamsOp, PromptAttentionBaseParams)
 

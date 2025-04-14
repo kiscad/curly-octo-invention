@@ -1,4 +1,4 @@
-# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -35,6 +35,7 @@ target_sources(opapi PRIVATE
 
 target_sources(optiling PRIVATE
         prompt_flash_attention_tiling.cpp
+        ../regbase/ophost/prompt_flash_attention_tiling_v2.cpp
         fallback_prompt_flash_attention.cpp
         prompt_flash_attention_tiling_register.cc
 )
@@ -42,6 +43,7 @@ target_sources(optiling PRIVATE
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(opmaster_ct PRIVATE
         prompt_flash_attention_tiling.cpp
+        ../regbase/ophost/prompt_flash_attention_tiling_v2.cpp
     )
 endif ()
 
@@ -52,6 +54,7 @@ target_sources(opsproto PRIVATE
 target_include_directories(optiling PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../prompt_flash_attention/ophost
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../prompt_flash_attention/regbase/ophost
 )
 
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/prompt_flash_attention.h

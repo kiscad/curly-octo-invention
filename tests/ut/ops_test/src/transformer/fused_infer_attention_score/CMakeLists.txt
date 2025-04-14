@@ -1,4 +1,4 @@
-# Copyright (c) 2023-2024 Huawei Technologies Co., Ltd.
+# Copyright (c) 2023-2025 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -17,8 +17,10 @@ set(_FIA_TilingSourcesExt
         ${OPS_ADV_DIR}/src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling_check.cc
         ${OPS_ADV_DIR}/src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling_register.cc
         ${OPS_ADV_DIR}/src/transformer/prompt_flash_attention/ophost/prompt_flash_attention_tiling.cpp
+        ${OPS_ADV_DIR}/src/transformer/prompt_flash_attention/regbase/ophost/prompt_flash_attention_tiling_v2.cpp
         ${OPS_ADV_DIR}/src/transformer/prompt_flash_attention/ophost/prompt_flash_attention_tiling_register.cc
         ${OPS_ADV_DIR}/src/transformer/fused_infer_attention_score/ophost/fused_infer_attention_score_tiling.cpp
+        ${OPS_ADV_DIR}/src/transformer/fused_infer_attention_score/regbase/ophost/fused_infer_attention_score_tiling_v2.cpp
         ${OPS_ADV_DIR}/src/transformer/fused_infer_attention_score/ophost/fused_infer_attention_score_tiling_register.cpp
 )
 
@@ -55,4 +57,3 @@ OpsTest_Level2_AddOp(
         UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT ${_FIA_TargetPrivateLinkLibrariesExt}
         KERNEL_PRIVATE_INCLUDES_EXT             ${_FIA_OpKernelPrivateIncludesExt}
 )
-

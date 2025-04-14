@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -34,88 +34,92 @@ It will be used as the input to the new 'runBigKernelWithParams' function in PFA
 The old PFA tillingContext will also be transformed to this structure in the future.
 */
 struct ContextParamsForPFATiling {
-    const gert::Tensor *pseShift;
-    const gert::Tensor *attentionMask;
-    const gert::Tensor *actualSeqenceLengthQ;
-    const gert::Tensor *actualSeqenceLengthKV;
-    const gert::Tensor *antiquantScale;
-    const gert::Tensor *antiquantOffset;
-    const gert::Tensor *queryPaddingSize;
-    const gert::Tensor *kvPaddingSize;
-    const gert::Tensor *blockTable;
-    const gert::Tensor *keySharedPrefix;
-    const gert::Tensor *valueSharedPrefix;
-    const gert::Tensor *actualSharedPrefixLen;
+    const gert::Tensor *pseShift = nullptr;
+    const gert::Tensor *attentionMask = nullptr;
+    const gert::Tensor *actualSeqenceLengthQ = nullptr;
+    const gert::Tensor *actualSeqenceLengthKV = nullptr;
+    const gert::Tensor *antiquantScale = nullptr;
+    const gert::Tensor *antiquantOffset = nullptr;
+    const gert::Tensor *queryPaddingSize = nullptr;
+    const gert::Tensor *kvPaddingSize = nullptr;
+    const gert::Tensor *blockTable = nullptr;
+    const gert::Tensor *keySharedPrefix = nullptr;
+    const gert::Tensor *valueSharedPrefix = nullptr;
+    const gert::Tensor *actualSharedPrefixLen = nullptr;
 
-    const gert::Tensor *KeyAntiquantScale;
-    const gert::Tensor *valueAntiquantScale;
-    const gert::Tensor *KeyAntiquantOffset;
-    const gert::Tensor *valueAntiquantOffset;
+    const gert::Tensor *KeyAntiquantScale = nullptr;
+    const gert::Tensor *valueAntiquantScale = nullptr;
+    const gert::Tensor *KeyAntiquantOffset = nullptr;
+    const gert::Tensor *valueAntiquantOffset = nullptr;
 
-    ge::DataType inputDataType;
-    ge::DataType kDataType;
-    ge::DataType vDataType;
-    ge::DataType pseShiftDataType;
-    ge::DataType maskDataType;
-    ge::DataType blockTableType;
-    ge::DataType outputDataType;
-    const char *opName;
-    const gert::StorageShape *queryInputShape;
-    const gert::StorageShape *keyInputShape;
-    const gert::StorageShape *valueInputShape;
-    const gert::StorageShape *pseShiftShape;
-    const gert::StorageShape *attentionMaskShape;
-    const gert::StorageShape *deqScale1Shape;
-    const gert::StorageShape *scale1Shape;
-    const gert::StorageShape *deqScale2Shape;
-    const gert::StorageShape *scale2Shape;
-    const gert::StorageShape *offset2Shape;
-    const gert::StorageShape *antiquantScaleShape;
-    const gert::StorageShape *antiquantOffsetShape;
-    const gert::StorageShape *blockTableShape;
-    const gert::StorageShape *outputShape;
-    const gert::StorageShape *lseoutputShape;
+    ge::DataType inputDataType = ge::DataType::DT_FLOAT16;
+    ge::DataType kDataType = ge::DataType::DT_FLOAT16;
+    ge::DataType vDataType = ge::DataType::DT_FLOAT16;
+    ge::DataType qRopeDataType = ge::DataType::DT_FLOAT16;
+    ge::DataType kRopeDataType = ge::DataType::DT_FLOAT16;
+    ge::DataType pseShiftDataType = ge::DataType::DT_FLOAT16;
+    ge::DataType maskDataType = ge::DataType::DT_FLOAT16;
+    ge::DataType blockTableType = ge::DataType::DT_FLOAT16;
+    ge::DataType outputDataType = ge::DataType::DT_FLOAT16;
+    const char *opName = nullptr;
+    const gert::StorageShape *queryInputShape = nullptr;
+    const gert::StorageShape *keyInputShape = nullptr;
+    const gert::StorageShape *queryRopeInputShape = nullptr;
+    const gert::StorageShape *keyRopeInputShape = nullptr;
+    const gert::StorageShape *valueInputShape = nullptr;
+    const gert::StorageShape *pseShiftShape = nullptr;
+    const gert::StorageShape *attentionMaskShape = nullptr;
+    const gert::StorageShape *deqScale1Shape = nullptr;
+    const gert::StorageShape *scale1Shape = nullptr;
+    const gert::StorageShape *deqScale2Shape = nullptr;
+    const gert::StorageShape *scale2Shape = nullptr;
+    const gert::StorageShape *offset2Shape = nullptr;
+    const gert::StorageShape *antiquantScaleShape = nullptr;
+    const gert::StorageShape *antiquantOffsetShape = nullptr;
+    const gert::StorageShape *blockTableShape = nullptr;
+    const gert::StorageShape *outputShape = nullptr;
+    const gert::StorageShape *lseoutputShape = nullptr;
 
-    const gert::StorageShape *KeyAntiquantScaleShape;
-    const gert::StorageShape *valueAntiquantScaleShape;
-    const gert::StorageShape *KeyAntiquantOffsetShape;
-    const gert::StorageShape *valueAntiquantOffsetShape;
-    ge::DataType KeyAntiquantScaleType;
-    ge::DataType valueAntiquantScaleType;
-    ge::DataType KeyAntiquantOffsetType;
-    ge::DataType valueAntiquantOffsetType;
+    const gert::StorageShape *KeyAntiquantScaleShape = nullptr;
+    const gert::StorageShape *valueAntiquantScaleShape = nullptr;
+    const gert::StorageShape *KeyAntiquantOffsetShape = nullptr;
+    const gert::StorageShape *valueAntiquantOffsetShape = nullptr;
+    ge::DataType KeyAntiquantScaleType = ge::DataType::DT_FLOAT16;
+    ge::DataType valueAntiquantScaleType = ge::DataType::DT_FLOAT16;
+    ge::DataType KeyAntiquantOffsetType = ge::DataType::DT_FLOAT16;
+    ge::DataType valueAntiquantOffsetType = ge::DataType::DT_FLOAT16;
 
-    const int64_t *innerPrecisePtr;
-    const int32_t *headsNumber;
-    const int32_t *sparseMode;
-    const int64_t *preToken;
-    const int64_t *nextToken;
-    const float *scaleValue;
-    const int32_t *blockSize;
-    const char *layout;
-    const int32_t *numKeyValueHeads;
-    size_t *workspaceSize;
-    const PromptFlashAttentionCompileInfo *compileInfoPtr;
-    ge::DataType deqScaleType;
-    ge::DataType deqScale2Type;
-    ge::DataType quantScale2Type;
-    ge::DataType quantOffset2Type;
-    uint32_t isKvContinuous;
-    std::vector<const gert::StorageShape *> kTensorList;
-    std::vector<const gert::StorageShape *> vTensorList;
-    uint32_t maxKVs;
-    uint32_t fromFused;
-    uint32_t emptyTensor;
-    uint32_t isBSNDOut;
-    const bool *softmaxLseFlag;
-    bool isSoftMaxLseEnable;
-    uint32_t fromTilingSink; // Flag indicating whether it is the step to enter the workspace calculation from tiling sinking
-    bool hasKeyAntiquantScale;
-    bool hasValueAntiquantScale;
-    uint32_t isMsd;
-    const int64_t *keyAntiquantMode;
-    const int64_t *valueAntiquantMode;
-    bool hasKeyAntiquantOffset;
+    const int64_t *innerPrecisePtr = nullptr;
+    const int32_t *headsNumber = nullptr;
+    const int32_t *sparseMode = nullptr;
+    const int64_t *preToken = nullptr;
+    const int64_t *nextToken = nullptr;
+    const float *scaleValue = nullptr;
+    const int32_t *blockSize = nullptr;
+    const char *layout = nullptr;
+    const int32_t *numKeyValueHeads = nullptr;
+    size_t *workspaceSize = nullptr;
+    const PromptFlashAttentionCompileInfo *compileInfoPtr = nullptr;
+    ge::DataType deqScaleType = ge::DataType::DT_FLOAT16;
+    ge::DataType deqScale2Type = ge::DataType::DT_FLOAT16;
+    ge::DataType quantScale2Type = ge::DataType::DT_FLOAT16;
+    ge::DataType quantOffset2Type = ge::DataType::DT_FLOAT16;
+    uint32_t isKvContinuous = 1;
+    std::vector<const gert::StorageShape *> kTensorList = {nullptr};
+    std::vector<const gert::StorageShape *> vTensorList = {nullptr};
+    uint32_t maxKVs = 0;
+    uint32_t fromFused = 0;
+    uint32_t emptyTensor = 0;
+    uint32_t isBSNDOut = 0;
+    const bool *softmaxLseFlag = nullptr;
+    bool isSoftMaxLseEnable = false;
+    uint32_t fromTilingSink = 0; // Flag indicating whether it is the step to enter the workspace calculation from tiling sinking
+    bool hasKeyAntiquantScale = 0;
+    bool hasValueAntiquantScale = 0;
+    uint32_t isMsd = 0;
+    const int64_t *keyAntiquantMode = nullptr;
+    const int64_t *valueAntiquantMode = nullptr;
+    bool hasKeyAntiquantOffset = 0;
 };
 
 } // namespace optiling
