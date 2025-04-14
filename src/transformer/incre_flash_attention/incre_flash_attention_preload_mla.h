@@ -440,7 +440,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::GetBN2Gid(const
        uint32_t bn2g = beforeBlockSplitBn2Nums + bn2gIdx;
        uint32_t n2g = bn2g % (kvHeadNum * gOuter);
        bIdx = bn2g / (kvHeadNum * gOuter);
-       // n2Idx = n2g / gOuter;
        gIdx = n2g % gOuter;
     }
 }
@@ -907,7 +906,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
 template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::FlashDecodeCompute()
 {
     bIdx = tmpBlockIdx / kvHeadNum;
-    // n2Idx = tmpBlockIdx % kvHeadNum;
     attenOutOffset = bIdx * kvHeadNum * gSize * headDim + n2Idx * gSize * headDim;
     mSizeVStart = 0;
     if (tmpBlockIdx >= batchSize * kvHeadNum) {
@@ -1440,11 +1438,8 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ProcessVec2Inne
 
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CalcParams(uint32_t loop, ExtraInfoMla &info, TaskContext &task) {
-    // uint32_t kvIdx = loop / PRE_LOAD_NUM_MLA * PRE_LOAD_NUM_MLA + loop;
-
     info.loop = loop;
     info.bIdx = task.bidx;
-    // info.n2Idx = task.nidx;
     info.s1Idx = task.s1idx;
     info.s2Idx = task.s2idx;
     info.curSInnerLoopTimes = task.s2loops;
@@ -1480,10 +1475,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CalcParams(uint
     info.bn2IdxInCurCore = bn2IdxInCurCore - 1;
     if (info.isFirstSInnerLoop) {
         if constexpr (LAYOUT_T == LAYOUT::BNSD) {
-            // tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
-            // B,N2,S2,D
-            // tensorBCoreOffset =
-            //    bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
             // B,N2,G,1,D
             tensorACoreOffset = info.bIdx * qHeadNum * qSeqSize * headDim + info.n2Idx * gSize * qSeqSize * headDim +
                                 info.gIdx * gSizeSub * qSeqSize * headDim;
