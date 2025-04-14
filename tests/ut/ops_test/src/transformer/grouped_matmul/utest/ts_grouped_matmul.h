@@ -24,7 +24,11 @@ using ops::adv::tests::grouped_matmul::GenTensor;
 using ops::adv::tests::grouped_matmul::GenTensorList;
 using ops::adv::tests::grouped_matmul::Param;
 
+namespace gmmTestParam {
 class Ts_GroupedMatmul_WithParam_Ascend910B3 : public Ts_WithParam_Ascend910B3<GroupedMatmulCase> {};
 class Ts_GroupedMatmul_WithParam_Ascend310P3 : public Ts_WithParam_Ascend310P3<GroupedMatmulCase> {};
+
+class Ts_GroupedMatmul_WithParam_Ascend910_9591 : public Ts_WithParam_Ascend910_9591<GroupedMatmulCase> {};
+}  // namespace gmmTestParam
 
 #endif // UTEST_TS_GROUPEDMATMUL_H

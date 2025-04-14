@@ -15,202 +15,23 @@
 #include "grouped_matmul_tiling.h"
 
 #include <climits>
-#include <graph/utils/type_utils.h>
 #include "register/op_impl_registry.h"
 #include "log/ops_log.h"
 #include "error/ops_error.h"
-#include "tiling/tiling_base.h"
+#include "grouped_weight_quant_batch_matmul_tiling.h"
+#include "tiling/tiling_templates_registry.h"
+
 using namespace ge;
 using namespace AscendC;
-
-template <typename T1, typename T2>
-static T1 CeilDiv(T1 a, T2 b)
-{
-    if (b == 0) {
-        return 0;
-    }
-    return (a + b - 1) / b;
-}
+using namespace GroupedMatmul;
 
 namespace optiling {
-constexpr uint32_t X_INDEX = 0;
-constexpr uint32_t WEIGHT_INDEX = 1;
-constexpr uint32_t BIAS_INDEX = 2;
-constexpr uint32_t ANTIQUANT_SCALE_INDEX = 5;
-constexpr uint32_t GROUPLIST_INDEX = 7;
-constexpr uint32_t PER_TOKEN_SCALE_INDEX = 8;
-constexpr uint32_t SCALE_INDEX = 3;
-constexpr uint32_t Y_INDEX = 0;
-constexpr int64_t BEST_L1_PARTA = 256 * 1024;
-constexpr int64_t BEST_L1_PARTB = 128 * 1024;
-constexpr uint32_t L1_PARTA_SIZE = 256 * 1024;
-constexpr int32_t BEST_BASEN = 256;
-constexpr int32_t BEST_BASEN_MSD = 512;
-constexpr int32_t BEST_UB_BASEK = 256;
-constexpr int32_t BEST_UB_BASEN = 512;
-constexpr int32_t MAX_BASEM = 256;
-constexpr uint32_t A16W8_MSD_STEP = 2;
-constexpr uint32_t A16W8_MSD_KN_BASE_BLOCK = 128;
-constexpr uint32_t A16W8_MSD_AVERAGE_TOKEN_NUM = 64;
-constexpr uint32_t A16W8_MSD_MAX_K = 12 * 1024;
-constexpr uint32_t A16W8_MSD_MIN_N = 1024;
-constexpr uint32_t UB_BLOCK_UNIT_SIZE = 32;  // 32: a block has 32 bytes data
-constexpr uint32_t UB_ANTIQUANT_PER_BLOCK_ALIGN = 4 * 1024;
-constexpr uint32_t UB_A16W8_BLOCK_NUM_FP16 = 6;  // 2 * sizeof(int8) + 2 * sizeof(half)
-constexpr uint32_t UB_A16W8_IO_USED_BLOCK_FP16 = 6;
-constexpr uint32_t UB_A16W8_BLOCK_NUM_BF16 = 8;  // tmpUb used 2 blks
-constexpr uint32_t UB_A16W8_IO_USED_BLOCK_BF16 = 6;
-constexpr uint32_t UB_A16W4_BLOCK_NUM_FP16 = 5;  // 2 * sizeof(int4) + 2 * sizeof(half)
-constexpr uint32_t UB_A16W4_IO_USED_BLOCK_FP16 = 5;
-constexpr uint32_t UB_A16W4_BLOCK_NUM_BF16 = 7;  // tmpUb used 2 blks
-constexpr uint32_t UB_A16W4_IO_USED_BLOCK_BF16 = 5;
-constexpr uint32_t UB_DYNAMIC_QUANT_BLOCK_NUM = 28;
-constexpr uint32_t UB_DUNAMIC_QUANT_IO_USED_BLOCK = 12;
-constexpr uint32_t UB_QUANT_BLOCK_ALIGN = 2 * 1024;
-constexpr uint32_t UB_A16W8_MSD_BLOCK_NUM = 30;
-constexpr uint32_t UB_A16W8_MSD_IO_USED_BLOCK = 6;
-constexpr uint32_t UB_A16W8_MSD_BLOCK_ALIGN = 512;
-constexpr uint32_t UB_STATIC_QUANT_BLOCK_NUM_BF16 = 20;
-constexpr uint32_t UB_STATIC_QUANT_BLOCK_NUM_FP16 = 24;
-constexpr uint32_t UB_STATIC_QUANT_IO_USED_BLOCK = 12;
-constexpr uint32_t QUEUE_DOUBLE_BUFFER = 2;
-constexpr uint32_t FP32_DATATYPE_SIZE = 4;
-constexpr uint64_t TILING_KEY = 0;
-constexpr uint64_t TILING_KEY_TRANS_X = 1;
-constexpr uint64_t TILING_KEY_TRANS_W = 2;
-constexpr uint64_t TILING_KEY_ANTIQUANT_PERFORMANCE = 3;
-constexpr uint64_t TILING_KEY_QUANT_2VECTOR = 4;
-constexpr uint64_t TILING_KEY_QUANT_2VECTOR_TRANS_W = 5;
-constexpr uint64_t TILING_KEY_A16W8_MSD = 6;
-constexpr uint64_t TILING_KEY_A16W8_MSD_TRANS_W = 7;
-constexpr uint64_t TILING_KEY_A8W4_MSD = 8;
-constexpr uint64_t ATTR_INDEX_SPLIT_ITEM = 0;
-constexpr uint64_t ATTR_INDEX_TRANS_W = 2;
-constexpr uint64_t ATTR_INDEX_TRANS_X = 3;
-constexpr uint64_t ATTR_INDEX_GROUPTYPE = 4;
-constexpr uint32_t ATTR_INDEX_GROUP_LIST_TYPE = 5;
-constexpr uint64_t ATTR_INDEX_ACT_TYPE = 6;
-constexpr uint64_t DOUBLE_BUFFER_L0A_L0B = 2;
-constexpr uint64_t DOUBLE_BUFFER_STEPKA_STEPKB = 2;
-constexpr uint32_t SYS_WORKSPACE_SIZE = 16 * 1024 * 1024;
-constexpr int32_t NO_SPLIT = -1;
-constexpr int32_t SPLIT_M = 0;
-constexpr int32_t SPLIT_K = 2;
-constexpr int64_t ANTIQUANT_PERFORMANCE_THRESHOLD = 5 * 1024 * 1024;  // used for whether going into performance branch in antiquant case, by experiment
-constexpr int64_t ACT_TYPE_GELU = 2;
-constexpr uint16_t MAX_TENSOR_CONT = 128;
-constexpr int64_t FULL_K_SINGLE_N = 1280; // used for fullload k case, by experiment
-constexpr int64_t FULL_K_N_THRESHOLD = 2560; // used for fullload k case, by experiment
-constexpr int64_t FULL_K_M_THRESHOLD = 2048; // used for fullload k case, by experiment
-constexpr int64_t FULL_K_M_E_THRESHOLD = 256; // used for fullload k case, by experiment
-constexpr int64_t FULL_K_MAX_K_THRESHOLD = 384; // used for fullload k case, by experiment
-constexpr int64_t FULL_K_MIN_K_THRESHOLD = 320; // used for fullload k case, by experiment
-
 static inline uint32_t SixteenAlign(uint32_t a, bool up = false) {
     if (up) {
         a += 15;  // 15: 16 bytes up-align
     }
     return a & ~15;  // ~15: 16 bytes down-align
 }
-
-struct GMMCompileInfo {
-  uint32_t aicNum;
-  uint32_t aivNum;
-  uint64_t ubSize;
-  uint64_t l1Size;
-  uint64_t l2Size;
-  uint64_t l0CSize;
-  uint64_t l0ASize;
-  uint64_t l0BSize;
-  platform_ascendc::SocVersion socVersion;
-};
-
-class GMMTiling {
- public:
-  GMMTilingData tilingData;
-  ge::graphStatus Init(const gert::TilingContext* context);
-  ge::graphStatus RunFusionKernelTiling(gert::TilingContext* context);
-
- protected:
-  ge::graphStatus CalMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr);
-  ge::graphStatus GMMSetMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr);
-  void GMMSetTilingKey(gert::TilingContext* context) const;
-  ge::graphStatus GMMGetAttrs(const gert::TilingContext* context);
-  ge::graphStatus GMMSetUbDivideBlk();
-  ge::graphStatus GMMSetUbDivideBlkAntiquant();
-  ge::graphStatus GMMSetUbDivideBlkQuant();
-  ge::graphStatus GMMCalUbSize(const gert::TilingContext* context, uint32_t ubSize);
-  int64_t GMMGetBS(const gert::Shape xShape) const;
-  ge::graphStatus PrepareTilingData(const gert::TilingContext* context);
-  ge::graphStatus CheckWeightNZShape(const gert::TilingContext* context, int64_t numInOneBlk) const;
-  ge::graphStatus GMMGetTensorShapeSplitM(const gert::TilingContext* context, const gert::Shape xShape,
-                                          const gert::Shape wShape);
-  ge::graphStatus GMMGetTensorShapeSplitK(const gert::TilingContext* context, const gert::Shape xShape,
-                                          const gert::Shape wShape);
-  ge::graphStatus SplitMSingleXSingleWeightSingleY(const gert::Shape xShape, const gert::Shape wShape);
-  ge::graphStatus SplitMSingleXSeparatedWeight(const gert::TilingContext* context, const gert::Shape xShape);
-  ge::graphStatus SeparatedXSeparatedWeight(const gert::TilingContext* context);
-  ge::graphStatus SeparatedXSingleWeight(const gert::TilingContext* context, const gert::Shape wShape);
-  ge::graphStatus SplitKSingleXSingleWeightSingleY(const gert::TilingContext* context, const gert::Shape xShape,
-                                                   const gert::Shape wShape);
-  ge::graphStatus DivideUbAndSetWorkspace(gert::TilingContext* context, const uint32_t& aicNum);
-  void DivideUbAndSetWorkspaceAntiquant(size_t* workspaces, const uint32_t& aicNum, uint32_t &ubSize);
-  ge::graphStatus CalcStepKaKb(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr,
-                               int64_t mInMM, uint32_t& mmStepKa, uint32_t& mmStepKb);
-  ge::graphStatus SetBias(const gert::TilingContext* context, matmul_tiling::MultiCoreMatmulTiling& mm) const;
-  int32_t FindBestSingleNPertoken(const uint32_t aicNum) const;
-  ge::graphStatus SetWorkspscesPerTokenQuant(const uint32_t aicNum, size_t* workspaces);
-  void SetTilingDataIsSingleTensor();
-  ge::graphStatus GetPerGroupNum(const gert::TilingContext* context);
-  ge::graphStatus CheckMKN(const gert::TilingContext* context);
-  void FullLoadK(const GMMCompileInfo* compileInfoPtr);
-
- private:
-  int32_t mList_[MAX_TENSOR_CONT] = {0};
-  int32_t kList_[MAX_TENSOR_CONT] = {0};
-  int32_t nList_[MAX_TENSOR_CONT] = {0};
-  int64_t maxM_ = 0;
-  int64_t maxN_ = 0;
-  int64_t maxK_ = 0;
-  int32_t minK_ = INT32_MAX;
-  int32_t baseM_;
-  int32_t baseN_;
-  int32_t baseK_;
-  uint64_t ubSize_;
-  uint32_t mmDataTypeSize_;
-  uint32_t ubDivideBlkNum_;
-  uint32_t ubIoBlkNum_;
-  uint32_t ubBlockAlign_;
-  uint64_t workspacesSize_ = 0;  // for antiquant
-  uint32_t groupNum_ = 0;
-  bool transposeWeight_;
-  bool transposeX_;
-  bool isSingleWeight_;
-  bool isSingleX_;
-  bool isSingleY_;
-  bool isAllSingleTensor_;
-  bool hasBias_;
-  int32_t groupType_;
-  int64_t splitItem_;
-  uint32_t groupListType_;
-  uint32_t xKDim_;
-  uint32_t weightNDim_;
-  uint32_t xDimNum_;
-  bool antiquantPerformance_ = false;
-  uint32_t actType_;
-  uint32_t usedCoreNum_ = 0;
-
-  ge::DataType xDType_ = ge::DT_UNDEFINED;
-  ge::DataType mmDType_ = ge::DT_UNDEFINED;
-  ge::DataType weightDtype_ = ge::DT_UNDEFINED;
-  ge::DataType scaleDtype_ = ge::DT_UNDEFINED;
-  ge::DataType yDtype_ = ge::DT_UNDEFINED;
-  uint32_t perTokenOrPerGroupSize_ = 0;  // in quant case, it indicates pertoken flag; in antiquant case, it represents pergroup size
-  bool isA16W8Msd_ = false;
-  uint32_t totalM_ = 0;
-  matmul_tiling::CubeFormat wFormat_;
-  int32_t nzFactor_;  // for weight nz format
-};
 
 ge::graphStatus GMMTiling::CheckWeightNZShape(const gert::TilingContext* context, int64_t numInOneBlk) const {
   OPS_ERR_IF(numInOneBlk <= 0, OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "numInOneBlk, the "
@@ -788,10 +609,11 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   auto yDesc = context->GetOutputDesc(Y_INDEX);
   OPS_LOG_E_IF_NULL(context, yDesc, return ge::GRAPH_FAILED);
   yDtype_ = yDesc->GetDataType();
-  if (weightDtype_ == ge::DT_INT8 && xDType_ == ge::DT_INT8 && yDtype_ != ge::DT_INT32) {
-    auto scale0Desc = context->GetDynamicInputDesc(SCALE_INDEX, 0);
-    OPS_LOG_E_IF_NULL(context, scale0Desc, return ge::GRAPH_FAILED);
-    scaleDtype_ = scale0Desc->GetDataType();
+  if ((weightDtype_ == ge::DT_INT8 && xDType_ == ge::DT_INT8 && yDtype_ != ge::DT_INT32) ||
+      (xDType_ == ge::DT_FLOAT8_E4M3FN) || (xDType_ == ge::DT_FLOAT8_E5M2)) {
+      auto scale0Desc = context->GetDynamicInputDesc(SCALE_INDEX, 0);
+      OPS_LOG_E_IF_NULL(context, scale0Desc, return ge::GRAPH_FAILED);
+      scaleDtype_ = scale0Desc->GetDataType();
   }
   auto wFormat0 = static_cast<ge::Format>(ge::GetPrimaryFormat(w0Desc->GetStorageFormat()));
   wFormat_ = wFormat0 == ge::FORMAT_FRACTAL_NZ ? matmul_tiling::CubeFormat::NZ : matmul_tiling::CubeFormat::ND;
@@ -890,16 +712,16 @@ static void InitPlatformInfo(const GMMCompileInfo* compileInfoPtr, matmul_tiling
 
 void GMMTiling::FullLoadK(const GMMCompileInfo* compileInfoPtr) {
   if (wFormat_ == matmul_tiling::CubeFormat::ND && !transposeWeight_ && !transposeX_ && xDType_ == weightDtype_ &&
-      (weightDtype_ == ge::DT_FLOAT16 || weightDtype_ == ge::DT_BF16) && 
+      (weightDtype_ == ge::DT_FLOAT16 || weightDtype_ == ge::DT_BF16) &&
       maxM_ >= FULL_K_M_E_THRESHOLD * groupNum_ && maxN_ == FULL_K_N_THRESHOLD &&
       maxK_ <= FULL_K_MAX_K_THRESHOLD &&
       maxK_ >= FULL_K_MIN_K_THRESHOLD) {
     int64_t fullLoadStepKa = CeilDiv(maxK_ , baseK_);
     int64_t fullLoadStepKb = fullLoadStepKa / QUEUE_DOUBLE_BUFFER;
     int64_t fullLoadDepthKa = fullLoadStepKa * QUEUE_DOUBLE_BUFFER;
-    int64_t fullLoadDepthKb = fullLoadStepKb * QUEUE_DOUBLE_BUFFER;    
+    int64_t fullLoadDepthKb = fullLoadStepKb * QUEUE_DOUBLE_BUFFER;
     bool ifFullLoad = (maxM_ > FULL_K_M_THRESHOLD) && isAllSingleTensor_ && groupType_ == SPLIT_M &&
-                      (((baseM_ * baseK_ * mmDataTypeSize_) * fullLoadDepthKa + 
+                      (((baseM_ * baseK_ * mmDataTypeSize_) * fullLoadDepthKa +
                         (baseN_ * baseK_ * mmDataTypeSize_) * fullLoadDepthKb) <= static_cast<int64_t>(compileInfoPtr->l1Size));
     if (ifFullLoad) {
       tilingData.mmTilingData.set_stepKa(fullLoadStepKa);  // set precomputed mmStepKa
@@ -928,7 +750,7 @@ ge::graphStatus GMMTiling::CalcStepKaKb(const gert::TilingContext* context, cons
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "availableL1Size is less than 256k"),
              return ge::GRAPH_FAILED);
   // according to double buffer, recompute the params used for data movement from GM to L1
-  uint64_t l1ASize = baseM_ > baseN_ ? L1_PARTA_SIZE : availableL1Size - L1_PARTA_SIZE; 
+  uint64_t l1ASize = baseM_ > baseN_ ? L1_PARTA_SIZE : availableL1Size - L1_PARTA_SIZE;
   uint64_t l1BSize = availableL1Size - l1ASize;
   // 2: double buffer
   mmStepKa = (l1ASize / 2) / (baseM_ * baseK_ * mmDataTypeSize_);
@@ -1030,14 +852,46 @@ ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const
   return ge::GRAPH_SUCCESS;
 }
 
+void GMMTiling::GetInputInfo(GmmInputInfo &inputInfo)
+{
+    inputInfo.transA = transposeX_;
+    inputInfo.transB = transposeWeight_;
+    inputInfo.hasBias = hasBias_;
+    inputInfo.mSize = maxM_;
+    inputInfo.kSize = maxK_;
+    inputInfo.nSize = maxN_;
+    inputInfo.aDtype = xDType_;
+    inputInfo.bDtype = weightDtype_;
+    inputInfo.cDtype = yDtype_;
+    inputInfo.scaleDtype = scaleDtype_;
+}
+
 ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
   auto xDesc = context->GetDynamicInputDesc(X_INDEX, 0);
   OPS_LOG_E_IF_NULL(context, xDesc, return ge::GRAPH_FAILED);  // check xDesc is not null
-  ge::DataType xDType_ = xDesc->GetDataType();
+  ge::DataType xDType = xDesc->GetDataType();
   auto w0Desc = context->GetDynamicInputDesc(WEIGHT_INDEX, 0);
   OPS_LOG_E_IF_NULL(context, w0Desc, return ge::GRAPH_FAILED);
-  ge::DataType weightDtype_ = w0Desc->GetDataType();
-  if(xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT4) {     // A8W4 MSD
+  ge::DataType weightDtype = w0Desc->GetDataType();
+  auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
+  OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);
+  if (compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910_95) {
+      if (xDType == ge::DT_FLOAT8_E5M2 || xDType == ge::DT_FLOAT8_E4M3FN) {
+          return TilingRegistry::GetInstance().DoTilingImpl(context);
+      } else if ((xDType == ge::DT_FLOAT16 || xDType == ge::DT_BF16) && weightDtype == ge::DT_INT8) {
+          GMMTiling tiling;
+          OPS_ERR_IF(tiling.Init(context) != ge::GRAPH_SUCCESS,
+                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM tiling init failed"),
+                     return ge::GRAPH_FAILED);
+          GroupedWeightQuantBatchMatmulTiling groupedWeightQuantTiling;
+          OPS_ERR_IF(
+              !groupedWeightQuantTiling.SetGroupedWeightQuantTiling(context, tiling.tilingData, compileInfoPtr->aicNum),
+              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetGroupedWeightQuantTiling failed."),
+              return ge::GRAPH_FAILED);
+          return ge::GRAPH_SUCCESS;
+      }
+  }
+  if(xDType == ge::DT_INT8 && weightDtype == ge::DT_INT4) {     // A8W4 MSD
       auto wFormat0 = static_cast<ge::Format>(ge::GetPrimaryFormat(w0Desc->GetStorageFormat()));
       bool wNZ = wFormat0 == ge::FORMAT_FRACTAL_NZ;
 

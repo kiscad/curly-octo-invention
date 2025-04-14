@@ -60,7 +60,7 @@ if (BUILD_OPEN_PROJECT)
         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/opapi_stub.cpp
                 COMMAND touch ${CMAKE_CURRENT_BINARY_DIR}/opapi_stub.cpp
         )
-    
+
         target_sources(opapi PRIVATE
                 ${CMAKE_CURRENT_BINARY_DIR}/opapi_stub.cpp
         )
@@ -549,6 +549,11 @@ foreach (op_dir ${OP_DIR_LIST})
     )
 
     install(FILES ${KERNEL_FILES}
+            DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}
+            OPTIONAL
+    )
+
+    install(DIRECTORY ${op_dir}/910_95
             DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}
             OPTIONAL
     )

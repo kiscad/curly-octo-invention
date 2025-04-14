@@ -312,6 +312,57 @@ Platform &Platform::SetSocVersion(const SocVersion &socVersion)
                 },
             };
             break;
+        case SocVersion::Ascend910_9591:
+            socSpec.spec = {
+                {
+                    "version",
+                    {
+                        {"SoC_version", std::string("Ascend910_9591")},
+                        {"Short_SoC_version", std::string("Ascend910_95")},
+                    },
+                },
+                {
+                    "SoCInfo",
+                    {
+                        {"core_type_list", std::string("CubeCore,VectorCore")},
+                        {"ai_core_cnt", std::uint32_t(32)},
+                        {"cube_core_cnt", std::uint32_t(32)},
+                        {"vector_core_cnt", std::uint32_t(64)},
+                    },
+                },
+                {
+                    "AICoreSpec",
+                    {
+                        {"ubblock_size", std::uint32_t(32)},
+                    },
+                },
+                {
+                    "DtypeMKN",
+                    {
+                        {"Default", std::string("16,16,16")},
+                    },
+                },
+                {
+                    "LocalMemSize",
+                    {
+                        {"0", std::uint64_t(65536)},     /* L0_A */
+                        {"1", std::uint64_t(65536)},     /* L0_B */
+                        {"2", std::uint64_t(262144)},    /* L0_C */
+                        {"3", std::uint64_t(524288)},    /* L1 */
+                        {"4", std::uint64_t(134217728)}, /* L2 */
+                        {"5", std::uint64_t(253952)},    /* UB */
+                        {"6", std::uint64_t(0)},         /* GM */
+                    },
+                },
+                {
+                    "LocalMemBw",
+                    {
+                        {"4", std::uint64_t(64)}, /* L2 */
+                        {"6", std::uint64_t(16)}, /* GM */
+                    },
+                },
+            };
+            break;
         default:
             break;
     }

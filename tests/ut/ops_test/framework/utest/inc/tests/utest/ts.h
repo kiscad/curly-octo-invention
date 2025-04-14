@@ -162,3 +162,12 @@ protected:
         Ts_WithParam<C>::SetUp();
     }
 };
+
+template <class C> class Ts_WithParam_Ascend910_9591 : public Ts_WithParam<C> {
+    protected:
+        void SetUp() override
+        {
+            Ts_WithParam<C>::socVersion_ = SocVersion::Ascend910_9591;
+            Ts_WithParam<C>::SetUp();
+        }
+    };

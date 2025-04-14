@@ -62,7 +62,8 @@ static constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
 enum class PlatformID {
     UNKNOWN,
     ASCEND310P,
-    ASCEND910B
+    ASCEND910B,
+    ASCEND910_95
 };
 
 enum class GMMActType : int64_t {
@@ -695,7 +696,7 @@ static ge::graphStatus CheckFunctionParamsForShape(gert::InferShapeContext* cont
         // antiquant
         return CheckGroupedMatmulAntiQuantForShape(context, gmmAttrs, paramsInfo);
     }
-    return GRAPH_FAILED;
+    return GRAPH_SUCCESS;
 }
 
 static ge::graphStatus CheckDimNumAndGroupListNoSplitAndFormat(const gert::InferShapeContext* context,
@@ -1440,17 +1441,17 @@ static graphStatus CheckFunctionParamsForDtype(gert::InferDataTypeContext* conte
     return GRAPH_FAILED;
 }
 
-static graphStatus CheckQuantParamsDtype(const gert::InferDataTypeContext* context, const int64_t outputDtype, 
+static graphStatus CheckQuantParamsDtype(const gert::InferDataTypeContext* context, const int64_t outputDtype,
                                          const DataType yDtype) {
     size_t i = 0;
     auto scale0Dtype = context->GetDynamicInputDataType(INDEX_IN_SCALE, 0);
     OPS_CHECK(scale0Dtype == ge::DT_UNDEFINED, OPS_LOG_E(context->GetNodeName(), "scale is undefined!"),
-              return GRAPH_FAILED);  
+              return GRAPH_FAILED);
     auto perTokenScale0Dtype = context->GetDynamicInputDataType(INDEX_IN_PERTOKEN_SCALE, 0);
     bool isPerTokenQuant = perTokenScale0Dtype != ge::DT_UNDEFINED;
     if (isPerTokenQuant) {
         bool isOutputBF16 = scale0Dtype == DataType::DT_BF16 && outputDtype == 1;
-        bool isOutputFloat16 = scale0Dtype == DataType::DT_FLOAT && outputDtype == 0; 
+        bool isOutputFloat16 = scale0Dtype == DataType::DT_FLOAT && outputDtype == 0;
         OPS_CHECK(!isOutputBF16 && !isOutputFloat16,
                   OPS_LOG_E(context->GetNodeName(), "per-token quant case only supports scale data type bfloat16 with "
                             "output data type bfloat16, or scale with data type float32 when output is float16, but "
@@ -1460,15 +1461,15 @@ static graphStatus CheckQuantParamsDtype(const gert::InferDataTypeContext* conte
     } else {
         bool isOutputInt8 = scale0Dtype == DataType::DT_UINT64 && outputDtype == -1;
         bool isOutputBF16 = scale0Dtype == DataType::DT_BF16 && outputDtype == 1;
-        bool isOutputFP16 = scale0Dtype == DataType::DT_FLOAT && outputDtype == 0; 
+        bool isOutputFP16 = scale0Dtype == DataType::DT_FLOAT && outputDtype == 0;
         OPS_CHECK(!isOutputInt8 && !isOutputBF16 && !isOutputFP16,
                   OPS_LOG_E(context->GetNodeName(), "per-channel quant case only supports scale with data type uint64 "
                             "when output is int8, or data type bfloat16 when output is bfloat16, or data type float32 "
                             "when output is float16, but scale[%zu] has data type %s and output has data type %s!",
-                            i, ToString(scale0Dtype).data(), ToString(yDtype).data()), 
+                            i, ToString(scale0Dtype).data(), ToString(yDtype).data()),
                   return GRAPH_FAILED);
     }
-    if (isPerTokenQuant) {   
+    if (isPerTokenQuant) {
         OPS_CHECK(perTokenScale0Dtype != DataType::DT_FLOAT,
                   OPS_LOG_E(context->GetNodeName(), "pertoken quant case only support perTokenScale with dtype float32,"
                             "but perTokenScale[%zu] has data type %s!", i, ToString(perTokenScale0Dtype).data()),
@@ -1502,7 +1503,7 @@ static graphStatus InferDataType4GroupedMatmul(gert::InferDataTypeContext* conte
                     OPS_LOG_E(context->GetNodeName(), "Check quant params data type failed!"),
                     return GRAPH_FAILED);
         }
-    } 
+    }
     for (size_t k = 0; k < numY; k++) {
         context->SetOutputDataType(INDEX_OUT_Y + k, yDtype);
     }

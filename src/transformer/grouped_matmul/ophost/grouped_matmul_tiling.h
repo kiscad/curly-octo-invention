@@ -15,51 +15,173 @@
 #ifndef AIR_CXX_RUNTIME_V2_OP_IMPL_GROUPED_MATMUL_H
 #define AIR_CXX_RUNTIME_V2_OP_IMPL_GROUPED_MATMUL_H
 
+#include <exe_graph/runtime/tiling_context.h>
+#include <graph/utils/type_utils.h>
+
+#include "grouped_matmul_host_util.h"
 #include "register/tilingdata_base.h"
 #include "tiling/tiling_api.h"
 
 namespace optiling {
 BEGIN_TILING_DATA_DEF(GMMBaseParams)
-  TILING_DATA_FIELD_DEF(uint32_t, groupNum);
-  TILING_DATA_FIELD_DEF(uint32_t, coreNum);
-  TILING_DATA_FIELD_DEF(uint32_t, activeType);
-  TILING_DATA_FIELD_DEF(uint32_t, ubBaseK);
-  TILING_DATA_FIELD_DEF(uint32_t, ubBaseN);
-  TILING_DATA_FIELD_DEF(uint32_t, ubCalSize);
-  TILING_DATA_FIELD_DEF(uint32_t, ubRestBytes);
-  TILING_DATA_FIELD_DEF(uint32_t, singleWeight);
-  TILING_DATA_FIELD_DEF(uint32_t, singleX);
-  TILING_DATA_FIELD_DEF(uint32_t, singleY);
-  TILING_DATA_FIELD_DEF(int32_t, groupType);
-  TILING_DATA_FIELD_DEF(uint32_t, singleN);  // If sequential write， the value should be zero!
-  TILING_DATA_FIELD_DEF(uint32_t, quantParam);  // in quant case, PerToken: 1; in antiquant case, the value represents PerGroupSize
-  TILING_DATA_FIELD_DEF(uint32_t, groupListType);
-  TILING_DATA_FIELD_DEF(uint32_t, m);
-  TILING_DATA_FIELD_DEF(uint32_t, hasBias);
-  TILING_DATA_FIELD_DEF(uint64_t, workspaceSize);
-  TILING_DATA_FIELD_DEF(uint64_t, totalInGroup);  // for A8W4 MSD
-  TILING_DATA_FIELD_DEF(uint64_t, k);  // for A8W4 MSD
-  TILING_DATA_FIELD_DEF(uint64_t, n);  // for A8W4 MSD
-  TILING_DATA_FIELD_DEF(uint64_t, vBaseM);  // for A8W4 MSD
-  TILING_DATA_FIELD_DEF(uint64_t, parallNum);  // for A8W4 MSD 
-  TILING_DATA_FIELD_DEF(uint64_t, quantGroupNum);  // for A8W4 MSD
+TILING_DATA_FIELD_DEF(uint32_t, groupNum);
+TILING_DATA_FIELD_DEF(uint32_t, coreNum);
+TILING_DATA_FIELD_DEF(uint32_t, activeType);
+TILING_DATA_FIELD_DEF(uint32_t, ubBaseK);
+TILING_DATA_FIELD_DEF(uint32_t, ubBaseN);
+TILING_DATA_FIELD_DEF(uint32_t, ubCalSize);
+TILING_DATA_FIELD_DEF(uint32_t, ubRestBytes);
+TILING_DATA_FIELD_DEF(uint32_t, singleWeight);
+TILING_DATA_FIELD_DEF(uint32_t, singleX);
+TILING_DATA_FIELD_DEF(uint32_t, singleY);
+TILING_DATA_FIELD_DEF(int32_t, groupType);
+TILING_DATA_FIELD_DEF(uint32_t, singleN);     // If sequential write， the value should be zero!
+TILING_DATA_FIELD_DEF(uint32_t, quantParam);  // in quant case, PerToken: 1; in antiquant case, represents PerGroupSize
+TILING_DATA_FIELD_DEF(uint32_t, groupListType);
+TILING_DATA_FIELD_DEF(uint32_t, m);
+TILING_DATA_FIELD_DEF(uint32_t, hasBias);
+TILING_DATA_FIELD_DEF(uint64_t, workspaceSize);
+TILING_DATA_FIELD_DEF(uint64_t, totalInGroup);         // for A8W4 MSD
+TILING_DATA_FIELD_DEF(uint64_t, k);                    // for A8W4 MSD
+TILING_DATA_FIELD_DEF(uint64_t, n);                    // for A8W4 MSD
+TILING_DATA_FIELD_DEF(uint64_t, vBaseM);               // for A8W4 MSD
+TILING_DATA_FIELD_DEF(uint64_t, parallNum);            // for A8W4 MSD
+TILING_DATA_FIELD_DEF(uint64_t, quantGroupNum);        // for A8W4 MSD
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMBaseParamsOp, GMMBaseParams)
 
 BEGIN_TILING_DATA_DEF(GMMArray)
-  TILING_DATA_FIELD_DEF_ARR(int32_t, 128, mList);  // 128 ：MAX_TENSOR_CONT
-  TILING_DATA_FIELD_DEF_ARR(int32_t, 128, kList);
-  TILING_DATA_FIELD_DEF_ARR(int32_t, 128, nList);
+TILING_DATA_FIELD_DEF_ARR(int32_t, 128, mList);  // 128 ：MAX_TENSOR_CONT
+TILING_DATA_FIELD_DEF_ARR(int32_t, 128, kList);
+TILING_DATA_FIELD_DEF_ARR(int32_t, 128, nList);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMArrayOp, GMMArray)
 
 BEGIN_TILING_DATA_DEF(GMMTilingData)
-  TILING_DATA_FIELD_DEF_STRUCT(GMMBaseParams, gmmBaseParams);
-  TILING_DATA_FIELD_DEF_STRUCT(GMMArray, gmmArray);
-  TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, mmTilingData);
+TILING_DATA_FIELD_DEF_STRUCT(GMMBaseParams, gmmBaseParams);
+TILING_DATA_FIELD_DEF_STRUCT(GMMArray, gmmArray);
+TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, mmTilingData);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(GroupedMatmul, GMMTilingData)
-}
 
-#endif // AIR_CXX_RUNTIME_V2_OP_IMPL_GROUPED_MATMUL_H
+struct GMMCompileInfo {
+    uint32_t aicNum;
+    uint32_t aivNum;
+    uint64_t ubSize;
+    uint64_t l1Size;
+    uint64_t l2Size;
+    uint64_t l0CSize;
+    uint64_t l0ASize;
+    uint64_t l0BSize;
+    platform_ascendc::SocVersion socVersion;
+};
+
+struct GmmInputInfo {
+    bool transA = false;
+    bool transB = false;
+    bool hasBias = false;
+    uint64_t mSize = 0UL;
+    uint64_t kSize = 0UL;
+    uint64_t nSize = 0UL;
+    ge::DataType aDtype = ge::DT_INT8;
+    ge::DataType bDtype = ge::DT_INT8;
+    ge::DataType cDtype = ge::DT_FLOAT16;
+    ge::DataType biasDtype = ge::DT_INT32;
+    ge::DataType scaleDtype = ge::DT_UINT64;
+    ge::DataType perTokenScaleDtype = ge::DT_FLOAT;
+    bool isMxPerGroup = false;
+    bool isPerChannel = false;
+};
+
+class GMMTiling {
+public:
+    GMMTilingData tilingData;
+    ge::graphStatus Init(const gert::TilingContext *context);
+    ge::graphStatus RunFusionKernelTiling(gert::TilingContext *context);
+    void GetInputInfo(GmmInputInfo &inputInfo);
+
+protected:
+    ge::graphStatus CalMMTiling(const gert::TilingContext *context, const GMMCompileInfo *compileInfoPtr);
+    ge::graphStatus GMMSetMMTiling(const gert::TilingContext *context, const GMMCompileInfo *compileInfoPtr);
+    void GMMSetTilingKey(gert::TilingContext *context) const;
+    ge::graphStatus GMMGetAttrs(const gert::TilingContext *context);
+    ge::graphStatus GMMSetUbDivideBlk();
+    ge::graphStatus GMMSetUbDivideBlkAntiquant();
+    ge::graphStatus GMMSetUbDivideBlkQuant();
+    ge::graphStatus GMMCalUbSize(const gert::TilingContext *context, uint32_t ubSize);
+    int64_t GMMGetBS(const gert::Shape xShape) const;
+    ge::graphStatus PrepareTilingData(const gert::TilingContext *context);
+    ge::graphStatus CheckWeightNZShape(const gert::TilingContext *context, int64_t numInOneBlk) const;
+    ge::graphStatus GMMGetTensorShapeSplitM(const gert::TilingContext *context, const gert::Shape xShape,
+                                            const gert::Shape wShape);
+    ge::graphStatus GMMGetTensorShapeSplitK(const gert::TilingContext *context, const gert::Shape xShape,
+                                            const gert::Shape wShape);
+    ge::graphStatus SplitMSingleXSingleWeightSingleY(const gert::Shape xShape, const gert::Shape wShape);
+    ge::graphStatus SplitMSingleXSeparatedWeight(const gert::TilingContext *context, const gert::Shape xShape);
+    ge::graphStatus SeparatedXSeparatedWeight(const gert::TilingContext *context);
+    ge::graphStatus SeparatedXSingleWeight(const gert::TilingContext *context, const gert::Shape wShape);
+    ge::graphStatus SplitKSingleXSingleWeightSingleY(const gert::TilingContext *context, const gert::Shape xShape,
+                                                     const gert::Shape wShape);
+    ge::graphStatus DivideUbAndSetWorkspace(gert::TilingContext *context, const uint32_t &aicNum);
+    void DivideUbAndSetWorkspaceAntiquant(size_t *workspaces, const uint32_t &aicNum, uint32_t &ubSize);
+    ge::graphStatus CalcStepKaKb(const gert::TilingContext *context, const GMMCompileInfo *compileInfoPtr,
+                                 int64_t mInMM, uint32_t &mmStepKa, uint32_t &mmStepKb);
+    ge::graphStatus SetBias(const gert::TilingContext *context, matmul_tiling::MultiCoreMatmulTiling &mm) const;
+    int32_t FindBestSingleNPertoken(const uint32_t aicNum) const;
+    ge::graphStatus SetWorkspscesPerTokenQuant(const uint32_t aicNum, size_t *workspaces);
+    void SetTilingDataIsSingleTensor();
+    ge::graphStatus GetPerGroupNum(const gert::TilingContext *context);
+    ge::graphStatus CheckMKN(const gert::TilingContext *context);
+    void FullLoadK(const GMMCompileInfo *compileInfoPtr);
+
+private:
+    int32_t mList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
+    int32_t kList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
+    int32_t nList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
+    int64_t maxM_ = 0;
+    int64_t maxN_ = 0;
+    int64_t maxK_ = 0;
+    int32_t minK_ = INT32_MAX;
+    int32_t baseM_;
+    int32_t baseN_;
+    int32_t baseK_;
+    uint64_t ubSize_;
+    uint32_t mmDataTypeSize_;
+    uint32_t ubDivideBlkNum_;
+    uint32_t ubIoBlkNum_;
+    uint32_t ubBlockAlign_;
+    uint64_t workspacesSize_ = 0;  // for antiquant
+    uint32_t groupNum_ = 0;
+    bool transposeWeight_;
+    bool transposeX_;
+    bool isSingleWeight_;
+    bool isSingleX_;
+    bool isSingleY_;
+    bool isAllSingleTensor_;
+    bool hasBias_;
+    int32_t groupType_;
+    int64_t splitItem_;
+    uint32_t groupListType_;
+    uint32_t xKDim_;
+    uint32_t weightNDim_;
+    uint32_t xDimNum_;
+    bool antiquantPerformance_ = false;
+    uint32_t actType_;
+    uint32_t usedCoreNum_ = 0;
+
+    ge::DataType xDType_ = ge::DT_UNDEFINED;
+    ge::DataType mmDType_ = ge::DT_UNDEFINED;
+    ge::DataType weightDtype_ = ge::DT_UNDEFINED;
+    ge::DataType scaleDtype_ = ge::DT_UNDEFINED;
+    ge::DataType yDtype_ = ge::DT_UNDEFINED;
+    // in quant case, it indicates pertoken flag; in antiquant case, it represents pergroup size
+    uint32_t perTokenOrPerGroupSize_ = 0;
+    bool isA16W8Msd_ = false;
+    uint32_t totalM_ = 0;
+    matmul_tiling::CubeFormat wFormat_;
+    int32_t nzFactor_;  // for weight nz format
+};
+}  // namespace optiling
+
+#endif  // AIR_CXX_RUNTIME_V2_OP_IMPL_GROUPED_MATMUL_H

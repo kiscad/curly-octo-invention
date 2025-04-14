@@ -21,16 +21,24 @@
 #include "tests/utils/io.h"
 
 namespace {
-std::map<ge::DataType, aclDataType> geDtype2AclDtypeMap = {
-    {ge::DataType::DT_FLOAT16, ACL_FLOAT16}, {ge::DataType::DT_BF16, ACL_BF16},   {ge::DataType::DT_FLOAT, ACL_FLOAT},
-    {ge::DataType::DT_BOOL, ACL_BOOL},       {ge::DataType::DT_UINT8, ACL_UINT8}, {ge::DataType::DT_INT4, ACL_INT4},
-    {ge::DataType::DT_INT8, ACL_INT8},       {ge::DataType::DT_INT32, ACL_INT32}, {ge::DataType::DT_INT64, ACL_INT64},
-    {ge::DataType::DT_UINT64, ACL_UINT64}};
+std::map<ge::DataType, aclDataType> geDtype2AclDtypeMap = {{ge::DataType::DT_FLOAT16, ACL_FLOAT16},
+                                                           {ge::DataType::DT_BF16, ACL_BF16},
+                                                           {ge::DataType::DT_FLOAT, ACL_FLOAT},
+                                                           {ge::DataType::DT_BOOL, ACL_BOOL},
+                                                           {ge::DataType::DT_UINT8, ACL_UINT8},
+                                                           {ge::DataType::DT_INT4, ACL_INT4},
+                                                           {ge::DataType::DT_INT8, ACL_INT8},
+                                                           {ge::DataType::DT_INT32, ACL_INT32},
+                                                           {ge::DataType::DT_INT64, ACL_INT64},
+                                                           {ge::DataType::DT_UINT64, ACL_UINT64},
+                                                           {ge::DataType::DT_FLOAT8_E4M3FN, ACL_FLOAT8_E4M3FN},
+                                                           {ge::DataType::DT_FLOAT8_E8M0, ACL_FLOAT8_E8M0},
+                                                           {ge::DataType::DT_FLOAT8_E5M2, ACL_FLOAT8_E5M2}};
 }
 
 using namespace ops::adv::tests::utils;
 
-AclnnTensorList::AclnnTensorList(const char *name, const std::vector<std::vector<int64_t>> &shapes, 
+AclnnTensorList::AclnnTensorList(const char *name, const std::vector<std::vector<int64_t>> &shapes,
     const char *shapeType, ge::DataType dType, ge::Format format, TensorType type, bool isTrans)
     : TensorIntf(name, {}, shapeType, dType, format, type), aclDataType_(ACL_DT_UNDEFINED),
       aclTensorListDataStrides_({}), aclTensorList_(nullptr)
@@ -48,13 +56,13 @@ AclnnTensorList::AclnnTensorList(const char *name, const std::vector<std::vector
         auto dim2 = static_cast<int64_t>(myShape.GetDimNum() - 2);
         for (auto i = dim2; i >= 0; i--) {
             aclTensorDataStrides[i] = myShape[i + 1] * aclTensorDataStrides[i + 1];
-        }        
+        }
         if (isTrans && dim2 >= 0) {
             aclTensorDataStrides[dim2] = 1;
             aclTensorDataStrides[dim1] = myShape[dim2];
         }
         this->shapes_.push_back(myShape);
-        this->shapesView_.push_back(shapeView);       
+        this->shapesView_.push_back(shapeView);
         aclTensorListDataStrides_.push_back(aclTensorDataStrides);
     }
     this->isArray_ = true;

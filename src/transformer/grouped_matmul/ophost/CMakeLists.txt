@@ -38,6 +38,8 @@ endif ()
 target_sources(optiling PRIVATE
         grouped_matmul_tiling.cpp
         fallback_grouped_matmul.cpp
+        grouped_weight_quant_batch_matmul_tiling.cpp
+        grouped_quant_matmul_tiling.cpp
 )
 
 target_include_directories(optiling PRIVATE

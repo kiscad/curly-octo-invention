@@ -47,11 +47,11 @@ template <class T> bool InitAclIntArray(aclIntArray **intArray, std::vector<T> &
 
 using namespace ops::adv::tests::grouped_matmul;
 
-AclnnGroupedMatmulParam::AclnnGroupedMatmulParam(std::vector<TensorList> inputs, Tensor groupList, 
-    std::vector<int64_t> groupListData, std::int32_t splitItem, int32_t dtype, bool transposeWeight, 
-    bool transposeX, int32_t groupType, int32_t groupListType, int32_t actType, FunctionType functionType, 
+AclnnGroupedMatmulParam::AclnnGroupedMatmulParam(std::vector<TensorList> inputs, Tensor groupList,
+    std::vector<int64_t> groupListData, std::int32_t splitItem, int32_t dtype, bool transposeWeight,
+    bool transposeX, int32_t groupType, int32_t groupListType, int32_t actType, FunctionType functionType,
     AclnnGroupedMatmulVersion aclnnGMMVersion)
-    : Param(std::move(inputs), Tensor(), std::move(groupList), std::move(groupListData), splitItem, dtype, transposeWeight, 
+    : Param(std::move(inputs), Tensor(), std::move(groupList), std::move(groupListData), splitItem, dtype, transposeWeight,
     transposeX, groupType, groupListType, actType), mFunctionType(functionType), mAclnnGroupedMatmulVersion(aclnnGMMVersion)
 {
 }
@@ -84,9 +84,11 @@ bool AclnnGroupedMatmulParam::Init()
     } else if (mFunctionType == FunctionType::ANTIQUANT) {
         aclnnAntiquantScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["antiquant_scale"]);
         aclnnAntiquantOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["antiquant_offset"]);
-    } else if (mFunctionType == FunctionType::QUANT_PERTOKEN) {
-        aclnnScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["scale"]);
-        aclnnPerTokenScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["pertoken_scale"]);
+    } else if (mFunctionType == FunctionType::QUANT_PERTOKEN || mFunctionType == FunctionType::MXFP) {
+        bool scaleTrans = mFunctionType == FunctionType::MXFP ? mTransposeWeight : false;
+        bool pertokenScaleTrans = mFunctionType == FunctionType::MXFP ? mTransposeX : false;
+        aclnnScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["scale"], scaleTrans);
+        aclnnPerTokenScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["pertoken_scale"], pertokenScaleTrans);
         iter = mTensorLists.find("offset");
         if (iter != mTensorLists.end()) {
             aclnnOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["offset"]);
@@ -96,7 +98,7 @@ bool AclnnGroupedMatmulParam::Init()
     LOG_IF_EXPR(ret == false, LOG_ERR("InitGroupList faild"), return false);
     auto *cs = static_cast<ops::adv::tests::utils::Case *>(ops::adv::tests::utils::Case::GetCurrentCase());
     LOG_IF_EXPR(cs == nullptr, LOG_ERR("Can't get current case"), return false);
-    for (auto *t : 
+    for (auto *t :
         std::vector<TensorIntf *>{&aclnnX, &aclnnWeight, &aclnnBias, &aclnnScale, &aclnnOffset, &aclnnAntiquantScale,
                                   &aclnnAntiquantOffset, &aclnnGroupListTensor, &aclnnPerTokenScale, &aclnnY}) {
         t->FreeDevData();
@@ -126,7 +128,7 @@ bool AclnnGroupedMatmulParam::InitGroupList()
         return true;
     }
 
-    if (mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V3 || 
+    if (mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V3 ||
         mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V4) {
         size_t dataSize = mGroupListData.size() * sizeof(int64_t);
         std::string fileName = "groupList.bin";

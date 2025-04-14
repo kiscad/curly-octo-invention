@@ -19,6 +19,18 @@
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
 
+#if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
+  #if defined(ORIG_DTYPE_SCALE) && defined(DT_FLOAT8_E8M0) && ORIG_DTYPE_SCALE == DT_FLOAT8_E8M0
+    #define V310_GMM_QUANT_MX
+  #endif
+
+  #if defined(ORIG_DTYPE_X) && defined(ORIG_DTYPE_WEIGHT) && ORIG_DTYPE_X != ORIG_DTYPE_WEIGHT
+    #if ORIG_DTYPE_X != DT_FLOAT8_E5M2 && ORIG_DTYPE_X != DT_FLOAT8_E4M3FN
+      #define V310_GMM_ANTI_QUANT
+    #endif
+  #endif
+#endif
+
 #if defined(ORIG_DTYPE_X) && defined(ORIG_DTYPE_WEIGHT) && defined(ORIG_DTYPE_Y) && defined(DT_INT8) && \
     defined(DT_BF16) && defined(DT_INT4)
   #if ORIG_DTYPE_X == ORIG_DTYPE_WEIGHT

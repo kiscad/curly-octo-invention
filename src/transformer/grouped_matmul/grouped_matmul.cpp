@@ -13,9 +13,23 @@
  * \brief
  */
 #include "grouped_matmul_utils.h"
+#if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
+#if defined(V310_GMM_QUANT_MX)
+#include "910_95/quant_adaptive_sliding_window_templates/grouped_matmul_asw_kernel.h"
+#endif
+#if defined(V310_GMM_ANTI_QUANT)
+#include "910_95/weight_quant_basic_block/grouped_matmul_weight_quant_basic_controller.h"
+using WeightQuantBatchMatmulV2::QuantType;
+static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_0 = {2, 512};
+static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_1 = {4, 512};
+static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_2 = {2, 1024};
+static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_3 = {4, 256};
+#endif
+#else
 #include "grouped_matmul_antiquant.h"
 #include "grouped_matmul_vector.h"
 #include "grouped_matmul.h"
+#endif
 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 220
 
@@ -148,6 +162,29 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         op.Process(); \
     } while (0)
 
+#define INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(templateClass, ...)                                           \
+    do {                                                                                                         \
+        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                            \
+        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                              \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                             \
+        templateClass<DTYPE_X, DTYPE_WEIGHT, DTYPE_BIAS, DTYPE_Y, __VA_ARGS__> op;                               \
+        op.Init(x, weight, antiquantScale, antiquantOffset, bias, groupList, y, &gmmBaseParams_, &mmTilingData_, \
+                tiling, gmmArrayAddr_, &tPipe);                                                                  \
+        op.Process();                                                                                            \
+    } while (0)
+
+#define GMM_QUANT_AIC_ONLY_IMPL_CLASS(transposeX1, transposeX2, templateClass)                                     \
+    do {                                                                                                           \
+        templateClass<DTYPE_X, DTYPE_WEIGHT, DTYPE_BIAS, DTYPE_SCALE, DTYPE_Y, wFormat,                            \
+                      transposeX1, transposeX2> op;                                                                \
+        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
+        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
+        op.Init(x, weight, bias, scale, groupList, perTokenScale, y, user1, &gmmBaseParams_, &mmTilingData_,       \
+                    gmmArrayAddr_, &tPipe);                                                                        \
+        op.Process();                                                                                              \
+    } while (0)
+
 extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR scale,
                                                      GM_ADDR offset, GM_ADDR antiquantScale, GM_ADDR antiquantOffset,
                                                      GM_ADDR groupList, GM_ADDR perTokenScale, GM_ADDR y,
@@ -156,6 +193,29 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
     AscendCUtils::SetOverflow(1);
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIC_ONLY);
     GM_ADDR user1 = GetUserWorkspace(workspace);
+
+#if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
+#ifndef __CCE_KT_TEST__
+#if defined(V310_GMM_QUANT_MX) // mxfpx
+    if (TILING_KEY_IS(2)) { // transX = false, transW = true, groupType = 0
+        KERNEL_TASK_TYPE(2, KERNEL_TYPE_AIC_ONLY);
+        GMM_QUANT_AIC_ONLY_IMPL_CLASS(false, true, GmmASWKernel);
+    }
+#endif
+#if defined(V310_GMM_ANTI_QUANT)
+    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
+    if (TILING_KEY_IS(2000020003000012000UL)) {
+        static constexpr WqmmConfig wqmmCfg = {false, true, QuantType::PER_CHANNEL, false,
+                                               QuantType::NONE, CubeFormat::ND};
+        INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(GMMWeightQuantBasicController, wqmmCfg, VEC_ANTIQUANT_CONFIG_3);
+    } else if (TILING_KEY_IS(2000020003000012020UL)) {
+        static constexpr WqmmConfig wqmmCfg = {false, true, QuantType::PER_CHANNEL, true,
+                                               QuantType::NONE, CubeFormat::ND};
+        INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(GMMWeightQuantBasicController, wqmmCfg, VEC_ANTIQUANT_CONFIG_3);
+    }
+#endif
+#endif
+#endif
 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 220
 #if defined(GMM_ANTI_QUANT_A8W4_MSD)

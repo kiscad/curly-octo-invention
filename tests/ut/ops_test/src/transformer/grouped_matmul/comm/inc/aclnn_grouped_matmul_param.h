@@ -32,7 +32,8 @@ public:
         NO_QUANT,
         QUANT,
         ANTIQUANT,
-        QUANT_PERTOKEN
+        QUANT_PERTOKEN,
+        MXFP,
     };
 
     enum class AclnnGroupedMatmulVersion {

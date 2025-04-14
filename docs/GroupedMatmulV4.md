@@ -6,6 +6,7 @@
 
 - Atlas A2 训练系列产品/Atlas 800I A2 推理产品
 - Atlas 推理系列产品
+- 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)
 
@@ -20,11 +21,13 @@
     相较于[GroupedMatmulV3](GroupedMatmulV3.md)接口，**此接口新增：**
     - 支持groupListOptional中数值为分组轴上每组大小。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
-      - 支持静态量化（pertensor+perchannel）bfloat16和float16输出，带激活及不带激活场景
-      - 支持动态量化（pertoken+perchannel）bfloat16和float16输出，带激活及不带激活场景。
+      - 支持静态量化（pertensor+perchannel）BFLOAT16和FLOAT16输出，带激活及不带激活场景
+      - 支持动态量化（pertoken+perchannel）BFLOAT16和FLOAT16输出，带激活及不带激活场景。
       - 支持伪量化weight是INT4的输入，不带激活场景，支持perchannel和pergroup两种模式。
+    - 昇腾910_95 AI处理器：
+      - 支持动态量化（MXFP8）BFLOAT16，FLOAT16和FLOAT32输出，不带bias和激活场景，当前只支持M轴分组，即只支持推理场景。
 
-    **说明：** 
+    **说明：**
     - 单tensor指一个tensor list中所有分组的tensor在groupType指定的分组轴上合并为1个；否则为多tensor。
     - tensor转置：指若tensor shape为[M,K]时，则stride为[1,M],数据排布为[K,M]的场景，即非连续tensor。
 
@@ -44,7 +47,13 @@
     - **量化场景 (per-token)：**
 
     $$
-     y_i=(x_i\times weight_i + bias_i) * scale_i * per_token_scale_i
+     y_i=(x_i\times weight_i + bias_i) * scale_i * per\_token\_scale_i
+    $$
+
+    - **量化场景 (MXFP8，当前无bias无激活层)：**
+
+    $$
+     y_i=(x_i\times per\_token\_scale_i) * (weight_i \times scale_i)
     $$
 
     - **反量化场景：**
@@ -81,24 +90,34 @@
   -   x（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的输入x，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E4M3FN、FLOAT8_E5M2。
   -   weight（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的weight，[数据格式](common/数据格式.md)支持ND和FRACTAL_NZ格式，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E4M3FN、FLOAT8_E5M2。
   -   biasOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，公式中的bias，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、FLOAT32、INT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
-  -   scaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的缩放因子，[数据格式](common/数据格式.md)支持ND，长度与weight相同
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT32，功能暂不支持，需传空指针。
+  -   scaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的缩放因子，[数据格式](common/数据格式.md)支持ND，一般情况下，长度与weight相同。综合约束请参见[约束与限制](#约束与限制)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持UINT64、BFLOAT16、FLOAT32。
       - Atlas 推理系列产品：数据类型支持UINT64，功能暂不支持，需传空指针。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E8M0。
   -   offsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的偏移量，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas 推理系列产品：功能暂不支持，需传空指针。
+      - 昇腾910_95 AI处理器：功能暂不支持，需传空指针。
   -   antiquantScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的缩放因子，[数据格式](common/数据格式.md)支持ND，长度与weight相同。综合约束请参见[约束与限制](#约束与限制)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16。
       - Atlas 推理系列产品：数据类型支持FLOAT16，功能暂不支持，需传空指针。
+      - 昇腾910_95 AI处理器：功能暂不支持，需传空指针。
   -   antiquantOffsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的偏移量，[数据格式](common/数据格式.md)支持ND，长度与weight相同。综合约束请参见[约束与限制](#约束与限制)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16。
       - Atlas 推理系列产品：数据类型支持FLOAT16，功能暂不支持，需传空指针。
-  -   perTokenScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的由x量化引入的缩放因子，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，只支持1维且长度与x相同。
+      - 昇腾910_95 AI处理器：功能暂不支持，需传空指针。
+  -   perTokenScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的由x量化引入的缩放因子，[数据格式](common/数据格式.md)支持ND，一般情况下，只支持1维且长度与x的M相同。综合约束请参见[约束与限制](#约束与限制)。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32。
+      - Atlas 推理系列产品：数据类型支持FLOAT32。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E8M0。
   -   groupListOptional（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
   -   activationInputOptional（aclTensorList\*，计算输入）：可选参数，Device侧的aclTensorList类型，代表激活函数的反向输入，当前只支持传入nullptr。
   -   activationQuantScaleOptional（aclTensorList\*，计算输入）：可选参数，Device侧的aclTensorList类型，当前只支持传入nullptr。
@@ -107,6 +126,7 @@
   -   groupType（int64\_t，计算输入）：整数型参数，代表需要分组的轴，如矩阵乘为C[m,n]=A[m,k]xB[k,n]，则groupType取值-1：不分组，0：m轴分组，1：n轴分组，2：k轴分组。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当前不支持n轴分组。
       - Atlas 推理系列产品：当前只支持m轴分组。
+      - 昇腾910_95 AI处理器：当前只支持m轴分组。
   -   groupListType（int64\_t，计算输入）：整数型参数，可取值0或1，0代表groupListOptional中数值为分组轴大小的cumsum结果（累积和），1代表groupListOptional中数值为分组轴上每组大小。
   -   actType（int64\_t，计算输入）：整数型参数，代表激活函数类型。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：取值范围为0-5，支持的枚举值如下：
@@ -117,9 +137,11 @@
           * 4：GMMActType::GMM_ACT_TYPE_FAST_GELU；
           * 5：GMMActType::GMM_ACT_TYPE_SILU；
       - Atlas 推理系列产品：当前只支持传入0，0：GMMActType::GMM_ACT_TYPE_NONE。
+      - 昇腾910_95 AI处理器：当前只支持传入0，GMMActType::GMM_ACT_TYPE_NONE。
   -   out（aclTensorList\*，计算输出）：Device侧的aclTensorList，公式中的输出y，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
+      - 昇腾910_95 AI处理器：数据类型支持BFLOAT16、FLOAT16、FLOAT32。
   -   activationFeatureOutOptional（aclTensorList\*，计算输出）：Device侧的aclTensorList，激活函数的输入数据，当前只支持传入nullptr。
   -   dynQuantScaleOutOptional（aclTensorList\*，计算输出）：Device侧的aclTensorList，当前只支持传入nullptr。
   -   workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
@@ -204,19 +226,35 @@
       |:---------:|:-------:| :------ |
       | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持weight转置，不支持x转置 |
 
+  - 昇腾910_95 AI处理器：
+    - 分组量化场景支持的数据类型为：
+      - x为FLOAT8_E5M2/FLOAT8_E4M3FN、weight为FLOAT8_E5M2/FLOAT8_E4M3FN、biasOptional为空、scaleOptional为FLOAT8_E8M0、offsetOptional为空、antiquantScaleOptional为空、antiquantOffsetOptional为空、perTokenScaleOptional为FLOAT8_E8M0、activationInputOptional为空、y为BFLOAT16/FLOAT16/FLOAT。
+      - scaleOptional要满足下表：
+        | 使用场景 | 子场景 | shape限制 |
+        |:---------:|:-------:| :------ |
+        |MXFP8|M轴分组，weight单tensor|3维，高轴与weight相同，内轴inner为Ceil(K, 32)且inner只支持为偶数|
+      - perTokenScaleOptional要满足下表：
+        | 使用场景 | 子场景 | shape限制 |
+        |:---------:|:-------:| :------ |
+        |MXFP8|M轴分组，x单tensor|2维，高轴与x相同，内轴inner为Ceil(K, 32)且inner只支持为偶数|
+
+    - 不同groupType支持场景:
+      | groupType | 支持场景 | 场景限制 |
+      |:---------:|:-------:| :------ |
+      | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值不大于x中tensor的第一维，当groupListType为1时，数值的总和不大于x中tensor的第一维<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持x不转置，weight转置<br>6）分组量化场景不支持bias和激活函数<br>7）MXFP8量化场景的K取值仅支持Ceil(K, 32)为偶数的情况 |
 ## 算子原型
 
 ```c++
 REG_OP(GroupedMatmul)
-    .DYNAMIC_INPUT(x, TensorType({DT_FLOAT16, DT_BF16, DT_INT8, DT_FLOAT}))
-    .DYNAMIC_INPUT(weight, TensorType({DT_FLOAT16, DT_BF16, DT_INT8, DT_FLOAT, DT_INT4}))
+    .DYNAMIC_INPUT(x, TensorType({DT_FLOAT16, DT_BF16, DT_INT8, DT_FLOAT, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN}))
+    .DYNAMIC_INPUT(weight, TensorType({DT_FLOAT16, DT_BF16, DT_INT8, DT_FLOAT, DT_INT4, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN}))
     .DYNAMIC_INPUT(bias, TensorType({DT_FLOAT16, DT_FLOAT, DT_INT32}))
-    .DYNAMIC_INPUT(scale, TensorType({DT_UINT64, DT_BF16, DT_FLOAT32}))
+    .DYNAMIC_INPUT(scale, TensorType({DT_UINT64, DT_BF16, DT_FLOAT32, DT_FLOAT8_E8M0}))
     .DYNAMIC_INPUT(offset, TensorType({DT_FLOAT32}))
     .DYNAMIC_INPUT(antiquant_scale, TensorType({DT_FLOAT16, DT_BF16}))
     .DYNAMIC_INPUT(antiquant_offset, TensorType({DT_FLOAT16, DT_BF16}))
     .OPTIONAL_INPUT(group_list, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(per_token_scale, TensorType({DT_FLOAT}))
+    .OPTIONAL_INPUT(per_token_scale, TensorType({DT_FLOAT, DT_FLOAT8_E8M0}))
     .DYNAMIC_OUTPUT(y, TensorType({DT_FLOAT16, DT_BF16, DT_INT8, DT_FLOAT}))
     .ATTR(split_item, Int, 0)
     .ATTR(dtype, Int, 0)

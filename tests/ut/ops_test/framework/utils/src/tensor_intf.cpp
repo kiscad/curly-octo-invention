@@ -284,6 +284,22 @@ std::string TensorIntf::ToString(const ge::DataType &dType)
             return "int32";
         case ge::DT_INT4:
             return "int4";
+        case ge::DT_HIFLOAT8:
+            return "hifloat8";
+        case ge::DT_FLOAT8_E5M2:
+            return "float8_e5m2";
+        case ge::DT_FLOAT8_E4M3FN:
+            return "float8_e4m3fn";
+        case ge::DT_FLOAT8_E8M0:
+            return "float8_e8m0";
+        case ge::DT_FLOAT6_E3M2:
+            return "float6_e3m2";
+        case ge::DT_FLOAT6_E2M3:
+            return "float6_e2m3";
+        case ge::DT_FLOAT4_E2M1:
+            return "float4_e2m1";
+        case ge::DT_FLOAT4_E1M2:
+            return "float4_e1m2";
         default:
             return "undefined";
     }

@@ -60,7 +60,7 @@ namespace {
   static constexpr int64_t END_ACT_TYPE_ENUM = 6;
   static constexpr size_t ALIGN_INT4 = 64;
   static constexpr uint64_t INT4_PER_INT32 = 8;
-  
+
   static void UnpackInt32ToInt4(const aclTensorList *&weightIn)
   {
     OP_LOGD("Unpack int32 to int4 start.");
@@ -76,6 +76,11 @@ namespace {
   }
 }
 
+namespace {
+constexpr int64_t MX_GROUP_SIZE = 32;
+constexpr int64_t EVEN_FACTOR = 2;
+}
+
 enum class GMMApiVersion {
     V1,
     V2,
@@ -87,7 +92,9 @@ const std::map<DataType, aclDataType> BIAS_DTYPE {
   {DataType::DT_FLOAT16, aclDataType::ACL_FLOAT16},
   {DataType::DT_BF16, aclDataType::ACL_FLOAT},
   {DataType::DT_INT8, aclDataType::ACL_INT32},
-  {DataType::DT_FLOAT, aclDataType::ACL_FLOAT}
+  {DataType::DT_FLOAT, aclDataType::ACL_FLOAT},
+  {DataType::DT_FLOAT8_E4M3FN, aclDataType::ACL_FLOAT},
+  {DataType::DT_FLOAT8_E5M2, aclDataType::ACL_FLOAT}
 };
 
 struct GroupedMatmulParams {
@@ -207,7 +214,7 @@ static aclnnStatus CheckShapeDiffLengthTensorListSplitAxis(const aclTensorList *
                                                            const size_t dimIdxLongTensorList,
                                                            const size_t dimIdxSingleTensorList,
                                                            const std::vector<std::string>& tensorType) {
-  // Check if the sum of values along a specified axis in a multi-tensor list equals 
+  // Check if the sum of values along a specified axis in a multi-tensor list equals
   //the corresponding axis value in a single-tensor list.
   // The specified axis is the split axis.
   int64_t dimValueSingle = (*singleTensorList)[0]->GetViewShape().GetDim(dimIdxSingleTensorList);
@@ -442,7 +449,7 @@ static aclnnStatus CheckGroupListSplitM(const GroupedMatmulParams &gmmParams, co
 }
 
 static uint64_t GetGroupSize(const GroupedMatmulParams &gmmParams) {
-  // When X is already split, or in scenarios where splititem is 0 or 2, X input is pre-grouped, 
+  // When X is already split, or in scenarios where splititem is 0 or 2, X input is pre-grouped,
   // and group size can be obtained from X.
   if (gmmParams.x->Size() > 1) {
     return gmmParams.x->Size();
@@ -778,6 +785,98 @@ static aclnnStatus CheckFunctionQuantParams(const GroupedMatmulParams &gmmParams
   return ACLNN_SUCCESS;
 }
 
+namespace {
+aclnnStatus CheckGroupedMatmulMxfp8Dtype(const GroupedMatmulParams &gmmParams)
+{
+  DataType scaleDtype = (*gmmParams.scaleOptional)[0]->GetDataType();
+  DataType perTokenDtype = (*gmmParams.perTokenScaleOptional)[0]->GetDataType();
+  DataType yDtype = (*gmmParams.y)[0]->GetDataType();
+  CHECK_COND(scaleDtype == DataType::DT_FLOAT8_E8M0, ACLNN_ERR_PARAM_INVALID,
+             "The scale dtype in mxfp8 should be FLOAT8_E8M0, but actual dtype is %s.",
+              op::ToString(scaleDtype).GetString());
+  CHECK_COND(perTokenDtype == DataType::DT_FLOAT8_E8M0, ACLNN_ERR_PARAM_INVALID,
+             "The perTokenScale dtype in mxfp8 should be FLOAT8_E8M0, but actual dtype is %s.",
+             op::ToString(perTokenDtype).GetString());
+  CHECK_COND(yDtype== DataType::DT_FLOAT16 || yDtype == DataType::DT_BF16 || yDtype == DataType::DT_FLOAT,
+             ACLNN_ERR_PARAM_INVALID, "The output dtype should be float16, bfloat16 or float32 in mx quant case, but now y dtype is %s",
+             op::ToString(yDtype).GetString());
+  return ACLNN_SUCCESS;
+}
+
+aclnnStatus CheckGroupedMatmulMxfp8DimAndShape(const GroupedMatmulParams &gmmParams)
+{
+  CHECK_COND(gmmParams.x->Size() == 1, ACLNN_ERR_PARAM_INVALID, "The size of x should be 1, but actual size is %zu.", gmmParams.x->Size());
+  CHECK_COND(gmmParams.weight->Size() == 1, ACLNN_ERR_PARAM_INVALID, "The size of weight should be 1, but actual size is %zu.", gmmParams.weight->Size());
+  CHECK_COND(gmmParams.y->Size() == 1, ACLNN_ERR_PARAM_INVALID, "The size of y should be 1, but actual size is %zu.", gmmParams.y->Size());
+  for (size_t i = 0; i < gmmParams.x->Size(); i++) {
+    auto xDimNum = (*gmmParams.x)[i]->GetViewShape().GetDimNum();
+    auto weightDimNum = (*gmmParams.weight)[i]->GetViewShape().GetDimNum();
+    auto scaleDimNum = (*gmmParams.scaleOptional)[i]->GetViewShape().GetDimNum();
+    auto perTokenDimNum = (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDimNum();
+    CHECK_COND(xDimNum == MIN_FM_DIM, ACLNN_ERR_PARAM_INVALID, "The dim num of x should be 2, but actual dim num is %zu.", xDimNum);
+    CHECK_COND(weightDimNum == SPLIT_M_SINGLE_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The dim num of weight should be 3, but actual dim num is %zu.", weightDimNum);
+    CHECK_COND(scaleDimNum == weightDimNum, ACLNN_ERR_PARAM_INVALID,
+               "The dim num of scale should be equal to that of weight, but actual dim num is %zu.", scaleDimNum);
+    CHECK_COND(perTokenDimNum == xDimNum, ACLNN_ERR_PARAM_INVALID,
+               "The dim num of perTokenScale should be equal to that of x, but actual dim num is %zu.", perTokenDimNum);
+    auto xMIdx = 0;
+    auto weightNIdx = (*gmmParams.weight)[i]->GetViewShape().GetDimNum() - 1;
+    auto xKIdx = 1;
+    auto weightKIdx = 1;
+    auto xKDim = (*gmmParams.x)[i]->GetViewShape().GetDim(xKIdx);
+    auto weightKDim = (*gmmParams.weight)[i]->GetViewShape().GetDim(weightKIdx);
+    auto scaleKDim = (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightKIdx);
+    auto perTokenKDim = (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xKIdx);
+    CHECK_COND((*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx) ==
+               (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIdx),
+               ACLNN_ERR_PARAM_INVALID, "The M value in X[%ld] and perTokenScale[%ld] should be consistent!",
+               (*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx),
+               (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIdx));
+    CHECK_COND((*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx) ==
+               (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightNIdx),
+               ACLNN_ERR_PARAM_INVALID, "The N value in weight[%ld] and scale[%ld] should be consistent!",
+               (*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx),
+               (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightNIdx));
+    CHECK_COND((*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx) != 0, ACLNN_ERR_PARAM_INVALID, "The N value should not be zero!");
+    CHECK_COND(perTokenKDim == (xKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE && perTokenKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
+               "The k dim of perToken[%ld] should be that of x[%ld] divided by 32, rounded up to the next integer and should be even",
+               xKDim, perTokenKDim);
+    CHECK_COND(scaleKDim == (weightKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE && scaleKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
+               "The k dim of scale[%ld] should be that of weight[%ld] divided by 32, rounded up to the next integer and should be even",
+               weightKDim, scaleKDim);
+  }
+  return ACLNN_SUCCESS;
+}
+
+aclnnStatus CheckGroupedMatmulMxfp8(const GroupedMatmulParams &gmmParams)
+{
+  CHECK_COND(GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95, ACLNN_ERR_PARAM_INVALID,
+             "Only ASCEND910_95 platform supports mxfp8 case.");
+  CHECK_COND(gmmParams.biasOptional == nullptr, ACLNN_ERR_PARAM_INVALID, "mxfp8 does not support bias.");
+  CHECK_COND(gmmParams.groupTensorOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+             "groupListOptional should not be nullptr in mxfp8 case.");
+  CHECK_COND(gmmParams.scaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID, "scale should not be nullptr in mxfp8 case.");
+  CHECK_COND(gmmParams.perTokenScaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+             "perTokenScale should not be nullptr in mxfp8 case.");
+  CHECK_COND(gmmParams.groupType == SPLIT_M, ACLNN_ERR_PARAM_INVALID, "Currently mx quant mode only supports split M!");
+  CHECK_RET(CheckGroupedMatmulMxfp8Dtype(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+  CHECK_COND(gmmParams.transposeWeight && !gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
+             "The transposition of X/weight only support false/true, but actual tranpositions are %d/%d.",
+             gmmParams.transposeX, gmmParams.transposeWeight);
+  bool transposeScale = IsTransposeLastTwoDims((*gmmParams.scaleOptional)[0]);
+  bool transposePerTokenScale = IsTransposeLastTwoDims((*gmmParams.perTokenScaleOptional)[0]);
+  CHECK_COND(transposeScale == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
+             "The transposition of scale/weight should be equal, but actual transpositions are %d/%d.",
+             transposeScale, gmmParams.transposeWeight);
+  CHECK_COND(transposePerTokenScale == gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
+             "The transposition of perTokenScale/X should be equal, but actual transpositions are %d/%d.",
+             transposePerTokenScale, gmmParams.transposeX);
+  CHECK_RET(CheckGroupedMatmulMxfp8DimAndShape(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+  return ACLNN_SUCCESS;
+}
+}
+
 static aclnnStatus CheckFunctionParams(const GroupedMatmulParams &gmmParams) {
   DataType weightDtype = (*gmmParams.weight)[0]->GetDataType();
   bool isNoActivation = gmmParams.activeType == GMMActType::GMM_ACT_TYPE_NONE;
@@ -822,6 +921,11 @@ static aclnnStatus CheckFunctionParams(const GroupedMatmulParams &gmmParams) {
       ACLNN_ERR_PARAM_INVALID);
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "antiquant case dose not support activation.");
     return CheckGroupedMatmulAntiQuant(gmmParams);
+  }
+  if ((gmmParams.xDtype == DataType::DT_FLOAT8_E4M3FN || gmmParams.xDtype == DataType::DT_FLOAT8_E5M2) &&
+      (weightDtype == DataType::DT_FLOAT8_E4M3FN || weightDtype == DataType::DT_FLOAT8_E5M2)) {
+    CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "mxfp8 does not support activation.");
+    return CheckGroupedMatmulMxfp8(gmmParams);
   }
   OP_LOGE(ACLNN_ERR_PARAM_INVALID, "GMM: there is no matching xDtype and weightDtype pattern. "
           "case with x dtype %s and weight dtype %s is not supported.",
@@ -1413,27 +1517,53 @@ static aclnnStatus CheckOutputShape(const aclTensorList* l0Res, const aclTensorL
   return ACLNN_SUCCESS;
 }
 
+namespace {
+void SetTransposedTensorListContiguous(GroupedMatmulParams &params, aclOpExecutor *executorPtr)
+{
+  if (params.transposeX) {
+    std::vector<aclTensor*> xTensorList;
+    CreateContiguousTensorList(params.x, xTensorList, executorPtr);
+    params.x = executorPtr->AllocTensorList(xTensorList.data(), xTensorList.size());
+    if (params.perTokenScaleOptional != nullptr && (*params.perTokenScaleOptional)[0]->GetDataType() == DataType::DT_FLOAT8_E8M0) {
+      std::vector<aclTensor*> perTokenScaleTensorList;
+      CreateContiguousTensorList(params.perTokenScaleOptional, perTokenScaleTensorList, executorPtr);
+      params.perTokenScaleOptional = executorPtr->AllocTensorList(perTokenScaleTensorList.data(), perTokenScaleTensorList.size());
+    }
+  }
+  if (params.transposeWeight) {
+    std::vector<aclTensor*> weightTensorList;
+    CreateContiguousTensorList(params.weight, weightTensorList, executorPtr);
+    params.weight = executorPtr->AllocTensorList(weightTensorList.data(), weightTensorList.size());
+    if (params.scaleOptional != nullptr && (*params.scaleOptional)[0]->GetDataType() == DataType::DT_FLOAT8_E8M0) {
+      std::vector<aclTensor*> scaleTensorList;
+      CreateContiguousTensorList(params.scaleOptional, scaleTensorList, executorPtr);
+      params.scaleOptional = executorPtr->AllocTensorList(scaleTensorList.data(), scaleTensorList.size());
+    }
+  }
+}
+}
+
 static aclnnStatus ParamsDataContiguous(GroupedMatmulParams &params, aclOpExecutor *executorPtr) {
   CHECK_COND(DataContiguous(params.x, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Contiguous x failed.");  // make x contiguous
   CHECK_COND(DataContiguous(params.weight, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Contiguous weight failed.");  // make w contiguous
   CHECK_COND(DataContiguous(params.biasOptional, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "Contiguous biasOptional failed."); 
+             "Contiguous biasOptional failed.");
   CHECK_COND(DataContiguous(params.scaleOptional, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "Contiguous scaleOptional failed."); 
+             "Contiguous scaleOptional failed.");
   CHECK_COND(DataContiguous(params.offsetOptional, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "Contiguous offsetOptional failed."); 
+             "Contiguous offsetOptional failed.");
   CHECK_COND(DataContiguous(params.antiquantScaleOptional, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "Contiguous antiquantScaleOptional failed."); 
+             "Contiguous antiquantScaleOptional failed.");
   CHECK_COND(DataContiguous(params.antiquantOffsetOptional, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "Contiguous antiquantOffsetOptional failed."); 
+             "Contiguous antiquantOffsetOptional failed.");
   CHECK_COND(DataContiguous(params.perTokenScaleOptional, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "Contiguous perTokenScaleOptional failed."); 
+             "Contiguous perTokenScaleOptional failed.");
   if (params.groupTensorOptional != nullptr) {
     params.groupTensorOptional = l0op::Contiguous(params.groupTensorOptional, executorPtr);
     CHECK_COND(params.groupTensorOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
-               "Contiguous groupTensorOptional failed."); 
+               "Contiguous groupTensorOptional failed.");
   }
   return ACLNN_SUCCESS;
 }
@@ -1447,16 +1577,7 @@ static aclnnStatus GetGMMResultByL0Api(GroupedMatmulParams &params, uint64_t *wo
 
   SetParamsTensorEmpty(params, executorPtr);  // create empty tensorLists
 
-  if (params.transposeX) {
-    std::vector<aclTensor*> xTensorList;
-    CreateContiguousTensorList(params.x, xTensorList, executorPtr);
-    params.x = executorPtr->AllocTensorList(xTensorList.data(), xTensorList.size());
-  }
-  if (params.transposeWeight) {
-    std::vector<aclTensor*> weightTensorList;
-    CreateContiguousTensorList(params.weight, weightTensorList, executorPtr);
-    params.weight = executorPtr->AllocTensorList(weightTensorList.data(), weightTensorList.size());
-  }
+  SetTransposedTensorListContiguous(params, executorPtr);
   CHECK_COND(ParamsDataContiguous(params, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "ParamsDataContiguous failed.");
   if (CheckZeroShape(params, workspaceSize) != ACLNN_SUCCESS) {
@@ -1610,12 +1731,12 @@ aclnnStatus aclnnGroupedMatmulV4GetWorkspaceSize(const aclTensorList *x, const a
                         activationQuantScaleOptional, activationQuantOffsetOptional,
                         groupListOptional, splitItem, groupType, groupListType, actType),
                  DFX_OUT(out, activationFeatureOutOptional, dynQuantScaleOutOptional));
-  
+
   if ((*weight)[0]->GetDataType() == DataType::DT_INT32) {
     // convert weight from int32 to int4
     UnpackInt32ToInt4(weight);
   }
-  
+
   bool is310P = GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P;
   bool supportedCaseOn310P = x->Size() == 1 && out->Size() == 1 && weight->Size() == 1 && groupType == 0;
   CHECK_COND((is310P && supportedCaseOn310P) || !is310P, ACLNN_ERR_PARAM_INVALID,

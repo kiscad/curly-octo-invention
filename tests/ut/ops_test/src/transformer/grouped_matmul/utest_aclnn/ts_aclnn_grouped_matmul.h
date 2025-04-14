@@ -27,6 +27,11 @@ using AclnnGroupedMatmulParam = ops::adv::tests::grouped_matmul::AclnnGroupedMat
 using FunctionType = ops::adv::tests::grouped_matmul::AclnnGroupedMatmulParam::FunctionType;
 using AclnnGroupedMatmulVersion = ops::adv::tests::grouped_matmul::AclnnGroupedMatmulParam::AclnnGroupedMatmulVersion;
 
+namespace gmmTestParam {
 class Ts_Aclnn_GroupedMatmul_WithParam_Ascend910B3 : public Ts_WithParam_Ascend910B3<AclnnGroupedMatmulCase> {};
 
-#endif // UTEST_TS_GROUPEDMATMUL_H
+class Ts_Aclnn_GroupedMatmul_WithParam_Ascend910_9591 : public Ts_WithParam_Ascend910_9591<AclnnGroupedMatmulCase> {};
+
+}  // namespace gmmTestParam
+
+#endif  // UTEST_TS_GROUPEDMATMUL_H
