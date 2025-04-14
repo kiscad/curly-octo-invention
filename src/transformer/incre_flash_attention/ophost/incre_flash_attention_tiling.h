@@ -30,6 +30,7 @@
 
 constexpr uint32_t DEAL_BN2_NUM = 2;
 const uint32_t MAX_CORE_NUM = 50;
+const uint32_t MAX_CORE_NUM_REGBASE = 66;
 const uint32_t MAX_SIZE_BATCH = 256U;
 #ifdef ASCENDC_OP_TEST
 #define IFA_EXTERN_C extern "C"
@@ -51,6 +52,7 @@ TILING_DATA_FIELD_DEF(uint32_t, qSeqSize)
 TILING_DATA_FIELD_DEF(uint32_t, headSize)
 TILING_DATA_FIELD_DEF(uint32_t, blockSize)
 TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerBatch)
+TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerSeq)
 TILING_DATA_FIELD_DEF(float, scaleValue)
 TILING_DATA_FIELD_DEF(uint32_t, kvHeadNum)
 TILING_DATA_FIELD_DEF(uint32_t, qHeadNum)
@@ -71,13 +73,15 @@ TILING_DATA_FIELD_DEF(uint32_t, attenMaskFlag)
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskSize)
 TILING_DATA_FIELD_DEF(uint32_t, softmaxLseFlag)
 TILING_DATA_FIELD_DEF(uint32_t, totalBlockNum)
+TILING_DATA_FIELD_DEF(uint32_t, paKvShapeType)
 TILING_DATA_FIELD_DEF(uint32_t, antiqSeqSize)
 TILING_DATA_FIELD_DEF(uint32_t, sparseMode)
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionBaseParamsOp, IncreFlashAttentionBaseParams)
 
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionCoreParams)
-TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSidxEnd); // 50:MAX_CORE_NUM  coreSidxEnd数组首地址要保证8字节对齐
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSidxEnd); // 50:MAX_CORE_NUM of 910b coreSidxEnd数组首地址要保证8字节对齐
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 66, coreSidxEndRegbase);// 66:MAX_CORE_NUM of 910_95
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionCoreParamsOp, IncreFlashAttentionCoreParams);
 
@@ -211,6 +215,11 @@ struct IncreFlashAttentionContext {
     uint32_t blockDim;
 };
 
+enum kvCacheLayout : uint32_t {
+    KV_CACHE_BSH = 0,
+    KV_CACHE_BNSD = 1,
+};
+
 enum class TilingInOutMode : uint32_t {
     IO_INVALID = 0,
     INT8_INT8 = 1,
@@ -233,9 +242,12 @@ enum class IfaPerfMode : uint32_t {
 };
 
 enum IfaSocVersion : uint32_t {
-    SOC_ASCEND_910B = 0,
-    SOC_ASCEND_310P = 1,
+  SOC_ASCEND_910B = 0,
+  SOC_ASCEND_310P = 1,
+  SOC_ASCEND_910D = 2,
+  SOC_ASCEND_910_55 = 3,
 };
+
 
 enum IfaLayout : uint32_t {
     BSH_BSND = 0,

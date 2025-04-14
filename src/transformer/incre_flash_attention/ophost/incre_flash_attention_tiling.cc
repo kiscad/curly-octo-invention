@@ -15,6 +15,7 @@
 
 #include "incre_flash_attention_tiling.h"
 #include "incre_flash_attention_tiling_base.h"
+#include "../regbase/ophost/incre_flash_attention_tiling_v2.h"
 #include <numeric>
 #include <algorithm>
 #include <graph/utils/type_utils.h>
@@ -2416,12 +2417,30 @@ std::string DataTypeToSerialString(ge::DataType type)
 ge::graphStatus TilingIncreFlashAttentionAdapter(gert::TilingContext *context, IncreFlashAttentionContext &ifaContext,
                                                  IncreFlashAttentionTilingDataV2 &ifaTilingData)
 {
-    IFATiling ifaTilingNew;
-    if (ifaTilingNew.RunBigKernelTiling(ifaContext, ifaTilingData) == ge::SUCCESS) {
-        context->SetTilingKey(ifaContext.tilingKey);
-        context->SetBlockDim(ifaContext.blockDim);
-        ifaTilingNew.IncreFlashAttentionSetTilingData(*context, ifaTilingData);
-        return ge::GRAPH_SUCCESS;
+    auto platformInfoPtr = context->GetPlatformInfo();
+        OPS_ERR_IF(platformInfoPtr == nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "platformInfoPtr is null!"),
+            return ge::GRAPH_FAILED);
+
+    auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+
+    auto socShortName = ascendcPlatform.GetSocVersion();
+    if (socShortName != platform_ascendc::SocVersion::ASCEND910_95 && socShortName != platform_ascendc::SocVersion::ASCEND910_55) {
+        IFATiling ifaTilingNew;
+        if (ifaTilingNew.RunBigKernelTiling(ifaContext, ifaTilingData) == ge::SUCCESS) {
+            context->SetTilingKey(ifaContext.tilingKey);
+            context->SetBlockDim(ifaContext.blockDim);
+            ifaTilingNew.IncreFlashAttentionSetTilingData(*context, ifaTilingData);
+            return ge::GRAPH_SUCCESS;
+        }
+    } else {
+        IFATilingV2 ifaTilingNewV2;
+        if (ifaTilingNewV2.RunBigKernelTiling(ifaContext, ifaTilingData) == ge::SUCCESS) {
+            context->SetTilingKey(ifaContext.tilingKey);
+            context->SetBlockDim(ifaContext.blockDim);
+            ifaTilingNewV2.IncreFlashAttentionSetTilingData(*context, ifaTilingData);
+            return ge::GRAPH_SUCCESS;
+        }
     }
 
     return ge::GRAPH_FAILED;

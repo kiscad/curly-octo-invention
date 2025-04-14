@@ -34,6 +34,7 @@ target_sources(optiling PRIVATE
         incre_flash_attention_tiling.cc
         incre_flash_attention_tiling_check.cc
         incre_flash_attention_tiling_register.cc
+        ../regbase/ophost/incre_flash_attention_tiling_v2.cc
         fallback_incre_flash_attention.cpp
 )
 
@@ -41,11 +42,13 @@ if (NOT BUILD_OPEN_PROJECT)
     target_sources(opmaster_ct PRIVATE
         incre_flash_attention_tiling.cc
         incre_flash_attention_tiling_check.cc
+        ../regbase/ophost/incre_flash_attention_tiling_v2.cc
     )
 endif ()
 
 target_include_directories(optiling PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../regbase/ophost
 )
 
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_incre_flash_attention.h
