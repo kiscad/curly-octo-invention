@@ -505,7 +505,8 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                 OPS_LOG_E(context->GetNodeName(), "inputlayout(%s) only support {BSH, BSND, BNSD} in MLA. ", inputLayoutStr.c_str()),
                 return ge::GRAPH_FAILED);
     // mla拦截 mla时actualSeqLengthsQ只能为null
-    OPS_ERR_IF((context->GetOptionalInputTensor(QUERY_ROPE_INDEX) != nullptr && context->GetOptionalInputTensor(ACTUAL_SEQ_Q_INDEX) != nullptr),
+    OPS_ERR_IF((context->GetOptionalInputTensor(QUERY_ROPE_INDEX) != nullptr && context->GetOptionalInputTensor(ACTUAL_SEQ_Q_INDEX) != nullptr &&
+                context->GetOptionalInputTensor(ACTUAL_SEQ_Q_INDEX)->GetData<int64_t>() != nullptr),
                 OPS_LOG_E(context->GetNodeName(), "actualSeqLengthsQ should be null in MLA. "),
                 return ge::GRAPH_FAILED);
 
