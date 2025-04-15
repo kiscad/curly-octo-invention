@@ -162,7 +162,7 @@ static bool CheckTndIsNeedPad(const FagInShapeInfo &fagShape, const aclIntArray 
         return true;
     }
     OP_LOGD("Fag aclnn deterministic is = %ld.", deterministicValue);
-    if (fagShape.inputLayoutStr == "TND" && fagShape.dDim % HEAD_DIM_8 == 0 && !deterministicValue) {
+    if (fagShape.inputLayoutStr == "TND" && fagShape.dDim % HEAD_DIM_8 == 0 && deterministicValue != 0) {
         return false;
     }
     // TND并且是非确定性计算
