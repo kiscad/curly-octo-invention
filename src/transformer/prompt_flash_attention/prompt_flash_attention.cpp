@@ -12,12 +12,6 @@
  * \file prompt_flash_attention.cpp
  * \brief
  */
-#ifdef KFC_L1_RESERVER_SIZE
-#undef KFC_L1_RESERVER_SIZE
-#define KFC_L1_RESERVER_SIZE 0
-#else
-#define KFC_L1_RESERVER_SIZE 0
-#endif
 
 #include "kernel_operator.h"
 #if (__CCE_AICORE__ > 200)
