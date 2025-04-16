@@ -805,9 +805,6 @@ aclnnStatus CheckGroupedMatmulMxfp8Dtype(const GroupedMatmulParams &gmmParams)
 
 aclnnStatus CheckGroupedMatmulMxfp8DimAndShape(const GroupedMatmulParams &gmmParams)
 {
-  CHECK_COND(gmmParams.x->Size() == 1, ACLNN_ERR_PARAM_INVALID, "The size of x should be 1, but actual size is %zu.", gmmParams.x->Size());
-  CHECK_COND(gmmParams.weight->Size() == 1, ACLNN_ERR_PARAM_INVALID, "The size of weight should be 1, but actual size is %zu.", gmmParams.weight->Size());
-  CHECK_COND(gmmParams.y->Size() == 1, ACLNN_ERR_PARAM_INVALID, "The size of y should be 1, but actual size is %zu.", gmmParams.y->Size());
   for (size_t i = 0; i < gmmParams.x->Size(); i++) {
     auto xDimNum = (*gmmParams.x)[i]->GetViewShape().GetDimNum();
     auto weightDimNum = (*gmmParams.weight)[i]->GetViewShape().GetDimNum();
@@ -838,7 +835,16 @@ aclnnStatus CheckGroupedMatmulMxfp8DimAndShape(const GroupedMatmulParams &gmmPar
                ACLNN_ERR_PARAM_INVALID, "The N value in weight[%ld] and scale[%ld] should be consistent!",
                (*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx),
                (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightNIdx));
-    CHECK_COND((*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx) != 0, ACLNN_ERR_PARAM_INVALID, "The N value should not be zero!");
+    CHECK_COND((*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx) > 0, ACLNN_ERR_PARAM_INVALID,
+               "The N value[%ld] should be positive.", (*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx));
+    if (gmmParams.groupType != SPLIT_K) {
+      CHECK_COND(xKDim > 0, ACLNN_ERR_PARAM_INVALID, "The K value[%ld] in x should be positive.", xKDim);
+      CHECK_COND(weightKDim > 0, ACLNN_ERR_PARAM_INVALID, "The K value[%ld] in weight should be positive.", weightKDim);
+    }
+    if (gmmParams.groupType != SPLIT_M) {
+      CHECK_COND((*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx) > 0, ACLNN_ERR_PARAM_INVALID,
+                  "The M value[%ld] should be positive.", (*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx));
+    }
     CHECK_COND(perTokenKDim == (xKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE && perTokenKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
                "The k dim of perToken[%ld] should be that of x[%ld] divided by 32, rounded up to the next integer and should be even",
                xKDim, perTokenKDim);
@@ -872,6 +878,12 @@ aclnnStatus CheckGroupedMatmulMxfp8(const GroupedMatmulParams &gmmParams)
   CHECK_COND(transposePerTokenScale == gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
              "The transposition of perTokenScale/X should be equal, but actual transpositions are %d/%d.",
              transposePerTokenScale, gmmParams.transposeX);
+  CHECK_COND(gmmParams.x->Size() == 1, ACLNN_ERR_PARAM_INVALID,
+             "The size of x should be 1, but actual size is %zu.", gmmParams.x->Size());
+  CHECK_COND(gmmParams.weight->Size() == 1, ACLNN_ERR_PARAM_INVALID,
+             "The size of weight should be 1, but actual size is %zu.", gmmParams.weight->Size());
+  CHECK_COND(gmmParams.y->Size() == 1, ACLNN_ERR_PARAM_INVALID,
+             "The size of y should be 1, but actual size is %zu.", gmmParams.y->Size());
   CHECK_RET(CheckGroupedMatmulMxfp8DimAndShape(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
   return ACLNN_SUCCESS;
 }
