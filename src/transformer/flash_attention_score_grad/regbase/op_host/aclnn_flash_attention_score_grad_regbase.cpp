@@ -764,7 +764,6 @@ static aclnnStatus PaddingValueDim(FagTensorInput &tensorInput,
     return ACLNN_SUCCESS;
 }
 
-
 static aclnnStatus SliceDvOut(std::array<const aclTensor *, l0op::MAX_FAG_OUTPUT_CNT> &fagOut,
                               FagInShapeInfo fagShape, FagShapeArray fagShapeArray, aclOpExecutor *executor)
 {
@@ -1031,8 +1030,8 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
         queryCngs, keyCngs, valueCngs, dyCngs, pseShiftOptionalCngs, dropMaskOptionalCngs, paddingMaskOptionalCngs,
         attenMaskOptionalCngs, softmaxMaxOptionalCngs, softmaxSumOptionalCngs, softmaxInOptionalCngs,
         attentionInOptionalCngs, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional,
-        kvStartIdxOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional, 
-        scaleValue, keepProb, preTokens, nextTokens, headNum,
+        kvStartIdxOptional, dScaleQOptionalCngs, dScaleKOptionalCngs, dScaleVOptionalCngs, dScaleDyOptionalCngs,
+        dScaleOOptionalCngs, scaleValue, keepProb, preTokens, nextTokens, headNum,
         inputLayoutUnderTrans, innerPrecise, sparseMode, pseType, seed, offset,  outDtypeOptional, executor);
     CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
               ACLNN_ERR_INNER_NULLPTR);

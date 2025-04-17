@@ -45,6 +45,8 @@ constexpr uint32_t INPUT_DIM_0 = 0;          // BSH  BSND
 constexpr uint32_t INPUT_DIM_1 = 1;
 constexpr uint32_t INPUT_DIM_2 = 2;
 constexpr uint32_t INPUT_DIM_3 = 3;
+constexpr uint32_t QUANT_BLOCK_SIZE = 128;
+constexpr uint32_t DEQUANT_SCALE_SHAPE_DIM = 4;
 
 constexpr uint32_t CORE_INIT_NUM = 40;
 
@@ -90,6 +92,7 @@ constexpr int64_t OUTINDEX = static_cast<int64_t>(-1);
 constexpr int64_t ALIGN64 = 64;
 constexpr int64_t AIC_NUM = 32;
 constexpr uint32_t DKDV_OUT = 2;
+constexpr uint32_t NUM_TWO = 2;
 
 template <class T>
 inline auto CeilDivideBy(T num1, T num2) -> T
@@ -238,6 +241,15 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessDropoutInfo
 
 ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInput()
 {
+    auto quantScaleShapeCheckRet = QuantScaleShapeValidCheck();
+    if (quantScaleShapeCheckRet != ge::GRAPH_SUCCESS) {
+        return quantScaleShapeCheckRet;
+    }
+    auto quantScaleDtypeCheckRet = QuantScaleDtypeValidCheck();
+    if (quantScaleDtypeCheckRet != ge::GRAPH_SUCCESS) {
+        return quantScaleDtypeCheckRet;
+    }
+    
     const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(LAYOUT_ATTR_IDX);
     if (strcmp(inputLayout, "TND") == 0) {
         fBaseParams.qSize = static_cast<uint64_t>(fBaseParams.t1) * fBaseParams.n2 * fBaseParams.g * fBaseParams.d;
@@ -321,6 +333,75 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInp
     return fBaseParams.layoutType == INPUT_FROAMT_TND ?
                CheckTndShapeValid(context_, fBaseParams.t1, fBaseParams.n1, fBaseParams.d) :
                CheckShapeValid(context_, fBaseParams.b, fBaseParams.n1, fBaseParams.s1, fBaseParams.d);
+}
+
+ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::QuantScaleShapeValidCheck()
+{
+    auto deqScaleQShape = context_->GetOptionalInputShape(static_cast<size_t>(InputIndex::D_SCALE_Q));
+    auto deqScaleKShape = context_->GetOptionalInputShape(static_cast<size_t>(InputIndex::D_SCALE_K));
+    auto deqScaleVShape = context_->GetOptionalInputShape(static_cast<size_t>(InputIndex::D_SCALE_V));
+    auto deqScaleDyShape = context_->GetOptionalInputShape(static_cast<size_t>(InputIndex::D_SCALE_DY));
+    auto deqScaleOShape = context_->GetOptionalInputShape(static_cast<size_t>(InputIndex::D_SCALE_O));
+    if (deqScaleQShape != nullptr && deqScaleKShape != nullptr && deqScaleVShape != nullptr && deqScaleDyShape != nullptr 
+        && deqScaleOShape != nullptr) {
+        OPS_LOG_E_IF(!(deqScaleQShape->GetStorageShape() == deqScaleDyShape->GetStorageShape() && deqScaleDyShape->GetStorageShape() == deqScaleOShape->GetStorageShape()),
+            context_, return ge::GRAPH_FAILED, "deqScaleQShape, deqScaleDyShape and deqScaleOShape are not equal.");
+        OPS_LOG_E_IF(deqScaleKShape->GetStorageShape() != deqScaleVShape->GetStorageShape(),
+            context_, return ge::GRAPH_FAILED, "deqScaleKShape nd deqScaleVShape are not equal.");
+
+        int64_t deqScaleQDimNum = deqScaleQShape->GetStorageShape().GetDimNum();
+        if (deqScaleQDimNum != 0) {
+            OPS_LOG_E_IF(deqScaleQDimNum != DEQUANT_SCALE_SHAPE_DIM,
+                context_, return ge::GRAPH_FAILED, "Invalid deqScaleQ dimNum [%ld], only support 4 dims.", deqScaleQDimNum);
+            int64_t deqScaleQDim0 = deqScaleQShape->GetStorageShape().GetDim(INPUT_DIM_0);
+            int64_t deqScaleQDim1 = deqScaleQShape->GetStorageShape().GetDim(INPUT_DIM_1);
+            int64_t deqScaleQDim2 = deqScaleQShape->GetStorageShape().GetDim(INPUT_DIM_2);
+            int64_t deqScaleQDim3 = deqScaleQShape->GetStorageShape().GetDim(INPUT_DIM_3);
+            OPS_LOG_E_IF(deqScaleQDim0 != fBaseParams.b || deqScaleQDim1 != fBaseParams.n1 ||
+                deqScaleQDim2 != (fBaseParams.s1 + QUANT_BLOCK_SIZE - 1) / QUANT_BLOCK_SIZE || deqScaleQDim3 != 1, context_, return ge::GRAPH_FAILED,
+                 "Invalid deqScaleQ shape [%ld,%ld,%ld,%ld], only support [B,N1,ceil(S1/128),1].", deqScaleQDim0, deqScaleQDim1,
+                 deqScaleQDim2, deqScaleQDim3);
+        }
+
+        int64_t deqScaleKDimNum = deqScaleKShape->GetStorageShape().GetDimNum();
+        if (deqScaleKDimNum != 0) {
+            OPS_LOG_E_IF(deqScaleKDimNum != DEQUANT_SCALE_SHAPE_DIM,
+                context_, return ge::GRAPH_FAILED, "Invalid deqScaleK dimNum [%ld], only support 4 dims.", deqScaleKDimNum);
+            int64_t deqScaleKDim0 = deqScaleKShape->GetStorageShape().GetDim(INPUT_DIM_0);
+            int64_t deqScaleKDim1 = deqScaleKShape->GetStorageShape().GetDim(INPUT_DIM_1);
+            int64_t deqScaleKDim2 = deqScaleKShape->GetStorageShape().GetDim(INPUT_DIM_2);
+            int64_t deqScaleKDim3 = deqScaleKShape->GetStorageShape().GetDim(INPUT_DIM_3);
+            OPS_LOG_E_IF(deqScaleKDim0 != fBaseParams.b || deqScaleKDim1 != fBaseParams.n2 ||
+                deqScaleKDim2 != (fBaseParams.s2 + QUANT_BLOCK_SIZE - 1) / QUANT_BLOCK_SIZE || deqScaleKDim3 != 1, context_, return ge::GRAPH_FAILED,
+                 "Invalid deqScaleK shape [%ld,%ld,%ld,%ld], only support [B,N2,ceil(S2/128),1].", deqScaleKDim0, deqScaleKDim1,
+                 deqScaleKDim2, deqScaleKDim3);
+        }
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::QuantScaleDtypeValidCheck()
+{
+    auto deqScaleQInput = context_->GetOptionalInputDesc(static_cast<size_t>(InputIndex::D_SCALE_Q));
+    auto deqScaleKInput = context_->GetOptionalInputDesc(static_cast<size_t>(InputIndex::D_SCALE_K));
+    auto deqScaleVInput = context_->GetOptionalInputDesc(static_cast<size_t>(InputIndex::D_SCALE_V));
+    auto deqScaleDyInput = context_->GetOptionalInputDesc(static_cast<size_t>(InputIndex::D_SCALE_DY));
+    auto deqScaleOInput = context_->GetOptionalInputDesc(static_cast<size_t>(InputIndex::D_SCALE_O));
+    if (deqScaleQInput != nullptr && deqScaleKInput != nullptr && deqScaleVInput != nullptr && deqScaleDyInput != nullptr &&
+        deqScaleOInput != nullptr) {
+        auto deqScaleQDtype = deqScaleQInput->GetDataType();
+        auto deqScaleKDtype = deqScaleKInput->GetDataType();
+        auto deqScaleVDtype = deqScaleVInput->GetDataType();
+        auto deqScaleDyDtype = deqScaleDyInput->GetDataType();
+        auto deqScaleODtype = deqScaleOInput->GetDataType();
+        OPS_LOG_E_IF(deqScaleQDtype != ge::DT_FLOAT || deqScaleKDtype != ge::DT_FLOAT ||
+            deqScaleVDtype != ge::DT_FLOAT || deqScaleDyDtype != ge::DT_FLOAT || deqScaleODtype != ge::DT_FLOAT, context_, return ge::GRAPH_FAILED, 
+            "Invalid deqScaleDType [deqScaleQDtype:%s, deqScaleKDtype:%s, deqScaleVDtype:%s, deqScaleDyDtype:%s, deqScaleODtype:%s], only support FLOAT32.", 
+            ge::TypeUtils::DataTypeToSerialString(deqScaleQDtype).c_str(), ge::TypeUtils::DataTypeToSerialString(deqScaleKDtype).c_str(),
+            ge::TypeUtils::DataTypeToSerialString(deqScaleVDtype).c_str(), ge::TypeUtils::DataTypeToSerialString(deqScaleDyDtype).c_str(),
+            ge::TypeUtils::DataTypeToSerialString(deqScaleODtype).c_str());
+    }
+    return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetShapeAttrsInfo()
@@ -1005,33 +1086,40 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetWorkspaceSize()
         workspaceSize += (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT + fBaseParams.s2Inner) * fBaseParams.sfmgdInner *
                          CORE_LIST_NUM * FP32_BYTES;
     } else {
-        int64_t qSize = ((fBaseParams.b * fBaseParams.n2 * fBaseParams.g - 1) * fBaseParams.s1 +
-                         AlignTo(fBaseParams.s1, ALIGN128)) *
-                        fBaseParams.d;
-        int64_t kSize =
-            ((fBaseParams.b * fBaseParams.n2 - 1) * fBaseParams.s2 + AlignTo(fBaseParams.s2, ALIGN128)) * fBaseParams.d;
-        int64_t vSize =
-            ((fBaseParams.b * fBaseParams.n2 - 1) * fBaseParams.s2 + AlignTo(fBaseParams.s2, ALIGN128)) * fBaseParams.d1;
-        // matmal3 q
-        workspaceSize = (workspaceSize + static_cast<size_t>(qSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
-        // matmal3 k
-        workspaceSize = (workspaceSize + static_cast<size_t>(kSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
-        // matmal3 v
-        workspaceSize = (workspaceSize + static_cast<size_t>(vSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+        if (fBaseParams.queryType != ge::DT_FLOAT) {
+            tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceSize);
+            int64_t qSize = ((fBaseParams.b * fBaseParams.n2 * fBaseParams.g - 1) * fBaseParams.s1 +
+                         AlignTo(fBaseParams.s1, ALIGN128)) * fBaseParams.d;
+            int64_t kSize =
+                ((fBaseParams.b * fBaseParams.n2 - 1) * fBaseParams.s2 + AlignTo(fBaseParams.s2, ALIGN128)) * fBaseParams.d;
+            int64_t vSize =
+                ((fBaseParams.b * fBaseParams.n2 - 1) * fBaseParams.s2 + AlignTo(fBaseParams.s2, ALIGN128)) * fBaseParams.d1;
+            // matmal3 q
+            workspaceSize = (workspaceSize + static_cast<size_t>(qSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+            tilingData.postTilingData.set_dkWorkSpaceOffset(workspaceSize);
+            // matmal3 k
+            workspaceSize = (workspaceSize + static_cast<size_t>(kSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+            tilingData.postTilingData.set_dvWorkSpaceOffset(workspaceSize);
+            // matmal3 v
+            workspaceSize = (workspaceSize + static_cast<size_t>(vSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+        }
     }
     // mask bool workspace size
     if (fBaseParams.dropoutIsDivisibleBy8 == 1) {
+        tilingData.postTilingData.set_dropMaskGmOffset(workspaceSize);
         workspaceSize =
             (workspaceSize + static_cast<size_t>(fBaseParams.dropMaskSize) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
     }
-    workspaceSize += WORKSPACE_BUFFER;
 
     if (fBaseParams.isDeterministic) {
-        workspaceSize += (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT + DKDV_OUT * fBaseParams.s2Inner) * fBaseParams.sfmgdInner * fBaseParams.aicNum *
-                         FP32_BYTES * AICV_RATIO_DEFAULT;
-        workspaceSize += fBaseParams.maxValidBBLen * fBaseParams.aicNum * FP32_BYTES * AICV_RATIO_DEFAULT;
+        tilingData.postTilingData.set_deterGmOffset(workspaceSize);
+        workspaceSize += (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT + NUM_TWO * fBaseParams.s2Inner) * fBaseParams.sfmgdInner * fBaseParams.aicNum *
+                         FP32_BYTES * NUM_TWO;
+        tilingData.postTilingData.set_deterWorkSpaceOffset(workspaceSize);
+        workspaceSize += fBaseParams.maxValidBBLen * fBaseParams.aicNum * FP32_BYTES * NUM_TWO;
     }
 
+    workspaceSize += WORKSPACE_BUFFER;
     workspaces[0] = workspaceSize;
     return ge::GRAPH_SUCCESS;
 }

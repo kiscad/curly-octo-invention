@@ -59,7 +59,7 @@ static const size_t ATTENTION_MASK_DIM_NUM_2 = 2UL;
 static const int64_t HIGH_PERF_BLOCK_SIZE = 128L;
 static const uint32_t PSE_ALIBI_S_SIZE = 1024;
 static constexpr size_t WORK_SPACE_RESERVE_SIZE = 16 * 1024 * 1024;
-static constexpr int64_t MAX_AIC_NUM = 32;
+static constexpr int64_t MAX_AIC_NUM = 36;
 static const int64_t ATTEN_MASK_S1_REV_INDEX = 2L;
 static const int64_t ATTEN_MASK_COMPRESS_LIMIT = 2048L;
 static const int64_t ATTEN_MASK_COMPRESS_PREFIX_LIMIT = 3072L;
@@ -67,6 +67,15 @@ static const int64_t MAX_VAR_LEN_SEQ_LEN = 4096L;
 static const int64_t SLOPE_BN_DIM_NUM = 2L;
 static const int64_t SLOPE_N_DIM_NUM = 1L;
 static const int64_t INVALID_ROW_SPARSE_RATIO = 6L;
+static const int64_t D_Q_SCALE_INDEX = 12L;
+static const int64_t D_K_SCALE_INDEX = 13L;
+static const int64_t D_V_SCALE_INDEX = 14L;
+static const int64_t D_SCALE_DIM_NUM_4 = 4L;
+static const int64_t D_SCALE_DIM_NUM_0 = 0L;
+static const int64_t D_SCALE_DIM_NUM_1 = 1L;
+static const int64_t D_SCALE_DIM_NUM_2 = 2L;
+static const int64_t D_SCALE_DIM_NUM_3 = 3L;
+static const int64_t QUANT_BLOCK_SIZE = 128L;
 
 enum class LayoutType : uint8_t {
     NONE = 0,
@@ -360,6 +369,7 @@ protected:
                                               size_t attenMaskDimNum);
     bool AnalyzeAttenOptionalInput();
     bool AnalyzeDropOptionalInput();
+    bool AnalyzeFp8OptionalInput();
     bool AnalyzeOptionalInput();
     virtual void CalcS1S2BasicBlock() = 0;
     virtual void CalcDBasicBlock() = 0;
@@ -1151,9 +1161,83 @@ bool FlashAttentionScoreConstTiling::AnalyzeDropOptionalInput()
     return true;
 }
 
+bool FlashAttentionScoreConstTiling::AnalyzeFp8OptionalInput()
+{
+    auto dScaleQShape = context_->GetOptionalInputShape(D_Q_SCALE_INDEX);
+    auto dScaleQInput = context_->GetOptionalInputDesc(D_Q_SCALE_INDEX);
+    if (dScaleQInput != nullptr && dScaleQShape != nullptr && dScaleQShape->GetStorageShape().GetDimNum() != 0) {
+        auto dScaleQDtype = dScaleQInput->GetDataType();
+        OPS_ERR_IF(dScaleQDtype != ge::DT_FLOAT,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleQ dtype[%s], only support float32.",
+                                               ge::TypeUtils::DataTypeToSerialString(dScaleQDtype).c_str()),
+                   return false);
+        int64_t dimNum = dScaleQShape->GetStorageShape().GetDimNum();
+        OPS_ERR_IF(dimNum != D_SCALE_DIM_NUM_4,
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleQ dimNum [%ld], only support 4 dims.", dimNum),
+                return false);
+        int64_t dimValue0 = dScaleQShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_0);
+        int64_t dimValue1 = dScaleQShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_1);
+        int64_t dimValue2 = dScaleQShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_2);
+        int64_t dimValue3 = dScaleQShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_3);
+        OPS_ERR_IF(dimValue0 != bSize || dimValue1 != n1Size ||
+        (dimValue2 != (s1Size + QUANT_BLOCK_SIZE - 1) / QUANT_BLOCK_SIZE) || dimValue3 != D_SCALE_DIM_NUM_1,
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleQ dimNump[%ld][%ld][%ld][%ld], only support [B, N1, ceil(S1/128), 1]",
+                dimValue0, dimValue1, dimValue2, dimValue3),
+                return false);
+    }
+
+    auto dScaleKShape = context_->GetOptionalInputShape(D_K_SCALE_INDEX);
+    auto dScaleKInput = context_->GetOptionalInputDesc(D_K_SCALE_INDEX);
+    if (dScaleKInput != nullptr && dScaleKShape != nullptr && dScaleKShape->GetStorageShape().GetDimNum() != 0) {
+        auto dScaleKDtype = dScaleKInput->GetDataType();
+        OPS_ERR_IF(dScaleKDtype != ge::DT_FLOAT,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleK dtype[%s], only support float32.",
+                                               ge::TypeUtils::DataTypeToSerialString(dScaleKDtype).c_str()),
+                   return false);
+        int64_t dimNum = dScaleKShape->GetStorageShape().GetDimNum();
+        OPS_ERR_IF(dimNum != D_SCALE_DIM_NUM_4,
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleK dimNum [%ld], only support 4 dims.", dimNum),
+                return false);
+        int64_t dimValue0 = dScaleKShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_0);
+        int64_t dimValue1 = dScaleKShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_1);
+        int64_t dimValue2 = dScaleKShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_2);
+        int64_t dimValue3 = dScaleKShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_3);
+        OPS_ERR_IF(dimValue0 != bSize || dimValue1 != n2Size ||
+        (dimValue2 != (s2Size + QUANT_BLOCK_SIZE - 1) / QUANT_BLOCK_SIZE) || dimValue3 != D_SCALE_DIM_NUM_1,
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleK dimNump[%ld][%ld][%ld][%ld], only support [B, N2, ceil(S2/128), 1]",
+                dimValue0, dimValue1, dimValue2, dimValue3),
+                return false);
+    }
+
+    auto dScaleVShape = context_->GetOptionalInputShape(D_V_SCALE_INDEX);
+    auto dScaleVInput = context_->GetOptionalInputDesc(D_V_SCALE_INDEX);
+    if (dScaleVInput != nullptr && dScaleVShape != nullptr && dScaleVShape->GetStorageShape().GetDimNum() != 0) {
+        auto dScaleVDtype = dScaleVInput->GetDataType();
+        OPS_ERR_IF(dScaleVDtype != ge::DT_FLOAT,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleV dtype[%s], only support float32.",
+                                               ge::TypeUtils::DataTypeToSerialString(dScaleVDtype).c_str()),
+                   return false);
+        int64_t dimNum = dScaleVShape->GetStorageShape().GetDimNum();
+        OPS_ERR_IF(dimNum != D_SCALE_DIM_NUM_4,
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleV dimNum [%ld], only support 4 dims.", dimNum),
+                return false);
+        int64_t dimValue0 = dScaleVShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_0);
+        int64_t dimValue1 = dScaleVShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_1);
+        int64_t dimValue2 = dScaleVShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_2);
+        int64_t dimValue3 = dScaleVShape->GetStorageShape().GetDim(D_SCALE_DIM_NUM_3);
+        OPS_ERR_IF(dimValue0 != bSize || dimValue1 != n2Size ||
+        (dimValue2 != (s2Size + QUANT_BLOCK_SIZE - 1) / QUANT_BLOCK_SIZE) || dimValue3 != D_SCALE_DIM_NUM_1,
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dScaleV dimNump[%ld][%ld][%ld][%ld], only support [B, N2, ceil(S2/128), 1]",
+                dimValue0, dimValue1, dimValue2, dimValue3),
+                return false);
+    }
+    return true;
+}
+
 bool FlashAttentionScoreConstTiling::AnalyzeOptionalInput()
 {
-    OPS_ERR_IF(!AnalyzePseOptionalInput() || !AnalyzeAttenOptionalInput() || !AnalyzeDropOptionalInput(),
+    OPS_ERR_IF(!AnalyzePseOptionalInput() || !AnalyzeAttenOptionalInput() || !AnalyzeDropOptionalInput() ||
+               !AnalyzeFp8OptionalInput(),
                OPS_REPORT_VECTOR_INNER_ERR(opName, "Analyze Optional Input error."), return false);
     OPS_LOG_D(context_, "hasPse: %d, hasAttenMask: %d, hasDropOut: %d.", hasPse,
               hasAttenMask, hasDropOut);

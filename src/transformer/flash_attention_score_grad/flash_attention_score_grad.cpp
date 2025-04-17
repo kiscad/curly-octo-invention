@@ -21,6 +21,9 @@
 
 #include "kernel_operator.h"
 using namespace AscendC;
+#if __CCE_AICORE__ == 310
+#include "regbase/op_kernel/flash_attention_score_grad_entry_regbase.h"
+#else
 #include "flash_attention_score_grad_constant_propagation.h"
 #include "flash_attention_score_grad_empty_tensor.h"
 #include "flash_attention_score_grad_post.h"
@@ -357,6 +360,7 @@ constexpr static const uint32_t TND = 3;
         opMuls.Process();                                                                                              \
         pipeMuls.Destroy();                                                                                            \
     } while (0)
+#endif
 
 // implementation of kernel function
 extern "C" __global__ __aicore__ void flash_attention_score_grad(
@@ -368,6 +372,14 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
     __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *dpse,
     __gm__ uint8_t *workspace, __gm__ uint8_t *tiling_data)
 {
+
+#if __CCE_AICORE__ == 310
+    RegbaseFAG(query, key, value, dy, pse_shift, drop_mask, padding_mask, atten_mask, softmax_max, softmax_sum,
+             softmax_in, attention_in, prefix, actual_seq_qlen, actual_seq_kvlen,
+             deqScaleQ, deqScaleK, deqScaleV, deqScaleDy, deqScaleO,
+             dq, dk, dv, dpse, workspace, tiling_data);
+
+#else
     TPipe pipeIn;
     set_mask_norm();
     __gm__ uint8_t *user = GetUserWorkspace(workspace);
@@ -5152,4 +5164,5 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         op.Init(dq, dk, dv, dpse, tilingData);
         op.Process();
     }
+#endif
 }

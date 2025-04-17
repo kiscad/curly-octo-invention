@@ -113,7 +113,12 @@ enum class InputIndex : uint32_t {
     ACTUAL_SEQ_Q_LEN,
     ACTUAL_SEQ_KV_LEN,
     Q_START_IDX,
-    KV_START_IDX
+    KV_START_IDX,
+    D_SCALE_Q,
+    D_SCALE_K,
+    D_SCALE_V,
+    D_SCALE_DY,
+    D_SCALE_O
 };
 
 enum class AttenMaskCompressMode : uint8_t {

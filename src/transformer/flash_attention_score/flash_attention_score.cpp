@@ -23,12 +23,16 @@
 #include "kernel_operator.h"
 #include "flash_attention_score_empty_tensor.h"
 #include "flash_attention_score_drop_mask_adapter.h"
+#if __CCE_AICORE__ != 310
 #include "flash_attention_score_s1s2_bn2gs1.h"
 #include "flash_attention_score_s1s2_bn2gs1_sab.h"
 #include "flash_attention_score_s1_bn2gs1.h"
 #include "flash_attention_score_bn2gs1s2_b.h"
 #include "flash_attention_var_len_score.h"
 #include "flash_attention_var_len_score_sab.h"
+#else
+#include "regbase/op_kernel/flash_attention_score_entry_regbase.h"
+#endif
 
 using namespace AscendC;
 
@@ -292,9 +296,6 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                       __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut,
                       __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
 {
-    TPipe tPipe;
-    set_mask_norm();
-
     if (TILING_KEY_IS(90) || TILING_KEY_IS(92) || TILING_KEY_IS(94)) {
         GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreTilingData, tiling_data_in, tiling);
         const FlashAttentionScoreTilingData *__restrict tiling_data = &tiling_data_in;
@@ -313,7 +314,14 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
         }
         return;
     }
-
+#if __CCE_AICORE__ == 310
+    flash_attention_score_regbase(query, key, value, pse, dropMask, paddingMask, attenMask,
+        prefix, actualSeqLengths, actualSeqLengthsKv,
+        qStartIdx, kvStartIdx, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut,
+        workspace, tiling);
+#else
+    TPipe tPipe;
+    set_mask_norm();
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16)             // 3
     if (TILING_KEY_IS(10000000000220130943UL)) { // SplitS1S2HighPerf: FLOAT16_PRECISION
         INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
@@ -7814,5 +7822,6 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                           LayOutTypeEnum::LAYOUT_TND, true, true, true, float, float, true);
         return;
     }
+#endif
 #endif
 }

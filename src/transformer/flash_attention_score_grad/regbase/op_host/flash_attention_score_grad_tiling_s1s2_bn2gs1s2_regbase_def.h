@@ -124,6 +124,12 @@ TILING_DATA_FIELD_DEF(uint32_t, vPostBlockFactor);
 TILING_DATA_FIELD_DEF(uint64_t, vPostBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, vPostBaseNum);
 TILING_DATA_FIELD_DEF(uint32_t, vPostTailNum);
+TILING_DATA_FIELD_DEF(uint64_t, dqWorkSpaceOffset);
+TILING_DATA_FIELD_DEF(uint64_t, dkWorkSpaceOffset);
+TILING_DATA_FIELD_DEF(uint64_t, dvWorkSpaceOffset);
+TILING_DATA_FIELD_DEF(uint64_t, dropMaskGmOffset);
+TILING_DATA_FIELD_DEF(uint64_t, deterGmOffset);
+TILING_DATA_FIELD_DEF(uint64_t, deterWorkSpaceOffset);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PostParamsRegbaseOp, PostParamsRegbase)
 
