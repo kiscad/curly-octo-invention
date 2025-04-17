@@ -233,6 +233,7 @@ if (BUILD_OPEN_PROJECT)
                 --ascend-compute_unit ${EP_ASCEND_COMPUTE_UNIT}
                 --ascend-op_name ${EP_ASCEND_OP_NAME}
                 --op_debug_config ${OP_DEBUG_CONFIG}
+                --enable_ccache ${ENABLE_CCACHE}
                 RESULT_VARIABLE result
                 OUTPUT_STRIP_TRAILING_WHITESPACE
                 OUTPUT_VARIABLE PREPARE_BUILD_OUTPUT_VARIABLE)

@@ -440,6 +440,7 @@ if ((NOT BUILD_OPEN_PROJECT) AND ("${PRODUCT_SIDE}" STREQUAL "device"))
             -G ${CMAKE_GENERATOR}
             -DHOST_PACKAGE=opp
             -DBUILD_MOD=ops
+            -DUSE_CCACHE=${USE_CCACHE}
             -DCMAKE_INSTALL_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/opbuild_output
             -DFEATURE_LIST=custom_opbuild_out_dir=${generate_proto_dir}
             <SOURCE_DIR>
