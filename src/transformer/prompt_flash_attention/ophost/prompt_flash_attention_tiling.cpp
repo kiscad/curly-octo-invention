@@ -404,7 +404,7 @@ bool PromptFlashAttentionTiling::GetApiTmpSize(const uint32_t sOuterFactor, cons
 {
     auto tmpShape = Shape({sOuterFactor, sInnerFactor});
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
-        apiTmpSize = GetSoftMaxFlashV2MinTmpSize(tmpShape, typeByteSize, true, true);
+        apiTmpSize = GetSoftMaxFlashV2MinTmpSize(tmpShape, typeByteSize, typeByteSize, true, true);
         return true;
     }
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND910B) {
