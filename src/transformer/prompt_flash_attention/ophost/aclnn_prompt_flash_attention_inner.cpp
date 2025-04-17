@@ -359,12 +359,15 @@ static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTenso
                     "the output type can't be int8.", shapeInfo.axes.d, shapeInfo.axes.dV);
             return ACLNN_ERR_PARAM_INVALID;
         }
+        if (shapeInfo.inputLayout != InputLayout::TND && shapeInfo.axes.d > 128) {  // 128 : When D of query and value are different, D > 128, it should be aligned with 256, and D <= 128, it should be aligned with 32B.
+            shapeInfo.basicBlock = PAD_BASIC_BLOCK_256;
+        }
     } else if ((queryDataType == DataType::DT_INT8) || (keyDataType == DataType::DT_INT8) ||
               (valueDataType == DataType::DT_INT8) || (outputDataType == DataType::DT_INT8)) {
               shapeInfo.basicBlock = PAD_BASIC_BLOCK;
     }
 
-    if (shapeInfo.axes.d % shapeInfo.basicBlock != 0) {
+    if (shapeInfo.inputLayout != InputLayout::TND && (shapeInfo.axes.d % shapeInfo.basicBlock != 0 || shapeInfo.axes.d > shapeInfo.axes.dV)) {
         shapeInfo.needPad = true;
         shapeInfo.padNum =
             (shapeInfo.axes.d + shapeInfo.basicBlock - 1) / shapeInfo.basicBlock * shapeInfo.basicBlock -
