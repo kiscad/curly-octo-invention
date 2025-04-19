@@ -114,10 +114,9 @@ Atlas A2 训练系列产品
 - 输入query、key、value的B：batchsize必须相等。
 - 输入query、key、value的D：Head-Dim必须满足(qD == kD && kD >= vD)。
 - 输入query、key、value的input_layout必须一致。
-- 输入key/value的shape必须一致。
 - 关于数据shape的约束，其中：
     -   T(B*S)：取值范围为1\~1M。
-    -   B：取值范围为1\~3K。带prefixOptional的时候B最大支持1K。
+    -   B：取值范围为1\~2K。带prefixOptional的时候B最大支持1K。
     -   N：取值范围为1\~256。
     -   S：取值范围为1\~1M。
     -   D：取值范围为1\~512。
