@@ -1394,16 +1394,15 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
         selrIndexesTensor = vselrIndexesBuf.Get<uint8_t>();
         LocalTensor<float> dsAmaxTensor = dsAmaxBuf.Get<float>();
         DsAbsReduceMax<T2, VECTOR_BASEN>(dsAmaxTensor, mm1ResQueInTensor, runInfo.commonRunInfo.halfS1RealSize, runInfo.commonRunInfo.s2RealSize);
-        pipe_barrier(PIPE_ALL);
+        event_t eventIDVToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
+        SetFlag<HardEvent::V_S>(eventIDVToS);
+        WaitFlag<HardEvent::V_S>(eventIDVToS);
         float dsAmax = dsAmaxTensor.GetValue(0);
         qScaleDs = FP8_MAX / dsAmax;
         Muls(mm1ResQueInTensor, mm1ResQueInTensor, qScaleDs, VECTOR_BASEM * VECTOR_BASEN);
     }
 
     CastTransdataDeconflict<T1, T2, VECTOR_BASEN>(vecOutBuffer, mm1ResQueInTensor, selrIndexesTensor, VECTOR_BASEM);
-    if constexpr (IS_FP8_INPUT) {
-        pipe_barrier(PIPE_ALL);
-    }
     dSOutQue.EnQue(vecOutBuffer);
     dSOutQue.DeQue<T1>();
 
@@ -1868,20 +1867,10 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
             dataCopyParams.dstStride =
                 (halfS1RealSizeAlignTo32 - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM;
         }
-    } else if constexpr (IS_FP32_INPUT) {
+    } else {
         uint32_t s1RealSizeAlignTo16 = AlignTo16(runInfo.commonRunInfo.s1RealSize);
         dataCopyParams.dstStride =
             (s1RealSizeAlignTo16 - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM;
-    } else {
-        if constexpr (IS_MM3_L0_EXCEED) {
-            // FP16/BF16切K场景L1->L0按照SingleM对齐到16作为src stride
-            uint32_t s1RealSizeAlignTo16 = AlignTo16(runInfo.commonRunInfo.s1RealSize);
-            dataCopyParams.dstStride =
-                (s1RealSizeAlignTo16 - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM;
-        } else {
-            dataCopyParams.dstStride =
-                (CUBE_BASEM - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM;
-        }
     }
     DataCopy(dstTensor[scmOffset], srcTensor, dataCopyParams);
 }

@@ -41,8 +41,6 @@ public:
     {
         totalRow_ = MATMUL_MODULE(CopyCubeInParams)->GetTotalRow();
         totalCol_ = MATMUL_MODULE(CopyCubeInParams)->GetTotalCol();
-        orgWidth_ = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
-        orgHeight_ = MATMUL_MODULE(CopyCubeInParams)->GetOrgHeight();
         isTranspose_ = INPUT_TYPE::isTrans;
         iskRowDirec_ = INPUT_TYPE::TAG == InputTypeTag::A && INPUT_TYPE::isTrans ||
                        INPUT_TYPE::TAG == InputTypeTag::B && !INPUT_TYPE::isTrans;
@@ -51,29 +49,13 @@ public:
     __aicore__ inline void SetInput(const LocalTensor<SRC_T> &localMatrix, bool isTranspose)
     {
         isTranspose_ = isTranspose;
-        if (isTranspose_) {
-            int32_t temp = 0;
-            temp = orgWidth_;
-            orgWidth_ = orgHeight_;
-            orgHeight_ = temp;
-        }
         MATMUL_MODULE(MatmulTensorInfo)->SetLocalTensor(localMatrix, isTranspose);
-        if constexpr (!PhyPosIsL1(INPUT_TYPE::pos)) {
-            MATMUL_MODULE(CubeInBuffer)->Reset();
-        }
     }
 
     __aicore__ inline void SetInput(const GlobalTensor<SRC_T> &globalMatrix, bool isTranspose)
     {
         isTranspose_ = isTranspose;
-        if (isTranspose_) {
-            int32_t temp = 0;
-            temp = orgWidth_;
-            orgWidth_ = orgHeight_;
-            orgHeight_ = temp;
-        }
         MATMUL_MODULE(MatmulTensorInfo)->SetGlobalTensor(globalMatrix, isTranspose);
-        MATMUL_MODULE(CubeInBuffer)->Reset();
     }
 
     __aicore__ inline LocalTensor<SRC_T> LoadData(int curRow, int curCol, int tileHeight, int tileWidth,
@@ -83,6 +65,8 @@ public:
         FagTscmFlagData flag = MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData();
         uint8_t tscmIndex = 0;
         LocalTensor<SRC_T> l1;
+        int32_t orgHeight = MATMUL_MODULE(CopyCubeInParams)->GetOrgHeight();
+        int32_t orgWidth = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
 
         if constexpr (INPUT_TYPE::isTrans) {
             if (isTranspose_) {
@@ -93,6 +77,8 @@ public:
                 tileHeight = tileHeight ^ tileWidth; // SingleM
                 tileWidth = tileHeight ^ tileWidth;  // SingleN
                 tileHeight = tileHeight ^ tileWidth;
+                orgHeight = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
+                orgWidth = MATMUL_MODULE(CopyCubeInParams)->GetOrgHeight();
             }
         }
         tileWidth_ = tileWidth;
@@ -120,7 +106,7 @@ public:
                 intriParams.nValue = tileHeight - flag.mAdditionalSize; // left matrix: m
                 intriParams.dValue = tileWidth;                         // left matrix: k;
                 intriParams.srcNdMatrixStride = 0;
-                intriParams.srcDValue = orgWidth_;
+                intriParams.srcDValue = orgWidth;
                 // L1->L0A，L1上的src stride为C0对齐后的SingleM
                 intriParams.dstNzC0Stride = (tileHeight + C0_SIZE - 1) >> 4 << 4;
                 intriParams.dstNzNStride = 1;
@@ -137,7 +123,18 @@ public:
         } else {
             l1 = tscm.template AllocTensor<SRC_T>();
             gTscmArray[tscmIndex].srcAddr = l1.address_;
-            MATMUL_MODULE(DataCopyUtils)->CopyTileToCube(l1, curRow, curCol, tileHeight, tileWidth);
+            Nd2NzParams intriParams;
+            intriParams.ndNum = 1;
+            intriParams.nValue = tileHeight; // right matrix: m
+            intriParams.dValue = tileWidth;  // right matrix: k;
+            intriParams.srcNdMatrixStride = 0;
+            intriParams.srcDValue = orgWidth;
+            intriParams.dstNzC0Stride = (tileHeight + C0_SIZE - 1) >> 4 << 4;
+            intriParams.dstNzNStride = 1;
+            intriParams.dstNzMatrixStride = 0;
+            GlobalTensor<SRC_T> bGlobal;
+            bGlobal.SetGlobalBuffer(MATMUL_MODULE(MatmulTensorInfo)->GetGlobalTensor().address_);
+            DataCopy(l1, bGlobal, intriParams);
             tscm.EnQue(l1);
             tscm.DeQue<SRC_T>();
         }
@@ -171,7 +168,7 @@ public:
                     intriParams.nValue = flag.nextMorN; // left matrix: m
                     intriParams.dValue = tileWidth_;    // left matrix: k;
                     intriParams.srcNdMatrixStride = 0;
-                    intriParams.srcDValue = orgWidth_;
+                    intriParams.srcDValue = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
                     // L1->L0A，L1上的src stride为C0对齐后的SingleM
                     intriParams.dstNzC0Stride = (flag.nextMorN + C0_SIZE - 1) >> 4 << 4;
                     intriParams.dstNzNStride = 1;
@@ -197,9 +194,6 @@ public:
 private:
     int32_t totalRow_;
     int32_t totalCol_;
-    int32_t orgHeight_;
-    int32_t orgWidth_;
-    int32_t baseHeight_;
     int32_t tileWidth_;
 };
 

@@ -46,15 +46,11 @@ public:
     __aicore__ inline void SetInput(const LocalTensor<SRC_T> &localMatrix, bool isTranspose)
     {
         MATMUL_MODULE(MatmulTensorInfo)->SetLocalTensor(localMatrix, isTranspose);
-        if constexpr (!PhyPosIsL1(INPUT_TYPE::pos)) {
-            MATMUL_MODULE(CubeInBuffer)->Reset();
-        }
     }
 
     __aicore__ inline void SetInput(const GlobalTensor<SRC_T> &globalMatrix, bool isTranspose)
     {
         MATMUL_MODULE(MatmulTensorInfo)->SetGlobalTensor(globalMatrix, isTranspose);
-        MATMUL_MODULE(CubeInBuffer)->Reset();
     }
 
     __aicore__ inline LocalTensor<SRC_T> LoadData(int curRow, int curCol, int tileHeight, int tileWidth,
