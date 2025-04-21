@@ -67,7 +67,7 @@ public:
                 nd2nzParams.nValue = tileHeight;
                 nd2nzParams.dValue = tileWidth;
                 nd2nzParams.srcNdMatrixStride = 0;
-                nd2nzParams.srcDValue = orgWidth_;
+                nd2nzParams.srcDValue = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
                 nd2nzParams.dstNzC0Stride = Align16Func(tileHeight);
                 nd2nzParams.dstNzNStride = 1;
                 nd2nzParams.dstNzMatrixStride = 0;
@@ -102,7 +102,7 @@ public:
                 nd2nzParams.nValue = flag.nextMOrN;
                 nd2nzParams.dValue = tileWidth_;
                 nd2nzParams.srcNdMatrixStride = 0;
-                nd2nzParams.srcDValue = orgWidth_;
+                nd2nzParams.srcDValue = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
                 nd2nzParams.dstNzC0Stride = Align16Func(flag.nextMOrN);
                 nd2nzParams.dstNzNStride = 1;
                 nd2nzParams.dstNzMatrixStride = 0;

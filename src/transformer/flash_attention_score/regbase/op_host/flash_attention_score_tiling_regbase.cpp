@@ -361,9 +361,9 @@ protected:
     bool AnalyzeGeneralPseOptionalInput(PseShapeType pseShapeType, const gert::Shape &pseShapeDims, size_t pseDimNum,
                                         int64_t pseBSize);
     bool AnalyzePseOptionalInput();
-    bool Analyze4DimAttenOptionalInput(AttenMaskShapeType attenMaskShapeType,
+    bool Analyze4DimAttenOptionalInput(AttenMaskShapeType &attenMaskShapeType,
                                        const gert::Shape &attenMaskStorageShape);
-    bool Analyze2DimAttenOptionalInput(AttenMaskShapeType attenMaskShapeType,
+    bool Analyze2DimAttenOptionalInput(AttenMaskShapeType &attenMaskShapeType,
                                        const gert::Shape &attenMaskStorageShape);
     bool AnalyzeAttenOptionalInputDimNumLimit(const gert::Shape &attenMaskStorageShape,
                                               size_t attenMaskDimNum);
@@ -1016,7 +1016,7 @@ bool FlashAttentionScoreConstTiling::AnalyzePseOptionalInput()
     return true;
 }
 
-bool FlashAttentionScoreConstTiling::Analyze4DimAttenOptionalInput(AttenMaskShapeType attenMaskShapeType,
+bool FlashAttentionScoreConstTiling::Analyze4DimAttenOptionalInput(AttenMaskShapeType &attenMaskShapeType,
                                                                    const gert::Shape &attenMaskStorageShape)
 {
     int64_t attenMaskDim0Size = attenMaskStorageShape.GetDim(0);
@@ -1040,7 +1040,7 @@ bool FlashAttentionScoreConstTiling::Analyze4DimAttenOptionalInput(AttenMaskShap
     return true;
 }
 
-bool FlashAttentionScoreConstTiling::Analyze2DimAttenOptionalInput(AttenMaskShapeType attenMaskShapeType,
+bool FlashAttentionScoreConstTiling::Analyze2DimAttenOptionalInput(AttenMaskShapeType &attenMaskShapeType,
                                                                    const gert::Shape &attenMaskStorageShape)
 {
     int64_t attenMaskDim0Size = attenMaskStorageShape.GetDim(0);

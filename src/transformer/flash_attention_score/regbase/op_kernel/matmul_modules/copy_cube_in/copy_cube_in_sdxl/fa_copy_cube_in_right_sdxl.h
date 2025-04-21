@@ -47,9 +47,6 @@ public:
         srcAddr_ = localMatrix.address_;
         if constexpr (INPUT_TYPE::isTrans) {
             isTranspose_ = isTranspose;
-            if (isTranspose) {
-                SetOriShape(orgWidth_, orgHeight_);
-            }
         }
     }
 
@@ -58,9 +55,6 @@ public:
         srcGlobalAddr_ = globalMatrix.address_;
         if constexpr (INPUT_TYPE::isTrans) {
             isTranspose_ = isTranspose;
-            if (isTranspose) {
-                SetOriShape(orgWidth_, orgHeight_);
-            }
         }
     }
 
@@ -71,7 +65,10 @@ public:
                 tileHeight = tileHeight ^ tileWidth;
                 tileWidth = tileHeight ^ tileWidth;
                 tileHeight = tileHeight ^ tileWidth;
+                orgWidth_ = MATMUL_MODULE(CopyCubeInParams)->template GetOrgWidth<true>();
             }
+        } else {
+            orgWidth_ = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
         }
         LocalTensor<TransT> l1;
         if constexpr (!PhyPosIsL1(INPUT_TYPE::pos)) {
@@ -117,11 +114,6 @@ private:
     int32_t orgHeight_;
     int32_t orgWidth_;
     bool isTranspose_{false};
-
-    __aicore__ inline void SetOriShape(int32_t orgHeight, int32_t orgWidth) {
-        orgHeight_ = orgHeight;
-        orgWidth_ = orgWidth;
-    }
 };
 }
 }
