@@ -1,0 +1,252 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*!
+ * \file vec1_processor.h
+ * \brief
+ */
+
+#ifndef VEC1_PROCESSOR_H
+#define VEC1_PROCESSOR_H
+
+#include "../incre_flash_attention_pub.h"
+#include "../vector_api/vf_softmax_const.h"
+#include "../vector_api/vf_flash_decode.h"
+
+struct Vec1TaskParam {
+    uint32_t dealRowCount;
+    uint32_t columnCount;
+    uint32_t actualColumnCount;
+    bool isFirstSInnerLoop;
+    bool isLastSInnerLoop;
+    uint64_t bIdx;
+    uint64_t n2Idx;
+    uint64_t gIdx;
+    uint32_t kvHeadNum;
+    uint32_t splitKVNum;
+    uint32_t gSize;
+    uint32_t flashDecodeS2Idx;
+    uint64_t attenMaskOffset;
+    uint32_t pseShiftS;
+    uint64_t pseShiftOffset;
+    float scaleValue;
+};
+
+template <typename IFAT>
+class Vec1Processor
+{
+public:
+    using T = float;
+    using Q_T = typename IFAT::queryType;
+    using MM_OUT_T = T;
+    using MM_IN_T = Q_T;
+    using PSE_SHIFT_T = typename AscendC::Conditional<AscendC::IsSameType<Q_T, int8_t>::value, half, Q_T>::type;
+
+    static constexpr IFAProfile PROFILE = IFAT::profile;
+    static constexpr bool FLASH_DECODE = IFAT::flashDecode;
+    static constexpr bool ATTEN_MASK = IFAT::attenMask;
+    static constexpr bool PSE_SHIFT = IFAT::pseShift;
+
+    __aicore__ inline Vec1Processor(){};
+    __aicore__ inline void Process(TQue<QuePosition::VECOUT, 1>& vec1ResOutUb, TSCM<TPosition::VECIN, 1>& mm2AScm,
+                              LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
+                              LocalTensor<T>& softmaxExpUb, LocalTensor<MM_OUT_T>& mm1ResUb,
+                              LocalTensor<T>& softmaxMaxInUb, LocalTensor<T>& softmaxSumInUb,
+                              LocalTensor<uint8_t>& softmaxTmpUb, GlobalTensor<uint8_t>& attenMaskBoolGm,
+                              TQue<QuePosition::VECIN, 1>& maskInputQue, GlobalTensor<PSE_SHIFT_T>& pseShiftGm,
+                              TQue<QuePosition::VECIN, 1>& pseInputQue, TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue,
+                              GlobalTensor<T>& logSumExpGm, const Vec1TaskParam taskParam);
+private:
+    __aicore__ inline void Softmax(TQue<QuePosition::VECOUT, 1>& vec1ResOutUb, TSCM<TPosition::VECIN, 1>& mm2AScm,
+                              LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
+                              LocalTensor<T>& softmaxExpUb, LocalTensor<MM_OUT_T>& mm1ResUb,
+                              LocalTensor<T>& softmaxMaxInUb, LocalTensor<T>& softmaxSumInUb,
+                              LocalTensor<uint8_t>& softmaxTmpUb, GlobalTensor<uint8_t>& attenMaskBoolGm,
+                              TQue<QuePosition::VECIN, 1>& maskInputQue, GlobalTensor<PSE_SHIFT_T>& pseShiftGm,
+                              TQue<QuePosition::VECIN, 1>& pseInputQue, const Vec1TaskParam taskParam);
+    __aicore__ inline void AttenMaskCopyIn(uint64_t offset, uint32_t dealRowCount, uint32_t actualColumnCount,
+                                           GlobalTensor<uint8_t>& attenMaskBoolGm,
+                                           TQue<QuePosition::VECIN, 1>& maskInputQue);
+    __aicore__ inline void PseShiftCopyIn(uint64_t offset, uint32_t gIdx, uint32_t dealRowCount, uint32_t actualColumnCount,
+                                          uint32_t pseShiftS, GlobalTensor<PSE_SHIFT_T>& pseShiftGm,
+                                           TQue<QuePosition::VECIN, 1>& pseInputQue);
+    __aicore__ inline void Vec1CopyIn(GlobalTensor<uint8_t>& attenMaskBoolGm,
+                                      TQue<QuePosition::VECIN, 1>& maskInputQue, GlobalTensor<PSE_SHIFT_T>& pseShiftGm,
+                                      TQue<QuePosition::VECIN, 1>& pseInputQue, const Vec1TaskParam taskParam);
+    __aicore__ inline void Vec1Compute(LocalTensor<Q_T>& bmm2InResUb, LocalTensor<T>& softmaxMaxOutUb,
+                                      LocalTensor<T>& softmaxSumOutUb, LocalTensor<T>& softmaxExpUb,
+                                      LocalTensor<MM_OUT_T>& mm1ResUb, LocalTensor<T>& softmaxMaxInUb,
+                                      LocalTensor<T>& softmaxSumInUb,LocalTensor<uint8_t>& softmaxTmpUb, TQue<QuePosition::VECIN, 1>& maskInputQue,
+                                      TQue<QuePosition::VECIN, 1>& pseInputQue, const Vec1TaskParam taskParam);
+    __aicore__ inline void Vec1CopyResToL1(TSCM<TPosition::VECIN, 1>& mm2AScm, LocalTensor<Q_T>& bmm2InResUb,
+                                           const Vec1TaskParam taskParam);
+    __aicore__ inline void ComputeLogSumExpAndCopyToGm(TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue,
+                                                       LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
+                                                       GlobalTensor<T>& logSumExpGm, const Vec1TaskParam taskParam);
+};
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::ComputeLogSumExpAndCopyToGm(
+    TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
+    GlobalTensor<T>& logSumExpGm, const Vec1TaskParam taskParam)
+{
+    LocalTensor<T> lseUb = softmaxLseOutputQue.template AllocTensor<T>();
+    ComputeLogSumExp_VF(lseUb, softmaxSumOutUb, softmaxMaxOutUb, taskParam.dealRowCount);
+    softmaxLseOutputQue.template EnQue(lseUb);
+    softmaxLseOutputQue.DeQue<T>();
+    DataCopy(logSumExpGm[taskParam.bIdx * taskParam.kvHeadNum * taskParam.splitKVNum * taskParam.gSize *
+                             FP32_ONE_BLOCK_SIZE +
+                         taskParam.n2Idx * taskParam.splitKVNum * taskParam.gSize * FP32_ONE_BLOCK_SIZE +
+                         taskParam.gIdx * PROFILE.G * FP32_ONE_BLOCK_SIZE +
+                         taskParam.flashDecodeS2Idx * taskParam.gSize * FP32_ONE_BLOCK_SIZE],
+             lseUb, taskParam.dealRowCount * FP32_ONE_BLOCK_SIZE);
+    softmaxLseOutputQue.FreeTensor(lseUb);
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::AttenMaskCopyIn(uint64_t offset, uint32_t dealRowCount,
+                                                            uint32_t actualColumnCount,
+                                                            GlobalTensor<uint8_t>& attenMaskBoolGm,
+                                                            TQue<QuePosition::VECIN, 1>& maskInputQue)
+{
+    LocalTensor<uint8_t> maskUb = maskInputQue.AllocTensor<uint8_t>();  // david datacopy暂不支持bool，改为uint8_t
+    uint32_t attenMaskSizeAlign = ALIGN(actualColumnCount, 32U);
+    maskUb.SetSize(attenMaskSizeAlign);
+    DataCopy(maskUb, attenMaskBoolGm[offset], attenMaskSizeAlign);
+    maskInputQue.template EnQue(maskUb);
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::PseShiftCopyIn(uint64_t offset, uint32_t gIdx,
+                                                           uint32_t dealRowCount,
+                                                           uint32_t actualColumnCount,
+                                                           uint32_t pseShiftS,
+                                                           GlobalTensor<PSE_SHIFT_T>& pseShiftGm,
+                                                           TQue<QuePosition::VECIN, 1>& pseInputQue) {
+    LocalTensor<PSE_SHIFT_T> pseShiftUb = pseInputQue.AllocTensor<PSE_SHIFT_T>();
+    uint32_t pseShiftSizeAlign = ALIGN(actualColumnCount, 16U);
+    pseShiftUb.SetSize(dealRowCount * pseShiftSizeAlign);
+    for (uint32_t i = 0; i < dealRowCount; ++i){
+        DataCopy(pseShiftUb[i * PROFILE.S], pseShiftGm[offset + gIdx * PROFILE.G * pseShiftS + i * pseShiftS], pseShiftSizeAlign);
+    }
+    pseInputQue.EnQue(pseShiftUb);
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::Vec1CopyIn(GlobalTensor<uint8_t>& attenMaskBoolGm,
+                                                       TQue<QuePosition::VECIN, 1>& maskInputQue,
+                                                       GlobalTensor<PSE_SHIFT_T>& pseShiftGm,
+                                                       TQue<QuePosition::VECIN, 1>& pseInputQue,
+                                                       const Vec1TaskParam taskParam)
+{
+    if constexpr (ATTEN_MASK) {
+        AttenMaskCopyIn(taskParam.attenMaskOffset, taskParam.dealRowCount, taskParam.actualColumnCount, attenMaskBoolGm,
+                        maskInputQue);
+    }
+    if constexpr (PSE_SHIFT) {
+        PseShiftCopyIn(taskParam.pseShiftOffset, taskParam.gIdx, taskParam.dealRowCount,
+                       taskParam.actualColumnCount, taskParam.pseShiftS, pseShiftGm, pseInputQue);
+    }
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::Vec1Compute(
+    LocalTensor<Q_T>& bmm2InResUb, LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
+    LocalTensor<T>& softmaxExpUb, LocalTensor<MM_OUT_T>& mm1ResUb, LocalTensor<T>& softmaxMaxInUb,
+    LocalTensor<T>& softmaxSumInUb, LocalTensor<uint8_t>& softmaxTmpUb, TQue<QuePosition::VECIN, 1>& maskInputQue,
+    TQue<QuePosition::VECIN, 1>& pseInputQue, const Vec1TaskParam taskParam)
+{
+    LocalTensor<uint8_t> attenMaskUb;
+    LocalTensor<PSE_SHIFT_T> pseUb;
+    if constexpr (ATTEN_MASK) {
+        attenMaskUb = maskInputQue.DeQue<uint8_t>();
+    }
+    if constexpr (PSE_SHIFT) {
+        pseUb = pseInputQue.DeQue<PSE_SHIFT_T>();
+    }
+    SoftMaxShapeInfo srcShape = {taskParam.dealRowCount, taskParam.columnCount, taskParam.dealRowCount,
+                                 taskParam.actualColumnCount};
+    SoftmaxFlashV2_VF<T, MM_IN_T, PSE_SHIFT_T, PSE_SHIFT, ATTEN_MASK, PROFILE.S>(
+        bmm2InResUb, softmaxSumOutUb, softmaxMaxOutUb, mm1ResUb, softmaxExpUb,
+        softmaxSumInUb, softmaxMaxInUb, softmaxTmpUb, taskParam.scaleValue, attenMaskUb,
+        pseUb, PROFILE.G, srcShape);
+    if constexpr (ATTEN_MASK) {
+        maskInputQue.FreeTensor(attenMaskUb);
+    }
+    if constexpr (PSE_SHIFT) {
+        pseInputQue.FreeTensor(pseUb);
+    }
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::Vec1CopyResToL1(TSCM<TPosition::VECIN, 1>& mm2AScm,
+                                                            LocalTensor<Q_T>& bmm2InResUb,
+                                                            const Vec1TaskParam taskParam)
+{
+    LocalTensor<Q_T> bmm2LeftScmTensor = mm2AScm.template AllocTensor<Q_T>();
+    uint16_t elementTypeSize = ONE_BLK_SIZE / sizeof(Q_T);
+    uint16_t lenBurst = taskParam.dealRowCount;
+    uint16_t nBurst = PROFILE.S / elementTypeSize;  // 注意要整块G*PROFILE.S都拷到L1
+    uint16_t srcStride =
+        ALIGN((uint16_t)taskParam.dealRowCount, (uint16_t)PROFILE.G) - taskParam.dealRowCount + 1;  // 解写写ub的bank冲突
+    uint16_t dstStride = ALIGN((uint16_t)taskParam.dealRowCount, (uint16_t)16) - taskParam.dealRowCount;
+    __ubuf__ void* src = (__ubuf__ void*)bmm2InResUb.GetPhyAddr();
+    __cbuf__ void* dst = (__cbuf__ void*)bmm2LeftScmTensor.GetPhyAddr();
+
+    copy_ubuf_to_cbuf((__cbuf__ void*)dst, (__ubuf__ void*)src, 0, nBurst, lenBurst, srcStride, dstStride);
+
+    mm2AScm.template EnQue(bmm2LeftScmTensor);
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::Softmax(
+    TQue<QuePosition::VECOUT, 1>& vec1ResOutUb, TSCM<TPosition::VECIN, 1>& mm2AScm, LocalTensor<T>& softmaxMaxOutUb,
+    LocalTensor<T>& softmaxSumOutUb, LocalTensor<T>& softmaxExpUb, LocalTensor<MM_OUT_T>& mm1ResUb,
+    LocalTensor<T>& softmaxMaxInUb, LocalTensor<T>& softmaxSumInUb, LocalTensor<uint8_t>& softmaxTmpUb,
+    GlobalTensor<uint8_t>& attenMaskBoolGm, TQue<QuePosition::VECIN, 1>& maskInputQue,
+    GlobalTensor<PSE_SHIFT_T>& pseShiftGm, TQue<QuePosition::VECIN, 1>& pseInputQue, const Vec1TaskParam taskParam)
+{
+    if (taskParam.isFirstSInnerLoop) {
+        Duplicate(softmaxMaxInUb, SOFTMAX_MIN_NUM, taskParam.dealRowCount * 32 / sizeof(T));
+        Duplicate(softmaxSumInUb, FLOAT_ZERO, taskParam.dealRowCount * 32 / sizeof(T));
+    }
+    Vec1CopyIn(attenMaskBoolGm, maskInputQue, pseShiftGm, pseInputQue, taskParam);
+    LocalTensor<Q_T> bmm2InResUb = vec1ResOutUb.AllocTensor<Q_T>();
+    Vec1Compute(bmm2InResUb, softmaxMaxOutUb, softmaxSumOutUb, softmaxExpUb, mm1ResUb, softmaxMaxInUb, softmaxSumInUb,
+                softmaxTmpUb, maskInputQue, pseInputQue, taskParam);
+    vec1ResOutUb.EnQue(bmm2InResUb);
+    vec1ResOutUb.DeQue<Q_T>();
+    Vec1CopyResToL1(mm2AScm, bmm2InResUb, taskParam);
+    vec1ResOutUb.FreeTensor(bmm2InResUb);
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::Process(
+    TQue<QuePosition::VECOUT, 1>& vec1ResOutUb, TSCM<TPosition::VECIN, 1>& mm2AScm, LocalTensor<T>& softmaxMaxOutUb,
+    LocalTensor<T>& softmaxSumOutUb, LocalTensor<T>& softmaxExpUb, LocalTensor<MM_OUT_T>& mm1ResUb,
+    LocalTensor<T>& softmaxMaxInUb, LocalTensor<T>& softmaxSumInUb, LocalTensor<uint8_t>& softmaxTmpUb,
+    GlobalTensor<uint8_t>& attenMaskBoolGm, TQue<QuePosition::VECIN, 1>& maskInputQue,
+    GlobalTensor<PSE_SHIFT_T>& pseShiftGm, TQue<QuePosition::VECIN, 1>& pseInputQue,
+    TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, GlobalTensor<T>& logSumExpGm, const Vec1TaskParam taskParam)
+{
+    Softmax(vec1ResOutUb,mm2AScm, softmaxMaxOutUb, softmaxSumOutUb, softmaxExpUb, mm1ResUb, softmaxMaxInUb, softmaxSumInUb,
+            softmaxTmpUb, attenMaskBoolGm, maskInputQue, pseShiftGm, pseInputQue, taskParam);
+    if constexpr (FLASH_DECODE) {
+        if (unlikely(taskParam.isLastSInnerLoop == true)) {
+            ComputeLogSumExpAndCopyToGm(softmaxLseOutputQue, softmaxMaxOutUb, softmaxSumOutUb, logSumExpGm, taskParam);
+        }
+    }
+}
+#endif

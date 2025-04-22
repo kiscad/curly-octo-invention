@@ -14,6 +14,10 @@
  */
 
 #include "kernel_operator.h"
+
+#if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
+#include "regbase/incre_flash_attention_entry_regbase.h"
+#else
 #include "incre_flash_attention_allvec_new.h"
 #if (__CCE_AICORE__ > 200)
 #include "incre_flash_attention_split_Bbn2s2_Us2.h"
@@ -30,6 +34,7 @@
 #endif // FIA_ENABLE_MLA
 
 #endif
+#endif // CCE_AICORE 310
 using namespace AscendC;
 
 #define NEED_CUBE_TILING (true)
@@ -178,6 +183,12 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     __gm__ uint8_t *attentionOut,
     __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
 {
+#if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
+incre_flash_attention_FIAS_regbase(query, key, value, pseShift, attenMask, actualSeqLengths, deqScale1, quantScale1,
+                            deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset, blocktable,
+                            kvPaddingSize, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,attentionOut, nullptr, workspace, tiling);
+#else
+
     TPipe tPipe;
 
     /*
@@ -1802,6 +1813,7 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
 #endif
 
 #endif // new template
+#endif // CCE_AICORE 310
 }
 
 extern "C" __global__ __aicore__ void
