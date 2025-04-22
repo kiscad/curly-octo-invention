@@ -176,7 +176,7 @@ struct TilingEnable
     TilingEnableFixOpti tilingEnableFixOpti = TilingEnableFixOpti::BASE; //aoetilingenable的千位
 };
 
-struct MatmulV3Args
+struct DetectMatmulV3Args
 {
     const char *opName = nullptr;
     bool isATrans = false;
@@ -200,7 +200,7 @@ struct MatmulV3Args
     double l2Ratio = 0;
 };
 
-struct MatmulV3L2RunInfo
+struct DetectMatmulV3L2RunInfo
 {
     uint64_t mTile = 1;
     uint64_t nTile = 1;
@@ -209,7 +209,7 @@ struct MatmulV3L2RunInfo
     uint64_t calOrder = 0;
 };
 
-struct MatmulV3RunInfo
+struct DetectMatmulV3RunInfo
 {
     bool needUpdate = false;
     uint64_t usedCoreNum = 1;
@@ -231,10 +231,10 @@ struct MatmulV3RunInfo
     uint64_t baseAD = 0;
     uint64_t baseBN = 0;
     uint64_t baseBD = 0;
-    MatmulV3L2RunInfo l2Info;
+    DetectMatmulV3L2RunInfo l2Info;
 };
 
-struct MatmulV3L2SplitParams
+struct DetectMatmulV3L2SplitParams
 {
     uint64_t outBase = 0;
     uint64_t innerBase = 0;

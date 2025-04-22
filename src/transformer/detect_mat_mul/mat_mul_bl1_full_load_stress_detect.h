@@ -51,8 +51,8 @@ __aicore__ inline void DataCopyB1(const LocalTensor<int8_t> &bMatrix, const __gm
 __aicore__ inline void CopyB1(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row, int col, int useK,
     int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
-    MatmulTilingData matmulTilingData;
-    MatmulTilingData* tilingDataPtr = reinterpret_cast<MatmulTilingData*>(tilingPtr);
+    DetectMatmulTilingData matmulTilingData;
+    DetectMatmulTilingData* tilingDataPtr = reinterpret_cast<DetectMatmulTilingData*>(tilingPtr);
     if (tilingDataPtr != nullptr) {
         matmulTilingData = *tilingDataPtr;
     }
@@ -160,7 +160,7 @@ class MatmulBaseUnAlignedKernelBL1FullLoad
     __aicore__ inline MatmulBaseUnAlignedKernelBL1FullLoad() {}
 
     __aicore__ inline void Init(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
-                                GM_ADDR workspaceGM, const MatmulTilingData *tilingData, TPipe *pipe);
+                                GM_ADDR workspaceGM, const DetectMatmulTilingData *tilingData, TPipe *pipe);
 
     __aicore__ inline void Process(uint64_t index = 0, uint8_t enAtomic = 0);
 
@@ -175,7 +175,7 @@ template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class BLOCK
 __aicore__ inline void
 MatmulBaseUnAlignedKernelBL1FullLoad<A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE, BLOCK_TYPE, MM_CFG>::Init(
     GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR workspaceGM,
-    const MatmulTilingData *matmulTilingData, TPipe *pipe)
+    const DetectMatmulTilingData *matmulTilingData, TPipe *pipe)
 {
     this->pipe_ = pipe;
     this->pipe_->InitBuffer(this->ubBuf_, TOTAL_UB_SIZE);

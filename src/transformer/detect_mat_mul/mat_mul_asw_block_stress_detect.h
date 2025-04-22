@@ -73,7 +73,7 @@ public:
 public:
     AswBlockOffset offset_;
     AswBlockArgs params_;
-    const MatmulTilingData *matmulTilingData_;
+    const DetectMatmulTilingData *matmulTilingData_;
 
 private:
     const uint64_t WINDOW_LEN = 4;
@@ -82,8 +82,8 @@ private:
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE>
 __aicore__ inline void MatmulAswBlock::Init(const void *tilingData)
 {
-    matmulTilingData_ = static_cast<const MatmulTilingData *>(tilingData);
-    const L2cacheTilePara &tilingL2 = matmulTilingData_->tileL2cacheTiling;
+    matmulTilingData_ = static_cast<const DetectMatmulTilingData *>(tilingData);
+    const DetectL2cacheTilePara &tilingL2 = matmulTilingData_->tileL2cacheTiling;
 
     params_.index = 0;
     params_.singleCoreM = 0;

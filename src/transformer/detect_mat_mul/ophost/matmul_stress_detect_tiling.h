@@ -25,13 +25,13 @@
 
 namespace optiling {
 
-BEGIN_TILING_DATA_DEF(L2cacheUseInfo)
+BEGIN_TILING_DATA_DEF(DetectL2cacheUseInfo)
   TILING_DATA_FIELD_DEF(uint32_t, l2CacheFlag);
 END_TILING_DATA_DEF;
 
-REGISTER_TILING_DATA_CLASS(L2cacheUseInfoOp, L2cacheUseInfo);
+REGISTER_TILING_DATA_CLASS(DetectL2cacheUseInfoOp, DetectL2cacheUseInfo);
 
-BEGIN_TILING_DATA_DEF(L2cacheTilePara)
+BEGIN_TILING_DATA_DEF(DetectL2cacheTilePara)
   TILING_DATA_FIELD_DEF(uint32_t, mTileCntL2);
   TILING_DATA_FIELD_DEF(uint32_t, nTileCntL2);
   TILING_DATA_FIELD_DEF(uint32_t, mTileBlock);
@@ -39,9 +39,9 @@ BEGIN_TILING_DATA_DEF(L2cacheTilePara)
   TILING_DATA_FIELD_DEF(uint32_t, calOrder);
 END_TILING_DATA_DEF;
 
-REGISTER_TILING_DATA_CLASS(L2cacheTileParaOp, L2cacheTilePara)
+REGISTER_TILING_DATA_CLASS(DetectL2cacheTileParaOp, DetectL2cacheTilePara)
 
-BEGIN_TILING_DATA_DEF(MatMulRunInfo)
+BEGIN_TILING_DATA_DEF(DetectMatMulRunInfo)
   TILING_DATA_FIELD_DEF(uint32_t, transA);
   TILING_DATA_FIELD_DEF(uint32_t, transB);
   TILING_DATA_FIELD_DEF(uint32_t, nd2nzA);
@@ -49,20 +49,20 @@ BEGIN_TILING_DATA_DEF(MatMulRunInfo)
   TILING_DATA_FIELD_DEF(uint32_t, isHf32);
 END_TILING_DATA_DEF;
 
-REGISTER_TILING_DATA_CLASS(MatMulRunInfoOp, MatMulRunInfo)
+REGISTER_TILING_DATA_CLASS(DetectMatMulRunInfoOp, DetectMatMulRunInfo)
 
-BEGIN_TILING_DATA_DEF(MatmulTilingData)
+BEGIN_TILING_DATA_DEF(DetectMatmulTilingData)
   TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, matmulTiling);
-  TILING_DATA_FIELD_DEF_STRUCT(L2cacheTilePara, tileL2cacheTiling);
-  TILING_DATA_FIELD_DEF_STRUCT(MatMulRunInfo, matmulRunInfo);
-  TILING_DATA_FIELD_DEF_STRUCT(L2cacheUseInfo, l2cacheUseInfo);
+  TILING_DATA_FIELD_DEF_STRUCT(DetectL2cacheTilePara, tileL2cacheTiling);
+  TILING_DATA_FIELD_DEF_STRUCT(DetectMatMulRunInfo, matmulRunInfo);
+  TILING_DATA_FIELD_DEF_STRUCT(DetectL2cacheUseInfo, l2cacheUseInfo);
   TILING_DATA_FIELD_DEF(uint32_t, baseAN);
   TILING_DATA_FIELD_DEF(uint32_t, baseAD);
   TILING_DATA_FIELD_DEF(uint32_t, baseBN);
   TILING_DATA_FIELD_DEF(uint32_t, baseBD);
 END_TILING_DATA_DEF;
 
-REGISTER_TILING_DATA_CLASS(DetectMatMul, MatmulTilingData)
-REGISTER_TILING_DATA_CLASS(MatmulTilingDataOp, MatmulTilingData)
+REGISTER_TILING_DATA_CLASS(DetectMatMul, DetectMatmulTilingData)
+REGISTER_TILING_DATA_CLASS(DetectMatmulTilingDataOp, DetectMatmulTilingData)
 }
 #endif // __OP_HOST_MATMUL_STRESS_DETECT_TILING_H__

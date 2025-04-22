@@ -105,15 +105,15 @@ public:
 public:
     BlockOffset offset_;
     BaseBlockArgs params_;
-    const MatmulTilingData *matmulTilingData_;
+    const DetectMatmulTilingData *matmulTilingData_;
     bool indexInit_ = false;
 };
 
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE>
 __aicore__ inline void MatmulBaseBlock::Init(const void *tilingData)
 {
-    matmulTilingData_ = static_cast<const MatmulTilingData *>(tilingData);
-    const L2cacheTilePara &tilingL2 = matmulTilingData_->tileL2cacheTiling;
+    matmulTilingData_ = static_cast<const DetectMatmulTilingData *>(tilingData);
+    const DetectL2cacheTilePara &tilingL2 = matmulTilingData_->tileL2cacheTiling;
 
     params_.isTransposeA = matmulTilingData_->matmulRunInfo.transA;
     params_.isTransposeB = matmulTilingData_->matmulRunInfo.transB;
@@ -418,7 +418,7 @@ class MatmulSingleCoreSplitKBaseBlock {
 public:
     __aicore__ inline MatmulSingleCoreSplitKBaseBlock() {}
     template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE>
-    __aicore__ inline void Init(const MatmulTilingData *matmulTilingData);
+    __aicore__ inline void Init(const DetectMatmulTilingData *matmulTilingData);
     __aicore__ inline void UpdateBlockCnt();
     __aicore__ inline void InitBlockIndex();
     __aicore__ inline void UpdateBlockParams(uint64_t innerMIndex, uint64_t kIndex);
@@ -429,14 +429,14 @@ public:
 public:
     BlockOffset offset_;
     SingleCoreSplitKBaseBlockArgs params_;
-    const MatmulTilingData *matmulTilingData_;
+    const DetectMatmulTilingData *matmulTilingData_;
 };
 
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE>
-__aicore__ inline void MatmulSingleCoreSplitKBaseBlock::Init(const MatmulTilingData *matmulTilingData)
+__aicore__ inline void MatmulSingleCoreSplitKBaseBlock::Init(const DetectMatmulTilingData *matmulTilingData)
 {
     matmulTilingData_ = matmulTilingData;
-    const L2cacheTilePara &tilingL2 = matmulTilingData_->tileL2cacheTiling;
+    const DetectL2cacheTilePara &tilingL2 = matmulTilingData_->tileL2cacheTiling;
     params_.rowOrder = tilingL2.calOrder;
     params_.isTransposeA = matmulTilingData_->matmulRunInfo.transA;
     params_.isTransposeB = matmulTilingData_->matmulRunInfo.transB;

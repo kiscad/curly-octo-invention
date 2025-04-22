@@ -105,7 +105,7 @@ bool MatmulV3BaseTiling::CheckAoeTilingEnable(uint32_t aoeTilingEnable, const st
 ge::graphStatus MatmulV3BaseTiling::GetPlatformInfo() // 检查平台信息是否支持
 {
     if (!compileInfoInit_) {
-        auto compileInfoPtr = reinterpret_cast<const MatmulV3CompileInfo *>(context_->GetCompileInfo());
+        auto compileInfoPtr = reinterpret_cast<const DetectMatmulV3CompileInfo *>(context_->GetCompileInfo());
         OPS_LOG_E_IF_NULL(context_->GetNodeName(), compileInfoPtr, return ge::GRAPH_FAILED);
         compileInfo_ = *compileInfoPtr;
     }
@@ -123,7 +123,7 @@ void MatmulV3BaseTiling::InitCompileInfo() // 检查输入属性是否支持
         OPS_LOG_W(context_->GetNodeName(), "platformInfo is null");
         return;
     }
-    MatmulV3CompileInfo compileInfo;
+    DetectMatmulV3CompileInfo compileInfo;
 
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfo);
     platformInfo->GetPlatformRes("version", "SoC_version", compileInfo.socVersionStr);
@@ -189,7 +189,7 @@ ge::graphStatus MatmulV3BaseTiling::CheckAgrs()
     return ge::GRAPH_SUCCESS;
 }
 
-static inline void GetFormat(const gert::TilingContext &context, MatmulV3Args &args)
+static inline void GetFormat(const gert::TilingContext &context, DetectMatmulV3Args &args)
 {
     ge::Format formatA = static_cast<ge::Format>(ge::GetPrimaryFormat(context.GetInputDesc(0)->GetStorageFormat()));
     ge::Format formatB = static_cast<ge::Format>(ge::GetPrimaryFormat(context.GetInputDesc(1)->GetStorageFormat()));
@@ -199,7 +199,7 @@ static inline void GetFormat(const gert::TilingContext &context, MatmulV3Args &a
     args.outFormat = (formatOut != ge::FORMAT_FRACTAL_NZ) ? ge::FORMAT_ND : formatOut;
 }
 
-static inline void GetDtype(const gert::TilingContext &context, MatmulV3Args &args)
+static inline void GetDtype(const gert::TilingContext &context, DetectMatmulV3Args &args)
 {
     // op_impl_mode_enum: 0x1: default 0x2: high_performance 0x4: high_precision 0x8: super_performance
     // 0x10: support_of_bound_index 0x20: enable_float_32_execution 0x40: enable_hi_float_32_execution
@@ -235,7 +235,7 @@ static ge::graphStatus GetInputDims(const gert::Shape &storageShape, ge::Format 
     return ge::GRAPH_SUCCESS;
 }
 
-static ge::graphStatus OpSpecificCheck(const gert::TilingContext &context, const MatmulV3Args &args)
+static ge::graphStatus OpSpecificCheck(const gert::TilingContext &context, const DetectMatmulV3Args &args)
 {
     const bool isMatMulV3 = (strcmp(context.GetNodeType(), "MatMulV3") == 0);
     const bool isBatchMatMulV3 = (strcmp(context.GetNodeType(), "BatchMatMulV3") == 0);
@@ -289,7 +289,7 @@ static ge::graphStatus OpSpecificCheck(const gert::TilingContext &context, const
     return isValidDtype(dtype);
 }
 
-static ge::graphStatus GetShape(const gert::TilingContext &context, MatmulV3Args &args)
+static ge::graphStatus GetShape(const gert::TilingContext &context, DetectMatmulV3Args &args)
 {
     // get transpose
     args.isATrans = *context.GetAttrs()->GetAttrPointer<bool>(0);
@@ -401,7 +401,7 @@ ge::graphStatus MatmulV3BaseTiling::GetMoreAgrs()
     return ge::GRAPH_SUCCESS;
 }
 
-inline void ResetBase(MatmulV3RunInfo &runInfo, const uint64_t l0CSize, const uint64_t dTypeSize = 2)
+inline void ResetBase(DetectMatmulV3RunInfo &runInfo, const uint64_t l0CSize, const uint64_t dTypeSize = 2)
 {
     runInfo.baseM = (l0CSize == L0C_SIZE_256_KB) ? BASIC_BLOCK_SIZE_256 : BASIC_BLOCK_SIZE_128;
     runInfo.baseN = BASIC_BLOCK_SIZE_256; // 256 is better base
@@ -1079,7 +1079,7 @@ void MatmulV3BaseTiling::UpdateL1TilingStepK(uint64_t &stepK)
     }
 }
 
-void MatmulV3BaseTiling::InitL2SplitParams(MatmulV3L2SplitParams &l2SplitParams) const
+void MatmulV3BaseTiling::InitL2SplitParams(DetectMatmulV3L2SplitParams &l2SplitParams) const
 {
     l2SplitParams.outBase = std::max(runInfo_.baseM, 1UL);
     l2SplitParams.innerBase = std::max(runInfo_.baseN, 1UL);
@@ -1104,7 +1104,7 @@ void MatmulV3BaseTiling::InitL2SplitParams(MatmulV3L2SplitParams &l2SplitParams)
     }
 }
 
-bool MatmulV3BaseTiling::IsTailSmall(MatmulV3L2SplitParams &l2SplitParams, uint64_t outL2Split, uint64_t innerL2Split,
+bool MatmulV3BaseTiling::IsTailSmall(DetectMatmulV3L2SplitParams &l2SplitParams, uint64_t outL2Split, uint64_t innerL2Split,
     uint64_t innerMaxConflict) const
 {
     uint64_t outTailValue = ((l2SplitParams.outValue + outL2Split - 1) % outL2Split) + 1;
@@ -1119,7 +1119,7 @@ bool MatmulV3BaseTiling::IsTailSmall(MatmulV3L2SplitParams &l2SplitParams, uint6
 bool MatmulV3BaseTiling::CalcTile(uint64_t &outTile, uint64_t &innerTile, uint64_t &outL2Split, uint64_t &innerL2Split,
     const bool isInnerBad) const
 {
-    MatmulV3L2SplitParams l2SplitParams;
+    DetectMatmulV3L2SplitParams l2SplitParams;
     InitL2SplitParams(l2SplitParams);
     uint64_t innerMaxConflict = isInnerBad ? l2SplitParams.minConflictDim : l2SplitParams.maxConflictDim;
     uint64_t outerMinUseDim = compileInfo_.aicNum / l2SplitParams.maxConflictDim;

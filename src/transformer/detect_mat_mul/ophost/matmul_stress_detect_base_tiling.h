@@ -36,7 +36,7 @@ public:
         : TilingBaseClass(context), tilingData_(tilingDataSelf_) {
     }
     MatmulV3BaseTiling(gert::TilingContext* context,
-                       MatmulTilingData* tilingData,
+                       DetectMatmulTilingData* tilingData,
                        TilingCalcSelect tilingSelect = TilingCalcSelect::BASE)
         : TilingBaseClass(context), tilingData_(*tilingData) {
         InitCompileInfo();
@@ -103,8 +103,8 @@ protected:
     bool CheckAoeTilingEnable(uint32_t aoeTilingEnable, const std::string &opName);
     void SetBasicBlockOf24(uint64_t &mTile, uint64_t &nTile, uint64_t &nL2TileLength, bool &is24Tiling);
     bool IsMixNd2nz();
-    void InitL2SplitParams(MatmulV3L2SplitParams &l2SplitParams) const;
-    bool IsTailSmall(MatmulV3L2SplitParams &l2SplitParams, uint64_t outL2Split, uint64_t innerL2Split,
+    void InitL2SplitParams(DetectMatmulV3L2SplitParams &l2SplitParams) const;
+    bool IsTailSmall(DetectMatmulV3L2SplitParams &l2SplitParams, uint64_t outL2Split, uint64_t innerL2Split,
                      uint64_t innerMaxConflict) const;
     bool CalcTile(uint64_t &outTile, uint64_t &innerTile, uint64_t &outL2Split, uint64_t &innerL2Split,
                   const bool isInnerBad) const;
@@ -116,13 +116,13 @@ protected:
     void CalcTailBasicBlock();
     void IsSpecialScene(bool &nd2nzOnTheFlyA, bool &nd2nzOnTheFlyB);
 private:
-    MatmulTilingData tilingDataSelf_;
+    DetectMatmulTilingData tilingDataSelf_;
 protected:
-    MatmulV3CompileInfo compileInfo_;
-    MatmulV3Args args_;
+    DetectMatmulV3CompileInfo compileInfo_;
+    DetectMatmulV3Args args_;
     matmul_tiling::MultiCoreMatmulTiling mm_;
-    MatmulTilingData &tilingData_;
-    MatmulV3RunInfo runInfo_;
+    DetectMatmulTilingData &tilingData_;
+    DetectMatmulV3RunInfo runInfo_;
     uint64_t aDtypeSize_{1};
     uint64_t bDtypeSize_{1};
     uint64_t cDtypeSize_{1};

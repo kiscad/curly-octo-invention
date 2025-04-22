@@ -58,7 +58,7 @@ static ge::graphStatus TilingPrepareForMatmulV3(gert::TilingParseContext *contex
                 OPS_REPORT_CUBE_INNER_ERR(context->GetNodeName(), "platformInfoPtr is null"),
                 return ge::GRAPH_FAILED);
 
-    auto compileInfoPtr = context->GetCompiledInfo<MatmulV3CompileInfo>();
+    auto compileInfoPtr = context->GetCompiledInfo<DetectMatmulV3CompileInfo>();
     OPS_ERR_IF(compileInfoPtr == nullptr,
                 OPS_REPORT_CUBE_INNER_ERR(context->GetNodeName(), "compileInfoPtr is null"),
                 return ge::GRAPH_FAILED);
@@ -131,6 +131,6 @@ static ge::graphStatus GenSimplifiedKeyForMatMulV3(gert::TilingContext *context,
 
 IMPL_OP_OPTILING(DetectMatMul)
     .Tiling(MatmulV3TilingFunc)
-    .TilingParse<MatmulV3CompileInfo>(TilingPrepareForMatmulV3)
+    .TilingParse<DetectMatmulV3CompileInfo>(TilingPrepareForMatmulV3)
     .GenSimplifiedKey(GenSimplifiedKeyForMatMulV3);
 }

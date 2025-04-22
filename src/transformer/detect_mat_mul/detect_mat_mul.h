@@ -107,7 +107,7 @@ __aicore__ inline void GetSizeC0(uint64_t &c0Size) {
 }
 
 template <class A_T, class B_T, class C_T, class BiasT>
-__aicore__ inline void SetL2CacheEnable(const L2cacheUseInfo& l2EnableInfo,
+__aicore__ inline void SetL2CacheEnable(const DetectL2cacheUseInfo& l2EnableInfo,
     GlobalTensor<A_T> &aGlobal, GlobalTensor<B_T> &bGlobal,
     GlobalTensor<C_T> &cGlobal, GlobalTensor<BiasT> &biasGlobal)
 {
@@ -1195,7 +1195,7 @@ __aicore__ inline void MatMulMultiCoreSplitKDivide(GM_ADDR aGM, GM_ADDR bGM, GM_
 
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE>
 __aicore__ inline void MatMulKernelDeterministicSplitK(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM,
-                                                       const MatmulTilingData& matmulTilingData, GM_ADDR workspaceGM)
+                                                       const DetectMatmulTilingData& matmulTilingData, GM_ADDR workspaceGM)
 {
     const TCubeTiling& tiling = matmulTilingData.matmulTiling;
     TPipe que;
@@ -1243,7 +1243,7 @@ __aicore__ inline void MatMulKernelDeterministicSplitK(GM_ADDR aGM, GM_ADDR bGM,
 
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE>
 __aicore__ inline void MatMulUnAlignedKernelDeterministicSplitK(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM,
-                                                                const MatmulTilingData& matmulTilingData,
+                                                                const DetectMatmulTilingData& matmulTilingData,
                                                                 GM_ADDR workspaceGM)
 {
     const TCubeTiling& tiling = matmulTilingData.matmulTiling;

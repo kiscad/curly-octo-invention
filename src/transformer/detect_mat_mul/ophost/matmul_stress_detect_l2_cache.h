@@ -28,7 +28,7 @@ namespace optiling {
 namespace matmul_stress_detect {
 class L2Cache {
 public:
-    L2Cache(MatmulV3Args &args, MatmulTilingData &tilingData)
+    L2Cache(DetectMatmulV3Args &args, DetectMatmulTilingData &tilingData)
         : args_(args), tilingData_(tilingData) {
     }
     void SetL2CacheFlag(TilingEnable tilingEnable, uint64_t l2Size, uint32_t &l2CacheFlag);
@@ -39,8 +39,8 @@ private:
     void SetL2CacheFlagSingleCoreSplitK(bool &aEnableL2Cache, bool &bEnableL2Cache) const;
     void SetL2CacheFlagBase(bool &aEnableL2Cache, bool &bEnableL2Cache) const;
 private:
-    MatmulV3Args &args_;
-    MatmulTilingData &tilingData_;
+    DetectMatmulV3Args &args_;
+    DetectMatmulTilingData &tilingData_;
 };
 }
 }

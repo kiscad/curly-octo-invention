@@ -204,7 +204,7 @@ public:
     __aicore__ inline MatmulBaseUnAlignedKernel() {}
 
     __aicore__ inline void Init(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
-        GM_ADDR workspaceGM, const MatmulTilingData *matmulTilingData, TPipe *pipe);
+        GM_ADDR workspaceGM, const DetectMatmulTilingData *matmulTilingData, TPipe *pipe);
 
     __aicore__ inline void UpdateGlobalTensor(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
         GM_ADDR workspaceGM);
@@ -236,13 +236,13 @@ protected:
     BaseUnAlignedKernelParams innerParams_;
     TPipe *pipe_;
     TBuf<> ubBuf_;
-    const MatmulTilingData *matmulTilingData_;
+    const DetectMatmulTilingData *matmulTilingData_;
 };
 
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class BLOCK_TYPE, const MatmulConfig& MM_CFG>
 __aicore__ inline void MatmulBaseUnAlignedKernel<A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE, BLOCK_TYPE, MM_CFG>::Init(
     GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR workspaceGM,
-    const MatmulTilingData* matmulTilingData, TPipe* pipe)
+    const DetectMatmulTilingData* matmulTilingData, TPipe* pipe)
 {
     pipe_ = pipe;
     pipe_->InitBuffer(ubBuf_, TOTAL_UB_SIZE);
@@ -378,10 +378,10 @@ public:
     __aicore__ inline MatMulBaseKernelSingleCoreSplitK() {}
 
     __aicore__ inline void Init(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
-        GM_ADDR workspaceGM, const MatmulTilingData *matmulTilingData, TPipe *pipe);
+        GM_ADDR workspaceGM, const DetectMatmulTilingData *matmulTilingData, TPipe *pipe);
 
     __aicore__ inline void UnAlignedInit(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
-        GM_ADDR workspaceGM, const MatmulTilingData *matmulTilingData, TPipe *pipe);
+        GM_ADDR workspaceGM, const DetectMatmulTilingData *matmulTilingData, TPipe *pipe);
 
     __aicore__ inline void UpdateGlobalTensor(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
         GM_ADDR workspaceGM);
@@ -419,7 +419,7 @@ template <class A_TYPE, class B_TYPE, class L0C_TYPE, class OUTPUT_TYPE, class B
 __aicore__ inline void MatMulBaseKernelSingleCoreSplitK<A_TYPE, B_TYPE, L0C_TYPE, OUTPUT_TYPE, BIAS_TYPE,
     BLOCK_TYPE, MM_CFG>::Init(
     GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR workspaceGM,
-    const MatmulTilingData *matmulTilingData, TPipe *pipe)
+    const DetectMatmulTilingData *matmulTilingData, TPipe *pipe)
 {
     n128AlignFlag_ = (block_.matmulTilingData_->matmulTiling.N % ALIGN_128_BYTE == 0);
     block_.template Init<A_TYPE, B_TYPE, L0C_TYPE, BIAS_TYPE>(matmulTilingData);
@@ -444,7 +444,7 @@ template <class A_TYPE, class B_TYPE, class L0C_TYPE, class OUTPUT_TYPE, class B
 __aicore__ inline void MatMulBaseKernelSingleCoreSplitK<A_TYPE, B_TYPE, L0C_TYPE, OUTPUT_TYPE, BIAS_TYPE,
     BLOCK_TYPE, MM_CFG>::UnAlignedInit(
     GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR workspaceGM,
-    const MatmulTilingData *matmulTilingData, TPipe *pipe)
+    const DetectMatmulTilingData *matmulTilingData, TPipe *pipe)
 {
     if ASCEND_IS_AIV {
         return;
@@ -661,7 +661,7 @@ class MatMulSingleCoreSplitKKernel {
 public:
     __aicore__ inline MatMulSingleCoreSplitKKernel() {}
     __aicore__ inline void Init(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
-        GM_ADDR workspaceGM, const MatmulTilingData *matmulTilingData, TPipe *pipe);
+        GM_ADDR workspaceGM, const DetectMatmulTilingData *matmulTilingData, TPipe *pipe);
     __aicore__ inline void UpdateGlobalTensor(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
         GM_ADDR workspaceGM);
     __aicore__ inline void Process();
@@ -677,7 +677,7 @@ protected:
 
     TPipe *pipe_;
     TBuf<> ubBuf_;
-    const MatmulTilingData *matmulTilingData_;
+    const DetectMatmulTilingData *matmulTilingData_;
     SingleCoreSplitKParams innerParams_;
     GlobalTensor<float> cTmpGlobal_;
     GlobalTensor<float> matmulOutput_;
@@ -692,7 +692,7 @@ private:
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class BLOCK_TYPE, const MatmulConfig &MM_CFG>
 __aicore__ inline void MatMulSingleCoreSplitKKernel<A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE, BLOCK_TYPE, MM_CFG>::Init(
     GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR workspaceGM,
-    const MatmulTilingData *matmulTilingData, TPipe *pipe)
+    const DetectMatmulTilingData *matmulTilingData, TPipe *pipe)
 {
     pipe_ = pipe;
     matmulTilingData_ = matmulTilingData;
@@ -928,7 +928,7 @@ class MatMulUnAlignedSingleCoreSplitKKernel {
 public:
     __aicore__ inline MatMulUnAlignedSingleCoreSplitKKernel() {}
     __aicore__ inline void Init(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
-        GM_ADDR workspaceGM, const MatmulTilingData *matmulTilingData, TPipe *pipe);
+        GM_ADDR workspaceGM, const DetectMatmulTilingData *matmulTilingData, TPipe *pipe);
     __aicore__ inline void UpdateGlobalTensor(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM,
         GM_ADDR workspaceGM);
     __aicore__ inline void Process();
@@ -956,7 +956,7 @@ protected:
     TPipe *pipe_;
     TBuf<> ubBuf_;
     UnAlignedSingleCoreSplitKParams innerParams_;
-    const MatmulTilingData *matmulTilingData_;
+    const DetectMatmulTilingData *matmulTilingData_;
 
 private:
     __aicore__ inline void ProcessNDtoNZ();
@@ -969,7 +969,7 @@ template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class BLOCK
 __aicore__ inline void
 MatMulUnAlignedSingleCoreSplitKKernel<A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE, BLOCK_TYPE, MM_CFG>::Init(GM_ADDR aGM,
     GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR workspaceGM,
-    const MatmulTilingData *matmulTilingData, TPipe *pipe)
+    const DetectMatmulTilingData *matmulTilingData, TPipe *pipe)
 {
     matmulTilingData_ = matmulTilingData;
     innerParams_.isTransposeAIn = matmulTilingData_->matmulRunInfo.transA;
