@@ -6,6 +6,7 @@
 
 - Atlas A2 训练系列产品/Atlas 800I A2 推理产品
 - Atlas 推理系列加速卡产品
+- 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -48,22 +49,27 @@
   - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型与key的数据类型需满足数据类型推导规则，即保持与key、value的数据类型一致。不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8
     - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
+    - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、INT8
 
   - key（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，数据类型与query的数据类型需满足数据类型推导规则，即保持与query、value的数据类型一致。不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8
     - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
+    - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、INT8
     
   - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型与query的数据类型需满足数据类型推导规则，即保持与query、key的数据类型一致。不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8
     - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
+    - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、INT8
 
   - pseShift（aclTensor\*，计算输入）：预留参数，暂未使用。Device侧的aclTensor，数据类型与query的数据类型需满足数据类型推导规则。不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。目前该参数会被强制设置为nullptr。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16
     - Atlas 推理系列加速卡产品：仅支持nullptr
+    - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16
 
   - attenMask（aclTensor\*，计算输入）：Device侧的aclTensor，代表下三角全为0上三角全为负无穷的倒三角mask矩阵，不支持[非连续的Tensor](common/非连续的Tensor.md)。[数据格式](common/数据格式.md)支持ND。如果不使用该功能可传入nullptr。通常建议shape输入Q_S,KV_S;B,Q_S,KV_S;1,Q_S,KV_S;B,1,Q_S,KV_S;1,1,Q_S,KV_S，其中Q_S为query的shape中的S，KV_S为key和value的shape中的S，对于attenMask的KV_S为非32对齐的场景，建议padding到32对齐来提高性能，多余部分填充成1。综合约束请见[约束与限制](#约束与限制)。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持BOOL、INT8、UINT8
     - Atlas 推理系列加速卡产品：数据类型仅支持BOOL
+    - 昇腾910_95 AI处理器：数据类型支持BOOL、INT8、UINT8
 
   - actualSeqLengths（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与query的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过query中对应batch的序列长度。关于seqlen的传入长度有以下规则：
       - 当传入长度为1时，所有Batch将使用相同的seqlen
@@ -71,6 +77,7 @@
       - 其他长度的传入将不被支持
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
     - Atlas 推理系列加速卡产品：仅支持nullptr
+    - 昇腾910_95 AI处理器：数据类型支持INT64
 
   - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与key/value的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过key/value中对应batch的序列长度。关于seqlen的传入长度有以下规则：
       - 当传入长度为1时，所有Batch将使用相同的seqlen
@@ -78,26 +85,32 @@
       - 其他长度的传入将不被支持
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
     - Atlas 推理系列加速卡产品：仅支持nullptr
+    - 昇腾910_95 AI处理器：数据类型支持INT64
 
   - deqScale1（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM1后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持UINT64、FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
+    - 昇腾910_95 AI处理器：数据类型支持UINT64、FLOAT32
 
   - quantScale1（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM2前面的量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
+    - 昇腾910_95 AI处理器：数据类型支持FLOAT32
 
   - deqScale2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示BMM2后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持UINT64、FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
+    - 昇腾910_95 AI处理器：数据类型支持UINT64、FLOAT32
 
   - quantScale2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示输出的量化因子，支持per-tensor，per-channel。 如不使用该功能时可传入nullptr。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
+    - 昇腾910_95 AI处理器：数据类型支持FLOAT32
 
   - quantOffset2（aclTensor\*，计算输入）：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，表示输出的量化偏移，支持per-tensor，per-channel。 如不使用该功能时可传入nullptr。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT32
     - Atlas 推理系列加速卡产品：仅支持nullptr
+    - 昇腾910_95 AI处理器：数据类型支持FLOAT32
 
   - numHeads（int64\_t，计算输入）：Host侧的int，代表query的head个数，数据类型支持INT64。
 
@@ -106,10 +119,12 @@
   - preTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和前几个Token计算关联。用户不特意指定时可传入默认值2147483647。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
     - Atlas 推理系列加速卡产品：仅支持取值2147483647
+    - 昇腾910_95 AI处理器：数据类型支持INT64
 
   - nextTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和后几个Token计算关联。用户不特意指定时可传入默认值0。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
     - Atlas 推理系列加速卡产品：仅支持取值0和2147483647
+    - 昇腾910_95 AI处理器：数据类型支持INT64
 
   - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND)。用户不特意指定时可传入默认值"BSH"。
 
@@ -119,6 +134,7 @@
   - numKeyValueHeads（int64\_t，计算输入）：Host侧的int，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景。用户不特意指定时可传入默认值0，表示key/value和query的head个数相等。限制：需要满足numHeads整除numKeyValueHeads，numHeads与numKeyValueHeads的比值不能大于64，且在BSND、BNSD、BNSD_BSND场景下，需要与shape中的key/value的N轴shape值相同，否则报错。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64
     - Atlas 推理系列加速卡产品：仅支持取值0
+    - 昇腾910_95 AI处理器：数据类型支持INT64
 
   - sparseMode（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT64。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
@@ -129,10 +145,18 @@
       -  sparseMode为4时，代表band模式的mask，需要传入优化后的attenmask矩阵（2048\*2048）。
       -  sparseMode为5、6、7、8时，分别代表prefix、global、dilated、block\_local，**均暂不支持**。用户不特意指定时可传入默认值0。综合约束请见[约束与限制](#约束与限制)章节。
     - Atlas 推理系列加速卡产品：仅支持取值0
+    - 昇腾910_95 AI处理器：
+      -  sparseMode为0时，代表defaultMask模式，如果attenmask未传入则不做mask操作，忽略preTokens和nextTokens（内部赋值为INT\_MAX）；如果传入，则需要传入完整的attenmask矩阵（S1 \* S2），表示preTokens和nextTokens之间的部分需要计算。
+      -  sparseMode为1时，代表allMask，必须传入完整的attenmask矩阵（S1 \* S2）。
+      -  sparseMode为2时，代表leftUpCausal模式的mask，需要传入优化后的attenmask矩阵（2048\*2048）。
+      -  sparseMode为3时，代表rightDownCausal模式的mask，对应以右顶点为划分的下三角场景，需要传入优化后的attenmask矩阵（2048\*2048）。
+      -  sparseMode为4时，代表band模式的mask，需要传入优化后的attenmask矩阵（2048\*2048）。
+      -  sparseMode为5、6、7、8时，分别代表prefix、global、dilated、block\_local，**均暂不支持**。用户不特意指定时可传入默认值0。综合约束请见[约束与限制](#约束与限制)章节。
   
   - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，[数据格式](common/数据格式.md)支持ND。限制：当inputLayout为BNSD_BSND时，输入query的shape是BNSD，输出shape为BSND；其余情况该入参的shape需要与入参query的shape保持一致。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8
     - Atlas 推理系列加速卡产品：数据类型仅支持FLOAT16
+    - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、INT8
 
   - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
 
@@ -182,13 +206,26 @@
         -   支持N轴小于等于256；   
         -   支持S轴小于等于65535(64k), Q_S或KV_S非128对齐，Q_S和KV_S不等长的场景不支持配置atten_mask；
         -   支持D轴小于等于512。
+    - 昇腾910_95 AI处理器：
+      -   支持B轴小于等于65536(64k)，输入类型包含INT8时D轴非32对齐或输入类型为FLOAT16或BFLOAT16时D轴非16对齐时，B轴仅支持到128；
+        -   支持N轴小于等于256；
+        -   S支持小于等于20971520（20M）。部分长序列场景下，如果计算量过大可能会导致pfa算子执行超时（aicore error类型报错，errorStr为:timeout or trap error），此场景下建议做S切分处理，注：这里计算量会受B、S、N、D等的影响，值越大计算量越大。典型的会超时的长序列（即B、S、N、D的乘积较大）场景包括但不限于： 
+              -   B=1,Q_N=20,Q_S=2097152,D=256,KV_N=1,KV_S=2097152;
+              -   B=1,Q_N=2,Q_S=20971520,D=256,KV_N=2,KV_S=20971520;
+              -   B=20,Q_N=1,Q_S=2097152,D=256,KV_N=1,KV_S=2097152;
+              -   B=1,Q_N=10,Q_S=2097152,D=512,KV_N=1,KV_S=2097152。
+        -   支持D轴小于等于512。inputLayout为BSH或者BSND时，要求N*D小于65535。
 
 - 参数sparseMode当前仅支持值为0、1、2、3、4的场景，取其它值时会报错。
-
-  -   sparseMode = 0时，attenMask如果为空指针，则忽略入参preTokens、nextTokens\(内部赋值为INT\_MAX\)。
-  -   sparseMode = 2、3、4时，attenMask的shape需要为S,S或1,S,S或1,1,S,S,其中S的值需要固定为2048，且需要用户保证传入的attenMask为下三角，不传入attenMask或者传入的shape不正确则报错。
-  -   sparseMode = 1、2、3的场景忽略入参preTokens、nextTokens并按照相关规则赋值。
-
+  - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/Atlas 推理系列加速卡产品：
+    -   sparseMode = 0时，attenMask如果为空指针，则忽略入参preTokens、nextTokens\(内部赋值为INT\_MAX\)。
+    -   sparseMode = 2、3、4时，attenMask的shape需要为S,S或1,S,S或1,1,S,S,其中S的值需要固定为2048，且需要用户保证传入的attenMask为下三角，不传入attenMask或者传入的shape不正确则报错。
+    -   sparseMode = 1、2、3的场景忽略入参preTokens、nextTokens并按照相关规则赋值。
+  - 昇腾910_95 AI处理器：
+    -   sparseMode = 0时，attenMask如果为空指针，则忽略入参preTokens、nextTokens\(内部赋值为INT\_MAX\)。
+      -   sparseMode = 2、3、4时，attenMask的shape需要为S,S或1,S,S或1,1,S,S,其中S的值需要固定为2048，且需要用户保证传入的attenMask为下三角，不传入attenMask或者传入的shape不正确则报错。
+      -   sparseMode = 1、2、3的场景忽略入参preTokens、nextTokens并按照相关规则赋值。
+      -   sparseMode = 4时，preTokens、nextTokens必须为非负数。
 - int8量化相关入参数量与输入、输出数据格式的综合限制：
   - 输入为INT8，输出为INT8的场景：入参deqScale1、quantScale1、deqScale2、quantScale2需要同时存在,quantOffset2可选，不传时默认为0。
 

@@ -367,12 +367,14 @@ static aclnnStatus AnalysisInputShapeInfo(const aclTensor *query, const aclTenso
               shapeInfo.basicBlock = PAD_BASIC_BLOCK;
     }
 
-    if (shapeInfo.inputLayout != InputLayout::TND && (shapeInfo.axes.d % shapeInfo.basicBlock != 0 || shapeInfo.axes.d > shapeInfo.axes.dV)) {
-        shapeInfo.needPad = true;
-        shapeInfo.padNum =
-            (shapeInfo.axes.d + shapeInfo.basicBlock - 1) / shapeInfo.basicBlock * shapeInfo.basicBlock -
-            shapeInfo.axes.d;
-        shapeInfo.padNumV = shapeInfo.axes.d > shapeInfo.axes.dV ? shapeInfo.axes.d + shapeInfo.padNum - shapeInfo.axes.dV : shapeInfo.padNum;
+    if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95) {
+        shapeInfo.needPad = false;
+    } else if (shapeInfo.inputLayout != InputLayout::TND && (shapeInfo.axes.d % shapeInfo.basicBlock != 0 || shapeInfo.axes.d > shapeInfo.axes.dV)) {
+            shapeInfo.needPad = true;
+            shapeInfo.padNum =
+                (shapeInfo.axes.d + shapeInfo.basicBlock - 1) / shapeInfo.basicBlock * shapeInfo.basicBlock -
+                shapeInfo.axes.d;
+            shapeInfo.padNumV = shapeInfo.axes.d > shapeInfo.axes.dV ? shapeInfo.axes.d + shapeInfo.padNum - shapeInfo.axes.dV : shapeInfo.padNum;
     }
 
     if ((shapeInfo.inputLayout == InputLayout::BSH) ||

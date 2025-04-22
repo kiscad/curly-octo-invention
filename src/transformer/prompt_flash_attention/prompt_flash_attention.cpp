@@ -14,7 +14,9 @@
  */
 
 #include "kernel_operator.h"
-#if (__CCE_AICORE__ > 200)
+#if (__CCE_AICORE__ == 310 || (defined __DAV_310R6__))
+#include "regbase/opkernel/prompt_flash_attention_entry_regbase.h"
+#elif (__CCE_AICORE__ > 200)
 #include "prompt_flash_attention_base.h"
 #include "prompt_flash_attention_split_n_s_no_tail.h"
 #include "prompt_flash_attention_split_n_s_tail.h"
@@ -159,6 +161,7 @@
         op.Process();                                                                                                  \
     } while (0)
 
+
 constexpr uint32_t FLOATBYTENUM = 8;
 constexpr uint32_t FLOAT16BYTENUM = 16;
 constexpr uint32_t INT8BYTENUM = 32;
@@ -168,12 +171,12 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                                                              __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV,
                                                              __gm__ uint8_t* deq_scale1, __gm__ uint8_t* quant_scale1,
                                                              __gm__ uint8_t* deq_scale2, __gm__ uint8_t* quant_scale2,
-                                                             __gm__ uint8_t* quant_offset2, __gm__ uint8_t* antiquant_scale,
-                                                             __gm__ uint8_t* antiquant_offset, __gm__ uint8_t* blocktable, __gm__ uint8_t* queryPaddingSize,
-                                                             __gm__ uint8_t* kvPaddingSize,
-                                                             __gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset, __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset,
-                                                             __gm__ uint8_t* keySharedPrefix,
-                                                             __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
+                                                             __gm__ uint8_t* quant_offset2, __gm__ uint8_t* antiquant_scale, __gm__ uint8_t* antiquant_offset,
+                                                             __gm__ uint8_t* blocktable, __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+                                                             __gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset,
+                                                             __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset,
+                                                             __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
+                                                             __gm__ uint8_t * queryRope, __gm__ uint8_t * keyRope,
                                                              __gm__ uint8_t *attentionOut, __gm__ uint8_t *softmaxLse,
                                                              __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
 {
@@ -182,7 +185,12 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
 
     __gm__ uint8_t* user = GetUserWorkspace(workspace);
 
-#if (__CCE_AICORE__ > 200)
+#if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
+    prompt_flash_attention_FIAS_regbase(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV,
+                                        deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, nullptr,
+                                        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,nullptr, nullptr, nullptr,
+                                        nullptr, nullptr, nullptr, nullptr, attentionOut, nullptr, workspace, tiling);
+#elif (__CCE_AICORE__ > 200)
     #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4)
         if (TILING_KEY_IS(1000000000000000000)) {
             // split NS no tail
@@ -644,5 +652,5 @@ extern "C" __global__ __aicore__ void prompt_flash_attention(__gm__ uint8_t* que
                                                              __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
 {
     prompt_flash_attention_FIAS(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, deq_scale1, quant_scale1, deq_scale2, quant_scale2,
-                                quant_offset2, nullptr, nullptr, nullptr, nullptr, nullptr,nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, attentionOut, nullptr, workspace, tiling);
+                                quant_offset2, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, attentionOut, nullptr, workspace, tiling);
 }
