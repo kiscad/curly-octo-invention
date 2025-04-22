@@ -59,7 +59,6 @@ static const size_t ATTENTION_MASK_DIM_NUM_2 = 2UL;
 static const int64_t HIGH_PERF_BLOCK_SIZE = 128L;
 static const uint32_t PSE_ALIBI_S_SIZE = 1024;
 static constexpr size_t WORK_SPACE_RESERVE_SIZE = 16 * 1024 * 1024;
-static constexpr int64_t MAX_AIC_NUM = 36;
 static const int64_t ATTEN_MASK_S1_REV_INDEX = 2L;
 static const int64_t ATTEN_MASK_COMPRESS_LIMIT = 2048L;
 static const int64_t ATTEN_MASK_COMPRESS_PREFIX_LIMIT = 3072L;
@@ -195,7 +194,7 @@ struct FACompileInfoCommon {
     uint64_t l0cSize;
     uint64_t l2CacheSize;
     int64_t coreNum;
-    int32_t socVersion;
+    platform_ascendc::SocVersion socVersion;
     uint32_t rsvd;
 };
 
@@ -394,6 +393,7 @@ protected:
 
     uint32_t aivNum;
     uint32_t aicNum;
+    platform_ascendc::SocVersion socVersion;
 
     matmul_tiling::DataType bmmDtype = matmul_tiling::DataType::DT_FLOAT;
     matmul_tiling::DataType bmm1OutDtype = matmul_tiling::DataType::DT_FLOAT;
@@ -514,6 +514,7 @@ ge::graphStatus FlashAttentionScoreConstTiling::GetPlatformInfo()
                    return ge::GRAPH_FAILED);
         aivNum = compileInfoPtr->aivNum;
         aicNum = compileInfoPtr->aicNum;
+        socVersion = compileInfoPtr->socVersion;
         aicoreParams_.ubSize = compileInfoPtr->ubSize;
         aicoreParams_.l1Size = compileInfoPtr->l1Size;
         aicoreParams_.l0cSize = compileInfoPtr->l0cSize;
@@ -521,6 +522,7 @@ ge::graphStatus FlashAttentionScoreConstTiling::GetPlatformInfo()
         auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
         aivNum = ascendcPlatform.GetCoreNumAiv();
         aicNum = ascendcPlatform.GetCoreNumAic();
+        socVersion = ascendcPlatform.GetSocVersion();
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, aicoreParams_.ubSize);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, aicoreParams_.l1Size);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, aicoreParams_.l0cSize);
@@ -1303,7 +1305,7 @@ ge::graphStatus FlashAttentionScoreConstTiling::DoOpTiling()
     multiCoreParamsRegbase_->set_s1OuterSize(CeilDivision(s1Size, s1BasicBlock));
     int64_t totalSize = CalcTotalSize();
     SetMultiCoreParamsRegbase(totalSize, static_cast<int64_t>(aicNum));
-    SetSparseParamsRegbase(MAX_AIC_NUM);
+    SetSparseParamsRegbase(static_cast<int64_t>(aicNum));
     OPS_ERR_IF(!SetPseAlibiParamsRegbase(), OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to set pse alibi info."),
                return ge::GRAPH_FAILED);
 
@@ -2096,7 +2098,8 @@ protected:
 
     bool IsCapable() override
     {
-        if (aicNum != MAX_AIC_NUM) {
+        if (socVersion != platform_ascendc::SocVersion::ASCEND910_95) {
+            OPS_LOG_D(opName, "Current soc version is not platform_ascendc::SocVersion::ASCEND910_95.");
             return false;
         }
         if (dSize > HEAD_DIM_MAX_VALUE || dSizeV > HEAD_DIM_MAX_VALUE) {
@@ -2323,7 +2326,8 @@ protected:
 
     bool IsCapable() override
     {
-        if (aicNum != MAX_AIC_NUM) {
+        if (socVersion != platform_ascendc::SocVersion::ASCEND910_95) {
+            OPS_LOG_D(opName, "Current soc version is not platform_ascendc::SocVersion::ASCEND910_95.");
             return false;
         }
         if (tilingKeyLayout != LayoutType::LAYOUT_TND) {
@@ -2687,7 +2691,8 @@ protected:
                      std::vector<int64_t> &localValue, std::vector<int64_t> &sparseStartIdx)
     {
         // to avoid buffer overflow, or maybe sometimes we want to only verify single core
-        int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParamsRegbase.get_coreNum()), MAX_AIC_NUM);
+        int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParamsRegbase.get_coreNum()),
+                                       static_cast<int64_t>(aicNum));
         int64_t totalSize = multiCoreParamsRegbase.get_totalSize();
         int64_t maxVal = *std::max_element(localValue.begin(), localValue.end());
         int64_t tmpMaxVal = maxVal;
@@ -2751,7 +2756,8 @@ protected:
                            int64_t maxCoreNum) override
     {
         // to avoid buffer overflow, or maybe sometimes we want to only verify single core
-        int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParamsRegbase.get_coreNum()), MAX_AIC_NUM);
+        int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParamsRegbase.get_coreNum()),
+                                       static_cast<int64_t>(aicNum));
         int64_t totalSize = multiCoreParamsRegbase.get_totalSize(); // BN2GS1.o
         int64_t *sparseStartIdx = multiCoreParamsRegbase.get_sparseStartIdx();
 
@@ -2760,8 +2766,8 @@ protected:
 
         // initLoad: 使用均分策略, 保证后续不会比均分差
         int64_t splitFactorSize = multiCoreParamsRegbase.get_splitFactorSize();
-        std::vector<int64_t> localSparseStartIdx(MAX_AIC_NUM, totalSize);
-        for (int64_t idx = 0; idx < MAX_AIC_NUM; ++idx) {
+        std::vector<int64_t> localSparseStartIdx(aicNum, totalSize);
+        for (int64_t idx = 0; idx < static_cast<int64_t>(aicNum); ++idx) {
             localSparseStartIdx[idx] = std::min((idx * splitFactorSize), totalSize);
         }
         std::vector<int64_t> localValue(validAivNum, 0);
@@ -2769,12 +2775,12 @@ protected:
 
         // 负载均衡粗调
         std::vector<int64_t> tmpLocalValue(validAivNum, 0);
-        std::vector<int64_t> tmpsparseStartIdx(MAX_AIC_NUM, totalSize);
+        std::vector<int64_t> tmpsparseStartIdx(aicNum, totalSize);
         int64_t sparseArraySum = std::accumulate(sparseValidArray.begin(), sparseValidArray.end(), 0LL);
         int64_t avgVal = CeilDivision(sparseArraySum, validAivNum);
 
         tmpsparseStartIdx[0] = 0;
-        for (int64_t idx = 1; idx < MAX_AIC_NUM; ++idx) {
+        for (int64_t idx = 1; idx < static_cast<int64_t>(aicNum); ++idx) {
             int64_t start = tmpsparseStartIdx[idx - 1];
             int64_t singleLoadValue = 0;
             tmpsparseStartIdx[idx] = start;
@@ -2786,8 +2792,7 @@ protected:
             if ((start + 1) < tmpsparseStartIdx[idx]) {
                 int64_t redoSingleLoadValue = singleLoadValue - sparseValidArray[tmpsparseStartIdx[idx] - 1];
                 tmpsparseStartIdx[idx] = ((singleLoadValue - avgVal) > (avgVal - redoSingleLoadValue)) ?
-                                             (tmpsparseStartIdx[idx] - 1) :
-                                             (tmpsparseStartIdx[idx]);
+                                         (tmpsparseStartIdx[idx] - 1) : (tmpsparseStartIdx[idx]);
                 singleLoadValue = ((singleLoadValue - avgVal) > (avgVal - redoSingleLoadValue)) ? redoSingleLoadValue :
                                                                                                   singleLoadValue;
                 sparseArraySum -= singleLoadValue;
@@ -2808,7 +2813,7 @@ protected:
             localSparseStartIdx.swap(tmpsparseStartIdx);
             localValue.swap(tmpLocalValue);
         }
-        for (int64_t idx = 0; idx < MAX_AIC_NUM; ++idx) {
+        for (int64_t idx = 0; idx < static_cast<int64_t>(aicNum); ++idx) {
             sparseStartIdx[idx] = localSparseStartIdx[idx];
         }
 

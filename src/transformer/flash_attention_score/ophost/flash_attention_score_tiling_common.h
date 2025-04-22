@@ -16,6 +16,7 @@
 #pragma once
 
 #include <cstdint>
+#include "tiling/platform/platform_ascendc.h"
 
 namespace optiling {
 
@@ -26,6 +27,7 @@ struct FlashAttentionScoreCompileInfo {
     uint64_t l1Size;
     uint64_t l0cSize;
     uint64_t l2CacheSize;
+    platform_ascendc::SocVersion socVersion;
 };
 
 uint32_t CalcTschBlockDim(uint32_t sliceNum, uint32_t aicCoreNum, uint32_t aivCoreNum);
