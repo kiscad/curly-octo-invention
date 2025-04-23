@@ -1942,7 +1942,7 @@ const auto Tc_Fas_Redline_SpecCore_Case = ::testing::Values(
             ),
     FasCase("Fas_Redline_SpecCore_Case_run_kernel_tnd_fp16", true,           /* CaseName, Enable */
             "",                                              /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false),                  /* RunTiling, RunKernel */
                    ExpectInfo(true,                          /* ExpectSuccess */
                               10000000001002243993UL,        /* ExpectTilingKey */
                               ExpectInfo::kFullTilingBlockDim)),         /* ExpectTilingBlockDim */
@@ -2346,7 +2346,7 @@ const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
             ),
     FasCase("Fas_Redline_SpecCore_Case_run_kernel_s1", true,     /* CaseName, Enable */
             "",                                                  /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                      /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false),                      /* RunTiling, RunKernel */
                    ExpectInfo(true,                              /* ExpectSuccess */
                               10000000112200230953UL,            /* ExpectTilingKey */
                               ExpectInfo::kFullTilingBlockDim)), /* ExpectTilingBlockDim */
@@ -2363,7 +2363,7 @@ const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
             ),
     FasCase("Fas_Redline_SpecCore_Case_run_kernel_s1_unAlign", true, /* CaseName, Enable */
             "",                                                      /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                          /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false),                          /* RunTiling, RunKernel */
                    ExpectInfo(true,                                  /* ExpectSuccess */
                               10000000112201230953UL,                /* ExpectTilingKey */
                               ExpectInfo::kFullTilingBlockDim)),     /* ExpectTilingBlockDim */

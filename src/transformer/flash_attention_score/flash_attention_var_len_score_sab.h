@@ -20,6 +20,10 @@
 
 // INPUT_T - means data type for input
 // T       - means data type when calc
+#define Q_EVENT0  EVENT_ID2
+#define KV_EVENT0 EVENT_ID4
+#define P_EVENT0  EVENT_ID6
+
 template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T, typename T = INPUT_T,
           CubeFormat bmm1Format = CubeFormat::NZ, MmPolicyType mmPolicyType = MmPolicyType::NORMAL,
           ImplModeEnum implMode = ImplModeEnum::AA_HIGH_PRECISION>
@@ -38,6 +42,26 @@ public:
 
     __aicore__ inline void Process();
 
+     // define matmul
+    using a1TypeL1Carry = MatmulType<TPosition::A1, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
+    using b1TypeL1Carry = MatmulType<TPosition::B1, CubeFormat::NZ, INPUT_T, true,  LayoutMode::NONE, true>;
+    using bias1TypeL1Carry = MatmulType<TPosition::GM, CubeFormat::ND, float>;
+    using c1TypeL1Carry = MatmulType<TPosition::GM, CubeFormat::ND, T>;
+    using mm1TypeL1Carry = matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, c1TypeL1Carry, bias1TypeL1Carry, CFG_EXCEED>;
+    mm1TypeL1Carry bmm1L1Carry;
+
+    using c1NzTypeL1Carry = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
+    using mm1NzTypeL1Carry = matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, c1NzTypeL1Carry, bias1TypeL1Carry, CFG_EXCEED>;
+    mm1NzTypeL1Carry bmm1NzL1Carry;
+
+    // define batchmatmul
+    using a2TypeL1Carry = MatmulType<TPosition::A1, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
+    using b2TypeL1Carry = MatmulType<TPosition::B1, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
+    using bias2TypeL1Carry = MatmulType<TPosition::GM, CubeFormat::ND, float>;
+    using c2NzTypeL1Carry = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
+    using mm2TypeL1Carry = matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_EXCEED>;
+    mm2TypeL1Carry bmm2L1Carry;
+    
 protected:
     __aicore__ inline void ComputeConstexpr();
 
@@ -53,6 +77,20 @@ protected:
     __aicore__ inline void GetSeqQlenKvlenByBoidx(int64_t boIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen);
 
     __aicore__ inline void GetS2LoopRange();
+    template <typename T2>
+    __aicore__ inline void ComputeMm1(SplitSameABExtraInfo &extraInfo, 
+                                      matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, T2, bias1TypeL1Carry, CFG_EXCEED> &bmm1);
+    __aicore__ inline void CopyInMm1AToL1(LocalTensor<INPUT_T> &l1Tensor, SplitSameABExtraInfo &extraInfo);
+    __aicore__ inline void CopyInMm1BToL1(LocalTensor<INPUT_T> &bL1Tensor, const SplitSameABExtraInfo &extraInfo, 
+                                          uint32_t subNid, uint32_t subNSize, uint32_t nSplitSize);
+    __aicore__ inline void ComputeMm2(SplitSameABExtraInfo &extraInfo,
+                                      matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_EXCEED> &bmm2);
+    __aicore__ inline void CopyInMm2AToL1(LocalTensor<INPUT_T> &al1Tensor, SplitSameABExtraInfo &extraInfo, 
+                                          uint32_t subKid, uint32_t subKSize, uint32_t kSplitSize);
+    __aicore__ inline void CopyInMm2BToL1(LocalTensor<INPUT_T> &bL1Tensor, const SplitSameABExtraInfo &extraInfo, 
+                                          uint32_t subKid, uint32_t subKSize, uint32_t kSplitSize);
+    __aicore__ inline void CopyGmToL1(LocalTensor<INPUT_T> &l1Tensor, GlobalTensor<INPUT_T> &gmSrcTensor, uint32_t srcN, 
+                                      uint32_t srcD, uint32_t srcDstride);
     // Unpack 用参数
     GM_ADDR actualSeqQlenAddr;
     GM_ADDR actualSeqKvlenAddr;
@@ -64,6 +102,24 @@ protected:
     uint64_t softmaxPingPongCnt = 0;
     GlobalTensor<int64_t> qListGm;
     GlobalTensor<int64_t> kvListGm;
+    static constexpr uint64_t SYNC_MODE2 = 2;
+    static constexpr uint64_t SYNC_C1_V1_FLAG[3] = {4, 5, 6};
+    static constexpr uint64_t SYNC_V1_C2_FLAG[3] = {7, 8, 9};
+    static constexpr uint64_t SYNC_C2_V2_FLAG[3] = {1, 2, 3};
+    static constexpr uint32_t L1_Q_SIZE = (192 * 256 * sizeof(INPUT_T));
+    static constexpr uint32_t L1_KV_SIZE = (256 * 192 * sizeof(INPUT_T));
+    static constexpr uint32_t L1_P_SIZE = (256 * 192 * sizeof(INPUT_T));
+    TBuf<TPosition::A1> queryBufL1;
+    LocalTensor<INPUT_T> qL1Tensor;
+    TBuf<TPosition::B1> kvBufL1;
+    LocalTensor<INPUT_T> kvL1Tensor;
+    TBuf<TPosition::A1> pBufL1;
+    LocalTensor<INPUT_T> pL1Tensor;
+    int64_t kCoreOffset;
+    int64_t vCoreOffset;
+    uint32_t kvL1BufIter = 0;
+    uint32_t pL1BufIter = 0;
+    bool needL1Carry = false;
 };
 
 template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T, typename T,
@@ -78,6 +134,17 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
 {
     this->InitInput(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
                     softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
+    if ASCEND_IS_AIC {
+        if (this->cubeS1BaseSize <= 256 && this->dSize == 192) {
+            this->needL1Carry = true;
+            this->bmm1L1Carry .SetSubBlockIdx(0);
+            this->bmm1L1Carry .Init(&tiling->bmm1TilingData, tPipe);
+            this->bmm1NzL1Carry .SetSubBlockIdx(0);
+            this->bmm1NzL1Carry .Init(&tiling->bmm1TilingData, tPipe);
+            this->bmm2L1Carry .SetSubBlockIdx(0);
+            this->bmm2L1Carry .Init(&tiling->bmm2TilingData, tPipe);
+        }
+    }
     this->ComputeConstexpr();
     qListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengths);
     kvListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengthsKv);
@@ -111,7 +178,14 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
         }
     }
     this->InitBuffer();
-
+    if (this->needL1Carry) {
+        this->pipe->InitBuffer(this->queryBufL1, L1_Q_SIZE);
+        qL1Tensor = this->queryBufL1.template Get<INPUT_T>();
+        this->pipe->InitBuffer(this->kvBufL1, L1_KV_SIZE * 2);
+        kvL1Tensor = this->kvBufL1.template Get<INPUT_T>();
+        this->pipe->InitBuffer(this->pBufL1, L1_P_SIZE * 2);
+        pL1Tensor = this->pBufL1.template Get<INPUT_T>();
+    }
     LocalTensor<T> apiTmpBuffer = this->commonTBuf.template Get<T>();
     DropOutBitModeInit(apiTmpBuffer);
     if (this->vecBlockIdx < this->tilingData->multiCoreParams.coreNum) {
@@ -346,6 +420,15 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
     SplitSameABExtraInfo extraInfo[3];
     int64_t taskId = 0;
     event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
+    if ASCEND_IS_AIC {
+        if (this->needL1Carry) {
+            SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT0);
+            SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT0);
+            SetFlag<HardEvent::MTE1_MTE2>(P_EVENT0);
+            SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + 1);
+            SetFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + 1);
+        }
+    }
     for (int64_t multiCoreInnerIdx = multiCoreInnerOffset; multiCoreInnerIdx < multiCoreInnerLimit;
          ++multiCoreInnerIdx) {
         this->softMaxCheckRes = SOFTMAX_CHECK_RES_DEFAULT_VALUE;
@@ -358,59 +441,123 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
                 this->softmaxPingPongCnt++;
             }
             if (taskId > 0) {
-                // 对应extraInfo[(i+2)%3]
-                this->WaitBmm1Result(extraInfo[(taskId + 2) % 3]);
+                if ASCEND_IS_AIV {
+                    CrossCoreWaitFlag(SYNC_C1_V1_FLAG[(taskId + 2) % 3]);
+                }
             }
             this->SetExtraInfo(extraInfo[taskId % 3], taskId, s2LoopCount, s2LoopLimit, multiCoreInnerIdx);
 
             if (extraInfo[taskId % 3].needNz2Nd == 1) {
-                this->IterateBmm1(extraInfo[taskId % 3], this->bmm1Nz);
-            } else {
-                this->IterateBmm1(extraInfo[taskId % 3], this->bmm1);
+                if ASCEND_IS_AIC { 
+                    if (this->needL1Carry) {
+                        this->ComputeMm1(extraInfo[taskId % 3], this->bmm1NzL1Carry);
+                    } else {
+                        this->IterateBmm1(extraInfo[taskId % 3], this->bmm1Nz);
+                    }
+                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
+                }  
+            } else {    
+                if ASCEND_IS_AIC {  
+                    if (this->needL1Carry) {
+                        this->ComputeMm1(extraInfo[taskId % 3], this->bmm1L1Carry);
+                    } else {
+                        this->IterateBmm1(extraInfo[taskId % 3], this->bmm1);
+                    }                    
+                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
+                }  
             }
 
             if (taskId > 0) {
-                this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
-                SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+                if ASCEND_IS_AIV {
+                    this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
+                    SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);                
+                    CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
+                }       
             }
-
             if (taskId > 1) {
-                // 对应extraInfo[(i+1)%3]
-                this->WaitBmm2Result(extraInfo[(taskId + 1) % 3]);
+                if ASCEND_IS_AIV {
+                    CrossCoreWaitFlag(SYNC_C2_V2_FLAG[(taskId + 1) % 3]);
+                }
             }
 
             if (taskId > 0) {
-                WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-                this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
+                if ASCEND_IS_AIV {
+                    WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+                }
+                
+                if ASCEND_IS_AIC {
+                    CrossCoreWaitFlag(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
+                    if (this->needL1Carry) {
+                        this->ComputeMm2(extraInfo[(taskId + 2) % 3], this->bmm2L1Carry);
+                    } else {
+                        this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
+                    }
+                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
+                }      
             }
-
+            
             if (taskId > 1) {
-                this->ProcessVec2(extraInfo[(taskId + 1) % 3]);
+                if ASCEND_IS_AIV {
+                    this->ProcessVec2(extraInfo[(taskId + 1) % 3]);
+                }
             }
             taskId++;
         }
     }
     if (taskId >= 1) {
-        // 对应extraInfo[(i+2)%3]
         this->softMaxCheckRes = SOFTMAX_CHECK_RES_DEFAULT_VALUE;
-        this->WaitBmm1Result(extraInfo[(taskId + 2) % 3]);
-        this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
-        SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-        if (taskId > 1) {
-            // 对应extraInfo[(i+1)%3]
-            this->WaitBmm2Result(extraInfo[(taskId + 1) % 3]);
+        if ASCEND_IS_AIV {
+            CrossCoreWaitFlag(SYNC_C1_V1_FLAG[(taskId + 2) % 3]);
+            this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
+            SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+            CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
         }
-        WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-        this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
         if (taskId > 1) {
-            this->ProcessVec2(extraInfo[(taskId + 1) % 3]);
+            if ASCEND_IS_AIV {
+                CrossCoreWaitFlag(SYNC_C2_V2_FLAG[(taskId + 1) % 3]);
+            }
+        }
+        if ASCEND_IS_AIV {
+            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+        }
+        if ASCEND_IS_AIC {
+            CrossCoreWaitFlag(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
+            if (this->needL1Carry) {
+                this->ComputeMm2(extraInfo[(taskId + 2) % 3], this->bmm2L1Carry);
+            } else {
+                this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
+            }
+            CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
+        }     
+        if (taskId > 1) {
+            if ASCEND_IS_AIV {
+                this->ProcessVec2(extraInfo[(taskId + 1) % 3]);
+            }
         }
     }
     taskId++;
     if (taskId >= 2) {
-        // 对应extraInfo[(i+1)%3]
-        this->WaitBmm2Result(extraInfo[(taskId + 1) % 3]);
-        this->ProcessVec2(extraInfo[(taskId + 1) % 3]);
+        if ASCEND_IS_AIV {
+            CrossCoreWaitFlag(SYNC_C2_V2_FLAG[(taskId + 1) % 3]);
+            this->ProcessVec2(extraInfo[(taskId + 1) % 3]);
+        }
+    }
+    if ASCEND_IS_AIC {
+        if (this->needL1Carry) {
+            if (taskId >= 2) {
+                WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0);
+                WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (this->kvL1BufIter % 2));
+                WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (this->pL1BufIter % 2));
+                WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (this->kvL1BufIter % 2) ^ 1);
+                WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (this->pL1BufIter % 2) ^ 1);
+            } else {
+                WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0);
+                WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0);
+                WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0);
+                WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + 1);
+                WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + 1);
+            }
+        }
     }
 };
 
@@ -505,6 +652,216 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
     }
     extraInfo.needNz2Nd = (extraInfo.s2RealSize % 64 == 0) ? 0 : 1;
     return;
+}
+
+template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, ImplModeEnum implMode>
+template <typename T2>
+__aicore__ inline void
+FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, implMode>::ComputeMm1(SplitSameABExtraInfo &extraInfo, 
+                                    matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, T2, bias1TypeL1Carry, CFG_EXCEED> &bmm1) {
+
+    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
+        bmm1.SetSelfDefineData(AscendC::MM1_INDEX);
+    }
+    bmm1.SetOrgShape(extraInfo.cubeS1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
+
+    LocalTensor<INPUT_T> qTensor = qL1Tensor;
+
+    if (extraInfo.s2LoopCount == 0) { // first loop
+        WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT0);
+        CopyInMm1AToL1(qTensor, extraInfo);
+        SetFlag<HardEvent::MTE2_MTE1>(Q_EVENT0);
+        WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT0);
+    }
+    
+    // 计算gm上的offset
+    int64_t bOffset = 0;
+    int64_t n2Offset = 0;
+    int64_t s2Offset = 0;
+
+    bOffset = extraInfo.s2SizeAcc * this->n2D;
+    s2Offset = extraInfo.s2StartIdx * this->n2D + extraInfo.s2LoopCount * this->s2BaseNratioN2D;
+    n2Offset = extraInfo.n2oIdx * this->dSize;
+
+    this->kCoreOffset = bOffset + n2Offset + s2Offset;
+
+    const uint32_t nSplitSize = 256; // n方向切分
+    uint32_t nloops = (extraInfo.s2RealSize + nSplitSize - 1) / nSplitSize;
+    uint32_t nTail = extraInfo.s2RealSize - (nloops - 1) * nSplitSize;
+    uint32_t subNSizeAct = nSplitSize;
+
+    for (uint32_t n = 0; n < nloops; n++) {
+        if (n == nloops - 1) {
+            subNSizeAct = nTail;
+        }
+ 
+        WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
+        LocalTensor<INPUT_T> kTensor = kvL1Tensor[(kvL1BufIter % 2) * (L1_KV_SIZE / sizeof(INPUT_T))];
+ 
+        CopyInMm1BToL1(kTensor, extraInfo, n, subNSizeAct, nSplitSize); // 拷贝 256 * 192
+
+        SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
+        WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
+        bmm1.SetTensorA(qTensor);
+        bmm1.SetTensorB(kTensor, true);
+        bmm1.SetTail(extraInfo.cubeS1RealSize, subNSizeAct);
+
+        if(extraInfo.needNz2Nd == 1){
+            bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2][extraInfo.cubeS1RealSize * n * nSplitSize]);
+        }else{
+            bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2][n * nSplitSize]);
+        }
+        bmm1.End();
+        SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
+        kvL1BufIter++;
+    }
+    if (extraInfo.s2LoopCount == extraInfo.s2LoopLimit) {
+        SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT0);
+    }
+}
+
+template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, ImplModeEnum implMode>
+__aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                                       bmm1Format, mmPolicyType, implMode>::ComputeMm2(SplitSameABExtraInfo &extraInfo,
+                                                            matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_EXCEED> &bmm2)
+{
+    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
+        bmm2.SetSelfDefineData(AscendC::MM2_INDEX);
+    }
+
+    bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->d2Size);
+
+    int64_t bOffset = 0;
+    int64_t n2Offset = 0;
+    int64_t s2Offset = 0;
+
+    bOffset = extraInfo.s2SizeAcc * this->n2D2;
+    s2Offset = extraInfo.s2StartIdx * this->n2D2 + extraInfo.s2LoopCount * this->s2BaseNratioSize * this->n2D2;
+    n2Offset = extraInfo.n2oIdx * this->d2Size;
+
+    this->vCoreOffset = bOffset + n2Offset + s2Offset;
+
+    // 切K
+    uint32_t kSplitSize = 192;
+    uint32_t kloops = (extraInfo.s2RealSize + kSplitSize - 1) / kSplitSize;
+    uint32_t kTail = extraInfo.s2RealSize - (kloops - 1) * kSplitSize;
+    uint32_t subKSizeAct = kSplitSize;
+    uint32_t subKSizeActAligned = CeilDiv(subKSizeAct, 16) * 16;
+    for (uint32_t k = 0; k < kloops; k++) {// 224 循环
+        if (k == kloops - 1) {
+            subKSizeAct = kTail;
+            subKSizeActAligned = CeilDiv(kTail, 16) * 16;
+        }
+    
+        WaitFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (pL1BufIter%2));
+        LocalTensor<INPUT_T> pTensor = pL1Tensor[(pL1BufIter%2) * (L1_P_SIZE / sizeof(INPUT_T))];
+        CopyInMm2AToL1(pTensor, extraInfo, k, subKSizeActAligned, kSplitSize); // s1 * kSplitSize
+
+        SetFlag<HardEvent::MTE2_MTE1>(P_EVENT0 + (pL1BufIter%2));
+        WaitFlag<HardEvent::MTE2_MTE1>(P_EVENT0 + (pL1BufIter%2));
+        bmm2.SetTensorA(pTensor);
+
+        WaitFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
+        LocalTensor vTensor = kvL1Tensor[(kvL1BufIter % 2) * (L1_KV_SIZE / sizeof(INPUT_T))];
+        CopyInMm2BToL1(vTensor, extraInfo, k, subKSizeAct, kSplitSize); // kSplitSize * dSize
+        SetFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
+        WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
+
+        bmm2.SetTensorB(vTensor);
+        bmm2.SetTail(extraInfo.cubeS1RealSize, this->d2Size, subKSizeActAligned);
+        if(k==0){
+            bmm2.template IterateAll<false>(this->mm2Res[extraInfo.taskIdMod2], 0);
+        }else {
+            bmm2.template IterateAll<false>(this->mm2Res[extraInfo.taskIdMod2], 1);
+        }
+        bmm2.End();
+
+        SetFlag<HardEvent::MTE1_MTE2>(KV_EVENT0 + (kvL1BufIter % 2));
+        SetFlag<HardEvent::MTE1_MTE2>(P_EVENT0 + (pL1BufIter % 2));
+        kvL1BufIter++;
+        pL1BufIter++;
+    }
+}
+
+template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, ImplModeEnum implMode>
+__aicore__ inline void 
+FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, implMode>::CopyInMm1AToL1(LocalTensor<INPUT_T> &l1Tensor,
+                                                                                    SplitSameABExtraInfo &extraInfo)
+{
+    // 计算gm上的offset
+    int64_t bOffset = 0;
+
+    // s1需要考虑inner轴的影响
+    int64_t s1Offset = 0;
+    int64_t n2Offset = 0;
+    int64_t gOffset = 0;
+    bOffset = extraInfo.s1SizeAcc * this->n2GD;
+    s1Offset = extraInfo.s1oIdx * this->s1BaseN2GD;
+    n2Offset = extraInfo.n2oIdx * this->gD;
+    gOffset = extraInfo.goIdx * this->dSize;
+    
+    this->qCoreOffset = bOffset + n2Offset + gOffset + s1Offset;
+    extraInfo.qCoreOffset = this->qCoreOffset;
+    auto srcGm = this->queryGm[extraInfo.qCoreOffset];
+    CopyGmToL1(l1Tensor, srcGm, extraInfo.cubeS1RealSize, this->dSize, this->n2GD);
+}
+
+template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, ImplModeEnum implMode>
+__aicore__ inline void 
+FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, implMode>::CopyInMm1BToL1(LocalTensor<INPUT_T> &bL1Tensor,
+                                                                                const SplitSameABExtraInfo &extraInfo, uint32_t subNid, uint32_t subNSize, uint32_t nSplitSize)
+{
+    auto srcGm = this->keyGm[this->kCoreOffset + subNid * nSplitSize * this->n2D];
+    CopyGmToL1(bL1Tensor, srcGm, subNSize, this->dSize, this->n2D);
+}
+
+template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, ImplModeEnum implMode>
+__aicore__ inline void 
+FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, implMode>::CopyInMm2AToL1(LocalTensor<INPUT_T> &al1Tensor,
+                                                                                    SplitSameABExtraInfo &extraInfo, uint32_t subKid, uint32_t subKSize, uint32_t kSplitSize)
+{
+    int64_t cubeS1RealSizeAligned = CeilDiv(extraInfo.cubeS1RealSize, 16) * 16; 
+    auto srcGm = this->stage1Res[extraInfo.taskIdMod2][cubeS1RealSizeAligned*subKid*kSplitSize];        
+    DataCopy(al1Tensor, srcGm, cubeS1RealSizeAligned*subKSize);
+}
+
+template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, ImplModeEnum implMode>
+__aicore__ inline void 
+FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, implMode>::CopyInMm2BToL1(LocalTensor<INPUT_T> &bL1Tensor,
+                                                                                const SplitSameABExtraInfo &extraInfo, uint32_t subKid, uint32_t subKSize, uint32_t kSplitSize)
+{   
+    auto srcGm = this->valueGm[this->vCoreOffset + subKid * kSplitSize * this->n2D2];
+    CopyGmToL1(bL1Tensor, srcGm, subKSize, this->d2Size, this->n2D2);
+}
+
+template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, ImplModeEnum implMode>
+__aicore__ inline void 
+FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, implMode>::CopyGmToL1(LocalTensor<INPUT_T> &l1Tensor, GlobalTensor<INPUT_T> &gmSrcTensor,
+                                                     uint32_t srcN, uint32_t srcD, uint32_t srcDstride)
+{
+    Nd2NzParams nd2nzPara;
+    nd2nzPara.ndNum = 1;
+    nd2nzPara.nValue = srcN; // 行数
+    nd2nzPara.dValue = srcD;
+    nd2nzPara.srcDValue = srcDstride;
+    nd2nzPara.dstNzC0Stride = CeilDiv(srcN, 16) * 16; // 对齐到16 单位block
+    nd2nzPara.dstNzNStride = 1;
+    nd2nzPara.srcNdMatrixStride = 0;
+    nd2nzPara.dstNzMatrixStride = 0;
+    AscendC::DataCopy(l1Tensor, gmSrcTensor, nd2nzPara);
 }
 
 #endif // FLASH_ATTENTION_VAR_LEN_SCORE_SAB_H

@@ -26,6 +26,8 @@
 #include "pse.h"
 
 using matmul::MatmulType;
+using AscendC::CrossCoreSetFlag;
+using AscendC::CrossCoreWaitFlag;
 
 struct SplitSameABExtraInfo {
     int64_t s2StartIdx;
@@ -110,23 +112,20 @@ public:
     using b1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, true,  LayoutMode::NONE, true>;
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c1Type = MatmulType<TPosition::GM, CubeFormat::ND, T>;
-    matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, CFG_EXCEED,
-                   matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                   MatmulPolicySelector<mmPolicyType>::template Result> bmm1;
+    using mm1Type = matmul::MatmulImpl<a1Type, b1Type, c1Type, bias1Type, CFG_EXCEED>;
+    mm1Type bmm1;
 
     using c1NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
-    matmul::Matmul<a1Type, b1Type, c1NzType, bias1Type, CFG_EXCEED,
-                   matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                   MatmulPolicySelector<mmPolicyType>::template Result> bmm1Nz;
+    using mm1NzType = matmul::MatmulImpl<a1Type, b1Type, c1NzType, bias1Type, CFG_EXCEED>;
+    mm1NzType bmm1Nz;
 
     // define batchmatmul
     using a2Type = MatmulType<TPosition::GM, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
-    matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED,
-                   matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                   MatmulPolicySelector<mmPolicyType>::template Result> bmm2;
+    using mm2Type = matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED>;
+    mm2Type bmm2;
 
 protected:
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
@@ -135,12 +134,8 @@ protected:
                                      __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut,
                                      __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
                                      const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe);
-    __aicore__ inline void WaitBmm1Result(SplitSameABExtraInfo &extraInfo);
-    __aicore__ inline void WaitBmm2Result(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void IterateBmm2(SplitSameABExtraInfo &extraInfo,
-                                       matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED,
-                                       matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                                       MatmulPolicySelector<mmPolicyType>::template Result> &bmm2);
+                                       matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED> &bmm2);
     __aicore__ inline void NdToNz(SplitSameABExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
                                   LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx);
     __aicore__ inline void SetExtraInfo(SplitSameABExtraInfo &extraInfo, int64_t taskId, int64_t s2LoopCount,
@@ -151,19 +146,13 @@ protected:
     __aicore__ inline void ComputeAxisIdx(int64_t multiCoreInnerIdx);
     template <typename T2>
     __aicore__ inline void IterateBmm1(SplitSameABExtraInfo &extraInfo,
-                                       matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
-                                       matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                                       MatmulPolicySelector<mmPolicyType>::template Result> &bmm1);
+                                       matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1);
     template <typename T2>
     __aicore__ inline void Bmm1SetTensorA(SplitSameABExtraInfo &extraInfo,
-                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
-                                          matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                                          MatmulPolicySelector<mmPolicyType>::template Result> &bmm1);
+                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1);
     template <typename T2>
     __aicore__ inline void SetBmm1TensorB(SplitSameABExtraInfo &extraInfo,
-                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
-                                          matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                                          MatmulPolicySelector<mmPolicyType>::template Result> &bmm1);
+                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1);
     __aicore__ inline void ComputeBmm1Tail(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void ProcessVec1(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void CopyInAttenMask(SplitSameABExtraInfo &extraInfo, int64_t loopIdx, int64_t maskOffset,
@@ -323,6 +312,11 @@ protected:
     int64_t attenMaskOffsetPre = 0;
     PseInfo pseInfo = {0};
     DropMaskInfo dropMaskInfo = {0};
+
+    static constexpr uint64_t SYNC_MODE2 = 2;
+    static constexpr uint64_t SYNC_C1_V1_FLAG[3] = {4, 5, 6};
+    static constexpr uint64_t SYNC_V1_C2_FLAG[3] = {7, 8, 9};
+    static constexpr uint64_t SYNC_C2_V2_FLAG[3] = {1, 2, 3};
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -369,9 +363,24 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
                                                         const FlashAttentionScoreGeneralTilingData *__restrict tiling,
                                                         TPipe *tPipe)
 {
-    this->vecBlockIdx = GetBlockIdx();
-    this->cubeBlockIdx = this->vecBlockIdx / 2;
-    this->cubeSubIdx = this->vecBlockIdx % 2;
+    if ASCEND_IS_AIV {
+        this->vecBlockIdx = GetBlockIdx(); // vec:0-47
+        this->cubeBlockIdx = this->vecBlockIdx / 2;
+        this->cubeSubIdx = this->vecBlockIdx % 2;
+    } else {
+        this->cubeBlockIdx = GetBlockIdx(); // cube:0-23
+        this->vecBlockIdx = this->cubeBlockIdx * 2;
+    }
+
+    if ASCEND_IS_AIC {
+        this->bmm1.SetSubBlockIdx(0);
+        this->bmm1.Init(&tiling->bmm1TilingData, tPipe);
+        this->bmm1Nz.SetSubBlockIdx(0);
+        this->bmm1Nz.Init(&tiling->bmm1TilingData, tPipe);
+        this->bmm2.SetSubBlockIdx(0);
+        this->bmm2.Init(&tiling->bmm2TilingData, tPipe);
+    }
+
     this->pipe = tPipe;
     this->SetTiling(tiling);
 
@@ -714,39 +723,57 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
         for (int64_t s2LoopCount = 0; s2LoopCount <= s2LoopLimit; ++s2LoopCount) {
             if (taskId >= 1 && notLast) {
                 // 对应extraInfo[(i+2)%3]
-                WaitBmm1Result(extraInfo[(taskId + 2) % 3]);
+                if ASCEND_IS_AIV {
+                    CrossCoreWaitFlag(SYNC_C1_V1_FLAG[(taskId + 2) % 3]);
+                }
             }
 
             if (notLastTwoLoop) {
                 this->SetExtraInfo(extraInfo[taskId % 3], taskId, s2LoopCount, s2LoopLimit, multiCoreInnerIdx);
-                if constexpr (bmm1Format == CubeFormat::NZ) {
-                    if (extraInfo[taskId % 3].needNz2Nd == 1) {
-                        this->IterateBmm1(extraInfo[taskId % 3], this->bmm1Nz);
+                if ASCEND_IS_AIC {
+                    if constexpr (bmm1Format == CubeFormat::NZ) {
+                        if (extraInfo[taskId % 3].needNz2Nd == 1) {
+                            this->IterateBmm1(extraInfo[taskId % 3], this->bmm1Nz);
+                        } else {
+                            this->IterateBmm1(extraInfo[taskId % 3], this->bmm1);
+                        }
                     } else {
                         this->IterateBmm1(extraInfo[taskId % 3], this->bmm1);
                     }
-                } else {
-                    this->IterateBmm1(extraInfo[taskId % 3], this->bmm1);
+                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
                 }
             }
 
             if (taskId > 0 && notLast) {
-                this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
-                SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+                if ASCEND_IS_AIV {
+                    this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
+                    SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);                
+                    CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
+                }
             }
 
             if (taskId > 1) {
                 // 对应extraInfo[(i+1)%3]
-                WaitBmm2Result(extraInfo[(taskId + 1) % 3]);
+                if ASCEND_IS_AIV {
+                    CrossCoreWaitFlag(SYNC_C2_V2_FLAG[(taskId + 1) % 3]);
+                }
             }
 
             if (taskId > 0 && notLast) {
-                WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-                this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
+                if ASCEND_IS_AIV {
+                    WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+                }
+                if ASCEND_IS_AIC {
+                    CrossCoreWaitFlag(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
+                    this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
+                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
+                }     
             }
 
             if (taskId > 1) {
-                this->ProcessVec2(extraInfo[(taskId + 1) % 3]);
+                if ASCEND_IS_AIV {
+                    this->ProcessVec2(extraInfo[(taskId + 1) % 3]);
+                }
             }
             taskId++;
         }
@@ -766,23 +793,6 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     this->s1oIdx = multiCoreInnerIdx % this->s1OuterSize;
     this->s1Size = this->tilingData->inputParams.s1Size;
     this->s2Size = this->tilingData->inputParams.s2Size;
-}
-
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
-__aicore__ inline void
-FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                bmm1Format, mmPolicyType>::WaitBmm1Result(SplitSameABExtraInfo &extraInfo)
-{
-    if constexpr (bmm1Format == CubeFormat::NZ) {
-        if (extraInfo.needNz2Nd == 1) {
-            this->bmm1Nz.WaitIterateAll();
-            this->bmm1Nz.End();
-            return;
-        }
-    }
-    this->bmm1.WaitIterateAll();
-    this->bmm1.End();
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -869,9 +879,7 @@ template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format, mmPolicyType>::IterateBmm1(SplitSameABExtraInfo &extraInfo, 
-                                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
-                                                          matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                                                          MatmulPolicySelector<mmPolicyType>::template Result> &bmm1)
+                                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1)
 {
     if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
         bmm1.SetSelfDefineData(AscendC::MM1_INDEX);
@@ -881,6 +889,7 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     this->Bmm1SetTensorA(extraInfo, bmm1);
     this->SetBmm1TensorB(extraInfo, bmm1);
     bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], false, false, true);
+    bmm1.End();
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -889,9 +898,7 @@ template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format, mmPolicyType>::Bmm1SetTensorA(SplitSameABExtraInfo &extraInfo,
-                                                             matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
-                                                             matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                                                             MatmulPolicySelector<mmPolicyType>::template Result> &bmm1)
+                                                             matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1)
 {
     // 计算gm上的offset
     int64_t bOffset = 0;
@@ -935,9 +942,7 @@ template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format, mmPolicyType>::SetBmm1TensorB(SplitSameABExtraInfo &extraInfo,
-                                                             matmul::Matmul<a1Type, b1Type, T2, bias1Type, CFG_EXCEED,
-                                                             matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                                                             MatmulPolicySelector<mmPolicyType>::template Result> &bmm1)
+                                                             matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1)
 {
     // 计算gm上的offset
     int64_t bOffset = 0;
@@ -1841,23 +1846,11 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     }
 }
 
-
-template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
-__aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                    bmm1Format, mmPolicyType>::WaitBmm2Result(SplitSameABExtraInfo &extraInfo)
-{
-    this->bmm2.WaitIterateAll();
-    this->bmm2.End();
-}
-
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                         bmm1Format, mmPolicyType>::IterateBmm2(SplitSameABExtraInfo &extraInfo,
-                                            matmul::Matmul<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED,
-                                            matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                                            MatmulPolicySelector<mmPolicyType>::template Result> &bmm2)
+                                            matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED> &bmm2)
 {
     if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
         bmm2.SetSelfDefineData(AscendC::MM2_INDEX);
@@ -1897,6 +1890,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
     bmm2.SetTail(extraInfo.cubeS1RealSize, this->d2Size, extraInfo.s2RealSize);
 
     bmm2.template IterateAll<false>(this->mm2Res[extraInfo.taskIdMod2], false, false, true);
+    bmm2.End();
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
