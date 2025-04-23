@@ -112,7 +112,9 @@ public:
                 uint8_t tscmIdx = (flag.rightBufIdx >> 1 << 2) + 1 - flag.rightBufIdx;
                 LocalTensor<TransT> l1 = MATMUL_MODULE(CubeInBuffer)->AllocTensor(tscmIdx);
                 GlobalTensor<TransT> aGlobal;
-                __gm__ SrcT* nextGmAddr_ = reinterpret_cast<__gm__ SrcT*>(flag.nextAddr);
+                uint64_t actualNextAddr = flag.offsetSign ? (uint64_t)(srcGlobalAddr_ + flag.curNextAddrOffset) :
+                                          (uint64_t)(srcGlobalAddr_ - flag.curNextAddrOffset);
+                __gm__ SrcT* nextGmAddr_ = reinterpret_cast<__gm__ SrcT*>(actualNextAddr);
                 aGlobal.SetGlobalBuffer(nextGmAddr_);
                 Nd2NzParams nd2nzParams;
                 nd2nzParams.ndNum = 1;

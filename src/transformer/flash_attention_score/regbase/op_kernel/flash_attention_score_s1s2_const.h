@@ -320,7 +320,6 @@ protected:
     __aicore__ inline void SetS1Base64PrefetchRightArgs(RunInfo &runInfo, FAFlagData &flag);
     __aicore__ inline void SetPrefetchRightArgs(RunInfo &runInfo, FAFlagData &flag, bool isLast);
     /* 左矩阵的预取，存在一定的收益，目前暂时不开启。 1 10 4096 77的case可以提升300cycle, 1 16 7680 16的case可以提升400cycle */
-    __aicore__ inline void SetPrefetchLeftArgs(RunInfo &runInfo, FAFlagData &flag, bool isLast);
     __aicore__ inline void IterateBmm1(RunInfo &runInfo, FAFlagData &flag, bool isLast);
     __aicore__ inline void WaitBmm1Result();
     __aicore__ inline void IterateBmm2(RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor);
@@ -1436,36 +1435,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetPref
     // 预取
     flag.copyCurrent = (runInfo.taskId == 0);
     flag.copyNext = !isLast;
-    flag.nextAddr = (uint64_t)(this->keyGm.GetPhyAddr() + nextKeyOffset);
-}
-
-S1S2_TEMPLATE
-__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetPrefetchLeftArgs(
-    RunInfo &runInfo, FAFlagData &flag, bool isLast) {
-    int64_t nextQueryOffset = 0;
-    if (constInfo.layoutType == (uint8_t) LayOutTypeEnum::LAYOUT_BNSD) {
-        nextQueryOffset = runInfo.qCoreOffset + runInfo.s1RealSize * constInfo.dSize;
-    } else {
-        int64_t nextMultiCoreIdx = runInfo.multiCoreInnerIdx + 1;
-        int64_t boIdxNext = (nextMultiCoreIdx) / constInfo.n2GS1o;
-        int64_t n1oIdxNext = (nextMultiCoreIdx) % constInfo.n2GS1o / constInfo.s1OuterSize;
-        int64_t s1oIdxNext = (nextMultiCoreIdx) % constInfo.s1OuterSize;
-        if (constInfo.layoutType == (uint8_t) LayOutTypeEnum::LAYOUT_BSH) {
-            nextQueryOffset = boIdxNext * constInfo.n2GS1D + n1oIdxNext * constInfo.dSize +
-                              s1oIdxNext * constInfo.s1BaseN2GD;
-        } else {
-            /* SBH */
-            nextQueryOffset = boIdxNext * constInfo.n2GD + n1oIdxNext * constInfo.dSize +
-                              s1oIdxNext * constInfo.s1BaseBN2GD;
-        }
-    }
-
-    flag.nextAddr = (uint64_t)(this->queryGm.GetPhyAddr() + nextQueryOffset);
-    flag.nextMOrN = Min(s1BaseSize, constInfo.s1Size -
-                                    ((runInfo.s1oIdx + 1) % constInfo.s1OuterSize) * s1BaseSize);
-    // S2常驻时，可以做左矩阵预取
-    flag.copyCurrent = (runInfo.taskId == 0);
-    flag.copyNext = !isLast;
+    flag.offsetSign = nextKeyOffset > keyOffset[runInfo.taskIdMod3] ? 1 : 0;
+    flag.curNextAddrOffset = flag.offsetSign ? (uint64_t)(nextKeyOffset - keyOffset[runInfo.taskIdMod3]) :
+                    (uint64_t)(keyOffset[runInfo.taskIdMod3] - nextKeyOffset);
 }
 
 S1S2_TEMPLATE
@@ -1993,7 +1965,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
         flag.copyCurrent = 1;
         flag.copyNext = 0;
     } else {
-        flag.nextAddr = (uint64_t)(this->valueGm.GetPhyAddr() + keyOffset[(runInfo.taskId + 1) % 3]);
+        flag.offsetSign = keyOffset[(runInfo.taskId + 1) % 3] > currentValueOffset ? 1 : 0;
+        flag.curNextAddrOffset = flag.offsetSign ? (uint64_t)(keyOffset[(runInfo.taskId + 1) % 3] - currentValueOffset) :
+                        (uint64_t)(currentValueOffset - keyOffset[(runInfo.taskId + 1) % 3]);
     }
     /* value的BufIdx永远是Key的+2, key的index在dn场景下是左矩阵的index */
     if constexpr (useDn) {
