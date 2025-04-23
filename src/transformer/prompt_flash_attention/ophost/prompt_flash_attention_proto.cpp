@@ -1,11 +1,11 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License. 
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 /*!
@@ -17,77 +17,122 @@
 #include "log/ops_log.h"
 
 using namespace ge;
-namespace {
-const uint32_t ATTR_INPUT_LAYOUT_INDEX = 4;
-}  // namespace
 namespace ops {
-static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext* context) {
-  OPS_LOG_I(context->GetNodeName(), "Enter PromptFlashAttention infershape impl.");
-  // query shape : (B, S, H)
-  const gert::Shape* query_shape = context->GetInputShape(0);
-  const gert::Shape* value_shape = context->GetInputShape(2);
-  OPS_LOG_E_IF_NULL(context, query_shape, return ge::GRAPH_FAILED)
-  OPS_LOG_E_IF_NULL(context, value_shape, return ge::GRAPH_FAILED)
+static constexpr uint32_t PFA_LAYOUT_DIM0 = 0;
+static constexpr uint32_t PFA_LAYOUT_DIM1 = 1;
+static constexpr uint32_t PFA_LAYOUT_DIM2 = 2;
+static constexpr uint32_t PFA_LAYOUT_DIM3 = 3;
+static constexpr uint32_t PFA_QUERY_INDEX = 0;
+static constexpr uint32_t PFA_KEY_INDEX = 1;
+static constexpr uint32_t PFA_VALUE_INDEX = 2;
+static constexpr uint32_t PFA_LAYOUT_BNSD_BSND_DIMS = 4;
+static constexpr uint32_t PFA_LAYOUT_TND_DIMS = 3;
+static constexpr uint32_t PFA_LAYOUT_SH_DIMS = 2;
+static constexpr uint32_t PFA_LAYOUT_BSH_DIMS = 3;
+static constexpr uint32_t PFA_LAYOUT_NSD_DIMS = 3;
+static constexpr uint32_t PFA_LAYOUT_BNSD_DIMS = 4;
+static constexpr uint32_t PFA_LAYOUT_BSND_DIMS = 4;
+static constexpr uint32_t PFA_ATTENTION_OUT_INDEX = 0;
+static constexpr uint32_t PFA_ATTR_INPUT_LAYOUT_INDEX = 4;
+static constexpr uint32_t PFA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX = 5;
+static constexpr uint32_t PFA_INPUT_ACTUAL_SEQ_LENGTHS_KV_INDEX = 6;
+static constexpr uint32_t PFA_QUANT_SCALE2_INDEX = 10;
+} // namespace ops
+namespace ops {
+static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *context)
+{
+    OPS_LOG_D(context->GetNodeName(), "Enter PromptFlashAttention inferShape impl.");
+    // query shape : (B, S, H)
+    const gert::Shape *queryShape = context->GetInputShape(PFA_QUERY_INDEX);
+    OPS_LOG_E_IF_NULL(context, queryShape, return ge::GRAPH_FAILED)
 
-  // attentionOut: (B, S, H)
-  gert::Shape* attentionOutShape = context->GetOutputShape(0);
-  OPS_LOG_E_IF_NULL(context, attentionOutShape, return ge::GRAPH_FAILED)
+    // value shape
+    const gert::Shape *valueShape = context->GetInputShape(PFA_VALUE_INDEX);
+    OPS_LOG_E_IF_NULL(context, valueShape, return ge::GRAPH_FAILED)
 
-  // Get attr
-  auto attrs = context->GetAttrs();
-  OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED)
-  std::string inputLayout = std::string(attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX));
+    // attentionOut: (B, S, H)
+    gert::Shape *attentionOutShape = context->GetOutputShape(PFA_ATTENTION_OUT_INDEX);
+    OPS_LOG_E_IF_NULL(context, attentionOutShape, return ge::GRAPH_FAILED)
 
-  // Set output shape
-  if (inputLayout == "BNSD_BSND") {
-    *attentionOutShape = *query_shape;
-    attentionOutShape->SetDim(0, query_shape->GetDim(0));
-    attentionOutShape->SetDim(1, query_shape->GetDim(2));       // 2: Obtain the second dimension
-    attentionOutShape->SetDim(2, query_shape->GetDim(1));       // 2: DIM_NUM_2
-    attentionOutShape->SetDim(3, query_shape->GetDim(3));       // 3: DIM_NUM_3
-  } else if (inputLayout == "TND") {
-    *attentionOutShape = *query_shape;
-    attentionOutShape->SetDim(0, query_shape->GetDim(0));
-    attentionOutShape->SetDim(1, query_shape->GetDim(1));
-    attentionOutShape->SetDim(2, value_shape->GetDim(2));
-  } else {
-    *attentionOutShape = *query_shape;
-  }
-  OPS_LOG_I(context->GetNodeName(), "PromptFlashAttention infershape end.");
-  return GRAPH_SUCCESS;
+    *attentionOutShape = *queryShape;
+
+    // Get attr
+    auto attrs = context->GetAttrs();
+    OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED)
+    const char *inputLayoutPtr = attrs->GetAttrPointer<char>(PFA_ATTR_INPUT_LAYOUT_INDEX);
+    OPS_LOG_E_IF_NULL(context, inputLayoutPtr, return ge::GRAPH_FAILED)
+
+    // Set output shape
+    if (strcmp(inputLayoutPtr, "BNSD_BSND") == 0) {
+        if (queryShape->GetDimNum() != PFA_LAYOUT_BNSD_BSND_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BNSD_BSND, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        (*attentionOutShape)[PFA_LAYOUT_DIM0] = (*queryShape)[PFA_LAYOUT_DIM0];
+        (*attentionOutShape)[PFA_LAYOUT_DIM1] = (*queryShape)[PFA_LAYOUT_DIM2];
+        (*attentionOutShape)[PFA_LAYOUT_DIM2] = (*queryShape)[PFA_LAYOUT_DIM1];
+        (*attentionOutShape)[PFA_LAYOUT_DIM3] = (*queryShape)[PFA_LAYOUT_DIM3];
+    } else if (strcmp(inputLayoutPtr, "TND") == 0) {
+        if (queryShape->GetDimNum() != PFA_LAYOUT_TND_DIMS || valueShape->GetDimNum() != PFA_LAYOUT_TND_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout TND, queryDims(%zu) valueDims(%zu) must be 3!",
+                queryShape->GetDimNum(), valueShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        (*attentionOutShape)[PFA_LAYOUT_DIM0] = (*queryShape)[PFA_LAYOUT_DIM0];
+        (*attentionOutShape)[PFA_LAYOUT_DIM1] = (*queryShape)[PFA_LAYOUT_DIM1];
+        (*attentionOutShape)[PFA_LAYOUT_DIM2] = (*valueShape)[PFA_LAYOUT_DIM2];
+    } else if (strcmp(inputLayoutPtr, "SH") == 0) {
+        if (queryShape->GetDimNum() != PFA_LAYOUT_SH_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout SH, queryDims(%zu) must be 2!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else if (strcmp(inputLayoutPtr, "BSH") == 0) {
+        if (queryShape->GetDimNum() != PFA_LAYOUT_BSH_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BSH, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else if (strcmp(inputLayoutPtr, "NSD") == 0) {
+        if (queryShape->GetDimNum() != PFA_LAYOUT_NSD_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout NSD, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else if (strcmp(inputLayoutPtr, "BNSD") == 0) {
+        if (queryShape->GetDimNum() != PFA_LAYOUT_BNSD_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BNSD, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else if (strcmp(inputLayoutPtr, "BSND") == 0) {
+        if (queryShape->GetDimNum() != PFA_LAYOUT_BSND_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BSND, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else {
+        OPS_LOG_E(context->GetNodeName(), "Invalid input layout: %s, not support!", inputLayoutPtr);
+        return ge::GRAPH_FAILED;
+    }
+
+    OPS_LOG_D(context->GetNodeName(), "PromptFlashAttention inferShape end.");
+    return GRAPH_SUCCESS;
 }
 
-static ge::graphStatus InferDataTypePromptFlashAttention(gert::InferDataTypeContext* context) {
-  OPS_LOG_I(context->GetNodeName(), "Enter PromptFlashAttention infershape impl.");
-  // default set q's dtype as ifa's output type
-  ge::DataType outputType = context->GetInputDataType(0);
-  if (context->GetOptionalInputDataType(9) != ge::DT_UNDEFINED) { // 9 is quant_scale2's index
-    outputType = ge::DT_INT8;
-  } else if (outputType == ge::DT_INT8) {
-    outputType = ge::DT_FLOAT16;
-  }
-  // attention_out, outidx:0
-  context->SetOutputDataType(0, outputType);
-
-  return GRAPH_SUCCESS;
+static ge::graphStatus InferDataTypePromptFlashAttention(gert::InferDataTypeContext *context)
+{
+    OPS_LOG_D(context->GetNodeName(), "Enter PromptFlashAttention inferDataType impl.");
+    // default set q's dtype as PFA's output type
+    ge::DataType outputType = context->GetInputDataType(PFA_QUERY_INDEX);
+    if (context->GetOptionalInputDataType(PFA_QUANT_SCALE2_INDEX) != ge::DT_UNDEFINED) { // 10 is quant_scale2's index
+        outputType = ge::DT_INT8;
+    } else if (outputType == ge::DT_INT8) {
+        outputType = ge::DT_FLOAT16;
+    }
+    // attention_out, outidx:0
+    context->SetOutputDataType(PFA_ATTENTION_OUT_INDEX, outputType);
+    OPS_LOG_D(context->GetNodeName(), "PromptFlashAttention inferDataType end.");
+    return GRAPH_SUCCESS;
 }
 
-static ge::graphStatus InferDataTypeIncreFlashAttention(gert::InferDataTypeContext* context) {
-  OPS_LOG_I(context->GetNodeName(), "Enter IncreFlashAttention inferDataShape impl.");
-  // default set q's dtype as ifa's output type
-  ge::DataType outputType = context->GetInputDataType(0);
-  if (context->GetOptionalInputDataType(9) != ge::DT_UNDEFINED) { // 9 is quant_scale2's index
-    outputType = ge::DT_INT8;
-  } else if (outputType == ge::DT_INT8) {
-    outputType = ge::DT_FLOAT16;
-  }
-  // attention_out, outidx:0
-  context->SetOutputDataType(0, outputType);
-
-  return GRAPH_SUCCESS;
-}
-
-IMPL_OP_INFERSHAPE(PromptFlashAttention).InferShape(InferShapePromptFlashAttention).InferDataType(InferDataTypePromptFlashAttention);
-IMPL_OP_INFERSHAPE(IncreFlashAttention).InferShape(InferShapePromptFlashAttention).InferDataType(InferDataTypeIncreFlashAttention);
-
-}  // namespace ops
+IMPL_OP_INFERSHAPE(PromptFlashAttention)
+    .InferShape(InferShapePromptFlashAttention)
+    .InferDataType(InferDataTypePromptFlashAttention)
+    .InputsDataDependency({PFA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX, PFA_INPUT_ACTUAL_SEQ_LENGTHS_KV_INDEX});
+} // namespace ops

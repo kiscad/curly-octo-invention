@@ -51,6 +51,10 @@ target_include_directories(optiling PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/../regbase/ophost
 )
 
+target_sources(opsproto PRIVATE
+        incre_flash_attention_proto.cpp
+)
+
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_incre_flash_attention.h
         FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_incre_flash_attention_v2.h
         FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_incre_flash_attention_v3.h

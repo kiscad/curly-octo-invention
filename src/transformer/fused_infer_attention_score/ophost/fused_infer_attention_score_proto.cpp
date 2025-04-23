@@ -1,0 +1,194 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/*!
+ * \file fused_infer_attention_score_proto.cpp
+ * \brief
+ */
+#include <graph/utils/type_utils.h>
+#include <register/op_impl_registry.h>
+#include "log/ops_log.h"
+
+using namespace ge;
+
+namespace ops {
+static constexpr uint32_t FIA_LAYOUT_DIM0 = 0;
+static constexpr uint32_t FIA_LAYOUT_DIM1 = 1;
+static constexpr uint32_t FIA_LAYOUT_DIM2 = 2;
+static constexpr uint32_t FIA_LAYOUT_DIM3 = 3;
+static constexpr uint32_t FIA_LAYOUT_DIM_NUMS_1 = 1;
+static constexpr uint32_t FIA_LAYOUT_DIM_NUMS_3 = 3;
+static constexpr uint32_t FIA_LAYOUT_DIM_NUMS_4 = 4;
+static constexpr uint32_t LAYOUT_SH_DIM_NUMS = 2;
+static constexpr uint32_t LAYOUT_BSH_DIM_NUMS = 3;
+static constexpr uint32_t LAYOUT_NSD_DIM_NUMS = 3;
+static constexpr uint32_t LAYOUT_BNSD_DIM_NUMS = 4;
+static constexpr uint32_t LAYOUT_BSND_DIM_NUMS = 4;
+static constexpr uint32_t LAYOUT_BNSD_BSND_DIM_NUMS = 4;
+static constexpr uint32_t LAYOUT_TND_DIM_NUMS = 3;
+static constexpr uint32_t NUM_1 = 1;
+static constexpr uint32_t FIA_QUERY_INDEX = 0;
+static constexpr uint32_t FIA_KEY_INDEX = 1;
+static constexpr uint32_t FIA_DYNAMIC_KEY_INDEX = 0;
+static constexpr uint32_t FIA_VALUE_INDEX = 2;
+static constexpr uint32_t FIA_DYNAMIC_VALUE_INDEX = 0;
+static constexpr uint32_t FIA_BLOCK_TABLE_INDEX = 14;
+static constexpr uint32_t FIA_QUANT_SCALE2_INDEX = 10;
+static constexpr uint32_t FIA_ATTENTION_OUT_INDEX = 0;
+static constexpr uint32_t FIA_SOFTMAX_LSE_INDEX = 1;
+static constexpr uint32_t FIA_ATTR_NUM_HEADS_INDEX = 0;
+static constexpr uint32_t FIA_ATTR_INPUT_LAYOUT_INDEX = 4;
+static constexpr uint32_t FIA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX = 5;
+static constexpr uint32_t FIA_INPUT_ACTUAL_SEQ_LENGTHS_KV_INDEX = 6;
+static constexpr uint32_t FIA_ATTR_INPUT_SOFTMAX_LSE_FLAG_INDEX = 10;
+static constexpr uint32_t FIA_INPUT_QUERY_PADDING_SIZE_INDEX = 15;
+static constexpr uint32_t FIA_INPUT_KV_PADDING_SIZE_INDEX = 16;
+static constexpr uint32_t FIA_INPUT_ACTUAL_SHARED_PREFIX_LEN_INDEX = 23;
+
+static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContext *context)
+{
+    OPS_LOG_D(context->GetNodeName(), "Enter FusedInferAttentionScore InferShape impl.");
+    // query shape
+    const gert::Shape *queryShape = context->GetInputShape(FIA_QUERY_INDEX);
+    OPS_LOG_E_IF_NULL(context, queryShape, return ge::GRAPH_FAILED)
+
+    // value shape
+    const gert::Shape *valueShape = context->GetDynamicInputShape(FIA_VALUE_INDEX, FIA_DYNAMIC_VALUE_INDEX);
+    OPS_LOG_E_IF_NULL(context, valueShape, return ge::GRAPH_FAILED)
+
+    // Page Attention
+    bool isPageAttention = (context->GetOptionalInputShape(FIA_BLOCK_TABLE_INDEX) == nullptr) ? false : true;
+
+    // attentionOut
+    gert::Shape *attentionOutShape = context->GetOutputShape(FIA_ATTENTION_OUT_INDEX);
+    OPS_LOG_E_IF_NULL(context, attentionOutShape, return ge::GRAPH_FAILED)
+    gert::Shape *softmaxLseShape = context->GetOutputShape(FIA_SOFTMAX_LSE_INDEX);
+    OPS_LOG_E_IF_NULL(context, softmaxLseShape, return ge::GRAPH_FAILED)
+
+    // Get attr
+    auto attrs = context->GetAttrs();
+    OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED)
+    const char *inputLayoutPtr = attrs->GetAttrPointer<char>(FIA_ATTR_INPUT_LAYOUT_INDEX);
+    OPS_LOG_E_IF_NULL(context, inputLayoutPtr, return ge::GRAPH_FAILED)
+    const int64_t *numHeadsPtr = attrs->GetInt(FIA_ATTR_NUM_HEADS_INDEX);
+    OPS_LOG_E_IF_NULL(context, numHeadsPtr, return ge::GRAPH_FAILED)
+    
+    int64_t qSeqSize = 1;
+    int64_t batchOfQ = 1;
+
+    // set AttentionOut shape
+    *attentionOutShape = *queryShape;
+    if (strcmp(inputLayoutPtr, "SH") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_SH_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout SH, queryDims(%zu) must be 2!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM0]; // already ensure not nullptr and out of bound.
+    } else if (strcmp(inputLayoutPtr, "BSH") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_BSH_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BSH, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        batchOfQ = (*queryShape)[FIA_LAYOUT_DIM0];
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM1];
+    } else if (strcmp(inputLayoutPtr, "BSND") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_BSND_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BSND, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        batchOfQ = (*queryShape)[FIA_LAYOUT_DIM0];
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM1];
+    } else if (strcmp(inputLayoutPtr, "NSD") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_NSD_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout NSD, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM1];
+    } else if (strcmp(inputLayoutPtr, "BNSD") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_BNSD_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BNSD, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        batchOfQ = (*queryShape)[FIA_LAYOUT_DIM0];
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM2];
+    } else if (strcmp(inputLayoutPtr, "BNSD_BSND") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_BNSD_BSND_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BNSD_BSND, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        batchOfQ = (*queryShape)[FIA_LAYOUT_DIM0];
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM2];
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
+        (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM2];
+        (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM3] = (*queryShape)[FIA_LAYOUT_DIM3];
+    } else if (strcmp(inputLayoutPtr, "TND") == 0 && !isPageAttention) { // now only support TND(no Page Attention)
+        if (queryShape->GetDimNum() != LAYOUT_TND_DIM_NUMS || valueShape->GetDimNum() != LAYOUT_TND_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout TND, queryDims(%zu) valueDims(%zu) must be 3!",
+                queryShape->GetDimNum(), valueShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
+        (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*valueShape)[FIA_LAYOUT_DIM2];
+    } else {
+        // not support layout
+        OPS_LOG_E(context->GetNodeName(), "Invalid input layout: %s, not support!", inputLayoutPtr);
+        return ge::GRAPH_FAILED;
+    }
+
+    const bool *softmaxLsePtr = attrs->GetAttrPointer<bool>(FIA_ATTR_INPUT_SOFTMAX_LSE_FLAG_INDEX);
+    bool softmaxLseFlag = (softmaxLsePtr != nullptr) ? *softmaxLsePtr : false;
+    if (softmaxLseFlag) {
+        if (strcmp(inputLayoutPtr, "TND") == 0) { // TN1
+            softmaxLseShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_3);
+            (*softmaxLseShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
+            (*softmaxLseShape)[FIA_LAYOUT_DIM1] = *numHeadsPtr;
+            (*softmaxLseShape)[FIA_LAYOUT_DIM2] = NUM_1;
+        } else { // BNS1
+            softmaxLseShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_4);
+            (*softmaxLseShape)[FIA_LAYOUT_DIM0] = batchOfQ;
+            (*softmaxLseShape)[FIA_LAYOUT_DIM1] = *numHeadsPtr;
+            (*softmaxLseShape)[FIA_LAYOUT_DIM2] = qSeqSize;
+            (*softmaxLseShape)[FIA_LAYOUT_DIM3] = NUM_1;
+        }
+    } else {
+        softmaxLseShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_1);
+        (*softmaxLseShape)[FIA_LAYOUT_DIM0] = NUM_1;
+    }
+    OPS_LOG_D(context->GetNodeName(), "FusedInferAttentionScore InferShape end.");
+    return GRAPH_SUCCESS;
+}
+
+static ge::graphStatus InferDataTypeFusedInferAttentionScore(gert::InferDataTypeContext *context)
+{
+    OPS_LOG_D(context->GetNodeName(), "Enter FusedInferAttentionScore InferDataType impl.");
+    // default set q's dtype as fia's output type
+    ge::DataType outputType = context->GetInputDataType(FIA_QUERY_INDEX);
+    // 10 is quant_scale2's index, if not instantiated or illegal return ge::DT_UNDEFINED
+    if (context->GetOptionalInputDataType(FIA_QUANT_SCALE2_INDEX) != ge::DT_UNDEFINED) {
+        outputType = ge::DT_INT8;
+    } else if (context->GetInputDataType(FIA_QUERY_INDEX) == ge::DT_INT8) {
+        outputType = ge::DT_FLOAT16;
+    }
+    // attention_out, outidx:0
+    context->SetOutputDataType(FIA_ATTENTION_OUT_INDEX, outputType);
+    context->SetOutputDataType(FIA_SOFTMAX_LSE_INDEX, ge::DT_FLOAT);
+    OPS_LOG_D(context->GetNodeName(), "FusedInferAttentionScore InferDataType end.");
+    return GRAPH_SUCCESS;
+}
+
+IMPL_OP_INFERSHAPE(FusedInferAttentionScore)
+    .InferShape(InferShapeFusedInferAttentionScore)
+    .InferDataType(InferDataTypeFusedInferAttentionScore)
+    .InputsDataDependency({FIA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX, FIA_INPUT_ACTUAL_SEQ_LENGTHS_KV_INDEX,
+                           FIA_INPUT_QUERY_PADDING_SIZE_INDEX, FIA_INPUT_KV_PADDING_SIZE_INDEX,
+                           FIA_INPUT_ACTUAL_SHARED_PREFIX_LEN_INDEX});
+} // namespace ops

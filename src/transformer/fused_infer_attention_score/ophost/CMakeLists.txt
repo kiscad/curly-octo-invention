@@ -51,6 +51,10 @@ target_include_directories(optiling PRIVATE
 
 )
 
+target_sources(opsproto PRIVATE
+        fused_infer_attention_score_proto.cpp
+)
+
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_fused_infer_attention_score.h
         FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_fused_infer_attention_score_v2.h
         FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_fused_infer_attention_score_v3.h

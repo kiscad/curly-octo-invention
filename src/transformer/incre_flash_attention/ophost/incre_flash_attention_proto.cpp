@@ -1,0 +1,114 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/*!
+ * \file incre_flash_attention_proto.cpp
+ * \brief
+ */
+
+#include <graph/utils/type_utils.h>
+#include <register/op_impl_registry.h>
+#include "log/ops_log.h"
+
+using namespace ge;
+
+namespace ops {
+static constexpr uint32_t IFA_LAYOUT_DIM0 = 0;
+static constexpr uint32_t IFA_LAYOUT_DIM1 = 1;
+static constexpr uint32_t IFA_LAYOUT_DIM2 = 2;
+static constexpr uint32_t IFA_LAYOUT_DIM3 = 3;
+static constexpr uint32_t IFA_QUERY_INDEX = 0;
+static constexpr uint32_t IFA_LAYOUT_SH_DIMS = 2;
+static constexpr uint32_t IFA_LAYOUT_BSH_DIMS = 3;
+static constexpr uint32_t IFA_LAYOUT_NSD_DIMS = 3;
+static constexpr uint32_t IFA_LAYOUT_BNSD_DIMS = 4;
+static constexpr uint32_t IFA_LAYOUT_BSND_DIMS = 4;
+static constexpr uint32_t IFA_KEY_INDEX = 1;
+static constexpr uint32_t IFA_VALUE_INDEX = 2;
+static constexpr uint32_t IFA_ATTENTION_OUT_INDEX = 0;
+static constexpr uint32_t IFA_ATTR_INPUT_LAYOUT_INDEX = 2;
+static constexpr uint32_t IFA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX = 5;
+static constexpr uint32_t IFA_QUANT_SCALE2_INDEX = 9;
+
+static ge::graphStatus InferShapeIncreFlashAttention(gert::InferShapeContext *context)
+{
+    OPS_LOG_D(context->GetNodeName(), "Enter IncreFlashAttention inferShape impl.");
+    // query shape
+    const gert::Shape *queryShape = context->GetInputShape(IFA_QUERY_INDEX);
+    OPS_LOG_E_IF_NULL(context, queryShape, return ge::GRAPH_FAILED)
+
+    // attentionOut
+    gert::Shape *attentionOutShape = context->GetOutputShape(IFA_ATTENTION_OUT_INDEX);
+    OPS_LOG_E_IF_NULL(context, attentionOutShape, return ge::GRAPH_FAILED)
+
+    // Get attr
+    auto attrs = context->GetAttrs();
+    OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED)
+
+    const char *inputLayoutPtr = attrs->GetAttrPointer<char>(IFA_ATTR_INPUT_LAYOUT_INDEX);
+    OPS_LOG_E_IF_NULL(context, inputLayoutPtr, return ge::GRAPH_FAILED)
+
+    if (strcmp(inputLayoutPtr, "SH") == 0) {
+        if (queryShape->GetDimNum() != IFA_LAYOUT_SH_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout SH, queryDims(%zu) must be 2!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else if (strcmp(inputLayoutPtr, "BSH") == 0) {
+        if (queryShape->GetDimNum() != IFA_LAYOUT_BSH_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BSH, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else if (strcmp(inputLayoutPtr, "NSD") == 0) {
+        if (queryShape->GetDimNum() != IFA_LAYOUT_NSD_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout NSD, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else if (strcmp(inputLayoutPtr, "BNSD") == 0) {
+        if (queryShape->GetDimNum() != IFA_LAYOUT_BNSD_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BNSD, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else if (strcmp(inputLayoutPtr, "BSND") == 0) {
+        if (queryShape->GetDimNum() != IFA_LAYOUT_BSND_DIMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BSND, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+    } else {
+        OPS_LOG_E(context->GetNodeName(), "Invalid input layout: %s, not support!", inputLayoutPtr);
+        return ge::GRAPH_FAILED;
+    }
+
+    // Set output shape
+    *attentionOutShape = *queryShape;
+    OPS_LOG_D(context->GetNodeName(), "IncreFlashAttention inferShape end.");
+    return GRAPH_SUCCESS;
+}
+
+static ge::graphStatus InferDataTypeIncreFlashAttention(gert::InferDataTypeContext *context)
+{
+    OPS_LOG_D(context->GetNodeName(), "Enter IncreFlashAttention inferDataType impl.");
+    // default set q's dtype as ifa's output type
+    ge::DataType outputType = context->GetInputDataType(IFA_QUERY_INDEX);
+    if (context->GetOptionalInputDataType(IFA_QUANT_SCALE2_INDEX) != ge::DT_UNDEFINED) { // 9 is quant_scale2's index
+        outputType = ge::DT_INT8;
+    } else if (context->GetInputDataType(IFA_QUERY_INDEX) == ge::DT_INT8) {
+        outputType = ge::DT_FLOAT16;
+    }
+    // attention_out, outidx:0
+    context->SetOutputDataType(IFA_ATTENTION_OUT_INDEX, outputType);
+    OPS_LOG_D(context->GetNodeName(), "IncreFlashAttention inferDataType end.");
+    return GRAPH_SUCCESS;
+}
+
+IMPL_OP_INFERSHAPE(IncreFlashAttention)
+    .InferShape(InferShapeIncreFlashAttention)
+    .InferDataType(InferDataTypeIncreFlashAttention)
+    .InputsDataDependency({IFA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX});
+} // namespace ops
