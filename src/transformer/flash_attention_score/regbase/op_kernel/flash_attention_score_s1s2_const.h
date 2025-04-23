@@ -283,7 +283,7 @@ public:
     // Dn场景的a2是[s2,s1]，需要转置
     using a2Type = MatmulType<TPosition::TSCM, CubeFormat::NZ, INPUT_T,
         IsDn((IsSameType<INPUT_T, float>::value || IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-            IsSameType<INPUT_T, hifloat8_t>::value), pseMode, hasAtten, hasDrop, s2NonSplit, s1TemplateType == S1TemplateType::Aligned64, dVTemplateType), LayoutMode::NONE, true, TPosition::VECOUT>;
+            IsSameType<INPUT_T, hifloat8_t>::value), pseMode, hasAtten, hasDrop, s2NonSplit, s1TemplateType == S1TemplateType::Aligned64, dTemplateType), LayoutMode::NONE, true, TPosition::VECOUT>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c2Type = MatmulType<GetC2Position(dVTemplateType, UbOutCondition<INPUT_T>(IsSameType<INPUT_T, float>::value, pseMode, hasAtten, hasDrop, s2NonSplit,
@@ -451,7 +451,7 @@ protected:
     T positiveFloatScalar;
     /* 是否使能dn的信息; 没有可选输入并且S2切分的时候使用dn，s2比较小的时候nd效果更好 */
     static constexpr bool useDn = IsDn((IsSameType<INPUT_T, float>::value || IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-        IsSameType<INPUT_T, hifloat8_t>::value), pseMode, hasAtten, hasDrop, s2NonSplit, s1BaseSize == 64, dVTemplateType);
+        IsSameType<INPUT_T, hifloat8_t>::value), pseMode, hasAtten, hasDrop, s2NonSplit, s1BaseSize == 64, dTemplateType);
     static constexpr bool bmm2Write2Ub = GetC2Position(dVTemplateType, UbOutCondition<INPUT_T>(IsSameType<INPUT_T, float>::value, pseMode, hasAtten, hasDrop, s2NonSplit, s1BaseSize == 64),
                                                        (s2BaseSize == 256 && s1BaseSize == 64)) == TPosition::VECCALC;
     static constexpr bool splitD = (uint16_t)dVTemplateType > (uint16_t)DTemplateType::Aligned256;
@@ -499,8 +499,8 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Init(
             GetSeqQlenKvlenByBoidx(i, actualS1Len, actualS2Len);
             if (actualS2Len == 0 && actualS1Len != 0) {
                 int64_t accumSize = (i == 0) ? 0 : ((__gm__ int64_t *)actualSeqQlenAddr)[i - 1];
-                AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * constInfo.n2GD],
-                                             actualS1Len * constInfo.n2GD, static_cast<INPUT_T>(0.0));
+                AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * constInfo.n2GDv],
+                                             actualS1Len * constInfo.n2GDv, static_cast<INPUT_T>(0.0));
                 AscendC::InitOutput<float>(this->softmaxMaxGm[accumSize * constInfo.n2G * 8],
                                            actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
                 AscendC::InitOutput<float>(this->softmaxSumGm[accumSize * constInfo.n2G * 8],

@@ -372,7 +372,7 @@ protected:
     bool AnalyzeOptionalInput();
     virtual void CalcS1S2BasicBlock() = 0;
     virtual void CalcDBasicBlock() = 0;
-    virtual void CalcDVBasicBlock() = 0;
+    virtual void CalcDVBasicBlock();
     virtual int64_t CalcTotalSize();
 
     virtual void SetQKVStartIdx();
@@ -466,6 +466,7 @@ protected:
     bool splitS2 = true;
     bool regbase = false;
 
+    DTemplateType dVTemplateType = DTemplateType::DTEMPLATEBOTTOM;
     InputParamsRegbase *inputParamsRegbase_;
     MultiCoreParamsRegbase *multiCoreParamsRegbase_;
 };
@@ -1897,6 +1898,30 @@ ge::graphStatus FlashAttentionScoreConstTiling::DoLibApiTiling()
     return ge::GRAPH_SUCCESS;
 }
 
+void FlashAttentionScoreConstTiling::CalcDVBasicBlock() {
+    /* 先确定D的基本块，确定的逻辑是按照64来分档 */
+    dVBasicBlock = AlignUp(dSizeV, D_TEMPLATE_SPLIT_SIZE);
+    switch (dVBasicBlock) {
+        case NUM_64:
+            dVTemplateType = DTemplateType::ALIGNED_64;
+            break;
+        case NUM_128:
+            dVTemplateType = DTemplateType::ALIGNED_128;
+            break;
+        case NUM_192:
+            dVTemplateType = DTemplateType::ALIGNED_192;
+            break;
+        case NUM_256:
+            dVTemplateType = DTemplateType::ALIGNED_256;
+            break;
+        case NUM_512:
+            dVTemplateType = DTemplateType::ALIGNED_512;
+            break;
+        default:
+            dVTemplateType = DTemplateType::DTEMPLATEBOTTOM;
+    }
+}
+
 ge::graphStatus FlashAttentionScoreConstTiling::PostTiling()
 {
     auto blockDim = CalcTschBlockDim(multiCoreParamsRegbase_->get_coreNum() * 2, aicNum, aivNum);
@@ -1940,7 +1965,6 @@ protected:
     FlashAttentionScoreSimplifiedTilingData tilingData;
 
     DTemplateType dTemplateType = DTemplateType::DTEMPLATEBOTTOM;
-    DTemplateType dVTemplateType = DTemplateType::DTEMPLATEBOTTOM;
     STemplateType s1TemplateType = STemplateType::STEMPLATEBOTTOM;
     STemplateType s2TemplateType = STemplateType::STEMPLATEBOTTOM;
     bool s2NonSplit = false;
@@ -1992,30 +2016,6 @@ protected:
                 break;
             default:
                 dTemplateType = DTemplateType::DTEMPLATEBOTTOM;
-        }
-    }
-
-    void CalcDVBasicBlock() override {
-        /* 先确定D的基本块，确定的逻辑是按照64来分档 */
-        dVBasicBlock = AlignUp(dSizeV, D_TEMPLATE_SPLIT_SIZE);
-        switch (dVBasicBlock) {
-            case NUM_64:
-                dVTemplateType = DTemplateType::ALIGNED_64;
-                break;
-            case NUM_128:
-                dVTemplateType = DTemplateType::ALIGNED_128;
-                break;
-            case NUM_192:
-                dVTemplateType = DTemplateType::ALIGNED_192;
-                break;
-            case NUM_256:
-                dVTemplateType = DTemplateType::ALIGNED_256;
-                break;
-            case NUM_512:
-                dVTemplateType = DTemplateType::ALIGNED_512;
-                break;
-            default:
-                dVTemplateType = DTemplateType::DTEMPLATEBOTTOM;
         }
     }
 
@@ -2091,8 +2091,8 @@ protected:
                              SparseEnum::ANY, hasDropOut, hasAttenMask, pseMode, s1TemplateType, s2TemplateType,
                              (static_cast<uint32_t>(dTemplateType) % NUM_10) /* D的类型的低位 */,
                              (static_cast<uint32_t>(dTemplateType) / NUM_10) /* D的类型的高位 */,
-                             (static_cast<uint32_t>(dTemplateType) % NUM_10) /* DV的类型的低位 */,
-                             (static_cast<uint32_t>(dTemplateType) / NUM_10) /* DV的类型的高位 */,
+                             (static_cast<uint32_t>(dVTemplateType) % NUM_10) /* DV的类型的低位 */,
+                             (static_cast<uint32_t>(dVTemplateType) / NUM_10) /* DV的类型的高位 */,
                              s2NonSplit, outDtype, regbase);
     }
 
@@ -2218,8 +2218,6 @@ protected:
         }
     }
 
-    void CalcDVBasicBlock() override {}
-
     void CalcS1S2BasicBlock() override
     {
         /* 无可选输入使能dn优化 */
@@ -2321,7 +2319,9 @@ protected:
                              SparseEnum::ANY, hasDropOut, hasAttenMask, pseMode, s1TemplateType, s2TemplateType,
                              (static_cast<uint32_t>(dTemplateType) % NUM_10) /* D的类型的低位 */,
                              (static_cast<uint32_t>(dTemplateType) / NUM_10) /* D的类型的高位 */,
-                             s2NonSplit, 0, 0, 0, regbase);
+                             (static_cast<uint32_t>(dVTemplateType) % NUM_10) /* DV的类型的低位 */,
+                             (static_cast<uint32_t>(dVTemplateType) / NUM_10) /* DV的类型的高位 */,
+                             s2NonSplit, 0, regbase);
     }
 
     bool IsCapable() override
