@@ -317,6 +317,10 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
         !CheckTndIsNeedPad(fagShape, actualSeqQLenOptional, actualSeqKvLenOptional, fagShape.dDim, keepProb)) {
         fagShape.needPadDimD = false;
     }
+    // 特殊情况的TND的D不等长无需处理
+    if (fagShape.inputLayoutStr == "TND" && fagShape.dDim == HEAD_DIM_192 && fagShape.dvDim == HEAD_DIM_128) {
+        fagShape.needPadDimD = false;
+    }
 
     fagShape.passThrowInnerFag = (!(fagShape.needPadDimD) && !(fagShape.needTranspose));
     fagShape.needBackwordReshape =
