@@ -37,8 +37,8 @@ __aicore__ inline void ReduceFinalRes_VF_0(LocalTensor<T>& dstLocal, LocalTensor
     uint64_t dstUb = dstLocal.GetPhyAddr();
     uint64_t lseUb = lseLocal.GetPhyAddr();
     uint64_t accumOutUb = accumOutLocal.GetPhyAddr();
-    uint32_t k = 0;
-    uint32_t z = 0;
+    uint16_t k = 0;
+    uint16_t z = 0;
     uint32_t dealNum1Reg = 256 / sizeof(float);
     uint32_t repStride = headDimAlignFp32 / 8;
     const uint16_t floatRepSize = 64;
@@ -52,7 +52,7 @@ __aicore__ inline void ReduceFinalRes_VF_0(LocalTensor<T>& dstLocal, LocalTensor
         uint32_t n = dealNum1Reg;
         MicroAPI::MaskReg pregTailN = MicroAPI::UpdateMask<T>(n);
 
-        for (k = 0; k < dealRowCount; k++) {  // repeat g
+        for (k = 0; k < static_cast<uint16_t>(dealRowCount); k++) {  // repeat g
 
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BLK>(vregLse,
                                                                 (__ubuf__ float*&)lseUb + splitKVIndex * dealRowCount * 8 + k * 8);
@@ -79,8 +79,8 @@ __aicore__ inline void ReduceFinalRes_VF_rest(LocalTensor<T>& dstLocal, LocalTen
     uint64_t dstUb = dstLocal.GetPhyAddr();
     uint64_t lseUb = lseLocal.GetPhyAddr();
     uint64_t accumOutUb = accumOutLocal.GetPhyAddr();
-    uint32_t k = 0;
-    uint32_t z = 0;
+    uint16_t k = 0;
+    uint16_t z = 0;
     uint32_t dealNum1Reg = 256 / sizeof(float);
     uint32_t repStride = headDimAlignFp32 / 8;
     const uint16_t floatRepSize = 64;
@@ -95,7 +95,7 @@ __aicore__ inline void ReduceFinalRes_VF_rest(LocalTensor<T>& dstLocal, LocalTen
         MicroAPI::MaskReg pregTailN = MicroAPI::UpdateMask<T>(n);
         uint32_t stride = (0x1 << 16) | 0x8;
 
-        for (k = 0; k < dealRowCount; k++) {  // repeat g
+        for (k = 0; k < static_cast<uint16_t>(dealRowCount); k++) {  // repeat g
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BLK>(vregLse,
                                                                 (__ubuf__ float*&)lseUb + splitKVIndex * dealRowCount * 8 + k * 8);
             for (z = 0; z < dLoops; z++) {
@@ -141,7 +141,7 @@ __aicore__ inline void ComputeScaleValue_VF_8(const LocalTensor<T>& lseMaxUb, co
 {
     uint64_t lseDst = lseLocal.GetPhyAddr();
     uint32_t dealCount = dealRowCount * 8;
-    uint32_t i = 0;
+    uint16_t i = 0;
     uint64_t lseDstTmp = lseDst;
 
     __VEC_SCOPE__
@@ -158,13 +158,13 @@ __aicore__ inline void ComputeScaleValue_VF_8(const LocalTensor<T>& lseMaxUb, co
         MicroAPI::Duplicate<T, MicroAPI::MaskMergeMode::ZEROING, float>(vregLseMax, -FLT_MAX_NEW, pregTailN);
         MicroAPI::Duplicate<T, MicroAPI::MaskMergeMode::ZEROING, float>(vregLseSum, FLT_ZERO, pregTailN);
 
-        for (i = 0; i < actualCombineLoopSize; ++i) {
+        for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
                                                                  (__ubuf__ float *&)lseDstTmp + i * dealCount);
             MicroAPI::Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMax, vregLseMax, vregLseDst, pregTailN);
         }
 
-        for (i = 0; i < actualCombineLoopSize; ++i) {
+        for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
                                                                  (__ubuf__ float *&)lseDstTmp + i * dealCount);
             MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseExp, vregLseDst, vregLseMax, pregTailN);
@@ -175,7 +175,7 @@ __aicore__ inline void ComputeScaleValue_VF_8(const LocalTensor<T>& lseMaxUb, co
         MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, pregTailN);
         MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, vregLseMax, pregTailN);
 
-        for (i = 0; i < actualCombineLoopSize; ++i) {
+        for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
                                                                  (__ubuf__ float *&)lseDstTmp + i * dealCount);
             MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseDst, vregLseDst, vregLseSum, pregTailN);
@@ -194,7 +194,7 @@ __aicore__ inline void ComputeScaleValue_VF_16(const LocalTensor<T>& lseMaxUb, c
     uint32_t dealCountSum = dealRowCount * 8;
     uint32_t dealCount = 8 * 8;
     uint32_t dealCount2 = dealCountSum - dealCount;
-    uint32_t i = 0;
+    uint16_t i = 0;
     __ubuf__ T * lseDst = (__ubuf__ T *)lseLocal.GetPhyAddr();
     __ubuf__ T * lseDst2 = lseDst + 64; // 每个寄存器最多存64个float数
     __ubuf__ T * lseSrc = lseDst; // 既是输入也是输出
@@ -221,7 +221,7 @@ __aicore__ inline void ComputeScaleValue_VF_16(const LocalTensor<T>& lseMaxUb, c
         MicroAPI::Duplicate<T, MicroAPI::MaskMergeMode::ZEROING, float>(vregLseSum, FLT_ZERO, pregTailN);
         MicroAPI::Duplicate<T, MicroAPI::MaskMergeMode::ZEROING, float>(vregLseSum2, FLT_ZERO, pregTailN);
 
-        for (i = 0; i < actualCombineLoopSize; ++i) {
+        for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
                                                                  lseSrc + i * dealCountSum);
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst2, 
@@ -230,7 +230,7 @@ __aicore__ inline void ComputeScaleValue_VF_16(const LocalTensor<T>& lseMaxUb, c
             MicroAPI::Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMax2, vregLseMax2, vregLseDst2, pregTailN2);
         }
 
-        for (i = 0; i < actualCombineLoopSize; ++i) {
+        for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
                                                                  lseSrc + i * dealCountSum);
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst2, 
@@ -248,7 +248,7 @@ __aicore__ inline void ComputeScaleValue_VF_16(const LocalTensor<T>& lseMaxUb, c
         MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, vregLseMax, pregTailN);
         MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum2, vregLseSum2, vregLseMax2, pregTailN2);
 
-        for (i = 0; i < actualCombineLoopSize; ++i) {
+        for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
                                                                  lseSrc + i * dealCountSum);
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst2, 

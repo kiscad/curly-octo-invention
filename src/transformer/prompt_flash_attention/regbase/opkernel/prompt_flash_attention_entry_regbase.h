@@ -15,11 +15,11 @@
 
 #ifndef PROMPT_FLASH_ATTENTION_ENTRY_310_H_
 #define PROMPT_FLASH_ATTENTION_ENTRY_310_H_
-#include "regbase/opkernel/kernel/prompt_flash_attention_normal_bns1_preload.h"
-#include "regbase/opkernel/matmul_modules/pfa_policy_data.h"
-#include "regbase/opkernel/prompt_flash_attention_zero_output.h"
+#include "kernel/prompt_flash_attention_normal_bns1_preload.h"
+#include "matmul_modules/pfa_policy_data.h"
+#include "prompt_flash_attention_zero_output.h"
 
-#ifdef __DAV_C310_CUBE__ || __DAV_310R6_CUBE__
+#if defined(__DAV_C310_CUBE__) || (defined __DAV_310R6_CUBE__)
 #define INVOKE_PFA_TILING_DATA_95(tiling)                                                                               \
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm1TilingDataRect, bmm1TilingData, tiling);                 \
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm2TilingDataRect, bmm2TilingData, tiling);                 \
@@ -63,7 +63,7 @@
     tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[4], 1, L1BUFSIZE);                                     \
     tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[5], 1, L1BUFSIZE)
 
-#else                                                                                                                 \
+#else
 #define INVOKE_PFA_TILING_DATA_V2(tiling)                                                                             \
     GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionTilingData, tiling_data_in, tiling);                              \
     const PromptFlashAttentionTilingData* __restrict tiling_data = &tiling_data_in;                                   \
@@ -111,12 +111,12 @@
         op.Process();                                                                                                   \
     } while (0)
 // kv is empty tensor, return zero output
-#define INVOKE_PFA_ZERO_OP_IMPL_V2(templateClass, ...)
+#define INVOKE_PFA_ZERO_OP_IMPL_V2(templateClass, ...)                                                  \
     INVOKE_PFA_TILING_DATA_95(tiling);                                                                  \
     PromptFlashAttentionZeroOutPut<half> op;                                                            \
     op.Init(attentionOut, tiling_data);                                                                 \
     op.Process();                                                                                       \
-    return;
+    return
 
 constexpr uint32_t L1BUFSIZE = 65536; // D最大支持256, 65536: 128 * 256 * 2
 

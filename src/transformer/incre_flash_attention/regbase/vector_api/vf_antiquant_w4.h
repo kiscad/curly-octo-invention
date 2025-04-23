@@ -61,7 +61,7 @@ __aicore__ inline void AntiquantVFImplW4D64(LocalTensor<KV_T>& antiqInUb, LocalT
 
     uint32_t blockStride = dealRowCount + 1;
     uint32_t repeatStride = 2;
-    uint32_t loopCnt = (dealRowCount + 1) / 2; // +1是为了兼容处理奇数行
+    uint16_t loopCnt = static_cast<uint16_t>((dealRowCount + 1) / 2); // +1是为了兼容处理奇数行
 
     __ubuf__ uint8_t* ubSrcTemp = ubSrcAddr;
     if constexpr (hasOffset) {
@@ -128,7 +128,7 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD64(LocalTensor<KV_T>& antiqInUb
     MicroAPI::UnalignReg u1;
     uint32_t blockStride = dealRowCount + 1;
     uint32_t repeatStride = 2;
-    uint32_t loopCnt = (dealRowCount + 1) / 2; // +1是为了兼容处理奇数行
+    uint16_t loopCnt = static_cast<uint16_t>((dealRowCount + 1) / 2); // +1是为了兼容处理奇数行
 
     MicroAPI::MaskReg qTypeMaskLower64 = MicroAPI::CreateMask<Q_T, MicroAPI::MaskPattern::VL64>();
     MicroAPI::MaskReg qTypeMaskHigher64;
@@ -208,7 +208,7 @@ __aicore__ inline void AntiquantVFImplW4Norm(LocalTensor<KV_T>& antiqInUb, Local
 
     uint32_t blockStride = dealRowCount + 1;
     uint32_t repeatStride = 1;
-    const uint32_t colLoopCnt = baseSize / 128;
+    const uint16_t colLoopCnt = static_cast<uint16_t>(baseSize / 128);
 
     for (uint16_t colLoopIdx = 0; colLoopIdx < colLoopCnt; colLoopIdx++) {
       __ubuf__ Q_T* ubDstAddrTmp = ubDstAddr + blockStride * 128 * colLoopIdx;
@@ -219,7 +219,7 @@ __aicore__ inline void AntiquantVFImplW4Norm(LocalTensor<KV_T>& antiqInUb, Local
       MicroAPI::DataCopy<Q_T, MicroAPI::LoadDist::DIST_NORM>(vScale, ubScaleAddr + colLoopIdx * 128);
 
       // #pragma unroll(4)
-      for (uint16_t dealRowIdx = 0; dealRowIdx < dealRowCount; dealRowIdx++) {
+      for (uint16_t dealRowIdx = 0; dealRowIdx < static_cast<uint16_t>(dealRowCount); dealRowIdx++) {
         MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::LoadDist::DIST_UNPACK4_B8>(
             (MicroAPI::RegTensor<uint8_t>&)vKvData, ubSrcTemp, baseSize / 2);
         if constexpr (std::is_same<Q_T, bfloat16_t>::value) {
@@ -267,7 +267,7 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD128(LocalTensor<KV_T>& antiqInU
 
     uint32_t blockStride = dealRowCount + 1;
     uint32_t repeatStride = 1;
-    const uint32_t colLoopCnt = baseSize / 128;
+    const uint16_t colLoopCnt = static_cast<uint16_t>(baseSize / 128);
     MicroAPI::UnalignReg u0;
     MicroAPI::UnalignReg u1;
     for (uint16_t colLoopIdx = 0; colLoopIdx < colLoopCnt; colLoopIdx++) {
@@ -278,7 +278,7 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD128(LocalTensor<KV_T>& antiqInU
 
       MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddrTemp);
       MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddrTemp);
-      for (uint16_t dealRowIdx = 0; dealRowIdx < dealRowCount; dealRowIdx++) {
+      for (uint16_t dealRowIdx = 0; dealRowIdx < static_cast<uint16_t>(dealRowCount); dealRowIdx++) {
         MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::LoadDist::DIST_UNPACK4_B8>(
             (MicroAPI::RegTensor<uint8_t>&)vKvData, ubSrcTemp, baseSize / 2);
         if constexpr (std::is_same<Q_T, bfloat16_t>::value) {
@@ -342,7 +342,7 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD256(LocalTensor<KV_T>& antiqInU
     MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddr);
     MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
     __ubuf__ Q_T* ubDstAddr1 = ubDstAddr + blockStride * 128;
-    for (uint16_t j = 0; j < dealRowCount; j++) {
+    for (uint16_t j = 0; j < static_cast<uint16_t>(dealRowCount); j++) {
       // 读入每行的伪量化参数
       MicroAPI::DataCopyUnAlign<ANTIQ_PARAMS_T>(vScale, u0, ubScaleAddr, 1); // 1表示ub自动往后偏移1个float
       MicroAPI::Cast<Q_T, ANTIQ_PARAMS_T, castTraitW4_0>(vScaleFp16, vScale, maskOne);
@@ -428,7 +428,7 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD512(LocalTensor<KV_T>& antiqInU
     __ubuf__ Q_T* ubDstAddr1 = ubDstAddr + blockStride * 128;
     __ubuf__ Q_T* ubDstAddr2 = ubDstAddr + blockStride * 128 * 2;
     __ubuf__ Q_T* ubDstAddr3 = ubDstAddr + blockStride * 128 * 3;
-    for (uint16_t j = 0; j < dealRowCount; j++) {
+    for (uint16_t j = 0; j < static_cast<uint16_t>(dealRowCount); j++) {
       // 读入每行的伪量化参数
       MicroAPI::DataCopyUnAlign<ANTIQ_PARAMS_T>(vScale, u0, ubScaleAddr, 1); // 1表示ub自动往后偏移1个float
       MicroAPI::Cast<Q_T, ANTIQ_PARAMS_T, castTraitW4_0>(vScaleFp16, vScale, maskOne);
@@ -518,8 +518,8 @@ __VEC_SCOPE__{
     uint32_t dealElementSize = 128; // 一次寄存器能处理的元素个数
     uint32_t blockStride = dealRowCount + 1;
     uint32_t repeatStride = 2;
-    uint32_t loop_cnt = (dealRowCount + 1) / 2; // 加1是为了处理奇数行
-    for (uint16_t i = 0; i < loop_cnt; i++) {
+    uint16_t loopCnt = static_cast<uint16_t>((dealRowCount + 1) / 2); // 加1是为了处理奇数行
+    for (uint16_t i = 0; i < loopCnt; i++) {
       MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, 
           MicroAPI::LoadDist::DIST_UNPACK4_B8>((MicroAPI::RegTensor<uint8_t>&)w_nd_f4, ubSrcAddr, 64); // 从UB中读取输入数据
 
@@ -566,13 +566,13 @@ __VEC_SCOPE__{
 
     uint32_t blockStride = dealRowCount + 1;
     uint32_t repeatStride = 1;
-    const uint32_t colLoopCnt = baseSize / 128;
+    const uint16_t colLoopCnt = static_cast<uint16_t>(baseSize / 128);
 
     for (uint16_t colLoopIdx = 0; colLoopIdx < colLoopCnt; colLoopIdx++) {
       __ubuf__ Q_T* ubDstAddrTmp = ubDstAddr + blockStride * 128 * colLoopIdx;
       __ubuf__ uint8_t* ubSrcTemp = ubSrcAddr + colLoopIdx * 64;
       __ubuf__ Q_T *ubScalerSrcAddrTemp = ubScalerSrcAddr + colLoopIdx * 8; // 每次内层循环开始的ub
-      for (uint16_t i = 0; i < dealRowCount; i++) { 
+      for (uint16_t i = 0; i < static_cast<uint16_t>(dealRowCount); i++) { 
           MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::LoadDist::DIST_UNPACK4_B8>
             ((MicroAPI::RegTensor<uint8_t>&)w_nd_f4, ubSrcTemp, baseSize / 2); // 每次ub往后偏移baseSize / 2
 
@@ -677,7 +677,7 @@ __aicore__ inline void AntiqScaleByVF(
     MicroAPI::Duplicate(e8m0_nan, 0x7f80); // 0xff << 7
     MicroAPI::Duplicate(b16_zero, 0x40);
     MicroAPI::Duplicate(b16_nan, 0x7fff);
-    for (uint16_t i = 0; i < loop_cnt; i++) {
+    for (uint16_t i = 0; i < static_cast<uint16_t>(loop_cnt); i++) {
       MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, 
           MicroAPI::LoadDist::DIST_UNPACK_B8>((MicroAPI::RegTensor<uint8_t>&)w_nd_s8, ub_src_addr, 128);
       MicroAPI::ShiftLefts((MicroAPI::RegTensor<uint16_t>&)w_nd_bf16, 

@@ -150,6 +150,7 @@ using namespace AscendC;
 #define COPY_TILING_DATA_NO_CUBE(tiling) COPY_TILING_DATA(tiling, NOT_NEED_CUBE_TILING);
 
 #else
+#if (__CCE_AICORE__ != 310) && (!defined (__DAV_310R6__))
 #define COPY_TILING_DATA(tiling, need_cube)                                                                            \
     GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase, tiling_data_in, tiling);                                \
     const IncreFlashAttentionTilingData *__restrict tiling_data = &tiling_data_in;                                     \
@@ -168,6 +169,7 @@ using namespace AscendC;
     GET_TILING_DATA_MEMBER(IncreFlashAttentionTilingDataV2, tilingBase, tiling_data_in, tiling);                                \
     const IncreFlashAttentionTilingData *__restrict tiling_data = &tiling_data_in;
 
+#endif
 #endif
 
 extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
