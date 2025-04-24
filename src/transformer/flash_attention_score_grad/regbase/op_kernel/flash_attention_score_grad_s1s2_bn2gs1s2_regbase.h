@@ -679,6 +679,8 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
                 resbaseIdx = index - runInfo.lastBatchTotalBaseIdx;
                 runInfo.lastBatchTotalS1BOffset += actualS1Len * constInfo.commonConstInfo.n2GD;
                 runInfo.lastBatchTotalS2BOffset += actualS2Len * constInfo.commonConstInfo.n2D;
+                runInfo.lastBatchTotalS1BOffsetForDv += actualS1Len * constInfo.commonConstInfo.n2GDv;
+                runInfo.lastBatchTotalS2BOffsetForDv += actualS2Len * constInfo.commonConstInfo.n2Dv;
                 runInfo.lastBatchTotalS1S2SizeAlign += actualS1Len * AlignTo16(actualS2Len);
                 runInfo.lastBatchTotalS1S2Size += actualS1Len * actualS2Len;
                 runInfo.lastBatchTotalS2Size += actualS2Len;
@@ -941,7 +943,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     if constexpr (IS_TND) {
         int64_t actualS1Len = 0;
         int64_t actualS2Len = 0;
-        bOffset = runInfo.lastBatchTotalS1BOffset;
+        bOffset = runInfo.lastBatchTotalS1BOffsetForDv;
         s1Offset = runInfo.commonRunInfo.s1oIdx * CUBE_BASEM * constInfo.commonConstInfo.n2GDv;
         n2Offset = runInfo.commonRunInfo.n2oIdx * constInfo.commonConstInfo.gDv;
         gOffset = runInfo.commonRunInfo.goIdx * constInfo.commonConstInfo.dSizeV;
@@ -978,7 +980,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     if constexpr (IS_TND) {
         int64_t actualS1Len = 0;
         int64_t actualS2Len = 0;
-        bOffset = runInfo.lastBatchTotalS2BOffset;
+        bOffset = runInfo.lastBatchTotalS2BOffsetForDv;
         s2Offset = runInfo.s2CvBegin * constInfo.commonConstInfo.n2D;
         n2Offset = runInfo.commonRunInfo.n2oIdx * constInfo.commonConstInfo.dSize;
     } else {
@@ -1393,7 +1395,13 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     if constexpr (IS_FP8_INPUT) {
         selrIndexesTensor = vselrIndexesBuf.Get<uint8_t>();
         LocalTensor<float> dsAmaxTensor = dsAmaxBuf.Get<float>();
-        DsAbsReduceMax<T2, VECTOR_BASEN>(dsAmaxTensor, mm1ResQueInTensor, runInfo.commonRunInfo.halfS1RealSize, runInfo.commonRunInfo.s2RealSize);
+        if (runInfo.commonRunInfo.s2RealSize > 64) {
+            DsAbsReduceMax<T2, 128>(dsAmaxTensor, mm1ResQueInTensor, runInfo.commonRunInfo.halfS1RealSize, 
+                                    runInfo.commonRunInfo.s2RealSize);
+        } else {
+            DsAbsReduceMax<T2, 64>(dsAmaxTensor, mm1ResQueInTensor, runInfo.commonRunInfo.halfS1RealSize, 
+                                    runInfo.commonRunInfo.s2RealSize);
+        }
         event_t eventIDVToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
         SetFlag<HardEvent::V_S>(eventIDVToS);
         WaitFlag<HardEvent::V_S>(eventIDVToS);
@@ -1581,7 +1589,13 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         uint64_t ans = static_cast<uint64_t>(*reinterpret_cast<int32_t*>(&tmp));
         mm2.SetQuantScalar(ans);
         scmOffset = vSubBlockIdx * VECTOR_BASEM * VECTOR_BASEN;
-        dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSize;
+        if (constInfo.commonConstInfo.layoutType == BNGSD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSize;
+        } else if (constInfo.commonConstInfo.layoutType == SBNGD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.bN2GD;
+        } else if (constInfo.commonConstInfo.layoutType == BSNGD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.n2GD;
+        }
     }
     mm2.SetTensorA(dsScmTensor[scmOffset]);
     mm2.SetTensorB(keyGm[keyOrValueGmOffset]);
@@ -1694,7 +1708,13 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         float tmp = deqScaleQValue / qScaleDs;
         uint64_t ans = static_cast<uint64_t>(*reinterpret_cast<int32_t*>(&tmp));
         mm3.SetQuantScalar(ans);
-        dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSize;
+        if (constInfo.commonConstInfo.layoutType == BNGSD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSize;
+        } else if (constInfo.commonConstInfo.layoutType == SBNGD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.bN2GD;
+        } else if (constInfo.commonConstInfo.layoutType == BSNGD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.n2GD;
+        }
         scmOffset = vSubBlockIdx * VECTOR_BASEM * VECTOR_BASEN;
     }
 
@@ -1790,7 +1810,13 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         float tmp = deqScaleDyGm.GetValue(deqScaleDyGmOffset);
         uint64_t ans = static_cast<uint64_t>(*reinterpret_cast<int32_t*>(&tmp));
         mm3.SetQuantScalar(ans);
-        dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSizeV;
+        if (constInfo.commonConstInfo.layoutType == BNGSD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSizeV;
+        } else if (constInfo.commonConstInfo.layoutType == SBNGD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.bN2GDv;
+        } else if (constInfo.commonConstInfo.layoutType == BSNGD) {
+            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.n2GDv;
+        }
         scmOffset = vSubBlockIdx * VECTOR_BASEM * VECTOR_BASEN;
     }
 

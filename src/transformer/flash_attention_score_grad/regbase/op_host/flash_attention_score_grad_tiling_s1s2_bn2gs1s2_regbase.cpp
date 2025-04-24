@@ -1627,7 +1627,7 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetParseS1S2OuterInfo(int64_t
                   parseInfo[i][1], tmpSize, parseInfo[i][LENGTH_IDX]);
     }
     if (parseInfo[fBaseParams.s2Outer - 1][LENGTH_IDX] <= 1 && fBaseParams.d <= BN2_MAX_D &&
-        fBaseParams.n1 == fBaseParams.n2 && (fBaseParams.queryType != ge::DT_FLOAT)) {
+        fBaseParams.n1 == fBaseParams.n2 && (fBaseParams.queryType != ge::DT_FLOAT) && (fBaseParams.d == fBaseParams.d1)) {
         fBaseParams.isBn2 = true;
         fBaseParams.isDeterministic = false;
     }

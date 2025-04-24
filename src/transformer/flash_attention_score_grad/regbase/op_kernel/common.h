@@ -204,7 +204,9 @@ struct FagRunInfo {
     int64_t lastBatchIdx = 0;
     int64_t lastBatchTotalBaseIdx = 0;
     int64_t lastBatchTotalS1BOffset = 0;
+    int64_t lastBatchTotalS1BOffsetForDv = 0;
     int64_t lastBatchTotalS2BOffset = 0;
+    int64_t lastBatchTotalS2BOffsetForDv = 0;
     int64_t lastBatchTotalS1S2SizeAlign = 0;
     int64_t lastBatchTotalS1S2Size = 0;
     int64_t lastBatchTotalS2Size = 0;

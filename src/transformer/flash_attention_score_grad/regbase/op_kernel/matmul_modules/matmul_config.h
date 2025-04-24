@@ -201,7 +201,7 @@ GetMm3Cfg(const bool IS_ATTEN_MASK, const bool IS_PSE, const bool IS_DROP, const
     // 根据此配置进行对应分支的常量折叠，以达到极致性能
     mmCfg.intrinsicsCheck = false;
     mmCfg.enUnitFlag = false;
-    mmCfg.enableInit = false;
+    mmCfg.enableInit = IsSameType<T1, float8_e5m2_t>::value || IsSameType<T1, float8_e4m3_t>::value;
     mmCfg.enableSetBias = false;
     mmCfg.enableQuantVector = IsSameType<T1, float8_e5m2_t>::value || IsSameType<T1, float8_e4m3_t>::value;
     mmCfg.enableSetTail = HAS_TAIL;

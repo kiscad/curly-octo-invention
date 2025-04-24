@@ -638,13 +638,8 @@ __aicore__ inline void MySoftmaxGradFrontCast(const LocalTensor<T> &dstTensor, c
             uint64_t srcLocalIntTail = srcTensor.GetPhyAddr() + fullExeSize * sizeof(T1);
             uint64_t gradLocalIntTail = gradTensor.GetPhyAddr() + fullExeSize * sizeof(T1);
 
-            uint32_t tailSize = realN % fullExeSize;
-            uint32_t reduceSize = 0;
-            if (tailSize == 0) {
-                reduceSize = realN == 128 ? 0 : fullExeSize;
-            } else {
-                reduceSize = (tailSize + 1) >> 1;
-            }
+            uint32_t tailSize = realN > fullExeSize ? (realN % fullExeSize) : 0;
+            uint32_t reduceSize = (tailSize == 0) ? 0 : (tailSize + 1) >> 1;
             
             __VEC_SCOPE__
             {
@@ -733,8 +728,8 @@ __aicore__ inline void MySoftmaxGradFrontCast(const LocalTensor<T> &dstTensor, c
             uint64_t srcLocalIntTail = srcTensor.GetPhyAddr() + fullExeSize * 2 * sizeof(T1);
             uint64_t gradLocalIntTail = gradTensor.GetPhyAddr() + fullExeSize * 2 * sizeof(T1);
 
-            uint32_t tailSize = realN % fullExeSize;
-            uint32_t reduceSize = tailSize == 0 ? fullExeSize : (tailSize + 1) >> 1;
+            uint32_t tailSize = realN > (fullExeSize * 2) ? (realN % fullExeSize) : 0;
+            uint32_t reduceSize = (tailSize == 0) ? 0 : (tailSize + 1) >> 1;
 
             __VEC_SCOPE__
             {
@@ -851,8 +846,8 @@ __aicore__ inline void MySoftmaxGradFrontCast(const LocalTensor<T> &dstTensor, c
             uint64_t srcLocalIntTail = srcTensor.GetPhyAddr() + fullExeSize * 3 * sizeof(T1);
             uint64_t gradLocalIntTail = gradTensor.GetPhyAddr() + fullExeSize * 3 * sizeof(T1);
 
-            uint32_t tailSize = realN % fullExeSize;
-            uint32_t reduceSize = tailSize == 0 ? fullExeSize : (tailSize + 1) >> 1;
+            uint32_t tailSize = realN > (fullExeSize * 3) ? (realN % fullExeSize) : 0;
+            uint32_t reduceSize = (tailSize == 0) ? 0 : (tailSize + 1) >> 1;
 
             __VEC_SCOPE__
             {
