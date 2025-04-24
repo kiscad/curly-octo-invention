@@ -30,7 +30,7 @@ const std::tuple<aclTensor*, aclTensor*> GroupedMatmulSwigluQuant(const aclTenso
         return std::tuple(nullptr, nullptr);
     }
     int64_t m = perTokenScale->GetViewShape().GetDim(0);
-    int64_t n = perChannelScale->GetViewShape().GetDim(2);
+    int64_t n = perChannelScale->GetViewShape().GetDim(1);
     int64_t nAfterHalve = static_cast<int64_t>(n / 2);
     gert::Shape outShape({m, nAfterHalve});
     gert::Shape scaleOutShape({m});

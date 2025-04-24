@@ -186,12 +186,12 @@ static bool CheckFormat(const aclTensor* x, const aclTensor* weight, const aclTe
   }
   if (IsPrivateFormat(x->GetStorageFormat())) {
     OP_LOGE(ACLNN_ERR_PARAM_INVALID, "aclnnGroupedMatmulSwiGluQuant, The current version does not support the scenario.\
-    X Format Not support Private Format.");
+    x Format Not support Private Format.");
     return false;
   }
   if (IsPrivateFormat(output->GetStorageFormat())) {
     OP_LOGE(ACLNN_ERR_PARAM_INVALID, "aclnnGroupedMatmulSwiGluQuant, The current version does not support the scenario.\
-    output Format only support Private Format.");
+    output Format Not support Private Format.");
     return false;
   }
   return true;

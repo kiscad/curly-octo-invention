@@ -36,6 +36,9 @@ constexpr uint32_t X_INDEX = 0;
 constexpr uint32_t WEIGHT_INDEX = 1;
 constexpr uint32_t GROUPLIST_INDEX = 4;
 constexpr uint32_t SYS_WORKSPACE_SIZE = 16 * 1024 * 1024;
+constexpr int64_t USER_WORKSPACE_LIMIT = 26 * 1024 * 1024;
+constexpr int64_t DOUBLE_WORKSPACE_SPLIT = 2;
+constexpr int64_t INT32_DTYPE_SIZE = 4;
 
 struct GMMSwigluCompileInfo {
   uint64_t ubSize_ = 0;
@@ -71,6 +74,14 @@ static uint64_t CalRows(const uint64_t ubSize, const uint64_t n) {
   return rows;
 }
 
+static void SetTilingKey(gert::TilingContext* context, bool isSplitWorkSpace) {
+  if(isSplitWorkSpace){
+    context->SetTilingKey(1);
+  } else {
+    context->SetTilingKey(0);
+  }
+}
+
 ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) {
   // set info
   OPS_LOG_I(context->GetNodeName(), "Begin Run GMM Swiglu Tiling.");
@@ -97,17 +108,16 @@ ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) 
   tilingData.gmmSwiglu.set_groupListLen(groupNum);
   tilingData.gmmSwiglu.set_tokenLen(n);
   
-  OPS_LOG_D(context->GetNodeName(),
-            "grouped_matmul_swiglu_quant_tiling \n\
-            gmmSwigluBaseParams.groupNum: %ld \n\
-            gmmSwigluBaseParams.coreNum:  %u  \n\
-            gmmSwigluBaseParams.M:        %ld \n\
-            gmmSwigluBaseParams.K:        %ld \n\
-            gmmSwigluBaseParams.N:        %ld \n\
-            gmmSwiglu.maxProcessRowNum:   %ld \n\
-            gmmSwiglu.groupListLen:       %ld \n\
-            gmmSwiglu.tokenLen:           %ld \n",
-            groupNum, compileInfoPtr->aicNum_, m, k, n, row, groupNum, n);
+  OPS_LOG_D(context->GetNodeName(),"grouped_matmul_swiglu_quant_tiling");
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.groupNum: %ld", groupNum);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.coreNum:  %u ", compileInfoPtr->aicNum_);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.M:        %ld", m);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.K:        %ld", k);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.N:        %ld", n);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.maxProcessRowNum:   %ld", row);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.groupListLen:       %ld", groupNum);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.tokenLen:           %ld", n);
+  
   auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
   using namespace matmul_tiling;
   MatmulApiTiling tiling(ascendcPlatform);
@@ -121,10 +131,21 @@ ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) 
   OPS_ERR_IF(tiling.GetTiling(tilingData.mmTilingData) == -1,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "grouped_matmul_swiglu_quant_tiling, get tiling failed"),
              return GRAPH_FAILED);
-
   auto workspaceSizes = context->GetWorkspaceSizes(1);
-  workspaceSizes[0] = SYS_WORKSPACE_SIZE + (m * n * sizeof(int32_t));
-  context->SetTilingKey(0);
+  int64_t mLimit = ((USER_WORKSPACE_LIMIT / DOUBLE_WORKSPACE_SPLIT) / INT32_DTYPE_SIZE) / n;
+  OPS_ERR_IF(mLimit <= 0, 
+             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),"mLimit is %ld must over then 0.", mLimit),
+             return GRAPH_FAILED);
+  tilingData.gmmSwigluBaseParams.set_mLimit(mLimit);
+  workspaceSizes[0] = SYS_WORKSPACE_SIZE + ((mLimit * DOUBLE_WORKSPACE_SPLIT > m \
+                      ? m \
+                      : mLimit * DOUBLE_WORKSPACE_SPLIT) * n * sizeof(int32_t));
+  bool isSplitWorkSpace = m > mLimit * DOUBLE_WORKSPACE_SPLIT;
+  OPS_LOG_D(context->GetNodeName(), "USER_WORKSPACE_LIMIT:         %ld", USER_WORKSPACE_LIMIT);
+  OPS_LOG_D(context->GetNodeName(), "mLimit:                       %ld", mLimit);
+  OPS_LOG_D(context->GetNodeName(), "workspaceSizes:               %ld", workspaceSizes[0]);
+  OPS_LOG_D(context->GetNodeName(), "isSplitWorkSpace:             %s", isSplitWorkSpace ? "true" : "false");
+  SetTilingKey(context, isSplitWorkSpace);
   tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
   context->SetBlockDim(compileInfoPtr->aicNum_); // block dim is the number of aicube
   context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());

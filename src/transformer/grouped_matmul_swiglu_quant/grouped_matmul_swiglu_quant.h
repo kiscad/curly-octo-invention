@@ -83,7 +83,6 @@ class GMMSwigluCompute{
     // define the que
     TQue<QuePosition::VECIN, 1> mmOutQueue;
     TQue<QuePosition::VECIN, 1> perChannelScaleInQueue;
-    TQue<QuePosition::VECIN, 1> groupListInQueue;
     TQue<QuePosition::VECOUT, 1> quantOutQueue;
     TQue<QuePosition::VECOUT, 1> quantScaleOutQueue;
     TBuf<TPosition::VECCALC> reduceWorkspace; 
@@ -126,7 +125,6 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::Init(GM_ADD
         groupListGM.SetGlobalBuffer((__gm__ int64_t *)groupList, gmmSwiglu->groupListLen);
         quantOutputGM.SetGlobalBuffer((__gm__ int8_t *)quantOutput, gmmBaseParams->M * gmmSwiglu->tokenLen / 2);
         quantScaleOutputGM.SetGlobalBuffer((__gm__ float *)quantScaleOutput, gmmSwiglu->maxProcessRowNum);
-        pipe->InitBuffer(groupListInQueue, 1, AlignUp<int32_t>(groupNum, 4) * sizeof(int64_t));
     }
 }
 
@@ -260,10 +258,10 @@ __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::UpdateMnCon
 template <typename mmType, bool sync, typename CHANNELDTYPE>
 __aicore__ inline void GMMSwigluCompute<mmType, sync, CHANNELDTYPE>::SetMNConfig(const int32_t splitValue, const uint32_t groupIdx, MNConfig &mnConfig) {
     SetMKN(splitValue, groupIdx, mnConfig);
-    mnConfig.baseM = mmTilingData->baseM;
-    mnConfig.baseN = mmTilingData->baseN;
-    mnConfig.singleM = mnConfig.baseM;
-    mnConfig.singleN = mnConfig.baseN;
+    mnConfig.baseM = BASIC_M;
+    mnConfig.baseN = BASIC_N;
+    mnConfig.singleM = SINGLE_CORE_M;
+    mnConfig.singleN = SINGLE_CORE_N;
 }
 
 template <typename mmType, bool sync, typename CHANNELDTYPE>

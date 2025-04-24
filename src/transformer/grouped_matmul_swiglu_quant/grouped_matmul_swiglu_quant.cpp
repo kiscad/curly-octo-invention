@@ -12,9 +12,9 @@
  * \file grouped_matmul_swiglu_quant.cpp
  * \brief
  */
-#include <typeinfo>
 #include "grouped_matmul_swiglu_quant.h"
-
+#include <typeinfo>
+#include "grouped_matmul_swiglu_quant_split_ws.h"
 using namespace AscendC;
 using namespace matmul;
 using namespace GROUPED_MATMUL_SWIGLU_QUANT;
@@ -64,6 +64,17 @@ extern "C" __global__ __aicore__ void grouped_matmul_swiglu_quant(GM_ADDR x, GM_
             xType,              // aType
             weightType,         // bType
             yType);             // cType
+    } else if(TILING_KEY_IS(1)){
+        KERNEL_TASK_TYPE(1, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_CV_SPLIT_IMP(
+            GMMSwigluSplitWorkSpaceCompute, // computeClass
+            DTYPE_WEIGHT_SCALE,
+            false,              // transA
+            false,              // transB
+            false,              // sync
+            NZ_CFG_MDL,         // cfg
+            xType,              // aType
+            weightType,         // bType
+            yType);             // cType
     }
-
 }
