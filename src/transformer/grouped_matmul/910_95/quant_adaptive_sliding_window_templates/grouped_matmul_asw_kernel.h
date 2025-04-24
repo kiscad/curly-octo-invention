@@ -75,12 +75,13 @@ protected:
     GroupedMatmul::QuantASWBlockSch block_;
 
     // mxType定义
-    using aType = matmul::MatmulMxType<AscendC::TPosition::GM, AscendC::TPosition::GM, CubeFormat::ND, xType, aTrans>;
-    using bType = matmul::MatmulMxType<AscendC::TPosition::GM, AscendC::TPosition::GM, wFormat, wType, bTrans>;
+    using aType =
+        matmul::MatmulTypeWithScale<AscendC::TPosition::GM, AscendC::TPosition::GM, CubeFormat::ND, xType, aTrans>;
+    using bType = matmul::MatmulTypeWithScale<AscendC::TPosition::GM, AscendC::TPosition::GM, wFormat, wType, bTrans>;
     using cType = matmul::MatmulType<AscendC::TPosition::GM, CubeFormat::ND, yType>;
     using biasMatmulType = matmul::MatmulType<AscendC::TPosition::GM, CubeFormat::ND, biasType>;
     matmul::MatmulImpl<aType, bType, cType, biasMatmulType, QuantUtils::MM_CFG_NO_PRELOAD_OPEN_UNIT_FLAG,
-                       MatmulCallBackFunc<nullptr, nullptr, nullptr>, AscendC::Impl::Detail::MxMatmulPolicy>
+                       MatmulCallBackFunc<nullptr, nullptr, nullptr>, AscendC::Impl::Detail::MatmulWithScalePolicy>
         mm_;
 };
 
