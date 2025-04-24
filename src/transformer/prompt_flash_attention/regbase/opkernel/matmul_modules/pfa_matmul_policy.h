@@ -101,7 +101,7 @@ public:
     using CubeInBufferA = AscendC::Impl::Detail::PFACubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CopyCubeInB = AscendC::Impl::Detail::PFACopyRightCubeInDN<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
     using CubeInBufferB = AscendC::Impl::Detail::PFACubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
-    using CopyCubeOut = AscendC::Impl::Detail::CopyCubeOut<IMPL, A_TYPE, B_TYPE, C_TYPE, MM_CFG>; // 控制bmm1的计算结果竖切分给两个veccore
+    using CopyCubeOut = AscendC::Impl::Detail::CopyCubeOut<IMPL, A_TYPE, B_TYPE, C_TYPE, MM_CFG, McgShfMode::DUAL_DST_SPLIT_N>; // 控制bmm1的计算结果竖切分给两个veccore
 };
 
 template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
