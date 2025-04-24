@@ -355,9 +355,9 @@ protected:
                            size_t layoutLen);
     bool Analyze4DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape,
                            size_t layoutLen);
-    bool AnalyzeTndPseOptionalInput(PseShapeType pseShapeType, const gert::Shape &pseShapeDims, size_t pseDimNum,
+    bool AnalyzeTndPseOptionalInput(PseShapeType &pseShapeType, const gert::Shape &pseShapeDims, size_t pseDimNum,
                                     int64_t pseBSize);
-    bool AnalyzeGeneralPseOptionalInput(PseShapeType pseShapeType, const gert::Shape &pseShapeDims, size_t pseDimNum,
+    bool AnalyzeGeneralPseOptionalInput(PseShapeType &pseShapeType, const gert::Shape &pseShapeDims, size_t pseDimNum,
                                         int64_t pseBSize);
     bool AnalyzePseOptionalInput();
     bool Analyze4DimAttenOptionalInput(AttenMaskShapeType &attenMaskShapeType,
@@ -923,7 +923,7 @@ ge::graphStatus FlashAttentionScoreConstTiling::GetShapeAttrsInfo()
     return ge::GRAPH_SUCCESS;
 }
 
-bool FlashAttentionScoreConstTiling::AnalyzeTndPseOptionalInput(PseShapeType pseShapeType,
+bool FlashAttentionScoreConstTiling::AnalyzeTndPseOptionalInput(PseShapeType &pseShapeType,
                                                                 const gert::Shape &pseShapeDims,
                                                                 size_t pseDimNum, int64_t pseBSize)
 {
@@ -946,7 +946,7 @@ bool FlashAttentionScoreConstTiling::AnalyzeTndPseOptionalInput(PseShapeType pse
     return true;
 }
 
-bool FlashAttentionScoreConstTiling::AnalyzeGeneralPseOptionalInput(PseShapeType pseShapeType,
+bool FlashAttentionScoreConstTiling::AnalyzeGeneralPseOptionalInput(PseShapeType &pseShapeType,
                                                                     const gert::Shape &pseShapeDims,
                                                                     size_t pseDimNum, int64_t pseBSize)
 {
