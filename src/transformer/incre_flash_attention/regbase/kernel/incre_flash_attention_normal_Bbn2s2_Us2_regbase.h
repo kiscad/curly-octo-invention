@@ -333,7 +333,7 @@ __aicore__ inline IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::IncreFlashAtten
       actualLenDims(tilingData.baseParams.actualLenDims),
       headDim(tilingData.baseParams.headSize),
       batchContinuous(tilingData.baseParams.batchContinuousFlag),
-      coreStartIdx(tilingData.increFlashAttentionCoreParams.coreSidxEnd),
+      coreStartIdx(tilingData.increFlashAttentionCoreParams.coreSidxEndRegbase),
       attentMaskSize(tilingData.baseParams.attenMaskSize),
       selectWithByteMaskTmpMinSize(tilingData.baseParams.selectWithByteMaskTmpMinSize),
       pseShiftB(tilingData.baseParams.pseShiftB),

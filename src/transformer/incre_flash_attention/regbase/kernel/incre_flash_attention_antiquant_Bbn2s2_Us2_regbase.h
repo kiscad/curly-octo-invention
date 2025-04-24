@@ -369,7 +369,7 @@ __aicore__ inline IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::IncreFlashAttent
       actualLenDims(tilingData.baseParams.actualLenDims),
       headDim(tilingData.baseParams.headSize),
       batchContinuous(tilingData.baseParams.batchContinuousFlag),
-      coreStartIdx(tilingData.increFlashAttentionCoreParams.coreSidxEnd),
+      coreStartIdx(tilingData.increFlashAttentionCoreParams.coreSidxEndRegbase),
       // msdIterNum(tilingData.baseParams.msdIterNum),
       antiquantPerTensorFlag(tilingData.baseParams.antiquantPerTensorFlag),
       antiquantPerHeadFlag(tilingData.baseParams.antiquantPerHeadFlag),

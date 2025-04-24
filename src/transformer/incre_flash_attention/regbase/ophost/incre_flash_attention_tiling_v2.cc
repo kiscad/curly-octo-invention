@@ -1551,7 +1551,7 @@ ge::graphStatus IFATilingV2::Split() {
 ge::graphStatus IFATilingV2::SplitBN() {
   uint32_t bn = batchSize_ * numKvHeads_;
 
-  for (uint32_t i = 0; i < MAX_CORE_NUM; i++) {
+  for (uint32_t i = 0; i < MAX_CORE_NUM_REGBASE; i++) {
     startIdxEachCore_[i] = bn;
   }
 
@@ -1655,8 +1655,8 @@ void IFATilingV2::InitLoadValue(const std::vector<int64_t>& sparseValidArray, in
 void IFATilingV2::SetSparseStartIdx(const std::vector<int64_t>& sparseValidArray, int64_t totalSize, int64_t validAivNum,
                                   uint32_t* sparseStartIdx, int64_t splitFactorSize) {
   // initLoad: 使用均分策略, 保证后续不会比均分差
-  std::vector<int64_t> localSparseStartIdx(MAX_CORE_NUM, totalSize);
-  for (int64_t idx = 0; idx < MAX_CORE_NUM; ++idx) {
+  std::vector<int64_t> localSparseStartIdx(MAX_CORE_NUM_REGBASE, totalSize);
+  for (int64_t idx = 0; idx < MAX_CORE_NUM_REGBASE; ++idx) {
     localSparseStartIdx[idx] = std::min((idx * splitFactorSize), totalSize);
   }
   std::vector<int64_t> localValue(validAivNum, 0);
@@ -1664,12 +1664,12 @@ void IFATilingV2::SetSparseStartIdx(const std::vector<int64_t>& sparseValidArray
 
   // 负载均衡粗调
   std::vector<int64_t> tmpLocalValue(validAivNum, 0);
-  std::vector<int64_t> tmpsparseStartIdx(MAX_CORE_NUM, totalSize);
+  std::vector<int64_t> tmpsparseStartIdx(MAX_CORE_NUM_REGBASE, totalSize);
   int64_t sparseArraySum = std::accumulate(sparseValidArray.begin(), sparseValidArray.end(), 0);
   int64_t avgVal = CeilDivision(sparseArraySum, validAivNum);
 
   tmpsparseStartIdx[0] = 0;
-  for (int64_t idx = 1; idx < MAX_CORE_NUM; ++idx) {
+  for (int64_t idx = 1; idx < MAX_CORE_NUM_REGBASE; ++idx) {
     int64_t start = tmpsparseStartIdx[idx - 1];
     int64_t singleLoadValue = 0;
     tmpsparseStartIdx[idx] = start;
@@ -1702,7 +1702,7 @@ void IFATilingV2::SetSparseStartIdx(const std::vector<int64_t>& sparseValidArray
     localSparseStartIdx.swap(tmpsparseStartIdx);
     localValue.swap(tmpLocalValue);
   }
-  for (int64_t idx = 0; idx < MAX_CORE_NUM; ++idx) {
+  for (int64_t idx = 0; idx < MAX_CORE_NUM_REGBASE; ++idx) {
     sparseStartIdx[idx] = localSparseStartIdx[idx];
   }
 }
@@ -1969,7 +1969,7 @@ void IFATilingV2::FillTilingSplitKV() {
 
 void IFATilingV2::FillTilingCoreParams() {
   uint32_t* coreStartIdx = tilingData_->increFlashAttentionCoreParams.get_coreSidxEndRegbase();
-  memcpy_s(coreStartIdx, MAX_CORE_NUM * sizeof(uint32_t), startIdxEachCore_, MAX_CORE_NUM * sizeof(uint32_t));
+  memcpy_s(coreStartIdx, MAX_CORE_NUM_REGBASE * sizeof(uint32_t), startIdxEachCore_, MAX_CORE_NUM_REGBASE * sizeof(uint32_t));
 }
 
 void IFATilingV2::FillTilingSingleCoreParams() {
@@ -2472,8 +2472,8 @@ ge::graphStatus IFATilingV2::IncreFlashAttentionSetTilingData(gert::TilingContex
   OPS_ERR_IF(context.GetRawTilingData() == nullptr,
              OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "RawTilingData got from ge context is nullptr."),
              return GRAPH_FAILED);
-  tilingData_->SaveToBuffer(context.GetRawTilingData()->GetData(), context.GetRawTilingData()->GetCapacity());
-  context.GetRawTilingData()->SetDataSize(tilingData_->GetDataSize());
+  tilingData.SaveToBuffer(context.GetRawTilingData()->GetData(), context.GetRawTilingData()->GetCapacity());
+  context.GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
 
   return ge::GRAPH_SUCCESS;
 }
