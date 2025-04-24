@@ -197,7 +197,7 @@ __aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::DataCopyTranspos
 
     SetFlag<HardEvent::V_MTE3>(attenOutCopyOut);
     WaitFlag<HardEvent::V_MTE3>(attenOutCopyOut);
-    struct DataCopyParams dataCopyParams;
+    struct DataCopyExtParams dataCopyParams;
     dataCopyParams.srcStride = (PFAT::vDSize - constParam.vHeadSize) / constParam.outputTypeByteNum;
     dataCopyParams.blockLen = constParam.vHeadSize * sizeof(O);
     dataCopyParams.blockCount = taskParam.singleProcessSOuterSize;

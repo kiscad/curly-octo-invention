@@ -71,14 +71,14 @@ public:
     __aicore__ inline LocalTensor<TransT>
     LoadData(int curRow, int curCol, int tileHeight, int tileWidth, int batchNum = -1) {
         LocalTensor<TransT> l1;
-        IFAMLAMatmulPolicyData flag = MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData();
+        UserDefDataType flag = MATMUL_MODULE(MatmulUserDefineInfo)->GetSelfDefineData();
         l1 = MATMUL_MODULE(CubeInBuffer)->AllocTensor(callTimes_ & 1);
         if (callTimes_ == 0 || callTimes_ == 1) {
             GlobalTensor<TransT> aGlobal;
-            aGlobal.SetGlobalBuffer(srcGlobalAddr_ + (callTimes_ * baseWidth_));
+            aGlobal.SetGlobalBuffer(srcGlobalAddr_ + (callTimes_ * MATMUL_MODULE(CopyCubeInParams)->GetBaseWidth()));
             nd2nzParams_.nValue = tileHeight - flag.mOrNAdditionalSize;
             nd2nzParams_.dValue = tileWidth;
-            nd2nzParams_.srcDValue = orgWidth_ - flag.rLeftStride;
+            nd2nzParams_.srcDValue = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth() - flag.rLeftStride;
             nd2nzParams_.dstNzC0Stride = Align16Func(tileHeight);
             DataCopy(l1, aGlobal, nd2nzParams_);
             MATMUL_MODULE(CubeInBuffer)->EnQue(l1);

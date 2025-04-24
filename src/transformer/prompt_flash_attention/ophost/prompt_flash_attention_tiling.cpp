@@ -694,9 +694,9 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitNSNew(
     std::vector<uint32_t> sOuterBlockNums(static_cast<size_t>(arrayLen), 0U);
 
     // The tiling structure element needs to have a length greater than or equal to the length specified by TILING_DATA_FIELD_DEF_ARR.
-    // If the tiling structure definition specifies a length of 50, the vector definition needs to compare its size with curCoreNum and take the larger value.
-    const size_t tilingElementArrayLen = (static_cast<size_t>(curCoreNum) > 50UL) ? \
-        static_cast<size_t>(curCoreNum) : 50UL;
+    // If the tiling structure definition specifies a length of 64, the vector definition needs to compare its size with curCoreNum and take the larger value.
+    const size_t tilingElementArrayLen = (static_cast<size_t>(curCoreNum) > 64UL) ? \
+        static_cast<size_t>(curCoreNum) : 64UL;
     std::vector<uint32_t> coreSposEnd(tilingElementArrayLen, 0U);
     std::vector<uint32_t> coreSposStart(tilingElementArrayLen, 0U);
     std::vector<uint32_t> coreSidEnd(tilingElementArrayLen, 0U);
@@ -905,8 +905,8 @@ void PromptFlashAttentionTiling::PromptFlashAttentionSplitSeqOneN(PromptFlashAtt
     int64_t toCalcBlockNums = innerBlockNums * outerBlockNums - rightUpBlockNums - leftDownBlockNums;
     double perWeight = static_cast<double>(toCalcBlockNums) / static_cast<double>(curCoreNum);
 
-    uint32_t coreSOuterIndexStart[50] = {0};
-    uint32_t coreSOuterIndexEnd[50] = {0};
+    uint32_t coreSOuterIndexStart[64] = {0};
+    uint32_t coreSOuterIndexEnd[64] = {0};
     int64_t curWeight = 0;
     uint32_t coreIndex = 0;
     int64_t sInnerBlockNums = 0;

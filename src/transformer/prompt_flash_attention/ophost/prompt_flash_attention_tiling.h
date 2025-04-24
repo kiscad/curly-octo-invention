@@ -140,12 +140,12 @@ REGISTER_TILING_DATA_CLASS(PromptAttentionBaseApiBaseParamsOp, PromptAttentionBa
 
 BEGIN_TILING_DATA_DEF(PromptAttentionSeqParams)
     // Temporary reuse
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, CoreHeadNumTail);       // coreNStart
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, actualS1);              // coreNEnd
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, actualCoreNums);        // coreSidStart
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, singleCoreHeadNumSize); // coreSidEnd
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSeqPosStart);
-    TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSeqPosEnd);
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 64, CoreHeadNumTail);       // coreNStart
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 64, actualS1);              // coreNEnd
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 64, actualCoreNums);        // coreSidStart
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 64, singleCoreHeadNumSize); // coreSidEnd
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 64, coreSeqPosStart);
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 64, coreSeqPosEnd);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptAttentionSeqParamsOp, PromptAttentionSeqParams)
 

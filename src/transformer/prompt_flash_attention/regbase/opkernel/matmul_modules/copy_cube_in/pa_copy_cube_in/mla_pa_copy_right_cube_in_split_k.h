@@ -70,9 +70,6 @@ public:
         }
         if constexpr (INPUT_TYPE::isTrans) {
             isTranspose_ = isTranspose;
-            if (isTranspose) {
-                SetOriShape(orgN_, orgKb_);
-            }
         }
     }
 
@@ -82,9 +79,6 @@ public:
         MATMUL_MODULE(CubeInBuffer)->Reset();
         if constexpr (INPUT_TYPE::isTrans) {
             isTranspose_ = isTranspose;
-            if (isTranspose) {
-                SetOriShape(orgN_, orgKb_);
-            }
         }
     }
 
@@ -123,8 +117,8 @@ public:
         int posL1 = this->GetIterIndex(curRow, curCol);
         MATMUL_MODULE(MatmulContext);
         LocalTensor<TransT> l1;
-        uint32_t g_col = this->orgKb_ - flag.rRightStride;
-        int64_t s2BaseOffset = curCol * this->baseN_;
+        uint32_t g_col = MATMUL_MODULE(CopyCubeInParams)->GetOrgHeight() - flag.rRightStride;
+        int64_t s2BaseOffset = curCol * MATMUL_MODULE(CopyCubeInParams)->GetBaseWidth();
         int64_t s2AllOffset = flag.s2SingleOffset + s2BaseOffset;
         uint32_t colElementCnt = 16; // ND2NZ,32B为一个block,16个FP16数字
         int64_t copyFinishRowCnt = 0;
@@ -156,7 +150,7 @@ public:
                             curOffset = blockId * flag.blockSize * flag.kvHeadNum * flag.kvD + flag.nIdx * flag.blockSize * flag.kvD +
                                 offsetInBlock * flag.kvD;
                         }
-                        curOffset += (int64_t)curRow * (int64_t)this->baseK_;
+                        curOffset += (int64_t)curRow * (int64_t)(MATMUL_MODULE(CopyCubeInParams)->GetBaseHeight());
                         src.SetGlobalBuffer((__gm__ SrcT *)flag.tensorBAddr, flag.paBlockNumSum * flag.blockSize * flag.kvHeadNum * flag.kvD);
                     } else {
                         if (flag.isLayoutBSH == 1) {
@@ -215,11 +209,6 @@ private:
     TBuffAddr address_{};
     bool isTranspose_{false};
     __gm__ SrcT* srcGlobalAddr_ = nullptr;
-
-    __aicore__ inline void SetOriShape(int32_t orgHeight, int32_t orgWidth) {
-        orgKb_ = orgHeight;
-        orgN_ = orgWidth;
-    }
 
     __aicore__ inline int32_t GetIterIndex(int32_t curRow, int32_t curCol)
     {

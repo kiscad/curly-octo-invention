@@ -70,9 +70,6 @@ public:
         }
         if constexpr (INPUT_TYPE::isTrans) {
             isTranspose_ = isTranspose;
-            if (isTranspose) {
-                SetOriShape(orgN_, orgKb_);
-            }
         }
     }
 
@@ -82,9 +79,6 @@ public:
         MATMUL_MODULE(CubeInBuffer)->Reset();
         if constexpr (INPUT_TYPE::isTrans) {
             isTranspose_ = isTranspose;
-            if (isTranspose) {
-                SetOriShape(orgN_, orgKb_);
-            }
         }
     }
 
@@ -127,17 +121,17 @@ public:
         LocalTensor<TransT> l1;
         uint32_t g_col = 0;
         if (flag.isbmm1) {
-            g_col = orgKb_;
+            g_col = MATMUL_MODULE(CopyCubeInParams)->GetOrgHeight();
         } else {
-            g_col = orgN_;
+            g_col = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
         }
         int64_t s2BaseOffset = 0;
         if (flag.isbmm1) {
             // bmm1 s2对应N轴
-            s2BaseOffset = curCol * baseN_;
+            s2BaseOffset = curCol * MATMUL_MODULE(CopyCubeInParams)->GetBaseWidth();
         } else {
             // bmm2 s2对应K轴
-            s2BaseOffset = curRow * baseK_;
+            s2BaseOffset = curRow * MATMUL_MODULE(CopyCubeInParams)->GetBaseHeight();
         }
         int64_t s2AllOffset = flag.s2SingleOffset + s2BaseOffset;
         uint32_t colElementCnt = 16; // ND2NZ,32B为一个block,16个FP16数字
@@ -179,11 +173,11 @@ public:
                     GlobalTensor<SrcT> src;
                     src.SetGlobalBuffer((__gm__ SrcT *)flag.tensorBAddr, flag.paBlockNumSum * flag.blockSize * flag.kvHeadNum * flag.kvD);
                     if (flag.isbmm1) {
-                        baseRowOffsetInSingle = curCol * baseN_;
-                        baseColOffsetInSingle = curRow * baseK_;
+                        baseRowOffsetInSingle = curCol * MATMUL_MODULE(CopyCubeInParams)->GetBaseWidth();
+                        baseColOffsetInSingle = curRow * MATMUL_MODULE(CopyCubeInParams)->GetBaseHeight();
                     } else {
-                        baseRowOffsetInSingle = curRow * baseK_;
-                        baseColOffsetInSingle = curCol * baseN_;
+                        baseRowOffsetInSingle = curRow * MATMUL_MODULE(CopyCubeInParams)->GetBaseHeight();
+                        baseColOffsetInSingle = curCol * MATMUL_MODULE(CopyCubeInParams)->GetBaseWidth();
                     }
                     if (blockRowOffsetInSingle > baseRowOffsetInSingle) {
                         baseRowOffsetInSingle = 0;
@@ -241,11 +235,6 @@ private:
     TBuffAddr address_{};
     bool isTranspose_{false};
     __gm__ SrcT* srcGlobalAddr_ = nullptr;
-
-    __aicore__ inline void SetOriShape(int32_t orgHeight, int32_t orgWidth) {
-        orgKb_ = orgHeight;
-        orgN_ = orgWidth;
-    }
 
     __aicore__ inline int32_t GetIterIndex(int32_t curRow, int32_t curCol)
     {

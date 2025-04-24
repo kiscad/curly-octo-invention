@@ -62,9 +62,6 @@ public:
         srcAddr_ = localMatrix.address_;
         if constexpr (INPUT_TYPE::isTrans) {
             isTranspose_ = isTranspose;
-            if (isTranspose) {
-                SetOriShape(orgWidth_, orgHeight_);
-            }
         }
     }
 
@@ -73,9 +70,6 @@ public:
         srcGlobalAddr_ = globalMatrix.address_;
         if constexpr (INPUT_TYPE::isTrans) {
             isTranspose_ = isTranspose;
-            if (isTranspose) {
-                SetOriShape(orgWidth_, orgHeight_);
-            }
         }
     }
 
@@ -87,10 +81,11 @@ public:
         LocalTensor<TransT> l1;
         l1 = MATMUL_MODULE(CubeInBuffer)->AllocTensor(4 + (callTimes_ & 1));
         GlobalTensor<TransT> aGlobal;
-        aGlobal.SetGlobalBuffer(srcGlobalAddr_ + (callTimes_ & 1) * baseHeight_ * orgWidth_);
+        aGlobal.SetGlobalBuffer(srcGlobalAddr_ + (callTimes_ & 1) *
+            MATMUL_MODULE(CopyCubeInParams)->GetBaseHeight() * MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth());
         nd2nzParams_.nValue = tileHeight;
         nd2nzParams_.dValue = tileWidth;
-        nd2nzParams_.srcDValue = orgWidth_;
+        nd2nzParams_.srcDValue = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();
         nd2nzParams_.dstNzC0Stride = Align16Func(tileHeight);
         DataCopy(l1, aGlobal, nd2nzParams_);
         MATMUL_MODULE(CubeInBuffer)->EnQue(l1);
@@ -122,11 +117,6 @@ private:
     int32_t orgWidth_{0};
 
     bool isTranspose_{false};
-
-    __aicore__ inline void SetOriShape(int32_t orgHeight, int32_t orgWidth) {
-        orgHeight_ = orgHeight;
-        orgWidth_ = orgWidth;
-    }
 };
 }
 }
