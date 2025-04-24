@@ -29,8 +29,9 @@ namespace commondef {
     ((S1_BASE) * (D_ALIGN) * 20 + (S1_BASE) * (S2_BASE) * 4)
 #define GET_L1_NO_PRELOAD_USED_SIZE(S1_BASE, D_ALIGN, S2_BASE) ((S1_BASE) * (D_ALIGN) * 16 + (S1_BASE) * (S2_BASE) * 4)
 // 是否开启自主管理L1
-#define IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1)                                                                              \
-    ((HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned256) && (!IsSameType<T1, float>::value) &&                     \
+#define IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER)                                                                              \
+    (((!IS_DETER && HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned256) ||                                           \
+     (IS_DETER && HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned192)) && (!IsSameType<T1, float>::value) &&                     \
      (!(IsSameType<T1, float8_e5m2_t>::value || IsSameType<T1, float8_e4m3_t>::value)))
 // 是否开启L1 preload，限制条件为D <= 192，非BN2模板，非确定性计算，非TND
 #define IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER, IS_TND)                                              \
