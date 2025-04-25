@@ -388,7 +388,11 @@ struct ConstParam {
 
     // 伪量化相关
     int32_t antiKVRowStepSize;                  // 新增：伪量化，KV反量化时，单次循环搬入行数。例如buffer size=16KB，antiKVRowStepSize=16K/sizeof(KV_T)/D
-    bool isAntiquantSymmetric; 
+    bool isAntiquantSymmetric;
+
+    // lse输出
+    bool isSoftmaxLseEnable;
+    int64_t totalSoftmaxLseOutputSize;
 };
 
 struct RunParam {  // 分核与切块需要使用到参数
@@ -477,6 +481,9 @@ struct RunParam {  // 分核与切块需要使用到参数
     // 左padding
     int64_t queryLeftPaddingSize;
     int64_t kvLeftPaddingSize;
+
+    // lse 输出offset
+    int64_t softmaxLseOffset;
 };
 
 struct TaskParam {
@@ -528,6 +535,9 @@ struct TaskParam {
     // 伪量化相关
     int32_t antiKVRowLoopTimes;           // 新增：antiquantKV循环搬入次数
     int32_t antiKVRowTailSize;            // 新增：antiquantKV尾块搬入行数
+
+    // lse 输出offset
+    int64_t softmaxLseOffset;
 };
 
 template<uint32_t TASK_CACHE>

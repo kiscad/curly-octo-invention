@@ -516,6 +516,7 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
     const string inputLayoutStr = string(attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX));
     int64_t s = 0;
     int64_t b = tempQ->GetStorageShape().GetDim(0);
+    int64_t t = 0;
     bool lseFlag = *attrs->GetAttrPointer<bool>(SOFTMAX_LSE_FLAG_INDEX);
     bool usingIFA = false;
     if (inputLayoutStr == "BNSD" || inputLayoutStr == "BNSD_BSND") {
@@ -524,13 +525,14 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
 #ifndef ASCEND_OPTILING_UT
         const gert::Tensor* actualSeqLength = context->GetOptionalInputTensor(ACTUAL_SEQ_Q_INDEX);
         int64_t actSeqLenDims = (actualSeqLength != nullptr) ? actualSeqLength->GetShapeSize() : 0;
-        OPS_ERR_IF(((actualSeqLength == nullptr) || (actSeqLenDims == 0) || (actualSeqLength->GetData<int64_t>() == nullptr)),
+        OPS_ERR_IF(((actualSeqLength == nullptr) || (actSeqLenDims == 0) || (actualSeqLength->GetData<int64_t>() == nullptr)), // 适配路径6 tiling下沉时需要修改actualSeqLength拦截
                 OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "When layout is TND, actualSeqenceLengthQ is required!"),
                 return ge::GRAPH_FAILED);
         s = actualSeqLength->GetData<int64_t>()[0];
         for (int i = 1; i < actualSeqLength->GetShapeSize(); ++i) {
             s = std::max(s, actualSeqLength->GetData<int64_t>()[i] - actualSeqLength->GetData<int64_t>()[i - 1]);
         }
+        t = actualSeqLength->GetData<int64_t>()[actualSeqLength->GetShapeSize() - 1];
 #endif
     } else {
         s = tempQ->GetStorageShape().GetDim(1);
@@ -684,15 +686,41 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
             if (pfa_tiling.CheckNonEmptyShapeExceptions(contextParamsForPFATiling, contextParamsForPFATiling.lseoutputShape, "softmaxLse")) {
                 return ge::GRAPH_FAILED;
             }
-            OPS_ERR_IF((tempLse->GetStorageShape().GetDimNum() != OUT_DIM_4),
-                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SoftmaxLse shape dim(%zu) should be 4!", tempLse->GetStorageShape().GetDimNum()),
+#ifndef ASCEND_OPTILING_UT
+            OPS_ERR_IF(((tempLse == nullptr)),
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SoftmaxLse shape is null, but SoftmaxLseFlag is true!"),
                 return ge::GRAPH_FAILED);
-            OPS_ERR_IF(((tempLse->GetStorageShape().GetDim(0) != b) || (tempLse->GetStorageShape().GetDim(1) != tempN) ||
-                (tempLse->GetStorageShape().GetDim(OUT_DIM_2) != s) ||(tempLse->GetStorageShape().GetDim(OUT_DIM_3) != 1)),
-                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SoftmaxLse shape size[%ld, %ld, %ld, %ld] does not match BNS1[%ld, %d, %ld, 1]!",
-                    tempLse->GetStorageShape().GetDim(0), tempLse->GetStorageShape().GetDim(1),
-                    tempLse->GetStorageShape().GetDim(OUT_DIM_2), tempLse->GetStorageShape().GetDim(OUT_DIM_3), b, tempN, s),
-                return ge::GRAPH_FAILED);
+
+            if (inputLayoutStr == "TND") {
+                OPS_ERR_IF(((tempLse->GetStorageShape().GetDimNum() != 3)), // 3：lse shape TN1
+                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is TND SoftmaxLse shape dim should be 3, but got %zu!",
+                        tempLse->GetStorageShape().GetDimNum()),
+                    return ge::GRAPH_FAILED);
+                OPS_ERR_IF(
+                    (((tempLse->GetStorageShape().GetDim(0) != t) || (tempLse->GetStorageShape().GetDim(1) != tempN) || // 0: the first dimension 1: the second dimension
+                    (tempLse->GetStorageShape().GetDim(2) != 1))), // 2: the third dimension
+                    OPS_REPORT_VECTOR_INNER_ERR(
+                        context->GetNodeName(),
+                        "Layout is TND SoftmaxLse shape size[%ld, %ld, %ld] does not match TN1[%ld, %u, 1]!",
+                        tempLse->GetStorageShape().GetDim(0), tempLse->GetStorageShape().GetDim(1), // 0: the first dimension 1: the second dimension
+                        tempLse->GetStorageShape().GetDim(2), t, tempN), // 2: the third dimension
+                    return ge::GRAPH_FAILED);
+            } else {
+                OPS_ERR_IF(((tempLse->GetStorageShape().GetDimNum() != 4)), // 4：lse shape BNS1
+                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SoftmaxLse shape dim should be 4, but got %zu!",
+                        tempLse->GetStorageShape().GetDimNum()),
+                    return ge::GRAPH_FAILED);
+                OPS_ERR_IF(
+                    (((tempLse->GetStorageShape().GetDim(0) != b) || (tempLse->GetStorageShape().GetDim(1) != tempN) || // 0: the first dimension 1: the second dimension
+                      (tempLse->GetStorageShape().GetDim(2) != s) || (tempLse->GetStorageShape().GetDim(3) != 1))), // 2: the third dimension 3: the fourth dimension
+                    OPS_REPORT_VECTOR_INNER_ERR(
+                        context->GetNodeName(),
+                        "SoftmaxLse shape size[%ld, %ld, %ld, %ld] does not match BNS1[%ld, %u, %ld, 1]!",
+                        tempLse->GetStorageShape().GetDim(0), tempLse->GetStorageShape().GetDim(1), // 0: the first dimension 1: the second dimension
+                        tempLse->GetStorageShape().GetDim(2), tempLse->GetStorageShape().GetDim(3), b, tempN, s), // 2: the third dimension 3: the fourth dimension
+                    return ge::GRAPH_FAILED);
+            }
+#endif
         }
         OPS_ERR_IF((((contextParamsForPFATiling.inputDataType == ge::DT_INT8) || (contextParamsForPFATiling.kDataType == ge::DT_INT8) ||
             (contextParamsForPFATiling.outputDataType == ge::DT_INT8)) && (queryD % D_ALIGN_32 != 0)),

@@ -33,15 +33,17 @@ public:
     using computeType = typename PromptFlashAttentionTypeTraits<T, PFAT::calcMode>::softmaxType;
     using mmOutputType = typename PromptFlashAttentionTypeTraits<T,PFAT::calcMode>::mmOutputType;
     __aicore__ inline PromptFlashAttentionNormalVector2() {};
-    __aicore__ inline void Init(__gm__ uint8_t* attentionOut);
+    __aicore__ inline void Init(__gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse);
     __aicore__ inline void ProVector(LocalTensor<computeType>& tempBmm2Ub, LocalTensor<float>& softmaxMaxTmp,
         LocalTensor<float>& softmaxSumTmp, LocalTensor<mmOutputType>& bmm2ResUb, LocalTensor<computeType>& softmaxExpUb,
-        const TaskParam& taskParam, const ConstParam& constParam, float dequantScale2);
+        TQue<QuePosition::VECOUT, 1>& softmaxLseQueue, const TaskParam& taskParam, const ConstParam& constParam,
+        float dequantScale2);
 
 protected:
     __aicore__ inline void Bmm1ResDoVecBmm2Compute(LocalTensor<computeType>& tempBmm2Ub, LocalTensor<float>& softmaxMaxTmp,
         LocalTensor<float>& softmaxSumTmp, LocalTensor<mmOutputType>& bmm2ResUb, LocalTensor<computeType>& softmaxExpUb,
-        const TaskParam& taskParam, const ConstParam& constParam, float dequantScale2);
+        TQue<QuePosition::VECOUT, 1>& softmaxLseQueue, const TaskParam& taskParam, const ConstParam& constParam,
+        float dequantScale2);
     __aicore__ inline void ProcessLastSouterLoopFinalRes(LocalTensor<computeType>& tempBmm2Ub,
         LocalTensor<mmOutputType>& bmm2ResUb, LocalTensor<computeType>& softmaxExpUb, LocalTensor<float>& softmaxMaxTmp,
         LocalTensor<float>& softmaxSumTmp, const TaskParam& taskParam, const ConstParam& constParam, float dequantScale2);
@@ -58,16 +60,21 @@ protected:
         const ConstParam& constParam);
     __aicore__ inline void DataCopyTransposeOutForIFAMla(LocalTensor<computeType>& tempBmm2Ub, const TaskParam& taskParam,
         const ConstParam& constParam);
+    __aicore__ inline void SoftmaxLseCopyOut(LocalTensor<float>& softmaxSumTmp, LocalTensor<float>& softmaxMaxTmp,
+        TQue<QuePosition::VECOUT, 1>& softmaxLseQueue, const TaskParam& taskParam, const ConstParam& constParam);
 private:
     GlobalTensor<O> attentionOutGm;  // PFATODO kernel也做了初始化
     event_t attenOutCopyOut;
+    GlobalTensor<float> softmaxLseGm;
+    LocalTensor<float> lseUb;
     event_t tmpUbCopy;
 };
 
 template <typename PFAT>
-__aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::Init(__gm__ uint8_t* attentionOut)
+__aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::Init(__gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse)
 {
     attentionOutGm.SetGlobalBuffer((__gm__ O*)attentionOut);
+    softmaxLseGm.SetGlobalBuffer((__gm__ float*)softmaxLse);
     attenOutCopyOut = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::V_MTE3>());
     tmpUbCopy = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_V>());
 }
@@ -75,16 +82,18 @@ __aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::Init(__gm__ uint
 template <typename PFAT>
 __aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::ProVector(LocalTensor<computeType>& tempBmm2Ub,
     LocalTensor<float>& softmaxMaxTmp, LocalTensor<float>& softmaxSumTmp, LocalTensor<mmOutputType>& bmm2ResUb,
-    LocalTensor<computeType>& softmaxExpUb, const TaskParam& taskParam, const ConstParam& constParam, float dequantScale2)
+    LocalTensor<computeType>& softmaxExpUb, TQue<QuePosition::VECOUT, 1>& softmaxLseQueue, const TaskParam& taskParam,
+    const ConstParam& constParam, float dequantScale2)
 {
-    Bmm1ResDoVecBmm2Compute(tempBmm2Ub, softmaxMaxTmp, softmaxSumTmp, bmm2ResUb, softmaxExpUb, taskParam, constParam, dequantScale2);
+    Bmm1ResDoVecBmm2Compute(tempBmm2Ub, softmaxMaxTmp, softmaxSumTmp, bmm2ResUb, softmaxExpUb, softmaxLseQueue,
+        taskParam, constParam, dequantScale2);
 }
 
 template <typename PFAT>
 __aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::Bmm1ResDoVecBmm2Compute(
     LocalTensor<computeType>& tempBmm2Ub, LocalTensor<float>& softmaxMaxTmp, LocalTensor<float>& softmaxSumTmp,
-    LocalTensor<mmOutputType>& bmm2ResUb, LocalTensor<computeType>& softmaxExpUb, const TaskParam& taskParam,
-    const ConstParam& constParam, float dequantScale2)
+    LocalTensor<mmOutputType>& bmm2ResUb, LocalTensor<computeType>& softmaxExpUb, TQue<QuePosition::VECOUT, 1>& softmaxLseQueue,
+    const TaskParam& taskParam, const ConstParam& constParam, float dequantScale2)
 {
     if (taskParam.isFirstInnerIter) {
         SetFlag<HardEvent::MTE3_V>(tmpUbCopy);
@@ -105,8 +114,33 @@ __aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::Bmm1ResDoVecBmm2
     }
 
     if (taskParam.isLastInnerIter) {
+        if (constParam.isSoftmaxLseEnable) {
+            SoftmaxLseCopyOut(softmaxSumTmp, softmaxMaxTmp, softmaxLseQueue, taskParam, constParam);
+        }
         ProcessLastSouterLoopFinalRes(tempBmm2Ub, bmm2ResUb, softmaxExpUb, softmaxMaxTmp, softmaxSumTmp, taskParam, constParam, dequantScale2);
     }
+}
+
+template <typename PFAT>
+__aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::SoftmaxLseCopyOut(
+    LocalTensor<float>& softmaxSumTmp, LocalTensor<float>& softmaxMaxTmp, TQue<QuePosition::VECOUT, 1>& softmaxLseQueue,
+    const TaskParam& taskParam, const ConstParam& constParam)
+{
+    this->lseUb = softmaxLseQueue.template AllocTensor<float>();
+    ComputeLseOutput_VF(this->lseUb, softmaxSumTmp, softmaxMaxTmp, taskParam.singleProcessSOuterSize);
+    softmaxLseQueue.template EnQue(this->lseUb);
+    softmaxLseQueue.DeQue<float>();
+    DataCopyExtParams intriParams1;
+    intriParams1.blockLen = sizeof(float);
+    intriParams1.blockCount = taskParam.singleProcessSOuterSize;
+    intriParams1.srcStride = 0;
+    if (PFAT::layout == PFALayout::TND) {
+        intriParams1.dstStride = sizeof(float) * (constParam.headNumSize - 1);
+    } else {
+        intriParams1.dstStride = 0;
+    }
+    DataCopyPad(this->softmaxLseGm[taskParam.softmaxLseOffset], this->lseUb, intriParams1);
+    softmaxLseQueue.FreeTensor(this->lseUb);
 }
 
 template <typename PFAT>

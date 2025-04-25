@@ -719,6 +719,36 @@ __aicore__ inline void FlashUpdateDiv(const LocalTensor<T>& dstTensor, const Loc
     }
 }
 
+template <typename T>
+__aicore__ inline void ComputeLseOutput_VF(const LocalTensor<T>& dstTensor, const LocalTensor<T>& softmaxSumTensor,
+    const LocalTensor<T>& softmaxMaxTensor, uint32_t dealCount)
+{
+    __ubuf__ T * srcSumUb = (__ubuf__ T *)softmaxSumTensor.GetPhyAddr();
+    __ubuf__ T * srcMaxUb = (__ubuf__ T *)softmaxMaxTensor.GetPhyAddr();
+    __ubuf__ T * dstUb = (__ubuf__ T *)dstTensor.GetPhyAddr();
+
+    __VEC_SCOPE__
+    {
+        MicroAPI::RegTensor<T> vregSum;
+        MicroAPI::RegTensor<T> vregMax;
+        MicroAPI::RegTensor<T> vregRes;
+        const uint32_t dealRows = 8;
+        const uint32_t  floatRepSize = 64; // 64: 一个寄存器存64个float
+        uint16_t updateLoops = ((dealCount) + (dealRows - 1)) / dealRows;
+        MicroAPI::MaskReg pregAll = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
+
+        for (uint16_t i = 0; i < updateLoops; ++i) {
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_E2B_B32>(vregSum, srcSumUb + (i * dealRows));
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_E2B_B32>(vregMax, srcMaxUb + (i * dealRows));
+
+            MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregSum, pregAll);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregMax, pregAll);
+
+            MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(dstUb + (i * floatRepSize), vregRes, pregAll);
+        }
+    }
+}
+
 } // namespace
 
 #endif // VF_FLASH_UPDATE_H

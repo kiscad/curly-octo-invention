@@ -90,6 +90,7 @@ public:
     PromptFlashAttentionNormalVector2<PFAT> vector2;
 protected:
     __aicore__ inline void InitOutputSingleCore();
+    __aicore__ inline void InitLseOutputSingleCore();
     __aicore__ inline void AllocGlobalResources();
     __aicore__ inline void FreeGlobalResources();
     __aicore__ inline void ComputeEachCore(uint32_t coreIdx);
@@ -116,6 +117,7 @@ protected:
     GlobalTensor<KV_T> keyRopeGm;
     GlobalTensor<KV_T> valueGm;
     GlobalTensor<O> attentionOutGm;
+    GlobalTensor<float> softmaxLseGm;
 
     GlobalTensor<int64_t> actualSeqLengthsGm;
     GlobalTensor<int64_t> actualSeqLengthsKVGm;
@@ -135,6 +137,7 @@ protected:
     TQue<QuePosition::VECIN, 1> maskQueue;
     TQue<QuePosition::VECIN, 1> pseQueue;
     TQue<QuePosition::VECOUT, 2> Bmm1CastUb;      // que depth is 2.
+    TQue<QuePosition::VECOUT, 1> softmaxLseQueue;
 
     TSCM<QuePosition::VECIN, 1, 0x4> bmm2Scm[2];
 
@@ -189,7 +192,9 @@ __aicore__ inline void PromptFlashAttentionNormalBNS1Preload<PFAT>::Init(__gm__ 
     queryRopeGm.SetGlobalBuffer((__gm__ T*)queryRope);
     keyRopeGm.SetGlobalBuffer((__gm__ T*)keyRope);
     attentionOutGm.SetGlobalBuffer((__gm__ O*)attentionOut);
-
+    if (constParam.isSoftmaxLseEnable) {
+        softmaxLseGm.SetGlobalBuffer((__gm__ float*)softmaxLse);
+    }
     if (tilingData->promptAttentionBaseParams.fromFused) {
         ListTensorDesc keyListTensorDescInit((__gm__ void*)key);
         ListTensorDesc valueListTensorDescInit((__gm__ void*)value);
@@ -241,6 +246,9 @@ __aicore__ inline void PromptFlashAttentionNormalBNS1Preload<PFAT>::Init(__gm__ 
     pipe->InitBuffer(softmaxExpBuffer[1], PFAT::vsOuter * SOFTMAX_COLUMN_SIZE * sizeof(computeType));
     pipe->InitBuffer(Bmm2Queue, 2, PFAT::vsOuter * PFAT::vDSize * sizeof(computeType));
     pipe->InitBuffer(Bmm1Queue, 2, PFAT::vsOuter * PFAT::sInner * sizeof(computeType));
+    if (constParam.isSoftmaxLseEnable) {
+        pipe->InitBuffer(softmaxLseQueue, 1, SOUTER_BASE_SIZE * sizeof(float) * 8); // 8: 适配TND, 每行的结果存为8个重复lse元素（32B对齐）
+    }
     if constexpr (PFAT::isBand) {
         pipe->InitBuffer(maskQueue, 1, PFAT::vsOuter * PFAT::sInner * sizeof(U) * 2); // 2: band mode needs 2 mask
     } else {
@@ -266,12 +274,13 @@ __aicore__ inline void PromptFlashAttentionNormalBNS1Preload<PFAT>::Init(__gm__ 
 
     if (tilingData->promptAttentionInitOutputParams.needInit == 1) {
         InitOutputSingleCore();
+        InitLseOutputSingleCore();
     }
 
     // init service
     mm2.Init();
     vector1.Init(attenMask, pseShift);
-    vector2.Init(attentionOut);
+    vector2.Init(attentionOut, softmaxLse);
 }
 
 template<typename PFAT>
@@ -316,6 +325,23 @@ __aicore__ inline void PromptFlashAttentionNormalBNS1Preload<PFAT>::InitQuant(__
         pipe->InitBuffer(quantScale2FloatUb, perChannelQuantUBSize * sizeof(float));
         pipe->InitBuffer(quantOffset2BF16Ub, perChannelQuantUBSize * sizeof(bfloat16_t));
         pipe->InitBuffer(quantOffset2FloatUb, perChannelQuantUBSize * sizeof(float));
+    }
+}
+
+template<typename PFAT>
+__aicore__ inline void PromptFlashAttentionNormalBNS1Preload<PFAT>::InitLseOutputSingleCore()
+{
+    if (constParam.isSoftmaxLseEnable) {
+        int64_t tmpBlockIdx = constParam.tmpBlockIdx;
+        int64_t coreNum = GetBlockNum() * GetTaskRation();
+        if (coreNum != 0 && tmpBlockIdx < coreNum) {
+            int64_t singleCoreLseSize = constParam.totalSoftmaxLseOutputSize / coreNum;
+            if (tmpBlockIdx == coreNum - 1) {
+                singleCoreLseSize += constParam.totalSoftmaxLseOutputSize % coreNum;
+            }
+            InitOutput<float>(softmaxLseGm[tmpBlockIdx * (constParam.totalSoftmaxLseOutputSize / coreNum)], singleCoreLseSize, 3e+99); // 3e+99:set the value of invalid batch to inf
+            SyncAll();
+        }
     }
 }
 
@@ -475,10 +501,10 @@ __aicore__ inline void PromptFlashAttentionNormalBNS1Preload<PFAT>::ProcVector2(
 
     if constexpr (IsSameType<T, int8_t>::value) {
         vector2.ProVector(bmm2ResPreUb, softmaxMaxUb[taskParam.splitPingPong], softmaxSumUb[taskParam.splitPingPong],
-            mm2QuantResUb[taskParam.taskPingPong], softmaxExpUb[taskParam.taskPingPong], taskParam, constParam, dequantScale2);
+            mm2QuantResUb[taskParam.taskPingPong], softmaxExpUb[taskParam.taskPingPong], softmaxLseQueue, taskParam, constParam, dequantScale2);
     } else {
         vector2.ProVector(bmm2ResPreUb, softmaxMaxUb[taskParam.splitPingPong], softmaxSumUb[taskParam.splitPingPong],
-            mm2ResPQUb[taskParam.taskPingPong], softmaxExpUb[taskParam.taskPingPong], taskParam, constParam, dequantScale2);
+            mm2ResPQUb[taskParam.taskPingPong], softmaxExpUb[taskParam.taskPingPong], softmaxLseQueue, taskParam, constParam, dequantScale2);
     }
 }
 

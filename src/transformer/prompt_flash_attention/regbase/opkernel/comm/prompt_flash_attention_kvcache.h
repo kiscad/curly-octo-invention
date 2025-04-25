@@ -116,6 +116,10 @@ __aicore__ inline void InitConstParam(ConstParam &constParam,
     constParam.outputTypeByteNum = tilingData->promptAttentionBaseParams.outputTypeByteNum;
     constParam.softmaxTypeByteNum = tilingData->promptAttentionBaseParams.softmaxTypeByteNum;
     constParam.isBSNDOut = tilingData->promptAttentionBaseParams.isBSNDOut;
+
+    // lse output
+    constParam.isSoftmaxLseEnable = tilingData->promptAttentionBaseParams.isSoftMaxLseEnable;
+    constParam.totalSoftmaxLseOutputSize = tilingData->promptAttentionInitOutputParams.totalSoftMaxLseOutputSize;
 }
 
 template<typename PFAT>
@@ -564,6 +568,18 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam &runParam, const ConstParam
                 runParam.queryLeftPaddingSize * constParam.vHeadSize;
         }
     }
+
+    if constexpr (PFAT::layout == PFALayout::TND) {
+        int64_t totalSOfTND = (sIdx == 0) ? 0 : actualSeqLengthsGm.GetValue(sIdx - 1);
+        runParam.softmaxLseOffset = totalSOfTND * constParam.headNumSize + runParam.sOuterOffset * constParam.headNumSize +
+            runParam.batchNOffset + runParam.queryLeftPaddingSize;
+        if constexpr (PFAT::IFA_MLA) {
+            runParam.softmaxLseOffset *= constParam.gOfMla;
+        }
+    } else {
+        runParam.softmaxLseOffset = sIdx * constParam.seqSize * constParam.headNumSize + runParam.batchNOffset *
+            constParam.seqSize + runParam.sOuterOffset + runParam.queryLeftPaddingSize;
+    }
 }
 
 template<typename PFAT>
@@ -712,6 +728,7 @@ __aicore__ inline void InitTaskParamByRun(TaskParam &taskParam, RunParam &runPar
     taskParam.actualSeqLengthKVPerBatch = runParam.actualSeqLengthKVPerBatch;
     taskParam.sOuterOffset = runParam.sOuterOffset;
     taskParam.attentionOutOffset = runParam.attentionOutOffset;
+    taskParam.softmaxLseOffset = runParam.softmaxLseOffset;
 }
 
 template<typename PFAT>
