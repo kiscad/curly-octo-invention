@@ -408,7 +408,7 @@ protected:
     static constexpr uint32_t s2BaseSize = (uint32_t)s2TemplateType;
     static constexpr uint32_t vec1S2CopyCountDn = s1BaseSize / 32;
     static constexpr uint32_t vec1S2CopyLenDn = s2BaseSize / 2;
-    static constexpr uint32_t vec1HalfBlock = s1BaseSize * s2BaseSize / 2;
+    static constexpr uint32_t vec1HalfS1BaseSize = s1BaseSize  / 2;
     static constexpr uint32_t vec1S2strideDn = s2BaseSize * 8;
     static constexpr uint32_t vec1ScmBlock = s1BaseSize * 8;
     static constexpr uint32_t vec1ScmBlockFp32 = s1BaseSize * 4;
@@ -1686,10 +1686,18 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
     //-------------------------Data copy to l1-------------------------
     scmTensor = scm[runInfo.taskIdMod2].AllocTensor<INPUT_T>();
 
-    DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfBlock], stage1CastTensor,
-             {vec1S2CopyCountDn, vec1S2CopyLenDn, 1, vec1S2CopyLenDn});
-    DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfBlock + vec1S2strideDn],
-             stage1CastTensor[vec1ResOffsetDn], {vec1S2CopyCountDn, vec1S2CopyLenDn, 1, vec1S2CopyLenDn});
+    if (runInfo.s2RealSize > vec1S2CopyLenDn) {
+        DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfS1BaseSize * runInfo.s2AlignedSize], stage1CastTensor,
+             {vec1S2CopyCountDn, vec1S2CopyLenDn, 1, static_cast<uint16_t>(runInfo.s2AlignedSize - vec1S2CopyLenDn)});
+        DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfS1BaseSize * runInfo.s2AlignedSize + vec1S2strideDn],
+             stage1CastTensor[vec1ResOffsetDn],
+             {vec1S2CopyCountDn, static_cast<uint16_t>(runInfo.s2AlignedSize - vec1S2CopyLenDn),
+              static_cast<uint16_t>(s2BaseSize - runInfo.s2AlignedSize + 1), vec1S2CopyLenDn});
+    } else {
+        DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfS1BaseSize * runInfo.s2AlignedSize], stage1CastTensor,
+             {vec1S2CopyCountDn, static_cast<uint16_t>(runInfo.s2AlignedSize),
+             static_cast<uint16_t>(vec1S2CopyLenDn - runInfo.s2AlignedSize + 1), 0});
+    }
     scm[runInfo.taskIdMod2].EnQue(scmTensor);
     scm[runInfo.taskIdMod2].DeQue<INPUT_T>();
     //-----------------------------------------------------------------
