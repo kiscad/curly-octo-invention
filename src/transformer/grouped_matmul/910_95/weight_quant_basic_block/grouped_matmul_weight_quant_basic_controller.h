@@ -33,8 +33,10 @@ class GMMWeightQuantBasicController {
 public:
     __aicore__ inline GMMWeightQuantBasicController(){};
     __aicore__ inline void Init(GM_ADDR x, GM_ADDR weight, GM_ADDR antiquantScale, GM_ADDR antiquantOffset,
-                                GM_ADDR bias, GM_ADDR groupList, GM_ADDR y, const GMMBaseParams *__restrict baseTiling,
-                                const TCubeTiling *__restrict mmTiling, GM_ADDR tiling, TILING_TYPE* gmmArrayAddrIn, TPipe *tPipe);
+                                GM_ADDR bias, GM_ADDR groupList, GM_ADDR y,
+                                const GMMWeightQuantParam *__restrict baseTiling,
+                                const TCubeTiling *__restrict mmTiling, GM_ADDR tiling, TILING_TYPE *gmmArrayAddrIn,
+                                TPipe *tPipe);
     __aicore__ inline void Process();
 
 private:
@@ -44,7 +46,7 @@ private:
                                      const BasicBlockOffsetParam &offsetParam);
     __aicore__ inline uint64_t GetSplitValueFromGroupList(uint64_t groupIdx, uint64_t &preOffset);
 
-    const GMMBaseParams *gmmBaseTiling_;
+    const GMMWeightQuantParam  *gmmBaseTiling_;
     const TCubeTiling *mmTiling_;
 
     GM_ADDR xGm_;
@@ -65,8 +67,8 @@ template <typename xType, typename wType, typename biasType, typename yType, con
           const VecAntiQuantConfig &vecConfig>
 __aicore__ inline void GMMWeightQuantBasicController<xType, wType, biasType, yType, wqmmConfig, vecConfig>::Init(
     GM_ADDR x, GM_ADDR weight, GM_ADDR antiquantScale, GM_ADDR antiquantOffset, GM_ADDR bias, GM_ADDR groupList,
-    GM_ADDR y, const GMMBaseParams *__restrict baseTiling, const TCubeTiling *__restrict mmTiling, GM_ADDR tiling,
-    TILING_TYPE* gmmArrayAddrIn, TPipe *tPipe)
+    GM_ADDR y, const GMMWeightQuantParam *__restrict baseTiling, const TCubeTiling *__restrict mmTiling, GM_ADDR tiling,
+    TILING_TYPE *gmmArrayAddrIn, TPipe *tPipe)
 {
     gmmBaseTiling_ = baseTiling;
     mmTiling_ = mmTiling;
@@ -173,7 +175,7 @@ __aicore__ inline void GMMWeightQuantBasicController<xType, wType, biasType, yTy
     __gm__ xType *antiquantScaleGm;
     __gm__ xType *antiquantOffsetGm;
     __gm__ biasType *biasGm;
-    __gm__ xType *yGm;
+    __gm__ yType *yGm;
     if (gmmBaseTiling_->singleX == 0) {
         xGm = GetTensorAddr<xType>(groupIdx, xGm_);
     } else {

@@ -363,6 +363,222 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
               0),                                                                          // actType
         0),
     GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case2", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 1024, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 32768}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 8, 32768}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 32768}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 128, 256},  // groupListData
+              2,                                                                           // splitItem
+              -1,                                                                          // dType
+              false,                                                                       // transposeWeight
+              false,                                                                       // transposeX
+              0,                                                                           // groupType
+              0,                                                                           // groupListType
+              0),                                                                          // actType
+        0),
+    GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case3", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 640, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 20480}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 8, 20480}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 20480}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 0, 64},  // groupListData
+              2,                                                                        // splitItem
+              -1,                                                                       // dType
+              false,                                                                    // transposeWeight
+              false,                                                                    // transposeX
+              0,                                                                        // groupType
+              1,                                                                        // groupListType
+              0),                                                                       // actType
+        0),
+    GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case4", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 641, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 20512}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 8, 20512}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 20512}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 128, 256},  // groupListData
+              2,                                                                           // splitItem
+              -1,                                                                          // dType
+              false,                                                                       // transposeWeight
+              false,                                                                       // transposeX
+              0,                                                                           // groupType
+              0,                                                                           // groupListType
+              0),                                                                          // actType
+        0),
+    GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case5", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 160, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 5120}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 8, 5120}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 5120}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 128, 256},  // groupListData
+              2,                                                                           // splitItem
+              -1,                                                                          // dType
+              false,                                                                       // transposeWeight
+              false,                                                                       // transposeX
+              0,                                                                           // groupType
+              0,                                                                           // groupListType
+              0),                                                                          // actType
+        0),
+    GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case6", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 130, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 4160}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 8, 4160}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 4160}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 128, 256},  // groupListData
+              2,                                                                           // splitItem
+              -1,                                                                          // dType
+              false,                                                                       // transposeWeight
+              false,                                                                       // transposeX
+              0,                                                                           // groupType
+              0,                                                                           // groupListType
+              0),                                                                          // actType
+        0),
+    GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case7", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 64, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 2048}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 8, 2048}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 2048}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 128, 256},  // groupListData
+              2,                                                                           // splitItem
+              -1,                                                                          // dType
+              false,                                                                       // transposeWeight
+              false,                                                                       // transposeX
+              0,                                                                           // groupType
+              0,                                                                           // groupListType
+              0),                                                                          // actType
+        0),
+    GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case8", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 65, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 2080}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 8, 2080}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 2080}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 128, 256},  // groupListData
+              2,                                                                           // splitItem
+              -1,                                                                          // dType
+              false,                                                                       // transposeWeight
+              false,                                                                       // transposeX
+              0,                                                                           // groupType
+              0,                                                                           // groupListType
+              0),                                                                          // actType
+        0),
+    GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case9", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 160, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 5120}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 4, 5120}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 5120}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 128, 256},  // groupListData
+              2,                                                                           // splitItem
+              -1,                                                                          // dType
+              false,                                                                       // transposeWeight
+              false,                                                                       // transposeX
+              0,                                                                           // groupType
+              0,                                                                           // groupListType
+              0),                                                                          // actType
+        0),
+    GroupedMatmulCase(
+        "GroupedWeightQuantBatchMatmul_Case10", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 2000020004000002001,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{256, 1024}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{4, 160, 64, 16, 32}}, ge::DataType::DT_INT4,
+                             ge::FORMAT_FRACTAL_NZ),  // (N1, K1, K0, N0)
+               GenTensorList("bias", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{4, 1, 5120}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{4, 2, 5120}}, ge::DataType::DT_BF16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_BF16),
+               GenTensorList("y", {{256, 5120}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {64, 64, 128, 256},  // groupListData
+              2,                                                                           // splitItem
+              -1,                                                                          // dType
+              false,                                                                       // transposeWeight
+              false,                                                                       // transposeX
+              0,                                                                           // groupType
+              0,                                                                           // groupListType
+              0),                                                                          // actType
+        0),
+    GroupedMatmulCase(
         "GroupedQuantMM_Case0", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
                ExpectInfo(true, 2, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */

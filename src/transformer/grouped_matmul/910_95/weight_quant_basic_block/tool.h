@@ -75,7 +75,7 @@ static constexpr uint32_t FP16_BLOCK_SIZE = 16;
 static constexpr uint32_t FLOAT_DATA_BENCHMARK = 256;
 static constexpr uint32_t HALF_DATA_BENCHMARK = 512;
 static constexpr uint32_t INT8_DATA_BENCHMARK = 1024;
-static constexpr uint32_t INT4_DATA_BENCK_MARK = 2048;
+static constexpr uint32_t INT4_DATA_BENCHMARK = 2048;
 static constexpr uint64_t FLAG_ID_MAX = 16;
 
 // vector指令一个repeat最多处理256B，包含8个Block，repeat_stride最大为8

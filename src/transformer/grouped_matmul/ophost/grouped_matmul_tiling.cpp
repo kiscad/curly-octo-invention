@@ -878,16 +878,10 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
   if (compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910_95) {
       if (xDType == ge::DT_FLOAT8_E5M2 || xDType == ge::DT_FLOAT8_E4M3FN) {
           return TilingRegistry::GetInstance().DoTilingImpl(context);
-      } else if ((xDType == ge::DT_FLOAT16 || xDType == ge::DT_BF16) && weightDtype == ge::DT_INT8) {
-          GMMTiling tiling;
-          OPS_ERR_IF(tiling.Init(context) != ge::GRAPH_SUCCESS,
-                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM tiling init failed"),
-                     return ge::GRAPH_FAILED);
+      } else if (xDType != weightDtype) {
           GroupedWeightQuantBatchMatmulTiling groupedWeightQuantTiling;
-          OPS_ERR_IF(
-              !groupedWeightQuantTiling.SetGroupedWeightQuantTiling(context, tiling.tilingData, compileInfoPtr->aicNum),
-              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetGroupedWeightQuantTiling failed."),
-              return ge::GRAPH_FAILED);
+          OPS_ERR_IF(!groupedWeightQuantTiling.SetTiling(context),
+                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetTiling failed."), return ge::GRAPH_FAILED);
           return ge::GRAPH_SUCCESS;
       }
   }

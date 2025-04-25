@@ -76,9 +76,15 @@
 #endif
 
 #if defined(CONST_TILING)
-  #define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)            \
-    GET_TILING_DATA_MEMBER(GMMTilingData, member, obj, tiling);                   \
-    const int32_t* (var) = (const int32_t*)((const uint8_t*)&obj);
+  #if defined(V310_GMM_ANTI_QUANT)
+    #define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)            \
+      GET_TILING_DATA_MEMBER(GMMWeightQuantTilingData, member, obj, tiling);        \
+      const int32_t* (var) = (const int32_t*)((const uint8_t*)&obj);
+  #else
+    #define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)            \
+      GET_TILING_DATA_MEMBER(GMMTilingData, member, obj, tiling);                   \
+      const int32_t* (var) = (const int32_t*)((const uint8_t*)&obj);
+  #endif
 #else
   #define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)            \
     size_t offset##var = (size_t)(&((tilingType*)0)->member);                     \

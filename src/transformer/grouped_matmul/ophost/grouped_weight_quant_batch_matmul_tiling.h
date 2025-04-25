@@ -25,18 +25,43 @@
 #include "register/op_impl_registry.h"
 
 namespace optiling {
+constexpr uint32_t X_IDX = 0;
+constexpr uint32_t WEIGHT_IDX = 1;
 constexpr uint32_t BIAS_IDX = 2;
+constexpr uint32_t ANTIQUANT_SCALE_IDX = 5;
 constexpr uint32_t ANTIQUANT_OFFSET_IDX = 6;
+constexpr uint64_t ATTR_SPLIT_ITEM_IDX = 0;
 constexpr uint64_t ATTR_TRANS_W_IDX = 2;
 constexpr uint64_t ATTR_TRANS_X_IDX = 3;
+constexpr uint64_t ATTR_GROUPTYPE_IDX = 4;
+constexpr uint32_t ATTR_GROUP_LIST_TYPE_IDX = 5;
 
 constexpr uint32_t BASIC_BLOCK_BASE_M = 256;
 constexpr uint32_t BASIC_BLOCK_BASE_M_WITH_BIAS = 240;
 constexpr uint32_t BASIC_BLOCK_BASE_N = 256;
 constexpr uint32_t BASIC_BLOCK_BASE_K = 64;
+constexpr uint32_t BASIC_BLOCK_BASE_N_MIN = 128;
 constexpr uint32_t STEP_K_4 = 4;
 constexpr uint32_t DEPTH_8 = 8;
 constexpr uint32_t BUFFER_NUM_2 = 2;
+constexpr uint32_t MIN_NZ_DIM = 4;
+constexpr uint32_t MIN_ND_DIM = 2;
+
+struct TailBlockResplitParam {
+    uint32_t mainBlockSize = 0;
+    uint64_t mainBlockCount = 0;
+    uint16_t firstTailBlockSize = 0;
+    uint16_t secondTailBlockSize = 0;
+    uint16_t firstTailBlockCount = 0;
+    uint16_t secondTailBlockCount = 0;
+};
+
+enum class GroupType : int8_t {
+    NO_SPLIT = -1,
+    SPLIT_M = 0,
+    SPLIT_N = 1,
+    SPLIT_K = 2,
+};
 
 enum class QuantType : uint8_t {
     NONE = 0,
@@ -198,15 +223,56 @@ public:
 
 class GroupedWeightQuantBatchMatmulTiling {
 public:
-    bool SetGroupedWeightQuantTiling(gert::TilingContext *context, GMMTilingData &gmmTilingData, uint32_t coreNum);
+    bool SetTiling(gert::TilingContext *context);
 
 protected:
-    void SetMatMulTiling(gert::TilingContext *context, GMMTilingData &gmmTilingData) const;
-    bool SetTilingKey(gert::TilingContext *context);
-    bool SetCustomParam(gert::TilingContext *context, GMMTilingData &gmmTilingData, uint32_t coreNum) const;
+    bool AnalyzeAttr(const gert::TilingContext *context);
+    bool CalcResplitTiling(const gert::TilingContext *context);
+    void SetBaseTiling();
+    void SetMatMulTiling();
+    void SetTilingKey(gert::TilingContext *context);
+    bool SetCustomParam(gert::TilingContext *context);
+    bool CheckAttr(const gert::TilingContext *context) const;
+    bool SetShapeListSplitMSingleXSingleWeightSingleY(const gert::TilingContext *context);
+    bool SetAntiquantGroupSize(const gert::TilingContext *context);
+    bool GetC0Size(const gert::TilingContext *context, ge::DataType dtype, uint64_t &c0Size) const;
+    void CalcFullBlockDimResplitTiling(const gert::TilingContext *context, uint64_t c0Size);
+    void CalcNoFullBlockDimResplitTiling(const gert::TilingContext *context, uint64_t c0Size);
+    bool CheckResplitTilingResult(const gert::TilingContext *context) const;
+    void PrintInputParam(const gert::TilingContext *context) const;
+    void PrintTilingResult(const gert::TilingContext *context);
 
 private:
+    int32_t mList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
+    int32_t kList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
+    int32_t nList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
+
+    bool transA_ = false;
+    bool transB_ = false;
+    bool isSingleX_ = true;
+    bool isSingleWeight_ = true;
+    bool isSingleY_ = true;
+    bool hasBias_ = false;
+    bool weightNzFlag_ = false;
+    bool hasAntiquantOffset_ = false;
+
+    uint64_t mSize_ = 0;
+    uint64_t kSize_ = 0;
+    uint64_t nSize_ = 0;
+    uint64_t nSizeOri_ = 0;
+    GroupType groupType_ = GroupType::SPLIT_M;
+    int64_t splitItem_ = 0;
+    uint32_t groupNum_ = 0;
+    uint32_t groupListType_ = 0;
+    uint32_t coreNum_ = 0;
+    uint32_t groupSize_ = 0;
+
+    ge::DataType xDType_ = ge::DT_UNDEFINED;
+    ge::DataType weightDtype_ = ge::DT_UNDEFINED;
+
+    TailBlockResplitParam resplitParam_;
     TilingKeyConfigure tilingKeyConfig_;
+    GMMWeightQuantTilingData tilingData_;
 };
 }  // namespace optiling
 

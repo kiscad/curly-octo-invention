@@ -164,9 +164,9 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
 
 #define INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(templateClass, ...)                                           \
     do {                                                                                                         \
-        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                            \
-        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                              \
-        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                             \
+        GET_TILING_DATA_MEMBER(GMMWeightQuantTilingData, gmmWeightQuantParam, gmmBaseParams_, tiling);           \
+        GET_TILING_DATA_MEMBER(GMMWeightQuantTilingData, mmTilingData, mmTilingData_, tiling);                   \
+        GET_TILING_DATA_MEMBER_ADDR(GMMWeightQuantTilingData, gmmArray, gmmArrayAddr_, tiling);                  \
         templateClass<DTYPE_X, DTYPE_WEIGHT, DTYPE_BIAS, DTYPE_Y, __VA_ARGS__> op;                               \
         op.Init(x, weight, antiquantScale, antiquantOffset, bias, groupList, y, &gmmBaseParams_, &mmTilingData_, \
                 tiling, gmmArrayAddr_, &tPipe);                                                                  \
@@ -204,15 +204,20 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
 #endif
 #if defined(V310_GMM_ANTI_QUANT)
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
-    if (TILING_KEY_IS(2000020003000012000UL)) {
-        static constexpr WqmmConfig wqmmCfg = {false, true, QuantType::PER_CHANNEL, false,
-                                               QuantType::NONE, CubeFormat::ND};
-        INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(GMMWeightQuantBasicController, wqmmCfg, VEC_ANTIQUANT_CONFIG_3);
-    } else if (TILING_KEY_IS(2000020003000012020UL)) {
-        static constexpr WqmmConfig wqmmCfg = {false, true, QuantType::PER_CHANNEL, true,
-                                               QuantType::NONE, CubeFormat::ND};
-        INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(GMMWeightQuantBasicController, wqmmCfg, VEC_ANTIQUANT_CONFIG_3);
-    }
+    #if ORIG_DTYPE_X == DT_INT8
+        if (TILING_KEY_IS(2000020004000002001UL)) {
+        }
+    #else
+        if (TILING_KEY_IS(2000020003000012000UL)) {
+            static constexpr WqmmConfig wqmmCfg = {false, true, QuantType::PER_CHANNEL, false,
+                                                QuantType::NONE, CubeFormat::ND};
+            INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(GMMWeightQuantBasicController, wqmmCfg, VEC_ANTIQUANT_CONFIG_3);
+        } else if (TILING_KEY_IS(2000020003000012020UL)) {
+            static constexpr WqmmConfig wqmmCfg = {false, true, QuantType::PER_CHANNEL, true,
+                                                QuantType::NONE, CubeFormat::ND};
+            INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(GMMWeightQuantBasicController, wqmmCfg, VEC_ANTIQUANT_CONFIG_3);
+        }
+    #endif
 #endif
 #endif
 #endif

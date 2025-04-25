@@ -15,11 +15,12 @@
 #ifndef GROUPED_MATMUL_WEIGHT_QUANT_CUBE_COMPUTE_H
 #define GROUPED_MATMUL_WEIGHT_QUANT_CUBE_COMPUTE_H
 
-#include "tool.h"
 #include "basic_block_config.h"
+#include "custom_policy/wqbmm_custom_policy.h"
 #include "kernel_operator.h"
 #include "kernel_operator_intf.h"
 #include "lib/matmul_intf.h"
+#include "tool.h"
 
 using AscendC::BLOCK_CUBE;
 using AscendC::GetBlockIdx;
@@ -29,83 +30,104 @@ using AscendC::IsSameType;
 using AscendC::LocalTensor;
 using AscendC::PipeBarrier;
 using AscendC::SetFlag;
+using AscendC::TBuf;
 using AscendC::TPosition;
 using AscendC::WaitFlag;
 using matmul::MatmulImpl;
 using matmul::MatmulType;
 
 namespace WeightQuantBatchMatmulV2 {
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
+#define WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM \
+    template <typename xType, typename biasType, typename yType, const WqmmConfig &wqmmConfig, typename MatmulImplType>
+
+#define WQBMM_CUBE_COMPUTE_CLASS WeightQuantBatchMatmulV2CubeCompute<xType, biasType, yType, wqmmConfig, MatmulImplType>
+
+template <typename xType>
+constexpr uint32_t GetKBUnit()
+{
+    if (IsSameType<xType, int4b_t>::value) {
+        return INT4_DATA_BENCHMARK;
+    }
+    if (IsSameType<xType, int8_t>::value) {
+        return INT8_DATA_BENCHMARK;
+    }
+    if (IsSameType<xType, float>::value) {
+        return FLOAT_DATA_BENCHMARK;
+    }
+    return HALF_DATA_BENCHMARK;
+}
+
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
 class WeightQuantBatchMatmulV2CubeCompute {
-  public:
+public:
     __aicore__ inline WeightQuantBatchMatmulV2CubeCompute(){};
-    __aicore__ inline void UpdateGlobalAddr(__gm__ XType *x, __gm__ YType *y, __gm__ BiasType *bias,
+    __aicore__ inline void UpdateGlobalAddr(__gm__ xType *x, __gm__ yType *y, __gm__ biasType *bias,
                                             __gm__ uint64_t *quantScale, const bool isBias);
-    __aicore__ inline void Init(uint64_t aPreloadSize, const TCubeTiling *__restrict matmulTiling,
-                                AscendC::TPipe *tPipe, const LocalTensor<XType> &perloadBuffer);
-    __aicore__ inline void LaunchMatmul(const LocalTensor<XType> &xl1Local, const LocalTensor<XType> &weightl1Local,
-                                        const LocalTensor<BiasType> &biasl1Local, int64_t kbOffset,
-                                        uint64_t kbL1RealSize, const BasicBlockOffsetParam &param,
-                                        const L1DbConfig &l1DbConfig, uint64_t l1LoopIdx);
-    __aicore__ inline void WaitMTE1ToMTE2(uint64_t l1LoopIdx);
-    __aicore__ inline void SetMTE1ToMTE2(uint64_t l1LoopIdx);
-    __aicore__ inline void CopyAAndBiasGmToL1(const L1DbConfig &l1DbConfig, const BasicBlockOffsetParam &param,
-                                              const LocalTensor<XType> &al1Local,
-                                              const LocalTensor<BiasType> &biasl1LocalBuf, int64_t kaGmOffset,
-                                              int64_t kbL1RealSize, int64_t biasRealN, uint64_t l1LoopIdx);
+    __aicore__ inline void Init(TBuf<TPosition::TSCM> &l1Tbuf, uint64_t weightL1Space, uint64_t aPreloadSize,
+                                const TCubeTiling *__restrict matmulTiling, AscendC::TPipe *tPipe);
+    __aicore__ inline void LaunchMatmul(const LocalTensor<xType> &weightF16L1_, int64_t kbOffset, uint64_t kbL1RealSize,
+                                        const BasicBlockOffsetParam &param, uint64_t cvLoopIdx_);
+    __aicore__ inline void WaitMTE1ToMTE2(uint64_t cvLoopIdx_);
+    __aicore__ inline void SetMTE1ToMTE2(uint64_t cvLoopIdx_);
+    __aicore__ inline void CopyAAndBiasGmToL1(const BasicBlockOffsetParam &param, int64_t kaGmOffset,
+                                              int64_t kbL1RealSize, int64_t biasRealN, uint64_t cvLoopIdx_);
     __aicore__ inline void GetTensorC(const BasicBlockOffsetParam &param);
-    __aicore__ inline void EndSync(uint64_t l1LoopIdx);
+    __aicore__ inline void GetTensorC(const BasicBlockOffsetParam &param, LocalTensor<yType> &yUb);
+    __aicore__ inline void EndSync(uint64_t cvLoopIdx_);
     __aicore__ inline void ClearAFullLoadFlag();
 
 private:
-    __aicore__ inline void PreloadA(uint64_t aPreloadSize, const LocalTensor<XType> &perloadBuffer,
+    __aicore__ inline void PreloadA(uint64_t aPreloadSize, const LocalTensor<xType> &perloadBuffer,
                                     const TCubeTiling *__restrict matmulTiling);
     __aicore__ inline void InitSync();
 
     int8_t al1DbNum_;
     bool isBias_;
     uint64_t quantScaleValue_;
+    static constexpr uint32_t KB_UNIT = GetKBUnit<xType>();
 
-    using inputXType = MatmulL1GmType<TPosition::TSCM, CubeFormat::NZ, XType, Config.aTrans>;
-    using inputWType = MatmulL1GmType<TPosition::TSCM, CubeFormat::NZ, XType, Config.bTrans>;
-    using outputYType = MatmulType<TPosition::GM, CubeFormat::ND, YType>;
-    using inputBiasType = MatmulType<TPosition::TSCM, CubeFormat::ND, BiasType>;
-    MatmulImpl<inputXType, inputWType, outputYType, inputBiasType, CFG_MDL> mmObj_;
+    MatmulImplType mmObj_;
 
     AscendC::TEventID cubeEventIdsMte1ToMte2_[DOUBLE_BUFFER_NUM];
     AscendC::TEventID cubeEventIdMte2ToMte1_;
-    GlobalTensor<XType> xGlobal_;
-    GlobalTensor<BiasType> biasGlobal_;
+    GlobalTensor<xType> xGlobal_;
+    GlobalTensor<biasType> biasGlobal_;
     GlobalTensor<uint64_t> quantScaleGlobal_;
-    GlobalTensor<YType> yGlobal_;
+    GlobalTensor<yType> yGlobal_;
+
+    LocalTensor<xType> aF16L1_;
+    uint64_t aF16L1DbOffset_;
+
+    LocalTensor<biasType> biasL1_;
+    uint64_t biasL1DbOffset_;
 };
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::LaunchMatmul(
-    const LocalTensor<XType> &xl1Local, const LocalTensor<XType> &weightl1Local,
-    const LocalTensor<BiasType> &biasl1Local, int64_t kbOffset, uint64_t kbL1RealSize,
-    const BasicBlockOffsetParam &param, const L1DbConfig &l1DbConfig, uint64_t l1LoopIdx) {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::LaunchMatmul(const LocalTensor<xType> &weightF16L1, int64_t kbOffset,
+                                                              uint64_t kbL1RealSize, const BasicBlockOffsetParam &param,
+                                                              uint64_t cvLoopIdx_)
+{
     mmObj_.SetOrgShape(CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE)),
                        CeilAlign(param.nL1Size, static_cast<uint64_t>(BLOCK_CUBE)),
                        CeilAlign(kbL1RealSize, static_cast<uint64_t>(BLOCK_CUBE)),
                        CeilAlign(kbL1RealSize, static_cast<uint64_t>(BLOCK_CUBE)), param.nSize);
     if (al1DbNum_ == SINGLE_BUFFER_NUM) {
-        mmObj_.SetTensorA(xl1Local[CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE)) * kbOffset],
-                          Config.aTrans);
+        mmObj_.SetTensorA(aF16L1_[CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE)) * kbOffset],
+                          wqmmConfig.aTrans);
     } else {
-        mmObj_.SetTensorA(xl1Local[(l1LoopIdx & 1) * l1DbConfig.aF16L1DbOffset], Config.aTrans);
+        mmObj_.SetTensorA(aF16L1_[(cvLoopIdx_ & 1) * aF16L1DbOffset_], wqmmConfig.aTrans);
     }
 
-    mmObj_.SetTensorB(weightl1Local[(l1LoopIdx & 1) * l1DbConfig.weightF16L1DbOffset], Config.bTrans);
+    mmObj_.SetTensorB(weightF16L1, wqmmConfig.bTrans);
 
     if (isBias_) {
-        mmObj_.SetBias(biasl1Local[(l1LoopIdx & 1) * l1DbConfig.biasL1DbOffset]);
+        mmObj_.SetBias(biasL1_[(cvLoopIdx_ & 1) * biasL1DbOffset_]);
     }
 
     mmObj_.SetTail(param.mL1Size, param.nL1Size, kbL1RealSize);
 
-    if constexpr (IsSameType<YType, int8_t>::value) {
-        if constexpr (Config.quantType == QuantType::PER_TENSOR) {
+    if constexpr (IsSameType<yType, int8_t>::value) {
+        if constexpr (wqmmConfig.quantType == QuantType::PER_TENSOR) {
             mmObj_.SetQuantScalar(quantScaleValue_);
         } else {
             mmObj_.SetQuantVector(quantScaleGlobal_[param.nOffset]);
@@ -115,37 +137,37 @@ __aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasTyp
     mmObj_.Iterate(kbOffset != 0);
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void
-WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::WaitMTE1ToMTE2(uint64_t l1LoopIdx) {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::WaitMTE1ToMTE2(uint64_t cvLoopIdx_)
+{
     // 编译器对成员变量数组访问优化能力较弱，会引入大量scalar，此处抽取局部变量，规避编译器优化问题
     AscendC::TEventID tempEventIdsMte1ToMte2[DOUBLE_BUFFER_NUM] = {cubeEventIdsMte1ToMte2_[0],
                                                                    cubeEventIdsMte1ToMte2_[1]};
     // 单buffer时保证了A一次全载不需要Wait，Double buffer时首次使用不需要Wait
-    if (al1DbNum_ > SINGLE_BUFFER_NUM && l1LoopIdx >= DOUBLE_BUFFER_NUM) {
-        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[l1LoopIdx & 1]);
+    if (al1DbNum_ > SINGLE_BUFFER_NUM && cvLoopIdx_ >= DOUBLE_BUFFER_NUM) {
+        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx_ & 1]);
     }
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void
-WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::SetMTE1ToMTE2(uint64_t l1LoopIdx) {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::SetMTE1ToMTE2(uint64_t cvLoopIdx_)
+{
     // 编译器对成员变量数组访问优化能力较弱，会引入大量scalar，此处抽取局部变量，规避编译器优化问题
     AscendC::TEventID tempEventIdsMte1ToMte2[DOUBLE_BUFFER_NUM] = {cubeEventIdsMte1ToMte2_[0],
                                                                    cubeEventIdsMte1ToMte2_[1]};
     if (al1DbNum_ > SINGLE_BUFFER_NUM) {
-        SetFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[l1LoopIdx & 1]);
+        SetFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx_ & 1]);
     }
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::CopyAAndBiasGmToL1(
-    const L1DbConfig &l1DbConfig, const BasicBlockOffsetParam &param, const LocalTensor<XType> &al1Local,
-    const LocalTensor<BiasType> &biasl1LocalBuf, int64_t kaGmOffset, int64_t kbL1RealSize, int64_t biasRealN,
-    uint64_t l1LoopIdx) {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAAndBiasGmToL1(const BasicBlockOffsetParam &param,
+                                                                    int64_t kaGmOffset, int64_t kbL1RealSize,
+                                                                    int64_t biasRealN, uint64_t cvLoopIdx_)
+{
     if (al1DbNum_ > SINGLE_BUFFER_NUM || (al1DbNum_ == SINGLE_BUFFER_NUM && kaGmOffset == 0)) {
         int64_t aGmOffset;
-        if constexpr (!Config.aTrans) {
+        if constexpr (!wqmmConfig.aTrans) {
             aGmOffset = param.mOffset * param.kSize + kaGmOffset;
         } else {
             aGmOffset = kaGmOffset * param.mSize + param.mOffset;
@@ -153,13 +175,13 @@ __aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasTyp
         int64_t al1Offset = 0;
         uint64_t kaL1Len = param.kSize;
         if (al1DbNum_ > SINGLE_BUFFER_NUM) {
-            al1Offset = (l1LoopIdx & 1) * l1DbConfig.aF16L1DbOffset;
+            al1Offset = (cvLoopIdx_ & 1) * aF16L1DbOffset_;
             kaL1Len = kbL1RealSize;
         }
 
         AscendC::Nd2NzParams nd2nzParams;
         nd2nzParams.ndNum = 1;
-        if constexpr (Config.aTrans) {
+        if constexpr (wqmmConfig.aTrans) {
             nd2nzParams.nValue = kaL1Len;
             nd2nzParams.dValue = param.mL1Size;
             nd2nzParams.srcDValue = param.mSize;
@@ -173,12 +195,12 @@ __aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasTyp
         nd2nzParams.dstNzNStride = 1;
         nd2nzParams.dstNzMatrixStride = 0;
 
-        DataCopy(al1Local[al1Offset], xGlobal_[aGmOffset], nd2nzParams);
+        DataCopy(aF16L1_[al1Offset], xGlobal_[aGmOffset], nd2nzParams);
     }
 
     // bias仅与n有关，与k无关，所以只需要拷贝一次
     if (isBias_ && kaGmOffset == 0) {
-        DataCopy(biasl1LocalBuf[(l1LoopIdx & 1) * l1DbConfig.biasL1DbOffset], biasGlobal_[param.nOffset],
+        DataCopy(biasL1_[(cvLoopIdx_ & 1) * biasL1DbOffset_], biasGlobal_[param.nOffset],
                  CeilAlign(biasRealN, static_cast<int64_t>(BLOCK_CUBE)));
     }
 
@@ -186,19 +208,19 @@ __aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasTyp
     WaitFlag<HardEvent::MTE2_MTE1>(cubeEventIdMte2ToMte1_);
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void
-WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::EndSync(uint64_t l1LoopIdx) {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::EndSync(uint64_t cvLoopIdx_)
+{
     AscendC::TEventID tempEventIdsMte1ToMte2[DOUBLE_BUFFER_NUM] = {cubeEventIdsMte1ToMte2_[0],
                                                                    cubeEventIdsMte1ToMte2_[1]};
 
     // 考虑到只循环一次时， 只需要同步wait第0块缓存。 不止1次时， 2个同步块都需要wait
-    if (l1LoopIdx > 1 && al1DbNum_ > SINGLE_BUFFER_NUM) {
-        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[l1LoopIdx & 1]);
+    if (cvLoopIdx_ > 1 && al1DbNum_ > SINGLE_BUFFER_NUM) {
+        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx_ & 1]);
     }
 
-    if (l1LoopIdx > 0 && al1DbNum_ > SINGLE_BUFFER_NUM) {
-        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[(l1LoopIdx + 1) & 1]);
+    if (cvLoopIdx_ > 0 && al1DbNum_ > SINGLE_BUFFER_NUM) {
+        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[(cvLoopIdx_ + 1) & 1]);
     }
 
     GetTPipePtr()->ReleaseEventID<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[0]);
@@ -206,25 +228,27 @@ WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::EndS
     GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_MTE1>(cubeEventIdMte2ToMte1_);
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void
-WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::ClearAFullLoadFlag() {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::ClearAFullLoadFlag()
+{
     if (al1DbNum_ == SINGLE_BUFFER_NUM) {
         SetFlag<HardEvent::MTE1_MTE2>(cubeEventIdsMte1ToMte2_[0]);
         WaitFlag<HardEvent::MTE1_MTE2>(cubeEventIdsMte1ToMte2_[0]);
     }
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::InitSync() {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::InitSync()
+{
     cubeEventIdsMte1ToMte2_[0] = GetTPipePtr()->AllocEventID<HardEvent::MTE1_MTE2>();
     cubeEventIdsMte1ToMte2_[1] = GetTPipePtr()->AllocEventID<HardEvent::MTE1_MTE2>();
     cubeEventIdMte2ToMte1_ = GetTPipePtr()->AllocEventID<HardEvent::MTE2_MTE1>();
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::UpdateGlobalAddr(
-    __gm__ XType *x, __gm__ YType *y, __gm__ BiasType *bias, __gm__ uint64_t *quantScale, const bool isBias)
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::UpdateGlobalAddr(__gm__ xType *x, __gm__ yType *y,
+                                                                  __gm__ biasType *bias, __gm__ uint64_t *quantScale,
+                                                                  const bool isBias)
 {
     isBias_ = isBias;
     xGlobal_.SetGlobalBuffer(x);
@@ -232,14 +256,16 @@ __aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasTyp
     if (isBias_) {
         biasGlobal_.SetGlobalBuffer(bias);
     }
-    if constexpr (IsSameType<YType, int8_t>::value) {
+    if constexpr (IsSameType<yType, int8_t>::value) {
         quantScaleGlobal_.SetGlobalBuffer(quantScale);
     }
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::PreloadA(
-    uint64_t aPreloadSize, const LocalTensor<XType> &perloadBuffer, const TCubeTiling *__restrict matmulTiling) {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::PreloadA(uint64_t aPreloadSize,
+                                                          const LocalTensor<xType> &perloadBuffer,
+                                                          const TCubeTiling *__restrict matmulTiling)
+{
     uint64_t xOffset = GetBlockIdx() * aPreloadSize;
     uint64_t xSizeLimit = matmulTiling->M * matmulTiling->Ka;
     if (aPreloadSize == 0 || xOffset >= xSizeLimit) {
@@ -250,14 +276,49 @@ __aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasTyp
     PipeBarrier<PIPE_MTE2>();
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::Init(
-    uint64_t aPreloadSize, const TCubeTiling *__restrict matmulTiling, AscendC::TPipe *tPipe,
-    const LocalTensor<XType> &perloadBuffer)
+// 场景1： 使能a preload。必须先更新地址再init
+// 场景2： gm地址变化需要实时获取场景，必须先init再更新地址
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::Init(TBuf<TPosition::TSCM> &l1Tbuf, uint64_t weightL1Space,
+                                                      uint64_t aPreloadSize, const TCubeTiling *__restrict matmulTiling,
+                                                      AscendC::TPipe *tPipe)
 {
-    PreloadA(aPreloadSize, perloadBuffer, matmulTiling);
+    // L1空间分配策略：当前L1上默认B为两块buffer
+    //(1) L1上只有A和B，不包含bias和quantScale
+    //  ① AL1 使能 2 buffer 时
+    //    L1 (0~256KB):   WeightL1_P0 | AL1_P0 |
+    //    L1 (256~512KB): AL1_P1 | WeightL1_P1 |
+    //  ② AL1 使能 1 buffer 时
+    //    L1 (0~512KB):   WeightL1_P0 | AL1_P0 | WeightL1_P1|
+    // (2) L1上有bias或quantScale, quantScale预留
+    //  ① AL1 使能 2 buffer 时
+    //    L1 (0~512KB):   WeightL1_P0 | Bias_P0(4KB) |AL1_P0 | AL1_P1 | Bias_P0(4KB) | WeightL1_P1 | quantScale(8KB)
+    //  ② AL1 使能 1 buffer 时
+    //    L1 (0~512KB):   WeightL1_P0 | Bias_P0(4KB) |AL1_P0 | Bias_P0(4KB) | WeightL1_P1 | quantScale(8KB)
+
+    uint64_t biasL1Space = matmulTiling->isBias ? 4 * KB_UNIT : 0;  // bias单块分配4K空间
+    uint64_t aF16L1Offset = weightL1Space + biasL1Space;            // A要跳过WeightL1_P0 + Bias_P0
+    if (matmulTiling->isBias || IsSameType<yType, int8_t>::value) {
+        uint64_t aF16L1Space = 504 * KB_UNIT - DOUBLE_BUFFER_NUM * aF16L1Offset;  // L1上A可占据剩余空间
+        aF16L1DbOffset_ = aF16L1Space >> 1;
+        if (matmulTiling->isBias) {
+            if constexpr (IsSameType<biasType, float>::value) {
+                biasL1_ = l1Tbuf.Get<biasType>()[weightL1Space >> 1];
+                biasL1DbOffset_ = (aF16L1Space + biasL1Space) >> 1;
+            } else {
+                biasL1_ = l1Tbuf.Get<biasType>()[weightL1Space];
+                biasL1DbOffset_ = aF16L1Space + biasL1Space;
+            }
+        }
+    } else {
+        aF16L1DbOffset_ = 256 * KB_UNIT - weightL1Space;
+    }
+    aF16L1_ = l1Tbuf.Get<xType>()[aF16L1Offset];
+
+    PreloadA(aPreloadSize, aF16L1_, matmulTiling);
     uint64_t kaL1Size = matmulTiling->stepKa * matmulTiling->baseK;
-    if (kaL1Size >= matmulTiling->Ka) {
+    // 当前tiling策略下，仅在stepKa!=stepKb的条件下采用AL1全载
+    if (matmulTiling->baseM * kaL1Size > aF16L1DbOffset_) {
         al1DbNum_ = SINGLE_BUFFER_NUM;
     } else {
         al1DbNum_ = DOUBLE_BUFFER_NUM;
@@ -266,18 +327,26 @@ __aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasTyp
     mmObj_.Init(matmulTiling, tPipe);
     InitSync();
 
-    if constexpr (IsSameType<YType, int8_t>::value && Config.quantType == QuantType::PER_TENSOR) {
+    if constexpr (IsSameType<yType, int8_t>::value && wqmmConfig.quantType == QuantType::PER_TENSOR) {
         quantScaleValue_ = this->quantScaleGlobal_.GetValue(0);
     }
 }
 
-template <typename XType, typename WType, typename BiasType, typename YType, const WqmmConfig &Config>
-__aicore__ inline void WeightQuantBatchMatmulV2CubeCompute<XType, WType, BiasType, YType, Config>::GetTensorC(
-    const BasicBlockOffsetParam &param) {
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::GetTensorC(const BasicBlockOffsetParam &param)
+{
     uint64_t outOffset = param.mOffset * param.nSize + param.nOffset;
 #ifndef __CCE_KT_TEST__
     mmObj_.GetTensorC(yGlobal_[outOffset]);
 #endif
 }
-} // namespace WeightQuantBatchMatmulV2
+
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::GetTensorC(const BasicBlockOffsetParam &param, LocalTensor<yType> &yUb)
+{
+#ifndef __CCE_KT_TEST__
+    mmObj_.GetTensorC(yUb, 0, true);
+#endif
+}
+}  // namespace WeightQuantBatchMatmulV2
 #endif
