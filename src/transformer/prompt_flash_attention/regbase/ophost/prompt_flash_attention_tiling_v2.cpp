@@ -1502,13 +1502,13 @@ bool PromptFlashAttentionTilingV2::CheckPATypeAndShape(ContextParamsForPFATiling
     blockTableDim2 = static_cast<int32_t>(blockTableShape->GetStorageShape().GetDim(1));
     OPS_ERR_IF((!enableIFAMLA && (*blockSize % BLOCK_SIZE_BASE != 0 || *blockSize < BLOCK_SIZE_BASE || *blockSize > BLOCK_SIZE_MAX)),
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-            "block size(%d) should be a multiple of %d, and can't greater than %d when PA enable",
+            "block size(%d) should be a multiple of %d, and can't be greater than %d when PA enable",
             *blockSize, BLOCK_SIZE_BASE, BLOCK_SIZE_MAX),
         return false);
     ifaBlockSizeBase /= static_cast<int32_t>(dataTypeSize);
     OPS_ERR_IF((enableIFAMLA && (*blockSize % ifaBlockSizeBase != 0 || *blockSize < ifaBlockSizeBase || *blockSize > BLOCK_SIZE_MAX)),
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-            "block size(%d) should be a multiple of %d, and can't greater than %d when PA enable",
+            "block size(%d) should be a multiple of %d, and can't be greater than %d when PA enable",
             *blockSize, ifaBlockSizeBase, BLOCK_SIZE_MAX),
         return false);
 

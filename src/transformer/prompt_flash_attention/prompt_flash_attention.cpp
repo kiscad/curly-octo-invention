@@ -187,9 +187,10 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
 
 #if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
     prompt_flash_attention_FIAS_regbase(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV,
-                                        deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, nullptr,
-                                        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,nullptr, nullptr, nullptr,
-                                        nullptr, nullptr, nullptr, nullptr, attentionOut, nullptr, workspace, tiling);
+        deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, antiquant_scale, antiquant_offset,
+        blocktable, queryPaddingSize, kvPaddingSize, key_antiquant_scale, key_antiquant_offset, value_antiquant_scale, 
+        value_antiquant_offset, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, queryRope, keyRope, attentionOut,
+        softmaxLse, workspace, tiling);
 #elif (__CCE_AICORE__ > 200)
     #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4)
         if (TILING_KEY_IS(1000000000000000000)) {
