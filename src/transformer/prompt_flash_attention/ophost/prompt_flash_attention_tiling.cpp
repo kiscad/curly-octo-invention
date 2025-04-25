@@ -3180,6 +3180,14 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                                             uint64_t& tilingKey,
                                             uint32_t& blockDimToBeSet,
                                             PromptFlashAttentionTilingData& tilingData) {
+    if (contextKeyParams.actualSeqenceLengthQ && !contextKeyParams.actualSeqenceLengthQ->GetData<int64_t>()) {
+        contextKeyParams.fromTilingSink = static_cast<uint32_t>(1);
+    }
+
+    if (contextKeyParams.actualSeqenceLengthKV && !contextKeyParams.actualSeqenceLengthKV->GetData<int64_t>()) {
+        contextKeyParams.fromTilingSink = static_cast<uint32_t>(1);
+    }
+    
     uint64_t l0CSize;
     uint64_t l1Size;
     uint64_t ubSize;
