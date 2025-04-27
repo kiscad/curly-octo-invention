@@ -640,6 +640,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .keyRope = {nullptr, nullptr},
                                               .keyRopeAntiquantScale = {nullptr, nullptr},
                                               .attenOut = {nullptr, nullptr},
+                                              .lseOut = {nullptr, nullptr},
                                               .numHeads = nullptr,
                                               .scaleValue = nullptr,
                                               .kvHeadNums = nullptr,

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -137,19 +137,24 @@ __aicore__ inline void ReduceFinalRes_const_VF(LocalTensor<T>& dstLocal, LocalTe
 // 处理g<=8的场景
 template <typename T>
 __aicore__ inline void ComputeScaleValue_VF_8(const LocalTensor<T>& lseMaxUb, const LocalTensor<T>& lseSumUb,
-    const LocalTensor<T>& lseExpUb, const LocalTensor<T>& lseLocal, uint32_t dealRowCount, uint32_t actualCombineLoopSize)
+    const LocalTensor<T>& lseOutputUb, uint32_t dealRowCount, uint32_t actualCombineLoopSize, bool softmaxLseFlag)
 {
-    uint64_t lseDst = lseLocal.GetPhyAddr();
     uint32_t dealCount = dealRowCount * 8;
     uint16_t i = 0;
-    uint64_t lseDstTmp = lseDst;
+
+    uint64_t lseMax = lseMaxUb.GetPhyAddr();
+    uint64_t lseMaxTmp = lseMax;
+    uint64_t lseSum = lseSumUb.GetPhyAddr();
+    uint64_t lseSumTmp = lseSum;
+    __ubuf__ T * lseUb = (__ubuf__ T *)lseOutputUb.GetPhyAddr();
 
     __VEC_SCOPE__
     {
         MicroAPI::RegTensor<T> vregLseMax;
+        MicroAPI::RegTensor<T> vregLseMaxTmp;
         MicroAPI::RegTensor<T> vregLseSum;
-        MicroAPI::RegTensor<T> vregLseExp;
-        MicroAPI::RegTensor<T> vregLseDst;
+        MicroAPI::RegTensor<T> vregLseSumTmp;
+        MicroAPI::RegTensor<T> vregRes;
         uint32_t n = dealCount;
         MicroAPI::MaskReg pregTailN = MicroAPI::UpdateMask<T>(n);
         uint16_t blockStride = 0x1;
@@ -159,29 +164,36 @@ __aicore__ inline void ComputeScaleValue_VF_8(const LocalTensor<T>& lseMaxUb, co
         MicroAPI::Duplicate<T, MicroAPI::MaskMergeMode::ZEROING, float>(vregLseSum, FLT_ZERO, pregTailN);
 
         for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
-                                                                 (__ubuf__ float *&)lseDstTmp + i * dealCount);
-            MicroAPI::Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMax, vregLseMax, vregLseDst, pregTailN);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseMaxTmp, 
+                                                                 (__ubuf__ float *&)lseMaxTmp + i * dealCount);
+            MicroAPI::Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMax, vregLseMax, vregLseMaxTmp, pregTailN);
         }
 
         for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
-                                                                 (__ubuf__ float *&)lseDstTmp + i * dealCount);
-            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseExp, vregLseDst, vregLseMax, pregTailN);
-            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseExp, vregLseExp, pregTailN);
-            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, vregLseExp, pregTailN);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseMaxTmp, 
+                                                                 (__ubuf__ float *&)lseMaxTmp + i * dealCount);
+            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMaxTmp, vregLseMaxTmp, vregLseMax, pregTailN);
+            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMaxTmp, vregLseMaxTmp, pregTailN);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseSumTmp, 
+                                                                 (__ubuf__ float *&)lseSumTmp + i * dealCount);
+            MicroAPI::Mul<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSumTmp, vregLseSumTmp, vregLseMaxTmp, pregTailN);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, vregLseSumTmp, pregTailN);
+            MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>((__ubuf__ float *&)lseSumTmp + i * dealCount, 
+                                                                      vregLseSumTmp, pregTailN);
         }
 
-        MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, pregTailN);
-        MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, vregLseMax, pregTailN);
+        if (softmaxLseFlag) {
+            MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregLseSum, pregTailN);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregLseMax, pregTailN);
+            MicroAPI::DataCopy<T, StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
+        }
 
         for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
-                                                                 (__ubuf__ float *&)lseDstTmp + i * dealCount);
-            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseDst, vregLseDst, vregLseSum, pregTailN);
-            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseDst, vregLseDst, pregTailN);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseSumTmp, 
+                                                                 (__ubuf__ float *&)lseSumTmp + i * dealCount);
+            MicroAPI::Div<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSumTmp, vregLseSumTmp, vregLseSum, pregTailN);
             MicroAPI::DataCopy<T, MicroAPI::DataCopyMode::DATA_BLOCK_COPY, MicroAPI::PostLiteral::POST_MODE_UPDATE>
-                ((__ubuf__ float *&)lseDst, vregLseDst, blockStride, repeatStride, pregTailN);
+                ((__ubuf__ float *&)lseSum, vregLseSumTmp, blockStride, repeatStride, pregTailN);
         }
     }
 }
@@ -189,26 +201,34 @@ __aicore__ inline void ComputeScaleValue_VF_8(const LocalTensor<T>& lseMaxUb, co
 // 处理8<g<=16的场景
 template <typename T>
 __aicore__ inline void ComputeScaleValue_VF_16(const LocalTensor<T>& lseMaxUb, const LocalTensor<T>& lseSumUb,
-    const LocalTensor<T>& lseExpUb, const LocalTensor<T>& lseLocal, uint32_t dealRowCount, uint32_t actualCombineLoopSize)
+    const LocalTensor<T>& lseOutputUb, uint32_t dealRowCount, uint32_t actualCombineLoopSize, bool softmaxLseFlag)
 {
     uint32_t dealCountSum = dealRowCount * 8;
     uint32_t dealCount = 8 * 8;
     uint32_t dealCount2 = dealCountSum - dealCount;
     uint16_t i = 0;
-    __ubuf__ T * lseDst = (__ubuf__ T *)lseLocal.GetPhyAddr();
-    __ubuf__ T * lseDst2 = lseDst + 64; // 每个寄存器最多存64个float数
-    __ubuf__ T * lseSrc = lseDst; // 既是输入也是输出
+
+    __ubuf__ T * lseMax = (__ubuf__ T *)lseMaxUb.GetPhyAddr();
+    __ubuf__ T * lseMax2 = lseMax + 64;
+    __ubuf__ T * lseMaxSrc = lseMax;
+    __ubuf__ T * lseSum = (__ubuf__ T *)lseSumUb.GetPhyAddr();
+    __ubuf__ T * lseSum2 = lseSum + 64;
+    __ubuf__ T * lseSumSrc = lseSum;
+    __ubuf__ T * lseUb = (__ubuf__ T *)lseOutputUb.GetPhyAddr();
+    __ubuf__ T * lseUb2 = lseUb + 64;
 
     __VEC_SCOPE__
     {
         MicroAPI::RegTensor<T> vregLseMax;
+        MicroAPI::RegTensor<T> vregLseMaxTmp;
         MicroAPI::RegTensor<T> vregLseMax2;
+        MicroAPI::RegTensor<T> vregLseMaxTmp2;
         MicroAPI::RegTensor<T> vregLseSum;
+        MicroAPI::RegTensor<T> vregLseSumTmp;
         MicroAPI::RegTensor<T> vregLseSum2;
-        MicroAPI::RegTensor<T> vregLseExp;
-        MicroAPI::RegTensor<T> vregLseExp2;
-        MicroAPI::RegTensor<T> vregLseDst;
-        MicroAPI::RegTensor<T> vregLseDst2;
+        MicroAPI::RegTensor<T> vregLseSumTmp2;
+        MicroAPI::RegTensor<T> vregRes;
+        MicroAPI::RegTensor<T> vregRes2;
         uint32_t n = dealCount;
         uint32_t n2 = dealCount2;
         MicroAPI::MaskReg pregTailN = MicroAPI::UpdateMask<T>(n);
@@ -222,57 +242,67 @@ __aicore__ inline void ComputeScaleValue_VF_16(const LocalTensor<T>& lseMaxUb, c
         MicroAPI::Duplicate<T, MicroAPI::MaskMergeMode::ZEROING, float>(vregLseSum2, FLT_ZERO, pregTailN);
 
         for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
-                                                                 lseSrc + i * dealCountSum);
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst2, 
-                                                                 lseSrc + i * dealCountSum + dealCount);
-            MicroAPI::Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMax, vregLseMax, vregLseDst, pregTailN);
-            MicroAPI::Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMax2, vregLseMax2, vregLseDst2, pregTailN2);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseMaxTmp, 
+                                                                 lseMaxSrc + i * dealCountSum);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseMaxTmp2, 
+                                                                 lseMaxSrc + i * dealCountSum + dealCount);
+            MicroAPI::Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMax, vregLseMax, vregLseMaxTmp, pregTailN);
+            MicroAPI::Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMax2, vregLseMax2, vregLseMaxTmp2, pregTailN2);
         }
 
         for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
-                                                                 lseSrc + i * dealCountSum);
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst2, 
-                                                                 lseSrc + i * dealCountSum + dealCount);
-            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseExp, vregLseDst, vregLseMax, pregTailN);
-            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseExp2, vregLseDst2, vregLseMax2, pregTailN2);
-            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseExp, vregLseExp, pregTailN);
-            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseExp2, vregLseExp2, pregTailN2);
-            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, vregLseExp, pregTailN);
-            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum2, vregLseSum2, vregLseExp2, pregTailN2);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseMaxTmp, 
+                                                                 lseMaxSrc + i * dealCountSum);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseMaxTmp2, 
+                                                                 lseMaxSrc + i * dealCountSum + dealCount);
+            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMaxTmp, vregLseMaxTmp, vregLseMax, pregTailN);
+            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMaxTmp2, vregLseMaxTmp2, vregLseMax2, pregTailN2);
+            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMaxTmp, vregLseMaxTmp, pregTailN);
+            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseMaxTmp2, vregLseMaxTmp2, pregTailN2);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseSumTmp, 
+                                                                 lseSumSrc + i * dealCountSum);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseSumTmp2, 
+                                                                 lseSumSrc + i * dealCountSum + dealCount);
+            MicroAPI::Mul<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSumTmp, vregLseSumTmp, vregLseMaxTmp, pregTailN);
+            MicroAPI::Mul<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSumTmp2, vregLseSumTmp2, vregLseMaxTmp2, pregTailN2);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, vregLseSumTmp, pregTailN);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum2, vregLseSum2, vregLseSumTmp2, pregTailN2);
+            MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM>(lseSumSrc + i * dealCountSum, vregLseSumTmp, pregTailN);
+            MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM>(lseSumSrc + i * dealCountSum + dealCount, vregLseSumTmp2, pregTailN2);
         }
 
-        MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, pregTailN);
-        MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum2, vregLseSum2, pregTailN2);
-        MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum, vregLseSum, vregLseMax, pregTailN);
-        MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSum2, vregLseSum2, vregLseMax2, pregTailN2);
+        if (softmaxLseFlag) {
+            MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregLseSum, pregTailN);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregLseMax, pregTailN);
+            MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes2, vregLseSum2, pregTailN2);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes2, vregRes2, vregLseMax2, pregTailN2);
+            MicroAPI::DataCopy<T, StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
+            MicroAPI::DataCopy<T, StoreDist::DIST_NORM_B32>(lseUb2, vregRes2, pregTailN2);
+        }
 
         for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst, 
-                                                                 lseSrc + i * dealCountSum);
-            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseDst2, 
-                                                                 lseSrc + i * dealCountSum + dealCount);
-            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseDst, vregLseDst, vregLseSum, pregTailN);
-            MicroAPI::Sub<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseDst2, vregLseDst2, vregLseSum2, pregTailN2);
-            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseDst, vregLseDst, pregTailN);
-            MicroAPI::Exp<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseDst2, vregLseDst2, pregTailN2);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseSumTmp, 
+                                                                 lseSumSrc + i * dealCountSum);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseSumTmp2, 
+                                                                 lseSumSrc + i * dealCountSum + dealCount);
+            MicroAPI::Div<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSumTmp, vregLseSumTmp, vregLseSum, pregTailN);
+            MicroAPI::Div<T, MicroAPI::MaskMergeMode::ZEROING>(vregLseSumTmp2, vregLseSumTmp2, vregLseSum2, pregTailN2);
             MicroAPI::DataCopy<T, MicroAPI::DataCopyMode::DATA_BLOCK_COPY, MicroAPI::PostLiteral::POST_MODE_UPDATE>
-                (lseDst, vregLseDst, blockStride, repeatStride, pregTailN);
+                (lseSum, vregLseSumTmp, blockStride, repeatStride, pregTailN);
             MicroAPI::DataCopy<T, MicroAPI::DataCopyMode::DATA_BLOCK_COPY, MicroAPI::PostLiteral::POST_MODE_UPDATE>
-                (lseDst2, vregLseDst2, blockStride, repeatStride, pregTailN2);
+                (lseSum2, vregLseSumTmp2, blockStride, repeatStride, pregTailN2);
         }
     }
 }
 
 template <typename T>
 __aicore__ inline void ComputeScaleValue_VF(const LocalTensor<T>& lseMaxUb, const LocalTensor<T>& lseSumUb,
-    const LocalTensor<T>& lseExpUb, const LocalTensor<T>& lseLocal, uint32_t dealRowCount, uint32_t actualCombineLoopSize)
+    const LocalTensor<T>& lseOutputUb, uint32_t dealRowCount, uint32_t actualCombineLoopSize, bool softmaxLseFlag)
 {
     if (dealRowCount <= 8) {
-        ComputeScaleValue_VF_8(lseMaxUb, lseSumUb, lseExpUb, lseLocal, dealRowCount, actualCombineLoopSize);
+        ComputeScaleValue_VF_8(lseMaxUb, lseSumUb, lseOutputUb, dealRowCount, actualCombineLoopSize, softmaxLseFlag);
     } else if (dealRowCount <= 16) {
-        ComputeScaleValue_VF_16(lseMaxUb, lseSumUb, lseExpUb, lseLocal, dealRowCount, actualCombineLoopSize);
+        ComputeScaleValue_VF_16(lseMaxUb, lseSumUb, lseOutputUb, dealRowCount, actualCombineLoopSize, softmaxLseFlag);
     }
 }
 

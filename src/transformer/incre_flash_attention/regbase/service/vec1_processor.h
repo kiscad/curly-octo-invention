@@ -43,6 +43,7 @@ struct Vec1TaskParam {
     uint32_t pseShiftS;
     uint64_t pseShiftOffset;
     float scaleValue;
+    bool softmaxLseFlag;
 };
 
 template <typename IFAT>
@@ -68,7 +69,8 @@ public:
                               LocalTensor<uint8_t>& softmaxTmpUb, GlobalTensor<uint8_t>& attenMaskBoolGm,
                               TQue<QuePosition::VECIN, 1>& maskInputQue, GlobalTensor<PSE_SHIFT_T>& pseShiftGm,
                               TQue<QuePosition::VECIN, 1>& pseInputQue, TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue,
-                              GlobalTensor<T>& logSumExpGm, const Vec1TaskParam taskParam);
+                              GlobalTensor<T>& softmaxLseGm, const Vec1TaskParam taskParam, GlobalTensor<T>& softmaxMaxGm, 
+                              GlobalTensor<T>& softmaxSumGm);
 private:
     __aicore__ inline void Softmax(TQue<QuePosition::VECOUT, 1>& vec1ResOutUb, TSCM<TPosition::VECIN, 1>& mm2AScm,
                               LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
@@ -95,24 +97,60 @@ private:
                                            const Vec1TaskParam taskParam);
     __aicore__ inline void ComputeLogSumExpAndCopyToGm(TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue,
                                                        LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
-                                                       GlobalTensor<T>& logSumExpGm, const Vec1TaskParam taskParam);
+                                                       const Vec1TaskParam taskParam, GlobalTensor<T>& softmaxMaxGm, GlobalTensor<T>& softmaxSumGm);
+    __aicore__ inline void CopyFixedUbToGm(TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, const GlobalTensor<T> &dst,
+                                           const LocalTensor<T>& src, size_t size);
+    __aicore__ inline void SoftmaxLseCopyOut(GlobalTensor<T>& softmaxLseGm, TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue,
+                                             LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb, const Vec1TaskParam taskParam);
 };
+
 template <typename IFAT>
-__aicore__ inline void Vec1Processor<IFAT>::ComputeLogSumExpAndCopyToGm(
-    TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
-    GlobalTensor<T>& logSumExpGm, const Vec1TaskParam taskParam)
+__aicore__ inline void Vec1Processor<IFAT>::SoftmaxLseCopyOut(
+    GlobalTensor<T>& softmaxLseGm, TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, LocalTensor<T>& softmaxMaxOutUb,
+    LocalTensor<T>& softmaxSumOutUb, const Vec1TaskParam taskParam)
 {
     LocalTensor<T> lseUb = softmaxLseOutputQue.template AllocTensor<T>();
     ComputeLogSumExp_VF(lseUb, softmaxSumOutUb, softmaxMaxOutUb, taskParam.dealRowCount);
     softmaxLseOutputQue.template EnQue(lseUb);
     softmaxLseOutputQue.DeQue<T>();
-    DataCopy(logSumExpGm[taskParam.bIdx * taskParam.kvHeadNum * taskParam.splitKVNum * taskParam.gSize *
-                             FP32_ONE_BLOCK_SIZE +
-                         taskParam.n2Idx * taskParam.splitKVNum * taskParam.gSize * FP32_ONE_BLOCK_SIZE +
-                         taskParam.gIdx * PROFILE.G * FP32_ONE_BLOCK_SIZE +
-                         taskParam.flashDecodeS2Idx * taskParam.gSize * FP32_ONE_BLOCK_SIZE],
-             lseUb, taskParam.dealRowCount * FP32_ONE_BLOCK_SIZE);
+    DataCopyExtParams intriParams1;
+    intriParams1.blockLen = sizeof(float);
+    intriParams1.blockCount = taskParam.dealRowCount;
+    intriParams1.srcStride = 0;
+    intriParams1.dstStride = 0;
+    DataCopyPad(softmaxLseGm[(taskParam.bIdx * taskParam.kvHeadNum + taskParam.n2Idx) *
+                taskParam.gSize + taskParam.gIdx * PROFILE.G], lseUb, intriParams1);
     softmaxLseOutputQue.FreeTensor(lseUb);
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::ComputeLogSumExpAndCopyToGm(
+    TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, LocalTensor<T>& softmaxMaxOutUb, LocalTensor<T>& softmaxSumOutUb,
+    const Vec1TaskParam taskParam, GlobalTensor<T>& softmaxMaxGm, GlobalTensor<T>& softmaxSumGm)
+{
+    size_t size = taskParam.dealRowCount * FP32_ONE_BLOCK_SIZE;
+    size_t offset = taskParam.bIdx * taskParam.kvHeadNum * taskParam.splitKVNum * taskParam.gSize * FP32_ONE_BLOCK_SIZE +
+                    taskParam.n2Idx * taskParam.splitKVNum * taskParam.gSize * FP32_ONE_BLOCK_SIZE +
+                    taskParam.gIdx * PROFILE.G * FP32_ONE_BLOCK_SIZE + 
+                    taskParam.flashDecodeS2Idx * taskParam.gSize * FP32_ONE_BLOCK_SIZE;
+
+    CopyFixedUbToGm(softmaxLseOutputQue, softmaxMaxGm[offset], softmaxMaxOutUb, size);
+    CopyFixedUbToGm(softmaxLseOutputQue, softmaxSumGm[offset], softmaxSumOutUb, size);
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::CopyFixedUbToGm(TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, 
+                                                            const GlobalTensor<T> &dst,
+                                                            const LocalTensor<T>& src, 
+                                                            size_t size)
+{
+    LocalTensor<T> tmp = softmaxLseOutputQue.AllocTensor<T>();
+    DataCopy(tmp, src, size);
+
+    softmaxLseOutputQue.EnQue(tmp);
+    softmaxLseOutputQue.DeQue();
+    DataCopy(dst, tmp, size);
+    softmaxLseOutputQue.FreeTensor(tmp);
 }
 
 template <typename IFAT>
@@ -239,14 +277,20 @@ __aicore__ inline void Vec1Processor<IFAT>::Process(
     LocalTensor<T>& softmaxMaxInUb, LocalTensor<T>& softmaxSumInUb, LocalTensor<uint8_t>& softmaxTmpUb,
     GlobalTensor<uint8_t>& attenMaskBoolGm, TQue<QuePosition::VECIN, 1>& maskInputQue,
     GlobalTensor<PSE_SHIFT_T>& pseShiftGm, TQue<QuePosition::VECIN, 1>& pseInputQue,
-    TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, GlobalTensor<T>& logSumExpGm, const Vec1TaskParam taskParam)
+    TQue<QuePosition::VECOUT, 1>& softmaxLseOutputQue, GlobalTensor<T>& softmaxLseGm, const Vec1TaskParam taskParam,
+    GlobalTensor<T>& softmaxMaxGm, GlobalTensor<T>& softmaxSumGm)
 {
     Softmax(vec1ResOutUb,mm2AScm, softmaxMaxOutUb, softmaxSumOutUb, softmaxExpUb, mm1ResUb, softmaxMaxInUb, softmaxSumInUb,
             softmaxTmpUb, attenMaskBoolGm, maskInputQue, pseShiftGm, pseInputQue, taskParam);
     if constexpr (FLASH_DECODE) {
         if (unlikely(taskParam.isLastSInnerLoop == true)) {
-            ComputeLogSumExpAndCopyToGm(softmaxLseOutputQue, softmaxMaxOutUb, softmaxSumOutUb, logSumExpGm, taskParam);
+            ComputeLogSumExpAndCopyToGm(softmaxLseOutputQue, softmaxMaxOutUb, softmaxSumOutUb, taskParam,
+                                        softmaxMaxGm, softmaxSumGm);
         }
+        return;
+    }
+    if (taskParam.softmaxLseFlag) {
+        SoftmaxLseCopyOut(softmaxLseGm, softmaxLseOutputQue, softmaxMaxOutUb, softmaxSumOutUb, taskParam);
     }
 }
 #endif

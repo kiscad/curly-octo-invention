@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,9 +37,13 @@
 namespace optiling {
 
 constexpr uint32_t PER_TOKEN_GROUP_MODE = 6;
-
 constexpr uint32_t PER_TENSOR_HEAD_MODE = 2;
 constexpr uint32_t PER_TOKEN_HEAD_MODE = 3;
+constexpr uint32_t LSE_OUTPUT_INDEX = 1;
+constexpr uint32_t PER_TOKEN_PA_MODE = 4;
+constexpr uint32_t PER_TOKEN_HEAD_PA_MODE = 5;
+constexpr uint32_t DIM_BB = 2;
+constexpr uint32_t DIM_BNB = 3;
 
 class IFATilingV2 {
  public:
@@ -75,9 +79,11 @@ class IFATilingV2 {
   void UpdatePerfMode();
   ge::graphStatus InitInOutMode();
   ge::graphStatus KvShapePostProcess();
+  ge::graphStatus CheckKvCache();
   ge::graphStatus CheckInputAntiquantFormat();
   ge::graphStatus CheckKVShape();
   ge::graphStatus CheckQKOutShape();
+  ge::graphStatus CheckLseOutShape();
   ge::graphStatus CheckKVHeadNum(const gert::StorageShape *inputShape);
   ge::graphStatus CheckKeyShapeTensor(const gert::Shape& aShape, size_t idx);
   ge::graphStatus ZeroTensorProcess();
@@ -90,6 +96,7 @@ class IFATilingV2 {
   ge::graphStatus CheckQuant2Shape(const gert::Shape &inputParaShape);
   ge::graphStatus ProcessQuant2Dtype();
   ge::graphStatus CheckKVAntiQuantPerChannel(const gert::Shape &inputParaShape);
+  ge::graphStatus CheckKVAntiQuantParamsShapeInPageAttention(const gert::Shape &inputParaShape);
   ge::graphStatus CheckKVAntiQuantParaShapeLegal(const uint32_t antiquantMode, const gert::Shape &inputParaShape);
   ge::graphStatus CheckAntiQuantParam(const uint32_t antiquantMode, const gert::Tensor* antiquantScaleTensor, const gert::Tensor* antiquantOffsetTensor,
                                       const gert::CompileTimeTensorDesc* antiquantScaleDesc, const gert::CompileTimeTensorDesc* antiquantOffsetDesc);
@@ -207,6 +214,7 @@ class IFATilingV2 {
   size_t antiquantUb_ = 0;
   bool kvAntiParamSplitFlag_ = false;
   bool kPerChnVPerTokFlag_ = false;
+  bool antiquantParamsInPageAttentionFlag_ = false;
 
   bool pageAttentionFlag_ = false;
   uint32_t pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BSH; // pa场景下kv的shape, 0:BSH 1:BNSD
@@ -225,6 +233,7 @@ class IFATilingV2 {
 
   uint32_t actualLenDims_ = 0;
   uint32_t maxActualseq_ = 0;
+  int64_t totalBatchActlen  = 0;
 
   // flash config
   uint32_t sInnerLoopTimes_ = 0;

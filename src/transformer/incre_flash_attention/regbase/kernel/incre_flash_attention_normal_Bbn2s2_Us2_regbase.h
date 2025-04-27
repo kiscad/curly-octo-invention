@@ -87,7 +87,7 @@ public:
     __aicore__ inline void Init(__gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value,
                                 __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths,
                                 __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
-                                __gm__ uint8_t* workspace, const IncreFlashAttentionTilingData* __restrict tiling,
+                                __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace, const IncreFlashAttentionTilingData* __restrict tiling,
                                 TPipe* tPipe);
     __aicore__ inline void InitQuant(__gm__ uint8_t* deqScale1, __gm__ uint8_t* quantScale1, __gm__ uint8_t* deqScale2,
                                      __gm__ uint8_t* quantScale2, __gm__ uint8_t* quantOffset2,
@@ -177,10 +177,12 @@ protected:
     GlobalTensor<KV_T> keyGm;
     GlobalTensor<KV_T> valueGm;
     GlobalTensor<OUT_T> attentionOutGm;
+    GlobalTensor<T> softmaxLseGm;
     GlobalTensor<uint8_t> attenMaskBoolGm;
     GlobalTensor<PSE_SHIFT_T> pseShiftGm;
     GlobalTensor<T> accumOutGm;
-    GlobalTensor<T> logSumExpGm;
+    GlobalTensor<T> softmaxMaxGm;
+    GlobalTensor<T> softmaxSumGm;
 
     GlobalTensor<uint64_t> actualSeqLengthsGm;
     GlobalTensor<int64_t> kvPaddingSizeGm;
@@ -226,6 +228,7 @@ protected:
     const uint32_t& kvPaddingFlag;
     const uint32_t& isPerChnU8Out;
     const uint32_t& isOutQuantTypeBf16;
+    bool softmaxLseFlag = false;
 
     uint32_t tmpBlockIdx;
     uint32_t beforeBlockSplitBn2Nums;
@@ -244,7 +247,8 @@ protected:
     uint64_t combineAccumOutOffset;
 
     // UB
-    TQue<QuePosition::VECIN, 1> lseInputQue;
+    TQue<QuePosition::VECIN, 1> softmaxMaxInputQue;
+    TQue<QuePosition::VECIN, 1> softmaxSumInputQue;
     TQue<QuePosition::VECIN, 1> accumOutInputQue;
     TQue<QuePosition::VECIN, 1> maskInputQue;
     TQue<QuePosition::VECIN, 1> pseInputQue;
@@ -254,6 +258,7 @@ protected:
     TQue<QuePosition::VECOUT, 1> softmaxResOutputQue;
     TQue<QuePosition::VECOUT, 1> updateResOutputQue;
     TBuf<> softmaxBuffBig;
+    TBuf<> lseTmpBuff;
 
     TQue<QuePosition::VECOUT, 1> softmaxLseOutputQue;
 
@@ -275,6 +280,7 @@ protected:
     __aicore__ inline void InitTilingData();
     __aicore__ inline void InitBuffers();
     __aicore__ inline void InitL1Buffers();
+    __aicore__ inline void InitFDBuffers();
     __aicore__ inline void InitCalcParamsEach();
     __aicore__ inline void InitCalcParams();
     __aicore__ inline void InitKeyGm(uint32_t bIdx);
@@ -308,6 +314,8 @@ protected:
     __aicore__ inline void ReduceFinalRes(uint32_t bIdx, uint32_t n2Idx, LocalTensor<T>& dst, LocalTensor<T>& lseLocal,
                                           uint32_t startRow, uint32_t dealRowCount);
     __aicore__ inline void CombineSplitKVRes(uint64_t attenOutOffset, uint32_t bIdx, uint32_t n2Idx);
+    __aicore__ inline void ComputeScaleValue(LocalTensor<T> lseMaxUb, LocalTensor<T> lseSumUb, uint32_t splitSize, 
+                                             uint64_t lseOffset);
     __aicore__ inline void FlashDecodeCompute();
     __aicore__ inline uint64_t SeqLenFromTensorList(uint32_t bIdx);
 #ifdef L1_SELF_CONTROL
@@ -340,7 +348,8 @@ __aicore__ inline IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::IncreFlashAtten
       pseShiftS(tilingData.baseParams.pseShiftS),
       kvPaddingFlag(tilingData.baseParams.kvPaddingFlag),
       isPerChnU8Out(tilingData.outputParams.isPerChnOut),
-      isOutQuantTypeBf16(tilingData.outputParams.isOutQuantTypeBf16)
+      isOutQuantTypeBf16(tilingData.outputParams.isOutQuantTypeBf16),
+      softmaxLseFlag(tilingData.baseParams.softmaxLseFlag)
 {
 #ifdef __DAV_C310_CUBE__
     // cube上预留出L1自管理空间
@@ -359,8 +368,8 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Init(
     __gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
     __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* blockTable,
-    __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut, __gm__ uint8_t* workspace,
-    const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe)
+    __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse,
+    __gm__ uint8_t* workspace, const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe)
 {
     tmpBlockIdx = GetBlockIdx();
 
@@ -391,6 +400,9 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Init(
     if constexpr (PSE_SHIFT) {
         pseShiftGm.SetGlobalBuffer((__gm__ PSE_SHIFT_T*)pseShift);
     }
+    if (softmaxLseFlag) {
+        softmaxLseGm.SetGlobalBuffer((__gm__ T*)softmaxLse);
+    }
 
     tilingData = tiling;
     InitTilingData();
@@ -401,7 +413,9 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Init(
     if constexpr (FLASH_DECODE) {
         accumOutGm.SetGlobalBuffer((__gm__ T*)(workspace + offset));
         offset = offset + tilingData->splitKVParams.accumOutSize * sizeof(T);
-        logSumExpGm.SetGlobalBuffer((__gm__ T*)(workspace + offset));
+        softmaxMaxGm.SetGlobalBuffer((__gm__ T*)(workspace + offset));
+        offset = offset + tilingData->splitKVParams.logSumExpSize * sizeof(T);
+        softmaxSumGm.SetGlobalBuffer((__gm__ T*)(workspace + offset));
         offset = offset + tilingData->splitKVParams.logSumExpSize * sizeof(T);
     }
 
@@ -445,10 +459,9 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::InitBuffers()
 {
     if constexpr (FLASH_DECODE) {
-        pipe->InitBuffer(lseInputQue, 1, BUFFER_SIZE_BYTE_32K);
         pipe->InitBuffer(accumOutInputQue, 1, BUFFER_SIZE_BYTE_32K);
-        pipe->InitBuffer(softmaxLseOutputQue, 1, BUFFER_SIZE_BYTE_512B);
     }
+    pipe->InitBuffer(softmaxLseOutputQue, 1, BUFFER_SIZE_BYTE_512B);
 
     if constexpr (ATTEN_MASK) {
         pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_4K);
@@ -475,6 +488,17 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::InitBuffer
     softmaxExpUb[0] = softmaxBuffBig.GetWithOffset<T>(softmaxElemCnt, BUFFER_SIZE_BYTE_512B * 4);
     softmaxExpUb[1] = softmaxBuffBig.GetWithOffset<T>(softmaxElemCnt, BUFFER_SIZE_BYTE_512B * 5);
     softmaxTmpUb = softmaxBuffBig.GetWithOffset<uint8_t>(BUFFER_SIZE_BYTE_512B, BUFFER_SIZE_BYTE_512B * 6);
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::InitFDBuffers()
+{
+    pipe->Reset();
+    pipe->InitBuffer(lseTmpBuff, BUFFER_SIZE_BYTE_32K);
+    pipe->InitBuffer(softmaxMaxInputQue, 1, BUFFER_SIZE_BYTE_32K);
+    pipe->InitBuffer(softmaxSumInputQue, 1, BUFFER_SIZE_BYTE_32K);
+    pipe->InitBuffer(accumOutInputQue, 1, BUFFER_SIZE_BYTE_32K);
+    pipe->InitBuffer(softmaxLseOutputQue, 1, BUFFER_SIZE_BYTE_512B);
 }
 
 template <typename IFAT>
@@ -577,6 +601,20 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::InitAllZer
                                  //
     } else {
         matmul::InitOutput<OUT_T>(attentionOutGm[bn2Idx * copySize], copySize, 0);
+    }
+    
+    if (softmaxLseFlag) {
+        LocalTensor<T> lseUb = softmaxLseOutputQue.template AllocTensor<T>();
+        Duplicate(lseUb, FLOAT_MIN_INF, gSize);
+        softmaxLseOutputQue.template EnQue(lseUb);
+        softmaxLseOutputQue.DeQue<T>();
+        DataCopyExtParams intriParams1;
+        intriParams1.blockLen = sizeof(float) * gSize;
+        intriParams1.blockCount = 1;
+        intriParams1.srcStride = 0;
+        intriParams1.dstStride = 0;
+        DataCopyPad(softmaxLseGm[bn2Idx * gSize], lseUb, intriParams1);
+        softmaxLseOutputQue.FreeTensor(lseUb);
     }
 }
 
@@ -873,11 +911,13 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Vector1(ui
     taskParam.attenMaskOffset = info.attenMaskOffset;
     taskParam.pseShiftOffset = info.pseShiftOffset;
     taskParam.scaleValue = tilingData->baseParams.scaleValue;
+    taskParam.softmaxLseFlag = softmaxLseFlag;
 
     vec1Processor.Process(softmaxResOutputQue, mm2AScm[loop % PRE_LOAD_NUM], softmaxMaxUb[outTensorIdx],
                           softmaxSumUb[outTensorIdx], softmaxExpUb[outTensorIdx], mmResBuffArray[loop % PRE_LOAD_NUM],
                           softmaxMaxUb[inTensorIdx], softmaxSumUb[inTensorIdx], softmaxTmpUb, attenMaskBoolGm,
-                          maskInputQue, pseShiftGm, pseInputQue, softmaxLseOutputQue, logSumExpGm, taskParam);
+                          maskInputQue, pseShiftGm, pseInputQue, softmaxLseOutputQue, softmaxLseGm, taskParam,
+                          softmaxMaxGm, softmaxSumGm);
 }
 
 template <typename IFAT>
@@ -959,7 +999,8 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::CopyLseIn(
                                                                                 uint32_t startRow,
                                                                                 uint32_t dealRowCount)
 {
-    LocalTensor<T> lseLocal = lseInputQue.AllocTensor<T>();
+    LocalTensor<T> softmaxMaxLocal = softmaxMaxInputQue.AllocTensor<T>();
+    LocalTensor<T> softmaxSumLocal = softmaxSumInputQue.AllocTensor<T>();
 
     DataCopyExtParams copyInParams;
     DataCopyPadExtParams<T> copyInPadParams;
@@ -976,8 +1017,10 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::CopyLseIn(
     combineLseOffset = ((uint64_t)bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum) * gSize * FP32_ONE_BLOCK_SIZE +
                        startRow * FP32_ONE_BLOCK_SIZE;
 
-    DataCopyPad(lseLocal, logSumExpGm[combineLseOffset], copyInParams, copyInPadParams);
-    lseInputQue.EnQue(lseLocal);
+    DataCopyPad(softmaxMaxLocal, softmaxMaxGm[combineLseOffset], copyInParams, copyInPadParams);
+    DataCopyPad(softmaxSumLocal, softmaxSumGm[combineLseOffset], copyInParams, copyInPadParams);
+    softmaxMaxInputQue.EnQue(softmaxMaxLocal);
+    softmaxSumInputQue.EnQue(softmaxSumLocal);
 }
 
 template <typename IFAT>
@@ -1064,6 +1107,30 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::ReduceFina
 }
 
 template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::ComputeScaleValue(LocalTensor<T> lseMaxUb,
+                                                                                        LocalTensor<T> lseSumUb,
+                                                                                        uint32_t splitSize,
+                                                                                        uint64_t lseOffset)
+{   
+    LocalTensor<T> lseOutputUb;
+    if (softmaxLseFlag) {
+        lseOutputUb = softmaxLseOutputQue.template AllocTensor<T>();
+    }
+    ComputeScaleValue_VF(lseMaxUb, lseSumUb, lseOutputUb, splitSize, actualCombineLoopSize, softmaxLseFlag);
+    if (softmaxLseFlag) {
+        softmaxLseOutputQue.template EnQue<T>(lseOutputUb);
+        softmaxLseOutputQue.DeQue<T>();
+        DataCopyExtParams intriParams1;
+        intriParams1.blockLen = sizeof(float);
+        intriParams1.blockCount = splitSize;
+        intriParams1.srcStride = 0;
+        intriParams1.dstStride = 0;
+        DataCopyPad(softmaxLseGm[lseOffset], lseOutputUb, intriParams1);
+        softmaxLseOutputQue.FreeTensor(lseOutputUb);
+    }
+}
+
+template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::CombineSplitKVRes(uint64_t attenOutOffset,
                                                                                         uint32_t bIdx, uint32_t n2Idx)
 {
@@ -1078,41 +1145,47 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::CombineSpl
     }
     uint32_t loopCount = (gSize + gSplitSize - 1) / gSplitSize;
     uint32_t tailSplitSize = gSize - (loopCount - 1) * gSplitSize;
+    uint64_t lseOffset = 0;
 
     // 尾块与非尾块都使用这些ub，减少处理次数
-    LocalTensor<T> lseMaxUb = mmResBuffArray[0];  // 复用内存
-    LocalTensor<T> lseSumUb = lseMaxUb[gSplitSize * FP32_ONE_BLOCK_SIZE];
-    LocalTensor<T> lseExpUb = lseSumUb[gSplitSize * FP32_ONE_BLOCK_SIZE];
+    LocalTensor<T> lseMaxUb = lseTmpBuff.Get<T>();  // 复用内存
     uint32_t shapeArray[] = {(uint32_t)gSplitSize, FP32_ONE_BLOCK_SIZE};
     lseMaxUb.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
-    lseSumUb.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
 
     // 非尾块处理
     for (uint32_t i = 0; i < loopCount - 1; i++) {
         uint32_t startRow = i * gSplitSize;
         CopyLseIn(bIdx, n2Idx, startRow, gSplitSize);
-        LocalTensor<T> lseLocal = lseInputQue.DeQue<T>();
+        LocalTensor<T> softmaxMaxLocal = softmaxMaxInputQue.DeQue<T>();
+        // 内存复用，同时作为输出 scale 值
+        LocalTensor<T> softmaxSumLocal = softmaxSumInputQue.DeQue<T>();
 
-        ComputeScaleValue_VF(lseMaxUb, lseSumUb, lseExpUb, lseLocal, gSplitSize, actualCombineLoopSize);
+        lseOffset = (bIdx * kvHeadNum + n2Idx) * gSize + i * gSplitSize;
+        ComputeScaleValue(softmaxMaxLocal, softmaxSumLocal, gSplitSize, lseOffset);
 
         LocalTensor<T> tmp1 = lseMaxUb;
-        ReduceFinalRes(bIdx, n2Idx, tmp1, lseLocal, startRow, gSplitSize);
+        ReduceFinalRes(bIdx, n2Idx, tmp1, softmaxSumLocal, startRow, gSplitSize);
 
-        lseInputQue.FreeTensor(lseLocal);
+        softmaxMaxInputQue.FreeTensor(softmaxMaxLocal);
+        softmaxSumInputQue.FreeTensor(softmaxSumLocal);
         CopyFinalResOut(attenOutOffset, tmp1, startRow, gSplitSize);
     }
     // 尾块处理
     if (tailSplitSize > 0) {
         uint32_t startRow = (loopCount - 1) * gSplitSize;
         CopyLseIn(bIdx, n2Idx, startRow, tailSplitSize);
-        LocalTensor<T> lseLocal = lseInputQue.DeQue<T>();
+        LocalTensor<T> softmaxMaxLocal = softmaxMaxInputQue.DeQue<T>();
+        // 内存复用，同时作为输出 scale 值
+        LocalTensor<T> softmaxSumLocal = softmaxSumInputQue.DeQue<T>();
 
-        ComputeScaleValue_VF(lseMaxUb, lseSumUb, lseExpUb, lseLocal, tailSplitSize, actualCombineLoopSize);
+        lseOffset = (bIdx * kvHeadNum + n2Idx) * gSize + (loopCount - 1) * gSplitSize;
+        ComputeScaleValue(softmaxMaxLocal, softmaxSumLocal, tailSplitSize, lseOffset);
 
         LocalTensor<T> tmp1 = lseMaxUb;
-        ReduceFinalRes(bIdx, n2Idx, tmp1, lseLocal, startRow, tailSplitSize);
+        ReduceFinalRes(bIdx, n2Idx, tmp1, softmaxSumLocal, startRow, tailSplitSize);
 
-        lseInputQue.FreeTensor(lseLocal);
+        softmaxMaxInputQue.FreeTensor(softmaxMaxLocal);
+        softmaxSumInputQue.FreeTensor(softmaxSumLocal);
         CopyFinalResOut(attenOutOffset, tmp1, startRow, tailSplitSize);
     }
 }
@@ -1190,6 +1263,7 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Process()
 
     if constexpr (FLASH_DECODE) {
         SyncAll();
+        InitFDBuffers();
         FlashDecodeCompute();
     }
 }

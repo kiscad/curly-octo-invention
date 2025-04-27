@@ -196,6 +196,7 @@ struct IncreFlashAttentionContext {
     OptionalParaInfo keyRopeAntiquantScale;
 
     RequiredParaInfo attenOut;
+    RequiredParaInfo lseOut;
     const uint32_t *numHeads;
     const float *scaleValue;
     const uint32_t *kvHeadNums;
