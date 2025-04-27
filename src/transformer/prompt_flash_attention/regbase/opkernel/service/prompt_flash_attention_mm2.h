@@ -112,33 +112,49 @@ __aicore__ inline void PromptFlashAttentionNormalMM2<PFAT, mmType>::IterateAll(
     if constexpr (PFAT::isSplitCoreByCube) {
         if constexpr (PFAT::isBmm2Concat) { // SAMEB concat模式
             // SAMEB dual dst模式时，v0和v1的softmax结果按souterAlign * 32B的大小以交织方式存到L1中
-            struct DataCopyParams dataCopyParams;
+            struct DataCopyParams dataCopyParams1;
             LocalTensor<T> scmTensor = bmm2Scm.template AllocTensor<T>();
             if constexpr (PFAT::useDN) {
-                dataCopyParams.blockCount = PFAT::sOuter / 32;
-                dataCopyParams.blockLen = PFAT::sInner / 2;
-                dataCopyParams.srcStride = 1;
-                dataCopyParams.dstStride = PFAT::sInner / 2;
-                SetFlag<HardEvent::V_MTE3>(this->nd2NZEvent);
-                WaitFlag<HardEvent::V_MTE3>(this->nd2NZEvent);
-                DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * PFAT::sInner / 2], tmpSoftmaxResUb, dataCopyParams);
-                DataCopy(scmTensor[PFAT::sInner * 8 + constParam.subBlockIdx * PFAT::sOuter * PFAT::sInner / 2],
-                    tmpSoftmaxResUb[PFAT::sInner * 32 + 64], dataCopyParams);
+                uint32_t singleProcessSInnerAlign16 = (taskParam.singleProcessSInnerBmmTail + 15) >> 4 << 4;
+                if (taskParam.singleProcessSInnerBmmTail > (PFAT::sInner / 2)) {
+                    dataCopyParams1.blockCount = PFAT::sOuter / 32;
+                    dataCopyParams1.blockLen = PFAT::sInner / 2;
+                    dataCopyParams1.srcStride = 1;
+                    dataCopyParams1.dstStride = static_cast<uint16_t>(singleProcessSInnerAlign16 - PFAT::sInner / 2);
+                    struct DataCopyParams dataCopyParams2;
+                    dataCopyParams2.blockCount = PFAT::sOuter / 32;
+                    dataCopyParams2.blockLen = static_cast<uint16_t>(singleProcessSInnerAlign16 - PFAT::sInner / 2);
+                    dataCopyParams2.srcStride = static_cast<uint16_t>(PFAT::sInner - singleProcessSInnerAlign16 + 1);
+                    dataCopyParams2.dstStride = PFAT::sInner / 2;
+                    SetFlag<HardEvent::V_MTE3>(this->nd2NZEvent);
+                    WaitFlag<HardEvent::V_MTE3>(this->nd2NZEvent);
+                    DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * singleProcessSInnerAlign16 / 2], tmpSoftmaxResUb, dataCopyParams1);
+                    DataCopy(scmTensor[PFAT::sInner * 8 + constParam.subBlockIdx * PFAT::sOuter * singleProcessSInnerAlign16 / 2],
+                        tmpSoftmaxResUb[PFAT::sInner * 32 + 64], dataCopyParams2);
+                } else {
+                    dataCopyParams1.blockCount = PFAT::sOuter / 32;
+                    dataCopyParams1.blockLen = static_cast<uint16_t>(singleProcessSInnerAlign16);
+                    dataCopyParams1.srcStride = static_cast<uint16_t>((PFAT::sInner / 2) - singleProcessSInnerAlign16 + 1);
+                    dataCopyParams1.dstStride = 0;
+                    SetFlag<HardEvent::V_MTE3>(this->nd2NZEvent);
+                    WaitFlag<HardEvent::V_MTE3>(this->nd2NZEvent);
+                    DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * singleProcessSInnerAlign16 / 2], tmpSoftmaxResUb, dataCopyParams1);
+                }
                 bmm2Scm.template EnQue(scmTensor);
                 bmm2Scm.template DeQue<T>();
                 mm.SetTensorA(scmTensor, true);
             } else {
-                dataCopyParams.blockCount = PFAT::sInner * sizeof(T) / 32; // 32: 按32B为一块
-                dataCopyParams.blockLen = taskParam.singleProcessSOuterSize;
-                dataCopyParams.srcStride = (PFAT::sOuter / 2 + 1) - taskParam.singleProcessSOuterSize;
-                dataCopyParams.dstStride = PFAT::sOuter - taskParam.singleProcessSOuterSize;
+                dataCopyParams1.blockCount = PFAT::sInner * sizeof(T) / 32; // 32: 按32B为一块
+                dataCopyParams1.blockLen = taskParam.singleProcessSOuterSize;
+                dataCopyParams1.srcStride = (PFAT::sOuter / 2 + 1) - taskParam.singleProcessSOuterSize;
+                dataCopyParams1.dstStride = PFAT::sOuter - taskParam.singleProcessSOuterSize;
                 SetFlag<HardEvent::V_MTE3>(this->nd2NZEvent);  // PFATODO tmpSoftmaxResUb需要改为 OutBuf后可以删除
                 WaitFlag<HardEvent::V_MTE3>(this->nd2NZEvent);
                 if constexpr (IsSameType<T, int8_t>::value || IsSameType<T, float8_e5m2_t>::value || 
                     IsSameType<T, float8_e4m3_t>::value || IsSameType<T, hifloat8_t>::value) {
-                    DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * 16], tmpSoftmaxResUb, dataCopyParams);
+                    DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * 16], tmpSoftmaxResUb, dataCopyParams1);
                 } else {
-                    DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * 8], tmpSoftmaxResUb, dataCopyParams);
+                    DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * 8], tmpSoftmaxResUb, dataCopyParams1);
                 }
                 bmm2Scm.template EnQue(scmTensor);
                 bmm2Scm.template DeQue<T>();
@@ -195,5 +211,4 @@ __aicore__ inline void PromptFlashAttentionNormalMM2<PFAT, mmType>::IterateAll(
     mm.template IterateAll<false>(bmm2ResUb, false, false, true);
     valueScmQueue.template FreeTensor(valueScmAntiquant);
 }
-
 #endif  // PROMPT_FLASH_ATTENTION_MM2_H
