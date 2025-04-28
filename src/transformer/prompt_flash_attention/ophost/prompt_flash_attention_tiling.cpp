@@ -2364,6 +2364,11 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
             n = queryShape->GetStorageShape().GetDim(2); // dim num: 2
             d = queryShape->GetStorageShape().GetDim(3); // dim num: 3
         }
+    } else if (inputLayout == InputLayout::TND) {
+        b = 1u;
+        n = queryShape->GetStorageShape().GetDim(SECOND_DIM);
+        s = 1u;
+        d = queryShape->GetStorageShape().GetDim(THIRD_DIM);
     } else {
         return ge::GRAPH_FAILED;
     }
@@ -3085,11 +3090,21 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     const gert::Tensor* actSeqLenDataKV = contextKeyParams.actualSeqenceLengthKV;
     int64_t actSeqLenDims = (actSeqLenData != nullptr) ? actSeqLenData->GetShapeSize() : 0;
     int64_t actSeqLenKVDims = (actSeqLenDataKV != nullptr) ? actSeqLenDataKV->GetShapeSize() : 0;
-    OPS_ERR_IF(((actSeqLenData == nullptr) || (actSeqLenDims == 0) || (actSeqLenData->GetData<int64_t>() == nullptr)),
-        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, actualSeqenceLengthQ is required"),
+    OPS_ERR_IF((actSeqLenData == nullptr),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, actualSeqenceLengthQ is required, but now is nullptr!"),
         return ge::GRAPH_FAILED);
-    OPS_ERR_IF(((actSeqLenDataKV == nullptr) || (actSeqLenKVDims == 0) || (actSeqLenDataKV->GetData<int64_t>() == nullptr)),
-        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, actualSeqenceLengthKV is required"),
+    OPS_ERR_IF((actSeqLenDataKV == nullptr),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, actualSeqenceLengthKV is required, but now is nullptr!"),
+        return ge::GRAPH_FAILED);
+    // PFA TND tiling下沉和acl graph当前不支持
+    OPS_ERR_IF(((actSeqLenData->GetData<int64_t>() == nullptr) || (actSeqLenDataKV->GetData<int64_t>() == nullptr)),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, not support tiling_schedule_optimize = True or config mode is reduce-overhead!"),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((actSeqLenDims == 0),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, actualSeqenceLengthQ is required, but the number of element in it is 0!"),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((actSeqLenKVDims == 0),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, actualSeqenceLengthKV is required, but the number of element in it is 0!"),
         return ge::GRAPH_FAILED);
     int64_t lastSeqLen = static_cast<int64_t>(actSeqLenData->GetData<int64_t>()[actSeqLenDims - 1]);
     int64_t lastSeqLenKV = static_cast<int64_t>(actSeqLenDataKV->GetData<int64_t>()[actSeqLenKVDims - 1]);
@@ -3128,7 +3143,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     uint32_t keyD = keyShape->GetStorageShape().GetDim(THIRD_DIM);
     uint32_t valueD = valueShape->GetStorageShape().GetDim(THIRD_DIM);
     OPS_ERR_IF((queryD != D_SIZE_192) || (keyD != D_SIZE_192) || ((valueD != D_SIZE_192) && (valueD != D_SIZE_128)),
-               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, queryD(%u) or keyD(%u) must be 192, valueD(%u) must be 192/128", queryD, keyD, valueD),
+               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, queryD(%u) or keyD(%u) must be 192, valueD(%u) must be 192/128!", queryD, keyD, valueD),
                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(contextKeyParams.inputDataType != ge::DT_BF16,
