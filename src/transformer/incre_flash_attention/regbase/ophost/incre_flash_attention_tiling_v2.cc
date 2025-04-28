@@ -1538,7 +1538,7 @@ ge::graphStatus IFATilingV2::ProcessBlockTable() {
 
   auto blockTable = context_->blockTable.tensor;
   OPS_ERR_IF(blockTable->GetStorageShape().GetDimNum() != 2U,
-             OPS_LOG_E(context_->opName, "When Page Attention is enabled, input attribute blocksize dimension[%lu] should be 2",
+             OPS_LOG_E(context_->opName, "When Page Attention is enabled, input blockTable dimension[%lu] should be 2",
              blockTable->GetStorageShape().GetDimNum()), 
              return ge::GRAPH_FAILED);
   OPS_ERR_IF(blockTable->GetStorageShape().GetDim(0) != batchSize_,
