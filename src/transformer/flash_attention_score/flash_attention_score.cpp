@@ -81,9 +81,6 @@ using namespace AscendC;
         __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
         COPY_TILING_DATA_SAMEAB(tiling);                                                                               \
         templateClass<__VA_ARGS__> op;                                                                                 \
-        matmul::GlobalL1Array l1Array[matmul::L1_BUF_NUM];                                                             \
-        matmul::l1Global = l1Array;                                                                                    \
-        matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                                \
         op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,              \
                 softmaxOut, attentionOut, user, tilingData, &tPipe);                                                   \
         op.Process();                                                                                                  \
@@ -206,17 +203,11 @@ using namespace AscendC;
             dropMaskAdapter.Process();                                                                                 \
             tPipe.Reset();                                                                                             \
             templateClass<__VA_ARGS__> op;                                                                             \
-            matmul::GlobalL1Array l1Array[matmul::L1_BUF_NUM];                                                         \
-            matmul::l1Global = l1Array;                                                                                \
-            matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                            \
             op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
                     softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
             op.Process();                                                                                              \
         } else {                                                                                                       \
             templateClass<__VA_ARGS__> op;                                                                             \
-            matmul::GlobalL1Array l1Array[matmul::L1_BUF_NUM];                                                         \
-            matmul::l1Global = l1Array;                                                                                \
-            matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                            \
             op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
                     softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
             op.Process();                                                                                              \

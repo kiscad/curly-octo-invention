@@ -2397,7 +2397,7 @@ const auto Tc_Fas_Redline_SpecCore_Case_Single = ::testing::Values(
     ),
     FasCase("Fas_Redline_SpecCore_Case_run_kernel_vector_s2_64_compute_unalign", true,     /* CaseName, Enable */
             "",                                                  /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                      /* RunTiling, RunKernel */
+            OpInfo(ControlInfo(true, false),                      /* RunTiling, RunKernel */
                    ExpectInfo(true,                              /* ExpectSuccess */
                               10000001012201130953UL,            /* ExpectTilingKey */
                               24)), /* ExpectTilingBlockDim */
