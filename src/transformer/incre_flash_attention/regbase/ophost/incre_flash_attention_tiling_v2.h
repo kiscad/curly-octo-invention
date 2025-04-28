@@ -44,6 +44,7 @@ constexpr uint32_t PER_TOKEN_PA_MODE = 4;
 constexpr uint32_t PER_TOKEN_HEAD_PA_MODE = 5;
 constexpr uint32_t DIM_BB = 2;
 constexpr uint32_t DIM_BNB = 3;
+constexpr uint32_t DIM_PER_CHANNEL_H = 1;
 
 class IFATilingV2 {
  public:
@@ -130,6 +131,10 @@ class IFATilingV2 {
                          uint32_t* sparseStartIdx, int64_t splitFactorSize);
 
   bool IsFlashDecode() const;
+  void GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualSeqLengthsKV, uint32_t bIdx);
+  void ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes,
+                                    std::vector<int64_t> sInnerLoopTimes, double coreWightTarget);
+  ge::graphStatus PromptFlashAttentionSplitBNSeq();
   ge::graphStatus SplitBN_V0();
   ge::graphStatus SplitBNS();
 
@@ -157,8 +162,9 @@ class IFATilingV2 {
 
  private:
   bool passToOldTiling_ = false;
+  bool isPFAFlag_ = false;
   uint32_t numHeads_ = 0;
-  float scaleValue_ = 0;  
+  float scaleValue_ = 0;
   uint32_t numKvHeads_ = 0;
   uint32_t blockSize_ = 0;
   uint32_t innerPrecise_ = 0;
@@ -170,6 +176,7 @@ class IFATilingV2 {
   uint32_t antiquantPerHeadFlag_ = 0;
 
   uint32_t headDim_ = 0;
+  uint32_t sOfQuery_ = 0;
   uint32_t seqSize_ = 0;
   uint32_t batchSize_ = 0;
   uint32_t antiquantParaSeqSize_ = 0;
@@ -204,6 +211,7 @@ class IFATilingV2 {
   bool pseShiftFlag_ = false;
   uint32_t pseShiftTypeSize_ = NUM_BYTES_FLOAT16;
   uint32_t pseShiftBatch_ = 0U;
+  uint32_t pseShiftS0_ = 0U;
   uint32_t pseShiftS1_ = 0U;
 
   bool attenMaskFlag_ = false;
@@ -255,6 +263,7 @@ class IFATilingV2 {
   bool antiqMSDFlag_ = false;
 
   uint32_t startIdxEachCore_[MAX_CORE_NUM_REGBASE] = {};
+  uint32_t coreSposStart_[MAX_CORE_NUM_REGBASE] = {};
   IncreFlashAttentionContext* context_ = nullptr;
   IncreFlashAttentionTilingData* tilingData_ = nullptr;
   bool isWorkspace_ = false;

@@ -61,6 +61,7 @@ TILING_DATA_FIELD_DEF(uint32_t, batchContinuousFlag)
 TILING_DATA_FIELD_DEF(uint32_t, pseShiftFlag)
 TILING_DATA_FIELD_DEF(uint32_t, pseShiftB)
 TILING_DATA_FIELD_DEF(uint32_t, pseShiftS)
+TILING_DATA_FIELD_DEF(uint32_t, pseShiftS0)
 TILING_DATA_FIELD_DEF(uint32_t, selectWithByteMaskTmpMinSize)
 TILING_DATA_FIELD_DEF(uint32_t, actualLenDims)
 TILING_DATA_FIELD_DEF(uint32_t, kvPaddingFlag)
@@ -81,7 +82,8 @@ REGISTER_TILING_DATA_CLASS(IncreFlashAttentionBaseParamsOp, IncreFlashAttentionB
 
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionCoreParams)
 TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreSidxEnd); // 50:MAX_CORE_NUM of 910b coreSidxEnd数组首地址要保证8字节对齐
-TILING_DATA_FIELD_DEF_ARR(uint32_t, 66, coreSidxEndRegbase);// 66:MAX_CORE_NUM of 910_95
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 66, coreSidxEndRegbase); // 66:MAX_CORE_NUM of 910_95
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 66, coreSposStartRegbase); // 66:MAX_CORE_NUM of 910_95
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionCoreParamsOp, IncreFlashAttentionCoreParams);
 

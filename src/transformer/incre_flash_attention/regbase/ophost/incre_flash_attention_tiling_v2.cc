@@ -336,25 +336,24 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   }
 
   std::string layout(context_->layOut);
-  uint32_t sOfQuery = 0;
   uint32_t nOfQuery = 0;
   if (layout == "BSH") {
     inputLayout_ = IfaLayout::BSH_BSND;
     OPS_ERR_IF(context_->query.shape->GetStorageShape().GetDim(2) % numHeads_ != 0,
                OPS_LOG_E(context_->opName, "H should be an interger multiple of numHeads."),
                return ge::GRAPH_FAILED);
-    sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
+    sOfQuery_ = context_->query.shape->GetStorageShape().GetDim(1);
     headDim_ = context_->query.shape->GetStorageShape().GetDim(2) / numHeads_;
     nOfQuery = numHeads_;
   } else if (layout == "BSND") {
     inputLayout_ = IfaLayout::BSH_BSND;
-    sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
+    sOfQuery_ = context_->query.shape->GetStorageShape().GetDim(1);
     nOfQuery = context_->query.shape->GetStorageShape().GetDim(2);
     headDim_ = context_->query.shape->GetStorageShape().GetDim(3);
   } else if (layout == "BNSD") {
     inputLayout_ = IfaLayout::BNSD;
     nOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
-    sOfQuery = context_->query.shape->GetStorageShape().GetDim(2);
+    sOfQuery_ = context_->query.shape->GetStorageShape().GetDim(2); // 2 : Q_S
     headDim_ = context_->query.shape->GetStorageShape().GetDim(3);
   } else {
     OPS_LOG_E(context_->opName, "Only support inputLayout(BSH, BNSD, BSND), actually is %s.", layout.c_str());
@@ -362,8 +361,6 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   }
   headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
 
-  OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, "S of query[%u] is invalid, it should be 1.", sOfQuery),
-             return ge::GRAPH_FAILED);
   OPS_ERR_IF(nOfQuery != numHeads_, OPS_LOG_E(context_->opName,"N of query[%u] should be equal to numHeads[%u]",
              nOfQuery, numHeads_),
              return ge::GRAPH_FAILED);
@@ -373,6 +370,16 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   if (KvShapePostProcess() != ge::GRAPH_SUCCESS) {
     return ge::GRAPH_FAILED;
   }
+  antiQuantFlag_ = (inputQType_ != inputKvType_) && ((inputKvType_ == ge::DT_INT8) ||
+                   (inputKvType_ == ge::DT_INT4) || (inputKvType_ == ge::DT_HIFLOAT8) ||
+                   (inputKvType_ == ge::DT_FLOAT8_E5M2) || (inputKvType_ == ge::DT_FLOAT8_E4M3FN) ||
+                   (inputKvType_ == ge::DT_FLOAT4_E2M1) || (inputKvType_ == ge::DT_FLOAT4_E1M2));
+  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D && antiQuantFlag_ && sOfQuery_ > 1) {
+    isPFAFlag_ = true;
+  }
+  OPS_ERR_IF(sOfQuery_ != 1 && !isPFAFlag_,
+    OPS_LOG_E(context_->opName, "S of query[%u] is invalid, it should be 1.", sOfQuery_),
+    return ge::GRAPH_FAILED);
   if (!pageAttentionFlag_ && CheckQKOutShape() != ge::GRAPH_SUCCESS) {
     return ge::GRAPH_FAILED; // page_attention don't check this place
   }
@@ -380,10 +387,6 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
     return ge::GRAPH_FAILED;
   }
 
-  antiQuantFlag_ = (inputQType_ != inputKvType_) && ((inputKvType_ == ge::DT_INT8) ||
-                   (inputKvType_ == ge::DT_INT4) || (inputKvType_ == ge::DT_HIFLOAT8) ||
-                   (inputKvType_ == ge::DT_FLOAT8_E5M2) || (inputKvType_ == ge::DT_FLOAT8_E4M3FN) ||
-                   (inputKvType_ == ge::DT_FLOAT4_E2M1) || (inputKvType_ == ge::DT_FLOAT4_E1M2));
   if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D || socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
     antiqMSDFlag_ = false;
   } else {
@@ -428,8 +431,8 @@ bool IFATilingV2::EnableC1V1() {
   if (splitKVFlag_) {
     return false;
   }
-  // 2:核数不超过vector总核数一半，可以按1:1启动cube和vector
-  return (perfMode_ == IfaPerfMode::NORMAL) && (batchSize_ * numKvHeads_ * 2 <= aivNum_);
+  // 2:IFA中核数不超过vector总核数一半，可以按1:1启动cube和vector
+  return (perfMode_ == IfaPerfMode::NORMAL) && (batchSize_ * numKvHeads_ * 2 <= aivNum_) && sOfQuery_ == 1;
 }
 
 void IFATilingV2::UpdatePerfMode() {
@@ -583,7 +586,7 @@ ge::graphStatus IFATilingV2::CheckQKOutShape()
     OPS_ERR_IF((dimOfQ != DIM_BSH) || (dimOfK != DIM_BSH) || (dimOfOut != DIM_BSH),
       OPS_LOG_E("[IFA]", "When inputLayout is BSH, the dimension should be 3, dimOfQ:%lu, dimOfK:%lu, dimOfOut:%lu.", dimOfQ, dimOfK, dimOfOut),
       return ge::GRAPH_FAILED);
-    OPS_ERR_IF(queryShape->GetStorageShape().GetDim(1) != 1,
+    OPS_ERR_IF(queryShape->GetStorageShape().GetDim(1) != 1 && !isPFAFlag_,
       OPS_LOG_E("[IFA]", "When inputLayout is BSH, the 2nd dimOfQ should be 1,the 2nd dimOfQ:%ld.",
       queryShape->GetStorageShape().GetDim(1)), return ge::GRAPH_FAILED);
     OPS_ERR_IF(queryShape->GetStorageShape().GetDim(2) / numHeads_ != keyShape->GetStorageShape().GetDim(2) / numKvHeads_,
@@ -888,7 +891,7 @@ ge::graphStatus IFATilingV2::ProcessPseShift() {
       return ge::GRAPH_FAILED;
   }
 
-  // check pse shift shape (B/1, N, 1, Si)
+  // check pse shift shape (B/1, N, S0, Si)
   const gert::Shape pseShiftShape = pseShiftInput->GetStorageShape();
   uint32_t pseShiftDimNum = pseShiftShape.GetDimNum();
   OPS_ERR_IF(pseShiftDimNum != 4, OPS_LOG_E(context_->opName,
@@ -896,18 +899,22 @@ ge::graphStatus IFATilingV2::ProcessPseShift() {
              return GRAPH_FAILED);
   pseShiftBatch_ = pseShiftShape.GetDim(PSE_SHIFT_B);
   uint32_t pseShiftN = pseShiftShape.GetDim(PSE_SHIFT_N);
-  uint32_t pseShiftS0 = pseShiftShape.GetDim(PSE_SHIFT_S0);
+  pseShiftS0_ = pseShiftShape.GetDim(PSE_SHIFT_S0);
   pseShiftS1_ = pseShiftShape.GetDim(PSE_SHIFT_S1);
-  OPS_ERR_IF((pseShiftBatch_ != 1 && pseShiftBatch_ != batchSize_) || (pseShiftN != numHeads_) || (pseShiftS0 != 1),
+  OPS_ERR_IF(sOfQuery_ == 1 && ((pseShiftBatch_ != 1 && pseShiftBatch_ != batchSize_) || (pseShiftN != numHeads_) || (pseShiftS0_ != 1)),
               OPS_LOG_E(context_->opName,
               "The shape of pseShift is (%u, %u, %u, %u), which does not match (B, N, 1, S) or (1, N, 1, S).",
-              pseShiftBatch_, pseShiftN, pseShiftS0, pseShiftS1_),
+              pseShiftBatch_, pseShiftN, pseShiftS0_, pseShiftS1_),
               return ge::GRAPH_FAILED);
-  
+  OPS_ERR_IF(isPFAFlag_ && ((pseShiftBatch_ != 1 && pseShiftBatch_ != batchSize_) || (pseShiftN != numHeads_) || (pseShiftS0_ < sOfQuery_) ||
+             (pseShiftS1_ < seqSize_)), OPS_LOG_E(context_->opName,
+             "pseShift shape must be (1 or %u, %u, >=%u, >=%u), but now it is (%u, %u, %u, %u)",
+             pseShiftBatch_, pseShiftN, sOfQuery_, seqSize_, pseShiftBatch_, pseShiftN, pseShiftS0_, pseShiftS1_),
+  return false);
   OPS_ERR_IF(pseShiftS1_ < seqSize_,
     OPS_LOG_E(context_->opName, "The shape of pseShift is (%u, %u, %u, %u), pseShiftS[%u] shouldn't be less than sMax[%u]. "
               "When page attention is enabled, sMax is maxBlockPerSeq * blockNum.",
-              pseShiftBatch_, pseShiftN, pseShiftS0, pseShiftS1_, pseShiftS1_, seqSize_),
+              pseShiftBatch_, pseShiftN, pseShiftS0_, pseShiftS1_, pseShiftS1_, seqSize_),
               return GRAPH_FAILED);
 
   // pse shift D is not 16 aligned
@@ -1191,35 +1198,66 @@ ge::graphStatus IFATilingV2::ProcessDequant2() {
 
 ge::graphStatus IFATilingV2::CheckKVAntiQuantPerChannel(const gert::Shape& inputParaShape) {
   std::string layOutStr = context_->layOut;
-  gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
-  gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
-  gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
-  gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
-  bool validOffsetShape = (inputParaShape == expectParamShapeBNSD) || (inputParaShape == expectParamShapeBSNDType1) ||
-                          (inputParaShape == expectParamShapeBSNDType2) || (inputParaShape == expectParamShapeBH);
+  if (!kvAntiParamSplitFlag_ || sOfQuery_ == 1) {
+    gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
+    gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
+    gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
+    gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
+    bool validOffsetShape = true;
+    if (isPFAFlag_) {
+      validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
+                         (inputParaShape == expectParamShapeBSNDType2) || (inputParaShape == expectParamShapeBH);
+    } else {
+      validOffsetShape = (inputParaShape == expectParamShapeBNSD) || (inputParaShape == expectParamShapeBSNDType1) ||
+                         (inputParaShape == expectParamShapeBSNDType2) || (inputParaShape == expectParamShapeBH);
+    }
 
-  OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD),
-    OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. "
-      "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BNSD_B_IDX),
-      inputParaShape.GetDim(BNSD_N_IDX), inputParaShape.GetDim(BNSD_S_IDX), inputParaShape.GetDim(BNSD_D_IDX),
-      antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
-      return ge::GRAPH_FAILED);
-  OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND),
-    OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld] is not expected. "
-      "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BND_B_IDX),
-      inputParaShape.GetDim(BND_N_IDX), inputParaShape.GetDim(BND_D_IDX), antiquantNum_, numKvHeads_, headDim_,
-      antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
-      return ge::GRAPH_FAILED);
-  OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_BH),
-    OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld] is not expected. "
-      "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BH_B_IDX),
-      inputParaShape.GetDim(BH_H_IDX), antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_,
-      antiquantNum_, numKvHeads_ * headDim_),
-      return ge::GRAPH_FAILED);
-  OPS_ERR_IF(!validOffsetShape,
-    OPS_LOG_E(context_->opName, "The layout[%lu] does not match the dimension of antiquant, when per_channel mode.",
-              inputParaShape.GetDimNum()),
-              return ge::GRAPH_FAILED);
+    OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD),
+      OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. "
+        "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BNSD_B_IDX),
+        inputParaShape.GetDim(BNSD_N_IDX), inputParaShape.GetDim(BNSD_S_IDX), inputParaShape.GetDim(BNSD_D_IDX),
+        antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND),
+      OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld] is not expected. "
+        "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BND_B_IDX),
+        inputParaShape.GetDim(BND_N_IDX), inputParaShape.GetDim(BND_D_IDX), antiquantNum_, numKvHeads_, headDim_,
+        antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_BH),
+      OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld] is not expected. "
+        "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BH_B_IDX),
+        inputParaShape.GetDim(BH_H_IDX), antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_,
+        antiquantNum_, numKvHeads_ * headDim_),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF(!validOffsetShape,
+      OPS_LOG_E(context_->opName, "The layout[%lu] does not match the dimension of antiquant, when per_channel mode.",
+                inputParaShape.GetDimNum()),
+                return ge::GRAPH_FAILED);
+    } else {
+      gert::Shape expectParamShapeN1D = gert::Shape({numKvHeads_, 1, headDim_});
+      gert::Shape expectParamShapeND = gert::Shape({numKvHeads_, headDim_});
+      gert::Shape expectParamShapeH = gert::Shape({numKvHeads_ * headDim_});
+      bool validOffsetShape = (inputParaShape == expectParamShapeN1D) || (inputParaShape == expectParamShapeND) ||
+                              (inputParaShape == expectParamShapeH);
+
+      OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND), // N1D
+        OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld] is not expected. "
+          "Expect [%u, 1, %u] or [%u, %u] or [%u] when per_channel mode.", inputParaShape.GetDim(BND_B_IDX),
+          inputParaShape.GetDim(BND_N_IDX), inputParaShape.GetDim(BND_D_IDX), numKvHeads_, headDim_,
+          numKvHeads_, headDim_, numKvHeads_ * headDim_),
+          return ge::GRAPH_FAILED);
+      OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_BH), // ND
+        OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld] is not expected. "
+          "Expect [%u, 1, %u] or [%u, %u] or [%u] when per_channel mode.", inputParaShape.GetDim(BH_B_IDX),
+          inputParaShape.GetDim(BH_H_IDX), numKvHeads_, headDim_, numKvHeads_, headDim_,
+          numKvHeads_ * headDim_),
+          return ge::GRAPH_FAILED);
+      OPS_ERR_IF(!validOffsetShape,
+        OPS_LOG_E(context_->opName, "The layout[%lu] does not match the dimension of antiquant when per_channel mode, it should be 1, 2 or 3.",
+                  inputParaShape.GetDimNum()),
+                  return ge::GRAPH_FAILED);
+    }
   return ge::GRAPH_SUCCESS;
 }
 
@@ -1269,9 +1307,19 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantParaShapeLegal(const uint32_t antiq
       if (inputParaShape == expectPerTensorShape) {
         antiquantPerTensorFlag_ = 1;
       } else {
-        OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld] is not expected. Expect[%u] when per-tensor mode.",
-        inputParaShape.GetDim(BH_B_IDX), antiquantNum_);
-        return ge::GRAPH_FAILED;
+        gert::Shape expectPerChannelShape = gert::Shape({numKvHeads_ * headDim_});
+        if (isPFAFlag_ && inputParaShape == expectPerChannelShape) { // PFA PerChannel可能输入shape为H
+          return ge::GRAPH_SUCCESS;
+        } else if (isPFAFlag_ && inputParaShape != expectPerChannelShape) {
+          OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld] is not expected."
+            "Expect[%u] when per-tensor mode or expect[%u] when per-channel mode.",
+            inputParaShape.GetDim(BH_B_IDX), antiquantNum_, numKvHeads_ * headDim_);
+            return ge::GRAPH_FAILED;
+        } else {
+          OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld] is not expected. Expect[%u] when per-tensor mode.",
+            inputParaShape.GetDim(BH_B_IDX), antiquantNum_);
+            return ge::GRAPH_FAILED;
+        }
       }
     } else {
       return CheckKVAntiQuantPerChannel(inputParaShape);
@@ -1633,13 +1681,18 @@ bool IFATilingV2::IsFlashDecode() const {
 }
 
 ge::graphStatus IFATilingV2::Split() {
-  if (IsFlashDecode()) {
-    splitKVFlag_ = true;
-    return SplitBNS();
+  if (!isPFAFlag_) {
+    if (IsFlashDecode()) {
+      splitKVFlag_ = true;
+      return SplitBNS();
+    }
   }
-
-  CalcInnerSize(seqSize_);
-  return SplitBN();
+  
+    CalcInnerSize(seqSize_);
+    if (isPFAFlag_) {
+      return PromptFlashAttentionSplitBNSeq();
+    }
+    return SplitBN();
 }
 
 ge::graphStatus IFATilingV2::SplitBN() {
@@ -1799,6 +1852,64 @@ void IFATilingV2::SetSparseStartIdx(const std::vector<int64_t>& sparseValidArray
   for (int64_t idx = 0; idx < MAX_CORE_NUM_REGBASE; ++idx) {
     sparseStartIdx[idx] = localSparseStartIdx[idx];
   }
+}
+
+void IFATilingV2::GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualSeqLengthsKV, uint32_t bIdx) {
+  if (actualSeqLenFlag_  && actualLenDims_ > 0 && context_->actualSeqLengths.tensor->GetData<int64_t>() != nullptr) { // kvLengths
+    actualSeqLengthsKV = context_->actualSeqLengths.tensor->GetData<int64_t>()[bIdx];
+  } else {
+    actualSeqLengthsKV = kvListSeqLens_.size() == 1 ? kvListSeqLens_[0] : kvListSeqLens_[bIdx];
+  }
+  actualSeqLengths = sOfQuery_; // qLengths
+}
+
+void IFATilingV2::ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes, std::vector<int64_t> sInnerLoopTimes, double coreWightTarget) {
+  int64_t curWight = 0;
+  uint32_t curCore = 0;
+  for (uint32_t bIdx = 0; bIdx < batchSize_; bIdx++) {
+    int64_t outerBlockNums = sOuterLoopTimes[bIdx];
+    int64_t innerBlockNums = sInnerLoopTimes[bIdx];
+    int64_t sInnerIndexStart = 0; // 暂时不考虑sparse, 否则Start，End需要修改
+    int64_t sInnerIndexEnd = innerBlockNums;
+    // The number of innerBlock blocks in each outBlock row represents the calculation amount of each outBlock row.
+    int64_t sInnerBlockNums = sInnerIndexEnd - sInnerIndexStart;
+    for (uint32_t headNum = 0; headNum < numHeads_; headNum++) {
+      for (uint32_t sOuterIndex = 0; sOuterIndex < outerBlockNums; sOuterIndex++) {
+        int64_t dif = static_cast<int64_t>(coreWightTarget * double(curCore + 1)) - curWight;
+        if (sInnerBlockNums - dif > dif) {
+          curCore += 1;
+          startIdxEachCore_[curCore] = bIdx * numHeads_ + headNum;
+          coreSposStart_[curCore] = sOuterIndex;
+        }
+        curWight += sInnerBlockNums;
+      }
+    }
+  }
+  usedCoreNum_ = curCore + 1;
+  startIdxEachCore_[usedCoreNum_] = batchSize_ * numHeads_;
+  coreSposStart_[usedCoreNum_] = 0;
+}
+
+ge::graphStatus IFATilingV2::PromptFlashAttentionSplitBNSeq() {
+  uint32_t sOuterSize = 16; // 16 : sOuterSize of PFA
+  int64_t totalBlockNumsOneHead = 0; // The calculation amount of all sequences for a single head
+  std::vector<int64_t> sOuterLoopTimes(batchSize_, 0U);
+  std::vector<int64_t> sInnerLoopTimes(batchSize_, 0U);
+  for (uint32_t bIdx = 0; bIdx < batchSize_; bIdx++) {
+    int64_t actualSeqLengths = 0;
+    int64_t actualSeqLengthsKV = 0;
+    GetActualSeqLength(actualSeqLengths, actualSeqLengthsKV, bIdx);
+
+    sOuterLoopTimes[bIdx] = (actualSeqLengths + static_cast<int64_t>(sOuterSize) - 1) / static_cast<int64_t>(sOuterSize);
+    sInnerLoopTimes[bIdx] = (actualSeqLengthsKV + static_cast<int64_t>(sInnerSize_) - 1) / static_cast<int64_t>(sInnerSize_);
+
+    totalBlockNumsOneHead += sOuterLoopTimes[bIdx] * sInnerLoopTimes[bIdx];
+  }
+
+  // Amount of computation per core
+  double coreWightTarget = (double(totalBlockNumsOneHead * numHeads_) / double(coreNum_));
+  ComputeSplitBNSeq(sOuterLoopTimes, sInnerLoopTimes, coreWightTarget);
+  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus IFATilingV2::SplitBN_V0() {
@@ -2031,6 +2142,7 @@ ge::graphStatus IFATilingV2::FillTiling() {
 void IFATilingV2::FillTilingBaseParams() {
   tilingData_->baseParams.set_batchSize(batchSize_);
   tilingData_->baseParams.set_seqSize(sMax_);
+  tilingData_->baseParams.set_qSeqSize(sOfQuery_);
   tilingData_->baseParams.set_headSize(headDim_);
   tilingData_->baseParams.set_blockSize(blockSize_);
   tilingData_->baseParams.set_maxBlockNumPerSeq(maxBlockNumPerSeq_);
@@ -2040,6 +2152,7 @@ void IFATilingV2::FillTilingBaseParams() {
   tilingData_->baseParams.set_nNumOfQInOneGroup(numHeads_ / numKvHeads_);
   tilingData_->baseParams.set_batchContinuousFlag(batchContinuousFlag_);
   tilingData_->baseParams.set_pseShiftB(pseShiftBatch_);
+  tilingData_->baseParams.set_pseShiftS0(pseShiftS0_);
   tilingData_->baseParams.set_pseShiftS(pseShiftS1_);
   tilingData_->baseParams.set_selectWithByteMaskTmpMinSize(selectWithByteMaskTmpMinSize_);  // mask
 
@@ -2067,6 +2180,8 @@ void IFATilingV2::FillTilingSplitKV() {
 void IFATilingV2::FillTilingCoreParams() {
   uint32_t* coreStartIdx = tilingData_->increFlashAttentionCoreParams.get_coreSidxEndRegbase();
   memcpy_s(coreStartIdx, MAX_CORE_NUM_REGBASE * sizeof(uint32_t), startIdxEachCore_, MAX_CORE_NUM_REGBASE * sizeof(uint32_t));
+  uint32_t* coreSposStartIdx = tilingData_->increFlashAttentionCoreParams.get_coreSposStartRegbase();
+  memcpy_s(coreSposStartIdx, MAX_CORE_NUM_REGBASE * sizeof(uint32_t), coreSposStart_, MAX_CORE_NUM_REGBASE * sizeof(uint32_t));
 }
 
 void IFATilingV2::FillTilingSingleCoreParams() {
@@ -2141,7 +2256,13 @@ bool IFATilingV2::FillTilingBmm() {
              return false);
   uint32_t baseN;
   uint32_t bmm1OrgKa;
-  bmm1.SetShape(msdIterNum_ * nNumOfQInOneGroup_, sInnerSize_, headDim_);
+  uint32_t singleM;
+  if (isPFAFlag_) {
+    singleM = 16; // 16 : sOuterSize of PFA
+  } else {
+    singleM = msdIterNum_ * nNumOfQInOneGroup_;
+  }
+  bmm1.SetShape(singleM, sInnerSize_, headDim_);
   bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, false);
   bmm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, true);
   if (antiQuantFlag_) {
@@ -2151,16 +2272,16 @@ bool IFATilingV2::FillTilingBmm() {
       baseN = MAX_MATMUL_BASE;  // antiquant to split K
       if (inputLayout_ == IfaLayout::BSH_BSND ||
         (pageAttentionFlag_ && pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH)) {
-        bmm1.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, seqSize_, bmm1OrgKa, headDim_ * numKvHeads_);
+        bmm1.SetOrgShape(singleM, seqSize_, bmm1OrgKa, headDim_ * numKvHeads_);
       } else {
-        bmm1.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, seqSize_, bmm1OrgKa, headDim_);
+        bmm1.SetOrgShape(singleM, seqSize_, bmm1OrgKa, headDim_);
       }
     } else {
       bmm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, qType, false);
       bmm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, qType, true);
       bmm1.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND_ALIGN, matmul_tiling::DataType::DT_FLOAT);
       baseN = MAX_MATMUL_BASE;  // antiquant to split K
-      bmm1.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, sInnerSize_, headDim_, headDimAlign_);
+      bmm1.SetOrgShape(singleM, sInnerSize_, headDim_, headDimAlign_);
     }
   } else {
     bmm1.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT);
@@ -2168,9 +2289,9 @@ bool IFATilingV2::FillTilingBmm() {
     baseN = MATMUL_BASE_N;
     if (inputLayout_ == IfaLayout::BSH_BSND ||
       (pageAttentionFlag_ && pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH)) {
-      bmm1.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, seqSize_, bmm1OrgKa, headDim_ * numKvHeads_);
+      bmm1.SetOrgShape(singleM, seqSize_, bmm1OrgKa, headDim_ * numKvHeads_);
     } else {
-      bmm1.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, seqSize_, bmm1OrgKa, headDim_);
+      bmm1.SetOrgShape(singleM, seqSize_, bmm1OrgKa, headDim_);
     }
   }
   // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
@@ -2183,7 +2304,7 @@ bool IFATilingV2::FillTilingBmm() {
   // 向下对齐保证M*N不超过L0C，且由于bmm1BaseN有最大限制，L0C_SIZE / sizeof(float) / bmm1BaseN不会小于16
   uint32_t bmm1MaxBaseM = Align(static_cast<uint32_t>(L0C_SIZE / sizeof(float) / bmm1BaseN) - 16U, 16U);
 
-  OPS_ERR_IF((bmm1.SetFixSplit(std::min(Align(msdIterNum_ * nNumOfQInOneGroup_, 16U), bmm1MaxBaseM), Align(bmm1BaseN, 16U)) == -1),
+  OPS_ERR_IF((bmm1.SetFixSplit(std::min(Align(singleM, 16U), bmm1MaxBaseM), Align(bmm1BaseN, 16U)) == -1),
              OPS_LOG_E(context_->opName, "Bmm1 SetFixSplit fail."),
              return false);
   OPS_ERR_IF((bmm1.SetTraverse(matmul_tiling::MatrixTraverse::FIRSTN) == -1),
@@ -2194,36 +2315,36 @@ bool IFATilingV2::FillTilingBmm() {
              return false);
 
   // (m, n, k) (so, d, si)
-  bmm2.SetShape(msdIterNum_ * nNumOfQInOneGroup_, headDim_, sInnerSize_);
+  bmm2.SetShape(singleM, headDim_, sInnerSize_);
   if (antiQuantFlag_) {
     if (antiqMSDFlag_) {
       bmm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, false);
       bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, false);
       bmm2.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND_ALIGN, matmul_tiling::DataType::DT_INT32);
       if (inputLayout_ == IfaLayout::BSH_BSND || (pageAttentionFlag_ && pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH)) {
-        bmm2.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, headDim_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
+        bmm2.SetOrgShape(singleM, headDim_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
       } else {
-        bmm2.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, headDim_, sInnerSizeAlign_, seqSize_);
+        bmm2.SetOrgShape(singleM, headDim_, sInnerSizeAlign_, seqSize_);
       } 
     } else {
       bmm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, qType, false);
       bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, qType, false);
       bmm2.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND_ALIGN, matmul_tiling::DataType::DT_FLOAT);
-      bmm2.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, headDimAlign_, sInnerSizeAlign_, sInnerSize_);
+      bmm2.SetOrgShape(singleM, headDimAlign_, sInnerSizeAlign_, sInnerSize_);
     }
   } else {
     bmm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, false);
     bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, kvType, false);
     bmm2.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND_ALIGN, matmul_tiling::DataType::DT_FLOAT);
     if (inputLayout_ == IfaLayout::BSH_BSND || (pageAttentionFlag_ && pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH)) {
-      bmm2.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, headDim_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
+      bmm2.SetOrgShape(singleM, headDim_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
     } else {
-      bmm2.SetOrgShape(msdIterNum_ * nNumOfQInOneGroup_, headDim_, sInnerSizeAlign_, seqSize_);
+      bmm2.SetOrgShape(singleM, headDim_, sInnerSizeAlign_, seqSize_);
     } 
   }
   // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
   bmm2.SetBias(false);
-  OPS_ERR_IF((bmm2.SetFixSplit(std::min(Align(msdIterNum_ * nNumOfQInOneGroup_, 16U), MAX_MATMUL_BASE_M)) == -1),
+  OPS_ERR_IF((bmm2.SetFixSplit(std::min(Align(singleM, 16U), MAX_MATMUL_BASE_M)) == -1),
              OPS_LOG_E(context_->opName, "Bmm2 SetFixSplit fail."),
              return false);
   OPS_ERR_IF((bmm2.GetTiling(tilingData_->bmm2TilingData) == -1),

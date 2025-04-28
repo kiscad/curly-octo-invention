@@ -44,6 +44,9 @@ struct Vec2TaskParam {
     uint32_t splitKVNum;
     uint32_t gSize;
     uint32_t flashDecodeS2Idx;
+    uint32_t attenOutStride;
+    uint32_t attenOutHeadNum;
+    bool isPFABSH;
 };
 
 template <typename IFAT>
@@ -138,8 +141,12 @@ __aicore__ inline void Vec2Processor<IFAT>::Bmm2DataCopyOut(GlobalTensor<OUT_T> 
     dataCopyParams.blockCount = taskParam.dealRowCount;
     dataCopyParams.blockLen = taskParam.actualColumnCount * sizeof(OUT_T);
     dataCopyParams.srcStride = (taskParam.columnCount - taskParam.actualColumnCount) / (BYTE_BLOCK / sizeof(OUT_T));
-    dataCopyParams.dstStride = 0;
-    DataCopyPad(attentionOutGm[taskParam.attenOutOffset + taskParam.startRow * taskParam.actualColumnCount], attenOutUb,
+    if (taskParam.isPFABSH) {
+        dataCopyParams.dstStride = (taskParam.attenOutHeadNum - 1) * taskParam.columnCount * sizeof(OUT_T);
+    } else {
+        dataCopyParams.dstStride = 0;
+    }
+    DataCopyPad(attentionOutGm[taskParam.attenOutOffset + taskParam.startRow * taskParam.attenOutStride], attenOutUb,
                 dataCopyParams);
 }
 

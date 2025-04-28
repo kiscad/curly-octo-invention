@@ -235,13 +235,6 @@ static bool CheckKVPaddingCrossover(gert::TilingContext* context, ContextParamsF
 
 static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, ContextParamsForPFATiling& contextKeyParams) {
     contextKeyParams.opName = context->GetNodeName();
-    bool inputOutputIsNullPtr = (context->GetInputDesc(QUERY_INDEX) == nullptr) || (context->GetInputDesc(KEY_INDEX) == nullptr) ||
-        (context->GetInputDesc(VALUE_INDEX) == nullptr) || (context->GetOutputDesc(ATTENTION_OUT_INDEX) == nullptr) ||
-        (context->GetInputShape(QUERY_INDEX) == nullptr) || (context->GetInputShape(KEY_INDEX) == nullptr) ||
-        (context->GetInputShape(VALUE_INDEX) == nullptr) || (context->GetOutputShape(ATTENTION_OUT_INDEX) == nullptr);
-    OPS_ERR_IF(inputOutputIsNullPtr,
-        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "q, k, v or attenOut is nullptr!"),
-        return ge::GRAPH_FAILED);
 
     contextKeyParams.isKvContinuous = 1;
     contextKeyParams.emptyTensor = 0;
@@ -611,8 +604,19 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
     OPS_ERR_IF(((s == 1) && (inputLayoutStr == "BNSD_BSND")),
         OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "BNSD_BSND layout is not supported when S is 1!"),
         return ge::GRAPH_FAILED);
-    if ((s == 1) && ((inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND")) &&
-        ((context->GetOptionalInputShape(QUERY_ROPE_INDEX) == nullptr) && (context->GetOptionalInputShape(KEY_ROPE_INDEX) == nullptr))) {
+        bool inputOutputIsNullPtr = (context->GetInputDesc(QUERY_INDEX) == nullptr) || (context->GetInputDesc(KEY_INDEX) == nullptr) ||
+        (context->GetInputDesc(VALUE_INDEX) == nullptr) || (context->GetOutputDesc(ATTENTION_OUT_INDEX) == nullptr) ||
+        (context->GetInputShape(QUERY_INDEX) == nullptr) || (context->GetInputShape(KEY_INDEX) == nullptr) ||
+        (context->GetInputShape(VALUE_INDEX) == nullptr) || (context->GetOutputShape(ATTENTION_OUT_INDEX) == nullptr);
+    OPS_ERR_IF(inputOutputIsNullPtr,
+        OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "q, k, v or attenOut is nullptr!"),
+        return ge::GRAPH_FAILED);
+    auto qDType = context->GetInputDesc(QUERY_INDEX)->GetDataType();
+    auto kDType = context->GetInputDesc(KEY_INDEX)->GetDataType();
+    // IFA非MLA或伪量化场景走IFA模板
+    // IFA的MLA或PFA非伪量化场景走PFA模板
+    if ((qDType != kDType) || ((s == 1) && ((inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND")) &&
+        ((context->GetOptionalInputShape(QUERY_ROPE_INDEX) == nullptr) && (context->GetOptionalInputShape(KEY_ROPE_INDEX) == nullptr)))) {
         auto platformInfoPtr = context->GetPlatformInfo();
         auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
         if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_55) {

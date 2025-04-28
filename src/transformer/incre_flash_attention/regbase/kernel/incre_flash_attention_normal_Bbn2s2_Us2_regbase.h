@@ -983,6 +983,8 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Update(uin
     taskParam.splitKVNum = splitKVNum;
     taskParam.gSize = gSize;
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
+    taskParam.attenOutStride = headDim;
+    taskParam.isPFABSH = false;
 
     vec2Processor.Process(mmResBuffArray[loop % PRE_LOAD_NUM], updateResOutputQue, softmaxSumUb[loop % PRE_LOAD_NUM],
                           softmaxExpUb[loop % PRE_LOAD_NUM], attentionOutGm, accumOutGm, taskParam);

@@ -29,6 +29,9 @@ struct AntiQuantQPreprocessorTaskParam {
     uint32_t columnCount;
     uint32_t columnCountAlign;
     uint32_t tensorAOffset;
+    uint32_t tensorAStride;
+    uint32_t qHeadNum;
+    bool isPFABSH;
     bool isFirstSInnerLoop;
 };
 template<typename IFAT>
@@ -43,15 +46,24 @@ public:
                                    const AntiQuantQPreprocessorTaskParam& taskParam);
 
 private:
-    __aicore__ inline void CopyAntiqQuery(LocalTensor<Q_T>& queryUb, GlobalTensor<Q_T> queryGm, uint64_t qOffset,
-                                         uint32_t dealRowCount,uint32_t actualColumnCount);
+    __aicore__ inline void CopyAntiqQuery(LocalTensor<Q_T>& queryUb, GlobalTensor<Q_T> queryGm, uint64_t qOffset, uint32_t dealRowCount,
+                                          const AntiQuantQPreprocessorTaskParam& taskParam, uint16_t elementTypeSize);
 };
 template <typename IFAT>
 __aicore__ inline void AntiQuantQPreprocessor<IFAT>::CopyAntiqQuery(LocalTensor<Q_T>& queryUb, GlobalTensor<Q_T> queryGm,
                                                                    uint64_t qOffset, uint32_t dealRowCount,
-                                                                   uint32_t actualColumnCount)
+                                                                   const AntiQuantQPreprocessorTaskParam& taskParam, uint16_t elementTypeSize)
 {
-    DataCopy(queryUb, queryGm[qOffset], dealRowCount * actualColumnCount);
+    if (taskParam.isPFABSH) {
+        DataCopyParams intriParams;
+        intriParams.blockCount = dealRowCount;
+        intriParams.blockLen = taskParam.columnCount / elementTypeSize;
+        intriParams.srcStride = (taskParam.qHeadNum - 1) * taskParam.columnCount / static_cast<uint32_t>(elementTypeSize);
+        intriParams.dstStride = 0;
+        DataCopy(queryUb, queryGm[qOffset], intriParams);
+    } else {
+        DataCopy(queryUb, queryGm[qOffset], dealRowCount * taskParam.columnCount);
+    }
 }
 
 template <typename IFAT>
@@ -66,18 +78,18 @@ __aicore__ inline void AntiQuantQPreprocessor<IFAT>::Process(TSCM<TPosition::VEC
         uint32_t gSplitSize = taskParam.queryInputQueBufferSize / PROFILE.D / sizeof(Q_T);
         uint32_t loopCount = (taskParam.dealRowCount + gSplitSize - 1) / gSplitSize;
         uint32_t tailSplitSize = taskParam.dealRowCount - (loopCount - 1) * gSplitSize;
+        uint16_t elementTypeSize = ONE_BLK_SIZE / sizeof(Q_T);
         for (uint32_t i = 0; i < loopCount; i++) {
             uint32_t startRow = i * gSplitSize;
             if (i + 1 == loopCount) {
                 gSplitSize = tailSplitSize;
             }
             LocalTensor<Q_T> querytmpUb = queryInputQue.template AllocTensor<Q_T>();
-            CopyAntiqQuery(querytmpUb, queryGm, taskParam.tensorAOffset + startRow * taskParam.columnCount, gSplitSize,
-                           taskParam.columnCount);
+            CopyAntiqQuery(querytmpUb, queryGm, taskParam.tensorAOffset + startRow * taskParam.tensorAStride, gSplitSize,
+                           taskParam, elementTypeSize);
             queryInputQue.template EnQue(querytmpUb);
             queryInputQue.DeQue<Q_T>();
             LocalTensor<Q_T> queryUb = queryOutputQue.template AllocTensor<Q_T>();
-            uint16_t elementTypeSize = ONE_BLK_SIZE / sizeof(Q_T);
             DataCopyParams intriParams;
             intriParams.blockCount = (taskParam.columnCount + elementTypeSize - 1) / elementTypeSize;
             intriParams.blockLen = 1;
