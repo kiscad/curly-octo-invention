@@ -20,6 +20,8 @@
 #include "kernel_utils.h"
 
 using AscendC::AIC;
+using AscendC::CrossCoreSetFlag;
+using AscendC::CrossCoreWaitFlag;
 using AscendC::DataCopyExtParams;
 using AscendC::DataCopyPadExtParams;
 using AscendC::GetBlockNum;
@@ -58,6 +60,8 @@ static constexpr uint64_t SYNC_AIV_ONLY_ALL_FLAG = 6;
 static constexpr uint64_t SYNC_AIC_ONLY_ALL_FLAG = 7;
 static constexpr uint64_t SYNC_AIV_AIC_FLAG = 8;
 static constexpr uint64_t SYNC_AIC_AIV_FLAG = 9;
+static constexpr uint64_t SYNC_AIC_FIX_AIV_VF_FLAG = 3;
+static constexpr uint64_t SYNC_AIV_MTE3_AIC_FIX_FLAG = 4;
 
 static constexpr uint64_t SYNC_AIV_ONLY_CONFIG = 1 | (SYNC_MODE0 << 4) | (SYNC_AIV_ONLY_ALL_FLAG << 8);
 static constexpr uint64_t SYNC_AIC_ONLY_CONFIG = 1 | (SYNC_MODE0 << 4) | (SYNC_AIC_ONLY_ALL_FLAG << 8);
@@ -242,10 +246,7 @@ public:
         }
     };
 
-    __aicore__ uint64_t GetBufferId()
-    {
-        return setTaskId_ % doubleBufferNum_;
-    }
+    __aicore__ uint64_t GetBufferId() { return setTaskId_ % doubleBufferNum_; }
 
     __aicore__ inline void ReleaseTensor()
     {

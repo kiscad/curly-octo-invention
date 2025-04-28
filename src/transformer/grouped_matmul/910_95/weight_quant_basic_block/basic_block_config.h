@@ -33,6 +33,18 @@ struct WqmmConfig {
     CubeFormat weightFormat;
 };
 
+static constexpr WqmmConfig S8S4_NZKN_G = {false, false, QuantType::PER_GROUP, false, QuantType::NONE, CubeFormat::NZ};
+
+struct BasicBlockControlParam {
+    uint64_t processId;
+    uint64_t mSize;
+    uint64_t mL1Size;
+    uint64_t curBasicBlockId;
+    uint64_t basicBlockLimit;
+    uint64_t mOffset;
+    uint64_t nOffset;
+};
+
 struct BasicBlockOffsetParam {
     uint64_t mL1Size;
     uint64_t kaL1Size;
@@ -46,6 +58,8 @@ struct BasicBlockOffsetParam {
     uint64_t kSize;
     uint64_t nSize;
     uint64_t kAlign;
+
+    GM_ADDR yGmAddr;
 };
 
 struct VecAntiQuantConfig {

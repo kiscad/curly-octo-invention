@@ -23,9 +23,6 @@
 #include "weight_quant_cube_compute.h"
 #include "weight_quant_vec_compute.h"
 
-using AscendC::CrossCoreSetFlag;
-using AscendC::CrossCoreWaitFlag;
-using AscendC::GetBlockIdx;
 using AscendC::GetSubBlockIdx;
 using AscendC::IsSameType;
 using AscendC::LocalTensor;
@@ -69,12 +66,9 @@ protected:
                               MatmulType<TPosition::TSCM, CubeFormat::ND, biasType>, CFG_MDL>;
     WeightQuantBatchMatmulV2CubeCompute<xType, biasType, yType, wqmmConfig, MMImpl> cubeCompute_;
 
-    TPipe *pipe_;
-    uint64_t curBlockIdx_;
     uint64_t cvLoopIdx_ = 0;
     uint64_t nL1Offset_ = 0;  // 由cube分配到当前vector核计算的数据在N方向的偏移
 
-    TBuf<TPosition::TSCM> l1Tbuf_;
     LocalTensor<xType> weightF16L1_;
     uint64_t weightF16L1DbOffset_;
 };
@@ -84,20 +78,18 @@ template <typename xType, typename wType, typename biasType, typename yType, con
 __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::Init(
     uint64_t aPreloadSize, const TCubeTiling *__restrict matmulTiling, TPipe *tPipe)
 {
-    pipe_ = tPipe;
-    curBlockIdx_ = GetBlockIdx();
-
+    TBuf<TPosition::TSCM> l1Tbuf;
     uint64_t weightL1Space = matmulTiling->baseN * matmulTiling->stepKb * matmulTiling->baseK;  // weight单块大小
     if (matmulTiling->isBias || IsSameType<yType, int8_t>::value) {
-        pipe_->InitBuffer(l1Tbuf_, 504 * 1024);  // 除去quantScale, 共使用504KB
+        tPipe->InitBuffer(l1Tbuf, 504 * 1024);  // 除去quantScale, 共使用504KB
         weightF16L1DbOffset_ = 504 * HALF_DATA_BENCHMARK - weightL1Space;
     } else {
-        pipe_->InitBuffer(l1Tbuf_, 512 * 1024);
+        tPipe->InitBuffer(l1Tbuf, 512 * 1024);
         weightF16L1DbOffset_ = 512 * HALF_DATA_BENCHMARK - weightL1Space;
     }
-    weightF16L1_ = l1Tbuf_.Get<xType>();
+    weightF16L1_ = l1Tbuf.Get<xType>();
     if ASCEND_IS_AIC {
-        cubeCompute_.Init(l1Tbuf_,  weightL1Space,  aPreloadSize, matmulTiling, tPipe);
+        cubeCompute_.Init(l1Tbuf, weightL1Space, aPreloadSize, matmulTiling, tPipe);
     } else {
         vectorCompute_.Init(tPipe);
     }

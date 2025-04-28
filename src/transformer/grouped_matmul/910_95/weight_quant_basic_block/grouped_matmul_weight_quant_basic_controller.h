@@ -19,12 +19,12 @@
 #include "weight_quant_basic_block.h"
 
 using WeightQuantBatchMatmulV2::BasicBlockOffsetParam;
+using WeightQuantBatchMatmulV2::CeilDiv;
 using WeightQuantBatchMatmulV2::DOUBLE_BUFFER_NUM;
 using WeightQuantBatchMatmulV2::QUADRUPLE_BUFFER_NUM;
 using WeightQuantBatchMatmulV2::VecAntiQuantConfig;
 using WeightQuantBatchMatmulV2::WeightQuantMatmulBasicBlock;
 using WeightQuantBatchMatmulV2::WqmmConfig;
-using WeightQuantBatchMatmulV2::CeilDiv;
 
 namespace GROUPED_MATMUL {
 template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
@@ -46,7 +46,7 @@ private:
                                      const BasicBlockOffsetParam &offsetParam);
     __aicore__ inline uint64_t GetSplitValueFromGroupList(uint64_t groupIdx, uint64_t &preOffset);
 
-    const GMMWeightQuantParam  *gmmBaseTiling_;
+    const GMMWeightQuantParam *gmmBaseTiling_;
     const TCubeTiling *mmTiling_;
 
     GM_ADDR xGm_;
@@ -155,12 +155,14 @@ __aicore__ inline void GMMWeightQuantBasicController<xType, wType, biasType, yTy
     if (gmmBaseTiling_->groupType == 0) {
         offsetParam.mSize = splitValue;
         offsetParam.kSize = gmmBaseTiling_->singleWeight == 1 ? kListGm_[0] : kListGm_[groupIdx];
+        offsetParam.kAlign = WeightQuantBatchMatmulV2::CeilAlign(offsetParam.kSize, static_cast<uint64_t>(BLOCK_CUBE));
         offsetParam.nSize = gmmBaseTiling_->singleWeight == 1 ? nListGm_[0] : nListGm_[groupIdx];
         return;
     }
 
     offsetParam.mSize = mListGm_[groupIdx];
     offsetParam.kSize = kListGm_[groupIdx];
+    offsetParam.kAlign = WeightQuantBatchMatmulV2::CeilAlign(offsetParam.kSize, static_cast<uint64_t>(BLOCK_CUBE));
     offsetParam.nSize = nListGm_[groupIdx];
 }
 
