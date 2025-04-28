@@ -20,6 +20,7 @@ namespace optiling {
 constexpr uint32_t INT8SIZE = 1;
 constexpr uint32_t UINT8SIZE = 1;
 constexpr uint32_t FLOAT16SIZE = 2;
+constexpr uint32_t FLOAT8SIZE = 1;
 constexpr uint32_t BFLOAT16SIZE = 2;
 constexpr uint32_t FLOAT32SIZE = 4;
 constexpr uint32_t BOOLSIZE = 1;

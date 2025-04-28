@@ -165,8 +165,9 @@ bool PromptFlashAttentionTilingV2::CheckIODataType(ContextParamsForPFATiling& co
     outputType = contextKeyParams.outputDataType;
     inputType = contextKeyParams.inputDataType;
 
-    std::vector<ge::DataType> allowedDtypes = {ge::DT_FLOAT16, ge::DT_BF16, ge::DT_INT8};
-    std::vector<uint32_t> dataTypeSizeArray = {FLOAT16SIZE, BFLOAT16SIZE, INT8SIZE};
+    std::vector<ge::DataType> allowedDtypes = {ge::DT_FLOAT16, ge::DT_BF16, ge::DT_INT8, 
+        ge::DT_HIFLOAT8, ge::DT_FLOAT8_E5M2, ge::DT_FLOAT8_E4M3FN};
+    std::vector<uint32_t> dataTypeSizeArray = {FLOAT16SIZE, BFLOAT16SIZE, INT8SIZE, FLOAT8SIZE, FLOAT8SIZE, FLOAT8SIZE};
 
     auto inputTypeCheck = std::find(allowedDtypes.begin(), allowedDtypes.end(), inputType);
     auto outputTypeCheck = std::find(allowedDtypes.begin(), allowedDtypes.end(), outputType);
@@ -424,7 +425,8 @@ bool PromptFlashAttentionTilingV2::CheckKVDataType(ContextParamsForPFATiling& co
     ge::DataType keyDataType = contextKeyParams.kDataType;
     ge::DataType valueDataType = contextKeyParams.vDataType;
 
-    std::vector<ge::DataType> allowedDtypes = {ge::DT_FLOAT16, ge::DT_BF16, ge::DT_INT8};
+    std::vector<ge::DataType> allowedDtypes = {ge::DT_FLOAT16, ge::DT_BF16, ge::DT_INT8,
+        ge::DT_HIFLOAT8, ge::DT_FLOAT8_E5M2, ge::DT_FLOAT8_E4M3FN};
 
     auto keyTypeCheck = std::find(allowedDtypes.begin(), allowedDtypes.end(), keyDataType);
 
@@ -1254,16 +1256,17 @@ bool PromptFlashAttentionTilingV2::CheckQuant(ContextParamsForPFATiling& context
     const gert::StorageShape* deqScale2Shape = contextKeyParams.deqScale2Shape;
 
     // int8 quant/dequant check
-    if (inputType == ge::DT_INT8) {
+    if (inputType == ge::DT_INT8 || inputType == ge::DT_HIFLOAT8 || inputType == ge::DT_FLOAT8_E5M2 || 
+        inputType == ge::DT_FLOAT8_E4M3FN) {
         OPS_ERR_IF((deqScale1Shape == nullptr) || (quantScale1Shape == nullptr) || (deqScale2Shape == nullptr),
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "dequant scale or first quant scale is nullptr when input type is int8."),
+                "dequant scale or first quant scale is nullptr when input type is %s.", GetPfaDataTypeStr(inputType).c_str()),
             return false);
         OPS_ERR_IF((deqScale1Shape != nullptr && deqScale1Shape->GetStorageShape().GetShapeSize() == 0) ||
             (quantScale1Shape != nullptr && quantScale1Shape->GetStorageShape().GetShapeSize() == 0) ||
             (deqScale2Shape != nullptr && deqScale2Shape->GetStorageShape().GetShapeSize() == 0),
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "dequant scale or first quant scale is empty tensor when input type is int8."),
+                "dequant scale or first quant scale is empty tensor when input type is %s.", GetPfaDataTypeStr(inputType).c_str()),
             return false);
     }
     OPS_ERR_IF(((contextKeyParams.inputDataType == ge::DT_INT8) && (contextKeyParams.outputDataType == ge::DT_FLOAT16) &&
@@ -3245,6 +3248,9 @@ bool PromptFlashAttentionTilingV2::TilingGetTilingKeyAttentionAscendC(uint64_t& 
     tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ? 600U : 0;
     tilingKey += (inputDataType == ge::DT_BF16) ? 100U : 0; // 100: bf16
     tilingKey += (inputDataType == ge::DT_INT8) ? 200U : 0; // 200: int8
+    tilingKey += (inputDataType == ge::DT_HIFLOAT8) ? 400U : 0; // 400: hifloat8
+    tilingKey += (inputDataType == ge::DT_FLOAT8_E5M2) ? 500U : 0; // 500: float8_e5m2
+    tilingKey += (inputDataType == ge::DT_FLOAT8_E4M3FN) ? 900U : 0; // 900: float8_e4m3
     // When the output dtype is bf16, tilingKey should increase by 10000.
     tilingKey += (outputDataType == ge::DT_BF16) ? static_cast<uint64_t>(1e4) : 0;
     tilingKey += (outputDataType == ge::DT_INT8) ? static_cast<uint64_t>(2e4) : 0; // 20000: The situation of outputDataType == ge::DT_INT8

@@ -368,11 +368,6 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
             "When tensorlist is used, left padding is not supported!"),
         return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(((contextKeyParams.inputDataType == ge::DT_INT8) && ((context->GetOptionalInputDesc(QUERY_PADDING_SIZE_INDEX) != nullptr) ||
-        (context->GetOptionalInputDesc(KV_PADDING_SIZE_INDEX) != nullptr))), OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-            "When query dtype is int8, left padding is not supported!"),
-        return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(!CheckKVPaddingCrossover(context, contextKeyParams),
         OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Check KV PaddingSize failed!"),
         return ge::GRAPH_FAILED);
@@ -724,14 +719,14 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
             }
 #endif
         }
-        OPS_ERR_IF((((contextParamsForPFATiling.inputDataType == ge::DT_INT8) || (contextParamsForPFATiling.kDataType == ge::DT_INT8) ||
-            (contextParamsForPFATiling.outputDataType == ge::DT_INT8)) && (queryD % D_ALIGN_32 != 0)),
-            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "D(%u) of query should be 32 elements aligned when int8 is involved!", queryD),
-            return ge::GRAPH_FAILED);
         if (tempCompileInfoPtr.socShortName != platform_ascendc::SocVersion::ASCEND910_95 && tempCompileInfoPtr.socShortName != platform_ascendc::SocVersion::ASCEND910_55) {
+            OPS_ERR_IF((((contextParamsForPFATiling.inputDataType == ge::DT_INT8) || (contextParamsForPFATiling.kDataType == ge::DT_INT8) ||
+                (contextParamsForPFATiling.outputDataType == ge::DT_INT8)) && (queryD % D_ALIGN_32 != 0)),
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "D(%u) of query should be 32 elements aligned when int8 is involved!", queryD),
+                return ge::GRAPH_FAILED);
             OPS_ERR_IF((queryD % D_ALIGN_16 != 0), OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-            "D(%u) should be 16 elements aligned when FP16/BF16 dtype!", queryD),
-            return ge::GRAPH_FAILED);
+                "D(%u) should be 16 elements aligned when FP16/BF16 dtype!", queryD),
+                return ge::GRAPH_FAILED);
         }
         uint64_t tilingKey = 7U;
         uint32_t blockDimToBeSet = 0;
