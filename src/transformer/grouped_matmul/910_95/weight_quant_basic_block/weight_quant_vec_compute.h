@@ -28,6 +28,7 @@ using AscendC::GlobalTensor;
 using AscendC::HardEvent;
 using AscendC::IsSameType;
 using AscendC::LocalTensor;
+using AscendC::ONE_BLK_SIZE;
 using AscendC::SetFlag;
 using AscendC::TBuf;
 using AscendC::TEventID;
@@ -43,49 +44,55 @@ using AscendC::MicroAPI::TypeGet;
 
 namespace WeightQuantBatchMatmulV2 {
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
 class BasicBlockLibVectorAntiQuantCompute {
 public:
     __aicore__ inline BasicBlockLibVectorAntiQuantCompute(){};
 
-    __aicore__ inline void UpdateGlobalAddr(__gm__ wType *weight, __gm__ xType *antiQuantScale,
-                                            __gm__ xType *antiQuantOffset, const bool weightL2Cacheable);
+    __aicore__ inline void UpdateGlobalAddr(__gm__ wType *weight, __gm__ antiQuantScaleType *antiQuantScale,
+                                            __gm__ xType *antiQuantOffset, __gm__ float *perTokenScale,
+                                            __gm__ float *perChannelScale, __gm__ float *bias,
+                                            const bool weightL2Cacheable);
     __aicore__ inline void Init(TPipe *tPipe);
+    __aicore__ inline void InitKCG(uint32_t antiQuantGroupSize, bool hasBias, TBuf<> ubBuffer,
+                                   const LocalTensor<xType> &ubHighBitTotalBuffer, uint64_t highBitUbOffset);
     __aicore__ inline void WaitVToMTE2();
     __aicore__ inline void SetVToMTE2();
     __aicore__ inline void CopyGmToUb(uint64_t ubMte2NSize, uint64_t ubMte2KSize, uint64_t ubMte2NOffset,
                                       uint64_t ubMte2KOffset, const BasicBlockOffsetParam &offsetParam);
     __aicore__ inline void WeightAntiQuantCompute(const UbConsumeConfig &ubConsumeConfig,
-                                                  const LocalTensor<xType> &weightF16L1,
+                                                  const LocalTensor<xType> &weightHighBitL1,
                                                   const L1ConsumeConfig &l1ConsumeConfig);
     __aicore__ inline void End();
 
 private:
     __aicore__ inline void CopyWeightGmToUb(uint64_t ubMte2NSize, uint64_t ubMte2KSize, uint64_t ubMte2NOffset,
                                             uint64_t ubMte2KOffset, const BasicBlockOffsetParam &offsetParam);
-    __aicore__ inline void CopyAntiQuantParamsGmToUb(uint64_t ubMte2NSize, uint64_t ubMte2NOffset,
-                                                     const BasicBlockOffsetParam &offsetParam);
+    __aicore__ inline void CopyAntiQuantParamsGmToUb(uint64_t ubMte2NSize, uint64_t ubMte2KSize, uint64_t ubMte2NOffset,
+                                                     uint64_t ubMte2KOffset, const BasicBlockOffsetParam &offsetParam);
+    __aicore__ inline void WeightAntiQuantProcess(uint64_t nRealLen, uint64_t kRealLen, uint64_t antiQuantNOffset,
+                                                  uint64_t antiQuantKOffset, const UbConsumeConfig &ubConsumeConfig);
     __aicore__ inline void AntiQuantProcess(uint64_t vfExternalRealLen, uint64_t vfInnerRealLen,
                                             uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset);
     __aicore__ inline void AntiQuantProcessNd(uint64_t vfExternalRealLen, uint64_t vfInnerRealLen,
-                                            uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset);
+                                              uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset);
     __aicore__ inline void AntiQuantProcessNz(uint64_t vfExternalRealLen, uint64_t vfInnerRealLen,
-                                            uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset);
+                                              uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset);
     __aicore__ inline void CalLocalAddrForVf(uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset,
                                              LocalAddressParam<xType, wType> &localAddressParam);
     __aicore__ inline void CalInt4NzKnLocalAddrForVf(uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset,
-                                                     Int4NzParams<xType, wType> &int4NzParams);
-    __aicore__ inline void WeightF16UbToL1(uint64_t weightF16L1Offset, uint64_t antiQuantRealN, uint64_t antiQuantRealK,
-                                           const LocalTensor<xType> &weightF16L1, uint64_t l1RealExternalLen);
-    __aicore__ inline uint64_t ComputeWeightF16L1Offset(
-    uint64_t antiQuantNOffset, uint64_t antiQuantKOffset, uint64_t kRealLen, const L1ConsumeConfig &l1ConsumeConfig);
+                                                     Int4NzParams<xType, wType, antiQuantScaleType> &int4NzParams);
+    __aicore__ inline void WeightHighBitUbToL1(uint64_t weightHighBitL1Offset, uint64_t antiQuantRealN,
+                                               uint64_t antiQuantRealK, const LocalTensor<xType> &weightHighBitL1,
+                                               uint64_t l1RealExternalLen);
+    __aicore__ inline uint64_t ComputeWeightHighBitL1Offset(uint64_t antiQuantNOffset, uint64_t antiQuantKOffset,
+                                                            uint64_t kRealLen, const L1ConsumeConfig &l1ConsumeConfig);
 
     // mte2搬运计数，用于控制weight输入的buffer和 mte2&&V间同步控制
     uint64_t ubMte2LoopIdx_ = 0;
-    // vf中标准计算单元(64,256)的计数，用于控制weight反量化后输出的buffer和V&&mte3间同步控制
+    // vf中标准计算单元(vfNStandardLen, vfKStandardLen)的计数，用于控制weight反量化后输出的buffer和V&&mte3间同步控制
     uint64_t ubComputeLoopIdx_ = 0;
-
-    TBuf<> ubBuffer_;
 
     TEventID vecEventIdVToMte2_[QUADRUPLE_BUFFER_NUM];
     TEventID vecEventIdMte3ToV_[QUADRUPLE_BUFFER_NUM];
@@ -95,46 +102,64 @@ private:
 
     GlobalTensor<wType> wGlobal_;
     GlobalTensor<xType> antiQuantOffsetGlobal_;
-    GlobalTensor<xType> antiQuantScaleGlobal_;
+    GlobalTensor<antiQuantScaleType> antiQuantScaleGlobal_;
+    GlobalTensor<float> antiQuantYPerTokenScaleGlobal_;
+    GlobalTensor<float> antiQuantYPerChannelScaleGlobal_;
+    GlobalTensor<float> antiQuantYBiasGlobal_;
+    GlobalTensor<half> antiQuantYF16Global_;
 
     LocalTensor<int8_t> ubWeightInputLowBitTotalBuffer_;
-    LocalTensor<xType> ubWeightOutputF16TotalBuffer_;
-    LocalTensor<xType> ubAntiQuantScaleTotalBuffer_;
+    LocalTensor<xType> ubHighBitTotalBuffer_;
+    LocalTensor<antiQuantScaleType> ubAntiQuantScaleTotalBuffer_;
     LocalTensor<xType> ubAntiQuantOffsetTotalBuffer_;
+    LocalTensor<float> ubAntiQuantYPerTokenScaleTotalBuffer_;
+    LocalTensor<float> ubAntiQuantYPerChannelScaleTotalBuffer_;
+    LocalTensor<float> ubAntiQuantYBiasTotalBuffer_;
 
-    constexpr static uint64_t UB_WEIGHT_OUTPUT_F16BUFFER_NUM =
-        wqmmConfig.weightFormat != CubeFormat::NZ ? DOUBLE_BUFFER_NUM : QUADRUPLE_BUFFER_NUM;
+    LocalTensor<uint64_t> ubAntiQuantScaleMaskBuffer_;
+
+    uint64_t antiQuantGroupSize_;
+    bool hasBias_;
+
+    constexpr static uint32_t C0_SIZE = IsSameType<xType, int8_t>::value ? C0_SIZE_B8 : BLOCK_CUBE;
+
+    constexpr static uint64_t UB_ANTI_QUANT_Y_BUFFER_NUM = DOUBLE_BUFFER_NUM;
 
     constexpr static uint64_t UB_AVAILABLE_SIZE = 248 * INT8_DATA_BENCHMARK;
-    constexpr static uint64_t WEIGHT_INPUT_LOWBIT_UB_TOTAL_BUFFER_SIZE =
-        wqmmConfig.weightFormat != CubeFormat::NZ ? 174 * INT8_DATA_BENCHMARK : 64 * INT8_DATA_BENCHMARK;
-    constexpr static uint64_t WEIGHT_OUTPUT_F16_UB_TOTAL_BUFFER_SIZE =
-        wqmmConfig.weightFormat != CubeFormat::NZ ? 66 * HALF_DATA_BENCHMARK : 128 * HALF_DATA_BENCHMARK;
-    constexpr static uint64_t ANTI_QUANT_SCALE_UB_TOTAL_BUFFER_SIZE = 4 * HALF_DATA_BENCHMARK;
-    constexpr static uint64_t ANTI_QUANT_OFFSET_UB_TOTAL_BUFFER_SIZE = 4 * HALF_DATA_BENCHMARK;
+    constexpr static uint64_t ANTI_QUANT_Y_PER_TOKEN_SCALE_TOTAL_BUFFER_SIZE = 2 * FLOAT_DATA_BENCHMARK;
+    constexpr static uint64_t ANTI_QUANT_Y_PER_CHANNEL_SCALE_TOTAL_BUFFER_SIZE = 2 * FLOAT_DATA_BENCHMARK;
+    constexpr static uint64_t ANTI_QUANT_Y_BIAS_TOTAL_BUFFER_SIZE = 2 * FLOAT_DATA_BENCHMARK;
 
-    constexpr static uint64_t WEIGHT_INPUT_LOW_BIT_UB_SINGLE_BUFFER_SIZE =
-        WEIGHT_INPUT_LOWBIT_UB_TOTAL_BUFFER_SIZE / vecConfig.ubMte2BufferNum;
-    constexpr static uint64_t ANTI_QUANT_SCALE_UB_SINGLE_BUFFER_SIZE =
-        ANTI_QUANT_SCALE_UB_TOTAL_BUFFER_SIZE / vecConfig.ubMte2BufferNum;
-    constexpr static uint64_t ANTI_QUANT_OFFSET_UB_SINGLE_BUFFER_SIZE =
-        ANTI_QUANT_OFFSET_UB_TOTAL_BUFFER_SIZE / vecConfig.ubMte2BufferNum;
-    constexpr static uint64_t WEIGHT_OUTPUT_F16_UB_SINGLE_BUFFER_SIZE =
-        WEIGHT_OUTPUT_F16_UB_TOTAL_BUFFER_SIZE / UB_WEIGHT_OUTPUT_F16BUFFER_NUM;
-    constexpr static uint64_t VF_N_STANDARD_LEN =
-        (wqmmConfig.weightFormat != CubeFormat::NZ) ? (wqmmConfig.bTrans ? 64 : VECTOR_REG_WIDTH) : 64;
-    constexpr static uint64_t VF_K_STANDARD_LEN =
-        (wqmmConfig.weightFormat != CubeFormat::NZ) ? (wqmmConfig.bTrans ? VECTOR_REG_WIDTH : 64) : VECTOR_REG_WIDTH;
-    constexpr static uint64_t VEC_MAX_ELEM_B16 = VECTOR_REG_WIDTH / sizeof(xType);
+    constexpr static uint64_t ANTI_QUANT_Y_PER_TOKEN_SCALE_SINGLE_BUFFER_SIZE =
+        ANTI_QUANT_Y_PER_TOKEN_SCALE_TOTAL_BUFFER_SIZE / UB_ANTI_QUANT_Y_BUFFER_NUM;
+    constexpr static uint64_t ANTI_QUANT_Y_PER_CHANNEL_SCALE_SINGLE_BUFFER_SIZE =
+        ANTI_QUANT_Y_PER_CHANNEL_SCALE_TOTAL_BUFFER_SIZE / UB_ANTI_QUANT_Y_BUFFER_NUM;
+    constexpr static uint64_t ANTI_QUANT_Y_BIAS_SINGLE_BUFFER_SIZE =
+        ANTI_QUANT_Y_BIAS_TOTAL_BUFFER_SIZE / UB_ANTI_QUANT_Y_BUFFER_NUM;
+
+    TEventID vecEventIdAntiQuantYVToMte2_[UB_ANTI_QUANT_Y_BUFFER_NUM];
+
+    constexpr static UbBufferInfo BUFFER_INFO = GetBufferConfig<xType, wqmmConfig, vecConfig>();
+    constexpr static VfConfig VF_CONFIG = GetVfConfig<xType, wqmmConfig>();
 };
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::UpdateGlobalAddr(
-    __gm__ wType *weight, __gm__ xType *antiQuantScale, __gm__ xType *antiQuantOffset, const bool weightL2Cacheable)
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::UpdateGlobalAddr(
+    __gm__ wType *weight, __gm__ antiQuantScaleType *antiQuantScale, __gm__ xType *antiQuantOffset,
+    __gm__ float *perTokenScale, __gm__ float *perChannelScale, __gm__ float *bias, const bool weightL2Cacheable)
 {
     wGlobal_.SetGlobalBuffer(weight);
     antiQuantScaleGlobal_.SetGlobalBuffer(antiQuantScale);
-    antiQuantOffsetGlobal_.SetGlobalBuffer(antiQuantOffset);
+
+    if constexpr (IsSameType<xType, int8_t>::value) {
+        antiQuantYPerTokenScaleGlobal_.SetGlobalBuffer(perTokenScale);
+        antiQuantYPerChannelScaleGlobal_.SetGlobalBuffer(perChannelScale);
+        antiQuantYBiasGlobal_.SetGlobalBuffer(bias);
+    } else {
+        antiQuantOffsetGlobal_.SetGlobalBuffer(antiQuantOffset);
+    }
 
     if (!weightL2Cacheable) {
         wGlobal_.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
@@ -144,63 +169,133 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
 /*
  * 初始化buffer和同步所需的EventID
  */
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::Init(TPipe *tPipe)
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::Init(TPipe *tPipe)
 {
-    tPipe->InitBuffer(ubBuffer_, UB_AVAILABLE_SIZE);
+    TBuf<> ubBuffer;
+    tPipe->InitBuffer(ubBuffer, UB_AVAILABLE_SIZE);
     if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ) {
         ubWeightInputLowBitTotalBuffer_ =
-            ubBuffer_.template GetWithOffset<int8_t>(WEIGHT_INPUT_LOWBIT_UB_TOTAL_BUFFER_SIZE,
-                                                     0);  // 174KB
-        ubWeightOutputF16TotalBuffer_ = ubBuffer_.template GetWithOffset<xType>(WEIGHT_OUTPUT_F16_UB_TOTAL_BUFFER_SIZE,
-                                                                                174 * INT8_DATA_BENCHMARK);  // 33KB*2
-        ubAntiQuantScaleTotalBuffer_ = ubBuffer_.template GetWithOffset<xType>(ANTI_QUANT_SCALE_UB_TOTAL_BUFFER_SIZE,
-                                                                               240 * INT8_DATA_BENCHMARK);  // 4KB
-        ubAntiQuantOffsetTotalBuffer_ = ubBuffer_.template GetWithOffset<xType>(ANTI_QUANT_OFFSET_UB_TOTAL_BUFFER_SIZE,
-                                                                                244 * INT8_DATA_BENCHMARK);  // 4KB
+            ubBuffer.template GetWithOffset<int8_t>(BUFFER_INFO.weightInputLowbitUbTotalSize, 0);  // 174KB
+        ubHighBitTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(BUFFER_INFO.highBitDataUbTotalSize,
+                                                                       174 * INT8_DATA_BENCHMARK);  // 33KB*2
+        ubAntiQuantScaleTotalBuffer_ =
+            ubBuffer.template GetWithOffset<antiQuantScaleType>(BUFFER_INFO.antiQuantScaleUbTotalSize,
+                                                                240 * INT8_DATA_BENCHMARK);  // 4KB
+        ubAntiQuantOffsetTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(BUFFER_INFO.antiQuantOffsetUbTotalSize,
+                                                                               244 * INT8_DATA_BENCHMARK);  // 4KB
     } else {
         ubWeightInputLowBitTotalBuffer_ =
-            ubBuffer_.template GetWithOffset<int8_t>(WEIGHT_INPUT_LOWBIT_UB_TOTAL_BUFFER_SIZE,
-                                                     0);  // 64KB
-        ubWeightOutputF16TotalBuffer_ = ubBuffer_.template GetWithOffset<xType>(WEIGHT_OUTPUT_F16_UB_TOTAL_BUFFER_SIZE,
-                                                                                64 * INT8_DATA_BENCHMARK);  // 32KB*4
-        ubAntiQuantScaleTotalBuffer_ = ubBuffer_.template GetWithOffset<xType>(ANTI_QUANT_SCALE_UB_TOTAL_BUFFER_SIZE,
-                                                                               192 * INT8_DATA_BENCHMARK);  // 4KB
-        ubAntiQuantOffsetTotalBuffer_ = ubBuffer_.template GetWithOffset<xType>(ANTI_QUANT_OFFSET_UB_TOTAL_BUFFER_SIZE,
-                                                                                196 * INT8_DATA_BENCHMARK);  // 4KB
+            ubBuffer.template GetWithOffset<int8_t>(BUFFER_INFO.weightInputLowbitUbTotalSize, 0);  // 64KB
+        ubHighBitTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(BUFFER_INFO.highBitDataUbTotalSize,
+                                                                       64 * INT8_DATA_BENCHMARK);  // 32KB*4
+        ubAntiQuantScaleTotalBuffer_ =
+            ubBuffer.template GetWithOffset<antiQuantScaleType>(BUFFER_INFO.antiQuantScaleUbTotalSize,
+                                                                192 * INT8_DATA_BENCHMARK);  // 4KB
+        ubAntiQuantOffsetTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(BUFFER_INFO.antiQuantOffsetUbTotalSize,
+                                                                               196 * INT8_DATA_BENCHMARK);  // 4KB
     }
 
     for (uint16_t i = 0; i < vecConfig.ubMte2BufferNum; ++i) {
         vecEventIdVToMte2_[i] = GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>();
     }
 
-    for (uint16_t i = 0; i < UB_WEIGHT_OUTPUT_F16BUFFER_NUM; ++i) {
+    for (uint16_t i = 0; i < BUFFER_INFO.ubWeightOutputHighBitBufferNum; ++i) {
         vecEventIdMte3ToV_[i] = GetTPipePtr()->AllocEventID<HardEvent::MTE3_V>();
     }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::WaitVToMTE2()
+/**
+ * @brief VCV 初始化buffer和同步所需的EventID
+ * @param antiQuantgroupSize per_group 伪量化的groupSize
+ * @param hasBias Y反量化是否存在bias
+ * @param ubBuffer 用于分配buffer的TBuf对象
+ * @param ubHighBitTotalBuffer weightS8/cS32/cF16 复用的UB
+ * @param highBitUbOffset weightS8/cS32/cF16 复用UB的偏移长度
+ */
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::InitKCG(
+    uint32_t antiQuantGroupSize, bool hasBias, TBuf<> ubBuffer, const LocalTensor<xType> &ubHighBitTotalBuffer,
+    uint64_t highBitUbOffset)
+{
+    antiQuantGroupSize_ = antiQuantGroupSize;
+    hasBias_ = hasBias;
+
+    ubHighBitTotalBuffer_ = ubHighBitTotalBuffer;
+    ubWeightInputLowBitTotalBuffer_ = ubBuffer.template GetWithOffset<int8_t>(BUFFER_INFO.weightInputLowbitUbTotalSize,
+                                                                              highBitUbOffset);  // 32 * 3KB = 96KB
+    ubAntiQuantScaleTotalBuffer_ = ubBuffer.template GetWithOffset<antiQuantScaleType>(
+        BUFFER_INFO.antiQuantScaleUbTotalSize,
+        highBitUbOffset + 96 * INT8_DATA_BENCHMARK);  // 4 * 3 = 12KB
+    ubAntiQuantYPerTokenScaleTotalBuffer_ =
+        ubBuffer.template GetWithOffset<float>(ANTI_QUANT_Y_PER_TOKEN_SCALE_TOTAL_BUFFER_SIZE,
+                                               highBitUbOffset + 108 * INT8_DATA_BENCHMARK);  // 1 * 2 = 2KB
+    ubAntiQuantYPerChannelScaleTotalBuffer_ =
+        ubBuffer.template GetWithOffset<float>(ANTI_QUANT_Y_PER_CHANNEL_SCALE_TOTAL_BUFFER_SIZE,
+                                               highBitUbOffset + 110 * INT8_DATA_BENCHMARK);  // 1 * 2 = 2KB
+    ubAntiQuantYBiasTotalBuffer_ =
+        ubBuffer.template GetWithOffset<float>(ANTI_QUANT_Y_BIAS_TOTAL_BUFFER_SIZE,
+                                               highBitUbOffset + 112 * INT8_DATA_BENCHMARK);  // 1 * 2 = 2KB
+    ubAntiQuantScaleMaskBuffer_ = ubBuffer.template GetWithOffset<uint64_t>(
+        BUFFER_INFO.antiQuantScaleMaskBufferSize, highBitUbOffset + 114 * INT8_DATA_BENCHMARK);
+    ubAntiQuantScaleMaskBuffer_.SetValue(0, 0x00000000ffffffff);
+    ubAntiQuantScaleMaskBuffer_.SetValue(1, 0x00000000ffffffff);
+    ubAntiQuantScaleMaskBuffer_.SetValue(2, 0x00000000ffffffff);
+    ubAntiQuantScaleMaskBuffer_.SetValue(3, 0x00000000ffffffff);
+
+    for (uint16_t i = 0; i < vecConfig.ubMte2BufferNum; ++i) {
+        vecEventIdVToMte2_[i] = GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>();
+    }
+
+    for (uint16_t i = 0; i < BUFFER_INFO.ubWeightOutputHighBitBufferNum; ++i) {
+        vecEventIdMte3ToV_[i] = GetTPipePtr()->AllocEventID<HardEvent::MTE3_V>();
+    }
+
+    for (uint16_t i = 0; i < UB_ANTI_QUANT_Y_BUFFER_NUM; ++i) {
+        vecEventIdAntiQuantYVToMte2_[i] = GetTPipePtr()->AllocEventID<HardEvent::V_MTE2>();
+    }
+}
+
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::WaitVToMTE2()
 {
     // 用临时变量接一下，优化编译的作用
     TEventID vecEventIdVToMte2[QUADRUPLE_BUFFER_NUM] = {vecEventIdVToMte2_[0], vecEventIdVToMte2_[1],
                                                         vecEventIdVToMte2_[2], vecEventIdVToMte2_[3]};
     if (likely(ubMte2LoopIdx_ > vecConfig.ubMte2BufferNum - 1)) {
-        WaitFlag<HardEvent::V_MTE2>(vecEventIdVToMte2[ubMte2LoopIdx_ & (vecConfig.ubMte2BufferNum - 1)]);
+        if constexpr (vecConfig.ubMte2BufferNum == 2 || vecConfig.ubMte2BufferNum == 4) {
+            WaitFlag<HardEvent::V_MTE2>(vecEventIdVToMte2[ubMte2LoopIdx_ & (vecConfig.ubMte2BufferNum - 1)]);
+        } else {
+            WaitFlag<HardEvent::V_MTE2>(vecEventIdVToMte2[ubMte2LoopIdx_ % vecConfig.ubMte2BufferNum]);
+        }
     }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::SetVToMTE2()
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::SetVToMTE2()
 {
     // 用临时变量接一下，优化编译的作用
     TEventID vecEventIdVToMte2[QUADRUPLE_BUFFER_NUM] = {vecEventIdVToMte2_[0], vecEventIdVToMte2_[1],
                                                         vecEventIdVToMte2_[2], vecEventIdVToMte2_[3]};
-    SetFlag<HardEvent::V_MTE2>(vecEventIdVToMte2[(ubMte2LoopIdx_ - 1) & (vecConfig.ubMte2BufferNum - 1)]);
+    if constexpr (vecConfig.ubMte2BufferNum == 2 || vecConfig.ubMte2BufferNum == 4) {
+        SetFlag<HardEvent::V_MTE2>(vecEventIdVToMte2[(ubMte2LoopIdx_ - 1) & (vecConfig.ubMte2BufferNum - 1)]);
+    } else {
+        SetFlag<HardEvent::V_MTE2>(vecEventIdVToMte2[(ubMte2LoopIdx_ - 1) % vecConfig.ubMte2BufferNum]);
+    }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::CopyGmToUb(
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::CopyGmToUb(
     uint64_t ubMte2NSize, uint64_t ubMte2KSize, uint64_t ubMte2NOffset, uint64_t ubMte2KOffset,
     const BasicBlockOffsetParam &offsetParam)
 {
@@ -211,7 +306,7 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
         return;
     }
     CopyWeightGmToUb(ubMte2NSize, ubMte2KSize, ubMte2NOffset, ubMte2KOffset, offsetParam);
-    CopyAntiQuantParamsGmToUb(ubMte2NSize, ubMte2NOffset, offsetParam);
+    CopyAntiQuantParamsGmToUb(ubMte2NSize, ubMte2KSize, ubMte2NOffset, ubMte2KOffset, offsetParam);
     event_t eventIdMTE2ToV = static_cast<event_t>(GetTPipePtr()->FetchEventID<HardEvent::MTE2_V>());
     SetFlag<HardEvent::MTE2_V>(eventIdMTE2ToV);
     WaitFlag<HardEvent::MTE2_V>(eventIdMTE2ToV);
@@ -227,56 +322,66 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
  * @param ubMte2KOffset 从GM上搬运到UB时, GM上N方向的偏移
  * @param offsetParam 存储Weight矩阵的原始N,K,kAlign信息,用于搬运时GM上地址偏移的计算
  */
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::CopyWeightGmToUb(
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::CopyWeightGmToUb(
     uint64_t ubMte2NSize, uint64_t ubMte2KSize, uint64_t ubMte2NOffset, uint64_t ubMte2KOffset,
     const BasicBlockOffsetParam &offsetParam)
 {
     if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ) {
         if constexpr (!wqmmConfig.bTrans) {
             DataCopyPad2D(ubWeightInputLowBitTotalBuffer_[(ubMte2LoopIdx_ % vecConfig.ubMte2BufferNum) *
-                                                          WEIGHT_INPUT_LOW_BIT_UB_SINGLE_BUFFER_SIZE]
+                                                          BUFFER_INFO.weightInputLowBitUbSingleBufferSize]
                               .template ReinterpretCast<wType>(),
                           wGlobal_[ubMte2KOffset * offsetParam.nSize + ubMte2NOffset], ubMte2KSize, ubMte2NSize,
                           vecConfig.ubMte2InnerSize, offsetParam.nSize);
         } else {
             DataCopyPad2D(ubWeightInputLowBitTotalBuffer_[(ubMte2LoopIdx_ % vecConfig.ubMte2BufferNum) *
-                                                          WEIGHT_INPUT_LOW_BIT_UB_SINGLE_BUFFER_SIZE]
+                                                          BUFFER_INFO.weightInputLowBitUbSingleBufferSize]
                               .template ReinterpretCast<wType>(),
                           wGlobal_[ubMte2NOffset * offsetParam.kSize + ubMte2KOffset], ubMte2NSize, ubMte2KSize,
                           vecConfig.ubMte2InnerSize, offsetParam.kSize);
         }
     } else {
         DataCopyPad2D(ubWeightInputLowBitTotalBuffer_[(ubMte2LoopIdx_ % vecConfig.ubMte2BufferNum) *
-                                                      WEIGHT_INPUT_LOW_BIT_UB_SINGLE_BUFFER_SIZE]
+                                                      BUFFER_INFO.weightInputLowBitUbSingleBufferSize]
                           .template ReinterpretCast<wType>(),
-                      wGlobal_[ubMte2NOffset * offsetParam.kAlign + ubMte2KOffset * static_cast<uint64_t>(BLOCK_CUBE)],
-                      CeilDiv(ubMte2NSize, static_cast<uint64_t>(BLOCK_CUBE)),
-                      CeilAlign(ubMte2KSize, static_cast<uint64_t>(BLOCK_CUBE)) * BLOCK_CUBE,
-                      vecConfig.ubMte2InnerSize * BLOCK_CUBE, offsetParam.kAlign * BLOCK_CUBE);
+                      wGlobal_[ubMte2NOffset * offsetParam.kAlign + ubMte2KOffset * static_cast<uint64_t>(C0_SIZE)],
+                      CeilDiv(ubMte2NSize, static_cast<uint64_t>(C0_SIZE)),
+                      CeilAlign(ubMte2KSize, static_cast<uint64_t>(BLOCK_CUBE)) * C0_SIZE,
+                      vecConfig.ubMte2InnerSize * C0_SIZE, offsetParam.kAlign * C0_SIZE);
     }
 }
 
 /**
  * @brief 该函数搬运scale和offset数据从GM进入UB上ubAntiQuantScaleTotalBuffer_中
  *        pertensor场景读取单个数据即可，perchannel场景下搬运[1, ubMte2NSize]大小, 按照VECTOR_REG_WIDTH(256)对齐写入
+ *        A8W4场景将perGroupScale搬入antiQuantPerGroupScaleGlobal_中，
+ *        搬运[CeilDiv(ubMte2KOffset, antiQuantGroupSize), ubMte2NSize]大小，N方向按照128对齐写入
  * @param ubMte2NSize 从GM上搬运到UB的N方向大小
+ * @param ubMte2KSize 从GM上搬运到UB的K方向大小
  * @param ubMte2NOffset 从GM上搬运到UB时, GM上N方向的偏移
- * @param offsetParam 存储Weight矩阵的原始N信息,用于搬运时GM上地址偏移的计算
+ * @param ubMte2KOffset 从GM上搬运到UB时, GM上N方向的偏移
+ * @param offsetParam 存储Weight矩阵的原始N,K,kAlign信息,用于搬运时GM上地址偏移的计算
  */
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
 __aicore__ inline void
-BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::CopyAntiQuantParamsGmToUb(
-    uint64_t ubMte2NSize, uint64_t ubMte2NOffset, const BasicBlockOffsetParam &offsetParam)
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig,
+                                    vecConfig>::CopyAntiQuantParamsGmToUb(uint64_t ubMte2NSize, uint64_t ubMte2KSize,
+                                                                          uint64_t ubMte2NOffset,
+                                                                          uint64_t ubMte2KOffset,
+                                                                          const BasicBlockOffsetParam &offsetParam)
 {
     if constexpr (wqmmConfig.antiQuantType == QuantType::PER_CHANNEL) {
         DataCopyPad2D(ubAntiQuantScaleTotalBuffer_[(ubMte2LoopIdx_ % vecConfig.ubMte2BufferNum) *
-                                                   ANTI_QUANT_SCALE_UB_SINGLE_BUFFER_SIZE],
+                                                   BUFFER_INFO.antiQuantScaleUbSingleBufferSize],
                       antiQuantScaleGlobal_[ubMte2NOffset], 1, ubMte2NSize,
                       CeilAlign(ubMte2NSize, static_cast<uint64_t>(VECTOR_REG_WIDTH)), offsetParam.nSize);
         if constexpr (wqmmConfig.hasAntiQuantOffset) {
             DataCopyPad2D(ubAntiQuantOffsetTotalBuffer_[(ubMte2LoopIdx_ % vecConfig.ubMte2BufferNum) *
-                                                        ANTI_QUANT_OFFSET_UB_SINGLE_BUFFER_SIZE],
+                                                        BUFFER_INFO.antiQuantOffsetUbSingleBufferSize],
                           antiQuantOffsetGlobal_[ubMte2NOffset], 1, ubMte2NSize,
                           CeilAlign(ubMte2NSize, static_cast<uint64_t>(VECTOR_REG_WIDTH)), offsetParam.nSize);
         }
@@ -286,8 +391,11 @@ BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::CopyAn
         if constexpr (wqmmConfig.hasAntiQuantOffset) {
             offsetValue_ = antiQuantOffsetGlobal_.GetValue(0);
         }
-    } else {
-        // PERGROUP
+    } else if constexpr (wqmmConfig.antiQuantType == QuantType::PER_GROUP) {
+        DataCopyPad2D(ubAntiQuantScaleTotalBuffer_[(ubMte2LoopIdx_ % vecConfig.ubMte2BufferNum) *
+                                                   BUFFER_INFO.antiQuantScaleUbSingleBufferSize],
+                      antiQuantScaleGlobal_[ubMte2KOffset / antiQuantGroupSize_ * offsetParam.nSize + ubMte2NOffset],
+                      CeilDiv(ubMte2KSize, antiQuantGroupSize_), ubMte2NSize, VEC_MAX_ELEM_B16, offsetParam.nSize);
     }
 }
 
@@ -296,16 +404,19 @@ BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::CopyAn
          每一个VF计算单元的结果放置于ubWeightOutputF16TotalBuffer_中，其计算和MTE3搬运使用vecEventIdMte3ToV_控制同步
 * @param ubConsumeConfig 其中l1RequireVfComputeRealN,l1RequireVfComputeRealK表示L1上需要VEC计算的实际数据量
                          nWeightLowBitUbOffset, kWeightLowBitUbOffset表示在搬运到UB上的weight上的偏移
-* @param weightF16L1     L1上的weight地址，用于反量化结束后存放
+* @param weightHighBitL1 L1上的weight地址，用于反量化结束后存放
 * @param l1ConsumeConfig 其中l1RealExternalLen为L1上真实外轴长度, SplitTwoVecExternalOffset为L1上切分给两个VEC核的外轴偏
                          移大小，用于搬运到L1的dst地址偏移计算。
 */
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::WeightAntiQuantCompute(
-    const UbConsumeConfig &ubConsumeConfig, const LocalTensor<xType> &weightF16L1,
-    const L1ConsumeConfig &l1ConsumeConfig)
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig,
+                                    vecConfig>::WeightAntiQuantCompute(const UbConsumeConfig &ubConsumeConfig,
+                                                                       const LocalTensor<xType> &weightHighBitL1,
+                                                                       const L1ConsumeConfig &l1ConsumeConfig)
 {
-    uint64_t weightF16L1Offset;
+    uint64_t weightHighBitL1Offset;
     uint64_t nRealLen;
     uint64_t kRealLen;
     TEventID vecEventIdMte3ToV[QUADRUPLE_BUFFER_NUM];
@@ -321,42 +432,43 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
         vecEventIdMte3ToV[3] = vecEventIdMte3ToV_[3];
     }
     for (uint64_t antiQuantKOffset = 0; antiQuantKOffset < ubConsumeConfig.l1RequireVfComputeRealK;
-         antiQuantKOffset += VF_K_STANDARD_LEN) {
+         antiQuantKOffset += VF_CONFIG.vfKStandardLen) {
         for (uint64_t antiQuantNOffset = 0; antiQuantNOffset < ubConsumeConfig.l1RequireVfComputeRealN;
-             antiQuantNOffset += VF_N_STANDARD_LEN) {
-            if (likely(ubComputeLoopIdx_ > UB_WEIGHT_OUTPUT_F16BUFFER_NUM - 1)) {
+             antiQuantNOffset += VF_CONFIG.vfNStandardLen) {
+            if (likely(ubComputeLoopIdx_ > BUFFER_INFO.ubWeightOutputHighBitBufferNum - 1)) {
                 WaitFlag<HardEvent::MTE3_V>(
-                    vecEventIdMte3ToV[ubComputeLoopIdx_ & (UB_WEIGHT_OUTPUT_F16BUFFER_NUM - 1)]);
+                    vecEventIdMte3ToV[ubComputeLoopIdx_ & (BUFFER_INFO.ubWeightOutputHighBitBufferNum - 1)]);
             }
-            nRealLen = antiQuantNOffset + VF_N_STANDARD_LEN >= ubConsumeConfig.l1RequireVfComputeRealN
+            nRealLen = antiQuantNOffset + VF_CONFIG.vfNStandardLen >= ubConsumeConfig.l1RequireVfComputeRealN
                            ? ubConsumeConfig.l1RequireVfComputeRealN - antiQuantNOffset
-                           : VF_N_STANDARD_LEN;
-            kRealLen = antiQuantKOffset + VF_K_STANDARD_LEN >= ubConsumeConfig.l1RequireVfComputeRealK
+                           : VF_CONFIG.vfNStandardLen;
+            kRealLen = antiQuantKOffset + VF_CONFIG.vfKStandardLen >= ubConsumeConfig.l1RequireVfComputeRealK
                            ? ubConsumeConfig.l1RequireVfComputeRealK - antiQuantKOffset
-                           : VF_K_STANDARD_LEN;
-            weightF16L1Offset = ComputeWeightF16L1Offset(antiQuantNOffset, antiQuantKOffset, kRealLen, l1ConsumeConfig);
-            if constexpr ((wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans)) {
-                AntiQuantProcess(kRealLen, nRealLen, ubConsumeConfig.nWeightLowBitUbOffset + antiQuantNOffset,
-                                 ubConsumeConfig.kWeightLowBitUbOffset + antiQuantKOffset);
-            } else if constexpr ((wqmmConfig.weightFormat != CubeFormat::NZ && wqmmConfig.bTrans) ||
-                                 (wqmmConfig.weightFormat == CubeFormat::NZ && !wqmmConfig.bTrans)) {
-                AntiQuantProcess(nRealLen, kRealLen, ubConsumeConfig.nWeightLowBitUbOffset + antiQuantNOffset,
-                                 ubConsumeConfig.kWeightLowBitUbOffset + antiQuantKOffset);
-            }
+                           : VF_CONFIG.vfKStandardLen;
+            WeightAntiQuantProcess(nRealLen, kRealLen, antiQuantNOffset, antiQuantKOffset, ubConsumeConfig);
+
+            weightHighBitL1Offset =
+                ComputeWeightHighBitL1Offset(antiQuantNOffset, antiQuantKOffset, kRealLen, l1ConsumeConfig);
             event_t eventIdVToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID<HardEvent::V_MTE3>());
             SetFlag<HardEvent::V_MTE3>(eventIdVToMTE3);
             WaitFlag<HardEvent::V_MTE3>(eventIdVToMTE3);
-            WeightF16UbToL1(weightF16L1Offset, nRealLen, kRealLen, weightF16L1, l1ConsumeConfig.l1RealExternalLen);
-            SetFlag<HardEvent::MTE3_V>(vecEventIdMte3ToV[ubComputeLoopIdx_ & (UB_WEIGHT_OUTPUT_F16BUFFER_NUM - 1)]);
+            WeightHighBitUbToL1(weightHighBitL1Offset, nRealLen, kRealLen, weightHighBitL1,
+                                l1ConsumeConfig.l1RealExternalLen);
+            SetFlag<HardEvent::MTE3_V>(
+                vecEventIdMte3ToV[ubComputeLoopIdx_ & (BUFFER_INFO.ubWeightOutputHighBitBufferNum - 1)]);
             ubComputeLoopIdx_++;
         }
     }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
 __aicore__ inline uint64_t
-BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::ComputeWeightF16L1Offset(
-    uint64_t antiQuantNOffset, uint64_t antiQuantKOffset, uint64_t kRealLen, const L1ConsumeConfig &l1ConsumeConfig)
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig,
+                                    vecConfig>::ComputeWeightHighBitL1Offset(uint64_t antiQuantNOffset,
+                                                                             uint64_t antiQuantKOffset,
+                                                                             uint64_t kRealLen,
+                                                                             const L1ConsumeConfig &l1ConsumeConfig)
 {
     if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ) {
         uint64_t l1RealExternalLenAlign =
@@ -371,12 +483,33 @@ BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::Comput
     } else {
         uint64_t kRealLenAlign = CeilAlign(kRealLen, static_cast<uint64_t>(BLOCK_CUBE));
         return kRealLenAlign * (antiQuantNOffset + l1ConsumeConfig.l1SplitTwoVecExternalOffset) +
-               antiQuantKOffset * static_cast<uint64_t>(BLOCK_CUBE);
+               antiQuantKOffset * static_cast<uint64_t>(C0_SIZE);
     }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::AntiQuantProcess(
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig,
+                                    vecConfig>::WeightAntiQuantProcess(uint64_t nRealLen, uint64_t kRealLen,
+                                                                       uint64_t antiQuantNOffset,
+                                                                       uint64_t antiQuantKOffset,
+                                                                       const UbConsumeConfig &ubConsumeConfig)
+{
+    if constexpr ((wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans)) {
+        AntiQuantProcess(kRealLen, nRealLen, ubConsumeConfig.nWeightLowBitUbOffset + antiQuantNOffset,
+                         ubConsumeConfig.kWeightLowBitUbOffset + antiQuantKOffset);
+    } else if constexpr ((wqmmConfig.weightFormat != CubeFormat::NZ && wqmmConfig.bTrans) ||
+                         (wqmmConfig.weightFormat == CubeFormat::NZ && !wqmmConfig.bTrans)) {
+        AntiQuantProcess(nRealLen, kRealLen, ubConsumeConfig.nWeightLowBitUbOffset + antiQuantNOffset,
+                         ubConsumeConfig.kWeightLowBitUbOffset + antiQuantKOffset);
+    }
+}
+
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::AntiQuantProcess(
     uint64_t vfExternalRealLen, uint64_t vfInnerRealLen, uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset)
 {
     if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ) {
@@ -386,8 +519,10 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
     }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::AntiQuantProcessNd(
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::AntiQuantProcessNd(
     uint64_t vfExternalRealLen, uint64_t vfInnerRealLen, uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset)
 {
     LocalAddressParam<xType, wType> addressParam;
@@ -431,65 +566,98 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
     }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::AntiQuantProcessNz(
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::AntiQuantProcessNz(
     uint64_t vfExternalRealLen, uint64_t vfInnerRealLen, uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset)
 {
     if constexpr (!wqmmConfig.bTrans) {
-        Int4NzParams<xType, wType> int4NzParams;
+        Int4NzParams<xType, wType, antiQuantScaleType> int4NzParams;
         CalInt4NzKnLocalAddrForVf(nWeightLowBitUbOffset, kWeightLowBitUbOffset, int4NzParams);
-        int4NzParams.loopN1 = CeilDiv(vfExternalRealLen, static_cast<uint64_t>(BLOCK_CUBE));
-        int4NzParams.loopInnerNum =
-            CeilDiv(CeilAlign(vfInnerRealLen, static_cast<uint64_t>(BLOCK_CUBE)) * BLOCK_CUBE, VEC_MAX_ELEM_B16);
-        int4NzParams.innerDstStride = VEC_MAX_ELEM_B16 * UB_WEIGHT_OUTPUT_F16BUFFER_NUM;
-        int4NzParams.loopN1DstStride = int4NzParams.loopInnerNum * int4NzParams.innerDstStride;
+        int4NzParams.loopN1 = CeilDiv(vfExternalRealLen, static_cast<uint64_t>(C0_SIZE));
+        // 跳写UB避免bank冲突，A16跳1024B，A8跳512B; MTE3对应跳读
+        int4NzParams.innerDstStride = VEC_MAX_ELEM_B16 * BUFFER_INFO.ubWeightOutputHighBitBufferNum;
 
-        if (int4NzParams.loopN1 == 1) {
-            AscendC::VF_CALL<
-                AntiQuantInt4NzKnVf<xType, wType, wqmmConfig.hasAntiQuantOffset, vecConfig.ubMte2InnerSize, false>>(
-                int4NzParams);
+        if constexpr (wqmmConfig.antiQuantType == QuantType::PER_GROUP) {
+            int4NzParams.antiQuantGroupSize = antiQuantGroupSize_;
+            int4NzParams.loopGroupNum = CeilDiv(vfInnerRealLen, antiQuantGroupSize_);
+            int4NzParams.loopInnerNum =
+                vfInnerRealLen < antiQuantGroupSize_
+                    ? CeilDiv(CeilAlign(vfInnerRealLen, static_cast<uint64_t>(BLOCK_CUBE)) * C0_SIZE, VEC_MAX_ELEM_B16)
+                    : CeilDiv(antiQuantGroupSize_ * C0_SIZE, VEC_MAX_ELEM_B16);
+            int4NzParams.groupDstStride = int4NzParams.loopInnerNum * int4NzParams.innerDstStride;
+            int4NzParams.loopN1DstStride = int4NzParams.loopGroupNum * int4NzParams.groupDstStride;
+            AscendC::VF_CALL<AntiQuantS8S4NzKnGroupVf<xType, wType, antiQuantScaleType, wqmmConfig.hasAntiQuantOffset,
+                                                      vecConfig.ubMte2InnerSize>>(int4NzParams);
         } else {
-            AscendC::VF_CALL<
-                AntiQuantInt4NzKnVf<xType, wType, wqmmConfig.hasAntiQuantOffset, vecConfig.ubMte2InnerSize, true>>(
-                int4NzParams);
+            int4NzParams.loopInnerNum =
+                CeilDiv(CeilAlign(vfInnerRealLen, static_cast<uint64_t>(BLOCK_CUBE)) * C0_SIZE, VEC_MAX_ELEM_B16);
+            int4NzParams.loopN1DstStride = int4NzParams.loopInnerNum * int4NzParams.innerDstStride;
+
+            if (int4NzParams.loopN1 == 1) {
+                AscendC::VF_CALL<AntiQuantInt4NzKnVf<xType, wType, antiQuantScaleType, wqmmConfig.hasAntiQuantOffset,
+                                                     vecConfig.ubMte2InnerSize, false>>(int4NzParams);
+            } else {
+                AscendC::VF_CALL<AntiQuantInt4NzKnVf<xType, wType, antiQuantScaleType, wqmmConfig.hasAntiQuantOffset,
+                                                     vecConfig.ubMte2InnerSize, true>>(int4NzParams);
+            }
         }
     }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void
-BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::CalInt4NzKnLocalAddrForVf(
-    uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset, Int4NzParams<xType, wType> &int4NzParams)
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<
+    xType, wType, antiQuantScaleType, yType, wqmmConfig,
+    vecConfig>::CalInt4NzKnLocalAddrForVf(uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset,
+                                          Int4NzParams<xType, wType, antiQuantScaleType> &int4NzParams)
 {
-    uint64_t ubMte2BufferIdx = (ubMte2LoopIdx_ - 1) & (vecConfig.ubMte2BufferNum - 1);
-
-    int4NzParams.antiQuantScaleBasePhyAddr =
-        (__local_mem__ xType *)ubAntiQuantScaleTotalBuffer_[ubMte2BufferIdx * ANTI_QUANT_SCALE_UB_SINGLE_BUFFER_SIZE +
-                                                            nWeightLowBitUbOffset]
-            .GetPhyAddr();
-    int4NzParams.antiQuantOffsetBasePhyAddr =
-        (__local_mem__ xType *)ubAntiQuantOffsetTotalBuffer_[ubMte2BufferIdx * ANTI_QUANT_SCALE_UB_SINGLE_BUFFER_SIZE +
-                                                             nWeightLowBitUbOffset]
-            .GetPhyAddr();
+    uint64_t ubMte2BufferIdx;
+    if constexpr (IsSameType<xType, int8_t>::value) {
+        ubMte2BufferIdx = (ubMte2LoopIdx_ - 1) % vecConfig.ubMte2BufferNum;
+        int4NzParams.antiQuantScaleBasePhyAddr =
+            (__local_mem__ antiQuantScaleType *)
+                ubAntiQuantScaleTotalBuffer_[ubMte2BufferIdx * BUFFER_INFO.antiQuantScaleUbSingleBufferSize +
+                                             kWeightLowBitUbOffset / antiQuantGroupSize_ * VEC_MAX_ELEM_B16 +
+                                             nWeightLowBitUbOffset]
+                    .GetPhyAddr();
+        int4NzParams.antiQuantScaleMaskPhyAddr = (__local_mem__ uint8_t *)ubAntiQuantScaleMaskBuffer_.GetPhyAddr();
+    } else {
+        ubMte2BufferIdx = (ubMte2LoopIdx_ - 1) & (vecConfig.ubMte2BufferNum - 1);
+        int4NzParams.antiQuantScaleBasePhyAddr =
+            (__local_mem__ antiQuantScaleType *)
+                ubAntiQuantScaleTotalBuffer_[ubMte2BufferIdx * BUFFER_INFO.antiQuantScaleUbSingleBufferSize +
+                                             nWeightLowBitUbOffset]
+                    .GetPhyAddr();
+        int4NzParams.antiQuantOffsetBasePhyAddr =
+            (__local_mem__ xType *)
+                ubAntiQuantOffsetTotalBuffer_[ubMte2BufferIdx * BUFFER_INFO.antiQuantScaleUbSingleBufferSize +
+                                              nWeightLowBitUbOffset]
+                    .GetPhyAddr();
+    }
 
     int4NzParams.weightLowBitPhyAddr =
         (__local_mem__ wType *)
-            ubWeightInputLowBitTotalBuffer_[ubMte2BufferIdx * WEIGHT_INPUT_LOW_BIT_UB_SINGLE_BUFFER_SIZE]
+            ubWeightInputLowBitTotalBuffer_[ubMte2BufferIdx * BUFFER_INFO.weightInputLowBitUbSingleBufferSize]
                 .GetPhyAddr() +
-        ((nWeightLowBitUbOffset * vecConfig.ubMte2InnerSize + kWeightLowBitUbOffset * BLOCK_CUBE) >> 1);
+        ((nWeightLowBitUbOffset * vecConfig.ubMte2InnerSize + kWeightLowBitUbOffset * C0_SIZE) >> 1);
 
-    int4NzParams.weightF16PhyAddr =
+    int4NzParams.weightHighBitPhyAddr =
         (__local_mem__ xType *)
-            ubWeightOutputF16TotalBuffer_[(ubComputeLoopIdx_ & (UB_WEIGHT_OUTPUT_F16BUFFER_NUM - 1)) * VEC_MAX_ELEM_B16]
+            ubHighBitTotalBuffer_[(ubComputeLoopIdx_ & (BUFFER_INFO.ubWeightOutputHighBitBufferNum - 1)) *
+                                  VEC_MAX_ELEM_B16]
                 .GetPhyAddr();
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::CalLocalAddrForVf(
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::CalLocalAddrForVf(
     uint64_t nWeightLowBitUbOffset, uint64_t kWeightLowBitUbOffset, LocalAddressParam<xType, wType> &localAddressParam)
 {
     uint64_t mte2BufIdx = (ubMte2LoopIdx_ - 1) & (vecConfig.ubMte2BufferNum - 1);
-    uint64_t antiquantParamOffset = mte2BufIdx * ANTI_QUANT_SCALE_UB_SINGLE_BUFFER_SIZE + nWeightLowBitUbOffset;
+    uint64_t antiquantParamOffset = mte2BufIdx * BUFFER_INFO.antiQuantScaleUbSingleBufferSize + nWeightLowBitUbOffset;
     localAddressParam.antiQuantScaleBasePhyAddr =
         (__local_mem__ xType *)ubAntiQuantScaleTotalBuffer_.GetPhyAddr(antiquantParamOffset);
     localAddressParam.antiQuantScaleBasePhyAddr1 = localAddressParam.antiQuantScaleBasePhyAddr + VEC_MAX_ELEM_B16;
@@ -508,7 +676,7 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
         weightLowBitOffset = weightLowBitOffset >> 1;
     }
 
-    uint64_t weightLowBitBufOffset = mte2BufIdx * WEIGHT_INPUT_LOW_BIT_UB_SINGLE_BUFFER_SIZE;
+    uint64_t weightLowBitBufOffset = mte2BufIdx * BUFFER_INFO.weightInputLowBitUbSingleBufferSize;
     localAddressParam.weightLowBitPhyAddr0 =
         (__local_mem__ wType *)ubWeightInputLowBitTotalBuffer_.GetPhyAddr(weightLowBitBufOffset) + weightLowBitOffset;
     if constexpr (IsSameType<wType, int4b_t>::value) {
@@ -519,16 +687,20 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
     }
 
     uint64_t weightF16BufIdx = ubComputeLoopIdx_ & 1;
-    localAddressParam.weightF16PhyAddr0 = (__local_mem__ xType *)ubWeightOutputF16TotalBuffer_.GetPhyAddr(
-        weightF16BufIdx * WEIGHT_OUTPUT_F16_UB_SINGLE_BUFFER_SIZE);
+    localAddressParam.weightF16PhyAddr0 = (__local_mem__ xType *)ubHighBitTotalBuffer_.GetPhyAddr(
+        weightF16BufIdx * BUFFER_INFO.highBitDataUbSingleBufferSize);
     localAddressParam.weightF16PhyAddr1 =
         localAddressParam.weightF16PhyAddr0 + WEIGHT_F16_UB_NZ_STRIDE * (VECTOR_REG_WIDTH >> 1);
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::WeightF16UbToL1(
-    uint64_t weightF16L1Offset, uint64_t antiQuantRealN, uint64_t antiQuantRealK, const LocalTensor<xType> &weightF16L1,
-    uint64_t l1RealExternalLen)
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig,
+                                    vecConfig>::WeightHighBitUbToL1(uint64_t weightHighBitL1Offset,
+                                                                    uint64_t antiQuantRealN, uint64_t antiQuantRealK,
+                                                                    const LocalTensor<xType> &weightHighBitL1,
+                                                                    uint64_t l1RealExternalLen)
 {
     DataCopyParams params;
     if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ) {
@@ -543,31 +715,33 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
             params.srcStride = WEIGHT_F16_UB_NZ_STRIDE - antiQuantRealK;
             params.dstStride = CeilAlign(l1RealExternalLen, static_cast<uint64_t>(BLOCK_CUBE)) - antiQuantRealK;
         }
-        DataCopy(weightF16L1[weightF16L1Offset],
-                 ubWeightOutputF16TotalBuffer_[(ubComputeLoopIdx_ & 1) * WEIGHT_OUTPUT_F16_UB_SINGLE_BUFFER_SIZE],
-                 params);
+        DataCopy(weightHighBitL1[weightHighBitL1Offset],
+                 ubHighBitTotalBuffer_[(ubComputeLoopIdx_ & 1) * BUFFER_INFO.highBitDataUbSingleBufferSize], params);
     } else {
         params.blockCount = CeilAlign(antiQuantRealK, static_cast<uint64_t>(BLOCK_CUBE)) *
-                            CeilAlign(antiQuantRealN, static_cast<uint64_t>(BLOCK_CUBE)) / VEC_MAX_ELEM_B16;
-        params.blockLen = VEC_MAX_ELEM_B16 / BLOCK_CUBE;
-        params.srcStride = (UB_WEIGHT_OUTPUT_F16BUFFER_NUM - 1) * params.blockLen;
+                            CeilAlign(antiQuantRealN, static_cast<uint64_t>(C0_SIZE)) / VEC_MAX_ELEM_B16;
+        params.blockLen =
+            IsSameType<xType, int8_t>::value ? VEC_MAX_ELEM_B16 / ONE_BLK_SIZE : VEC_MAX_ELEM_B16 / BLOCK_CUBE;
+        params.srcStride = (BUFFER_INFO.ubWeightOutputHighBitBufferNum - 1) * params.blockLen;
         params.dstStride = 0;  // dst地址连续
-        DataCopy(weightF16L1[weightF16L1Offset],
-                 ubWeightOutputF16TotalBuffer_[(ubComputeLoopIdx_ & (UB_WEIGHT_OUTPUT_F16BUFFER_NUM - 1)) *
-                                               VEC_MAX_ELEM_B16],
+        DataCopy(weightHighBitL1[weightHighBitL1Offset],
+                 ubHighBitTotalBuffer_[(ubComputeLoopIdx_ & (BUFFER_INFO.ubWeightOutputHighBitBufferNum - 1)) *
+                                       VEC_MAX_ELEM_B16],
                  params);
     }
 }
 
-template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig>::End()
+template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
+          const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig>::End()
 {
     TEventID vecEventIdVToMte2[QUADRUPLE_BUFFER_NUM] = {vecEventIdVToMte2_[0], vecEventIdVToMte2_[1],
                                                         vecEventIdVToMte2_[2], vecEventIdVToMte2_[3]};
     TEventID vecEventIdMte3ToV[QUADRUPLE_BUFFER_NUM] = {vecEventIdMte3ToV_[0], vecEventIdMte3ToV_[1],
                                                         vecEventIdMte3ToV_[2], vecEventIdMte3ToV_[3]};
 
-    for (uint16_t idx = 0; idx < ubComputeLoopIdx_ && idx < UB_WEIGHT_OUTPUT_F16BUFFER_NUM; idx++) {
+    for (uint16_t idx = 0; idx < ubComputeLoopIdx_ && idx < BUFFER_INFO.ubWeightOutputHighBitBufferNum; idx++) {
         WaitFlag<HardEvent::MTE3_V>(vecEventIdMte3ToV[idx]);
     }
 
@@ -579,7 +753,7 @@ __aicore__ inline void BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmCon
         GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE2>(vecEventIdVToMte2[idx]);
     }
 
-    for (uint16_t idx = 0; idx < UB_WEIGHT_OUTPUT_F16BUFFER_NUM; idx++) {
+    for (uint16_t idx = 0; idx < BUFFER_INFO.ubWeightOutputHighBitBufferNum; idx++) {
         GetTPipePtr()->ReleaseEventID<HardEvent::MTE3_V>(vecEventIdMte3ToV[idx]);
     }
 }

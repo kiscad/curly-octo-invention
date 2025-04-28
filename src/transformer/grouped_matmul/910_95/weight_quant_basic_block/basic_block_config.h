@@ -72,5 +72,127 @@ struct L1ConsumeConfig {
     uint64_t l1RealExternalLen;
 };
 
+struct UbBufferInfo {
+    uint64_t ubWeightOutputHighBitBufferNum;
+    uint64_t weightInputLowbitUbTotalSize;
+    uint64_t highBitDataUbTotalSize;
+    uint64_t antiQuantScaleUbTotalSize;
+    uint64_t antiQuantScaleAfterCastUbTotalSize;
+    uint64_t antiQuantOffsetUbTotalSize;
+    uint64_t weightInputLowBitUbSingleBufferSize;
+    uint64_t antiQuantScaleUbSingleBufferSize;
+    uint64_t antiQuantScaleAfterCastUbSingleBufferSize;
+    uint64_t antiQuantOffsetUbSingleBufferSize;
+    uint64_t highBitDataUbSingleBufferSize;
+    uint32_t antiQuantScaleMaskBufferSize;
+};
+
+template <const VecAntiQuantConfig &vecConfig>
+__aicore__ constexpr UbBufferInfo GetNzBufferInfo()
+{
+    return {.ubWeightOutputHighBitBufferNum = QUADRUPLE_BUFFER_NUM,
+            .weightInputLowbitUbTotalSize = 112 * INT8_DATA_BENCHMARK,  // 112KB
+            .highBitDataUbTotalSize = 128 * INT8_DATA_BENCHMARK,        // 128KB
+            .antiQuantScaleUbTotalSize = 4 * HALF_DATA_BENCHMARK,       // 4KB
+            .antiQuantScaleAfterCastUbTotalSize = 0,
+            .antiQuantOffsetUbTotalSize = 4 * HALF_DATA_BENCHMARK,  // 4KB
+            .weightInputLowBitUbSingleBufferSize = 112 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleUbSingleBufferSize = 4 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleAfterCastUbSingleBufferSize = 0,
+            .antiQuantOffsetUbSingleBufferSize = 4 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .highBitDataUbSingleBufferSize = 128 * INT8_DATA_BENCHMARK / QUADRUPLE_BUFFER_NUM,
+            .antiQuantScaleMaskBufferSize = 0};
 }
-#endif// GROUPED_MATMUL_WEIGHT_QUANT_BASIC_BLOCK_CONFIG_H
+
+template <const VecAntiQuantConfig &vecConfig>
+__aicore__ constexpr UbBufferInfo GetS8S4NzBufferInfo()
+{
+    return {.ubWeightOutputHighBitBufferNum = QUADRUPLE_BUFFER_NUM,
+            .weightInputLowbitUbTotalSize = 96 * INT8_DATA_BENCHMARK,  // 96KB
+            .highBitDataUbTotalSize = 128 * INT8_DATA_BENCHMARK,       // 128KB
+            .antiQuantScaleUbTotalSize = 12 * HALF_DATA_BENCHMARK,     // 12KB
+            .antiQuantScaleAfterCastUbTotalSize = 0,
+            .antiQuantOffsetUbTotalSize = 0,
+            .weightInputLowBitUbSingleBufferSize = 96 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,  // 32KB
+            .antiQuantScaleUbSingleBufferSize = 12 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,     // 4KB
+            .antiQuantScaleAfterCastUbSingleBufferSize = 0,
+            .antiQuantOffsetUbSingleBufferSize = 0,
+            .highBitDataUbSingleBufferSize = 128 * INT8_DATA_BENCHMARK / QUADRUPLE_BUFFER_NUM,  // 32KB
+            .antiQuantScaleMaskBufferSize = 32 / sizeof(uint64_t)};                             // 32B (4个uint64)
+}
+
+template <const VecAntiQuantConfig &vecConfig>
+__aicore__ constexpr UbBufferInfo GetNdBufferInfo()
+{
+    return {.ubWeightOutputHighBitBufferNum = DOUBLE_BUFFER_NUM,
+            .weightInputLowbitUbTotalSize = 174 * INT8_DATA_BENCHMARK,  // 174KB
+            .highBitDataUbTotalSize = 66 * HALF_DATA_BENCHMARK,         // 66KB
+            .antiQuantScaleUbTotalSize = 4 * HALF_DATA_BENCHMARK,       // 4KB
+            .antiQuantScaleAfterCastUbTotalSize = 0,
+            .antiQuantOffsetUbTotalSize = 4 * HALF_DATA_BENCHMARK,  // 4KB
+            .weightInputLowBitUbSingleBufferSize = 174 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleUbSingleBufferSize = 4 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleAfterCastUbSingleBufferSize = 0,
+            .antiQuantOffsetUbSingleBufferSize = 4 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .highBitDataUbSingleBufferSize = 66 * HALF_DATA_BENCHMARK / DOUBLE_BUFFER_NUM,
+            .antiQuantScaleMaskBufferSize = 0};
+}
+
+template <const VecAntiQuantConfig &vecConfig>
+__aicore__ constexpr UbBufferInfo GetMxFp4NdBufferInfo()
+{
+    return {.ubWeightOutputHighBitBufferNum = DOUBLE_BUFFER_NUM,
+            .weightInputLowbitUbTotalSize = 128 * INT8_DATA_BENCHMARK,       // 128KB
+            .highBitDataUbTotalSize = 66 * HALF_DATA_BENCHMARK,              // 66KB
+            .antiQuantScaleUbTotalSize = 8 * INT8_DATA_BENCHMARK,            // 8KB
+            .antiQuantScaleAfterCastUbTotalSize = 32 * HALF_DATA_BENCHMARK,  // 32KB
+            .antiQuantOffsetUbTotalSize = 0,
+            .weightInputLowBitUbSingleBufferSize = 128 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleUbSingleBufferSize = 8 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleAfterCastUbSingleBufferSize = 32 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantOffsetUbSingleBufferSize = 0,
+            .highBitDataUbSingleBufferSize = 66 * HALF_DATA_BENCHMARK / DOUBLE_BUFFER_NUM,
+            .antiQuantScaleMaskBufferSize = 0};
+}
+
+template <typename xType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ constexpr UbBufferInfo GetBufferConfig()
+{
+    if constexpr (wqmmConfig.antiQuantType == QuantType::MX) {
+        return GetMxFp4NdBufferInfo<vecConfig>();
+    }
+
+    if constexpr (wqmmConfig.weightFormat == CubeFormat::ND) {
+        return GetNdBufferInfo<vecConfig>();
+    } else {
+        if constexpr (IsSameType<xType, int8_t>::value) {
+            return GetS8S4NzBufferInfo<vecConfig>();
+        } else {
+            return GetNzBufferInfo<vecConfig>();
+        }
+    }
+}
+
+struct VfConfig {
+    uint64_t vfNStandardLen;
+    uint64_t vfKStandardLen;
+};
+
+template <typename xType, const WqmmConfig &wqmmConfig>
+__aicore__ constexpr VfConfig GetVfConfig()
+{
+    if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && wqmmConfig.bTrans) {
+        return {.vfNStandardLen = 64, .vfKStandardLen = 256};
+    } else if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans) {
+        return {.vfNStandardLen = 256, .vfKStandardLen = 64};
+    } else {
+        // NZ transB=False
+        if constexpr (IsSameType<xType, int8_t>::value) {
+            return {.vfNStandardLen = 64, .vfKStandardLen = 512};
+        } else {
+            return {.vfNStandardLen = 64, .vfKStandardLen = 256};
+        }
+    }
+}
+}  // namespace WeightQuantBatchMatmulV2
+#endif  // GROUPED_MATMUL_WEIGHT_QUANT_BASIC_BLOCK_CONFIG_H

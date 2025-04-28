@@ -21,10 +21,10 @@
 #include "tool.h"
 
 namespace MicroAPI = AscendC::MicroAPI;
+using AscendC::VECTOR_REG_WIDTH;
 using AscendC::MicroAPI::AddrReg;
 using AscendC::MicroAPI::MaskReg;
 using AscendC::MicroAPI::RegTensor;
-using AscendC::VECTOR_REG_WIDTH;
 
 namespace WeightQuantBatchMatmulV2 {
 
@@ -67,8 +67,6 @@ static constexpr MicroAPI::CastTrait S8_TO_FP16_TRAIT_ODD = {MicroAPI::RegLayout
 static constexpr MicroAPI::CastTrait FP16_TO_BF16_TRAIT = {MicroAPI::RegLayout::UNKNOWN, MicroAPI::SatMode::UNKNOWN,
                                                            MicroAPI::MaskMergeMode::ZEROING,
                                                            AscendC::RoundMode::CAST_RINT};
-
-constexpr static uint16_t VEC_MAX_ELEM_B16 = VECTOR_REG_WIDTH / sizeof(half);
 
 template <typename xType, typename wType, bool hasAntiQuantOffset>
 __aicore__ inline void AntiQuantFP8NdNkVfLoadScaleOffset(RegTensor<xType> &antiQuantScaleVreg,
@@ -484,10 +482,10 @@ __aicore__ inline void AntiQuantInt4NdNk(__local_mem__ xType *antiQuantScaleBase
 
 template <typename xType, typename wType, const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
 __aicore__ inline void AntiQuantInt4NdKn(__local_mem__ xType *antiQuantScaleBasePhyAddr,
-                                        __local_mem__ xType *antiQuantOffsetBasePhyAddr,
-                                        __local_mem__ wType *weightLowBitPhyAddr0,
-                                        __local_mem__ xType *weightF16PhyAddr0, xType scaleValue, xType offsetValue,
-                                        uint64_t ubLoopK)
+                                         __local_mem__ xType *antiQuantOffsetBasePhyAddr,
+                                         __local_mem__ wType *weightLowBitPhyAddr0,
+                                         __local_mem__ xType *weightF16PhyAddr0, xType scaleValue, xType offsetValue,
+                                         uint64_t ubLoopK)
 {
     __local_mem__ xType *antiQuantScaleBasePhyAddr1 = antiQuantScaleBasePhyAddr + VEC_MAX_ELEM_B16;
     __local_mem__ xType *antiQuantOffsetBasePhyAddr1 = antiQuantOffsetBasePhyAddr + VEC_MAX_ELEM_B16;
@@ -542,5 +540,5 @@ __aicore__ inline void AntiQuantInt4NdKn(__local_mem__ xType *antiQuantScaleBase
     }
 }
 
-} // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2
 #endif  // GROUPED_MATMUL_WEIGHT_QUANT_BASIC_BLOCK_VF_ND_H

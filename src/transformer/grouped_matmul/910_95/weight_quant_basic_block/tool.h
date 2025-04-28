@@ -32,9 +32,10 @@ using AscendC::LocalTensor;
 using AscendC::ONE_BLK_SIZE;
 using AscendC::ONE_REPEAT_BYTE_SIZE;
 using AscendC::SetFlag;
-using AscendC::TPosition;
 using AscendC::TEventID;
 using AscendC::ToFloat;
+using AscendC::TPosition;
+using AscendC::VECTOR_REG_WIDTH;
 using AscendC::WaitFlag;
 using matmul::MatmulType;
 
@@ -47,6 +48,7 @@ enum class QuantType {
     PER_TENSOR = 1,
     PER_CHANNEL = 2,
     PER_GROUP = 3,
+    MX = 4,
 };
 
 static constexpr uint64_t SYNC_MODE0 = 0;
@@ -78,35 +80,42 @@ static constexpr uint32_t INT8_DATA_BENCHMARK = 1024;
 static constexpr uint32_t INT4_DATA_BENCHMARK = 2048;
 static constexpr uint64_t FLAG_ID_MAX = 16;
 
+static constexpr int32_t C0_SIZE_B8 = 32;
+static constexpr uint64_t VEC_MAX_ELEM_B16 = VECTOR_REG_WIDTH / sizeof(half);
+
 // vector指令一个repeat最多处理256B，包含8个Block，repeat_stride最大为8
 static constexpr uint32_t VEC_REPEAT_MAX_STRIDE = 8;
 
-template <typename T> __aicore__ inline T CeilAlign(T a, T b)
+template <typename T>
+__aicore__ inline T CeilAlign(T a, T b)
 {
     ASCENDC_ASSERT(b != 0, { KERNEL_LOG(KERNEL_ERROR, "Division by zero error!"); });
     return (a + b - 1) / b * b;
 }
 
-template <typename T> __aicore__ inline T CeilDiv(T a, T b)
+template <typename T>
+__aicore__ inline T CeilDiv(T a, T b)
 {
     ASCENDC_ASSERT(b != 0, { KERNEL_LOG(KERNEL_ERROR, "Division by zero error!"); });
     return (a + b - 1) / b;
 }
 
-template <typename T> __aicore__ inline T FloorDiv(T a, T b)
+template <typename T>
+__aicore__ inline T FloorDiv(T a, T b)
 {
     ASCENDC_ASSERT(b != 0, { KERNEL_LOG(KERNEL_ERROR, "Division by zero error!"); });
     return a / b;
 }
 
-template <typename T> __aicore__ inline T Min(T a, T b)
+template <typename T>
+__aicore__ inline T Min(T a, T b)
 {
     return a < b ? a : b;
 }
 
 template <typename T>
 __aicore__ inline void DataCopyPad2D(const LocalTensor<T> &dst, const GlobalTensor<T> &src, uint32_t dim1,
-    uint32_t dim0, uint32_t fullDim0)
+                                     uint32_t dim0, uint32_t fullDim0)
 {
     DataCopyExtParams params;
     params.blockCount = dim1;
@@ -124,7 +133,7 @@ __aicore__ inline void DataCopyPad2D(const LocalTensor<T> &dst, const GlobalTens
 
 template <typename T>
 __aicore__ inline void DataCopyPad2D(const LocalTensor<T> &dst, const GlobalTensor<T> &src, uint32_t blockCount,
-    uint32_t blockLen, uint32_t dstInnerLength, uint32_t srcInnerLength)
+                                     uint32_t blockLen, uint32_t dstInnerLength, uint32_t srcInnerLength)
 {
 #if defined(__CCE_KT_TEST__)
     ASCENDC_ASSERT(dstInnerLength >= blockLen, {
@@ -154,7 +163,7 @@ __aicore__ inline void DataCopyPad2D(const LocalTensor<T> &dst, const GlobalTens
 
 template <typename T>
 __aicore__ inline void DataCopyPad2D(const GlobalTensor<T> &dst, const LocalTensor<T> &src, uint32_t dim1,
-    uint32_t dim0, uint32_t dstFullDim0)
+                                     uint32_t dim0, uint32_t dstFullDim0)
 {
     DataCopyExtParams params;
     params.blockCount = dim1;
@@ -171,8 +180,8 @@ __aicore__ inline void DataCopyPad2D(const GlobalTensor<T> &dst, const LocalTens
 }
 
 template <typename T>
-__aicore__ inline void DataCopyPad2D(const GlobalTensor<T> dst, const LocalTensor<T> src, uint32_t dim1, uint32_t dim0,
-    uint32_t srcFullDim0, uint32_t dstFullDim0)
+__aicore__ inline void DataCopyPad2D(const GlobalTensor<T> &dst, const LocalTensor<T> &src, uint32_t dim1,
+                                     uint32_t dim0, uint32_t srcFullDim0, uint32_t dstFullDim0)
 {
     DataCopyExtParams params;
     params.blockCount = dim1;
@@ -180,7 +189,7 @@ __aicore__ inline void DataCopyPad2D(const GlobalTensor<T> dst, const LocalTenso
     params.srcStride = CeilDiv((srcFullDim0 - dim0) * sizeof(T), static_cast<uint64_t>(ONE_BLK_SIZE));
     params.dstStride = (dstFullDim0 - dim0) * sizeof(T);
     SHORT_MIX_LOG("dim1 %d dim0 %d dstFullDim0 %d blockCount %d blockLen %d srcStride %d dstStride %d", dim1, dim0,
-        dstFullDim0, params.blockCount, params.blockLen, params.srcStride, params.dstStride);
+                  dstFullDim0, params.blockCount, params.blockLen, params.srcStride, params.dstStride);
     DataCopyPad(dst, src, params);
 }
 
@@ -211,9 +220,12 @@ __aicore__ inline void InitAtomicAddr(const GlobalTensor<T> dst, uint64_t initTo
     }
 }
 
-template <HardEvent event> class SyncProcessor {
+template <HardEvent event>
+class SyncProcessor {
 public:
-    __aicore__ inline SyncProcessor() {}
+    __aicore__ inline SyncProcessor()
+    {
+    }
     TEventID eventIds_[DOUBLE_BUFFER_NUM];
     uint32_t doubleBufferNum_ = DOUBLE_BUFFER_NUM;
     uint64_t setTaskId_ = 0;
@@ -271,5 +283,5 @@ struct MatmulL1GmType : MatmulType<POSITION, FORMAT, TYPE, ISTRANS, LAYOUT, IBSH
     constexpr static TPosition srcPos = TPosition::GM;
 };
 
-}
+}  // namespace WeightQuantBatchMatmulV2
 #endif

@@ -62,7 +62,7 @@ protected:
     __aicore__ inline void CubeProcess(const BasicBlockOffsetParam &offsetParam, uint64_t antiquantRealK,
                                        uint64_t kMte2Offset, uint64_t antiquantKOffset, uint64_t mte2RealK);
 
-    BasicBlockLibVectorAntiQuantCompute<xType, wType, wqmmConfig, vecConfig> vectorCompute_;
+    BasicBlockLibVectorAntiQuantCompute<xType, wType, xType, yType, wqmmConfig, vecConfig> vectorCompute_;
     using MMImpl = MatmulImpl<MatmulL1GmType<TPosition::TSCM, CubeFormat::NZ, xType, wqmmConfig.aTrans>,
                               MatmulL1GmType<TPosition::TSCM, CubeFormat::NZ, xType, wqmmConfig.bTrans>,
                               MatmulType<TPosition::GM, CubeFormat::ND, yType>,
@@ -114,7 +114,8 @@ WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig
     if ASCEND_IS_AIC {
         cubeCompute_.UpdateGlobalAddr(x, y, bias, quantScale, hasBias);
     } else {
-        vectorCompute_.UpdateGlobalAddr(weight, antiquantScale, antiquantOffset, weightL2Cacheable);
+        vectorCompute_.UpdateGlobalAddr(weight, antiquantScale, antiquantOffset, nullptr, nullptr, nullptr,
+                                        weightL2Cacheable);
     }
 }
 
