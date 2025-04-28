@@ -980,7 +980,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     if constexpr (IS_TND) {
         int64_t actualS1Len = 0;
         int64_t actualS2Len = 0;
-        bOffset = runInfo.lastBatchTotalS2BOffsetForDv;
+        bOffset = runInfo.lastBatchTotalS2BOffset;
         s2Offset = runInfo.s2CvBegin * constInfo.commonConstInfo.n2D;
         n2Offset = runInfo.commonRunInfo.n2oIdx * constInfo.commonConstInfo.dSize;
     } else {
@@ -1013,7 +1013,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     if constexpr (IS_TND) {
         int64_t actualS1Len = 0;
         int64_t actualS2Len = 0;
-        bOffset = runInfo.lastBatchTotalS2BOffset;
+        bOffset = runInfo.lastBatchTotalS2BOffsetForDv;
         s2Offset = runInfo.s2CvBegin * constInfo.commonConstInfo.n2Dv;
         n2Offset = runInfo.commonRunInfo.n2oIdx * constInfo.commonConstInfo.dSizeV;
     } else {

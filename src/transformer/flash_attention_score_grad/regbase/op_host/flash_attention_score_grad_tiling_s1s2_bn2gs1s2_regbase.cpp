@@ -344,38 +344,41 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::QuantScaleShapeVal
     auto deqScaleOShape = context_->GetOptionalInputShape(static_cast<size_t>(InputIndex::D_SCALE_O));
     if (deqScaleQShape != nullptr && deqScaleKShape != nullptr && deqScaleVShape != nullptr && deqScaleDyShape != nullptr 
         && deqScaleOShape != nullptr) {
-        OPS_LOG_E_IF(!(deqScaleQShape->GetStorageShape() == deqScaleDyShape->GetStorageShape() && deqScaleDyShape->GetStorageShape() == deqScaleOShape->GetStorageShape()),
-            context_, return ge::GRAPH_FAILED, "deqScaleQShape, deqScaleDyShape and deqScaleOShape are not equal.");
-        OPS_LOG_E_IF(deqScaleKShape->GetStorageShape() != deqScaleVShape->GetStorageShape(),
-            context_, return ge::GRAPH_FAILED, "deqScaleKShape nd deqScaleVShape are not equal.");
+        auto deqScaleQStorageShape = deqScaleQShape->GetStorageShape();
+        auto deqScaleKStorageShape = deqScaleKShape->GetStorageShape();
+        auto deqScaleVStorageShape = deqScaleVShape->GetStorageShape();
+        auto deqScaleDyStorageShape = deqScaleDyShape->GetStorageShape();
+        auto deqScaleOStorageShape = deqScaleOShape->GetStorageShape();
 
-        int64_t deqScaleQDimNum = deqScaleQShape->GetStorageShape().GetDimNum();
+        int64_t deqScaleQDimNum = deqScaleQStorageShape.GetDimNum();
         if (deqScaleQDimNum != 0) {
             OPS_LOG_E_IF(deqScaleQDimNum != DEQUANT_SCALE_SHAPE_DIM,
                 context_, return ge::GRAPH_FAILED, "Invalid deqScaleQ dimNum [%ld], only support 4 dims.", deqScaleQDimNum);
-            int64_t deqScaleQDim0 = deqScaleQShape->GetStorageShape().GetDim(INPUT_DIM_0);
-            int64_t deqScaleQDim1 = deqScaleQShape->GetStorageShape().GetDim(INPUT_DIM_1);
-            int64_t deqScaleQDim2 = deqScaleQShape->GetStorageShape().GetDim(INPUT_DIM_2);
-            int64_t deqScaleQDim3 = deqScaleQShape->GetStorageShape().GetDim(INPUT_DIM_3);
+            int64_t deqScaleQDim0 = deqScaleQStorageShape.GetDim(INPUT_DIM_0);
+            int64_t deqScaleQDim1 = deqScaleQStorageShape.GetDim(INPUT_DIM_1);
+            int64_t deqScaleQDim2 = deqScaleQStorageShape.GetDim(INPUT_DIM_2);
+            int64_t deqScaleQDim3 = deqScaleQStorageShape.GetDim(INPUT_DIM_3);
             OPS_LOG_E_IF(deqScaleQDim0 != fBaseParams.b || deqScaleQDim1 != fBaseParams.n1 ||
                 deqScaleQDim2 != (fBaseParams.s1 + QUANT_BLOCK_SIZE - 1) / QUANT_BLOCK_SIZE || deqScaleQDim3 != 1, context_, return ge::GRAPH_FAILED,
-                 "Invalid deqScaleQ shape [%ld,%ld,%ld,%ld], only support [B,N1,ceil(S1/128),1].", deqScaleQDim0, deqScaleQDim1,
-                 deqScaleQDim2, deqScaleQDim3);
+                "Invalid deqScaleQ shape [%ld,%ld,%ld,%ld], only support [B,N1,ceil(S1/128),1].", deqScaleQDim0, deqScaleQDim1, deqScaleQDim2, deqScaleQDim3);
         }
-
-        int64_t deqScaleKDimNum = deqScaleKShape->GetStorageShape().GetDimNum();
+        int64_t deqScaleKDimNum = deqScaleKStorageShape.GetDimNum();
         if (deqScaleKDimNum != 0) {
             OPS_LOG_E_IF(deqScaleKDimNum != DEQUANT_SCALE_SHAPE_DIM,
                 context_, return ge::GRAPH_FAILED, "Invalid deqScaleK dimNum [%ld], only support 4 dims.", deqScaleKDimNum);
-            int64_t deqScaleKDim0 = deqScaleKShape->GetStorageShape().GetDim(INPUT_DIM_0);
-            int64_t deqScaleKDim1 = deqScaleKShape->GetStorageShape().GetDim(INPUT_DIM_1);
-            int64_t deqScaleKDim2 = deqScaleKShape->GetStorageShape().GetDim(INPUT_DIM_2);
-            int64_t deqScaleKDim3 = deqScaleKShape->GetStorageShape().GetDim(INPUT_DIM_3);
+            int64_t deqScaleKDim0 = deqScaleKStorageShape.GetDim(INPUT_DIM_0);
+            int64_t deqScaleKDim1 = deqScaleKStorageShape.GetDim(INPUT_DIM_1);
+            int64_t deqScaleKDim2 = deqScaleKStorageShape.GetDim(INPUT_DIM_2);
+            int64_t deqScaleKDim3 = deqScaleKStorageShape.GetDim(INPUT_DIM_3);
             OPS_LOG_E_IF(deqScaleKDim0 != fBaseParams.b || deqScaleKDim1 != fBaseParams.n2 ||
                 deqScaleKDim2 != (fBaseParams.s2 + QUANT_BLOCK_SIZE - 1) / QUANT_BLOCK_SIZE || deqScaleKDim3 != 1, context_, return ge::GRAPH_FAILED,
-                 "Invalid deqScaleK shape [%ld,%ld,%ld,%ld], only support [B,N2,ceil(S2/128),1].", deqScaleKDim0, deqScaleKDim1,
-                 deqScaleKDim2, deqScaleKDim3);
+                "Invalid deqScaleK shape [%ld,%ld,%ld,%ld], only support [B,N2,ceil(S2/128),1].", deqScaleKDim0, deqScaleKDim1, deqScaleKDim2, deqScaleKDim3);
         }
+
+        OPS_LOG_E_IF(!(deqScaleQStorageShape == deqScaleDyStorageShape && deqScaleDyStorageShape == deqScaleOStorageShape),
+            context_, return ge::GRAPH_FAILED, "deqScaleQShape, deqScaleDyShape and deqScaleOShape are not equal, only support [B,N1,ceil(S1/128),1]");
+        OPS_LOG_E_IF(deqScaleKStorageShape != deqScaleVStorageShape,
+            context_, return ge::GRAPH_FAILED, "deqScaleKShape and deqScaleVShape are not equal, only support [B,N2,ceil(S2/128),1]");
     }
     return ge::GRAPH_SUCCESS;
 }

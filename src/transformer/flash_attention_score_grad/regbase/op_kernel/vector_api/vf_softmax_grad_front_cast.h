@@ -640,6 +640,9 @@ __aicore__ inline void MySoftmaxGradFrontCast(const LocalTensor<T> &dstTensor, c
 
             uint32_t tailSize = realN > fullExeSize ? (realN % fullExeSize) : 0;
             uint32_t reduceSize = (tailSize == 0) ? 0 : (tailSize + 1) >> 1;
+            if (realN == fullExeSize * 2) {
+                reduceSize = (fullExeSize + 1) >> 1;
+            }
             
             __VEC_SCOPE__
             {
@@ -728,8 +731,11 @@ __aicore__ inline void MySoftmaxGradFrontCast(const LocalTensor<T> &dstTensor, c
             uint64_t srcLocalIntTail = srcTensor.GetPhyAddr() + fullExeSize * 2 * sizeof(T1);
             uint64_t gradLocalIntTail = gradTensor.GetPhyAddr() + fullExeSize * 2 * sizeof(T1);
 
-            uint32_t tailSize = realN > (fullExeSize * 2) ? (realN % fullExeSize) : 0;
+            uint32_t tailSize = realN > fullExeSize * 2 ? (realN % fullExeSize) : 0;
             uint32_t reduceSize = (tailSize == 0) ? 0 : (tailSize + 1) >> 1;
+            if (realN == fullExeSize * 3) {
+                reduceSize = (fullExeSize + 1) >> 1;
+            }
 
             __VEC_SCOPE__
             {
@@ -846,8 +852,11 @@ __aicore__ inline void MySoftmaxGradFrontCast(const LocalTensor<T> &dstTensor, c
             uint64_t srcLocalIntTail = srcTensor.GetPhyAddr() + fullExeSize * 3 * sizeof(T1);
             uint64_t gradLocalIntTail = gradTensor.GetPhyAddr() + fullExeSize * 3 * sizeof(T1);
 
-            uint32_t tailSize = realN > (fullExeSize * 3) ? (realN % fullExeSize) : 0;
+            uint32_t tailSize = realN > fullExeSize * 3 ? (realN % fullExeSize) : 0;
             uint32_t reduceSize = (tailSize == 0) ? 0 : (tailSize + 1) >> 1;
+            if (realN == fullExeSize * 4) {
+                reduceSize = (fullExeSize + 1) >> 1;
+            }
 
             __VEC_SCOPE__
             {

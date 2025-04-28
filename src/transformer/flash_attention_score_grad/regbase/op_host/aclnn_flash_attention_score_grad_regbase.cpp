@@ -723,82 +723,6 @@ static inline const aclTensor *GeneratePaddings(int32_t dimNum, int32_t padNum, 
     return padTensor;
 }
 
-static aclnnStatus PaddingValueDim(FagTensorInput &tensorInput,
-                                          FagInShapeInfo fagShape, FagShapeArray fagShapeArray, aclOpExecutor *executor)
-{
-    if (!(fagShape.needPadValueD)) {
-        return ACLNN_SUCCESS;
-    }
-
-    if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
-        *(tensorInput.valueCngs) = l0op::Reshape(*(tensorInput.valueCngs), fagShapeArray.valueReshapeBefore, executor);
-        CHECK_RET(*(tensorInput.valueCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        *(tensorInput.dyCngs) = l0op::Reshape(*(tensorInput.dyCngs), fagShapeArray.attenInReshapeBefore, executor);
-        CHECK_RET(*(tensorInput.dyCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        *(tensorInput.attentionInOptionalCngs) = l0op::Reshape(*(tensorInput.attentionInOptionalCngs),
-            fagShapeArray.attenInReshapeBefore, executor);
-        CHECK_RET(*(tensorInput.attentionInOptionalCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    }
-
-    int32_t dimNum = (fagShape.inputLayoutStr == "TND") ? DIM_NUM_3 : DIM_NUM_4;
-    auto paddings = GeneratePaddings(dimNum, fagShape.dDim - fagShape.dvDim, executor);
-    *(tensorInput.valueCngs) = l0op::Pad(*(tensorInput.valueCngs), paddings, executor);
-    CHECK_RET(*(tensorInput.valueCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-
-    *(tensorInput.dyCngs) = l0op::Pad(*(tensorInput.dyCngs), paddings, executor);
-    CHECK_RET(*(tensorInput.dyCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-
-    *(tensorInput.attentionInOptionalCngs) = l0op::Pad(*(tensorInput.attentionInOptionalCngs), paddings, executor);
-    CHECK_RET(*(tensorInput.attentionInOptionalCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-
-    if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
-        *(tensorInput.valueCngs) = l0op::Reshape(*(tensorInput.valueCngs), fagShapeArray.valueReshapeAfter, executor);
-        CHECK_RET(*(tensorInput.valueCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        *(tensorInput.dyCngs) = l0op::Reshape(*(tensorInput.dyCngs), fagShapeArray.attenInReshapeAfter, executor);
-        CHECK_RET(*(tensorInput.dyCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        *(tensorInput.attentionInOptionalCngs) = l0op::Reshape(*(tensorInput.attentionInOptionalCngs),
-            fagShapeArray.attenInReshapeAfter, executor);
-        CHECK_RET(*(tensorInput.attentionInOptionalCngs) != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    }
-
-    return ACLNN_SUCCESS;
-}
-
-static aclnnStatus SliceDvOut(std::array<const aclTensor *, l0op::MAX_FAG_OUTPUT_CNT> &fagOut,
-                              FagInShapeInfo fagShape, FagShapeArray fagShapeArray, aclOpExecutor *executor)
-{
-    if (!(fagShape.needPadValueD)) {
-        return ACLNN_SUCCESS;
-    }
-
-    if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
-        fagOut[DV_OUT_IDX] = l0op::Reshape(fagOut[DV_OUT_IDX], fagShapeArray.dvReshapeBefore, executor);
-        CHECK_RET(fagOut[DV_OUT_IDX] != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    }
-
-    FVector<int64_t, MAX_DIM_NUM> dvOutSizeVector = ToShapeVector(fagOut[DV_OUT_IDX]->GetViewShape());
-    dvOutSizeVector.back() -= fagShape.dDim - fagShape.dvDim;
-    auto dvOutSize = executor->AllocIntArray(dvOutSizeVector.data(), dvOutSizeVector.size());
-    if (fagShape.inputLayoutStr != "TND") {
-        FVector<int64_t, DIM_NUM_4> offsets(DIM_NUM_4, 0);
-        fagOut[DV_OUT_IDX] = l0op::Slice(fagOut[DV_OUT_IDX], executor->AllocIntArray(offsets.data(), offsets.size()),
-                                dvOutSize, executor); // 2: dv
-        CHECK_RET(fagOut[DV_OUT_IDX] != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    } else {
-        FVector<int64_t, DIM_NUM_3> offsets(DIM_NUM_3, 0);
-        fagOut[DV_OUT_IDX] = l0op::Slice(fagOut[DV_OUT_IDX], executor->AllocIntArray(offsets.data(), offsets.size()),
-                                dvOutSize, executor); // 2: dv
-        CHECK_RET(fagOut[DV_OUT_IDX] != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    }
-    
-    if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
-        fagOut[DV_OUT_IDX] = l0op::Reshape(fagOut[DV_OUT_IDX], fagShapeArray.dvReshapeAfter, executor);
-        CHECK_RET(fagOut[DV_OUT_IDX] != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    }
-
-    return ACLNN_SUCCESS;
-}
-
 static aclnnStatus TransposeInputTensor(FagTensorInput &tensorInput,
                                         FagInShapeInfo fagShape, aclOpExecutor *executor)
 {
@@ -891,12 +815,8 @@ static aclnnStatus PreFlashAttentionScoreGrad(FagTensorInput &tensorInput,
         fagShape, fagShapeArray, executor);
     GetKvUnequalReshapeArray(*(tensorInput.valueCngs), fagShape, fagShapeArray, executor);
 
-    // KV Dim不等长时，将HeadDim Padding到与K相同
-    auto ret = PaddingValueDim(tensorInput, fagShape, fagShapeArray, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ret);
-
     // 将输入tensor从三维扩展成四维
-    ret = ReshapeInputTensor(tensorInput, fagShape, fagShapeArray, false, executor);
+    auto ret = ReshapeInputTensor(tensorInput, fagShape, fagShapeArray, false, executor);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
     // 执行D轴Padding到对齐值
@@ -934,10 +854,6 @@ static aclnnStatus PostFlashAttentionScoreGrad(std::array<const aclTensor *, l0o
 
     // 将输出tensor由四维还原成三维
     ret = ReshapeOutputTensor(fagOut, fagShape, fagShapeArray, false, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ret);
-
-    // KV不等长时，将dVOut HeadDim还原
-    ret = SliceDvOut(fagOut, fagShape, fagShapeArray, executor);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
     // 如果出参是非连续Tensor，需要把计算完的连续Tensor转非连续
