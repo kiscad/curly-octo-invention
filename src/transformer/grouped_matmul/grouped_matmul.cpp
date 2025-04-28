@@ -15,7 +15,8 @@
 #include "grouped_matmul_utils.h"
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
 #if defined(V310_GMM_QUANT_MX)
-#include "910_95/quant_adaptive_sliding_window_templates/grouped_matmul_asw_kernel.h"
+#include "910_95/quant_adaptive_sliding_window_templates/gqmm_cube_on_the_fly.h"
+#include "910_95/quant_adaptive_sliding_window_templates/gqmm_mix_mx_scale_trans.h"
 #endif
 #if defined(V310_GMM_ANTI_QUANT)
 #include "910_95/weight_quant_basic_block/grouped_matmul_weight_quant_basic_controller.h"
@@ -173,7 +174,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         op.Process();                                                                                            \
     } while (0)
 
-#define GMM_QUANT_AIC_ONLY_IMPL_CLASS(transposeX1, transposeX2, templateClass)                                     \
+#define GMM_QUANT_IMPL_CLASS(transposeX1, transposeX2, templateClass)                                              \
     do {                                                                                                           \
         templateClass<DTYPE_X, DTYPE_WEIGHT, DTYPE_BIAS, DTYPE_SCALE, DTYPE_Y, wFormat,                            \
                       transposeX1, transposeX2> op;                                                                \
@@ -197,9 +198,12 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
 #ifndef __CCE_KT_TEST__
 #if defined(V310_GMM_QUANT_MX) // mxfpx
-    if (TILING_KEY_IS(2)) { // transX = false, transW = true, groupType = 0
+    if (TILING_KEY_IS(1)) { // transX = true, transW = false, groupType = 2
+        KERNEL_TASK_TYPE(1, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_QUANT_IMPL_CLASS(true, false, GmmMixMxScaleTransASWKernel);
+    } else if (TILING_KEY_IS(2)) { // transX = false, transW = true, groupType = 0
         KERNEL_TASK_TYPE(2, KERNEL_TYPE_AIC_ONLY);
-        GMM_QUANT_AIC_ONLY_IMPL_CLASS(false, true, GmmASWKernel);
+        GMM_QUANT_IMPL_CLASS(false, true, GmmASWKernel);
     }
 #endif
 #if defined(V310_GMM_ANTI_QUANT)

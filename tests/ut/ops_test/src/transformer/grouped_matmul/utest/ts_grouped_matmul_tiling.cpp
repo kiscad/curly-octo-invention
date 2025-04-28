@@ -592,6 +592,36 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
                GenTensorList("y", {{256, 128}}, ge::DataType::DT_BF16)},
               GenTensor("per_token_scale", {256, 16}, ge::DataType::DT_FLOAT8_E8M0),
               GenTensor("group_list", {4}, ge::DataType::DT_INT64), {64, 64, 64, 64}, 2, -1, true, false, 0, 1, 0),
+        0),
+    GroupedMatmulCase(
+        "GroupedQuantMM_Case0", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 1, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{960, 2068}}, ge::DataType::DT_FLOAT8_E5M2),
+               GenTensorList("weight", {{960, 1014}}, ge::DataType::DT_FLOAT8_E5M2),
+               GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{30, 1014}}, ge::DataType::DT_FLOAT8_E8M0),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{1, 2068, 1014}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {30, 2068}, ge::DataType::DT_FLOAT8_E8M0),
+              GenTensor("group_list", {4}, ge::DataType::DT_INT64), {0,}, 2, -1, false, true, 2, 1, 0),
+        0),
+    GroupedMatmulCase(
+        "GroupedQuantMM_Case0", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 1, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{8192, 7168}}, ge::DataType::DT_FLOAT8_E5M2),
+               GenTensorList("weight", {{8192, 2048}}, ge::DataType::DT_FLOAT8_E5M2),
+               GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{256, 2048}}, ge::DataType::DT_FLOAT8_E8M0),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{4, 7168, 2048}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {256, 7168}, ge::DataType::DT_FLOAT8_E8M0),
+              GenTensor("group_list", {4}, ge::DataType::DT_INT64), {64, 0, 7168, 64}, 2, -1, false, true, 2, 1, 0),
         0));
 
 INSTANTIATE_TEST_SUITE_P(GroupedMatmul_David, Ts_GroupedMatmul_WithParam_Ascend910_9591, Tc_Gmm_Tiling_Case_David);

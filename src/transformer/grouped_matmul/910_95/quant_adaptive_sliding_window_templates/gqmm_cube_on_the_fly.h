@@ -9,23 +9,16 @@
  */
 
 /*!
- * \file grouped_matmul_asw_kernel.h
+ * \file gqmm_cube_on_the_fly.h
  * \brief
  */
-#ifndef GROUPED_MATMUL_ASW_KERNEL_H
-#define GROUPED_MATMUL_ASW_KERNEL_H
+#ifndef GQMM_CUBE_ON_THE_FLY_H
+#define GQMM_CUBE_ON_THE_FLY_H
 
-#include "quant_asw_block_sch.h"
-#include "../../grouped_matmul_utils.h"
+#include "quant_block_sch.h"
 #include "quant_utils.h"
+#include "../../grouped_matmul_utils.h"
 
-constexpr uint64_t CUBE_BLOCK = 16;
-constexpr uint64_t INNER_AXIS_MIN_SPLIT_VAL = 64;
-
-#define LOCAL_TEMPLATE_CLASS_PARAMS                                                                              \
-    template <class xType, class wType, class biasType, class scaleType, class yType, CubeFormat wFormat,        \
-              bool aTrans, bool bTrans>
-#define LOCAL_TEMPLATE_FUNC_PARAMS xType, wType, biasType, scaleType, yType, wFormat, aTrans, bTrans
 namespace AscendC {
 
 LOCAL_TEMPLATE_CLASS_PARAMS
@@ -39,9 +32,10 @@ public:
     __aicore__ inline void Process();
 
 protected:
+    __aicore__ inline void InitAddrAndParams(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR scale, GM_ADDR groupList,
+                                             GM_ADDR perTokenScale, GM_ADDR y, TILING_TYPE *gmmArrayAddrIn);
     __aicore__ inline void UpdateMMGlobalAddr();
-    __aicore__ inline void SetMNK(int32_t splitValue, uint32_t groupIdx, int32_t &mSize, int32_t &nSize,
-                                  int32_t &kSize);
+    __aicore__ inline void SetMNK(uint32_t groupIdx, int32_t &mSize, int32_t &nSize, int32_t &kSize);
     __aicore__ inline void CalcTailTile(uint64_t mTail, uint64_t nTail);
     __aicore__ inline void SetMMParaAndCompute();
     __aicore__ inline bool IsLastGroupAndNeedSplit(uint32_t groupIdx);
@@ -100,9 +94,19 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::Init(GM_ADDR x,
     mmTilingData_ = mmTilingDataIn;
     gmmBaseParams_ = gmmBaseParamsIn;
     blockIdx_ = GetBlockIdx();
-    groupNum_ = gmmBaseParams_->groupNum;
     mm_.SetSubBlockIdx(0);
     mm_.Init(mmTilingData_, que);
+    InitAddrAndParams(x, weight, bias, scale, groupList, perTokenScale, y, gmmArrayAddrIn);
+}
+
+LOCAL_TEMPLATE_CLASS_PARAMS
+__aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::InitAddrAndParams(GM_ADDR x, GM_ADDR weight,
+                                                                                   GM_ADDR bias, GM_ADDR scale,
+                                                                                   GM_ADDR groupList,
+                                                                                   GM_ADDR perTokenScale, GM_ADDR y,
+                                                                                   TILING_TYPE *gmmArrayAddrIn)
+{
+    groupNum_ = gmmBaseParams_->groupNum;
     block_.template Init<true>(mmTilingData_, blockIdx_);
     xTensorPtr_ = x;
     weightTensorPtr_ = weight;
@@ -137,31 +141,31 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::UpdateMMGlobalA
 }
 
 LOCAL_TEMPLATE_CLASS_PARAMS
-__aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::SetMNK(int32_t splitValue, uint32_t groupIdx,
-                                                                        int32_t &mSize, int32_t &nSize,
-                                                                        int32_t &kSize) {
-    uint32_t singleWeight = gmmBaseParams_->singleWeight;
-    uint32_t singleX = gmmBaseParams_->singleX;
-    uint32_t singleY = gmmBaseParams_->singleY;
-    bool isAllSingleTensor = singleWeight == 1 && singleX == 1 && singleY == 1;
-    uint32_t valueIdx = isAllSingleTensor ? 0 : groupIdx;
-    if (gmmBaseParams_->groupType == 0) {
-        mSize = splitValue;
-        kSize = kListGm_[valueIdx];
-        nSize = nListGm_[valueIdx];
-        return;
+__aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::SetMNK(uint32_t groupIdx, int32_t &mSize,
+                                                                        int32_t &nSize, int32_t &kSize)
+{
+    int32_t splitValue =
+        GROUPED_MATMUL::GetSplitValueFromGroupList(groupIdx, preOffset_, gmmBaseParams_, groupListGlobal_);
+    switch (gmmBaseParams_->groupType) {
+        case (QuantUtils::SPLIT_M): {
+            mSize = splitValue;
+            uint32_t valueIdx = gmmBaseParams_->singleWeight == 1 ? 0 : groupIdx;
+            kSize = kListGm_[valueIdx];
+            nSize = nListGm_[valueIdx];
+            break;
+        }
+        case (QuantUtils::SPLIT_K): {
+            mSize = gmmBaseParams_->singleX == 1 ? mListGm_[0] : mListGm_[groupIdx];
+            kSize = splitValue;
+            nSize = gmmBaseParams_->singleWeight == 1 ? nListGm_[0] : nListGm_[groupIdx];
+            break;
+        }
+        default: {
+            mSize = mListGm_[groupIdx];
+            kSize = kListGm_[groupIdx];
+            nSize = nListGm_[groupIdx];
+        }
     }
-
-    if (gmmBaseParams_->groupType == 2) {
-        mSize = mListGm_[valueIdx];
-        kSize = splitValue;
-        nSize = nListGm_[valueIdx];
-        return;
-    }
-
-    mSize = mListGm_[groupIdx];
-    kSize = kListGm_[groupIdx];
-    nSize = nListGm_[groupIdx];
     return;
 }
 
@@ -177,15 +181,15 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::CalcTailTile(ui
     }
 
     // 初始化最小 tile 大小
-    uint64_t mMin = CUBE_BLOCK;
-    uint64_t nMin = CUBE_BLOCK;
+    uint64_t mMin = QuantUtils::CUBE_BLOCK;
+    uint64_t nMin = QuantUtils::CUBE_BLOCK;
 
     // 根据矩阵是否转置调整最小 tile 大小
     if constexpr (aTrans) {
-        mMin = INNER_AXIS_MIN_SPLIT_VAL;
+        mMin = QuantUtils::INNER_AXIS_MIN_SPLIT_VAL;
     }
     if constexpr (!bTrans) {
-        nMin = INNER_AXIS_MIN_SPLIT_VAL;
+        nMin = QuantUtils::INNER_AXIS_MIN_SPLIT_VAL;
     }
 
     // 计算 mTile 和 nTile，尽可能让m,n方向切分数一致
@@ -230,13 +234,11 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::Process()
     }
 
     for (uint32_t groupIdx = 0; groupIdx < groupNum_; ++groupIdx) {
-        int32_t mSize = 0;
-        int32_t nSize = 0;
-        int32_t kSize = 0;
+        int32_t mSize;
+        int32_t nSize;
+        int32_t kSize;
         // 更新group内的输入参数M,N,K
-        int32_t splitValue = GROUPED_MATMUL::GetSplitValueFromGroupList(groupIdx, preOffset_, gmmBaseParams_,
-                                                                        groupListGlobal_);
-        SetMNK(splitValue, groupIdx, mSize, nSize, kSize);
+        SetMNK(groupIdx, mSize, nSize, kSize);
         block_.template UpdateGroupOffset<QuantUtils::IsMxType<scaleType>()>(mSize, nSize, kSize);
         if (mSize <= 0 || kSize <= 0 || nSize <= 0) {
             continue;
@@ -282,4 +284,4 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::SetMMParaAndCom
     mm_.GetTensorC(yGlobal_[block_.offset_.offsetC]);
 }
 }
-#endif // GROUPED_MATMUL_ASW_KERNEL_H
+#endif // GQMM_CUBE_ON_THE_FLY_H

@@ -23,6 +23,7 @@ constexpr uint32_t BASIC_BLOCK_SIZE_256 = 256;
 constexpr uint32_t BASIC_BLOCK_SIZE_128 = 128;
 constexpr uint64_t CUBE_BLOCK = 16;
 constexpr uint64_t L1_ALIGN_SIZE = 32;
+constexpr uint64_t UB_ALIGN_SIZE = 32;
 constexpr uint64_t CUBE_REDUCE_BLOCK = 32;
 constexpr uint32_t DATA_SIZE_L0C = 4;
 constexpr uint32_t SCALER_FACTOR_MAX = 127;
@@ -30,6 +31,7 @@ constexpr uint32_t SCALER_FACTOR_MIN = 1;
 constexpr uint32_t SCALER_FACTOR_DEFAULT = 1;
 constexpr uint32_t SCALER_FACTOR_B_BIT = 8;
 constexpr uint64_t MTE2_MIN_LOAD_SIZE_V100 = 32 * 1024;
+constexpr uint64_t MAX_REPEAT_TIMES = 255;  // InitOutput接口取值
 }  // namespace
 
 namespace optiling {
@@ -132,6 +134,9 @@ ge::graphStatus GroupedQbmmTiling::DoLibApiTiling()
     tilingData_.mmTilingData.set_dbL0B(2);  // db switch, 1: off, 2: on
     tilingData_.mmTilingData.set_dbL0C(basicTiling_.dbL0c);
     if (inputParams_.isMxPerGroup) {
+        if (tilingData_.gmmBaseParams.get_groupType() == SPLIT_K) {
+            tilingData_.mmTilingData.set_dbL0C(1);  // mx K轴分组目前不支持L0C开DB，后续新需求
+        }
         if (basicTiling_.scaleFactorA >= SCALER_FACTOR_MIN && basicTiling_.scaleFactorA <= SCALER_FACTOR_MAX &&
             basicTiling_.scaleFactorB >= SCALER_FACTOR_MIN && basicTiling_.scaleFactorB <= SCALER_FACTOR_MAX) {
             tilingData_.mmTilingData.set_mxTypePara((basicTiling_.scaleFactorB << SCALER_FACTOR_B_BIT) +
@@ -147,7 +152,7 @@ ge::graphStatus GroupedQbmmTiling::DoLibApiTiling()
 
 uint64_t GroupedQbmmTiling::GetTilingKey() const
 {
-    return 2;  // 2 is tilingkey of mxfp8, hard-coded temporarily.
+    return (inputParams_.transB << 1) + inputParams_.transA;
 }
 
 ge::graphStatus GroupedQbmmTiling::GetWorkspaceSize()
@@ -297,6 +302,11 @@ void GroupedQbmmTiling::CalStepKs()
     if (basicTiling_.stepKb > basicTiling_.stepKa && basicTiling_.stepKb * basicTiling_.baseK < inputParams_.kSize) {
         basicTiling_.stepKb = basicTiling_.stepKb / basicTiling_.stepKa * basicTiling_.stepKa;
     }
+    // MX K轴分组要A/B保持一致
+    if (inputParams_.isMxPerGroup && gmmTiling_.tilingData.gmmBaseParams.get_groupType() == SPLIT_K) {
+        basicTiling_.stepKa = std::min(basicTiling_.stepKa, basicTiling_.stepKb);
+        basicTiling_.stepKb = basicTiling_.stepKa;
+    }
 
     basicTiling_.depthA1 = basicTiling_.stepKa * DB_SIZE;
     basicTiling_.depthB1 = basicTiling_.stepKb * DB_SIZE;
@@ -312,6 +322,9 @@ void GroupedQbmmTiling::CalScaleFactors()
         GetSizeWithDataType(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE) * basicTiling_.baseN, inputParams_.scaleDtype);
     uint64_t biasDtypeSize = ge::GetSizeByDataType(inputParams_.biasDtype);
     uint64_t baseBiasSize = inputParams_.hasBias ? basicTiling_.baseN * biasDtypeSize : 0;
+    uint64_t leftL1sie =
+        aicoreParams_.l1Size - (basicTiling_.depthA1 * baseASize + basicTiling_.depthB1 * baseBSize + baseBiasSize);
+    uint32_t scaleInit = leftL1sie / (basicTiling_.depthA1 * baseScaleASize + basicTiling_.depthB1 * baseScaleBSize);
 
     // 计算scaleFactorA, scaleFactorB
     // 来自K轴的约束
@@ -326,10 +339,22 @@ void GroupedQbmmTiling::CalScaleFactors()
     basicTiling_.scaleFactorA = std::min(scaleFactorAMax, basicTiling_.scaleFactorA);
     basicTiling_.scaleFactorB = std::min(scaleFactorBMax, basicTiling_.scaleFactorB);
 
+    // scale ub->L1需要受到L1和UB的buffer限制，并且为了减少硬同步次数和kernel少scalar写法，需要保证scaleKA=scaleKB
+    if (inputParams_.transA && !inputParams_.transB) {
+        // UB大小约束
+        // 2: scale在ub中输入输出2份, 大小相同
+        uint64_t ubInSize = (aicoreParams_.ubSize - MAX_REPEAT_TIMES * UB_ALIGN_SIZE) / 2;
+        uint64_t scaleSize = std::max(baseScaleASize, baseScaleBSize) * basicTiling_.depthA1;  // 包含DB
+        basicTiling_.scaleFactorA = std::min(static_cast<uint32_t>(ubInSize / scaleSize), basicTiling_.scaleFactorA);
+        // L1剩余空间大小约束
+        basicTiling_.scaleFactorA = std::min(scaleInit, basicTiling_.scaleFactorA);
+        // scaleFactorA=scaleFactorB约束
+        basicTiling_.scaleFactorA = std::min(basicTiling_.scaleFactorA, basicTiling_.scaleFactorB);
+        basicTiling_.scaleFactorB = basicTiling_.scaleFactorA;
+        return;
+    }
+
     // 来自L1 size 的约束
-    uint64_t leftL1sie =
-        aicoreParams_.l1Size - (basicTiling_.depthA1 * baseASize + basicTiling_.depthB1 * baseBSize + baseBiasSize);
-    uint32_t scaleInit = leftL1sie / (basicTiling_.depthA1 * baseScaleASize + basicTiling_.depthB1 * baseScaleBSize);
     if (basicTiling_.scaleFactorA <= scaleInit && basicTiling_.scaleFactorB > scaleInit) {
         leftL1sie -= (basicTiling_.scaleFactorA * basicTiling_.depthA1 * baseScaleASize);
         basicTiling_.scaleFactorB = std::min(static_cast<uint32_t>(leftL1sie / (basicTiling_.depthB1 * baseScaleBSize)),

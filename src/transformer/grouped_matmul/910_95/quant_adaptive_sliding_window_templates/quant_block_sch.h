@@ -9,11 +9,11 @@
  */
 
 /* !
- * \file quant_asw_block_sch.h
+ * \file quant_block_sch.h
  * \brief
  */
-#ifndef GROUPED_MATMUL_QUANT_ASW_BLOCK_SCH_H
-#define GROUPED_MATMUL_QUANT_ASW_BLOCK_SCH_H
+#ifndef GROUPED_MATMUL_QUANT_BLOCK_SCH_H
+#define GROUPED_MATMUL_QUANT_BLOCK_SCH_H
 
 #include "quant_utils.h"
 
@@ -72,7 +72,7 @@ public:
     __aicore__ inline void UpdateBlockParams(uint64_t roundIdx, bool isLastGroupRound = true);
     template <bool aTrans, bool bTrans>
     __aicore__ inline void CalcGMOffset();
-    template <bool aTrans, bool bTrans, bool isMovScale>
+    template <bool aTrans, bool bTrans>
     __aicore__ inline void CalcGMOffsetForK(uint32_t kIdx);
     __aicore__ inline void ResetAddressOffsets();
     __aicore__ inline uint32_t GetStartBlockIdx() const;
@@ -299,7 +299,7 @@ __aicore__ inline void QuantASWBlockSch::CalcGMOffset()
 }
 
 // 只有mx MIX需要遍历K
-template <bool aTrans, bool bTrans, bool isMovScale>
+template <bool aTrans, bool bTrans>
 __aicore__ inline void QuantASWBlockSch::CalcGMOffsetForK(uint32_t kIdx)
 {
     // 当前仅scaleFactorA=scaleFactorB
@@ -307,16 +307,12 @@ __aicore__ inline void QuantASWBlockSch::CalcGMOffsetForK(uint32_t kIdx)
     uint64_t kScaleOffset = QuantUtils::CeilDiv(kOffset, QuantUtils::MXFP_GROUP_SIZE);
     if constexpr (aTrans) {  // (k, m)
         offset_.offsetA += kOffset * params_.m;
-        if constexpr (isMovScale) {
-            offset_.offsetPerTokenScale += kScaleOffset * params_.m;
-        }
+        offset_.offsetPerTokenScale += kScaleOffset * params_.m;
     }
     if constexpr (!bTrans) {
         offset_.offsetB += kOffset * params_.n;
-        if constexpr (isMovScale) {
-            offset_.offsetScale += kScaleOffset * params_.n;
-        }
+        offset_.offsetScale += kScaleOffset * params_.n;
     }
 }
 }  // namespace GroupedMatmul
-#endif  // GROUPED_MATMUL_QUANT_ASW_BLOCK_SCH_H
+#endif  // GROUPED_MATMUL_QUANT_BLOCK_SCH_H
