@@ -33,6 +33,9 @@ approvers:
 - fang-guocan
 - tang-weiwei2
 - zhengjia_gaffey
+- llim
+- zhanglei_hw
+- luyoubing
 
 reviewers:
 - li-xulong
@@ -78,6 +81,9 @@ reviewers:
 - chenbinbin199309
 - xu-binglin
 - shi-ray
+- llim
+- zhanglei_hw
+- luyoubing
 
 files:
   "blacklist.txt":
