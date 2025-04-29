@@ -1,11 +1,17 @@
-/**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
+/* *
+ * Copyright (c) Huawei Technologies Co., Ltd. 2023-2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 /*!
@@ -17,9 +23,14 @@
 namespace optiling {
 const static int64_t TILING_KEY_DROPLESS_SORT_ONE_CORE = 10001;
 const static int64_t TILING_KEY_DROPLESS_SORT_MULTI_CORE = 10002;
+const static int64_t TILING_KEY_DROPLESS_HIST_REGBASE_SORT_ONE_CORE = 11001;
+const static int64_t TILING_KEY_DROPLESS_HIST_REGBASE_SORT_MULTI_CORE = 11002;
 const static int64_t TILING_KEY_DROP_PAD_MODE_SORT_ONE_CORE = 10011;
 const static int64_t TILING_KEY_DROP_PAD_MODE_SORT_MULTI_CORE = 10012;
+const static int64_t TILING_KEY_DROP_PAD_MODE_HIST_REGBASE_SORT_ONE_CORE = 11011;
+const static int64_t TILING_KEY_DROP_PAD_MODE_HIST_REGBASE_SORT_MULTI_CORE = 11012;
 const static int64_t TILING_KEY_HIGH_PERFORMANCE = 20000;
+const static int64_t HIST_REGBASE_MAX_EXPERT_NUM = 256;
 const static int64_t NUM_TWO = 2;
 const static int64_t NUM_THREE = 3;
 const static int64_t NUM_FOUR = 4;
@@ -47,6 +58,7 @@ const static int64_t OUTOUT_EXPERT_TOKENS_COUNT_OR_CUMSUM = 2;
 const static int64_t OUTOUT_EXPERT_TOKENS_BEFORE_CAPACITY = 3;
 const static int64_t ONE_CORE_SORT_BUFFER = 6;
 const static int64_t EXPERT_TOKENS_COUNT = 2;
+const static int64_t SIMT_UB_SIZE_BYTE = 32 * 1024;
 
 #define CHECK_FAIL(context, cond, ...)                                                                                 \
     do {                                                                                                               \
@@ -86,6 +98,10 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetPlatformInfo()
     uint64_t ubSizePlatForm;
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSizePlatForm);
     aicoreParams_.ubSize = ubSizePlatForm;
+    regBase = ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95;
+    if (regBase) {
+        aicoreParams_.ubSize = ubSizePlatForm - SIMT_UB_SIZE_BYTE;
+    }
     moeInitRoutingTilingData.set_coreNum(aivNum);
     return ge::GRAPH_SUCCESS;
 }
@@ -208,6 +224,9 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetShapeAttrsInfo()
                "The dim number of x and expertIdx should be 2.");
     CHECK_FAIL(context_, xShape.GetDim(0) != expertIdxShape.GetDim(0),
                "The first dim of x and expertIdx should be equal.");
+    CHECK_FAIL(context_, xShape.GetDim(0) < 0, "The first dim of x cannot be less than 0.");
+    CHECK_FAIL(context_, xShape.GetDim(1) < 0, "The second dim of x cannot be less than 0.");
+    CHECK_FAIL(context_, expertIdxShape.GetDim(0) < 0, "The first dim of expertIdx cannot be less than 0.");
     CHECK_FAIL(context_, expertIdxShape.GetDim(1) < 0, "The second dim of expertIdx cannot be less than 0.");
     CHECK_FAIL(context_, activateNum < 0, "The activeNum cannot be less than 0.");
     CHECK_FAIL(context_, expertCapacity < 0, "The expertCapacity cannot be less than 0.");
@@ -315,7 +334,9 @@ ge::graphStatus MoeInitRoutingV2TilingBase::DoOpTiling()
     // SORT32_ALIGN_ELEMENT 32Bytes aligned
     sortLoopMaxElement =
         (aicoreParams_.ubSize) / (sizeof(int32_t) * NUM_TWO * NUM_FOUR) / SORT32_ALIGN_ELEMENT * SORT32_ALIGN_ELEMENT;
-    isFullLoad = IsFullLoad();
+    if (!regBase) {
+        isFullLoad = IsFullLoad();
+    }
     Tiling4VBSCompute();
     Tiling4VMSMiddleCompute();
     Tiling4SortOutCompute();
@@ -336,17 +357,22 @@ uint64_t MoeInitRoutingV2TilingBase::GetTilingKey() const
     if (isFullLoad) {
         return TILING_KEY_HIGH_PERFORMANCE;
     }
+
+    bool histWithRegBase = regBase && expertNum <= HIST_REGBASE_MAX_EXPERT_NUM;
     if (dropPadMode == 0) {
         if (totalLength <= sortLoopMaxElement) { // 排序只用到一个核排序
-            return TILING_KEY_DROPLESS_SORT_ONE_CORE;
+            return histWithRegBase ? TILING_KEY_DROPLESS_HIST_REGBASE_SORT_ONE_CORE : TILING_KEY_DROPLESS_SORT_ONE_CORE;
         } else {
-            return TILING_KEY_DROPLESS_SORT_MULTI_CORE;
+            return histWithRegBase ? TILING_KEY_DROPLESS_HIST_REGBASE_SORT_MULTI_CORE :
+                                     TILING_KEY_DROPLESS_SORT_MULTI_CORE;
         }
     } else {
         if (totalLength <= sortLoopMaxElement) {
-            return TILING_KEY_DROP_PAD_MODE_SORT_ONE_CORE;
+            return histWithRegBase ? TILING_KEY_DROP_PAD_MODE_HIST_REGBASE_SORT_ONE_CORE :
+                                     TILING_KEY_DROP_PAD_MODE_SORT_ONE_CORE;
         } else {
-            return TILING_KEY_DROP_PAD_MODE_SORT_MULTI_CORE;
+            return histWithRegBase ? TILING_KEY_DROP_PAD_MODE_HIST_REGBASE_SORT_MULTI_CORE :
+                                     TILING_KEY_DROP_PAD_MODE_SORT_MULTI_CORE;
         }
     }
     return tilingKey_;
@@ -358,8 +384,9 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetWorkspaceSize()
     size_t sortWorkspaceSize = totalLength * sizeof(float) * NUM_TWO * NUM_THREE; // 排序需要的空间
     size_t scatterWorkspaceSize = totalLength * sizeof(int32_t) * NUM_TWO;
     size_t expertTokenFlagSize = aivNum * 2 * sizeof(int32_t);
-    workspaceSize_ =
-        sortWorkspaceSize + scatterWorkspaceSize + expertTokenFlagSize + SIZE_16 * LENGTH_1024 * LENGTH_1024;
+    size_t expertNumSize = expertNum * sizeof(int32_t);
+    workspaceSize_ = sortWorkspaceSize + scatterWorkspaceSize + expertTokenFlagSize + expertNumSize +
+                     SIZE_16 * LENGTH_1024 * LENGTH_1024;
     return ge::GRAPH_SUCCESS;
 }
 
@@ -368,6 +395,7 @@ ge::graphStatus MoeInitRoutingV2TilingBase::PostTiling()
     context_->SetBlockDim(aivNum);
     size_t *currentWorkspace = context_->GetWorkspaceSizes(1);
     currentWorkspace[0] = workspaceSize_;
+    context_->SetLocalMemorySize(aicoreParams_.ubSize);
     moeInitRoutingTilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(),
                                           context_->GetRawTilingData()->GetCapacity());
     context_->GetRawTilingData()->SetDataSize(moeInitRoutingTilingData.GetDataSize());
@@ -376,7 +404,7 @@ ge::graphStatus MoeInitRoutingV2TilingBase::PostTiling()
 
 void MoeInitRoutingV2TilingBase::Tiling4VBSOneCoreCompute(MoeV2VBSComputeTilingData *tilingData)
 {
-    uint64_t needCoreNum = totalLength <=0 ? 0 : 1;
+    uint64_t needCoreNum = totalLength <= 0 ? 0 : 1;
     tilingData->set_needCoreNum(needCoreNum);
     tilingData->set_perCoreElements(totalLength);
     tilingData->set_perCoreLoops(1);

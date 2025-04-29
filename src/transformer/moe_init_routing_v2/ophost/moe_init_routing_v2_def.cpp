@@ -59,6 +59,7 @@ public:
         this->Attr("expert_tokens_before_capacity_flag").AttrType(OPTIONAL).Bool(false);
         this->AICore().AddConfig("ascend910b");
         this->AICore().AddConfig("ascend910_93");
+        this->AICore().AddConfig("ascend910_95");
     }
 };
 

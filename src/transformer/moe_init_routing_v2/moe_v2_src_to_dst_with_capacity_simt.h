@@ -1,0 +1,124 @@
+/* *
+ * Copyright (c) Huawei Technologies Co., Ltd. 2023-2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* !
+ * \file moe_v2_src_to_dst_with_capacity_simt.h
+ * \brief
+ */
+#ifndef MOE_V2_SRC_TO_DST_WITH_CAPACITY_SIMT_H
+#define MOE_V2_SRC_TO_DST_WITH_CAPACITY_SIMT_H
+
+#include "moe_v2_common.h"
+
+namespace MoeInitRoutingV2 {
+using namespace AscendC;
+
+template <typename T, typename TilingData> class MoeV2SrcToDstWithCapacitySimt {
+public:
+    __aicore__ inline MoeV2SrcToDstWithCapacitySimt(){};
+    __aicore__ inline void Init(GM_ADDR expandedRowIdx, GM_ADDR expandedX, GM_ADDR workspace,
+        const TilingData *tilingData);
+    __aicore__ inline void Process();
+
+private:
+    __aicore__ inline void SyncAll();
+    __aicore__ inline void ComputeSimt() const;
+
+private:
+    __gm__ int32_t *expertFirstIndexGm_;
+    __gm__ int32_t *sortedExpertIdGm_;
+    __gm__ int32_t *sortedExpertIdIndexGm_;
+    __gm__ int32_t *expandedRowIdxGm_;
+    __gm__ int32_t *expandedRowIdxIndexGm_;
+
+    const MoeV2GatherOutComputeTilingData *srcToDstTilingData_;
+
+    int64_t coreNum_;
+    int64_t blockIdx_;
+    int64_t totalLength_;
+    int64_t coreRows_;
+    int64_t expertCapacity_;
+    int64_t expertNum_;
+
+    int32_t threadNum_ = 0;
+    int32_t startIndex_;
+};
+
+template <typename T, typename TilingData> __aicore__ inline void MoeV2SrcToDstWithCapacitySimt<T, TilingData>::SyncAll()
+{
+    if (this->coreNum_ == 1) {
+        return;
+    }
+#ifndef __CCE_KT_TEST__
+    AscendC::SyncAll();
+#endif
+}
+
+template <typename T, typename TilingData>
+__aicore__ inline void MoeV2SrcToDstWithCapacitySimt<T, TilingData>::Init(GM_ADDR expandedRowIdx, GM_ADDR expandedX,
+    GM_ADDR workspace, const TilingData *tilingData)
+{
+    this->blockIdx_ = GetBlockIdx();
+    this->coreNum_ = tilingData->coreNum;
+    this->totalLength_ = tilingData->n * tilingData->k;
+    this->srcToDstTilingData_ = &(tilingData->srcToDstCapacityComputeParamsOp);
+    this->expertCapacity_ = tilingData->expertCapacity;
+    this->expertNum_ = tilingData->expertNum;
+    this->startIndex_ = this->blockIdx_ * this->srcToDstTilingData_->perCoreRows;
+    if (this->blockIdx_ == this->srcToDstTilingData_->needCoreNum - 1) {
+        this->coreRows_ = this->srcToDstTilingData_->lastCoreRows;
+    } else {
+        this->coreRows_ = this->srcToDstTilingData_->perCoreRows;
+    }
+    this->threadNum_ = this->coreRows_ > THREAD_NUM ? THREAD_NUM : this->coreRows_;
+    int64_t length = Align(this->totalLength_, sizeof(int32_t));
+
+    sortedExpertIdGm_ = (__gm__ int32_t *)workspace;
+    sortedExpertIdIndexGm_ = (__gm__ int32_t *)workspace + length;
+    expertFirstIndexGm_ = (__gm__ int32_t *)workspace + length * 2;
+    expandedRowIdxGm_ = (__gm__ int32_t *)expandedRowIdx;
+    expandedRowIdxIndexGm_ = (__gm__ int32_t *)workspace + length * 2 + this->expertNum_;
+}
+
+template <typename T, typename TilingData> __aicore__ inline void MoeV2SrcToDstWithCapacitySimt<T, TilingData>::ComputeSimt() const
+{
+    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx()); index < static_cast<int32_t>(this->coreRows_);
+        index += static_cast<int32_t>(Simt::GetThreadNum())) {
+        int32_t curIndex = index + this->startIndex_;
+        int32_t expertId = sortedExpertIdGm_[curIndex];
+        int32_t expertIdFirstIndex = expertFirstIndexGm_[expertId];
+        int32_t curExpertIndex = curIndex - expertIdFirstIndex;
+        if (curExpertIndex + 1 <= static_cast<int32_t>(this->expertCapacity_)) {
+            int32_t dstIndex = sortedExpertIdIndexGm_[curIndex];
+            int32_t expandedRowIdxIndex = expertId * this->expertCapacity_ + curExpertIndex;
+            expandedRowIdxGm_[dstIndex] = expandedRowIdxIndex;
+            expandedRowIdxIndexGm_[curIndex] = expandedRowIdxIndex; // 记录原始expandedRowIdxIndex
+        } else {
+            int32_t expandedRowIdxIndex = (expertId + 1) * this->expertCapacity_ - 1;
+            expandedRowIdxIndexGm_[curIndex] = expandedRowIdxIndex;
+        }
+    }
+}
+
+template <typename T, typename TilingData> __aicore__ inline void MoeV2SrcToDstWithCapacitySimt<T, TilingData>::Process()
+{
+    if (this->blockIdx_ < this->srcToDstTilingData_->needCoreNum) {
+        ParallelEXE(this->threadNum_, ComputeSimt);
+    }
+    this->SyncAll();
+}
+} // namespace MoeInitRoutingV2
+#endif // MOE_V2_SRC_TO_DST_WITH_CAPACITY_SIMT_H

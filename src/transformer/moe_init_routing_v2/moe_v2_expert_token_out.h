@@ -1,14 +1,20 @@
-/**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
+/* *
+ * Copyright (c) Huawei Technologies Co., Ltd. 2023-2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
-/*!
+/* !
  * \file moe_v2_expert_token_out.h
  * \brief
  */
@@ -27,7 +33,7 @@ public:
     __aicore__ inline MoeV2ExpertTokenOut(){};
     template <typename TilingData>
     __aicore__ inline void Init(GM_ADDR expertTokensCountOrCumsum, GM_ADDR expertTokensBeforeCapacity,
-                                GM_ADDR expandedRowIdx, GM_ADDR workspace, const TilingData *tilingData, TPipe *tPipe);
+        GM_ADDR expandedRowIdx, GM_ADDR workspace, const TilingData *tilingData, TPipe *tPipe);
     __aicore__ inline void Process();
 
 private:
@@ -38,7 +44,7 @@ private:
     __aicore__ inline void GetExpertTokenCount(int32_t curExpertId);
     __aicore__ inline void CopyOutTokenGm();
     __aicore__ inline void CopyOutExpertTokensCumsum(bool isTail);
-    __aicore__ inline void CopyOutExpertTokensCount(bool isTail);
+    __aicore__ inline void CopyOutExpertTokensCount();
 
 private:
     TPipe *pipe;
@@ -73,6 +79,7 @@ private:
     int64_t expertIdx = 0;
     int32_t lastExpertId = -1;
     int32_t firstExpertId = -1;
+    int64_t expertCopyTimes = 0;
 
     int32_t expertTokenValue = 0;
 };
@@ -97,10 +104,10 @@ __aicore__ inline void MoeV2ExpertTokenOut::InitLocal()
         if (loop == loops - 1) {
             copyLength = lastLoopRows;
         }
-        DataCopyExtParams copyParams{static_cast<uint16_t>(1), static_cast<uint32_t>(copyLength * sizeof(int32_t)), 0,
-                                     0, 0};
+        DataCopyExtParams copyParams{ static_cast<uint16_t>(1), static_cast<uint32_t>(copyLength * sizeof(int32_t)), 0,
+            0, 0 };
         DataCopyPad(expandedRowIdxGm[this->blockIdx * this->srcToDstTilingData->perCoreRows + loop * perLoopRows],
-                    outLocal, copyParams);
+            outLocal, copyParams);
     }
     SetWaitFlag<HardEvent::MTE3_MTE2>(HardEvent::MTE3_MTE2);
     copyInQueue.FreeTensor(outLocal);
@@ -120,15 +127,16 @@ __aicore__ inline void MoeV2ExpertTokenOut::GetExpertTokenCount(int32_t curExper
         this->expertTokenIdxOutLocal.SetValue(this->expertIdx, this->tokenCount - 1);
         this->tokenCount = 1;
         this->expertIdx += (curExpertId - this->lastExpertId);
-        while (curExpertId - this->firstExpertId + 1 > this->expertNumUbAlign) {
+        if (curExpertId - this->firstExpertId + 1 > this->expertNumUbAlign * (this->expertCopyTimes + 1)) {
             SetWaitFlag<HardEvent::S_MTE3>(HardEvent::S_MTE3);
             CopyOutExpertTokensCumsum(false);
-            CopyOutExpertTokensCount(false);
+            CopyOutExpertTokensCount();
             SetWaitFlag<HardEvent::MTE3_V>(HardEvent::MTE3_V);
+            int64_t times = (curExpertId - this->firstExpertId) / this->expertNumUbAlign;
+            this->expertCopyTimes += (times - this->expertCopyTimes);
+            this->expertIdx = curExpertId - this->firstExpertId - this->expertNumUbAlign * this->expertCopyTimes;
             Duplicate<int32_t>(this->expertTokenIdxOutLocal, 0, this->expertNumUbAlign);
             SetWaitFlag<HardEvent::V_S>(HardEvent::V_S);
-            this->firstExpertId += this->expertNumUbAlign;
-            this->expertIdx = curExpertId - this->firstExpertId;
         }
         this->lastExpertId = curExpertId;
     }
@@ -155,14 +163,16 @@ __aicore__ inline void MoeV2ExpertTokenOut::CopyOutExpertTokensCumsum(bool isTai
     if (this->dropPadMode != DROPLESS_MODE || expertTokensCountOrCumsumFlag != EXERPT_TOKENS_CUMSUM) {
         return;
     }
+
 #ifdef __CCE_KT_TEST__
     // CPU孪生调试无法使用多核同步，可能导致index为未初始化的脏数据，因此需要特殊处理
     if (this->firstExpertId > expertTokensCountOrCumsumGm.GetSize()) {
         return;
     }
 #endif
-    int64_t copyLength = isTail ? this->lastExpertId - this->firstExpertId + 1 : this->expertNumUbAlign;
-    int64_t end = this->expertNum - this->firstExpertId;
+
+    int64_t copyLength = this->lastExpertId - this->firstExpertId + 1 - this->expertNumUbAlign * this->expertCopyTimes;
+    int64_t end = this->expertNum - this->firstExpertId - this->expertNumUbAlign * this->expertCopyTimes;
     for (int64_t i = 0; i < copyLength; i++) {
         this->expertTokenValue += this->expertTokenIdxOutLocal.GetValue(i);
         this->expertTokenIdxOutLocal.SetValue(i, this->expertTokenValue);
@@ -180,10 +190,11 @@ __aicore__ inline void MoeV2ExpertTokenOut::CopyOutExpertTokensCumsum(bool isTai
         copyLength = end;
         SetWaitFlag<HardEvent::V_MTE3>(HardEvent::V_MTE3);
     }
-    DataCopyExtParams copyParams{static_cast<uint16_t>(1), static_cast<uint32_t>(copyLength * sizeof(int32_t)), 0, 0,
-                                 0};
+    DataCopyExtParams copyParams{ static_cast<uint16_t>(1), static_cast<uint32_t>(copyLength * sizeof(int32_t)), 0, 0,
+        0 };
     SetAtomicAdd<int32_t>();
-    DataCopyPad(expertTokensCountOrCumsumGm[this->firstExpertId], this->expertTokenIdxOutLocal, copyParams);
+    DataCopyPad(expertTokensCountOrCumsumGm[this->firstExpertId + this->expertNumUbAlign * this->expertCopyTimes],
+        this->expertTokenIdxOutLocal, copyParams);
     SetAtomicNone();
     if (isTail && end > this->expertNumUbAlign) {
         int64_t remainderLength = end - copyLength;
@@ -193,31 +204,35 @@ __aicore__ inline void MoeV2ExpertTokenOut::CopyOutExpertTokensCumsum(bool isTai
         int64_t loopTimes = remainderLength / this->expertNumUbAlign + 1;
         for (int64_t i = 0; i < loopTimes; i++) {
             copyLength = i == loopTimes - 1 ? remainderLength - this->expertNumUbAlign * i : this->expertNumUbAlign;
-            DataCopyExtParams params{static_cast<uint16_t>(1), static_cast<uint32_t>(copyLength * sizeof(int32_t)), 0,
-                                     0, 0};
+            DataCopyExtParams params{ static_cast<uint16_t>(1), static_cast<uint32_t>(copyLength * sizeof(int32_t)), 0,
+                0, 0 };
             SetAtomicAdd<int32_t>();
             DataCopyPad(expertTokensCountOrCumsumGm[this->lastExpertId + 1 + this->expertNumUbAlign * i],
-                        this->expertTokenIdxOutLocal, params);
+                this->expertTokenIdxOutLocal, params);
             SetAtomicNone();
         }
     }
 }
 
-__aicore__ inline void MoeV2ExpertTokenOut::CopyOutExpertTokensCount(bool isTail)
+__aicore__ inline void MoeV2ExpertTokenOut::CopyOutExpertTokensCount()
 {
-    int64_t copyLength = isTail ? this->lastExpertId - this->firstExpertId + 1 : this->expertNumUbAlign;
-    DataCopyExtParams copyParams{static_cast<uint16_t>(1), static_cast<uint32_t>(copyLength * sizeof(int32_t)), 0, 0,
-                                 0};
+    int64_t copyLength = this->lastExpertId - this->firstExpertId + 1 - this->expertNumUbAlign * this->expertCopyTimes;
+    DataCopyExtParams copyParams{ static_cast<uint16_t>(1), static_cast<uint32_t>(copyLength * sizeof(int32_t)), 0, 0,
+        0 };
+    
 #ifdef __CCE_KT_TEST__
     // CPU孪生调试不进行输出拷贝
     return;
 #endif
+
     SetAtomicAdd<int32_t>();
     if (this->dropPadMode == DROP_PAD_MODE && expertTokensBeforeCapacityFlag > EXERPT_TOKENS_NONE) {
-        DataCopyPad(expertTokensBeforeCapacityGm[this->firstExpertId], this->expertTokenIdxOutLocal, copyParams);
+        DataCopyPad(expertTokensBeforeCapacityGm[this->firstExpertId + this->expertNumUbAlign * this->expertCopyTimes],
+            this->expertTokenIdxOutLocal, copyParams);
     }
     if (this->dropPadMode == DROPLESS_MODE && expertTokensCountOrCumsumFlag == EXERPT_TOKENS_COUNT) {
-        DataCopyPad(expertTokensCountOrCumsumGm[this->firstExpertId], this->expertTokenIdxOutLocal, copyParams);
+        DataCopyPad(expertTokensCountOrCumsumGm[this->firstExpertId + this->expertNumUbAlign * this->expertCopyTimes],
+            this->expertTokenIdxOutLocal, copyParams);
     }
     SetAtomicNone();
 }
@@ -227,17 +242,17 @@ __aicore__ inline void MoeV2ExpertTokenOut::CopyOutTokenGm()
     if (this->dropPadMode == DROPLESS_MODE) {
         SetWaitFlag<HardEvent::S_MTE3>(HardEvent::S_MTE3);
         CopyOutExpertTokensCumsum(true);
-        CopyOutExpertTokensCount(true);
+        CopyOutExpertTokensCount();
         return;
     }
     this->expertTokenIdxOutLocal.SetValue(this->expertNumUbAlign, this->lastExpertId);
     this->expertTokenIdxOutLocal.SetValue(this->expertNumUbAlign + 1, this->tokenCount);
-    DataCopyExtParams copyParams{static_cast<uint16_t>(1), static_cast<uint32_t>(EXPERT_ID_VALUE_NUM * sizeof(int32_t)),
-                                 0, 0, 0};
+    DataCopyExtParams copyParams{ static_cast<uint16_t>(1),
+        static_cast<uint32_t>(EXPERT_ID_VALUE_NUM * sizeof(int32_t)), 0, 0, 0 };
     SetWaitFlag<HardEvent::S_MTE3>(HardEvent::S_MTE3);
     DataCopyPad(expertIdxValueGm[this->blockIdx * EXPERT_ID_VALUE_NUM],
-                this->expertTokenIdxOutLocal[this->expertNumUbAlign], copyParams);
-    CopyOutExpertTokensCount(true);
+        this->expertTokenIdxOutLocal[this->expertNumUbAlign], copyParams);
+    CopyOutExpertTokensCount();
 }
 
 __aicore__ inline void MoeV2ExpertTokenOut::SyncAll()
@@ -252,8 +267,7 @@ __aicore__ inline void MoeV2ExpertTokenOut::SyncAll()
 
 template <typename TilingData>
 __aicore__ inline void MoeV2ExpertTokenOut::Init(GM_ADDR expertTokensCountOrCumsum, GM_ADDR expertTokensBeforeCapacity,
-                                                 GM_ADDR expandedRowIdx, GM_ADDR workspace,
-                                                 const TilingData *tilingData, TPipe *tPipe)
+    GM_ADDR expandedRowIdx, GM_ADDR workspace, const TilingData *tilingData, TPipe *tPipe)
 {
     int64_t blockNum = GetBlockNum();
     this->pipe = tPipe;
@@ -286,10 +300,10 @@ __aicore__ inline void MoeV2ExpertTokenOut::Init(GM_ADDR expertTokensCountOrCums
     }
 
     expandedExpertIdxGm.SetGlobalBuffer((__gm__ int32_t *)workspace +
-                                            this->blockIdx * this->srcToDstTilingData->perCoreRows,
-                                        Align(this->coreRows, sizeof(int32_t)));
+        this->blockIdx * this->srcToDstTilingData->perCoreRows,
+        Align(this->coreRows, sizeof(int32_t)));
     expertIdxValueGm.SetGlobalBuffer((__gm__ int32_t *)workspace + Align(this->totalLength, sizeof(int32_t)) * 2,
-                                     this->coreNum * 2);
+        this->coreNum * 2);
 
     this->expertNumUbAlign = Min(Align(this->expertNum, sizeof(int32_t)), MAX_EXPERT_NUM);
     pipe->InitBuffer(copyInQueue, 1, this->perLoopRows * BLOCK_BYTES);
@@ -316,6 +330,5 @@ __aicore__ inline void MoeV2ExpertTokenOut::Process()
     }
     this->SyncAll();
 }
-
 } // namespace MoeInitRoutingV2
 #endif // MOE_V2_EXPERT_TOKEN_OUT_H

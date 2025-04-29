@@ -1,11 +1,17 @@
-/**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
+/* *
+ * Copyright (c) Huawei Technologies Co., Ltd. 2023-2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 /*!
@@ -50,7 +56,7 @@ __aicore__ inline void MoeV2SortOneCore::CopyIn()
     DataCopyPad(inLocal[0], expertIdxGm, dataCopyParams, dataCopyPadParams);
 
     LocalTensor<int32_t> rowIdxLocal = inLocal[this->sortNum];
-    ArithProgression<int32_t>(rowIdxLocal, 0, 1, this->sortNum);
+    ArithProgressionPerf(rowIdxLocal, 0, 1, this->sortNum);
     sortDataCopyInQueue.EnQue(inLocal);
 }
 
@@ -60,9 +66,13 @@ __aicore__ inline void MoeV2SortOneCore::SortCompute()
     LocalTensor<int32_t> expertForSourceRowLocal = inLocal[0];
     LocalTensor<float> expertForSourceRowLocalFp32 = expertForSourceRowLocal.ReinterpretCast<float>();
     Cast(expertForSourceRowLocalFp32, expertForSourceRowLocal, RoundMode::CAST_ROUND, this->tileLength);
+#if !defined(__DAV_C310__)
     pipe_barrier(PIPE_V);
+#endif
     Muls(expertForSourceRowLocalFp32, expertForSourceRowLocalFp32, (float)-1, this->tileLength);
+#if !defined(__DAV_C310__)
     pipe_barrier(PIPE_V);
+#endif
 
     int64_t duplicateNum = this->totalLength % ONE_REPEAT_SORT_NUM;
     if (duplicateNum > 0) {
@@ -72,28 +82,38 @@ __aicore__ inline void MoeV2SortOneCore::SortCompute()
         mask0 = mask0 & (UINT64_MAX >> ONE_REPEAT_SORT_NUM);
         uint64_t mask[2] = {mask0, 0};
         Duplicate(expertForSourceRowLocalFp32[duplicateIndex], MIN_FP32, mask, 1, DST_BLK_STRIDE, DST_REP_STRIDE);
+#if !defined(__DAV_C310__)
         pipe_barrier(PIPE_V);
+#endif
     }
 
     LocalTensor<float> concatLocal = expertForSourceRowLocalFp32;
     LocalTensor<float> tempTensor = tempBuffer.Get<float>(GetSortLen<float>(this->sortNum));
     Concat(concatLocal, expertForSourceRowLocalFp32, tempTensor, this->sortNum / ONE_REPEAT_SORT_NUM);
+#if !defined(__DAV_C310__)
     pipe_barrier(PIPE_V);
+#endif
 
     LocalTensor<float> sortedLocal = sortedBuffer.Get<float>(GetSortLen<float>(this->sortNum));
     LocalTensor<uint32_t> sourceRowLocal;
     sourceRowLocal = inLocal[this->sortNum].ReinterpretCast<uint32_t>();
     Sort<float, true>(sortedLocal, concatLocal, sourceRowLocal, tempTensor, this->sortNum / ONE_REPEAT_SORT_NUM);
+#if !defined(__DAV_C310__)
     pipe_barrier(PIPE_V);
+#endif
 
     LocalTensor<float> outLocal = sortDataCopyOutQueue.AllocTensor<float>();
     LocalTensor<float> sortedExpertForSourceRowLocal = outLocal[0];
     LocalTensor<uint32_t> expandDstToSrcRowLocal;
     expandDstToSrcRowLocal = outLocal[this->sortNum].ReinterpretCast<uint32_t>();
     Extract(sortedExpertForSourceRowLocal, expandDstToSrcRowLocal, sortedLocal, this->sortNum / ONE_REPEAT_SORT_NUM);
+#if !defined(__DAV_C310__)
     pipe_barrier(PIPE_V);
+#endif
     Muls(sortedExpertForSourceRowLocal, sortedExpertForSourceRowLocal, (float)-1, this->tileLength);
+#if !defined(__DAV_C310__)
     pipe_barrier(PIPE_V);
+#endif
 
     LocalTensor<int32_t> expertForSourceRowLocalInt32;
     expertForSourceRowLocalInt32 = sortedExpertForSourceRowLocal.ReinterpretCast<int32_t>();

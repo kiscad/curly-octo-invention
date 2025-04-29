@@ -415,3 +415,8 @@ src/transformer/mla_prolog/service_rotary_position_embedding.h
 src/transformer/mla_prolog/service_scatter_cache.h
 src/transformer/mla_prolog/service_dequant.h
 src/transformer/mla_prolog/service_dynamic_quant.h
+src/transformer/moe_init_routing_v2/moe_v2_expert_token_out_regbase.h
+src/transformer/moe_init_routing_v2/moe_v2_expert_token_out_simt.h
+src/transformer/moe_init_routing_v2/moe_v2_gather_out_for_simt.h
+src/transformer/moe_init_routing_v2/moe_v2_src_to_dst_op_simt.h
+src/transformer/moe_init_routing_v2/moe_v2_src_to_dst_with_capacity_simt.h
