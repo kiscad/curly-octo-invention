@@ -25,7 +25,7 @@
       - 支持动态量化（pertoken+perchannel）BFLOAT16和FLOAT16输出，带激活及不带激活场景。
       - 支持伪量化weight是INT4的输入，不带激活场景，支持perchannel和pergroup两种模式。
     - 昇腾910_95 AI处理器：
-      - 支持动态量化（MXFP8）BFLOAT16，FLOAT16和FLOAT32输出，不带bias和激活场景，当前只支持M轴分组，即只支持推理场景。
+      - 支持动态量化（MX量化）BFLOAT16，FLOAT16和FLOAT32输出，不带bias和激活场景，当前只支持m轴和k轴分组。
 
     **说明：**
     - 单tensor指一个tensor list中所有分组的tensor在groupType指定的分组轴上合并为1个；否则为多tensor。
@@ -50,7 +50,7 @@
      y_i=(x_i\times weight_i + bias_i) * scale_i * per\_token\_scale_i
     $$
 
-    - **量化场景 (MXFP8，当前无bias无激活层)：**
+    - **量化场景 (MX，当前无bias无激活层)：**
 
     $$
      y_i=(x_i\times per\_token\_scale_i) * (weight_i \times scale_i)
@@ -126,7 +126,7 @@
   -   groupType（int64\_t，计算输入）：整数型参数，代表需要分组的轴，如矩阵乘为C[m,n]=A[m,k]xB[k,n]，则groupType取值-1：不分组，0：m轴分组，1：n轴分组，2：k轴分组。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当前不支持n轴分组。
       - Atlas 推理系列产品：当前只支持m轴分组。
-      - 昇腾910_95 AI处理器：当前只支持m轴分组。
+      - 昇腾910_95 AI处理器：当前支持m轴和k轴分组。
   -   groupListType（int64\_t，计算输入）：整数型参数，可取值0或1，0代表groupListOptional中数值为分组轴大小的cumsum结果（累积和），1代表groupListOptional中数值为分组轴上每组大小。
   -   actType（int64\_t，计算输入）：整数型参数，代表激活函数类型。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：取值范围为0-5，支持的枚举值如下：
@@ -232,16 +232,18 @@
       - scaleOptional要满足下表：
         | 使用场景 | 子场景 | shape限制 |
         |:---------:|:-------:| :------ |
-        |MXFP8|M轴分组，weight单tensor|3维，高轴与weight相同，内轴inner为Ceil(K, 32)且inner只支持为偶数|
+        |MXFP8|M轴分组，weight单tensor|单tensor，每个tensor 3维，非最低轴与weight相同，最低轴为Ceil(K / 32)且只支持为偶数|
+        |MXFP8|K轴分组，weight单tensor|单tensor，每个tensor 2维，内轴与weight相同。若每个分组值为Ki，scaleKi = Ceil(Ki / 32)只支持为偶数，高轴为所有scaleKi之和|
       - perTokenScaleOptional要满足下表：
         | 使用场景 | 子场景 | shape限制 |
         |:---------:|:-------:| :------ |
-        |MXFP8|M轴分组，x单tensor|2维，高轴与x相同，内轴inner为Ceil(K, 32)且inner只支持为偶数|
+        |MXFP8|M轴分组，x单tensor|单tensor，每个tensor 2维，高轴与x相同，内轴为Ceil(K / 32)且只支持为偶数|
+        |MXFP8|K轴分组，x单tensor|单tensor，每个tensor 2维，内轴与x相同，高轴与scaleOptional相同|
 
     - 不同groupType支持场景:
       | groupType | 支持场景 | 场景限制 |
       |:---------:|:-------:| :------ |
-      | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值不大于x中tensor的第一维，当groupListType为1时，数值的总和不大于x中tensor的第一维<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持x不转置，weight转置<br>6）分组量化场景不支持bias和激活函数<br>7）MXFP8量化场景的K取值仅支持Ceil(K, 32)为偶数的情况 |
+      | 0和2 | 单单单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值不大于x中tensor的第一维；当groupListType为1时，数值的总和不大于x中tensor的第一维<br>3）groupListOptional第1维最大支持1024，即最多支持1024个group<br>4）分组量化场景不支持bias和激活函数<br>5）MX量化场景下，M轴分组的K取值仅支持Ceil(K / 32)为偶数的情况；K轴分组的K的限制见scaleOptional的shape约束，需要用户自己保证<br> 6）MX量化场景，groupType为0时，支持x不转置，weight转置；groupType为2时，支持x转置，weight不转置；<br>7）groupType为0时，weight中单tensor需为3维，x，y中单tensor需为2维；groupType为2时，y中单tensor需为3维，x，weight中单tensor需为2维<br>8）非分组的轴的shape不能为0|
 ## 算子原型
 
 ```c++
