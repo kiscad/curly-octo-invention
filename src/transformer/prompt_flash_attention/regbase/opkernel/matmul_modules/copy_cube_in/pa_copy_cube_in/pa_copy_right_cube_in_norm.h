@@ -100,7 +100,8 @@ public:
         nd2nzParams.srcNdMatrixStride = srcNdMatrixStride;
         nd2nzParams.srcDValue = gCol;
         if (kAlignToC0Size) {
-            if constexpr (IsSameType<SrcT, int8_t>::value) {
+            if constexpr (IsSameType<SrcT, int8_t>::value || IsSameType<SrcT, float8_e5m2_t>::value || 
+                IsSameType<SrcT, float8_e4m3_t>::value || IsSameType<SrcT, hifloat8_t>::value) {
                 alignNum = 32; // int8类型，32B对齐需要有32个数
             } else if constexpr (IsSameType<SrcT, float>::value) {
                 alignNum = 8; // float32类型，32B对齐需要有8个数
