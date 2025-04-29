@@ -139,11 +139,14 @@ struct DeterConstInfo {
     int64_t deterN2Stride;
     int64_t deterGStride;
     int64_t deterS1oStride;
-    uint32_t deterSrcStride;
+    uint32_t deterDqkSrcStride;
+    uint32_t deterDvSrcStride;
     uint32_t deterDqDstStride;
-    uint32_t deterDkvDstStride;
+    uint32_t deterDkDstStride;
+    uint32_t deterDvDstStride;
     uint32_t deterVecCoreS1Offset;
-    uint32_t deterVecCoreS2Offset;
+    uint32_t deterDkVecCoreS2Offset;
+    uint32_t deterDvVecCoreS2Offset;
     bool noNeedDeter;
     // event_id
     event_t eventIDScalarToMte2;

@@ -87,7 +87,7 @@ public:
                                              uint64_t& nextDxOffset, uint64_t& nextQueryOffset);
     __aicore__ inline void IterateMm1Mm2(FagRunInfo &runInfo, int64_t nextIndex, int64_t computeBlockIdx = 0,
                                          int64_t remainLoopNum = 0); // qk dxv
-    __aicore__ inline void WriteOffsetToGM(int64_t dxOrQueryGmOffset, int64_t keyOrValueGmOffset,
+    __aicore__ inline void WriteOffsetToGM(int64_t queryGmOffset, int64_t keyGmOffset, int64_t valueGmOffset,
                                            int64_t computeBlockIdx, int64_t remainLoopNum);
     __aicore__ inline void ProcessSoftmaxGrad(FagRunInfo &runInfo); // softmaxGrad
     __aicore__ inline void WaitMm1Mm2Result();
@@ -264,9 +264,10 @@ protected:
     // deter ping pong flag
     int16_t deterPpFlag = 1;
     bool isFirstDeter = true;
-    typename std::conditional<IS_DETER, LoopInfo[32], std::nullptr_t>::type pos;
-    typename std::conditional<IS_DETER, int64_t[32], std::nullptr_t>::type dqOffset;
-    typename std::conditional<IS_DETER, int64_t[32], std::nullptr_t>::type dkvOffset;
+    typename std::conditional<IS_DETER, LoopInfo[36], std::nullptr_t>::type pos;
+    typename std::conditional<IS_DETER, int64_t[36], std::nullptr_t>::type dqOffset;
+    typename std::conditional<IS_DETER, int64_t[36], std::nullptr_t>::type dkOffset;
+    typename std::conditional<IS_DETER, int64_t[36], std::nullptr_t>::type dvOffset;
     typename std::conditional<IS_DETER, bool[2], std::nullptr_t>::type dqIsNeedDeter;
     typename std::conditional<IS_DETER, bool[2], std::nullptr_t>::type dkDvIsNeedDeter;
 };
@@ -539,15 +540,21 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
                 constInfo.deterConstInfo.deterS1oStride = constInfo.commonConstInfo.n2GD;
             }
         }
-        constInfo.deterConstInfo.deterSrcStride =
+        constInfo.deterConstInfo.deterDqkSrcStride =
             static_cast<uint32_t>((HEAD_DIM_ALIGN - constInfo.commonConstInfo.dSize) / FLOAT_BLOCK_SIZE);
+        constInfo.deterConstInfo.deterDvSrcStride =
+            static_cast<uint32_t>((HEAD_DIM_ALIGN - constInfo.commonConstInfo.dSizeV) / FLOAT_BLOCK_SIZE);
         constInfo.deterConstInfo.deterDqDstStride =
-            static_cast<uint32_t>((constInfo.commonConstInfo.mm1Ka - constInfo.commonConstInfo.dSize) * sizeof(T2));
-        constInfo.deterConstInfo.deterDkvDstStride =
-            static_cast<uint32_t>((constInfo.commonConstInfo.mm1Kb - constInfo.commonConstInfo.dSize) * sizeof(T2));
+            static_cast<uint32_t>((constInfo.mm2Ka - constInfo.commonConstInfo.dSize) * sizeof(T2));
+        constInfo.deterConstInfo.deterDkDstStride =
+            static_cast<uint32_t>((constInfo.mm2Kb - constInfo.commonConstInfo.dSize) * sizeof(T2));
+        constInfo.deterConstInfo.deterDvDstStride =
+            static_cast<uint32_t>((constInfo.commonConstInfo.mm1Kb - constInfo.commonConstInfo.dSizeV) * sizeof(T2));
         constInfo.deterConstInfo.deterVecCoreS1Offset =
-            vBlockIdx * constInfo.deterConstInfo.eachVecCoreS1Offset * constInfo.commonConstInfo.mm1Ka;
-        constInfo.deterConstInfo.deterVecCoreS2Offset =
+            vBlockIdx * constInfo.deterConstInfo.eachVecCoreS1Offset * constInfo.mm2Ka;
+        constInfo.deterConstInfo.deterDkVecCoreS2Offset =
+            vBlockIdx * constInfo.deterConstInfo.eachVecCoreS2Offset * constInfo.mm2Kb;
+        constInfo.deterConstInfo.deterDvVecCoreS2Offset =
             vBlockIdx * constInfo.deterConstInfo.eachVecCoreS2Offset * constInfo.commonConstInfo.mm1Kb;
         constInfo.deterConstInfo.eventIDScalarToMte2 =
             static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE2));
@@ -808,7 +815,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
             } else { // 主流程做完的核，后面需要参与到确定性计算中
                 int64_t computeLoopIdx = maxValidBBLen - remainLoopNum;
                 GetIsNeedDeter(computeLoopIdx);
-                WriteOffsetToGM(OUTINDEX, OUTINDEX, computeLoopIdx, remainLoopNum);
+                WriteOffsetToGM(OUTINDEX, OUTINDEX, OUTINDEX, computeLoopIdx, remainLoopNum);
                 deterPpFlag = 1 - deterPpFlag;
                 DeterCompute(true, computeLoopIdx, remainLoopNum);
                 remainLoopNum--;
@@ -1071,7 +1078,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
 
 FAG_FUNCTION_TEMPLATE
 __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::WriteOffsetToGM(
-    int64_t dxOrQueryGmOffset, int64_t keyOrValueGmOffset, int64_t computeBlockIdx, int64_t remainLoopNum)
+    int64_t queryGmOffset, int64_t keyGmOffset, int64_t valueGmOffset, int64_t computeBlockIdx, int64_t remainLoopNum)
 {
     if (constInfo.deterConstInfo.noNeedDeter) {
         return;
@@ -1084,13 +1091,14 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     if (computeBlockIdx > 0) {
         WaitFlag<HardEvent::MTE3_S>(constInfo.deterConstInfo.eventIDMte3ToScalar);
     }
-    deterOffsetTensor.SetValue(0, dxOrQueryGmOffset);
-    deterOffsetTensor.SetValue(4, keyOrValueGmOffset);
+    deterOffsetTensor.SetValue(0, queryGmOffset);
+    deterOffsetTensor.SetValue(4, keyGmOffset);
+    deterOffsetTensor.SetValue(8, valueGmOffset);
 
     SetFlag<HardEvent::S_MTE3>(constInfo.deterConstInfo.eventIDScalarToMte3);
     WaitFlag<HardEvent::S_MTE3>(constInfo.deterConstInfo.eventIDScalarToMte3);
-    DataCopy(deterOffsetGm[(computeBlockIdx * constInfo.deterConstInfo.usedCubeCoreNum + cBlockIdx) * 4 * 2],
-                deterOffsetTensor, {1, 2, 0, 0});
+    DataCopy(deterOffsetGm[(computeBlockIdx * constInfo.deterConstInfo.usedCubeCoreNum + cBlockIdx) * 4 * 3],
+                deterOffsetTensor, {1, 3, 0, 0});
     if (remainLoopNum > 1) {
         SetFlag<HardEvent::MTE3_S>(constInfo.deterConstInfo.eventIDMte3ToScalar);
     }
@@ -1272,7 +1280,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     LocalTensor<T2> mm2ResQueInTensor = mm2ResBuf[runInfo.commonRunInfo.taskIdMod2].Get<T2>();
     mm1.template IterateAll<false>(mm2ResQueInTensor, 0, false, true);
     if constexpr (IS_DETER) {
-        WriteOffsetToGM(queryGmOffset, valueGmOffset, computeBlockIdx, remainLoopNum);
+        WriteOffsetToGM(queryGmOffset, keyGmOffset, valueGmOffset, computeBlockIdx, remainLoopNum);
     }
 }
 
@@ -1747,11 +1755,34 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         deterPpFlag * (BASE_DQ_SIZE + 2 * BASE_DKV_SIZE) * constInfo.deterConstInfo.usedCubeCoreNum;
     FagTscmFlagData flag{0};
     flag.rightMatrixEncodingTableIdx = GET_Q_DX_ENCODING_TABLE_IDX(4, runInfo.qDxPingPongIdx); // 4 means the 4th mm
+    if constexpr (IS_D_NO_EQUAL) {
+        if constexpr (IS_TND) {
+            int64_t actualS1Len = 0;
+            int64_t actualS2Len = 0;
+            GetSeqQlenKvlenByBidx(runInfo.commonRunInfo.boIdx, actualS1Len, actualS2Len);
+            mm3.SetOrgShape(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.n2GDv, actualS1Len, actualS1Len,
+                            HEAD_DIM_ALIGN);
+        } else {
+            if (constInfo.commonConstInfo.layoutType == BNGSD) {
+                mm3.SetOrgShape(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSizeV,
+                                constInfo.commonConstInfo.s1Size, constInfo.commonConstInfo.s1Size, HEAD_DIM_ALIGN);
+            } else if (constInfo.commonConstInfo.layoutType == SBNGD) {
+                mm3.SetOrgShape(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.bN2GDv,
+                                constInfo.commonConstInfo.s1Size, constInfo.commonConstInfo.s1Size, HEAD_DIM_ALIGN);
+            } else if (constInfo.commonConstInfo.layoutType == BSNGD) {
+                mm3.SetOrgShape(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.n2GDv,
+                                constInfo.commonConstInfo.s1Size, constInfo.commonConstInfo.s1Size, HEAD_DIM_ALIGN);
+            }
+        }
+    }
     mm3.SetSelfDefineData(flag);
     LocalTensor<T1> pScmTensor = pScm.AllocTensor<T1>();
     CopyUB2L1(runInfo, pScmTensor, vecOutBuffer1);
     pScm.EnQue(pScmTensor);
     pScm.DeQue<T1>();
+    if constexpr (HAS_TAIL) {
+        mm3.SetTail(CUBE_BASEN, constInfo.commonConstInfo.dSizeV, runInfo.commonRunInfo.s1RealSize);
+    }
     mm3.SetTensorA(pScmTensor, true);
     mm3.SetTensorB(dxGm[dxOrQueryGmOffset]); // sameB
     mm3.template IterateAll<false>(deterGm[deterGmOffset], false, false, true);
@@ -2101,8 +2132,8 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     if (!isFirstDeter) {
         WaitFlag<HardEvent::S_MTE2>(constInfo.deterConstInfo.eventIDScalarToMte2);
     }
-    DataCopy(deterOffsetTensor, deterOffsetGm[computeBlockIdx * constInfo.deterConstInfo.usedCubeCoreNum * INT64_BLOCK_NUM * 2],
-             {1, static_cast<uint16_t>(constInfo.deterConstInfo.usedCubeCoreNum * 2), 0, 0});
+    DataCopy(deterOffsetTensor, deterOffsetGm[computeBlockIdx * constInfo.deterConstInfo.usedCubeCoreNum * INT64_BLOCK_NUM * 3],
+             {1, static_cast<uint16_t>(constInfo.deterConstInfo.usedCubeCoreNum * 3), 0, 0});
     SetFlag<HardEvent::MTE2_S>(constInfo.deterConstInfo.eventIDMte2ToScalar);
     int16_t bufId = 0;
     // 非last基本块处理的都是上一轮mm的结果， 最后一次循环需要补充处理本轮的mm结果
@@ -2122,7 +2153,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     DataCopyExtParams dataCopyPadParams;
     dataCopyPadParams.blockCount = static_cast<uint16_t>(constInfo.deterConstInfo.eachVecCoreS1Offset);
     dataCopyPadParams.blockLen = static_cast<uint32_t>(constInfo.commonConstInfo.dSize * sizeof(T2));
-    dataCopyPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterSrcStride);
+    dataCopyPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDqkSrcStride);
     dataCopyPadParams.dstStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDqDstStride);
 
     uint32_t allSize =
@@ -2148,7 +2179,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         eachLoopStart = loopIdx * eachLoopBlockCount;
         eachLoopEnd = Min((loopIdx + 1) * eachLoopBlockCount, constInfo.deterConstInfo.usedCubeCoreNum);
         for (uint16_t cIx = eachLoopStart; cIx < eachLoopEnd; cIx++) {
-            dqOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 2);
+            dqOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 3);
         }
         // dq 每个V核需要处理所有C核的dq结果
         for (uint16_t cIx = eachLoopStart; cIx < eachLoopEnd; cIx++) {
@@ -2183,12 +2214,13 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     if (!isFirstDeter) {
         WaitFlag<HardEvent::S_MTE2>(constInfo.deterConstInfo.eventIDScalarToMte2);
     }
-    DataCopy(deterOffsetTensor, deterOffsetGm[computeBlockIdx * constInfo.deterConstInfo.usedCubeCoreNum * INT64_BLOCK_NUM * 2],
-             {1, static_cast<uint16_t>(constInfo.deterConstInfo.usedCubeCoreNum * 2), 0, 0});
+    DataCopy(deterOffsetTensor, deterOffsetGm[computeBlockIdx * constInfo.deterConstInfo.usedCubeCoreNum * INT64_BLOCK_NUM * 3],
+             {1, static_cast<uint16_t>(constInfo.deterConstInfo.usedCubeCoreNum * 3), 0, 0});
     SetFlag<HardEvent::MTE2_S>(constInfo.deterConstInfo.eventIDMte2ToScalar);
     WaitFlag<HardEvent::MTE2_S>(constInfo.deterConstInfo.eventIDMte2ToScalar);
     for (uint16_t cIx = 0; cIx < constInfo.deterConstInfo.usedCubeCoreNum; cIx++) {
-        dkvOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 2 + INT64_BLOCK_NUM);
+        dkOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 3 + INT64_BLOCK_NUM);
+        dvOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 3 + INT64_BLOCK_NUM * 2);
     }
     int16_t bufId = 0;
     // 非last基本块处理的都是上一轮mm的结果， 最后一次循环需要补充处理本轮的mm结果
@@ -2213,8 +2245,14 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     DataCopyExtParams dataCopyPadParams;
     dataCopyPadParams.blockCount = static_cast<uint16_t>(constInfo.deterConstInfo.eachVecCoreS2Offset);
     dataCopyPadParams.blockLen = static_cast<uint32_t>(constInfo.commonConstInfo.dSize * sizeof(T2));
-    dataCopyPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterSrcStride);
-    dataCopyPadParams.dstStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDkvDstStride);
+    dataCopyPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDqkSrcStride);
+    dataCopyPadParams.dstStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDkDstStride);
+
+    DataCopyExtParams dataCopyDvPadParams;
+    dataCopyDvPadParams.blockCount = static_cast<uint16_t>(constInfo.deterConstInfo.eachVecCoreS2Offset);
+    dataCopyDvPadParams.blockLen = static_cast<uint32_t>(constInfo.commonConstInfo.dSizeV * sizeof(T2));
+    dataCopyDvPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDvSrcStride);
+    dataCopyDvPadParams.dstStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDvDstStride);
 
     uint32_t allSize = constInfo.deterConstInfo.usedCubeCoreNum * constInfo.deterConstInfo.dkvEachVectorSize * sizeof(T2);
     uint8_t loopTimes = static_cast<uint8_t>((allSize + DETER_DKV_UB_SIZE - 1) / DETER_DKV_UB_SIZE);
@@ -2245,16 +2283,17 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
         eachLoopEnd = Min((loopIdx + 1) * eachLoopBlockCount, constInfo.deterConstInfo.usedCubeCoreNum);
         // dq 每个V核需要处理所有C核的dk,dv结果
         for (uint16_t cIx = eachLoopStart; cIx < eachLoopEnd; cIx++) {
-            if (dkvOffset[cIx] == OUTINDEX) {
+            if (dkOffset[cIx] == OUTINDEX && dvOffset[cIx] == OUTINDEX) {
                 continue;
             }
-            dkvOffset[cIx] += constInfo.deterConstInfo.deterVecCoreS2Offset;
-            AscendC::DataCopyPad(dkWorkSpaceGm[dkvOffset[cIx]],
+            dkOffset[cIx] += constInfo.deterConstInfo.deterDkVecCoreS2Offset;
+            dvOffset[cIx] += constInfo.deterConstInfo.deterDvVecCoreS2Offset;
+            AscendC::DataCopyPad(dkWorkSpaceGm[dkOffset[cIx]],
                                  dkDeterBuf[(cIx - eachLoopStart) * constInfo.deterConstInfo.dkvEachVectorSize],
                                  dataCopyPadParams);
-            AscendC::DataCopyPad(dvWorkSpaceGm[dkvOffset[cIx]],
+            AscendC::DataCopyPad(dvWorkSpaceGm[dvOffset[cIx]],
                                  dvDeterBuf[(cIx - eachLoopStart) * constInfo.deterConstInfo.dkvEachVectorSize],
-                                 dataCopyPadParams);
+                                 dataCopyDvPadParams);
         }
         if (loopIdx < loopTimes - 1) {
             SetFlag<HardEvent::MTE3_MTE2>(constInfo.deterConstInfo.eventIDMte3ToMte2);
@@ -2279,13 +2318,14 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     if (!isFirstDeter) {
         WaitFlag<HardEvent::S_MTE2>(constInfo.deterConstInfo.eventIDScalarToMte2);
     }
-    DataCopy(deterOffsetTensor, deterOffsetGm[computeBlockIdx * constInfo.deterConstInfo.usedCubeCoreNum * INT64_BLOCK_NUM * 2],
-             {1, static_cast<uint16_t>(constInfo.deterConstInfo.usedCubeCoreNum * 2), 0, 0});
+    DataCopy(deterOffsetTensor, deterOffsetGm[computeBlockIdx * constInfo.deterConstInfo.usedCubeCoreNum * INT64_BLOCK_NUM * 3],
+             {1, static_cast<uint16_t>(constInfo.deterConstInfo.usedCubeCoreNum * 3), 0, 0});
     SetFlag<HardEvent::MTE2_S>(constInfo.deterConstInfo.eventIDMte2ToScalar);
     WaitFlag<HardEvent::MTE2_S>(constInfo.deterConstInfo.eventIDMte2ToScalar);
     for (uint16_t cIx = 0; cIx < constInfo.deterConstInfo.usedCubeCoreNum; cIx++) {
-        dqOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 2);
-        dkvOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 2 + INT64_BLOCK_NUM);
+        dqOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 3);
+        dkOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 3 + INT64_BLOCK_NUM);
+        dvOffset[cIx] = deterOffsetTensor.GetValue(cIx * INT64_BLOCK_NUM * 3 + INT64_BLOCK_NUM * 2);
     }
     int16_t bufId = 0;
     // 非last基本块处理的都是上一轮mm的结果， 最后一次循环需要补充处理本轮的mm结果
@@ -2309,7 +2349,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     DataCopyExtParams dataCopyPadParams;
     dataCopyPadParams.blockCount = static_cast<uint16_t>(constInfo.deterConstInfo.eachVecCoreS1Offset);
     dataCopyPadParams.blockLen = static_cast<uint32_t>(constInfo.commonConstInfo.dSize * sizeof(T2));
-    dataCopyPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterSrcStride);
+    dataCopyPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDqkSrcStride);
     dataCopyPadParams.dstStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDqDstStride);
 
     uint32_t allSize =
@@ -2353,8 +2393,14 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
 
     dataCopyPadParams.blockCount = static_cast<uint16_t>(constInfo.deterConstInfo.eachVecCoreS2Offset);
     dataCopyPadParams.blockLen = static_cast<uint32_t>(constInfo.commonConstInfo.dSize * sizeof(T2));
-    dataCopyPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterSrcStride);
-    dataCopyPadParams.dstStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDkvDstStride);
+    dataCopyPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDqkSrcStride);
+    dataCopyPadParams.dstStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDkDstStride);
+
+    DataCopyExtParams dataCopyDvPadParams;
+    dataCopyDvPadParams.blockCount = static_cast<uint16_t>(constInfo.deterConstInfo.eachVecCoreS2Offset);
+    dataCopyDvPadParams.blockLen = static_cast<uint32_t>(constInfo.commonConstInfo.dSizeV * sizeof(T2));
+    dataCopyDvPadParams.srcStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDvSrcStride);
+    dataCopyDvPadParams.dstStride = static_cast<uint32_t>(constInfo.deterConstInfo.deterDvDstStride);
 
     allSize = constInfo.deterConstInfo.usedCubeCoreNum * constInfo.deterConstInfo.dkvEachVectorSize * sizeof(T2);
     loopTimes = static_cast<uint8_t>((allSize + DETER_DKV_UB_SIZE - 1) / DETER_DKV_UB_SIZE);
@@ -2385,16 +2431,17 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         eachLoopEnd = Min((loopIdx + 1) * eachLoopBlockCount, constInfo.deterConstInfo.usedCubeCoreNum);
         // dq 每个V核需要处理所有C核的dk,dv结果
         for (uint16_t cIx = eachLoopStart; cIx < eachLoopEnd; cIx++) {
-            if (dkvOffset[cIx] == OUTINDEX) {
+            if (dkOffset[cIx] == OUTINDEX && dvOffset[cIx] == OUTINDEX) {
                 continue;
             }
-            dkvOffset[cIx] += constInfo.deterConstInfo.deterVecCoreS2Offset;
-            AscendC::DataCopyPad(dkWorkSpaceGm[dkvOffset[cIx]],
+            dkOffset[cIx] += constInfo.deterConstInfo.deterDkVecCoreS2Offset;
+            dvOffset[cIx] += constInfo.deterConstInfo.deterDvVecCoreS2Offset;
+            AscendC::DataCopyPad(dkWorkSpaceGm[dkOffset[cIx]],
                                  dkDeterBuf[(cIx - eachLoopStart) * constInfo.deterConstInfo.dkvEachVectorSize],
                                  dataCopyPadParams);
-            AscendC::DataCopyPad(dvWorkSpaceGm[dkvOffset[cIx]],
+            AscendC::DataCopyPad(dvWorkSpaceGm[dvOffset[cIx]],
                                  dvDeterBuf[(cIx - eachLoopStart) * constInfo.deterConstInfo.dkvEachVectorSize],
-                                 dataCopyPadParams);
+                                 dataCopyDvPadParams);
         }
         if (loopIdx < loopTimes - 1) {
             SetFlag<HardEvent::MTE3_MTE2>(constInfo.deterConstInfo.eventIDMte3ToMte2);
