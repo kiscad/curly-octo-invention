@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -350,8 +350,9 @@ static aclnnStatus CheckGroupListCommonTensor(const GroupedMatmulParams &gmmPara
                "When groupList type is tenosr, size of groupList %ld should be less than or equal to %ld.",
                groupListSize, MAX_GROUP_LIST_SIZE_TENSOR);
     CHECK_COND((groupListSize == static_cast<int64_t>(groupNum) && groupNum > 1) || groupNum == 1, ACLNN_ERR_PARAM_INVALID,
-               "When groupList is not null, size of groupList(tensor) %ld should be equal to groupNum %lu.",
-               groupListSize, groupNum);
+               "When groupList is not null, size of groupList(tensor) %ld should be equal to %s %lu with groupType %ld.",
+               groupListSize, gmmParams.groupType == SPLIT_M ? "weight dim 0" : "y dim 0", groupNum,
+               gmmParams.groupType);
     CHECK_COND(gmmParams.groupTensorOptional->GetDataType() == DataType::DT_INT64, ACLNN_ERR_PARAM_INVALID,
                "Invalid dtype: Only int64 is supported for groupList.");
   }
@@ -363,7 +364,7 @@ static aclnnStatus CheckGroupListSplitK(const GroupedMatmulParams &gmmParams, co
   int64_t groupListLastValue = 0;
   if (gmmParams.apiVersion == GMMApiVersion::V4 || gmmParams.apiVersion == GMMApiVersion::V3) {
     CHECK_COND(CheckGroupListCommonTensor(gmmParams, isRequiredGroupList, groupNum) == ACLNN_SUCCESS,
-               ACLNN_ERR_PARAM_INVALID, "CheckGroupListCommonTensor failed.");
+               ACLNN_ERR_PARAM_INVALID, "CheckGroupListCommonTensor failed in groupType 2.");
     return ACLNN_SUCCESS;
   }
   CHECK_COND(
@@ -408,7 +409,7 @@ static aclnnStatus CheckGroupListSplitM(const GroupedMatmulParams &gmmParams, co
   int64_t groupListLastValue = 0;
   if (gmmParams.apiVersion == GMMApiVersion::V3 || gmmParams.apiVersion == GMMApiVersion::V4) {
     CHECK_COND(CheckGroupListCommonTensor(gmmParams, isRequiredGroupList, groupNum) == ACLNN_SUCCESS,
-               ACLNN_ERR_PARAM_INVALID, "CheckGroupListCommonTensor failed.");
+               ACLNN_ERR_PARAM_INVALID, "CheckGroupListCommonTensor failed in groupType 0.");
     return ACLNN_SUCCESS;
   }
   CHECK_COND(
@@ -798,59 +799,86 @@ aclnnStatus CheckGroupedMatmulMxfp8Dtype(const GroupedMatmulParams &gmmParams)
              "The perTokenScale dtype in mxfp8 should be FLOAT8_E8M0, but actual dtype is %s.",
              op::ToString(perTokenDtype).GetString());
   CHECK_COND(yDtype== DataType::DT_FLOAT16 || yDtype == DataType::DT_BF16 || yDtype == DataType::DT_FLOAT,
-             ACLNN_ERR_PARAM_INVALID, "The output dtype should be float16, bfloat16 or float32 in mx quant case, but now y dtype is %s",
+             ACLNN_ERR_PARAM_INVALID,
+             "The output dtype should be float16, bfloat16 or float32 in mx quant case, but now y dtype is %s",
              op::ToString(yDtype).GetString());
   return ACLNN_SUCCESS;
 }
 
-aclnnStatus CheckGroupedMatmulMxfp8DimAndShape(const GroupedMatmulParams &gmmParams)
+aclnnStatus CheckGroupedMatmulMxfp8Dim(const GroupedMatmulParams &gmmParams)
 {
   for (size_t i = 0; i < gmmParams.x->Size(); i++) {
     auto xDimNum = (*gmmParams.x)[i]->GetViewShape().GetDimNum();
     auto weightDimNum = (*gmmParams.weight)[i]->GetViewShape().GetDimNum();
     auto scaleDimNum = (*gmmParams.scaleOptional)[i]->GetViewShape().GetDimNum();
     auto perTokenDimNum = (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDimNum();
-    CHECK_COND(xDimNum == MIN_FM_DIM, ACLNN_ERR_PARAM_INVALID, "The dim num of x should be 2, but actual dim num is %zu.", xDimNum);
-    CHECK_COND(weightDimNum == SPLIT_M_SINGLE_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
-               "The dim num of weight should be 3, but actual dim num is %zu.", weightDimNum);
+    CHECK_COND(xDimNum == MIN_FM_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The dim num of x should be 2, but actual dim num is %zu.", xDimNum);
+    if (gmmParams.groupType == SPLIT_M) {
+      CHECK_COND(weightDimNum == SPLIT_M_SINGLE_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
+                 "The dim num of weight should be 3 when groupType is 0 (split M), but actual dim num is %zu.",
+                 weightDimNum);
+    } else if (gmmParams.groupType == SPLIT_K) {
+      CHECK_COND(weightDimNum == SPLIT_K_SINGLE_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
+                 "The dim num of weight should be 2 when groupType is 2 (split K), but actual dim num is %zu.",
+                 weightDimNum);
+    }
     CHECK_COND(scaleDimNum == weightDimNum, ACLNN_ERR_PARAM_INVALID,
-               "The dim num of scale should be equal to that of weight, but actual dim num is %zu.", scaleDimNum);
+               "The dim num of scale[%zu] should be equal to that of weight[%zu] when groupType is %ld.", scaleDimNum,
+               weightDimNum, gmmParams.groupType);
     CHECK_COND(perTokenDimNum == xDimNum, ACLNN_ERR_PARAM_INVALID,
-               "The dim num of perTokenScale should be equal to that of x, but actual dim num is %zu.", perTokenDimNum);
+               "The dim num of perTokenScale[%zu] should be equal to that of x[%zu].", perTokenDimNum, xDimNum);
+  }
+  return ACLNN_SUCCESS;
+}
+
+aclnnStatus CheckGroupedMatmulMxfp8Shape(const GroupedMatmulParams &gmmParams)
+{
+  for (size_t i = 0; i < gmmParams.x->Size(); i++) {
     auto xMIdx = 0;
     auto weightNIdx = (*gmmParams.weight)[i]->GetViewShape().GetDimNum() - 1;
     auto xKIdx = 1;
-    auto weightKIdx = 1;
+    auto weightKIdx = gmmParams.groupType == SPLIT_M ? 1 : 0;
     auto xKDim = (*gmmParams.x)[i]->GetViewShape().GetDim(xKIdx);
     auto weightKDim = (*gmmParams.weight)[i]->GetViewShape().GetDim(weightKIdx);
     auto scaleKDim = (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightKIdx);
     auto perTokenKDim = (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xKIdx);
     CHECK_COND((*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx) ==
                (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIdx),
-               ACLNN_ERR_PARAM_INVALID, "The M value in X[%ld] and perTokenScale[%ld] should be consistent!",
+               ACLNN_ERR_PARAM_INVALID, "The M value in X[%ld] and perTokenScale[%ld] should be consistent.",
                (*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx),
                (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIdx));
     CHECK_COND((*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx) ==
                (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightNIdx),
-               ACLNN_ERR_PARAM_INVALID, "The N value in weight[%ld] and scale[%ld] should be consistent!",
+               ACLNN_ERR_PARAM_INVALID, "The N value in weight[%ld] and scale[%ld] should be consistent.",
                (*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx),
                (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightNIdx));
     CHECK_COND((*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx) > 0, ACLNN_ERR_PARAM_INVALID,
                "The N value[%ld] should be positive.", (*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx));
-    if (gmmParams.groupType != SPLIT_K) {
-      CHECK_COND(xKDim > 0, ACLNN_ERR_PARAM_INVALID, "The K value[%ld] in x should be positive.", xKDim);
-      CHECK_COND(weightKDim > 0, ACLNN_ERR_PARAM_INVALID, "The K value[%ld] in weight should be positive.", weightKDim);
-    }
-    if (gmmParams.groupType != SPLIT_M) {
+    CHECK_COND(perTokenKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
+               "The K dim of perTokenScaleOptional[%ld] should be even", perTokenKDim);
+    CHECK_COND(scaleKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
+               "The K dim of scaleOptional[%ld] should be even", scaleKDim);
+    if (gmmParams.groupType == SPLIT_M) {
+      CHECK_COND(xKDim > 0, ACLNN_ERR_PARAM_INVALID,
+                 "When groupType is 0 (split M), the K value[%ld] in x should be positive.", xKDim);
+      CHECK_COND(weightKDim > 0, ACLNN_ERR_PARAM_INVALID,
+                 "When groupType is 0 (split M), the K value[%ld] in weight should be positive.", weightKDim);
+      CHECK_COND(perTokenKDim == (xKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE, ACLNN_ERR_PARAM_INVALID,
+                 "When groupType is 0 (split M), the K dim of perTokenScaleOptional[%ld] should be that of x[%ld] \
+divided by 32, rounded up to the next integer.", perTokenKDim, xKDim);
+      CHECK_COND(scaleKDim == (weightKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE, ACLNN_ERR_PARAM_INVALID,
+                 "When groupType is 0 (split M), the K dim of scaleOptional[%ld] should be that of weight[%ld] \
+divided by 32, rounded up to the next integer.", scaleKDim, weightKDim);
+    } else if (gmmParams.groupType == SPLIT_K) {
       CHECK_COND((*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx) > 0, ACLNN_ERR_PARAM_INVALID,
-                  "The M value[%ld] should be positive.", (*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx));
+                 "When groupType is 2 (split K), the M value[%ld] should be positive.",
+                 (*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx));
+      CHECK_COND((*gmmParams.y)[i]->GetViewShape().GetDim(0) == gmmParams.groupTensorOptional->GetViewShape().GetDim(0),
+                 ACLNN_ERR_PARAM_INVALID,
+                 "When groupType is 2 (split K), the first dim of y[%ld] should be equal to that of groupTensorOptional[%ld]",
+                 (*gmmParams.y)[i]->GetViewShape().GetDim(0), gmmParams.groupTensorOptional->GetViewShape().GetDim(0));
     }
-    CHECK_COND(perTokenKDim == (xKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE && perTokenKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
-               "The k dim of perToken[%ld] should be that of x[%ld] divided by 32, rounded up to the next integer and should be even",
-               xKDim, perTokenKDim);
-    CHECK_COND(scaleKDim == (weightKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE && scaleKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
-               "The k dim of scale[%ld] should be that of weight[%ld] divided by 32, rounded up to the next integer and should be even",
-               weightKDim, scaleKDim);
   }
   return ACLNN_SUCCESS;
 }
@@ -865,11 +893,19 @@ aclnnStatus CheckGroupedMatmulMxfp8(const GroupedMatmulParams &gmmParams)
   CHECK_COND(gmmParams.scaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID, "scale should not be nullptr in mxfp8 case.");
   CHECK_COND(gmmParams.perTokenScaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
              "perTokenScale should not be nullptr in mxfp8 case.");
-  CHECK_COND(gmmParams.groupType == SPLIT_M, ACLNN_ERR_PARAM_INVALID, "Currently mx quant mode only supports split M!");
-  CHECK_RET(CheckGroupedMatmulMxfp8Dtype(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
-  CHECK_COND(gmmParams.transposeWeight && !gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
-             "The transposition of X/weight only support false/true, but actual tranpositions are %d/%d.",
-             gmmParams.transposeX, gmmParams.transposeWeight);
+  CHECK_COND(gmmParams.groupType == SPLIT_M || gmmParams.groupType == SPLIT_K, ACLNN_ERR_PARAM_INVALID,
+             "Currently mx quant mode only supports split M and split K.");
+  CHECK_COND(CheckGroupedMatmulMxfp8Dtype(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+             "CheckGroupedMatmulMxfp8Dtype failed");
+  if (gmmParams.groupType == SPLIT_M) {
+    CHECK_COND(gmmParams.transposeWeight && !gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
+               "When groupType is 0 (split m), the transposition of X/weight only support false/true, but actual \
+tranpositions are %d/%d.", gmmParams.transposeX, gmmParams.transposeWeight);
+  } else if (gmmParams.groupType == SPLIT_K) {
+    CHECK_COND(!gmmParams.transposeWeight && gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
+               "When groupType is 2 (split K), the transposition of X/weight only support true/false, but actual \
+transpositions are %d/%d.", gmmParams.transposeX, gmmParams.transposeWeight);
+  }
   bool transposeScale = IsTransposeLastTwoDims((*gmmParams.scaleOptional)[0]);
   bool transposePerTokenScale = IsTransposeLastTwoDims((*gmmParams.perTokenScaleOptional)[0]);
   CHECK_COND(transposeScale == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
@@ -884,7 +920,10 @@ aclnnStatus CheckGroupedMatmulMxfp8(const GroupedMatmulParams &gmmParams)
              "The size of weight should be 1, but actual size is %zu.", gmmParams.weight->Size());
   CHECK_COND(gmmParams.y->Size() == 1, ACLNN_ERR_PARAM_INVALID,
              "The size of y should be 1, but actual size is %zu.", gmmParams.y->Size());
-  CHECK_RET(CheckGroupedMatmulMxfp8DimAndShape(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+  CHECK_COND(CheckGroupedMatmulMxfp8Dim(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+             "CheckGroupedMatmulMxfp8Dim failed");
+  CHECK_COND(CheckGroupedMatmulMxfp8Shape(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+             "CheckGroupedMatmulMxfp8Shape failed");
   return ACLNN_SUCCESS;
 }
 }

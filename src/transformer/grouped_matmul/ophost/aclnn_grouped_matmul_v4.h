@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -28,19 +28,21 @@ typedef enum {
  * @brief aclnnGroupedMatmulV4的第一段接口，根据具体的计算流程，计算workspace大小。
  * @domain aclnn_ops_infer
  *
- * @param [in] x: 表示公式中的x，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32数据类型，数据格式支持ND，支持的最大长度为128个。
+ * @param [in] x:
+ * 表示公式中的x，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、FLOAT8_E4M3、FLOAT8_E5M2数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] weight:
- * 表示公式中的weight，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4数据类型，数据格式支持ND，支持的最大长度为128个。
+ * 表示公式中的weight，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4、FLOAT8_E4M3、FLOAT8_E5M2数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] biasOptional:
  * 表示公式中的bias，数据类型支持FLOAT16、FLOAT32、INT32数据类型，数据格式支持ND，支持的最大长度为128个。
- * @param [in] scaleOptional: 表示量化参数，数据类型支持UINT64、BFLOAT16、FLOAT32数据类型，数据格式支持ND，支持的最大长度为128个。
+ * @param [in] scaleOptional:
+ * 表示量化参数，数据类型支持UINT64、BFLOAT16、FLOAT32、FLOAT8_E8M0数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] offsetOptional: 表示量化参数，数据类型支持FLOAT32数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] antiquantScaleOptional:
  * 表示伪量化参数，数据类型支持FLOAT16，BFLOAT16数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] antiquantOffsetOptional:
  * 表示伪量化参数，数据类型支持FLOAT16，BFLOAT16数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] perTokenScaleOptional:
- * 表示per token量化参数，数据类型支持FLOAT32数据类型，数据格式支持ND，支持的最大长度为1个。
+ * 表示per token量化参数，数据类型支持FLOAT32、FLOAT8_E8M0数据类型，数据格式支持ND，支持的最大长度为1个。
  * @param [in] groupListOptional: 可选参数，代表输入和输出分组轴上的索引情况，数据类型支持INT64，
  * 部分场景支持的最大长度为1024个（详见接口文档约束说明），其余场景支持的最大长度为128个。
  * @param [in] activationInputOptional: 可选参数，代表激活函数的反向输入。
