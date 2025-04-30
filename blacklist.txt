@@ -123,6 +123,7 @@ src/transformer/grouped_matmul/910_95/weight_quant_basic_block/weight_quant_cube
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/weight_quant_vec_compute.h
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/custom_policy/wqbmm_custom_policy.h
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/custom_policy/wqbmm_copy_cube_out.h
+src/transformer/grouped_matmul/910_95/non_quant/grouped_matmul_basic_kernel.h
 src/transformer/incre_flash_attention/ifa_public_define.h
 src/transformer/incre_flash_attention/ifa_service_matmul_kv_nd.h
 src/transformer/incre_flash_attention/ifa_service_matmul_kv_nz.h

@@ -13,12 +13,12 @@
  * \brief
  */
 #include "grouped_matmul_utils.h"
+#include "grouped_matmul_vector.h"
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
 #if defined(V310_GMM_QUANT_MX)
 #include "910_95/quant_adaptive_sliding_window_templates/gqmm_cube_on_the_fly.h"
 #include "910_95/quant_adaptive_sliding_window_templates/gqmm_mix_mx_scale_trans.h"
-#endif
-#if defined(V310_GMM_ANTI_QUANT)
+#elif defined(V310_GMM_ANTI_QUANT)
 #include "910_95/weight_quant_basic_block/basic_block_config.h"
 #include "910_95/weight_quant_basic_block/grouped_matmul_weight_quant_basic_controller.h"
 #include "910_95/weight_quant_basic_block/grouped_matmul_weight_quant_vcv_controller.h"
@@ -29,10 +29,11 @@ static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_1 = {4, 512};
 static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_2 = {2, 1024};
 static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_3 = {4, 256};
 static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_4 = {3, 512};
+#else
+#include "910_95/non_quant/grouped_matmul_basic_kernel.h"
 #endif
 #else
 #include "grouped_matmul_antiquant.h"
-#include "grouped_matmul_vector.h"
 #include "grouped_matmul.h"
 #endif
 
@@ -219,8 +220,7 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
         KERNEL_TASK_TYPE(2, KERNEL_TYPE_AIC_ONLY);
         GMM_QUANT_IMPL_CLASS(false, true, GmmASWKernel);
     }
-#endif
-#if defined(V310_GMM_ANTI_QUANT)
+#elif defined(V310_GMM_ANTI_QUANT)
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
     #if ORIG_DTYPE_X == DT_INT8
         if (TILING_KEY_IS(2000020004000002001UL)) {
@@ -238,6 +238,33 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
             INVOKE_GMM_WEIGHT_QUANT_CONTROLLER_OP_IMPL(GMMWeightQuantBasicController, wqmmCfg, VEC_ANTIQUANT_CONFIG_3);
         }
     #endif
+#else
+    if (TILING_KEY_IS(0)) {
+        if constexpr (wFormat == CubeFormat::NZ) {
+            GmmNoQuantAswt<layout::RowMajor, layout::Nz>(x, weight, bias, groupList, y, tiling);
+        } else {
+            GmmNoQuantAswt<layout::RowMajor, layout::RowMajor>(x, weight, bias, groupList, y, tiling);
+        }
+    } else if (TILING_KEY_IS(1)) {    // x transposed
+        KERNEL_TASK_TYPE(1, KERNEL_TYPE_MIX_AIC_1_1);
+        if ASCEND_IS_AIV {
+            GET_TILING_DATA(tilingData, tiling);
+            EmptyTensorCompute<DTYPE_Y>(groupList, y, &tilingData);
+        }
+        if ASCEND_IS_AIC {
+            if constexpr (wFormat == CubeFormat::NZ) {
+                GmmNoQuantAswt<layout::ColumnMajor, layout::Nz>(x, weight, bias, groupList, y, tiling);
+            } else {
+                GmmNoQuantAswt<layout::ColumnMajor, layout::RowMajor>(x, weight, bias, groupList, y, tiling);
+            }
+        }
+    } else if (TILING_KEY_IS(2)) {    // weight transposed
+        if constexpr (wFormat == CubeFormat::NZ) {
+            GmmNoQuantAswt<layout::RowMajor, layout::Zn>(x, weight, bias, groupList, y, tiling);
+        } else {
+            GmmNoQuantAswt<layout::RowMajor, layout::ColumnMajor>(x, weight, bias, groupList, y, tiling);
+        }
+    }
 #endif
 #endif
 #endif

@@ -74,6 +74,9 @@ namespace {
     }
     OP_LOGD("Unpack int32 to int4 finished.");
   }
+  
+  static const std::initializer_list<op::DataType> DTYPE_SUPPORT_LIST = {DataType::DT_FLOAT, DataType::DT_FLOAT16,
+                                                                       DataType::DT_BF16};
 }
 
 namespace {
@@ -608,6 +611,22 @@ static aclnnStatus CheckMatmulDataType(const GroupedMatmulParams &gmmParams, con
   return ACLNN_SUCCESS;
 }
 
+static aclnnStatus CheckNonQuantMatmulDataType(const GroupedMatmulParams &gmmParams, const DataType weightDtype) {
+  DataType biasDtype = gmmParams.xDtype == DataType::DT_BF16 ? DataType::DT_FLOAT : gmmParams.xDtype;
+  // 910_95支持bf16的bias
+  if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95) {
+    CHECK_COND(gmmParams.xDtype != DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID, "float32 do not supported on Ascend910_95");
+    if (gmmParams.biasOptional != nullptr) {
+      biasDtype = (*gmmParams.biasOptional)[0]->GetDataType();
+      CHECK_COND(std::find(DTYPE_SUPPORT_LIST.begin(), DTYPE_SUPPORT_LIST.end(), biasDtype) != DTYPE_SUPPORT_LIST.end(), ACLNN_ERR_PARAM_INVALID,
+                "non quant case bias only support dtype float16, bfloat16 and float32");
+    }
+  }
+  CHECK_RET(CheckMatmulDataType(gmmParams, gmmParams.xDtype, weightDtype, gmmParams.xDtype, biasDtype) == ACLNN_SUCCESS,
+            ACLNN_ERR_PARAM_INVALID);
+  return ACLNN_SUCCESS;
+}
+
 static aclnnStatus IsGmmQuantEmpty(const GroupedMatmulParams &gmmParams) {
   CHECK_RET(gmmParams.scaleOptional == nullptr, ACLNN_ERR_PARAM_INVALID);
   CHECK_RET(gmmParams.offsetOptional == nullptr, ACLNN_ERR_PARAM_INVALID);
@@ -948,9 +967,7 @@ static aclnnStatus CheckFunctionParams(const GroupedMatmulParams &gmmParams) {
       CHECK_COND(gmmParams.xDtype != DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
                  "aclnnGroupedMatmul does not support x or weight dtype float32.");
     }
-    DataType biasDtype = gmmParams.xDtype == DataType::DT_BF16 ? DataType::DT_FLOAT: gmmParams.xDtype;
-    CHECK_RET(CheckMatmulDataType(gmmParams, gmmParams.xDtype, weightDtype, gmmParams.xDtype, biasDtype) == ACLNN_SUCCESS,
-              ACLNN_ERR_PARAM_INVALID);
+    CheckNonQuantMatmulDataType(gmmParams, weightDtype);
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "non quant case dose not support activation.");
     return CheckNonQuant(gmmParams);
   }

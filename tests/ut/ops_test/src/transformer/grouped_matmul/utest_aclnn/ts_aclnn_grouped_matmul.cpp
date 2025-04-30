@@ -720,7 +720,18 @@ const auto Tc_Gmm_Aclnn_David_Case = ::testing::Values(
                                    GenTensorList("pertoken_scale", {{4096, 224}}, ge::DataType::DT_FLOAT8_E8M0),
                                    GenTensorList("y", {{4096, 4096}}, ge::DataType::DT_INT8)},
                                    GenTensor("grouped_list", {32}, ge::DataType::DT_INT64), {64}, 3, -1, false, false,
-                                   2, 1, 0, FunctionType::MXFP, AclnnGroupedMatmulVersion::V4)));
-
+                                   2, 1, 0, FunctionType::MXFP, AclnnGroupedMatmulVersion::V4)),
+    AclnnGroupedMatmulCase(
+       "Test_GMMV4_Error_NO_QUANT_0", true, "",                         /* CaseName,Enable,DebugInfo */
+       OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+              ExpectInfo(false,                                /* ExpectSuccess */
+                         ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                         ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+       AclnnGroupedMatmulParam({GenTensorList("x", {{2560, 1280}}, ge::DataType::DT_FLOAT16),
+                      GenTensorList("weight", {{2, 2560, 2560}}, ge::DataType::DT_FLOAT16),
+                      GenTensorList("y", {{1280, 2560}}, ge::DataType::DT_FLOAT16)},
+                     GenTensor("grouped_list", {2}, ge::DataType::DT_INT64),
+                     {1280, 1280}, 3, -1, false, false, 2, 1, 0, FunctionType::NO_QUANT,
+                     AclnnGroupedMatmulVersion::V4)));
 INSTANTIATE_TEST_SUITE_P(GroupedMatmulDavid, Ts_Aclnn_GroupedMatmul_WithParam_Ascend910_9591, Tc_Gmm_Aclnn_David_Case);
 }  // namespace
