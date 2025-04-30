@@ -120,6 +120,11 @@ template <HardEvent event> __aicore__ inline void SetWaitFlag(HardEvent evt)
     WaitFlag<event>(eventId);
 }
 
+template <typename T> __aicore__ inline uint32_t GetVRegSize(T* context)
+{
+    return 256U;
+}
+
 __aicore__ inline void ArithProgressionPerf(const LocalTensor<int32_t> &dst, const int32_t firstValue,
     const int32_t diffValue, int32_t countAlign)
 {
