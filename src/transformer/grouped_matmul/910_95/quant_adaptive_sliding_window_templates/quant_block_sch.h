@@ -73,7 +73,7 @@ public:
     template <bool aTrans, bool bTrans>
     __aicore__ inline void CalcGMOffset();
     template <bool aTrans, bool bTrans>
-    __aicore__ inline void CalcGMOffsetForK(uint32_t kIdx);
+    __aicore__ inline void CalcGMOffsetForK(uint64_t kOffset);
     __aicore__ inline void ResetAddressOffsets();
     __aicore__ inline uint32_t GetStartBlockIdx() const;
     __aicore__ inline uint32_t GetEndBlockIdx() const;
@@ -300,10 +300,8 @@ __aicore__ inline void QuantASWBlockSch::CalcGMOffset()
 
 // 只有mx MIX需要遍历K
 template <bool aTrans, bool bTrans>
-__aicore__ inline void QuantASWBlockSch::CalcGMOffsetForK(uint32_t kIdx)
+__aicore__ inline void QuantASWBlockSch::CalcGMOffsetForK(uint64_t kOffset)
 {
-    // 当前仅scaleFactorA=scaleFactorB
-    uint64_t kOffset = kIdx * tilingData_->stepKa * tilingData_->baseK;
     uint64_t kScaleOffset = QuantUtils::CeilDiv(kOffset, QuantUtils::MXFP_GROUP_SIZE);
     if constexpr (aTrans) {  // (k, m)
         offset_.offsetA += kOffset * params_.m;

@@ -43,7 +43,8 @@ protected:
                                                LocalTensor<uint8_t> &bL1Local);
     __aicore__ inline void InitLocalBuffer(TPipe *que);
     __aicore__ inline void InitOutputWithZero(int32_t mSize, int32_t nSize, bool &isKZeroInit);
-    __aicore__ inline void ComputeFullK(bool &scaleL1DBSwitch, uint64_t kSize, uint64_t kLoops, uint64_t eachK);
+    __aicore__ inline void ComputeFullK(bool &scaleL1DBSwitch, uint64_t kSize, uint64_t kLoops, uint64_t eachK,
+                                        uint64_t mainSingleK);
     __aicore__ inline void TransScale(bool scaleL1DBSwitch, uint32_t singleK, LocalTensor<uint8_t> &aL1Local,
                                       LocalTensor<uint8_t> &bL1Local);
     __aicore__ inline void CopyScaleAFromGm2Ub(uint32_t kSize);
@@ -304,6 +305,7 @@ __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
         preOffset_ = 0;
     }
     uint32_t eachK = mmTilingData_->stepKa * mmTilingData_->baseK; // tiling决定，不变
+    uint32_t mainSingleK = scaleFactor_ * eachK;  // 单轴不超过int32, tiling决定，不变
     bool scaleL1DBSwitch = false;
     bool isKZeroInit = false;
     // K轴分组，单-单-单场景，m,n相同
@@ -338,7 +340,7 @@ __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
                 continue;
             }
             block_.template CalcGMOffset<aTrans, bTrans>();
-            ComputeFullK(scaleL1DBSwitch, kSize, kLoops, eachK);
+            ComputeFullK(scaleL1DBSwitch, kSize, kLoops, eachK, mainSingleK);
         }
     }
     End();
@@ -394,15 +396,18 @@ LOCAL_TEMPLATE_CLASS_PARAMS
 __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::ComputeFullK(bool &scaleL1DBSwitch,
                                                                                              uint64_t kSize,
                                                                                              uint64_t kLoops,
-                                                                                             uint64_t eachK)
+                                                                                             uint64_t eachK,
+                                                                                             uint64_t mainSingleK)
 {
     for (uint64_t kIdx = 0; kIdx < kLoops; kIdx += scaleFactor_) {
         // compute offset for k loop
-        block_.template CalcGMOffsetForK<aTrans, bTrans>(kIdx);
+        if (kIdx > 0) {
+            block_.template CalcGMOffsetForK<aTrans, bTrans>(mainSingleK);
+        }
 
         auto aL1Local = scaleL1DBSwitch ? aL1LocalPong_ : aL1LocalPing_;
         auto bL1Local = scaleL1DBSwitch ? bL1LocalPong_ : bL1LocalPing_;
-        uint64_t singleK = (kLoops - kIdx <= scaleFactor_) ? (kSize - eachK * kIdx) : (eachK * scaleFactor_);
+        uint64_t singleK = (kLoops - kIdx <= scaleFactor_) ? (kSize - eachK * kIdx) : mainSingleK;
         mm_.SetSingleShape(block_.params_.singleCoreM, block_.params_.singleCoreN, singleK);
         TransScale(scaleL1DBSwitch, singleK, aL1Local, bL1Local);
         // set offset and compute
