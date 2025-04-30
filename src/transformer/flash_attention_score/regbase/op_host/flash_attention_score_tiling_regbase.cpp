@@ -678,10 +678,10 @@ bool FlashAttentionScoreConstTiling::AnalyzeLayout()
                OPS_REPORT_VECTOR_INNER_ERR(opName, "get unsupported layout: %s", inputLayout), return false);
     OPS_ERR_IF(gSize == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "gSize is zero"), return false);
     OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "n2Size is zero"), return false);
-    OPS_ERR_IF(dSize > HEAD_DIM_MAX_VALUE || dSize <= 0L,
-               OPS_REPORT_VECTOR_INNER_ERR(opName, "query or key dSize is not in range:(0, 512]"), return false);
-    OPS_ERR_IF(dSizeV > HEAD_DIM_MAX_VALUE || dSizeV <= 0L,
-            OPS_REPORT_VECTOR_INNER_ERR(opName, "value's dSize is not in range:(0, 512]"), return false);
+    OPS_ERR_IF(dSize <= 0L,
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "query or key dSize is not support <= 0"), return false);
+    OPS_ERR_IF(dSizeV <= 0L,
+            OPS_REPORT_VECTOR_INNER_ERR(opName, "value's dSize is not support <= 0"), return false);
     OPS_ERR_IF(dSizeV > dSize,
             OPS_REPORT_VECTOR_INNER_ERR(opName, "value's dSize is larger than query's dSize"), return false);
     OPS_ERR_IF(n1Size % n2Size != 0,
@@ -2103,7 +2103,7 @@ protected:
             return false;
         }
         if (dSize > HEAD_DIM_MAX_VALUE || dSizeV > HEAD_DIM_MAX_VALUE) {
-            OPS_LOG_E(opName, "This shape[s1:%ld, s2:%ld, d:%ld, dSizeV:%ld] is not supported.",
+            OPS_LOG_E(opName, "DSize is not in range:(0, 512]. This shape[s1:%ld, s2:%ld, d:%ld, dSizeV:%ld] is not supported.",
                       s1Size, s2Size, dSize, dSizeV);
             return false;
         }
@@ -2331,6 +2331,11 @@ protected:
             return false;
         }
         if (tilingKeyLayout != LayoutType::LAYOUT_TND) {
+            return false;
+        }
+        if (dSize > HEAD_DIM_MAX_VALUE || dSizeV > HEAD_DIM_MAX_VALUE) {
+            OPS_LOG_E(opName, "DSize is not in range:(0, 512]. This shape[s1:%ld, s2:%ld, d:%ld, dSizeV:%ld] is not supported.",
+                      s1Size, s2Size, dSize, dSizeV);
             return false;
         }
         return true;
