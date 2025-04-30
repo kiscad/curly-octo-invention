@@ -4,7 +4,8 @@
 
 ## 支持的产品型号
 
-Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
+- Atlas A2 训练系列产品/Atlas 800I A2 推理产品
+- 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -129,14 +130,19 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
     
     - softmaxLseFlag（bool，计算输入）：是否输出softmax_lse，支持S轴外切（增加输出）。用户不特意指定时可传入默认值false。
     
-    - keyAntiquantMode（int64，计算输入）：key 的伪量化的方式。Q_S大于等于2时仅支持传入值为0、1，用户不特意指定时可传入默认值0，传入0、1、2、3、4和5之外的其他值会执行异常。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与valueAntiquantMode一致。综合约束请见[约束与限制](#约束与限制)。
+    - keyAntiquantMode（int64，计算输入）：key 的伪量化的方式。用户不特意指定时可传入默认值0。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与valueAntiquantMode一致。综合约束请见[约束与限制](#约束与限制)。
         - keyAntiquantMode为0时，代表per-channel模式（per-channel包含per-tensor）。
         - keyAntiquantMode为1时，代表per-token模式。
         - keyAntiquantMode为2时，代表per-tensor叠加per-head模式。
         - keyAntiquantMode为3时，代表per-token叠加per-head模式。
         - keyAntiquantMode为4时，代表per-token叠加使用page attention模式管理scale/offset模式。
         - keyAntiquantMode为5时，代表per-token叠加per head并使用page attention模式管理scale/offset模式。
-    - valueAntiquantMode（int64，计算输入）：value 的伪量化的方式，模式编号与keyAntiquantMode一致。Q_S大于等于2时仅支持传入值为0、1，用户不特意指定时可传入默认值0，传入0、1、2、3、4和5之外的其他值会执行异常。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与 keyAntiquantMode 一致。综合约束请见[约束与限制](#约束与限制)。
+        - keyAntiquantMode为6时，代表per-token-group模式，仅昇腾910_95 AI处理器支持。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：Q_S等于1时传入0，1，2，3，4，5之外的其他值会执行异常。Q_S大于等于2时仅支持传入值为0、1，其他值会执行异常。
+        -  昇腾910_95 AI处理器：传入0，1，2，3，4，5和6之外的其他值会执行异常。
+    - valueAntiquantMode（int64，计算输入）：value 的伪量化的方式，模式编号与keyAntiquantMode一致。用户不特意指定时可传入默认值0。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与 keyAntiquantMode 一致。综合约束请见[约束与限制](#约束与限制)。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：Q_S等于1时传入0，1，2，3，4，5之外的其他值会执行异常。Q_S大于等于2时仅支持传入值为0、1，其他值会执行异常。
+        -  昇腾910_95 AI处理器：传入0，1，2，3，4，5和6之外的其他值会执行异常。
     
     - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，数据类型支持FLOAT16、BFLOAT16、INT8。[数据格式](common/数据格式.md)支持ND。限制：当inputLayout为BNSD_BSND时，输入query的shape是BNSD，输出shape为BSND；其余情况该入参的shape需要与入参query的shape保持一致。
     
@@ -249,14 +255,36 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
         -   prefix场景，sparse为0或1时，如果传入attenmask，则S2需大于等于actualSharedPrefixLen与key的S长度之和
         -   prefix场景，不支持输入qkv全部为int8的情况
    -   kv伪量化参数分离
-        - keyAntiquantMode 和 valueAntiquantMode需要保持一致
-        - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
-        - KeyAntiquantScale 和valueAntiquantScale都不为空时，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，其shape需要保持一致
-        - 仅支持per-token和per-channel模式，per-token模式下要求两个参数的shape均为\(B, S\)，数据类型固定为FLOAT32；per-channel模式下要求两个参数的shape为(N, D\)，(N, 1, D\)或(H\)，数据类型固定为BF16。
-        - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
-        - keyAntiquantScale与valueAntiquantScale非空场景，要求query的s小于等于16。
-        - keyAntiquantScale与valueAntiquantScale非空场景，要求query的dtype为BFLOAT16,key、value的dtype为INT8，输出的dtype为BFLOAT16。
-        - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensorlist、左padding、page attention特性。
+        - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
+            - keyAntiquantMode 和 valueAntiquantMode需要保持一致
+            - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
+            - KeyAntiquantScale 和valueAntiquantScale都不为空时，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，其shape需要保持一致
+            - 仅支持per-token和per-channel模式，per-token模式下要求两个参数的shape均为\(B, S\)，数据类型固定为FLOAT32；per-channel模式下要求两个参数的shape为(N, D\)，(N, 1, D\)或(H\)，数据类型固定为BF16。
+            - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+            - keyAntiquantScale与valueAntiquantScale非空场景，要求query的s小于等于16。
+            - keyAntiquantScale与valueAntiquantScale非空场景，要求query的dtype为BFLOAT16,key、value的dtype为INT8，输出的dtype为BFLOAT16。
+            - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensorlist、左padding、page attention特性。
+        - 昇腾910_95 AI处理器：
+            - 除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，keyAntiquantMode 和 valueAntiquantMode需要保持一致
+            - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
+            - KeyAntiquantScale 和valueAntiquantScale都不为空时，除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，其shape需要保持一致
+            - 支持per-channel、per-tensor、per-token、per-tensor叠加per-head、per-token叠加per-head、per-token使用page attention模式管理scale/offset、per-token叠加per-head并使用page attention模式管理scale/offset、key支持per-channel叠加value支持per-token和per-token-group九种模式，以下N均为numKeyValueHeads。
+            - per-channel模式：两个参数的shape可支持\(N, 1, D\)，\(N, D\)，\(H\)。参数数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)、HIFLOAT8、FLOAT8_E5M2、FLOAT8_E4M3FN时支持。
+            - per-tensor模式：两个参数的shape均为\(1\)，数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - per-token模式：两个参数的shape可支持\(1, B, S\)，\( B, S\)，数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - per-tensor叠加per-head模式：两个参数的shape均为\(N\)，数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - key支持per-channel叠加value支持per-token模式：对于key支持per-channel，两个参数的shape可支持\(N, 1, D\)，\(N, D\)，\(H\)且参数数据类型和query数据类型相同；对于value支持per-token，两个参数的shape均为\(1, B, S\)且数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - per-token-group模式：antiquantScale的shape为\(1, B, N, S, D/32\), 数据类型固定为FLOAT8_E8M0，不支持带antiquantOffset。当key、value数据类型为FLOAT4_E1M2、FLOAT4_E2M1时支持。
+            - per-token叠加per-head模式：两个参数的shape均为\(B, N, S\)，数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - per-token模式使用page attention管理scale/offset模式：两个参数的shape均为\(blocknum, blocksize\)，数据类型固定为FLOAT32，当key、value数据类型为INT8时支持。
+            - per-token叠加per-head模式并使用page attention管理scale/offset模式：两个参数的shape均为\(blocknum, N, blocksize\)，数据类型固定为FLOAT32，当key、value数据类型为INT8时支持。
+            - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+            - INT4（INT32）伪量化场景仅支持KV伪量化参数分离，具体包括：
+              - per-channel模式；
+              - per-token模式；
+              - per-token叠加per-head模式；
+              - key支持per-channel叠加value支持per-token模式。
+            - INT4（INT32）伪量化场景不支持后量化。
 
 - **当Q_S等于1时**：
   -   query，key，value输入，功能使用限制如下：

@@ -4,7 +4,8 @@
 
 ## 支持的产品型号
 
-Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
+- Atlas A2 训练系列产品/Atlas 800I A2 推理产品
+- 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -32,11 +33,17 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
 
 -   **参数说明：**
 
-    - query（aclTensor\*，计算输入）：Device侧的aclTensor，attention结构的Query输入，数据类型支持FLOAT16、BFLOAT16、INT8，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
+    - query（aclTensor\*，计算输入）：Device侧的aclTensor，attention结构的Query输入，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8。
+        -  昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、INT8、HIFLOAT8、FLOAT8_E4M3FN、FLOAT8_E5M2。
     
-    - key（aclTensorList\*，计算输入）：Device侧的aclTensorList，attention结构的Key输入，数据类型支持FLOAT16、BFLOAT16、INT8，INT4（INT32），不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
+    - key（aclTensorList\*，计算输入）：Device侧的aclTensorList，attention结构的Key输入，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8，INT4（INT32）。
+        -  昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、INT8、HIFLOAT8、FLOAT8_E5M2、FLOAT8_E4M3FN、INT4（INT32）、FLOAT4_E1M2、FLOAT4_E2M1。
     
-    - value（aclTensorList\*，计算输入）：Device侧的aclTensorList，attention结构的Value输入，数据类型支持FLOAT16、BFLOAT16、INT8，INT4（INT32），不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
+    - value（aclTensorList\*，计算输入）：Device侧的aclTensorList，attention结构的Value输入，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8，INT4（INT32）。
+        -  昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、INT8、HIFLOAT8、FLOAT8_E5M2、FLOAT8_E4M3FN、INT4（INT32）、FLOAT4_E1M2、FLOAT4_E2M1。
     
     -   pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，在attention结构内部的位置编码参数，数据类型支持FLOAT16、BFLOAT16，数据类型与query的数据类型需满足数据类型推导规则。不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。如不使用该功能时可传入nullptr。
         - Q_S不为1，要求在pseShiftOptional为FLOAT16类型时，此时的query为FLOAT16或INT8类型，而在pseShiftOptional为BFLOAT16类型时，要求此时的query为BFLOAT16类型。输入shape类型需为 (B,N,Q_S,KV_S) 或 (1,N,Q_S,KV_S)，其中Q_S为query的shape中的S，KV_S为key和value的shape中的S。对于pseShiftOptional的KV_S为非32对齐的场景，建议padding到32字节来提高性能，多余部分的填充值不做要求。
@@ -48,9 +55,9 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
     
         其中Q_S为query的shape中的S，KV_S为key和value的shape中的S，但如果Q_S、KV_S非16或32对齐，可以向上取到对齐的S。综合约束请见[约束与限制](#约束与限制)。
 
-    - actualSeqLengthsOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，代表不同Batch中query的有效Sequence Length，数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和query的shape的S长度相同。限制：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length，Q_S为1时该参数无效。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。当query的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值。
+    - actualSeqLengthsOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，代表不同Batch中query的有效Sequence Length，数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和query的shape的S长度相同。综合约束请见[约束与限制](#约束与限制)。
 
-    - actualSeqLengthsKvOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可传入nullptr，代表不同Batch中key/value的有效Sequence Length。数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和key/value的shape的S长度相同。限制：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND时，该入参必须传入，且该入参元素的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值。
+    - actualSeqLengthsKvOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可传入nullptr，代表不同Batch中key/value的有效Sequence Length。数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和key/value的shape的S长度相同。综合约束请见[约束与限制](#约束与限制)。
 
     - deqScale1Optional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持UINT64, FLOAT32。[数据格式](common/数据格式.md)支持ND，表示BMM1后面的反量化因子，支持per-tensor。 如不使用该功能时可传入nullptr，综合约束请见[约束与限制](#约束与限制)。
 
@@ -72,13 +79,21 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
 
     - kvPaddingSizeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持INT64。[数据格式](common/数据格式.md)支持ND。表示key/value中每个batch的数据是否右对齐，且右对齐的个数是多少。用户不特意指定时可传入默认值nullptr。
     
-    - keyAntiquantScaleOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32。[数据格式](common/数据格式.md)支持ND，kv伪量化参数分离时表示key的反量化因子，支持per-tensor，per-channel，per-token。Q_S大于等于2时仅支持per-token和per-channel模式，如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+    - keyAntiquantScaleOptional（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，kv伪量化参数分离时表示key的反量化因子。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持：FLOAT16、BFLOAT16、FLOAT32。Q_S大于等于2时仅支持per-token和per-channel模式。Q_S等于1时仅支持per-tensor，per-channel，per-token，per-tensor叠加per-head，per-token叠加per-head，per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset。
+        -  昇腾910_95 AI处理器：数据类型支持：FLOAT16、BFLOAT16、FLOAT32、FLOAT8_E8M0。支持per-tensor，per-channel，per-token，per-tensor叠加per-head，per-token叠加per-head，per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset和per-token-group。
     
-    - keyAntiquantOffsetOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32。[数据格式](common/数据格式.md)支持ND，kv伪量化参数分离时表示key的反量化偏移，支持per-tensor，per-channel，per-token。Q_S大于等于2时仅支持per-token和per-channel模式，如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+    - keyAntiquantOffsetOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32。[数据格式](common/数据格式.md)支持ND，kv伪量化参数分离时表示key的反量化偏移。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：Q_S大于等于2时仅支持per-token和per-channel模式。Q_S等于1时仅支持per-tensor，per-channel，per-token，per-tensor叠加per-head，per-token叠加per-head，per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset。
+        -  昇腾910_95 AI处理器：支持per-tensor，per-channel，per-token，per-tensor叠加per-head，per-token叠加per-head，per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset。
+
+    - valueAntiquantScaleOptional（aclTensor\*，计算输入）：Device侧的aclTensor。[数据格式](common/数据格式.md)支持ND，kv伪量化参数分离时表示value的反量化因子。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+         -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持：FLOAT16、BFLOAT16、FLOAT32。Q_S大于等于2时仅支持per-token和per-channel模式。Q_S等于1时支持per-tensor，per-channel，per-token，per-tensor叠加per-head，per-token叠加per-head，per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset。
+         -   昇腾910_95 AI处理器：数据类型支持：FLOAT16、BFLOAT16、FLOAT32、FLOAT8_E8M0。支持per-tensor，per-channel，per-token，per-tensor叠加per-head，per-token叠加per-head，per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset和per-token-group。
     
-    - valueAntiquantScaleOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32。[数据格式](common/数据格式.md)支持ND，kv伪量化参数分离时表示value的反量化因子，支持per-tensor，per-channel，per-token。Q_S大于等于2时仅支持per-token和per-channel模式，如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
-    
-    - valueAntiquantOffsetOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32。[数据格式](common/数据格式.md)支持ND，kv伪量化参数分离时表示value的反量化偏移，支持per-tensor，per-channel，per-token。Q_S大于等于2时仅支持per-token和per-channel模式，如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+    - valueAntiquantOffsetOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32。[数据格式](common/数据格式.md)支持ND，kv伪量化参数分离时表示value的反量化偏移。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
+         -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：Q_S大于等于2时仅支持per-token和per-channel模式。Q_S等于1时支持per-tensor，per-channel，per-token，per-tensor叠加per-head，per-token叠加per-head，per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset。
+         -   昇腾910_95 AI处理器：支持per-tensor，per-channel，per-token，per-tensor叠加per-head，per-token叠加per-head，per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset。
     
     - keySharedPrefixOptional（aclTensor\*，计算输入）：Device侧的aclTensor，attention结构中Key的系统前缀部分的参数，数据类型支持FLOAT16、BFLOAT16、INT8，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。如不使用该功能时可传入nullptr。综合约束请见[约束与限制](#约束与限制)。
     
@@ -100,7 +115,9 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
     
     - nextTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和后几个Token计算关联。数据类型支持INT64。用户不特意指定时可传入默认值2147483647，Q_S为1时该参数无效。
     
-    - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND，仅支持Q_S大于1)、TND(不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化，综合约束请见[约束与限制](#约束与限制))。用户不特意指定时可传入默认值"BSH"。
+    - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND，仅支持Q_S大于1)、TND(综合约束请见[约束与限制](#约束与限制))。用户不特意指定时可传入默认值"BSH"。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：TND(不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化)。
+        -  昇腾910_95 AI处理器：TND(不支持左padding、tensorlist、pse)。
     
        **说明**：
        query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N、T表示所有Batch输入样本序列长度的累加和。
@@ -135,14 +152,19 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
     
     - softmaxLseFlag（bool，计算输入）：是否输出softmax_lse，支持S轴外切（增加输出）。用户不特意指定时可传入默认值false。
     
-    - keyAntiquantMode（int64，计算输入）：key 的伪量化的方式。Q_S大于等于2时仅支持传入值为0、1，用户不特意指定时可传入默认值0，传入0、1、2、3、4和5之外的其他值会执行异常。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与valueAntiquantMode一致。综合约束请见[约束与限制](#约束与限制)。
+    - keyAntiquantMode（int64，计算输入）：key 的伪量化的方式。用户不特意指定时可传入默认值0。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与valueAntiquantMode一致。综合约束请见[约束与限制](#约束与限制)。
         - keyAntiquantMode为0时，代表per-channel模式（per-channel包含per-tensor）。
         - keyAntiquantMode为1时，代表per-token模式。
         - keyAntiquantMode为2时，代表per-tensor叠加per-head模式。
         - keyAntiquantMode为3时，代表per-token叠加per-head模式。
         - keyAntiquantMode为4时，代表per-token叠加使用page attention模式管理scale/offset模式。
         - keyAntiquantMode为5时，代表per-token叠加per head并使用page attention模式管理scale/offset模式。
-    - valueAntiquantMode（int64，计算输入）：value 的伪量化的方式，模式编号与keyAntiquantMode一致。Q_S大于等于2时仅支持传入值为0、1，用户不特意指定时可传入默认值0，传入0、1、2、3、4和5之外的其他值会执行异常。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与 keyAntiquantMode 一致。综合约束请见[约束与限制](#约束与限制)。
+        - keyAntiquantMode为6时，代表per-token-group模式，仅昇腾910_95 AI处理器支持。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：Q_S等于1时传入0，1，2，3，4，5之外的其他值会执行异常。Q_S大于等于2时仅支持传入值为0、1，其他值会执行异常。
+        -  昇腾910_95 AI处理器：传入0，1，2，3，4，5和6之外的其他值会执行异常。
+    - valueAntiquantMode（int64，计算输入）：value 的伪量化的方式，模式编号与keyAntiquantMode一致。用户不特意指定时可传入默认值0。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与 keyAntiquantMode 一致。综合约束请见[约束与限制](#约束与限制)。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：Q_S等于1时传入0，1，2，3，4，5之外的其他值会执行异常。Q_S大于等于2时仅支持传入值为0、1，其他值会执行异常。
+        -  昇腾910_95 AI处理器：传入0，1，2，3，4，5和6之外的其他值会执行异常。
     
     - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，数据类型支持FLOAT16、BFLOAT16、INT8。[数据格式](common/数据格式.md)支持ND。限制：当inputLayout为BNSD_BSND时，输入query的shape是BNSD，输出shape为BSND；其余情况该入参的shape需要与入参query的shape保持一致。
     
@@ -182,8 +204,12 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
 -   入参为空的处理：算子内部需要判断参数query是否为空，如果是空则直接返回。参数query不为空Tensor，参数key、value为空tensor（即S2为0），则attentionOut填充为全零。attentionOut为空Tensor时，AscendCLNN框架会处理。其余在上述参数说明中标注了"可传入nullptr"的入参为空指针时，不进行处理。
 -   参数key、value中对应tensor的shape需要完全一致；非连续场景下 key、value的tensorlist中的batch只能为1，个数等于query的B，N和D需要相等。由于tensorlist限制, 非连续场景下B不能大于256。
 - int8量化相关入参数量与输入、输出[数据格式](common/数据格式.md)的综合限制：
-    - 输入为INT8，输出为INT8的场景：入参deqScale1、quantScale1、deqScale2、quantScale2需要同时存在，quantOffset2可选，不传时默认为0。
-    - 输入为INT8，输出为FLOAT16的场景：入参deqScale1、quantScale1、deqScale2需要同时存在，若存在入参quantOffset2 或 quantScale2（即不为nullptr），则报错并返回。
+    - 输出为INT8的场景：入参deqScale1、quantScale1、deqScale2、quantScale2需要同时存在，quantOffset2可选，不传时默认为0。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：输入为INT8。
+        -  昇腾910_95 AI处理器：输入为INT8、HIFLOAT8、FLOAT8_E4M3FN、FLOAT8_E5M2。
+    - 输出为FLOAT16的场景：入参deqScale1、quantScale1、deqScale2需要同时存在，若存在入参quantOffset2 或 quantScale2（即不为nullptr），则报错并返回。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：输入为INT8。
+        -  昇腾910_95 AI处理器：输入为INT8、HIFLOAT8、FLOAT8_E4M3FN、FLOAT8_E5M2。
     - 输入全为FLOAT16或BFLOAT16，输出为INT8的场景：入参quantScale2需存在，quantOffset2可选，不传时默认为0，若存在入参deqScale1 或 quantScale1 或 deqScale2（即不为nullptr），则报错并返回。
     - 入参 quantScale2 和 quantOffset2 支持 per-tensor/per-channel 两种格式和 FLOAT32/BFLOAT16 两种数据类型。若传入 quantOffset2 ，需保证其类型和shape信息与 quantScale2 一致。当输入为BFLOAT16时，同时支持FLOAT32和BFLOAT16，否则仅支持FLOAT32 。per-channel 格式，当输出layout为BSH时，要求 quantScale2 所有维度的乘积等于H；其他layout要求乘积等于N*D。（建议输出layout为BSH时，quantScale2 shape传入[1,1,H]或[H]；输出为BNSD时，建议传入[1,N,1,D]或[N,D]；输出为BSND时，建议传入[1,1,N,D]或[N,D]）
 -   伪量化参数 antiquantScale和antiquantOffset约束：
@@ -195,22 +221,29 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
       - 非对称量化模式下， antiquantScale和antiquantOffset参数需同时存在。
       - 对称量化模式下，antiquantOffset可以为空（即nullptr）；当antiquantOffset参数为空时，执行对称量化，否则执行非对称量化。
 -   TND场景下query，key，value输入的综合限制：
-    - T小于等于65536;
-    - N等于8/16/32/64/128，且Q_N、K_N、V_N相等;
-    - Q_D、K_D等于192，V_D等于128/192;
-    - 数据类型仅支持BFLOAT16；
-    - sparse模式仅支持sparse=0且不传mask，或sparse=3且传入mask；
-    - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv。
+    -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
+        - T小于等于65536;
+        - N等于8/16/32/64/128，且Q_N、K_N、V_N相等;
+        - Q_D、K_D等于192，V_D等于128/192;
+        - 数据类型仅支持BFLOAT16；
+        - sparse模式仅支持sparse=0且不传mask，或sparse=3且传入mask；
+        - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv。
 -   queryRope和keyRope参数约束：
     - queryRope的数据类型、数据格式与query一致，配置时要求query的s为1-16、n为32、64、128，d为512，queryRope的shape中b、n、s与query一致，d为64。
     - keyRope的数据类型、数据格式与key一致，配置时要求key的n为1，d为512，keyRope的shape中b、n、s与key一致，d为64。
     - queryRope和keyRope要求同时配置或同时不配置，不支持只配置其中一个。
     - 输入queryRope和keyRope时，仅支持如下特性：
-      - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
       - dtype：FP16、BF16；
-      - key&value支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
-      - inputLayout：BSH、BSND、BNSD，其中NZ输入不支持BNSD；
-      - 必须开启page attention：blockSize支持16、128，其中NZ输入不支持配置16。
+      -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
+        - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
+        - key&value支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
+        - inputLayout：BSH、BSND、BNSD，其中NZ输入不支持BNSD；
+        - 必须开启page attention：blockSize支持16、128，其中NZ输入不支持配置16。
+      -  昇腾910_95 AI处理器：
+        - sparse：支持sparse=0且不传mask、sparse=3且传入mask；
+        - key&value支持ND输入。
+        - inputLayout：BSH、BSND、BNSD、TND。
+        - 支持actualSeqLengths、actualSeqLengthsKv参数。
 
 - **当Q_S大于1时**：
    -   query，key，value输入，功能使用限制如下：
@@ -222,15 +255,23 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
               - （3）B=20, Q_N=1, Q_S=2097152, D = 256, KV_N=1, KV_S=2097152;
               - （4）B=1, Q_N=10, Q_S=2097152, D = 512, KV_N=1, KV_S=2097152。
         -   query、key、value或attentionOut类型包含INT8时，D轴需要32对齐；query、key、value或attentionOut类型包含INT4时，D轴需要64对齐；类型全为FLOAT16、BFLOAT16时，D轴需16对齐。
+   -   actualSeqLengths入参，传入时应为非负数。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。当query的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
+      - 昇腾910_95 AI处理器：在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于query的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于Q_S。当inputLayout为TND时，该入参必须传入，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数。
+   -   actualSeqLengthsKv入参，传入时应为非负数。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND时，该入参必须传入，且该入参元素的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
+      - 昇腾910_95 AI处理器：在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于key/value的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于KV_S。当inputLayout为TND时，该入参必须传入，在非PA场景下，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数，在PA场景下，其长度等于key/value的batch值，代表每个batch的实际长度，值不大于KV_S。
    -   参数sparseMode当前仅支持值为0、1、2、3、4的场景，取其它值时会报错。
         -   sparseMode = 0时，attenMask如果为空指针,或者在左padding场景传入attenMask，则忽略入参preTokens、nextTokens。
         -   sparseMode = 2、3、4时，attenMask的shape需要为S,S或1,S,S或1,1,S,S,其中S的值需要固定为2048，且需要用户保证传入的attenMask为下三角，不传入attenMask或者传入的shape不正确报错。
         -   sparseMode = 1、2、3的场景忽略入参preTokens、nextTokens并按照相关规则赋值。
    -   kvCache反量化的合成参数场景仅支持query为FLOAT16时，将INT8类型的key和value反量化到FLOAT16。入参key/value的datarange与入参antiquantScale的datarange乘积范围在（-1，1）范围内，高性能模式可以保证精度，否则需要开启高精度模式来保证精度。
    -   page attention场景:
-        -   page attention的使能必要条件是blockTable存在且有效，同时key、value是按照blockTable中的索引在一片连续内存中排布，支持key、value dtype为FLOAT16/BFLOAT16/INT8，在该场景下key、value的inputLayout参数无效。blockTable中填充的是blockid，当前不会对blockid的合法性进行校验，需用户自行保证。
+        -   page attention的使能必要条件是blockTable存在且有效，同时key、value是按照blockTable中的索引在一片连续内存中排布，在该场景下key、value的inputLayout参数无效。blockTable中填充的是blockid，当前不会对blockid的合法性进行校验，需用户自行保证。
+            -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：支持key、value dtype为FLOAT16/BFLOAT16/INT8。
+            -  昇腾910_95 AI处理器：支持key、value dtype为FLOAT16/BFLOAT16/INT8/HIFLOAT8/FLOAT8_E4M3FN/FLOAT8_E5M2。
         -   blockSize是用户自定义的参数，该参数的取值会影响page attention的性能，在使能page attention场景下，blockSize最小为128, 最大为512，且要求是128的倍数。通常情况下，page attention可以提高吞吐量，但会带来性能上的下降。
-        -   page attention场景下，当输入kv cache排布格式为（blocknum, blocksize, H），且 KV_N * D 超过65535时，受硬件指令约束，会被拦截报错。可通过使能GQA（减小 KV_N）或调整kv cache排布格式为（blocknum, KV_N, blocksize, D）解决。当query的inputLayout为BNSD时，kv cache排布支持（blocknum, blocksize, H）和（blocknum, KV_N, blocksize, D）两种格式，当query的inputLayout为BSH、BSND时，kv cache排布只支持（blocknum, blocksize, H）一种格式。blocknum不能小于根据actualSeqLengthsKv和blockSize计算的每个batch的block数量之和。且key和value的shape需保证一致。
+        -   page attention场景下，当输入kv cache排布格式为（blocknum, blocksize, H），且 KV_N * D 超过65535时，受硬件指令约束，会被拦截报错。可通过使能GQA（减小 KV_N）或调整kv cache排布格式为（blocknum, KV_N, blocksize, D）解决。当query的inputLayout为BNSD、TND时，kv cache排布支持（blocknum, blocksize, H）和（blocknum, KV_N, blocksize, D）两种格式，当query的inputLayout为BSH、BSND时，kv cache排布只支持（blocknum, blocksize, H）一种格式。blocknum不能小于根据actualSeqLengthsKv和blockSize计算的每个batch的block数量之和。且key和value的shape需保证一致。
         -   page attention不支持伪量化场景，不支持tensorlist场景，不支持左padding场景。
         -   page attention场景下，必须传入actualSeqLengthsKv。
         -   page attention场景下，不支持Q为BF16/FP16、KV为INT4的场景。
@@ -272,14 +313,36 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
         -   prefix场景，sparse为0或1时，如果传入attenmask，则S2需大于等于actualSharedPrefixLen与key的S长度之和
         -   prefix场景，不支持输入qkv全部为int8的情况
    -   kv伪量化参数分离
-        - keyAntiquantMode 和 valueAntiquantMode需要保持一致
-        - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
-        - KeyAntiquantScale 和valueAntiquantScale都不为空时，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，其shape需要保持一致
-        - 仅支持per-token和per-channel模式，per-token模式下要求两个参数的shape均为\(B, S\)，数据类型固定为FLOAT32；per-channel模式下要求两个参数的shape为(N, D\)，(N, 1, D\)或(H\)，数据类型固定为BF16。
-        - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
-        - keyAntiquantScale与valueAntiquantScale非空场景，要求query的s小于等于16。
-        - keyAntiquantScale与valueAntiquantScale非空场景，要求query的dtype为BFLOAT16,key、value的dtype为INT8，输出的dtype为BFLOAT16。
-        - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensorlist、左padding、page attention特性。
+        - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
+            - keyAntiquantMode 和 valueAntiquantMode需要保持一致
+            - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
+            - KeyAntiquantScale 和valueAntiquantScale都不为空时，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，其shape需要保持一致
+            - 仅支持per-token和per-channel模式，per-token模式下要求两个参数的shape均为\(B, S\)，数据类型固定为FLOAT32；per-channel模式下要求两个参数的shape为(N, D\)，(N, 1, D\)或(H\)，数据类型固定为BF16。
+            - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+            - keyAntiquantScale与valueAntiquantScale非空场景，要求query的s小于等于16。
+            - keyAntiquantScale与valueAntiquantScale非空场景，要求query的dtype为BFLOAT16,key、value的dtype为INT8，输出的dtype为BFLOAT16。
+            - keyAntiquantScale与valueAntiquantScale非空场景，不支持tensorlist、左padding、page attention特性。
+        - 昇腾910_95 AI处理器：
+            - 除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，keyAntiquantMode 和 valueAntiquantMode需要保持一致
+            - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
+            - KeyAntiquantScale 和valueAntiquantScale都不为空时，除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，其shape需要保持一致
+            - 支持per-channel、per-tensor、per-token、per-tensor叠加per-head、per-token叠加per-head、per-token使用page attention模式管理scale/offset、per-token叠加per-head并使用page attention模式管理scale/offset、key支持per-channel叠加value支持per-token和per-token-group九种模式，以下N均为numKeyValueHeads。
+            - per-channel模式：两个参数的shape可支持\(N, 1, D\)，\(N, D\)，\(H\)。参数数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)、HIFLOAT8、FLOAT8_E5M2、FLOAT8_E4M3FN时支持。
+            - per-tensor模式：两个参数的shape均为\(1\)，数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - per-token模式：两个参数的shape可支持\(1, B, S\)，\( B, S\)，数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - per-tensor叠加per-head模式：两个参数的shape均为\(N\)，数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - key支持per-channel叠加value支持per-token模式：对于key支持per-channel，两个参数的shape可支持\(N, 1, D\)，\(N, D\)，\(H\)且参数数据类型和query数据类型相同；对于value支持per-token，两个参数的shape均为\(1, B, S\)且数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - per-token-group模式：antiquantScale的shape为\(1, B, N, S, D/32\), 数据类型固定为FLOAT8_E8M0，不支持带antiquantOffset。当key、value数据类型为FLOAT4_E1M2、FLOAT4_E2M1时支持。
+            - per-token叠加per-head模式：两个参数的shape均为\(B, N, S\)，数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+            - per-token模式使用page attention管理scale/offset模式：两个参数的shape均为\(blocknum, blocksize\)，数据类型固定为FLOAT32，当key、value数据类型为INT8时支持。
+            - per-token叠加per-head模式并使用page attention管理scale/offset模式：两个参数的shape均为\(blocknum, N, blocksize\)，数据类型固定为FLOAT32，当key、value数据类型为INT8时支持。
+            - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
+            - INT4（INT32）伪量化场景仅支持KV伪量化参数分离，具体包括：
+              - per-channel模式；
+              - per-token模式；
+              - per-token叠加per-head模式；
+              - key支持per-channel叠加value支持per-token模式。
+            - INT4（INT32）伪量化场景不支持后量化。
 
 - **当Q_S等于1时**：
   -   query，key，value输入，功能使用限制如下：
@@ -287,13 +350,25 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
       -   query、key、value输入类型均为INT8的场景暂不支持。
       -   在INT4（INT32）伪量化场景下，aclnn单算子调用支持KV INT4输入或者INT4拼接成INT32输入（建议通过dynamicQuant生成INT4格式的数据，因为dynamicQuant就是一个INT32包括8个INT4）。
       -   在INT4（INT32）伪量化场景下，若KV INT4拼接成INT32输入，那么KV的N、D或者H是实际值的八分之一（prefix同理）。并且，INT4伪量化仅支持D 64对齐（INT32支持D 8对齐）。
+  -   actualSeqLengths入参，传入时应为非负数。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当query的inputLayout不为TND时，Q_S为1时该参数无效。当query的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
+      - 昇腾910_95 AI处理器：在未输入rope参数时不生效。输入rope参数时生效，在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于query的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于Q_S。当inputLayout为TND时，该入参必须传入，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数。
+  -   actualSeqLengthsKv入参，传入时应为非负数。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND时，该入参必须传入，且该入参元素的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
+      - 昇腾910_95 AI处理器：在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于key/value的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于KV_S。当inputLayout为TND时，该入参必须传入，在非PA场景下，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数，在PA场景下，其长度等于key/value的batch值，代表每个batch的实际长度，值不大于KV_S。
   -   page attention场景:
-      -   page attention的使能必要条件是blocktable存在且有效，同时key、value是按照blocktable中的索引在一片连续内存中排布，支持key、value dtype为FLOAT16/BFLOAT16/INT8，在该场景下key、value的inputLayout参数无效。
-      -   blockSize是用户自定义的参数，该参数的取值会影响page attention的性能，在使能page attention场景下，blockSize需要传入非0值, 且blocksize最大不超过512。key、value输入类型为FLOAT16/BFLOAT16时需要16对齐，key、value 输入类型为INT8时需要32对齐，推荐使用128。通常情况下，page attention可以提高吞吐量，但会带来性能上的下降。
-      -   page attention场景下，当query的inputLayout为BNSD时，kv cache排布支持（blocknum, blocksize, H）和（blocknum, KV_N, blocksize, D）两种格式，当query的inputLayout为BSH、BSND时，kv cache排布只支持（blocknum, blocksize, H）一种格式。blocknum不能小于根据actualSeqLengthsKv和blockSize计算的每个batch的block数量之和。且key和value的shape需保证一致。
+      -   page attention的使能必要条件是blocktable存在且有效，同时key、value是按照blocktable中的索引在一片连续内存中排布，在该场景下key、value的inputLayout参数无效。
+          -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：支持key、value dtype为FLOAT16/BFLOAT16/INT8。
+          -  昇腾910_95 AI处理器：支持key、value dtype为FLOAT16/BFLOAT16/INT8/HIFLOAT8/FLOAT8_E5M2/FLOAT8_E4M3FN/FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32)。
+      -   blockSize是用户自定义的参数，该参数的取值会影响page attention的性能，在使能page attention场景下，blockSize需要传入非0值, 且blocksize最大不超过512。通常情况下，page attention可以提高吞吐量，但会带来性能上的下降。
+          -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：key、value输入类型为FLOAT16/BFLOAT16时需要16对齐；key、value 输入类型为INT8时需要32对齐，推荐使用128。
+          -  昇腾910_95 AI处理器：key、value输入类型为FLOAT16/BFLOAT16时需要16对齐；key、value 输入类型为INT8/HIFLOAT8/FLOAT8_E5M2/FLOAT8_E4M3FN时需要32对齐；key、value输入类型为FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32）时需要64对齐。
+      -   page attention场景下，当query的inputLayout为BNSD、TND时，kv cache排布支持（blocknum, blocksize, H）和（blocknum, KV_N, blocksize, D）两种格式，当query的inputLayout为BSH、BSND时，kv cache排布只支持（blocknum, blocksize, H）一种格式。blocknum不能小于根据actualSeqLengthsKv和blockSize计算的每个batch的block数量之和。且key和value的shape需保证一致。
       -   page attention场景下，kv cache排布为（blocknum, KV_N, blocksize, D）时性能通常优于kv cache排布为（blocknum, blocksize, H）时的性能，建议优先选择（blocknum, KV_N, blocksize, D）格式。
       -   page attention使能场景下，当输入kv cache排布格式为（blocknum, blocksize, H），且 numKvHeads * headDim 超过64k时，受硬件指令约束，会被拦截报错。可通过使能GQA（减小 numKvHeads）或调整kv cache排布格式为（blocknum, numKvHeads, blocksize, D）解决。
-      -   page attention不支持tensorlist场景，不支持左padding场景，不支持Q为BF16/FP16、KV为INT4（INT32）的场景。
+      -   page attention不支持tensorlist场景，不支持左padding场景。
+            -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：不支持Q为BF16/FP16、KV为INT4（INT32）的场景。
+            -  昇腾910_95 AI处理器：支持Q为BF16/FP16、KV为INT4（INT32）的场景。
       -   page attention场景下，必须传入actualSeqLengthsKv。
       -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为每个batch中最大actualSeqLengthsKv对应的block数量）。
       -   page attention的使能场景下，以下场景输入S需要大于等于maxBlockNumPerSeq * blockSize。
@@ -313,15 +388,22 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
       - 除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，keyAntiquantMode 和 valueAntiquantMode需要保持一致
       - keyAntiquantScale 和 valueAntiquantScale要么都为空，要么都不为空；keyAntiquantOffset 和 valueAntiquantOffset要么都为空，要么都不为空
       - KeyAntiquantScale 和valueAntiquantScale都不为空时，除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，其shape需要保持一致；keyAntiquantOffset 和 valueAntiquantOffset都不为空时，除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，其shape需要保持一致
-      - 支持per-channel、per-tensor、per-token、per-tensor叠加per-head、per-token叠加per-head、per-token叠加使用page attention模式管理scale/offset、per-token叠加per head并使用page attention模式管理scale/offset，key支持per-channel叠加value支持per-token八种模式，以下N均为numKeyValueHeads：
-        - per-channel模式：两个参数的shape可支持\(1, N, 1, D\)，\(1, N, D\)，\(1, H\)。参数数据类型和query数据类型相同。
-        - per-tensor模式：两个参数的shape均为(1)，数据类型和query数据类型相同。
-        - per-token模式：两个参数的shape均为\(1, B, S\)，数据类型固定为FLOAT32。
-        - per-tensor叠加per-head模式：两个参数的shape均为(N)，数据类型和query数据类型相同。
-        - per-token叠加per-head模式：两个参数的shape均为\(B, N, S\)，数据类型固定为FLOAT32。
-        - per-token叠加使用page attention模式管理scale/offset模式：两个参数的shape均为\(blocknum, blocksize\)，数据类型固定为FLOAT32。
-        - per-token叠加per head并使用page attention模式管理scale/offset模式：两个参数的shape均为\(blocknum, N, blocksize\)，数据类型固定为FLOAT32。
-        - key支持per-channel叠加value支持per-token模式：对于key支持per-channel，两个参数的shape可支持\(1, N, 1, D\)，\(1, N, D\)，\(1, H\)并且参数数据类型和query数据类型相同；对于value支持per-token，两个参数的shape均为\(1, B, S\)并且数据类型固定为FLOAT32；当key和value的输入类型为INT8时，仅支持query和输出的dtype为FLOAT16。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：支持per-channel、per-tensor、per-token、per-tensor叠加per-head、per-token叠加per-head、per-token使用page attention模式管理scale/offset、per-token叠加per-head并使用page attention模式管理scale/offset、key支持per-channel叠加value支持per-token八种模式，以下N均为numKeyValueHeads。
+          - per-channel模式：两个参数的shape可支持\(1, N, 1, D\)，\(1, N, D\)，\(1, H\)。参数数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+          - per-tensor模式：两个参数的shape均为\(1\)，数据类型和query数据类型相同，当key、value数据类型为INT8时支持。
+          - per-token模式：两个参数的shape均为\(1, B, S\)，数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+          - per-tensor叠加per-head模式：两个参数的shape均为\(N\)，数据类型和query数据类型相同，当key、value数据类型为INT8时支持。
+          - key支持per-channel叠加value支持per-token模式：对于key支持per-channel，两个参数的shape可支持\(1, N, 1, D\)，\(1, N, D\)，\(1, H\)且参数数据类型和query数据类型相同；对于value支持per-token，两个参数的shape均为\(1, B, S\)且数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。当key、value数据类型为INT8时，仅支持query和attentionOut的数据类型为FLOAT16。
+      - 昇腾910_95 AI处理器：支持per-channel、per-tensor、per-token、per-tensor叠加per-head、per-token叠加per-head、per-token使用page attention模式管理scale/offset、per-token叠加per-head并使用page attention模式管理scale/offset、key支持per-channel叠加value支持per-token和per-token-group九种模式，以下N均为numKeyValueHeads。
+          - per-channel模式：两个参数的shape可支持\(1, N, 1, D\)，\(1, N, D\)，\(1, H\)。参数数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)、HIFLOAT8、FLOAT8_E5M2、FLOAT8_E4M3FN时支持。
+          - per-tensor模式：两个参数的shape均为\(1\)，数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+          - per-token模式：两个参数的shape可支持\(1, B, S\)，\( B, S\)，数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+          - per-tensor叠加per-head模式：两个参数的shape均为\(N\)，数据类型和query数据类型相同，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+          - key支持per-channel叠加value支持per-token模式：对于key支持per-channel，两个参数的shape可支持\(1, N, 1, D\)，\(1, N, D\)，\(1, H\)且参数数据类型和query数据类型相同；对于value支持per-token，两个参数的shape均为\(1, B, S\)且数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+          - per-token-group模式：antiquantScale的shape为\(1, B, N, S, D/32\), 数据类型固定为FLOAT8_E8M0，不支持带antiquantOffset。当key、value数据类型为FLOAT4_E1M2、FLOAT4_E2M1时支持。
+      - per-token叠加per-head模式：两个参数的shape均为\(B, N, S\)，数据类型固定为FLOAT32，当key、value数据类型为INT8、INT4\(INT32\)时支持。
+      - per-token模式使用page attention管理scale/offset模式：两个参数的shape均为\(blocknum, blocksize\)，数据类型固定为FLOAT32，当key、value数据类型为INT8时支持。
+      - per-token叠加per-head模式并使用page attention管理scale/offset模式：两个参数的shape均为\(blocknum, N, blocksize\)，数据类型固定为FLOAT32，当key、value数据类型为INT8时支持。
       - 当伪量化参数 和 KV分离量化参数同时传入时，以KV分离量化参数为准。
       - INT4（INT32）伪量化场景仅支持KV伪量化参数分离，具体包括：
         - per-channel模式；
@@ -336,6 +418,7 @@ Atlas A2 训练系列产品/Atlas 800I A2 推理产品/昇腾910_95 AI处理器
       - 当actualSharedPrefixLen存在时，actualSharedPrefixLen的shape需要为[1]，值不能大于keySharedPrefix和valueSharedPrefix的S
       - 公共前缀的S加上key或value的S的结果，要满足原先key或value的S的限制
 ## 算子原型
+- Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
 ```
 REG_OP(FusedInferAttentionScore)
     .INPUT(query, TensorType({DT_INT8, DT_FLOAT16,DT_BF16}))
@@ -365,6 +448,50 @@ REG_OP(FusedInferAttentionScore)
     .OPTIONAL_INPUT(query_rope, TensorType({DT_INT8, DT_FLOAT16, DT_BF16}))
     .OPTIONAL_INPUT(key_rope, TensorType({DT_INT8, DT_FLOAT16, DT_BF16}))
     .OPTIONAL_INPUT(key_rope_antiquant_scale, TensorType({ DT_FLOAT16, DT_BF16}))
+    .OUTPUT(attention_out, TensorType({DT_FLOAT16, DT_INT8, DT_BF16}))
+    .OUTPUT(softmax_lse, TensorType({DT_FLOAT32}))
+    .REQUIRED_ATTR(num_heads, Int)
+    .ATTR(scale, Float, 1.0)
+    .ATTR(pre_tokens, Int, 2147483647)
+    .ATTR(next_tokens, Int, 2147483647)
+    .ATTR(input_layout, String, "BSH")
+    .ATTR(num_key_value_heads, Int, 0)
+    .ATTR(sparse_mode, Int, 0)
+    .ATTR(inner_precise, Int, 1)
+    .ATTR(block_size, Int, 0)
+    .ATTR(antiquant_mode, Int, 0)
+    .ATTR(softmax_lse_flag, Bool, false)
+    .ATTR(key_antiquant_mode, Int, 0)
+    .ATTR(value_antiquant_mode, Int, 0)
+    .OP_END_FACTORY_REG(FusedInferAttentionScore)
+```
+- 昇腾910_95 AI处理器：
+```
+REG_OP(FusedInferAttentionScore)
+    .INPUT(query, TensorType({DT_INT8, DT_FLOAT16, DT_BF16, DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN}))
+    .DYNAMIC_INPUT(key, TensorType({DT_INT8, DT_FLOAT16, DT_BF16, DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT4_E2M1, DT_FLOAT4_E1M2, DT_INT4}))
+    .DYNAMIC_INPUT(value, TensorType({DT_INT8, DT_FLOAT16, DT_BF16, DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT4_E2M1, DT_FLOAT4_E1M2, DT_INT4}))
+    .OPTIONAL_INPUT(pse_shift, TensorType({DT_FLOAT16, DT_BF16}))
+    .OPTIONAL_INPUT(atten_mask, TensorType({DT_FLOAT16, DT_BOOL, DT_UINT8, DT_INT8}))
+    .OPTIONAL_INPUT(actual_seq_lengths, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(actual_seq_lengths_kv, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(dequant_scale1, TensorType({DT_UINT64, DT_FLOAT32}))
+    .OPTIONAL_INPUT(quant_scale1, TensorType({DT_FLOAT32}))
+    .OPTIONAL_INPUT(dequant_scale2, TensorType({DT_UINT64, DT_FLOAT32}))
+    .OPTIONAL_INPUT(quant_scale2, TensorType({DT_FLOAT32, DT_BF16}))
+    .OPTIONAL_INPUT(quant_offset2, TensorType({DT_FLOAT32, DT_BF16}))
+    .OPTIONAL_INPUT(antiquant_scale, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32, DT_FLOAT8_E8M0}))
+    .OPTIONAL_INPUT(antiquant_offset, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32, DT_FLOAT8_E8M0}))
+    .OPTIONAL_INPUT(block_table, TensorType({DT_INT32}))
+    .OPTIONAL_INPUT(query_padding_size, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(kv_padding_size, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(key_antiquant_scale, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32, DT_FLOAT8_E8M0}))
+    .OPTIONAL_INPUT(key_antiquant_offset, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32, DT_FLOAT8_E8M0}))
+    .OPTIONAL_INPUT(value_antiquant_scale, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32, DT_FLOAT8_E8M0}))
+    .OPTIONAL_INPUT(value_antiquant_offset, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32, DT_FLOAT8_E8M0}))
+    .OPTIONAL_INPUT(key_shared_prefix, TensorType({DT_INT8, DT_FLOAT16,DT_BF16, DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT4_E2M1, DT_FLOAT4_E1M2, DT_INT4}))
+    .OPTIONAL_INPUT(value_shared_prefix, TensorType({DT_INT8, DT_FLOAT16,DT_BF16, DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT4_E2M1, DT_FLOAT4_E1M2, DT_INT4}))
+    .OPTIONAL_INPUT(actual_shared_prefix_len, TensorType({DT_INT64}))
     .OUTPUT(attention_out, TensorType({DT_FLOAT16, DT_INT8, DT_BF16}))
     .OUTPUT(softmax_lse, TensorType({DT_FLOAT32}))
     .REQUIRED_ATTR(num_heads, Int)

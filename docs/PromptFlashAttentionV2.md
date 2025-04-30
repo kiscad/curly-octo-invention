@@ -217,7 +217,7 @@
         -   支持D轴小于等于512。inputLayout为BSH或者BSND时，要求N*D小于65535。
 
 - 参数sparseMode当前仅支持值为0、1、2、3、4的场景，取其它值时会报错。
-  - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/Atlas 推理系列加速卡产品：
+  - Atlas A2 训练系列产品/Atlas 800I A2 推理产品、Atlas 推理系列加速卡产品：
     -   sparseMode = 0时，attenMask如果为空指针，则忽略入参preTokens、nextTokens\(内部赋值为INT\_MAX\)。
     -   sparseMode = 2、3、4时，attenMask的shape需要为S,S或1,S,S或1,1,S,S,其中S的值需要固定为2048，且需要用户保证传入的attenMask为下三角，不传入attenMask或者传入的shape不正确则报错。
     -   sparseMode = 1、2、3的场景忽略入参preTokens、nextTokens并按照相关规则赋值。
