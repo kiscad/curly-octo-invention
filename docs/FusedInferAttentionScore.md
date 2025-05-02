@@ -373,11 +373,11 @@ int main() {
   int32_t numHeads = 2;
   int32_t sequenceLengthQ = 1;
   int32_t headDims = 16;
-  int32_t keyNumHeads = 2;
+  int32_t numKeyValueHeads = 2;
   int32_t sequenceLengthKV = 16;
   std::vector<int64_t> queryShape = {batchSize, numHeads, sequenceLengthQ, headDims}; // BNSD
-  std::vector<int64_t> keyShape = {batchSize, keyNumHeads, sequenceLengthKV, headDims}; // BNSD
-  std::vector<int64_t> valueShape = {batchSize, keyNumHeads, sequenceLengthKV, headDims}; // BNSD
+  std::vector<int64_t> keyShape = {batchSize, numKeyValueHeads, sequenceLengthKV, headDims}; // BNSD
+  std::vector<int64_t> valueShape = {batchSize, numKeyValueHeads, sequenceLengthKV, headDims}; // BNSD
   std::vector<int64_t> attenShape = {batchSize, 1, 1, sequenceLengthKV}; // B11S
   std::vector<int64_t> outShape = {batchSize, numHeads, sequenceLengthQ, headDims}; // BNSD
   void *queryDeviceAddr = nullptr;
@@ -391,8 +391,8 @@ int main() {
   aclTensor *attenTensor = nullptr;
   aclTensor *outTensor = nullptr;
   std::vector<float> queryHostData(batchSize * numHeads * sequenceLengthQ * headDims, 1.0f);
-  std::vector<float> keyHostData(batchSize * keyNumHeads * sequenceLengthKV * headDims, 1.0f);
-  std::vector<float> valueHostData(batchSize * keyNumHeads * sequenceLengthKV * headDims, 1.0f);
+  std::vector<float> keyHostData(batchSize * numKeyValueHeads * sequenceLengthKV * headDims, 1.0f);
+  std::vector<float> valueHostData(batchSize * numKeyValueHeads * sequenceLengthKV * headDims, 1.0f);
   std::vector<int8_t> attenHostData(batchSize * sequenceLengthKV, 0);
   std::vector<float> outHostData(batchSize * numHeads * sequenceLengthQ * headDims, 1.0f);
 
@@ -422,7 +422,6 @@ int main() {
   std::vector<int64_t> actualSeqlenVector = {sequenceLengthKV};
   auto actualSeqLengths = aclCreateIntArray(actualSeqlenVector.data(), actualSeqlenVector.size());
 
-  int64_t numKeyValueHeads = numHeads;
   double scaleValue = 1 / sqrt(headDims); // 1/sqrt(d)
   int64_t preTokens = 65535;
   int64_t nextTokens = 65535;
