@@ -120,7 +120,7 @@ template <HardEvent event> __aicore__ inline void SetWaitFlag(HardEvent evt)
     WaitFlag<event>(eventId);
 }
 
-template <typename T> __aicore__ inline uint32_t GetVRegSize(T* context)
+__aicore__ inline constexpr uint32_t GetVRegSize()
 {
     return 256U;
 }

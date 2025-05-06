@@ -26,7 +26,7 @@
 namespace MoeInitRoutingV2 {
 using namespace AscendC;
 
-constexpr static uint32_t VL_INT32 = static_cast<uint32_t>(256U) / sizeof(int32_t);
+constexpr static uint32_t VL_INT32 = static_cast<uint32_t>(GetVRegSize()) / sizeof(int32_t);
 constexpr static int64_t EXPERT_NUM = 256;
 constexpr static uint32_t FOUR = 4;
 
