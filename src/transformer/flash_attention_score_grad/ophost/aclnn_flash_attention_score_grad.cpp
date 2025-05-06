@@ -266,7 +266,14 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
         return ACLNN_ERR_PARAM_INVALID;
     }
 
-    fagShape.needPadValueD = (fagShape.dDim != fagShape.dvDim) && (!(fagShape.dDim == HEAD_DIM_192 && fagShape.dvDim == HEAD_DIM_128));
+    int64_t deterministicValue = 0;
+    rtError_t retRts = rtCtxGetSysParamOpt(SYS_OPT_DETERMINISTIC, &deterministicValue);
+    if (retRts != RT_ERROR_NONE) {
+        OP_LOGW("Fag aclnn unable to get system param determinstic.");
+        // 如果determinstic参数获取失败，则不主动去除pad
+        deterministicValue = DIM_NUM_3;
+    }
+    fagShape.needPadValueD = (fagShape.dDim != fagShape.dvDim) && (!(fagShape.dDim == HEAD_DIM_192 && fagShape.dvDim == HEAD_DIM_128 && deterministicValue == 0));
     fagShape.querySDimStrideSize = 0;
     fagShape.kvSDimStrideSize = 0;
     if (fagShape.inputLayoutStr == "BSND") { // stride is N * D
@@ -318,7 +325,7 @@ static aclnnStatus GetInputShapeInfo(const aclTensor *query, const aclTensor *ke
         fagShape.needPadDimD = false;
     }
     // 特殊情况的TND的D不等长无需处理
-    if (fagShape.inputLayoutStr == "TND" && fagShape.dDim == HEAD_DIM_192 && fagShape.dvDim == HEAD_DIM_128) {
+    if (fagShape.inputLayoutStr == "TND" && fagShape.dDim == HEAD_DIM_192 && fagShape.dvDim == HEAD_DIM_128 && deterministicValue == 0) {
         fagShape.needPadDimD = false;
     }
 
