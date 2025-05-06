@@ -29,6 +29,7 @@ const aclTensorList *GroupedMatmul(const aclTensorList *x,
                                    int64_t groupType,
                                    int64_t groupListType,
                                    int64_t actType,
+                                   const aclIntArray *tuningConfig,
                                    size_t outLength,
                                    aclOpExecutor *executor);
 }

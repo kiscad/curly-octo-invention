@@ -202,7 +202,9 @@ bool GroupedMatmulCase::InitOpInfo()
                                 {"transpose_x", mParam.mTransposeX},
                                 {"group_type", mParam.mGroupType},
                                 {"group_list_type", mParam.mGroupListType},
-                                {"act_type", mParam.mActType}});
+                                {"act_type", mParam.mActType},
+                                {"tuning_config", mParam.mTuningConfig}
+                                });
     rst = rst && mCtx.SetKernelRunCbf(RunGroupedMatmul);
     rst = rst && mCtx.SetKernelMainFunc((void *)groupedMatmulKernelFunc);
     rst = rst && mOpInfo.SetContext(&mCtx);

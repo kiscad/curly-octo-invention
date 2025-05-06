@@ -102,6 +102,7 @@ src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul.h
 src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul_v2.h
 src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul_v3.h
 src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul_v4.h
+src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul_v5.h
 src/transformer/grouped_matmul/ophost/grouped_matmul.h
 src/transformer/grouped_matmul/ophost/grouped_matmul_def.cpp
 src/transformer/grouped_matmul/ophost/fallback_grouped_matmul.cpp

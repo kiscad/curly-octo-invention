@@ -35,6 +35,7 @@ constexpr size_t INDEX_GMM_ATTR_TRANSPOSE_X = 3;
 constexpr size_t INDEX_GMM_ATTR_GROUP_TYPE = 4;
 constexpr size_t INDEX_GMM_ATTR_GROUP_LIST_TYPE = 5;
 constexpr size_t INDEX_GMM_ATTR_ACT_TYPE = 6;
+constexpr size_t INDEX_GMM_ATTR_TUNING_CONFIG = 7;
 
 inline aclTensorList* ConvertType(aclTensorList* geTensorList) {
   return geTensorList;
@@ -162,6 +163,8 @@ static graphStatus GroupedMatmulExecuteFunc(OpExecuteContext* host_api_ctx)
   OPS_CHECK(groupListTypeGe == nullptr, OPS_LOG_E("aclnnfallback", "groupListTypeGe is null"), return GRAPH_FAILED);
   const int64_t* actTypeGe = attrs->GetAttrPointer<int64_t>(INDEX_GMM_ATTR_ACT_TYPE);
   OPS_CHECK(actTypeGe == nullptr, OPS_LOG_E("aclnnfallback", "actTypeGe is null"), return GRAPH_FAILED);
+  const auto tuningConfigGe = attrs->GetListInt(INDEX_GMM_ATTR_TUNING_CONFIG);
+  OPS_CHECK(tuningConfigGe == nullptr, OPS_LOG_E("aclnnfallback", "tuningConfigGe is null"), return GRAPH_FAILED);
 
   static const auto aclCreateTensorList = GET_OP_API_FUNC(aclCreateTensorList);
   OPS_CHECK(aclCreateTensorList == nullptr,
@@ -214,13 +217,16 @@ static graphStatus GroupedMatmulExecuteFunc(OpExecuteContext* host_api_ctx)
   aclTensorList* activationQuantOffsetOptional = nullptr;
   aclTensorList* actFeatureOutOptional = nullptr;
   aclTensorList* dynQuantScaleOutOptional = nullptr;
+  std::vector<int64_t> tuningConfig;
+  tuningConfig.reserve(1);
+  tuningConfig.push_back(tuningConfigGe->GetData()[0]);
 
   // execute opapi
-  auto api_ret = EXEC_OPAPI_CMD(aclnnGroupedMatmulV4, aclTensorListX, aclTensorListWeight, geTensorVectorBias,
+  auto api_ret = EXEC_OPAPI_CMD(aclnnGroupedMatmulV5, aclTensorListX, aclTensorListWeight, geTensorVectorBias,
                                 geTensorVectorScale, geTensorVectorOffset, geTensorVectorAntiquantScale,
                                 geTensorVectorAntiquantOffset, aclTensorListPerTokenScale, groupListTensor,
                                 activationInputOptional, activationQuantScaleOptional, activationQuantOffsetOptional,
-                                *splitItemGe, *groupTypeGe, *groupListTypeGe, *actTypeGe,
+                                *splitItemGe, *groupTypeGe, *groupListTypeGe, *actTypeGe, tuningConfig,
                                 geTensorVectorY, actFeatureOutOptional, dynQuantScaleOutOptional);
   OPS_CHECK(api_ret != GRAPH_SUCCESS, OPS_LOG_E("aclnnfallback", "api_ret failed:%u", api_ret), return GRAPH_FAILED);
   return GRAPH_SUCCESS;

@@ -234,6 +234,16 @@ bool Context::InitTilingJsonStr()
         } else if (value.type() == typeid(bool)) {
             auto bv = std::any_cast<bool>(value);
             attrsJson_ += R"(bool", "value": )" + std::string(bv ? "true" : "false") + " },";
+        } else if (value.type() == typeid(std::vector<int64_t>)) {
+            auto cv = std::any_cast<std::vector<int64_t>>(value);
+            attrsJson_ += R"(list_int", "value": [)";
+            for (size_t i = 0; i < cv.size(); ++i) {
+                if (i > 0) {
+                    attrsJson_ += ",";
+                }
+                attrsJson_ += std::to_string(cv[i]);
+            }
+            attrsJson_ += "] },";
         } else {
             LOG_ERR("Unknown Attrs(%s)'s dtype(%s).", a.first.c_str(), value.type().name());
             return false;

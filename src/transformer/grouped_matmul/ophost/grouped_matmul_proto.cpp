@@ -37,6 +37,7 @@ static constexpr size_t INDEX_ATTR_TRANSPOSE_X = 3;
 static constexpr size_t INDEX_ATTR_GROUP_TYPE = 4;
 static constexpr size_t INDEX_ATTR_GROUP_LIST_TYPE = 5;
 static constexpr size_t INDEX_ATTR_ACT_TYPE = 6;
+static constexpr size_t INDEX_ATTR_TUNING_CONFIG = 7;
 
 static constexpr int64_t X_Y_SEPARATED = 0;  // x,y have been separated
 static constexpr int64_t Y_SEPARATED = 1;   // y has been separated
@@ -103,6 +104,7 @@ struct GMMAttrs {
     bool transposeX;
     bool transposeWeight;
     int64_t activeType;
+    int64_t tuningConfig;
 };
 
 static inline std::string ToString(const std::int64_t value) {
@@ -279,6 +281,10 @@ static ge::graphStatus GetAttrs(gert::InferShapeContext* context, GMMAttrs& gmmA
     OPS_LOG_E_IF_NULL(context, dtypePtr, return ge::GRAPH_FAILED);
     gmmAttrs.dtype = *dtypePtr;
     OPS_LOG_I(context->GetNodeName(), "dtype = %ld", gmmAttrs.dtype);
+
+    const auto tuningConfigPtr = attrs->GetListInt(INDEX_ATTR_TUNING_CONFIG);
+    gmmAttrs.tuningConfig = tuningConfigPtr != nullptr ? tuningConfigPtr->GetData()[0] : 0;
+    OPS_LOG_I(context->GetNodeName(), "tuningConfig = %ld", gmmAttrs.tuningConfig);
 
     const int64_t* groupTypePtr = attrs->GetAttrPointer<int64_t>(INDEX_ATTR_GROUP_TYPE);
     OPS_LOG_E_IF_NULL(context, groupTypePtr, return ge::GRAPH_FAILED);
@@ -1259,7 +1265,7 @@ static ge::graphStatus XSingleYSeparated(gert::InferShapeContext* context,
 }
 
 static ge::graphStatus InferShape4GroupedMatmul(gert::InferShapeContext* context) {
-    GMMAttrs gmmAttrs{X_Y_SEPARATED, 0, NO_SPLIT, false, false, 0};
+    GMMAttrs gmmAttrs{X_Y_SEPARATED, 0, NO_SPLIT, false, false, 0, 0};
     OPS_CHECK(GetAttrs(context, gmmAttrs) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "Failed to get attrs."), return GRAPH_FAILED);
 
@@ -1291,6 +1297,18 @@ static ge::graphStatus InferShape4GroupedMatmul(gert::InferShapeContext* context
     bool isSingleY = numY == 1 && gmmAttrs.groupType != NO_SPLIT;
     size_t xDimM = gmmAttrs.transposeX ? xDimNum - 1 : xDimNum - 2;
     size_t weightDimN = gmmAttrs.transposeWeight ? weightDimNum - 2 : weightDimNum - 1;
+
+    // check tuningConfig
+    int64_t maxM = 0;
+    for (size_t i = 0; i < numX; ++i) {
+        maxM = std::max(maxM, context->GetDynamicInputShape(INDEX_IN_X, i)->GetDim(xDimM));
+    }
+    if (gmmAttrs.tuningConfig < 0 || gmmAttrs.tuningConfig > maxM) {
+        OPS_LOG_E(context->GetNodeName(), "TuningConfig is invalid, which is %ld. TuningConfig should be in [0, maxM]",
+                  gmmAttrs.tuningConfig);
+        return ge::GRAPH_FAILED;
+    }
+
     // set y shape
     if (isSingleX && !isSingleY) {
         OPS_CHECK(XSingleYSeparated(context, weightDimN, gmmAttrs.transposeX, xDimM) != GRAPH_SUCCESS,

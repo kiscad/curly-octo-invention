@@ -30,6 +30,20 @@ Param::Param(std::vector<TensorList> inputs, Tensor perTokenScale, Tensor groupL
     mGroupList = groupList;
 }
 
+Param::Param(std::vector<TensorList> inputs, Tensor perTokenScale, Tensor groupList,
+             std::vector<int64_t> groupListData, int32_t splitItem, int32_t dType,
+             bool transposeWeight, bool transposeX, int32_t groupType, int32_t groupListType, int32_t actType,
+             std::vector<int64_t> tuningConfig)
+    : mPerTokenScale(perTokenScale), mGroupListData(std::move(groupListData)), mSplitItem(splitItem),
+      mDtype(dType), mTransposeWeight(transposeWeight), mTransposeX(transposeX),
+      mGroupType(groupType), mGroupListType(groupListType), mActType(actType), mTuningConfig(std::move(tuningConfig))
+{
+    for (auto &tensorList : inputs) {
+        mTensorLists[tensorList.Name()] = tensorList;
+    }
+    mGroupList = groupList;
+}
+
 Tensor ops::adv::tests::grouped_matmul::GenTensor(const char *name, const std::initializer_list<int64_t> &shape,
                                                   ge::DataType dType, ge::Format format)
 {

@@ -56,6 +56,14 @@ AclnnGroupedMatmulParam::AclnnGroupedMatmulParam(std::vector<TensorList> inputs,
 {
 }
 
+AclnnGroupedMatmulParam::AclnnGroupedMatmulParam(std::vector<TensorList> inputs, Tensor groupList,
+    std::vector<int64_t> groupListData, std::int32_t splitItem, int32_t dtype, bool transposeWeight,
+    bool transposeX, int32_t groupType, int32_t groupListType, int32_t actType, std::vector<int64_t> tuningConfig, FunctionType functionType,
+    AclnnGroupedMatmulVersion aclnnGMMVersion)
+    : Param(std::move(inputs), Tensor(), std::move(groupList), std::move(groupListData), splitItem, dtype, transposeWeight,
+    transposeX, groupType, groupListType, actType, std::move(tuningConfig)), mFunctionType(functionType), mAclnnGroupedMatmulVersion(aclnnGMMVersion)
+{
+}
 
 AclnnGroupedMatmulParam::~AclnnGroupedMatmulParam()
 {
@@ -64,6 +72,11 @@ AclnnGroupedMatmulParam::~AclnnGroupedMatmulParam()
         LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclnnGroupListIntAry failed, ERROR: %d", ret),
                     aclnnGroupListIntAry = nullptr);
     }
+    if (aclnnTuningConfigIntAry != nullptr) {
+        auto ret = aclDestroyIntArray(aclnnTuningConfigIntAry);
+        LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclnnTuningConfigIntAry failed, ERROR: %d", ret),
+                    aclnnTuningConfigIntAry = nullptr);
+    }    
 }
 
 bool AclnnGroupedMatmulParam::Init()
@@ -96,6 +109,8 @@ bool AclnnGroupedMatmulParam::Init()
     }
     auto ret = InitGroupList();
     LOG_IF_EXPR(ret == false, LOG_ERR("InitGroupList faild"), return false);
+    auto ret_tuningConfig = InitTuningConfig();
+    LOG_IF_EXPR(ret_tuningConfig == false, LOG_ERR("InitTuningConfig faild"), return false);
     auto *cs = static_cast<ops::adv::tests::utils::Case *>(ops::adv::tests::utils::Case::GetCurrentCase());
     LOG_IF_EXPR(cs == nullptr, LOG_ERR("Can't get current case"), return false);
     for (auto *t :
@@ -129,7 +144,8 @@ bool AclnnGroupedMatmulParam::InitGroupList()
     }
 
     if (mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V3 ||
-        mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V4) {
+        mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V4 ||
+        mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V5) {
         size_t dataSize = mGroupListData.size() * sizeof(int64_t);
         std::string fileName = "groupList.bin";
         if (!WriteFile(fileName, mGroupListData.data(), dataSize)) {
@@ -139,6 +155,21 @@ bool AclnnGroupedMatmulParam::InitGroupList()
         aclnnGroupListTensor = ops::adv::tests::utils::AclnnTensor(mGroupList);
     } else if (!InitAclIntArray(&aclnnGroupListIntAry, mGroupListData)) {
         return false;
+    }
+
+    return true;
+}
+
+bool AclnnGroupedMatmulParam::InitTuningConfig()
+{
+    if (mTuningConfig.size() == 0) {
+        return true;
+    }
+
+    if (mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V5) {
+        if (!InitAclIntArray(&aclnnTuningConfigIntAry, mTuningConfig)) {
+            return false;
+        }
     }
 
     return true;

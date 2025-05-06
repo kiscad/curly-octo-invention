@@ -19,6 +19,7 @@
 #include "aclnn_grouped_matmul_v2.h"
 #include "aclnn_grouped_matmul_v3.h"
 #include "aclnn_grouped_matmul_v4.h"
+#include "aclnn_grouped_matmul_v5.h"
 #include "aclnn_grouped_matmul_case.h"
 
 using namespace ops::adv::tests::grouped_matmul;
@@ -61,6 +62,16 @@ bool GroupedMatmulTilingRunCbf(void *curCase, uint64_t *workSpaceSize, aclOpExec
             aclnnParam->aclnnGroupListTensor.GetAclTensor(), nullptr, nullptr, nullptr,
             aclnnParam->mSplitItem, aclnnParam->mGroupType, aclnnParam->mGroupListType, aclnnParam->mActType,
             aclnnParam->aclnnY.GetAclTensorList(), nullptr, nullptr, workSpaceSize, opExecutor);
+    } else if (aclnnParam->mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V5) {
+        ret = aclnnGroupedMatmulV5GetWorkspaceSize(
+            aclnnParam->aclnnX.GetAclTensorList(), aclnnParam->aclnnWeight.GetAclTensorList(),
+            aclnnParam->aclnnBias.GetAclTensorList(), aclnnParam->aclnnScale.GetAclTensorList(),
+            aclnnParam->aclnnOffset.GetAclTensorList(), aclnnParam->aclnnAntiquantScale.GetAclTensorList(),
+            aclnnParam->aclnnAntiquantOffset.GetAclTensorList(), aclnnParam->aclnnPerTokenScale.GetAclTensorList(),
+            aclnnParam->aclnnGroupListTensor.GetAclTensor(), nullptr, nullptr, nullptr,
+            aclnnParam->mSplitItem, aclnnParam->mGroupType, aclnnParam->mGroupListType, aclnnParam->mActType,
+            aclnnParam->aclnnTuningConfigIntAry,
+            aclnnParam->aclnnY.GetAclTensorList(), nullptr, nullptr, workSpaceSize, opExecutor);
     }
     return ret == ACL_SUCCESS;
 }
@@ -83,6 +94,9 @@ bool GroupedMatmulKernelRunCbf(void *curCase)
                                    aclnnCtx->GetAclRtStream());
     } else if (aclnnParam->mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V4) {
         ret = aclnnGroupedMatmulV4(aclnnCtx->GetWorkspacePtr(), aclnnCtx->GetWorkspaceSize(), aclnnCtx->GetAclOpExecutor(),
+                                   aclnnCtx->GetAclRtStream());
+    } else if (aclnnParam->mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V5) {
+        ret = aclnnGroupedMatmulV5(aclnnCtx->GetWorkspacePtr(), aclnnCtx->GetWorkspaceSize(), aclnnCtx->GetAclOpExecutor(),
                                    aclnnCtx->GetAclRtStream());
     }
     LOG_IF(ret != ACL_SUCCESS, LOG_ERR("aclnnGroupedMatmul failed, ERROR: %d", ret));

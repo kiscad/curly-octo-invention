@@ -19,6 +19,7 @@
 #include <register/op_impl_registry.h>
 #include "tests/utils/tensor.h"
 #include "tests/utils/tensor_list.h"
+#include "tests/utils/aclnn_tensor.h"
 
 namespace ops::adv::tests::grouped_matmul {
 
@@ -38,12 +39,18 @@ public:
     int32_t mGroupType = 0;
     int32_t mGroupListType = 0;
     int32_t mActType = 0;
+    std::vector<int64_t> mTuningConfig = {};
 
 public:
     Param() = default;
     Param(std::vector<TensorList> inputs, Tensor perTokenScale, Tensor groupList, 
           std::vector<int64_t> groupListData, int32_t splitItem, int32_t dType, 
           bool transposeWeight, bool transposeX, int32_t groupType, int32_t groupListType, int32_t actType);
+
+    Param(std::vector<TensorList> inputs, Tensor perTokenScale, Tensor groupList,
+          std::vector<int64_t> groupListData, int32_t splitItem, int32_t dType, 
+          bool transposeWeight, bool transposeX, int32_t groupType, int32_t groupListType, int32_t actType,
+          std::vector<int64_t> tuningConfig);
 };
 
 Tensor GenTensor(const char *name, const std::initializer_list<int64_t> &shape, ge::DataType dType,

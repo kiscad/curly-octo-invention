@@ -33,6 +33,10 @@ static inline uint32_t SixteenAlign(uint32_t a, bool up = false) {
     return a & ~15;  // ~15: 16 bytes down-align
 }
 
+constexpr size_t INDEX_M = 0;
+constexpr size_t INDEX_K = 1;
+constexpr size_t INDEX_N = 2;
+
 ge::graphStatus GMMTiling::CheckWeightNZShape(const gert::TilingContext* context, int64_t numInOneBlk) const {
   OPS_ERR_IF(numInOneBlk <= 0, OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "numInOneBlk, the "
              "input of CheckWeightNZShape has an invaild value %ld", numInOneBlk), return ge::GRAPH_FAILED);
@@ -385,7 +389,16 @@ ge::graphStatus GMMTiling::DivideUbAndSetWorkspace(gert::TilingContext* context,
     DivideUbAndSetWorkspaceAntiquant(workspaces, aicNum, ubSize);
     OPS_ERR_IF(GetPerGroupNum(context) != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(
                context->GetNodeName(), "GetPerGroupNum failed."), return ge::GRAPH_FAILED);
-  } else if (xDType_ == ge::DT_INT8 && yDtype_ != ge::DT_INT32) {
+  } else if (xDType_ == ge::DT_INT8) {
+    // if tuningConfig_ in [1,256], recompute coreNum 
+    constexpr int32_t tuningConfigLowerLimit = 1;
+    constexpr int32_t tuningConfigUpperLimit = 256;
+    if (tuningConfig_ >= tuningConfigLowerLimit && tuningConfig_ <= tuningConfigUpperLimit) {
+      FindBestUsedCoreNumOneGroup(aicNum);
+    }
+    if (yDtype_ == ge::DT_INT32) {
+      return ge::GRAPH_SUCCESS;
+    }
     uint32_t scaleDataTypeSize = GetSizeByDataType(scaleDtype_);
     ubSize = perTokenOrPerGroupSize_ == 1 ?  // is perToken
       static_cast<uint32_t>(ubSize_ -
@@ -431,6 +444,19 @@ int32_t GMMTiling::FindBestSingleNPertoken(const uint32_t aicNum) const {
   return bestSingleN;
 }
 
+void GMMTiling::FindBestUsedCoreNumOneGroup(const uint32_t aicNum) {
+  if (groupNum_ > 1) {
+    return;
+  }
+  uint32_t totalCoreNums = CeilDiv(maxN_, baseN_);
+  // 3: if cube iterNum less or equal to 3, and more than half cores are unused in last iter, use less cores each iter
+  if ((aicNum * 3 > totalCoreNums && totalCoreNums % aicNum <= aicNum / 2) || totalCoreNums < aicNum) {  // 2: half of aicNum
+    uint32_t  cubeIterNum = CeilDiv(totalCoreNums, aicNum);
+    usedCoreNum_ = CeilDiv(totalCoreNums, cubeIterNum);
+  }
+}
+
+
 ge::graphStatus GMMTiling::SetWorkspscesPerTokenQuant(const uint32_t aicNum, size_t* workspaces) {
   if (aicNum == 0) {  // invaild value
     return ge::GRAPH_FAILED;
@@ -461,8 +487,7 @@ ge::graphStatus GMMTiling::RunFusionKernelTiling(gert::TilingContext* context) {
   usedCoreNum_ = aicNum;
 
   OPS_ERR_IF(CalMMTiling(context, compileInfoPtr) != ge::GRAPH_SUCCESS,
-             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM CalMMTiling failed"),
-             return ge::GRAPH_FAILED);
+             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM CalMMTiling failed"), return ge::GRAPH_FAILED);
 
   OPS_ERR_IF(GMMSetMMTiling(context, compileInfoPtr) != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "GMM GMMSetMMTiling failed"),
@@ -479,7 +504,28 @@ ge::graphStatus GMMTiling::RunFusionKernelTiling(gert::TilingContext* context) {
   tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
   context->SetBlockDim(usedCoreNum_);  // block dim is the number of aicube
   context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
-  OPS_LOG_I(context->GetNodeName(), "End Run GMM Tiling");
+  OPS_LOG_D(context->GetNodeName(), "End Run GMM Tiling");
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: usedCoreNum is %d.", tilingData.mmTilingData.get_usedCoreNum());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: tuning_config is %ld.", tuningConfig_);
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: Ka is %ld.", tilingData.mmTilingData.get_Ka());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: Kb is %ld.", tilingData.mmTilingData.get_Kb());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: baseM is %d.", tilingData.mmTilingData.get_baseM());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: baseN is %d.", tilingData.mmTilingData.get_baseN());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: baseK is %d.", tilingData.mmTilingData.get_baseK());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: depthA1 is %d.", tilingData.mmTilingData.get_depthA1());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: depthB1 is %d.", tilingData.mmTilingData.get_depthB1());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: stepKa is %d.", tilingData.mmTilingData.get_stepKa());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: stepKb is %d.", tilingData.mmTilingData.get_stepKb());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: stepM is %d.", tilingData.mmTilingData.get_stepM());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: stepN is %d.", tilingData.mmTilingData.get_stepN());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: isBias is %d.", tilingData.mmTilingData.get_isBias());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: transLength is %d.", tilingData.mmTilingData.get_transLength());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: iterateOrder is %d.", tilingData.mmTilingData.get_iterateOrder());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: dbL0A is %d.", tilingData.mmTilingData.get_dbL0A());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: dbL0B is %d.", tilingData.mmTilingData.get_dbL0B());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: dbL0C is %d.", tilingData.mmTilingData.get_dbL0C());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: usedL1Size is %d.", tilingData.mmTilingData.get_shareL1Size());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: usedUBSize is %d.", tilingData.mmTilingData.get_shareUbSize());
   return ge::GRAPH_SUCCESS;
 }
 
@@ -588,12 +634,14 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   const int64_t* splitItemPtr = attr->GetAttrPointer<int64_t>(ATTR_INDEX_SPLIT_ITEM);
   const int64_t* actTypePtr = attr->GetAttrPointer<int64_t>(ATTR_INDEX_ACT_TYPE);
   const uint32_t* groupListTypePtr = attr->GetAttrPointer<uint32_t>(ATTR_INDEX_GROUP_LIST_TYPE);
+  const auto tuningConfigPtr = attr->GetListInt(ATTR_INDEX_TUNING_CONFIG);
   transposeWeight_ = transposeWeightPtr != nullptr ? *transposeWeightPtr : false;
   transposeX_ = transposeXPtr != nullptr ? *transposeXPtr : false;
   groupType_ = groupTypePtr != nullptr ? *groupTypePtr : NO_SPLIT;
   splitItem_ = splitItemPtr != nullptr ? *splitItemPtr : 0;  // 0: 默认split_item
   actType_ = actTypePtr != nullptr ? *actTypePtr : 0;
   groupListType_ = groupListTypePtr != nullptr ? *groupListTypePtr : 0;
+  tuningConfig_ = tuningConfigPtr != nullptr ? tuningConfigPtr->GetData()[0] : 0;
 
   auto xDesc = context->GetDynamicInputDesc(X_INDEX, 0);
   OPS_LOG_E_IF_NULL(context, xDesc, return ge::GRAPH_FAILED);  // check xDesc is not null
@@ -820,9 +868,25 @@ ge::graphStatus GMMTiling::GMMSetMMTiling(const gert::TilingContext* context, co
 }
 
 ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr) {
+  // if tuningConfig_ in (128, 256], recompute tiling.
+  // or y:int32 and tuningConfig_ in (0, 128], k,n:(7168, 2048), which got by actual measurement)
+  constexpr int32_t tuningConfigBaseLowerLimit = 128;
+  constexpr int32_t tuningConfigBaseUpperLimit = 256;
+  constexpr int32_t maxKLimit = 7168;
+  constexpr int32_t maxNLimit = 2048;
+  bool tungingConfigFlag = (tuningConfig_ > tuningConfigBaseLowerLimit && tuningConfig_ <= tuningConfigBaseUpperLimit)
+    || (yDtype_ == ge::DT_INT32 && tuningConfig_ > 0 && tuningConfig_ <= tuningConfigBaseLowerLimit
+        && maxK_ == maxKLimit && maxN_ == maxNLimit);
+
   // 2048: min n for a16w8 msd to set baseN 512
   if (isA16W8Msd_ && maxN_ >= 2048 && !transposeWeight_) {
     baseN_ = BEST_BASEN_MSD;
+  } else if (xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8 && groupNum_ == 1 && tungingConfigFlag){
+    baseN_ = BEST_BASEN_QUANT_ONE_GROUP;
+    baseM_ = BEST_BASEM_QUANT_ONE_GROUP;
+    baseK_ = BEST_BASEK_QUANT_ONE_GROUP;
+    baseM_ = baseM_ > maxM_ ? SixteenAlign(maxM_, true) : baseM_;
+    return ge::GRAPH_SUCCESS;
   } else {
     baseN_ = BEST_BASEN;
   }

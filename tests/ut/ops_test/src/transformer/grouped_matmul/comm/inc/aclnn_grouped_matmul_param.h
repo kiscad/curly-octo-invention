@@ -40,8 +40,9 @@ public:
         V1,
         V2,
         V3,
-        V4
-    };
+        V4,
+        V5
+};
 
 public:
     FunctionType mFunctionType = FunctionType::NO_QUANT;
@@ -51,6 +52,7 @@ public:
         aclnnPerTokenScale, aclnnY;
     AclnnTensor aclnnGroupListTensor;
     aclIntArray *aclnnGroupListIntAry = nullptr;
+    aclIntArray *aclnnTuningConfigIntAry = nullptr;
 
 public:
     AclnnGroupedMatmulParam() = default;
@@ -59,12 +61,19 @@ public:
                             int32_t groupType, int32_t groupListType, int32_t actType, FunctionType functionType,
                             AclnnGroupedMatmulVersion aclnnGroupedMatmulVersion);
 
+    AclnnGroupedMatmulParam(std::vector<TensorList> inputs, Tensor groupList, std::vector<int64_t> groupListData,
+                            std::int32_t splitItem, int32_t dtype, bool transposeWeight, bool transposeX,
+                            int32_t groupType, int32_t groupListType, int32_t actType, std::vector<int64_t> tuningConfig,
+                            FunctionType functionType,
+                            AclnnGroupedMatmulVersion aclnnGroupedMatmulVersion);
+
     ~AclnnGroupedMatmulParam();
 
     bool Init();
 
 private:
     bool InitGroupList();
+    bool InitTuningConfig();
 };
 
 } // namespace ops::adv::tests::grouped_matmul

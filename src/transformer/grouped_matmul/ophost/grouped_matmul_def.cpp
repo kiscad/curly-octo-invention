@@ -67,6 +67,7 @@ public:
         this->Attr("group_type").AttrType(OPTIONAL).Int(-1);  // Indicates the splited dimension.
         this->Attr("group_list_type").AttrType(OPTIONAL).Int(0);  // Indicates whether the value in group_dist is cumsum or count.
         this->Attr("act_type").AttrType(OPTIONAL).Int(0);  // Indicate activation function type.
+        this->Attr("tuning_config").AttrType(OPTIONAL).ListInt({0});  // Indicate activation function type.
 
         OpAICoreConfig aicore_config;
         aicore_config.DynamicCompileStaticFlag(true)

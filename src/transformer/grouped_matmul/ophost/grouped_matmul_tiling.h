@@ -162,6 +162,7 @@ protected:
                                  int64_t mInMM, uint32_t &mmStepKa, uint32_t &mmStepKb);
     ge::graphStatus SetBias(const gert::TilingContext *context, matmul_tiling::MultiCoreMatmulTiling &mm) const;
     int32_t FindBestSingleNPertoken(const uint32_t aicNum) const;
+    void FindBestUsedCoreNumOneGroup(const uint32_t aicNum);
     ge::graphStatus SetWorkspscesPerTokenQuant(const uint32_t aicNum, size_t *workspaces);
     void SetTilingDataIsSingleTensor();
     ge::graphStatus GetPerGroupNum(const gert::TilingContext *context);
@@ -202,6 +203,7 @@ private:
     bool antiquantPerformance_ = false;
     uint32_t actType_;
     uint32_t usedCoreNum_ = 0;
+    int64_t tuningConfig_ = 0;
 
     ge::DataType xDType_ = ge::DT_UNDEFINED;
     ge::DataType mmDType_ = ge::DT_UNDEFINED;
