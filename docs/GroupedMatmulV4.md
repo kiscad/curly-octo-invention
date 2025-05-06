@@ -243,7 +243,7 @@
     - 不同groupType支持场景:
       | groupType | 支持场景 | 场景限制 |
       |:---------:|:-------:| :------ |
-      | 0和2 | 单单单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值不大于x中tensor的第一维；当groupListType为1时，数值的总和不大于x中tensor的第一维<br>3）groupListOptional第1维最大支持1024，即最多支持1024个group<br>4）分组量化场景不支持bias和激活函数<br>5）MX量化场景下，M轴分组的K取值仅支持Ceil(K / 32)为偶数的情况；K轴分组的K的限制见scaleOptional的shape约束，需要用户自己保证<br> 6）MX量化场景，groupType为0时，支持x不转置，weight转置；groupType为2时，支持x转置，weight不转置；<br>7）groupType为0时，weight中单tensor需为3维，x，y中单tensor需为2维；groupType为2时，y中单tensor需为3维，x，weight中单tensor需为2维<br>8）非分组的轴的shape不能为0|
+      | 0和2 | 单单单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值不大于x中tensor的第一维；当groupListType为1时，数值的总和不大于x中tensor的第一维<br>3）groupListOptional第1维最大支持1024，即最多支持1024个group<br>4）分组量化场景不支持bias和激活函数<br>5）MX量化场景下，M轴分组的K取值仅支持Ceil(K / 32)为偶数的情况；K轴分组的K的限制见scaleOptional的shape约束，需要用户自己保证<br> 6）MX量化场景，groupType为0时，支持x不转置，weight转置；groupType为2时，支持x转置，weight不转置；<br>7）groupType为0时，weight中单tensor需为3维，x，y中单tensor需为2维；groupType为2时，y中单tensor需为3维，x，weight中单tensor需为2维<br>8）非分组的轴的shape不能为0<br>9）仅支持ND进ND出|
 ## 算子原型
 
 ```c++
