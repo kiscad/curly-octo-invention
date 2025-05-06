@@ -568,7 +568,7 @@ aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(
         faTensorInput.query, faTensorInput.key, faTensorInput.value, faTensorInput.realShiftOptional,
         faTensorInput.dropMaskOptional, faTensorInput.paddingMaskOptional, faTensorInput.attenMaskOptional,
         prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional,
-        faTensorInput.dScaleQOptional, faTensorInput.dScaleKOptional, faTensorInput.dScaleVOptional,
+        faTensorInput.dScaleQOptional, faTensorInput.dScaleKOptional, faTensorInput.dScaleVOptional, nullptr, nullptr,
         scaleValue, keepProb, preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(),
         innerPrecise, sparseMode, pseType, seed, offset, outDtype, l0Executor);
 

@@ -377,7 +377,9 @@ protected:
     virtual bool AnalyzeDtype();
     bool AnalyzeAttrs();
     bool AnalyzeLayout();
-    bool Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape, size_t layoutLen);
+    bool Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape *queryRopeShape,
+                           const gert::Shape &keyShape, const gert::Shape *keyRopeShape,
+                           const gert::Shape &valueShape, size_t layoutLen);
     bool Analyze4DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape, size_t layoutLen);
     bool AnalyzeOptionalInput();
     bool MatchTemplate();
@@ -443,6 +445,7 @@ protected:
     int64_t bSize;
     int64_t gSize;
     int64_t dSize;
+    int64_t dRopeSize = 0;
     int64_t d2Size;
     int64_t n1Size;
     int64_t n2Size;
@@ -519,6 +522,7 @@ protected:
     bool hasPse = false;
     bool hasAttenMask = false;
     bool hasDropOut = false;
+    bool hasRope = false;
     bool isSameAB = false;
     bool enableBestBlock = false;
     FlashAttentionScoreGeneralTilingData tilingData;
@@ -850,7 +854,7 @@ ge::graphStatus FlashAttentionScoreTilingBase::GetShapeAttrsInfo()
 
     alignedS1 = AlignUp(s1Size, FRACTAL_NUM);
     alignedS2 = AlignUp(s2Size, FRACTAL_NUM);
-    alignedD = AlignUp(dSize, FRACTAL_NUM);
+    alignedD = AlignUp((dSize + dRopeSize), FRACTAL_NUM);
     alignedD2 = AlignUp(d2Size, FRACTAL_NUM);
 
     OPS_ERR_IF(alignedS1 <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedS1 %ld.", alignedS1),
@@ -899,6 +903,8 @@ void FlashAttentionScoreTilingBase::Reset()
     bSize = 0LL;
     gSize = 0LL;
     dSize = 0LL;
+    dRopeSize = 0LL;
+    d2Size = 0LL;
     n1Size = 0LL;
     n2Size = 0LL;
     s1Size = 0LL;
@@ -1051,14 +1057,16 @@ bool FlashAttentionScoreTilingBase::AnalyzeAttrs()
 bool FlashAttentionScoreTilingBase::AnalyzeLayout()
 {
     auto &queryShape = context_->GetInputShape(0)->GetStorageShape();
+    auto *queryRopeShape = context_->GetOptionalInputShape(15) ? &context_->GetOptionalInputShape(15)->GetStorageShape() : nullptr;
     auto &keyShape = context_->GetInputShape(1)->GetStorageShape();
+    auto *keyRopeShape = context_->GetOptionalInputShape(16) ? &context_->GetOptionalInputShape(16)->GetStorageShape() : nullptr;
     auto &valueShape = context_->GetInputShape(2)->GetStorageShape();
 
     size_t layoutLen = strlen(inputLayout);
     OPS_LOG_D(context_, "Get input_layout [%s].", inputLayout);
     OPS_ERR_IF(queryShape.GetDimNum() != layoutLen || keyShape.GetDimNum() != layoutLen,
                OPS_REPORT_VECTOR_INNER_ERR(opName, "Invalid layout[%s].", inputLayout), return false);
-    OPS_ERR_IF(!Analyze3DimLayout(queryShape, keyShape, valueShape, layoutLen) ||
+    OPS_ERR_IF(!Analyze3DimLayout(queryShape, queryRopeShape, keyShape, keyRopeShape, valueShape, layoutLen) ||
                 !Analyze4DimLayout(queryShape, keyShape, valueShape, layoutLen),
                OPS_REPORT_VECTOR_INNER_ERR(opName, "Get unsupported layout: %s", inputLayout), return false);
     OPS_ERR_IF(gSize == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "gSize is zero."), return false);
@@ -1100,12 +1108,14 @@ void FlashAttentionScoreTilingBase::GetActualSeqLenData(int64_t inputIdx, std::a
     }
 }
 
-bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape,
-                                                      size_t layoutLen)
+bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape *queryRopeShape,
+                                                      const gert::Shape &keyShape, const gert::Shape *keyRopeShape,
+                                                      const gert::Shape &valueShape, size_t layoutLen)
 {
     int64_t h1 = 0;
     int64_t h2 = 0;
     int64_t h3 = 0;
+    dRopeSize = 0;
     if (layoutLen == 3UL) {
         if (inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[2] == 'H') { // 2: H idx
             s1Size = queryShape.GetDim(1);
@@ -1187,6 +1197,7 @@ bool FlashAttentionScoreTilingBase::Analyze3DimLayout(const gert::Shape &querySh
             OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "N2 is zero."), return false);
             gSize = queryShape.GetDim(1) / n2Size;
             dSize = queryShape.GetDim(2);
+            dRopeSize = queryRopeShape ? queryRopeShape->GetDim(2) : 0;
             d2Size = valueShape.GetDim(2);
             h1 = n1Size * dSize;
             h2 = n2Size * dSize;
@@ -1790,6 +1801,7 @@ void FlashAttentionScoreTilingBase::SetCoreParams()
     int64_t s1Vec2BaseSize = 8 * 1024 * 2 / (alignedD * inputDtypeBytes);
     coreParams.set_s1Vec2BaseSize(std::min(s1Vec2BaseSize, S1_VEC2_BASE_SIZE_MAX));
     coreParams.set_s1Vec2BaseTailSize(s1Size % coreParams.get_s1Vec2BaseSize());
+    coreParams.set_dRopeSize(dRopeSize);
     coreParams.set_d2Size(d2Size);
     SetMultiBatchCoreParams();
 }
@@ -1998,6 +2010,9 @@ void FlashAttentionScoreTilingBase::SetTensorSizeParams()
     }
     if (tensorSizeParams.get_attenMaskUbSize() > 0) {
         hasAttenMask = true;
+    }
+    if (coreParams.get_dRopeSize() != 0) {
+        hasRope = true;
     }
     if (inputDtype == ge::DT_BF16 || isHighPercision) {
         if (expectTemplate.splitS2 == 1) {
@@ -3138,7 +3153,7 @@ protected:
         // not care about layout in tiling key, pass BSND(enum value is 0)
         return GET_TILINGKEY(AxisEnum::S1, AxisEnum::S2, AxisEnum::NONE, implMode, tilingKeyDType, tilingKeyLayout,
                              tilingKeyBmm1Format, SparseEnum::ANY, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER,
-                             hasDropOut, hasAttenMask, hasPse, enableL1Reuse);
+                             hasDropOut, hasAttenMask, hasPse, enableL1Reuse, hasRope);
     }
 
     bool IsCapable() override
@@ -3409,7 +3424,7 @@ protected:
         // not care about layout in tiling key, pass BSND(enum value is 0)
         return GET_TILINGKEY(AxisEnum::S1, AxisEnum::NONE, AxisEnum::NONE, implMode, tilingKeyDType, tilingKeyLayout,
                              tilingKeyBmm1Format, SparseEnum::ANY, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER,
-                             hasDropOut, hasAttenMask, hasPse, matmulPolicyType);
+                             hasDropOut, hasAttenMask, hasPse, matmulPolicyType, hasRope);
     }
 
     bool IsCapable() override
@@ -3621,11 +3636,11 @@ protected:
         if (isSameAB) {
             return GET_TILINGKEY(AxisEnum::S1, AxisEnum::NONE, AxisEnum::NONE, tilingKeyDType, tilingKeyLayout,
                                  SparseEnum::ANY, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER,
-                                 hasDropOut, hasAttenMask, hasPse);
+                                 hasDropOut, hasAttenMask, hasPse, hasRope);
         }
         return GET_TILINGKEY(AxisEnum::S1, AxisEnum::S2, AxisEnum::NONE, implMode, tilingKeyDType, tilingKeyLayout,
                              SparseEnum::ANY, PerformanceOrientedEnum::BIG_DOUBLE_BUFFER, hasDropOut, hasAttenMask,
-                             hasPse);
+                             hasPse, hasRope);
     }
 
     bool SetPseAlibiParams() override

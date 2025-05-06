@@ -18,10 +18,11 @@ namespace l0op {
 const std::array<const aclTensor *, 4> FlashAttentionScore(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
-                    const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
-                    const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional,
+    const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
+    const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional,
     const aclIntArray *kvStartIdxOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional,
-    const aclTensor *dScaleVOptional, double scaleValue, double keepProb, int64_t preTockens,
+    const aclTensor *dScaleVOptional, const aclTensor *queryRope, const aclTensor *keyRope,
+    double scaleValue, double keepProb, int64_t preTockens,
     int64_t nextTockens, int64_t headNum, const char *inputLayout, int64_t innerPrecise,
     int64_t sparseMode, int64_t pseType, int64_t seed, int64_t offset, int64_t outDtype,
     aclOpExecutor *executor);

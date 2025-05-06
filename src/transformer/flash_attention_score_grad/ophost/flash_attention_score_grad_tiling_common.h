@@ -115,7 +115,14 @@ enum InputIndex {
     ACTUAL_SEQ_Q_LEN,
     ACTUAL_SEQ_KV_LEN,
     Q_START_IDX,
-    KV_START_IDX
+    KV_START_IDX,
+    D_SCALE_Q,
+    D_SCALE_K,
+    D_SCALE_V,
+    D_SCALE_DY,
+    D_SCALE_0,
+    QUERY_ROPE,
+    KEY_ROPE
 };
 
 enum AttenMaskCompressMode {
@@ -260,9 +267,15 @@ TILING_DATA_FIELD_DEF(uint64_t, maskSingleCoreNum);
 TILING_DATA_FIELD_DEF(uint32_t, qPreBlockFactor);
 TILING_DATA_FIELD_DEF(uint32_t, qPreBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, qPreBlockTail);
+TILING_DATA_FIELD_DEF(uint32_t, qRopePreBlockFactor);
+TILING_DATA_FIELD_DEF(uint32_t, qRopePreBlockTotal);
+TILING_DATA_FIELD_DEF(uint32_t, qRopePreBlockTail);
 TILING_DATA_FIELD_DEF(uint32_t, kvPreBlockFactor);
 TILING_DATA_FIELD_DEF(uint32_t, kvPreBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, kvPreBlockTail);
+TILING_DATA_FIELD_DEF(uint32_t, kRopePreBlockFactor);
+TILING_DATA_FIELD_DEF(uint32_t, kRopePreBlockTotal);
+TILING_DATA_FIELD_DEF(uint32_t, kRopePreBlockTail);
 TILING_DATA_FIELD_DEF(uint32_t, vPreBlockFactor);
 TILING_DATA_FIELD_DEF(uint32_t, vPreBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, vPreBlockTail); 
@@ -301,6 +314,7 @@ TILING_DATA_FIELD_DEF(int64_t, n2);
 TILING_DATA_FIELD_DEF(int64_t, g);
 TILING_DATA_FIELD_DEF(int64_t, s1);
 TILING_DATA_FIELD_DEF(int64_t, d);
+TILING_DATA_FIELD_DEF(int64_t, rope_d);
 TILING_DATA_FIELD_DEF(int64_t, value_d);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PreSfmgParamsOp, PreSfmgParams)
@@ -316,19 +330,31 @@ TILING_DATA_FIELD_DEF(uint32_t, qPostBlockFactor);
 TILING_DATA_FIELD_DEF(uint64_t, qPostBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, qPostBaseNum);
 TILING_DATA_FIELD_DEF(uint32_t, qPostTailNum);
+TILING_DATA_FIELD_DEF(uint32_t, qRopePostBlockFactor);
+TILING_DATA_FIELD_DEF(uint64_t, qRopePostBlockTotal);
+TILING_DATA_FIELD_DEF(uint32_t, qRopePostBaseNum);
+TILING_DATA_FIELD_DEF(uint32_t, qRopePostTailNum);
 TILING_DATA_FIELD_DEF(uint32_t, kvPostBlockFactor);
 TILING_DATA_FIELD_DEF(uint32_t, kvPostBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, kvPostBaseNum);
 TILING_DATA_FIELD_DEF(uint32_t, kvPostTailNum);
+TILING_DATA_FIELD_DEF(uint32_t, kRopePostBlockFactor);
+TILING_DATA_FIELD_DEF(uint32_t, kRopePostBlockTotal);
+TILING_DATA_FIELD_DEF(uint32_t, kRopePostBaseNum);
+TILING_DATA_FIELD_DEF(uint32_t, kRopePostTailNum);
 TILING_DATA_FIELD_DEF(uint32_t, vPostBlockFactor);
 TILING_DATA_FIELD_DEF(uint32_t, vPostBlockTotal);
 TILING_DATA_FIELD_DEF(uint32_t, vPostBaseNum);
 TILING_DATA_FIELD_DEF(uint32_t, vPostTailNum);
 TILING_DATA_FIELD_DEF(uint64_t, qSizeAlign);
 TILING_DATA_FIELD_DEF(uint64_t, kvSizeAlign);
+TILING_DATA_FIELD_DEF(uint64_t, qRopeSizeAlign);
+TILING_DATA_FIELD_DEF(uint64_t, kRopeSizeAlign);
 TILING_DATA_FIELD_DEF(uint64_t, vSizeAlign);
 TILING_DATA_FIELD_DEF(uint64_t, dqWorkSpaceOffset);
+TILING_DATA_FIELD_DEF(uint64_t, dqRopeWorkSpaceOffset);
 TILING_DATA_FIELD_DEF(uint64_t, dkWorkSpaceOffset);
+TILING_DATA_FIELD_DEF(uint64_t, dkRopeWorkSpaceOffset);
 TILING_DATA_FIELD_DEF(uint64_t, dvWorkSpaceOffset);
 TILING_DATA_FIELD_DEF(int64_t, b);
 TILING_DATA_FIELD_DEF(int64_t, n2);
@@ -336,6 +362,7 @@ TILING_DATA_FIELD_DEF(int64_t, g);
 TILING_DATA_FIELD_DEF(int64_t, s1);
 TILING_DATA_FIELD_DEF(int64_t, s2);
 TILING_DATA_FIELD_DEF(int64_t, d);
+TILING_DATA_FIELD_DEF(int64_t, rope_d);
 TILING_DATA_FIELD_DEF(int64_t, value_d);
 
 END_TILING_DATA_DEF;

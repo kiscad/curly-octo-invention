@@ -90,6 +90,11 @@ ge::graphStatus InferShape4FlashAttentionScoreGrad(gert::InferShapeContext *cont
     gert::Shape *dpseShape = context->GetOutputShape(3);
     OPS_LOG_E_IF_NULL(context, dpseShape, return ge::GRAPH_FAILED)
 
+    gert::Shape *dqRopeShape = context->GetOutputShape(4);
+    // OPS_LOG_E_IF_NULL(context, dqRopeShape, return ge::GRAPH_FAILED)
+
+    gert::Shape *dkRopeShape = context->GetOutputShape(5);
+    // OPS_LOG_E_IF_NULL(context, dkRopeShape, return ge::GRAPH_FAILED)
     const gert::Shape *pseShape = context->GetOptionalInputShape(4);
     if (pseShape != nullptr && pseShape->GetShapeSize() != 0) {
         OPS_LOG_D(context, "pse_shift is not nullptr");
@@ -99,7 +104,16 @@ ge::graphStatus InferShape4FlashAttentionScoreGrad(gert::InferShapeContext *cont
         dpseShape->SetDimNum(1);
         dpseShape->SetDim(0, 0);
     }
-
+    const gert::Shape *queryRopeShape = context->GetOptionalInputShape(22);
+    if (queryRopeShape != nullptr && queryRopeShape->GetShapeSize() != 0) {
+        OPS_LOG_D(context, "queryRope is not nullptr");
+        *dqRopeShape = *queryRopeShape;
+    } 
+    const gert::Shape *keyRopeShape = context->GetOptionalInputShape(23);
+    if (keyRopeShape != nullptr && keyRopeShape->GetShapeSize() != 0) {
+        OPS_LOG_D(context, "keyRope is not nullptr");
+        *dkRopeShape = *keyRopeShape;
+    }
     return GRAPH_SUCCESS;
 }
 
@@ -118,6 +132,10 @@ ge::graphStatus InferDataType4FlashAttentionScoreGrad(gert::InferDataTypeContext
     // dpse, outidx:3
     // 后续针对pse内部生成的场景，Dtype就不能跟随qkv了
     context->SetOutputDataType(3, dtype);
+    // dqRope, outidx:4
+    context->SetOutputDataType(4, dtype);
+    // dkRope, outidx:5
+    context->SetOutputDataType(5, dtype);
     return GRAPH_SUCCESS;
 }
 

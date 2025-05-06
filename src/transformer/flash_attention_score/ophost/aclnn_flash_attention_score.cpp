@@ -505,6 +505,7 @@ static inline const aclTensor *GeneratePaddings(int32_t dimNum, int32_t padNum, 
 static aclnnStatus Contiguous(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
                               const aclTensor *&realShiftOptional, const aclTensor *&dropMaskOptional,
                               const aclTensor *&paddingMaskOptional, const aclTensor *&attenMaskOptional,
+                              const aclTensor *&queryRope, const aclTensor *&keyRope,
                               aclOpExecutor *executor)
 {
     query = l0op::Contiguous(query, executor);
@@ -528,6 +529,14 @@ static aclnnStatus Contiguous(const aclTensor *&query, const aclTensor *&key, co
     if (attenMaskOptional) {
         attenMaskOptional = l0op::Contiguous(attenMaskOptional, executor);
         CHECK_RET(attenMaskOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    }
+    if (queryRope != nullptr) {
+        queryRope = l0op::Contiguous(queryRope, executor);
+        CHECK_RET(queryRope != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    }
+    if (keyRope != nullptr) {
+        keyRope = l0op::Contiguous(keyRope, executor);
+        CHECK_RET(keyRope != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
     return ACLNN_SUCCESS;
 }
@@ -710,6 +719,36 @@ static aclnnStatus CheckFaParam(const aclTensor *query, const aclTensor *key, co
     return ACLNN_SUCCESS;
 }
 
+static aclnnStatus isSupportMultiInput(const aclTensor *queryRope, const aclTensor *keyRope,
+                                       const aclTensor *attenMaskOptional, const aclTensor *pseShiftOptional,
+                                       const aclTensor *dropMaskOptional, double keepProb, FaShapeInfo &faShape)
+{
+    CHECK_RET((queryRope == nullptr && keyRope == nullptr) || (queryRope != nullptr && keyRope != nullptr),
+            ACLNN_ERR_INNER_NULLPTR);
+    if (queryRope != nullptr) {
+        auto queryType = queryRope->GetDataType();
+        if (queryType != ge::DataType::DT_BF16 ||
+            attenMaskOptional == nullptr ||
+            attenMaskOptional->GetViewShape().GetDimNum() == 0 ||
+            pseShiftOptional != nullptr ||
+            dropMaskOptional != nullptr ||
+            keepProb < 1) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope when query data type is BF16, attentionMask is given, pseShift is nullptr and dropMask is nullptr.");
+            return ACLNN_ERR_PARAM_INVALID;
+        }
+        if ((faShape.inputLayout != InputLayout::SBH && faShape.inputLayout != InputLayout::TND)) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope as input for layout TND and SBH.");
+            return ACLNN_ERR_PARAM_INVALID;
+        }
+
+        if (faShape.needPad || faShape.needTranspose || faShape.needReshape || faShape.needPadValue) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, do not support query_rope and key_rope as input when shape is not aligned with 128 or other corner cases.");
+            return ACLNN_ERR_PARAM_INVALID;
+        }
+    }
+    return ACLNN_SUCCESS;
+}
+
 aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
@@ -742,14 +781,16 @@ aclnnStatus aclnnFlashAttentionScoreGetWorkspaceSize(
     CHECK_RET(AnalysisInput(query, key, value, inputLayout, headNum, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
+    const aclTensor * queryRope = nullptr;
+    const aclTensor * keyRope = nullptr;
+    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, queryRope, keyRope,
                          l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens,
         headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode, PSE_TYPE_V1, 0, 0, 0, l0Executor);
 
     CHECK_RET(l0FlashAttentionScoreOuts[0] != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -821,14 +862,16 @@ aclnnStatus aclnnFlashAttentionVarLenScoreGetWorkspaceSize(
                             actualSeqKvLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
+    const aclTensor * queryRope = nullptr;
+    const aclTensor * keyRope = nullptr;
+    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, queryRope, keyRope,
                          l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        actualSeqQLenOptional, actualSeqKvLenOptional, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue,
+        actualSeqQLenOptional, actualSeqKvLenOptional, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue,
         keepProb, preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode,
         PSE_TYPE_V1, 0, 0, 0, l0Executor);
 
@@ -899,14 +942,16 @@ aclnnStatus aclnnFlashAttentionScoreV2GetWorkspaceSize(
     CHECK_RET(AnalysisInput(query, key, value, inputLayout, headNum, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
+    const aclTensor * queryRope = nullptr;
+    const aclTensor * keyRope = nullptr;
+    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, queryRope, keyRope,
                          l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        nullptr, nullptr, qStartIdxOptional, kvStartIdxOptional, nullptr, nullptr, nullptr, scaleValue, keepProb,
+        nullptr, nullptr, qStartIdxOptional, kvStartIdxOptional, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue, keepProb,
         preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise, sparseMode,
         pseType, 0, 0, 0, l0Executor);
 
@@ -980,14 +1025,16 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2GetWorkspaceSize(
                             actualSeqKvLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
+    const aclTensor * queryRope = nullptr;
+    const aclTensor * keyRope = nullptr;
+    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, queryRope, keyRope,
                          l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
         query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
-        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, nullptr, nullptr, nullptr,
+        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, nullptr, nullptr, nullptr, nullptr, nullptr,
         scaleValue, keepProb, preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise,
         sparseMode, pseType, 0, 0, 0, l0Executor);
 
@@ -1024,6 +1071,178 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2(void *workspace, uint64_t workspace
     // 固定写法，调用框架能力，完成计算
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
+
+
+aclnnStatus aclnnFlashAttentionScoreV4GetWorkspaceSize(
+    const aclTensor *query, const aclTensor *queryRope, const aclTensor *key, const aclTensor *keyRope,
+    const aclTensor *value, const aclTensor *realShiftOptional,
+    const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
+    const aclIntArray *prefixOptional, const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional,
+    double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens, int64_t headNum, char *inputLayout,
+    int64_t innerPrecise, int64_t sparseMode, int64_t pseType, const aclTensor *softmaxMaxOut,
+    const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut,
+    uint64_t *workspaceSize, aclOpExecutor **executor)
+{
+
+    CHECK_RET(CheckFaParam(query, key, value, inputLayout, softmaxMaxOut, softmaxSumOut, attentionOutOut,
+        workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    L2_DFX_PHASE_1(aclnnFlashAttentionScoreV4,
+                   DFX_IN(query, queryRope, key, keyRope, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
+                          attenMaskOptional, prefixOptional, qStartIdxOptional, kvStartIdxOptional, scaleValue,
+                          keepProb, preTokens, nextTokens, headNum, inputLayout, innerPrecise, sparseMode, pseType),
+                   DFX_OUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut));
+
+    auto uniqueExecutor = CREATE_EXECUTOR();
+    CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
+    // b, n1, s1 为0时，不进行任何处理
+    // n2, s2, d 为0时，直接调用l0接口处理
+    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && attentionOutOut->IsEmpty()) {
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_SUCCESS;
+    }
+
+    CHECK_RET(InputDtypeCheck(query, key, value, realShiftOptional, pseType) == ACLNN_SUCCESS,
+              ACLNN_ERR_PARAM_INVALID);
+    FaShapeInfo shapeInfo;
+    CHECK_RET(AnalysisInput(query, key, value, inputLayout, headNum, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+
+    aclOpExecutor *l0Executor = uniqueExecutor.get();
+    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, queryRope, keyRope,
+        l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
+    CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
+    CHECK_RET(isSupportMultiInput(queryRope, keyRope, attenMaskOptional, realShiftOptional, dropMaskOptional, keepProb, shapeInfo)
+        == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
+        query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
+        nullptr, nullptr, qStartIdxOptional, kvStartIdxOptional, nullptr, nullptr, nullptr, queryRope, keyRope,
+        scaleValue, keepProb, preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise,
+        sparseMode, pseType, 0, 0, 0, l0Executor);
+
+    auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
+    auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];
+    // l0SoftmaxOutOut not used now
+    auto l0AttentionOutOut = l0FlashAttentionScoreOuts[3];
+
+    CHECK_RET(Postprocess(l0AttentionOutOut, attentionOutOut, shapeInfo, l0Executor) == ACLNN_SUCCESS,
+              ACLNN_ERR_INNER_NULLPTR);
+
+    auto viewCopyResult0 = l0op::ViewCopy(l0SoftmaxMaxOut, softmaxMaxOut, l0Executor);
+    CHECK_RET(viewCopyResult0 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    auto viewCopyResult1 = l0op::ViewCopy(l0SoftmaxSumOut, softmaxSumOut, l0Executor);
+    CHECK_RET(viewCopyResult1 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    // l0SoftmaxOutOut not used now
+    auto viewCopyResult3 = l0op::ViewCopy(l0AttentionOutOut, attentionOutOut, l0Executor);
+    CHECK_RET(viewCopyResult3 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+
+    *workspaceSize = uniqueExecutor->GetWorkspaceSize();
+    uniqueExecutor.ReleaseTo(executor);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus aclnnFlashAttentionScoreV4(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+                                       const aclrtStream stream)
+{
+
+    L2_DFX_PHASE_2(aclnnFlashAttentionScoreV4);
+    // 固定写法，调用框架能力，完成计算
+    return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
+}
+
+aclnnStatus aclnnFlashAttentionVarLenScoreV4GetWorkspaceSize(
+    const aclTensor *query, const aclTensor *queryRope, const aclTensor *key, const aclTensor *keyRope, const aclTensor *value, const aclTensor *realShiftOptional,
+    const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
+    const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
+    const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional,
+    const aclIntArray *kvStartIdxOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens,
+    int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t pseType,
+    const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut,
+    const aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)
+{
+
+    CHECK_RET(CheckFaParam(query, key, value, inputLayout, softmaxMaxOut, softmaxSumOut, attentionOutOut,
+        workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    L2_DFX_PHASE_1(aclnnFlashAttentionVarLenScoreV4,
+                   DFX_IN(query, queryRope, key, keyRope, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
+                          attenMaskOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional,
+                          qStartIdxOptional, kvStartIdxOptional, scaleValue, keepProb, preTokens, nextTokens,
+                          headNum, inputLayout, innerPrecise, sparseMode, pseType),
+                   DFX_OUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut));
+
+    auto uniqueExecutor = CREATE_EXECUTOR();
+    CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
+    // b, n1, s1 为0时，不进行任何处理
+    // n2, s2, d 为0时，直接调用l0接口处理
+    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && attentionOutOut->IsEmpty()) {
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_SUCCESS;
+    }
+
+    if (strcmp(inputLayout, "TND") != 0) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Layout %s is not TND, invalid shape, please check", inputLayout);
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    FaShapeInfo shapeInfo;
+    CHECK_RET(InputDtypeCheck(query, key, value, realShiftOptional, pseType) == ACLNN_SUCCESS,
+              ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(AnalysisInput(query, key, value, inputLayout, headNum, shapeInfo, actualSeqQLenOptional,
+                            actualSeqKvLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+
+    aclOpExecutor *l0Executor = uniqueExecutor.get();
+
+    CHECK_RET(Contiguous(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, queryRope, keyRope,
+        l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
+    CHECK_RET(PreprocessQKV(query, key, value, shapeInfo, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
+    CHECK_RET(isSupportMultiInput(queryRope, keyRope, attenMaskOptional, realShiftOptional, dropMaskOptional, keepProb, shapeInfo)
+        == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    auto l0FlashAttentionScoreOuts = l0op::FlashAttentionScore(
+        query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, prefixOptional,
+        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, nullptr, nullptr, nullptr, queryRope, keyRope,
+        scaleValue, keepProb, preTokens, nextTokens, headNum, shapeInfo.l0InputLayoutStr.c_str(), innerPrecise,
+        sparseMode, pseType, 0, 0, 0, l0Executor);
+
+    auto l0SoftmaxMaxOut = l0FlashAttentionScoreOuts[0];
+    auto l0SoftmaxSumOut = l0FlashAttentionScoreOuts[1];
+    // l0SoftmaxOutOut not used now
+    auto l0AttentionOutOut = l0FlashAttentionScoreOuts[3];
+
+    CHECK_RET(Postprocess(l0AttentionOutOut, attentionOutOut, shapeInfo, l0Executor) == ACLNN_SUCCESS,
+              ACLNN_ERR_INNER_NULLPTR);
+    if (l0SoftmaxMaxOut == nullptr || l0SoftmaxSumOut == nullptr || l0AttentionOutOut == nullptr) {
+      OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "l0SoftmaxMaxOut or l0SoftmaxSumOut or l0AttentionOutOut is null");
+      *workspaceSize = 0;
+      uniqueExecutor.ReleaseTo(executor);
+      return ACLNN_ERR_INNER_NULLPTR;
+    }
+    auto viewCopyResult0 = l0op::ViewCopy(l0SoftmaxMaxOut, softmaxMaxOut, l0Executor);
+    CHECK_RET(viewCopyResult0 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    auto viewCopyResult1 = l0op::ViewCopy(l0SoftmaxSumOut, softmaxSumOut, l0Executor);
+    CHECK_RET(viewCopyResult1 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    // l0SoftmaxOutOut not used now
+    auto viewCopyResult3 = l0op::ViewCopy(l0AttentionOutOut, attentionOutOut, l0Executor);
+    CHECK_RET(viewCopyResult3 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+
+    *workspaceSize = uniqueExecutor->GetWorkspaceSize();
+    uniqueExecutor.ReleaseTo(executor);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus aclnnFlashAttentionVarLenScoreV4(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+                                             const aclrtStream stream)
+{
+    L2_DFX_PHASE_2(aclnnFlashAttentionVarLenScoreV4);
+    // 固定写法，调用框架能力，完成计算
+    return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
+}
+
+
 }  // namespace
 
 #ifdef __cplusplus

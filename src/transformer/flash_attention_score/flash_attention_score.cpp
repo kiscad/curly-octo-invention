@@ -71,17 +71,20 @@ using namespace AscendC;
         __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
         COPY_TILING_DATA_SAMEAB(tiling);                                                                               \
         templateClass<__VA_ARGS__> op;                                                                                 \
-        op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,              \
+        op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,                  \
+                softmaxMax, softmaxSum,                                                                                \
                 softmaxOut, attentionOut, user, tilingData, &tPipe);                                                   \
         op.Process();                                                                                                  \
     } while (0)
+
 
 #define INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(templateClass, ...)                                                    \
     do {                                                                                                               \
         __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
         COPY_TILING_DATA_SAMEAB(tiling);                                                                               \
         templateClass<__VA_ARGS__> op;                                                                                 \
-        op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,              \
+        op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,                  \
+                softmaxMax, softmaxSum,                                                                                \
                 softmaxOut, attentionOut, user, tilingData, &tPipe);                                                   \
         op.Process();                                                                                                  \
     } while (0)
@@ -99,8 +102,8 @@ using namespace AscendC;
         __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
         COPY_TILING_DATA_SAMEAB(tiling);                                                                               \
         templateClass<__VA_ARGS__> op;                                                                                 \
-        op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,              \
-                softmaxOut, attentionOut, user, tilingData, &tPipe);                                                   \
+        op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,                  \
+                softmaxMax, softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                           \
         op.Process();                                                                                                  \
     } while (0)
 
@@ -136,7 +139,8 @@ using namespace AscendC;
         COPY_TILING_DATA_WITHOUT_SHAREL1SIZE(tiling);                                                                  \
         __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
         templateClass<__VA_ARGS__> op;                                                                                 \
-        op.UnpackInit(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, actualSeqLengths,              \
+        op.UnpackInit(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,            \
+                      actualSeqLengths,                                                                                \
                       actualSeqLengthsKv, softmaxMax, softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe); \
         op.Process();                                                                                                  \
     } while (0)
@@ -160,14 +164,14 @@ using namespace AscendC;
             tPipe.Reset();                                                                                             \
             templateClass<__VA_ARGS__> op;                                                                             \
             REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                 \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
         } else {                                                                                                       \
             templateClass<__VA_ARGS__> op;                                                                             \
             REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                 \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,              \
+                    softmaxMax, softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                       \
             op.Process();                                                                                              \
         }                                                                                                              \
     } while (0)
@@ -182,13 +186,13 @@ using namespace AscendC;
             dropMaskAdapter.Process();                                                                                 \
             tPipe.Reset();                                                                                             \
             templateClass<__VA_ARGS__> op;                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
         } else {                                                                                                       \
             templateClass<__VA_ARGS__> op;                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
         }                                                                                                              \
     } while (0)
@@ -203,13 +207,13 @@ using namespace AscendC;
             dropMaskAdapter.Process();                                                                                 \
             tPipe.Reset();                                                                                             \
             templateClass<__VA_ARGS__> op;                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
         } else {                                                                                                       \
             templateClass<__VA_ARGS__> op;                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
         }                                                                                                              \
     } while (0) 
@@ -227,15 +231,15 @@ using namespace AscendC;
             templateClass<__VA_ARGS__> op;                                                                             \
             REGIST_MATMUL_OBJ(&tPipeOp, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2,     \
                               bmm2tiling);                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipeOp);                                             \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipeOp);                                 \
             op.Process();                                                                                              \
         } else {                                                                                                       \
             templateClass<__VA_ARGS__> op;                                                                             \
             REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2,       \
                               bmm2tiling);                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
         }                                                                                                              \
     } while (0)
@@ -251,13 +255,13 @@ using namespace AscendC;
             tPipe.Destroy();                                                                                           \
             TPipe tPipeOp;                                                                                             \
             templateClass<__VA_ARGS__> op;                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipeOp);                                             \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipeOp);                                 \
             op.Process();                                                                                              \
         } else {                                                                                                       \
             templateClass<__VA_ARGS__> op;                                                                             \
-            op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
-                    softmaxOut, attentionOut, user, tilingData, &tPipe);                                               \
+            op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
+                    softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
         }                                                                                                              \
     } while (0)
@@ -285,7 +289,7 @@ using namespace AscendC;
             templateClass<__VA_ARGS__> op;                                                                             \
             matmul::GlobalL1Array l1Array[matmul::L1_BUF_NUM];                                                         \
             matmul::l1Global = l1Array;                                                                                \
-            matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                            \
+            matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                             \
             REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2,       \
                               bmm2tiling);                                                                             \
             op.Init(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,          \
@@ -333,7 +337,8 @@ using namespace AscendC;
         templateClass<__VA_ARGS__> op;                                                                                 \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2,           \
                           bmm2tiling);                                                                                 \
-        op.UnpackInit(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, actualSeqLengths,              \
+        op.UnpackInit(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,            \
+                      actualSeqLengths,                                                                                \
                       actualSeqLengthsKv, softmaxMax, softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe); \
         op.Process();                                                                                                  \
     } while (0)
@@ -349,7 +354,8 @@ using namespace AscendC;
         }                                                                                                              \
         tPipe.Reset();                                                                                                 \
         templateClass<__VA_ARGS__> op;                                                                                 \
-        op.UnpackInit(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, actualSeqLengths,              \
+        op.UnpackInit(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,            \
+                      actualSeqLengths,                                                                                \
                       actualSeqLengthsKv, softmaxMax, softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe); \
         op.Process();                                                                                                  \
     } while (0)
@@ -361,7 +367,8 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                       __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask,
                       __gm__ uint8_t *prefix, __gm__ uint8_t *actualSeqLengths, __gm__ uint8_t *actualSeqLengthsKv,
                       __gm__ uint8_t *qStartIdx, __gm__ uint8_t *kvStartIdx, __gm__ uint8_t *deqScaleQ,
-                      __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *softmaxMax,
+                      __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, 
+                      __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope, __gm__ uint8_t *softmaxMax,
                       __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut,
                       __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
 {
@@ -503,6 +510,11 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
     } else if (TILING_KEY_IS(10000000000022430943UL)) { // VarLen SplitS1S2HighPerf: FLOAT16_PRECISION
         INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
                                           LayOutTypeEnum::LAYOUT_TND, false, false, false, half, float, true);
+        return;
+    } else if (TILING_KEY_IS(10000000100022430943UL)) { // VarLen SplitS1S2HighPerf: FLOAT16_PRECISION, ROPE
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, false, false, half, float, true,
+                                          CubeFormat::NZ, true);
         return;
     } else if (TILING_KEY_IS(10000000000022432943UL)) { // VarLen SplitS1S2HighPerf: FLOAT16_PRECISION
         INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
@@ -4367,6 +4379,11 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
         INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
                                           LayOutTypeEnum::LAYOUT_TND, false, true, false, bfloat16_t, float, true);
         return;
+    } else if (TILING_KEY_IS(10000000101022420943UL)) { // VarLen SplitS1S2HighPerf: BF16
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_HIGH_PRECISION,
+                                          LayOutTypeEnum::LAYOUT_TND, false, true, false, bfloat16_t, float, true,
+                                          CubeFormat::NZ, true);
+        return;
     } else if (TILING_KEY_IS(10000000001022422943UL)) { // VarLen SplitS1S2HighPerf: BF16
         INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(FlashAttentionVarLenScore, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                           LayOutTypeEnum::LAYOUT_TND, false, true, false, bfloat16_t, float, true);
@@ -4374,6 +4391,11 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
     } else if (TILING_KEY_IS(10000000000102242993UL)) { // VarLen SameAB SplitS1S2HighPerf: BF16
         INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(FlashAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  false, true, false, bfloat16_t, float);
+        return;
+    } else if (TILING_KEY_IS(10000000010102242993UL)) { // VarLen SameAB SplitS1S2HighPerf: BF16, ROPE
+        INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(FlashAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
+                                                    false, true, false, bfloat16_t, float, CubeFormat::NZ, MmPolicyType::NORMAL,
+                                                    ImplModeEnum::AA_HIGH_PRECISION, true);
         return;
     } else if (TILING_KEY_IS(10000000010220220943UL)) { // SplitS1S2HighPerf: BF16
         INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,

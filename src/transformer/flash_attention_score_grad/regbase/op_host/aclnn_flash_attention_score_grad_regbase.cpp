@@ -947,7 +947,7 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
         attenMaskOptionalCngs, softmaxMaxOptionalCngs, softmaxSumOptionalCngs, softmaxInOptionalCngs,
         attentionInOptionalCngs, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional,
         kvStartIdxOptional, dScaleQOptionalCngs, dScaleKOptionalCngs, dScaleVOptionalCngs, dScaleDyOptionalCngs,
-        dScaleOOptionalCngs, scaleValue, keepProb, preTokens, nextTokens, headNum,
+        dScaleOOptionalCngs, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens, headNum,
         inputLayoutUnderTrans, innerPrecise, sparseMode, pseType, seed, offset,  outDtypeOptional, executor);
     CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
               ACLNN_ERR_INNER_NULLPTR);

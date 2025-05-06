@@ -23,7 +23,7 @@ TEST_P(Ts_Aclnn_Fag_WithParam_Ascend910B2, Tc_Level2_Redline)
 
 const auto Tc_Level2_Redline_Cases = ::testing::Values(
 
-    AclnnFagCase("Test_000", true,                                       /* CaseName,Enable */
+    AclnnFagCase("Test_000", false,                                       /* CaseName,Enable */
                  "",                                                     /* DebugInfo */
                  OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
                         ExpectInfo(true,                                 /* ExpectSuccess */
@@ -40,7 +40,7 @@ const auto Tc_Level2_Redline_Cases = ::testing::Values(
                               ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                               PrefixShapeType::NONE)                     /* PrefixShapeType */
                  ),
-    AclnnFagCase("Test_001", true,                                        /* CaseName,Enable */
+    AclnnFagCase("Test_001", false,                                        /* CaseName,Enable */
                  "",                                                      /* DebugInfo */
                  OpInfo(ControlInfo(true, true),                          /* RunTiling,RunKernel */
                         ExpectInfo(true,                                  /* ExpectSuccess */

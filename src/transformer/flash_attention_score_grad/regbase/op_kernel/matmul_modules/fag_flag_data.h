@@ -74,7 +74,7 @@ template <typename T, S1TemplateType s1TemplateType, S2TemplateType s2TemplateTy
 __aicore__ inline void InitTSCMBuffer(TPipe *pipeBase, GlobalTscmArrayStatic *tscmArray)
 {
     if ASCEND_IS_AIC {
-        if constexpr (IS_TSCM_REUSE((uint32_t)dTemplateType, T, IS_DETER)) {
+        if constexpr (IS_TSCM_REUSE((uint32_t)dTemplateType, T)) {
             pipeBase->InitBuffer(tscmArray[0].localQue, 1,
                                  (uint32_t)s1TemplateType * (uint32_t)dTemplateType * sizeof(T)); // dx ping
             pipeBase->InitBuffer(tscmArray[1].localQue, 1,

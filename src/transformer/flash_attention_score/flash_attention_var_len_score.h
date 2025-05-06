@@ -21,15 +21,16 @@
 // INPUT_T - means data type for input
 // T       - means data type when calc
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T = INPUT_T, bool isBasicBlock = false, CubeFormat bmm1Format = CubeFormat::NZ>
+          typename T = INPUT_T, bool isBasicBlock = false, CubeFormat bmm1Format = CubeFormat::NZ, bool hasRope = false>
 class FlashAttentionVarLenScore
     : public FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-                                           bmm1Format> {
+                                           bmm1Format, false, hasRope> {
 public:
     __aicore__ inline FlashAttentionVarLenScore(){};
 
     __aicore__ inline void
-    UnpackInit(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
+    UnpackInit(__gm__ uint8_t *query, __gm__ uint8_t *queryRope, __gm__ uint8_t *key, __gm__ uint8_t *keyRope,
+               __gm__ uint8_t *value, __gm__ uint8_t *pse,
                __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix, __gm__ uint8_t *attenMask,
                __gm__ uint8_t *actualSeqLengths, __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *softmaxMax,
                __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut,
@@ -66,16 +67,17 @@ protected:
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                 isBasicBlock, bmm1Format>::UnpackInit(
-    __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
+                                                 isBasicBlock, bmm1Format, hasRope>::UnpackInit(
+    __gm__ uint8_t *query, __gm__ uint8_t *queryRope, __gm__ uint8_t *key, __gm__ uint8_t *keyRope,
+    __gm__ uint8_t *value, __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
     __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix, __gm__ uint8_t *attenMask, __gm__ uint8_t *actualSeqLengths,
     __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum,
     __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
     const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe)
 {
-    this->InitInput(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
+    this->InitInput(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
                     softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
     this->ComputeConstexpr();
     qListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengths);
@@ -123,15 +125,14 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                 isBasicBlock, bmm1Format>::ComputeConstexpr()
+                                                 isBasicBlock, bmm1Format, hasRope>::ComputeConstexpr()
 {
     this->gD = this->tilingData->inputParams.gSize * this->dSize;
     this->n2D = this->tilingData->inputParams.n2Size * this->dSize;
     this->n2G = this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize;
     this->n2GD = this->tilingData->inputParams.n2Size * this->gD;
-    this->s1Size = this->tilingData->inputParams.s1Size;
     this->gD2 = this->tilingData->inputParams.gSize * this->d2Size;
     this->n2D2 = this->tilingData->inputParams.n2Size * this->d2Size;
     this->n2GD2 = this->tilingData->inputParams.n2Size * this->gD2;
@@ -139,15 +140,28 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
     // 计算切分轴的乘积
     this->s2BaseN2D = this->s2BaseSize * this->n2D;
     this->s2BaseNratioSize = this->s2BaseSize * this->tilingData->coreParams.nRatio;
-
+    this->s1Size = this->tilingData->inputParams.s1Size;
     // layout(bs)ND
     this->s1BaseN2GD = this->s1BaseSize * this->n2GD;
     this->s1BaseN2GD2 = this->s1BaseSize * this->n2GD2;
     this->s2BaseNratioN2D = this->s2BaseN2D * this->tilingData->coreParams.nRatio;
 
+    if constexpr (hasRope == true) {
+        this->gDRope = this->tilingData->inputParams.gSize * this->dRopeSize;
+        this->n2DRope = this->tilingData->inputParams.n2Size * this->dRopeSize;
+        this->n2GDRope = this->tilingData->inputParams.n2Size * this->gDRope;
+        this->s2BaseN2DRope = this->s2BaseSize * this->n2DRope;
+        this->s1BaseN2GDRope = this->s1BaseSize * this->n2GDRope;
+        this->s2BaseNratioN2DRope = this->s2BaseN2DRope * this->tilingData->coreParams.nRatio;
+        
+        this->mm1Ka2 = this->n2GDRope;
+        this->mm1Kb2 = this->n2DRope;
+    }
+
     // layout(bs)ND
-    this->mm1Ka = this->n2GD;
-    this->mm1Kb = this->n2D;
+    this->mm1Ka1 = this->n2GD;
+    this->mm1Kb1 = this->n2D;
+    this->mm1Kb = this->mm1Kb1 + this->mm1Kb2;
     this->mm2Kb = this->n2D2;
     if constexpr (hasPse == true) {
         this->pseInfo.gSize = this->tilingData->inputParams.gSize;
@@ -178,10 +192,10 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void
 FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock,
-                          bmm1Format>::GetSeqQlenKvlenByBoidx(int64_t boIdx,
+                          bmm1Format, hasRope>::GetSeqQlenKvlenByBoidx(int64_t boIdx,
                                                               int64_t &actualSeqQlen,
                                                               int64_t &actualSeqKvlen)
 {
@@ -197,9 +211,9 @@ FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT
 
 // 初始化s1方向上的累加值
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                 isBasicBlock, bmm1Format>::CalS1OuterSize(int64_t offset)
+                                                 isBasicBlock, bmm1Format, hasRope>::CalS1OuterSize(int64_t offset)
 {
     int64_t actualS1Outersize = 0;
     // 用于取actualS1Len下标
@@ -228,9 +242,9 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                 isBasicBlock, bmm1Format>::ComputeAxisIdx(int64_t multiCoreInnerIdx)
+                                                 isBasicBlock, bmm1Format, hasRope>::ComputeAxisIdx(int64_t multiCoreInnerIdx)
 {
     int64_t actualS1Len;
     int64_t actualS2Len;
@@ -255,9 +269,9 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                 isBasicBlock, bmm1Format>::GetS2LoopRange()
+                                                 isBasicBlock, bmm1Format, hasRope>::GetS2LoopRange()
 {
     int64_t actualS1Len;
     int64_t actualS2Len;
@@ -331,9 +345,9 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                 isBasicBlock, bmm1Format>::Process()
+                                                 isBasicBlock, bmm1Format, hasRope>::Process()
 {
     // 确定核内切分起点
     int64_t multiCoreInnerOffset = this->blockIdx * this->tilingData->multiCoreParams.splitFactorSize;
@@ -418,9 +432,9 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                 isBasicBlock, bmm1Format>::SetExtraInfo(
+                                                 isBasicBlock, bmm1Format, hasRope>::SetExtraInfo(
     SplitExtraInfo &extraInfo, int64_t taskId, int64_t s2LoopCount, int64_t s2LoopLimit, int64_t multiCoreInnerIdx)
 {
     extraInfo.s2StartIdx = this->s2StartIdx;
@@ -456,9 +470,9 @@ __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, h
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScore<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                 isBasicBlock, bmm1Format>::ComputeBmm1Tail(SplitExtraInfo &extraInfo)
+                                                 isBasicBlock, bmm1Format, hasRope>::ComputeBmm1Tail(SplitExtraInfo &extraInfo)
 {
     extraInfo.s1RealSize = this->s1BaseSize;
     if (extraInfo.s1Size < (extraInfo.s1oIdx + 1) * this->s1BaseSize) {

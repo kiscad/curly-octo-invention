@@ -18,11 +18,11 @@
 
 #include "kernel_operator.h"
 
-template <typename T1, typename T2, class TILING_TYPE, const bool INIT_OUTPUT = true>
+template <typename T1, typename T2, class TILING_TYPE, const bool INIT_OUTPUT = true, const uint32_t HAS_ROPE = 0>
 class FlashAttentionScoreGradPre {
 public:
     __aicore__ inline FlashAttentionScoreGradPre(){};
-    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask,
+    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dqRope, __gm__ uint8_t *dk, __gm__ uint8_t *dkRope, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask,
                                 __gm__ uint8_t *workspace, const TILING_TYPE *ordTilingData, TPipe *pipe_in);
     __aicore__ inline void Process();
     __aicore__ inline void SyncALLCores();
@@ -36,12 +36,15 @@ public:
     GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm, dvGm;
     GlobalTensor<uint8_t> maskWorkSpaceGm;
     GlobalTensor<uint8_t> drop_maskGm;
+    GlobalTensor<float> dqRopeWorkSpaceGm;
+    GlobalTensor<float> dkRopeWorkSpaceGm;
 
     const TILING_TYPE *TilingData;
     constexpr static uint32_t HELP_LEN = 256;
     constexpr static uint32_t BIT8 = 8;
     constexpr static uint32_t NUMBER_8 = 8;
     constexpr static uint32_t B16_VECTOR_MASK = 128;
+    constexpr static uint32_t ENABLE = 1;
 
     uint32_t cBlockIdx;
     // query
@@ -49,18 +52,29 @@ public:
     uint32_t qPreBlockFactor;
     uint32_t qPreBlockTotal;
     uint32_t qPreBlockTail;
+    uint32_t qRopePreBlockFactor;
+    uint32_t qRopePreBlockTotal;
+    uint32_t qRopePreBlockTail;
     uint32_t kvPreBlockFactor;
     uint32_t kvPreBlockTotal;
     uint32_t kvPreBlockTail;
+    uint32_t kRopePreBlockFactor;
+    uint32_t kRopePreBlockTotal;
+    uint32_t kRopePreBlockTail;
 
     int64_t qSizeAlign;
     int64_t kvSizeAlign;
+    int64_t qRopeSizeAlign;
+    int64_t kRopeSizeAlign;
 
     int64_t initdqSize;
     int64_t dqOffset;
     int64_t initdkSize;
     int64_t dkvOffset;
-
+    int64_t initdqRopeSize;
+    int64_t dqRopeOffset;
+    int64_t initdkRopeSize;
+    int64_t dkRopeOffset;
     bool isDropBoolMode;
     uint32_t maskUsedCoreNum;
     uint32_t maskUBProcessNum;
@@ -72,9 +86,9 @@ public:
     half padValue{1.0};
 };
 
-template <typename T1, typename T2, class TILING_TYPE, const bool INIT_OUTPUT>
-__aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTPUT>::Init(
-    __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask, __gm__ uint8_t *workspace,
+template <typename T1, typename T2, class TILING_TYPE, const bool INIT_OUTPUT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTPUT, HAS_ROPE>::Init(
+    __gm__ uint8_t *dq, __gm__ uint8_t *dqRope, __gm__ uint8_t *dk, __gm__ uint8_t *dkRope, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask, __gm__ uint8_t *workspace,
     const TILING_TYPE *ordTilingData, TPipe *pipe_in)
 {
     cBlockIdx = GetBlockIdx();
@@ -97,11 +111,28 @@ __aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTP
         kvPreBlockTotal = TilingData->preTilingData.kvPreBlockTotal;
         kvPreBlockTail = TilingData->preTilingData.kvPreBlockTail;
         kvSizeAlign = TilingData->postTilingData.kvSizeAlign;
-
+        if constexpr (HAS_ROPE == ENABLE) {
+            qRopePreBlockFactor = TilingData->preTilingData.qRopePreBlockFactor;
+            qRopePreBlockTotal = TilingData->preTilingData.qRopePreBlockTotal;
+            qRopePreBlockTail = TilingData->preTilingData.qRopePreBlockTail;
+            qRopeSizeAlign = TilingData->postTilingData.qRopeSizeAlign;
+            kRopePreBlockFactor = TilingData->preTilingData.kRopePreBlockFactor;
+            kRopePreBlockTotal = TilingData->preTilingData.kRopePreBlockTotal;
+            kRopePreBlockTail = TilingData->preTilingData.kRopePreBlockTail;
+            kRopeSizeAlign = TilingData->postTilingData.kRopeSizeAlign;
+        }
         dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                   TilingData->postTilingData.dqWorkSpaceOffset / sizeof(float));
+        if constexpr (HAS_ROPE == ENABLE) {
+            dqRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                    TilingData->postTilingData.dqRopeWorkSpaceOffset / sizeof(float));
+        }
         dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                   TilingData->postTilingData.dkWorkSpaceOffset / sizeof(float));
+        if constexpr (HAS_ROPE == ENABLE) {
+            dkRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                    TilingData->postTilingData.dkRopeWorkSpaceOffset / sizeof(float));
+        }
         dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                   TilingData->postTilingData.dvWorkSpaceOffset / sizeof(float));
 
@@ -109,6 +140,10 @@ __aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTP
         dqOffset = ((int64_t)cBlockIdx) * qPreBlockFactor;
         initdkSize = cBlockIdx == kvPreBlockTotal - 1 ? kvPreBlockTail : kvPreBlockFactor;
         dkvOffset = ((int64_t)cBlockIdx) * kvPreBlockFactor;
+        initdqRopeSize = cBlockIdx == qRopePreBlockTotal - 1 ? qRopePreBlockTail : qRopePreBlockFactor;
+        dqRopeOffset = ((int64_t)cBlockIdx) * qRopePreBlockFactor;
+        initdkRopeSize = cBlockIdx == kRopePreBlockTotal - 1 ? kRopePreBlockTail : kRopePreBlockFactor;
+        dkRopeOffset = ((int64_t)cBlockIdx) * kRopePreBlockFactor;
     }
 
     // dropMask params init
@@ -137,13 +172,21 @@ __aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTP
 }
 
 
-template <typename T1, typename T2, class TILING_TYPE, const bool INIT_OUTPUT>
-__aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTPUT>::Process()
+template <typename T1, typename T2, class TILING_TYPE, const bool INIT_OUTPUT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTPUT, HAS_ROPE>::Process()
 {
     // process clear dq dk dv workspace
     if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.qPreBlockTotal) {
         if constexpr (INIT_OUTPUT) {
             InitOutput<float>(dqWorkSpaceGm[dqOffset], initdqSize, 0);
+        }
+    }
+
+    if constexpr (HAS_ROPE == ENABLE) {
+        if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.qRopePreBlockTotal) {
+            if constexpr (INIT_OUTPUT) {
+                InitOutput<float>(dqRopeWorkSpaceGm[dqRopeOffset], initdqRopeSize, 0);
+            }
         }
     }
 
@@ -154,6 +197,14 @@ __aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTP
                 InitOutput<float>(dvGm[dkvOffset], initdkSize, 0);
             } else {
                 InitOutput<float>(dvWorkSpaceGm[dkvOffset], initdkSize, 0);
+            }
+        }
+    }
+
+    if constexpr (HAS_ROPE == ENABLE) {
+        if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.kRopePreBlockTotal) {
+            if constexpr (INIT_OUTPUT) {
+                InitOutput<float>(dkRopeWorkSpaceGm[dkRopeOffset], initdkRopeSize, 0);
             }
         }
     }
@@ -217,18 +268,18 @@ __aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTP
     }
 }
 
-template <typename T1, typename T2, typename TILING_TYPE, const bool INIT_OUTPUT>
-__aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTPUT>::SyncALLCores()
+template <typename T1, typename T2, class TILING_TYPE, const bool INIT_OUTPUT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPre<T1, T2, TILING_TYPE, INIT_OUTPUT, HAS_ROPE>::SyncALLCores()
 {
     SyncAll();
 }
 
 // Partial Specialize for FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb
-template <typename T1, typename T2, const bool INIT_OUTPUT>
-class FlashAttentionScoreGradPre<T1, T2, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, INIT_OUTPUT> {
+template <typename T1, typename T2, const bool INIT_OUTPUT, const uint32_t HAS_ROPE>
+class FlashAttentionScoreGradPre<T1, T2, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, INIT_OUTPUT, HAS_ROPE> {
 public:
     __aicore__ inline FlashAttentionScoreGradPre(){}
-    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask,
+    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dqRope, __gm__ uint8_t *dk, __gm__ uint8_t *dkRope, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask,
                                 __gm__ uint8_t *workspace, const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb *ordTilingData, TPipe *pipe_in)
     {
         cBlockIdx = GetBlockIdx();
@@ -252,6 +303,17 @@ public:
             kvPreBlockTail = TilingData->preTilingData.kvPreBlockTail;
             kvSizeAlign = TilingData->postTilingData.kvSizeAlign;
 
+            if constexpr (HAS_ROPE == ENABLE) {
+                qRopePreBlockFactor = TilingData->preTilingData.qRopePreBlockFactor;
+                qRopePreBlockTotal = TilingData->preTilingData.qRopePreBlockTotal;
+                qRopePreBlockTail = TilingData->preTilingData.qRopePreBlockTail;
+                qRopeSizeAlign = TilingData->postTilingData.qRopeSizeAlign;
+                kRopePreBlockFactor = TilingData->preTilingData.kRopePreBlockFactor;
+                kRopePreBlockTotal = TilingData->preTilingData.kRopePreBlockTotal;
+                kRopePreBlockTail = TilingData->preTilingData.kRopePreBlockTail;
+                kRopeSizeAlign = TilingData->postTilingData.kRopeSizeAlign;
+            }
+
             vPreBlockFactor = TilingData->preTilingData.vPreBlockFactor;
             vPreBlockTotal = TilingData->preTilingData.vPreBlockTotal;
             vPreBlockTail = TilingData->preTilingData.vPreBlockTail;
@@ -259,11 +321,24 @@ public:
 
             dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     TilingData->postTilingData.dqWorkSpaceOffset / sizeof(float));
+            if constexpr (HAS_ROPE == ENABLE) {
+                dqRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                        TilingData->postTilingData.dqRopeWorkSpaceOffset / sizeof(float));
+            }
             dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     TilingData->postTilingData.dkWorkSpaceOffset / sizeof(float));
+            if constexpr (HAS_ROPE == ENABLE) {
+                dkRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                        TilingData->postTilingData.dkRopeWorkSpaceOffset / sizeof(float));
+            }
             dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     TilingData->postTilingData.dvWorkSpaceOffset / sizeof(float));
 
+            initdqRopeSize = cBlockIdx == qRopePreBlockTotal - 1 ? qRopePreBlockTail : qRopePreBlockFactor;
+            dqRopeOffset = ((int64_t)cBlockIdx) * qRopePreBlockFactor;
+            initdkRopeSize = cBlockIdx == kRopePreBlockTotal - 1 ? kRopePreBlockTail : kRopePreBlockFactor;
+            dkRopeOffset = ((int64_t)cBlockIdx) * kRopePreBlockFactor;
+                                                
             initdqSize = cBlockIdx == qPreBlockTotal - 1 ? qPreBlockTail : qPreBlockFactor;
             dqOffset = ((int64_t)cBlockIdx) * qPreBlockFactor;
             initdkSize = cBlockIdx == kvPreBlockTotal - 1 ? kvPreBlockTail : kvPreBlockFactor;
@@ -305,9 +380,26 @@ public:
             }
         }
 
+        if constexpr (HAS_ROPE == ENABLE) {
+            if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.qRopePreBlockTotal) {
+                if constexpr (INIT_OUTPUT) {
+                    InitOutput<float>(dqRopeWorkSpaceGm[dqRopeOffset], initdqRopeSize, 0);
+                }
+            }
+        }
+
         if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.kvPreBlockTotal) {
             if constexpr (INIT_OUTPUT) {
                 InitOutput<float>(dkWorkSpaceGm[dkvOffset], initdkSize, 0);
+
+            }
+        }
+
+        if constexpr (HAS_ROPE == ENABLE) {
+            if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.kRopePreBlockTotal) {
+                if constexpr (INIT_OUTPUT) {
+                    InitOutput<float>(dkRopeWorkSpaceGm[dkRopeOffset], initdkRopeSize, 0);
+                }
             }
         }
 
@@ -393,12 +485,14 @@ public:
     GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm, dvGm;
     GlobalTensor<uint8_t> maskWorkSpaceGm;
     GlobalTensor<uint8_t> drop_maskGm;
+    GlobalTensor<float> dqRopeWorkSpaceGm, dkRopeWorkSpaceGm;
 
     const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb *TilingData;
     constexpr static uint32_t HELP_LEN = 256;
     constexpr static uint32_t BIT8 = 8;
     constexpr static uint32_t NUMBER_8 = 8;
     constexpr static uint32_t B16_VECTOR_MASK = 128;
+    constexpr static uint32_t ENABLE = 1;
 
     uint32_t cBlockIdx;
     // query
@@ -406,9 +500,15 @@ public:
     uint32_t qPreBlockFactor;
     uint32_t qPreBlockTotal;
     uint32_t qPreBlockTail;
+    uint32_t qRopePreBlockFactor;
+    uint32_t qRopePreBlockTotal;
+    uint32_t qRopePreBlockTail;
     uint32_t kvPreBlockFactor;
     uint32_t kvPreBlockTotal;
     uint32_t kvPreBlockTail;
+    uint32_t kRopePreBlockFactor;
+    uint32_t kRopePreBlockTotal;
+    uint32_t kRopePreBlockTail;
 
     uint32_t vPreBlockFactor;
     uint32_t vPreBlockTotal;
@@ -416,12 +516,18 @@ public:
 
     int64_t qSizeAlign;
     int64_t kvSizeAlign;
+    int64_t qRopeSizeAlign;
+    int64_t kRopeSizeAlign;
     int64_t vSizeAlign;
 
     int64_t initdqSize;
     int64_t dqOffset;
     int64_t initdkSize;
     int64_t dkvOffset;
+    int64_t initdqRopeSize;
+    int64_t dqRopeOffset;
+    int64_t initdkRopeSize;
+    int64_t dkRopeOffset;
     int64_t initdvSize;
     int64_t dvOffset;
 
@@ -436,13 +542,13 @@ public:
     half padValue{1.0};
 };
 
-// EXACT the same with FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb except for class name.
-// Partial Specialize for FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2
-template <typename T1, typename T2, const bool INIT_OUTPUT>
-class FlashAttentionScoreGradPre<T1, T2, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2, INIT_OUTPUT> {
+// // EXACT the same with FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb except for class name.
+// // Partial Specialize for FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2
+template <typename T1, typename T2, const bool INIT_OUTPUT, const uint32_t HAS_ROPE>
+class FlashAttentionScoreGradPre<T1, T2, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2, INIT_OUTPUT, HAS_ROPE> {
 public:
     __aicore__ inline FlashAttentionScoreGradPre(){}
-    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask,
+    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dqRope, __gm__ uint8_t *dk, __gm__ uint8_t *dkRope, __gm__ uint8_t *dv, __gm__ uint8_t *drop_mask,
                                 __gm__ uint8_t *workspace, const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2 *ordTilingData, TPipe *pipe_in)
     {
         cBlockIdx = GetBlockIdx();
@@ -466,6 +572,17 @@ public:
             kvPreBlockTail = TilingData->preTilingData.kvPreBlockTail;
             kvSizeAlign = TilingData->postTilingData.kvSizeAlign;
 
+            if constexpr (HAS_ROPE == ENABLE) {
+                qRopePreBlockFactor = TilingData->preTilingData.qRopePreBlockFactor;
+                qRopePreBlockTotal = TilingData->preTilingData.qRopePreBlockTotal;
+                qRopePreBlockTail = TilingData->preTilingData.qRopePreBlockTail;
+                qRopeSizeAlign = TilingData->postTilingData.qRopeSizeAlign;
+                kRopePreBlockFactor = TilingData->preTilingData.kRopePreBlockFactor;
+                kRopePreBlockTotal = TilingData->preTilingData.kRopePreBlockTotal;
+                kRopePreBlockTail = TilingData->preTilingData.kRopePreBlockTail;
+                kRopeSizeAlign = TilingData->postTilingData.kRopeSizeAlign;
+            }
+
             vPreBlockFactor = TilingData->preTilingData.vPreBlockFactor;
             vPreBlockTotal = TilingData->preTilingData.vPreBlockTotal;
             vPreBlockTail = TilingData->preTilingData.vPreBlockTail;
@@ -473,10 +590,23 @@ public:
 
             dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     TilingData->postTilingData.dqWorkSpaceOffset / sizeof(float));
+            if constexpr (HAS_ROPE == ENABLE) {
+                dqRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                        TilingData->postTilingData.dqRopeWorkSpaceOffset / sizeof(float));
+            }
             dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     TilingData->postTilingData.dkWorkSpaceOffset / sizeof(float));
+            if constexpr (HAS_ROPE == ENABLE) {
+                dkRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                        TilingData->postTilingData.dkRopeWorkSpaceOffset / sizeof(float));
+            }
             dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     TilingData->postTilingData.dvWorkSpaceOffset / sizeof(float));
+
+            initdqRopeSize = cBlockIdx == qRopePreBlockTotal - 1 ? qRopePreBlockTail : qRopePreBlockFactor;
+            dqRopeOffset = ((int64_t)cBlockIdx) * qRopePreBlockFactor;
+            initdkRopeSize = cBlockIdx == kRopePreBlockTotal - 1 ? kRopePreBlockTail : kRopePreBlockFactor;
+            dkRopeOffset = ((int64_t)cBlockIdx) * kRopePreBlockFactor;
 
             initdqSize = cBlockIdx == qPreBlockTotal - 1 ? qPreBlockTail : qPreBlockFactor;
             dqOffset = ((int64_t)cBlockIdx) * qPreBlockFactor;
@@ -519,9 +649,26 @@ public:
             }
         }
 
+        if constexpr (HAS_ROPE == ENABLE) {
+            if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.qRopePreBlockTotal) {
+                if constexpr (INIT_OUTPUT) {
+                    InitOutput<float>(dqRopeWorkSpaceGm[dqRopeOffset], initdqRopeSize, 0);
+                }
+            }
+        }
+
         if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.kvPreBlockTotal) {
             if constexpr (INIT_OUTPUT) {
                 InitOutput<float>(dkWorkSpaceGm[dkvOffset], initdkSize, 0);
+
+            }
+        }
+
+        if constexpr (HAS_ROPE == ENABLE) {
+            if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.kRopePreBlockTotal) {
+                if constexpr (INIT_OUTPUT) {
+                    InitOutput<float>(dkRopeWorkSpaceGm[dkRopeOffset], initdkRopeSize, 0);
+                }
             }
         }
 
@@ -607,12 +754,14 @@ public:
     GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm, dvGm;
     GlobalTensor<uint8_t> maskWorkSpaceGm;
     GlobalTensor<uint8_t> drop_maskGm;
+    GlobalTensor<float> dqRopeWorkSpaceGm, dkRopeWorkSpaceGm;
 
     const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2 *TilingData;
     constexpr static uint32_t HELP_LEN = 256;
     constexpr static uint32_t BIT8 = 8;
     constexpr static uint32_t NUMBER_8 = 8;
     constexpr static uint32_t B16_VECTOR_MASK = 128;
+    constexpr static uint32_t ENABLE = 1;
 
     uint32_t cBlockIdx;
     // query
@@ -620,9 +769,15 @@ public:
     uint32_t qPreBlockFactor;
     uint32_t qPreBlockTotal;
     uint32_t qPreBlockTail;
+    uint32_t qRopePreBlockFactor;
+    uint32_t qRopePreBlockTotal;
+    uint32_t qRopePreBlockTail;
     uint32_t kvPreBlockFactor;
     uint32_t kvPreBlockTotal;
     uint32_t kvPreBlockTail;
+    uint32_t kRopePreBlockFactor;
+    uint32_t kRopePreBlockTotal;
+    uint32_t kRopePreBlockTail;
 
     uint32_t vPreBlockFactor;
     uint32_t vPreBlockTotal;
@@ -630,12 +785,18 @@ public:
 
     int64_t qSizeAlign;
     int64_t kvSizeAlign;
+    int64_t qRopeSizeAlign;
+    int64_t kRopeSizeAlign;
     int64_t vSizeAlign;
 
     int64_t initdqSize;
     int64_t dqOffset;
     int64_t initdkSize;
     int64_t dkvOffset;
+    int64_t initdqRopeSize;
+    int64_t dqRopeOffset;
+    int64_t initdkRopeSize;
+    int64_t dkRopeOffset;
     int64_t initdvSize;
     int64_t dvOffset;
 

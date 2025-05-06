@@ -42,16 +42,16 @@ AclnnTensor::AclnnTensor(const char *name, const std::vector<int64_t> &shape, co
 {
     /* 计算连续 tensor 的 strides */
     aclTensorDataStrides_.resize(shape_.GetDimNum(), 1);
-    for (auto i = static_cast<int64_t>(shape_.GetDimNum()) - 2; i >= 0; i--) {
-        aclTensorDataStrides_[i] = shape_[i + 1] * aclTensorDataStrides_[i + 1];
-    }
-    /* 获取 aclDataType */
-    auto iter = geDtype2AclDtypeMap.find(dType);
-    if (iter == geDtype2AclDtypeMap.end()) {
-        LOG_ERR("Tensor(%s), Unknown dtype(%s)", name_.c_str(), ge::TypeUtils::DataTypeToSerialString(dType).c_str());
-    } else {
-        aclDataType_ = iter->second;
-    }
+        for (auto i = static_cast<int64_t>(shape_.GetDimNum()) - 2; i >= 0; i--) {
+            aclTensorDataStrides_[i] = shape_[i + 1] * aclTensorDataStrides_[i + 1];
+        }
+        /* 获取 aclDataType */
+        auto iter = geDtype2AclDtypeMap.find(dType);
+        if (iter == geDtype2AclDtypeMap.end()) {
+            LOG_ERR("Tensor(%s), Unknown dtype(%s)", name_.c_str(), ge::TypeUtils::DataTypeToSerialString(dType).c_str());
+        } else {
+            aclDataType_ = iter->second;
+        }
 }
 
 AclnnTensor::AclnnTensor(const Tensor &t)

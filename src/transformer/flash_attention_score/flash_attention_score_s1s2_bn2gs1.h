@@ -50,6 +50,7 @@ struct SplitExtraInfo {
     int32_t s2LoopLimit;
     int64_t multiCoreInnerIdx;
     int64_t qCoreOffset;
+    int64_t qRopeCoreOffset;
     int64_t pseS2ComputeSize;
     int64_t s1SizeDelta;
     int64_t s1SizeAcc;
@@ -80,12 +81,13 @@ __aicore__ const constexpr MatmulConfig &GetMmCfg(bool enableL1Reuse)
 // T       - means data type when calc
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T = INPUT_T, bool isBasicBlock = false, CubeFormat bmm1Format = CubeFormat::ND,
-          bool enableL1Reuse = false>
+          bool enableL1Reuse = false, bool hasRope = false>
 class FlashAttentionScoreS1s2Bn2gs1 {
 public:
     __aicore__ inline FlashAttentionScoreS1s2Bn2gs1(){};
 
-    __aicore__ inline void Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
+    __aicore__ inline void Init(__gm__ uint8_t *query, __gm__ uint8_t *queryRope, __gm__ uint8_t *key,  __gm__ uint8_t *keyRope,
+                                __gm__ uint8_t *value, __gm__ uint8_t *pse,
                                 __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix,
                                 __gm__ uint8_t *attenMask, __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum,
                                 __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
@@ -117,7 +119,8 @@ public:
     modeTypemm2 bmm2;
 
 protected:
-    __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
+    __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *queryRope, __gm__ uint8_t *key,  __gm__ uint8_t *keyRope,
+                                     __gm__ uint8_t *value,
                                      __gm__ uint8_t *pse, __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask,
                                      __gm__ uint8_t *prefix, __gm__ uint8_t *attenMask, __gm__ uint8_t *softmaxMax,
                                      __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut,
@@ -140,7 +143,13 @@ protected:
     __aicore__ inline void Bmm1SetTensorA(SplitExtraInfo &extraInfo,
                                           matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1);
     template <typename T2, const MatmulConfig &MM_CFG>
+    __aicore__ inline void Bmm1SetTensorARope(SplitExtraInfo &extraInfo,
+                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1);
+    template <typename T2, const MatmulConfig &MM_CFG>
     __aicore__ inline void SetBmm1TensorB(SplitExtraInfo &extraInfo,
+                                          matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1);
+    template <typename T2, const MatmulConfig &MM_CFG>
+    __aicore__ inline void SetBmm1TensorBRope(SplitExtraInfo &extraInfo,
                                           matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1);
     __aicore__ inline void ComputeBmm1Tail(SplitExtraInfo &extraInfo);
     __aicore__ inline void ProcessVec1(SplitExtraInfo &extraInfo);
@@ -173,6 +182,7 @@ protected:
     uint32_t s1BaseSize;
     uint32_t s2BaseSize;
     uint32_t dSize;
+    uint32_t dRopeSize = 0;
     uint32_t d2Size;
     int64_t dSizeAlign16;
     int64_t d2SizeAlign16;
@@ -192,7 +202,8 @@ protected:
     // L1Reuse场景vector核是否是奇数核
     int64_t l1ReuseBlockMod2 = 0;
 
-    int64_t qCoreOffset;
+    int64_t qCoreOffset = 0;
+    int64_t qRopeCoreOffset = 0;
     int32_t softmaxReduceSize = 8;
     // 资源分配
     TBuf<> maskTBufPing;
@@ -228,11 +239,16 @@ protected:
     int64_t gS1;
     int64_t n2GS1;
     int64_t gD;
+    int64_t gDRope = 0;
     int64_t n2D;
+    int64_t n2DRope = 0;
     int64_t bN2D;
+    int64_t bN2DRope = 0;
     int64_t n2G;
     int64_t n2GD;
+    int64_t n2GDRope = 0;
     int64_t bN2GD;
+    int64_t bN2GDRope = 0;
     int64_t gS2;
 
     //MLA D不等长，V和OUT为D2
@@ -255,19 +271,27 @@ protected:
     int64_t s1BaseS2;
 
     int64_t s2BaseN2D;
+    int64_t s2BaseN2DRope = 0;
     int64_t s2BaseBN2D;
+    int64_t s2BaseBN2DRope = 0;
     int64_t s1BaseN2GD;
+    int64_t s1BaseN2GDRope = 0;
     int64_t s1BaseBN2GD;
     int64_t s1BaseD;
     int64_t s2BaseNratioD;
     int64_t s2BaseNratioN2D;
+    int64_t s2BaseNratioN2DRope = 0;
     int64_t s2BaseNratioBN2D;
+    int64_t s2BaseNratioBN2DRope = 0;
     int64_t bN2G;
     int64_t n2GS2;
     int64_t s2SizeSum;
 
-    int64_t mm1Ka;
+    int64_t mm1Ka1 = 0;
+    int64_t mm1Ka2 = 0;
     int64_t mm1Kb;
+    int64_t mm1Kb1 = 0;
+    int64_t mm1Kb2 = 0;
     int64_t mm2Kb;
     // 当splitN大于16时，需要修改softMaxCheckRes数据类型
     uint16_t softMaxCheckRes = SOFTMAX_CHECK_RES_DEFAULT_VALUE;
@@ -287,8 +311,8 @@ protected:
 
     TPipe *pipe;
 
-    GlobalTensor<INPUT_T> queryGm;
-    GlobalTensor<INPUT_T> keyGm;
+    GlobalTensor<INPUT_T> queryGm, queryRopeGm;
+    GlobalTensor<INPUT_T> keyGm, keyRopeGm;
     GlobalTensor<INPUT_T> pseGm;
     __gm__ uint8_t *pseSlope;
     GM_ADDR prefixNAddr;
@@ -306,10 +330,12 @@ protected:
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
+                              enableL1Reuse, hasRope>::Init(__gm__ uint8_t *query, __gm__ uint8_t *queryRope,
+                                                   __gm__ uint8_t *key,  __gm__ uint8_t *keyRope,
+                                                   __gm__ uint8_t *value,
                                                    __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
                                                    __gm__ uint8_t *paddingMask, __gm__ uint8_t *prefix,
                                                    __gm__ uint8_t *attenMask, __gm__ uint8_t *softmaxMax,
@@ -318,7 +344,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                                                    const FlashAttentionScoreGeneralTilingData *__restrict tiling,
                                                    TPipe *tPipe)
 {
-    this->InitInput(query, key, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
+    this->InitInput(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
                     softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
 
     this->ComputeConstexpr();
@@ -332,10 +358,12 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key,
+                              enableL1Reuse, hasRope>::InitInput(
+                                                        __gm__ uint8_t *query, __gm__ uint8_t *queryRope,
+                                                        __gm__ uint8_t *key,  __gm__ uint8_t *keyRope,
                                                         __gm__ uint8_t *value, __gm__ uint8_t *pse,
                                                         __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask,
                                                         __gm__ uint8_t *prefix, __gm__ uint8_t *attenMask,
@@ -351,7 +379,13 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 
     // init global buffer
     this->queryGm.SetGlobalBuffer((__gm__ INPUT_T *)query);
+    if constexpr (hasRope == true) {
+        this->queryRopeGm.SetGlobalBuffer((__gm__ INPUT_T *)queryRope);
+    }
     this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)key);
+    if constexpr (hasRope == true) {
+        this->keyRopeGm.SetGlobalBuffer((__gm__ INPUT_T *)keyRope);
+    }
     this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
     this->pseGm.SetGlobalBuffer((__gm__ INPUT_T *)pse);
     this->pseSlope = pse;
@@ -431,10 +465,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::SetTiling(const FlashAttentionScoreGeneralTilingData
+                              enableL1Reuse, hasRope>::SetTiling(const FlashAttentionScoreGeneralTilingData
                                                             *__restrict tilingData)
 {
     // copy base params
@@ -442,15 +476,18 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     this->s1BaseSize = this->tilingData->coreParams.s1BaseSize;
     this->s2BaseSize = this->tilingData->coreParams.s2BaseSize;
     this->dSize = this->tilingData->inputParams.dSize;
+    if constexpr (hasRope == true) {
+        this->dRopeSize = this->tilingData->coreParams.dRopeSize;
+    }
     this->d2Size = this->tilingData->coreParams.d2Size;
-    this->dSizeAlign16 = CeilDiv(this->dSize, 16) * 16;
+    this->dSizeAlign16 = CeilDiv(this->dSize + this->dRopeSize, 16) * 16;
     this->d2SizeAlign16 = CeilDiv(this->d2Size, 16) * 16;
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                     isBasicBlock, bmm1Format, enableL1Reuse>::InitBuffer()
+                                                     isBasicBlock, bmm1Format, enableL1Reuse, hasRope>::InitBuffer()
 {
     uint64_t stage1Size = 8 * 1024;
     uint64_t stage1AttenSize = 9 * 1024;
@@ -485,9 +522,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                     isBasicBlock, bmm1Format, enableL1Reuse>::ComputeConstexpr()
+                                                     isBasicBlock, bmm1Format, enableL1Reuse, hasRope>::ComputeConstexpr()
 {
     // 计算轴的乘积
     if constexpr (enableL1Reuse) {
@@ -529,14 +566,24 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
     this->s2BaseN2D = this->s2BaseSize * this->n2D;
     this->s2BaseNratioSize = this->s2BaseSize * this->tilingData->coreParams.nRatio;
     this->s1BaseS2 = this->s1BaseSize * this->tilingData->inputParams.s2Size;
+   
+    if constexpr (hasRope == true) {
+        this->gDRope = this->tilingData->inputParams.gSize * dRopeSize;
+        this->n2DRope = this->tilingData->inputParams.n2Size * dRopeSize;
+        this->n2GDRope = this->tilingData->inputParams.n2Size * this->gDRope;
+        this->s2BaseN2DRope = this->s2BaseSize * this->n2DRope;
+        this->bN2DRope = this->tilingData->inputParams.bSize * n2DRope;
+        this->bN2GDRope = this->tilingData->inputParams.bSize * n2GDRope;
+    }
 
     if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BSH) {
         // BSH/BSNGD
         this->s1BaseN2GD = this->s1BaseSize * this->n2GD;
         this->s1BaseN2GD2 = this->s1BaseSize * this->n2GD2;
         this->s2BaseNratioN2D = this->s2BaseN2D * this->tilingData->coreParams.nRatio;
-        this->mm1Ka = this->n2GD;
-        this->mm1Kb = this->n2D;
+        this->mm1Ka1 = this->n2GD;
+        this->mm1Kb1 = this->n2D;
+        this->mm1Kb = this->mm1Kb1;
         this->mm2Kb = this->n2D2;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_SBH) {
         // SBH/SBNGD
@@ -545,16 +592,20 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
         this->s1BaseBN2GD2 = s1BaseSize * this->tilingData->inputParams.bSize * this->n2GD2;
         this->s2BaseBN2D = this->tilingData->inputParams.bSize * this->s2BaseN2D;
         this->s2BaseNratioBN2D = this->s2BaseBN2D * this->tilingData->coreParams.nRatio;
-        this->mm1Ka = this->bN2GD;
-        this->mm1Kb = this->bN2D;
+        this->mm1Ka1 = this->bN2GD;
+        this->mm1Ka2 = this->bN2GDRope;
+        this->mm1Kb1 = this->bN2D;
+        this->mm1Kb2 = this->bN2DRope;
+        this->mm1Kb = this->mm1Kb1 + this->mm1Kb2;
         this->mm2Kb = this->bN2D2;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BNSD) {
         // BNSD
         this->s1BaseD = this->s1BaseSize * this->dSize;
         this->s1BaseD2 = this->s1BaseSize * this->d2Size;
         this->s2BaseNratioD = this->s2BaseNratioSize * this->dSize;
-        this->mm1Ka = this->dSize;
-        this->mm1Kb = this->dSize;
+        this->mm1Ka1 = this->dSize;
+        this->mm1Kb1 = this->dSize;
+        this->mm1Kb = this->mm1Kb1;
         this->mm2Kb = this->d2Size;
     }
 
@@ -588,10 +639,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
 
 // sparse functions
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::GetS1LoopRange(int64_t &multiCoreInnerOffset,
+                              enableL1Reuse, hasRope>::GetS1LoopRange(int64_t &multiCoreInnerOffset,
                                                              int64_t &multiCoreInnerLimit)
 {
     // 计算sparse场景下s1的循环范围
@@ -636,10 +687,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::GetS2LoopRange(bool useNext, bool lastNotPair)
+                              enableL1Reuse, hasRope>::GetS2LoopRange(bool useNext, bool lastNotPair)
 {
     // 计算S2的循环范围相关参数: 后续可 使用static_cast<uint32_t>优化scale性能
     if (this->tilingData->inputParams.sparseType == static_cast<uint8_t>(SparseModeEnum::CAUSAL)) { // 下三角
@@ -707,9 +758,9 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                     isBasicBlock, bmm1Format, enableL1Reuse>::Process()
+                                                     isBasicBlock, bmm1Format, enableL1Reuse, hasRope>::Process()
 {
     // 确定核内切分起点
     int64_t multiCoreInnerOffset = this->blockIdx * this->tilingData->multiCoreParams.splitFactorSize;
@@ -910,10 +961,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPs
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::GetBNIdx(const int64_t &multiCoreInnerOffset,
+                              enableL1Reuse, hasRope>::GetBNIdx(const int64_t &multiCoreInnerOffset,
                                                        const int64_t &multiCoreInnerLimit)
 {
     bngStartIdx = multiCoreInnerOffset / this->tilingData->coreParams.s1OuterSize;
@@ -921,10 +972,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::ComputeAxisIdx(int64_t multiCoreInnerIdx)
+                              enableL1Reuse, hasRope>::ComputeAxisIdx(int64_t multiCoreInnerIdx)
 {
     // 计算轴的idx
     this->boIdx = multiCoreInnerIdx / this->n2GS1o;
@@ -936,10 +987,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::WaitBmm1Result(SplitExtraInfo &extraInfo)
+                              enableL1Reuse, hasRope>::WaitBmm1Result(SplitExtraInfo &extraInfo)
 {
     if constexpr (bmm1Format == CubeFormat::NZ) {
         if (extraInfo.needNz2Nd == 1) {
@@ -953,10 +1004,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::SetExtraInfo(SplitExtraInfo &extraInfo, int64_t taskId,
+                              enableL1Reuse, hasRope>::SetExtraInfo(SplitExtraInfo &extraInfo, int64_t taskId,
                                                            int64_t s2LoopCount, int64_t s2LoopLimit,
                                                            int64_t multiCoreInnerIdx, bool lastNotPair)
 {
@@ -988,10 +1039,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::ComputeBmm1Tail(SplitExtraInfo &extraInfo)
+                              enableL1Reuse, hasRope>::ComputeBmm1Tail(SplitExtraInfo &extraInfo)
 {
     if (this->tilingData->inputParams.s1Size < (extraInfo.s1oIdx + 1) * this->s1BaseSize) {
         extraInfo.s1RealSize = this->tilingData->inputParams.s1Size - extraInfo.s1oIdx * this->s1BaseSize;
@@ -1020,30 +1071,40 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 template <typename T2, const MatmulConfig &MM_CFG>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::IterateBmm1(SplitExtraInfo &extraInfo,
+                              enableL1Reuse, hasRope>::IterateBmm1(SplitExtraInfo &extraInfo,
                                                           matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG> &bmm1)
 {
-    bmm1.SetOrgShape(extraInfo.s1RealSize, this->mm1Kb, this->mm1Ka, this->mm1Kb, extraInfo.s2RealSize);
+    if constexpr (hasRope == true) {
+        bmm1.SetOrgShape(extraInfo.s1RealSize, this->mm1Kb, this->mm1Ka2, this->mm1Kb2, extraInfo.s2RealSize);
+        this->Bmm1SetTensorARope(extraInfo, bmm1);
+        this->SetBmm1TensorBRope(extraInfo, bmm1);
+        if constexpr (enableL1Reuse) {
+            bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], 0, false, false, extraInfo.lastNotPair);
+        } else {
+            bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], 0, false, false);
+        }
+    }
+
+    bmm1.SetOrgShape(extraInfo.s1RealSize, this->mm1Kb, this->mm1Ka1, this->mm1Kb1, extraInfo.s2RealSize);
     this->Bmm1SetTensorA(extraInfo, bmm1);
     this->SetBmm1TensorB(extraInfo, bmm1);
     if constexpr (enableL1Reuse) {
-        bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], false, false, true, extraInfo.lastNotPair);
-
+        bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], hasRope, false, true, extraInfo.lastNotPair);
     } else {
-        bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], false, false, true);
+        bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], hasRope, false, true);
     }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 template <typename T2, const MatmulConfig &MM_CFG>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::Bmm1SetTensorA(SplitExtraInfo &extraInfo,
+                              enableL1Reuse, hasRope>::Bmm1SetTensorA(SplitExtraInfo &extraInfo,
                                                              matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG>
                                                                  &bmm1)
 {
@@ -1084,11 +1145,40 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 template <typename T2, const MatmulConfig &MM_CFG>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::SetBmm1TensorB(SplitExtraInfo &extraInfo,
+                              enableL1Reuse, hasRope>::Bmm1SetTensorARope(SplitExtraInfo &extraInfo,
+                                                             matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG>
+                                                                 &bmm1)
+{
+    int64_t bOffset = 0;
+    int64_t s1Offset = 0;
+    int64_t n2Offset = 0;
+    int64_t gOffset = 0;
+    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_SBH) {
+        s1Offset = extraInfo.s1oIdx * this->s1BaseBN2GDRope;
+        bOffset = extraInfo.boIdx * this->n2GDRope;
+        n2Offset = extraInfo.n2oIdx * this->gDRope;
+        gOffset = extraInfo.goIdx * dRopeSize;
+    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        bOffset = extraInfo.s1SizeAcc * this->n2GDRope;
+        s1Offset = extraInfo.s1oIdx * this->s1BaseN2GDRope;
+        n2Offset = extraInfo.n2oIdx * this->gDRope;
+        gOffset = extraInfo.goIdx * this->dRopeSize;
+    }
+    this->qRopeCoreOffset = bOffset + n2Offset + gOffset + s1Offset;
+    extraInfo.qRopeCoreOffset = this->qRopeCoreOffset;
+    bmm1.SetTensorA(this->queryRopeGm[extraInfo.qRopeCoreOffset]);
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
+template <typename T2, const MatmulConfig &MM_CFG>
+__aicore__ inline void
+FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
+                              enableL1Reuse, hasRope>::SetBmm1TensorB(SplitExtraInfo &extraInfo,
                                                              matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG>
                                                                  &bmm1)
 {
@@ -1118,14 +1208,40 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
     }
     int64_t kCoreOffset = bOffset + n2Offset + s2Offset;
     bmm1.SetTensorB(this->keyGm[kCoreOffset], true);
-    bmm1.SetTail(extraInfo.s1RealSize, extraInfo.s2RealSize);
+    bmm1.SetTail(extraInfo.s1RealSize, extraInfo.s2RealSize, dSize);
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
+template <typename T2, const MatmulConfig &MM_CFG>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::ProcessVec1(SplitExtraInfo &extraInfo)
+                              enableL1Reuse, hasRope>::SetBmm1TensorBRope(SplitExtraInfo &extraInfo,
+                                                             matmul::Matmul<a1Type, b1Type, T2, bias1Type, MM_CFG>
+                                                                 &bmm1)
+{
+    int64_t bOffset = 0;
+    int64_t n2Offset = 0;
+    int64_t s2Offset = 0;
+    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_SBH) {
+        s2Offset = extraInfo.s2StartIdx * this->bN2DRope + extraInfo.s2LoopCount * this->s2BaseNratioBN2DRope;
+        bOffset = extraInfo.boIdx * this->n2DRope;
+        n2Offset = extraInfo.n2oIdx * dRopeSize;
+    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        bOffset = extraInfo.s2SizeAcc * this->n2DRope;
+        s2Offset = extraInfo.s2StartIdx * this->n2DRope + extraInfo.s2LoopCount * this->s2BaseNratioN2DRope;
+        n2Offset = extraInfo.n2oIdx * this->dRopeSize;
+    }
+    int64_t kRopeCoreOffset = bOffset + n2Offset + s2Offset;
+    bmm1.SetTensorB(this->keyRopeGm[kRopeCoreOffset], true);
+    bmm1.SetTail(extraInfo.s1RealSize, extraInfo.s2RealSize, dRopeSize);
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
+__aicore__ inline void
+FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
+                              enableL1Reuse, hasRope>::ProcessVec1(SplitExtraInfo &extraInfo)
 {
     if constexpr (enableL1Reuse) {
         if (extraInfo.lastNotPair) {
@@ -1394,10 +1510,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::CopyInAttenMask(SplitExtraInfo &extraInfo, int64_t loopIdx,
+                              enableL1Reuse, hasRope>::CopyInAttenMask(SplitExtraInfo &extraInfo, int64_t loopIdx,
                                                               int64_t maskOffset, bool secondTime)
 {
     if constexpr (hasAtten == true) {
@@ -1438,10 +1554,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline int64_t
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::ComputeAttenMaskOffset(SplitExtraInfo &extraInfo, int64_t loopIdx)
+                              enableL1Reuse, hasRope>::ComputeAttenMaskOffset(SplitExtraInfo &extraInfo, int64_t loopIdx)
 {
     if constexpr (hasAtten == true) {
         if (this->tilingData->inputParams.attenMaskCompressMode ==
@@ -1550,10 +1666,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::GetAttenMaskComputeMode(int64_t deltaCausalOrNext, int64_t deltaPre,
+                              enableL1Reuse, hasRope>::GetAttenMaskComputeMode(int64_t deltaCausalOrNext, int64_t deltaPre,
                                                                       int64_t s1Offset, SplitExtraInfo &extraInfo)
 {
     if constexpr (hasAtten == true) {
@@ -1607,10 +1723,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline int64_t
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::ComputeOffsetForNoCompress(SplitExtraInfo &extraInfo, int64_t loopIdx)
+                              enableL1Reuse, hasRope>::ComputeOffsetForNoCompress(SplitExtraInfo &extraInfo, int64_t loopIdx)
 {
     if constexpr (hasAtten == true) {
         int64_t bOffset = 0;
@@ -1638,10 +1754,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::GetBmm1Result(SplitExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb,
+                              enableL1Reuse, hasRope>::GetBmm1Result(SplitExtraInfo &extraInfo, LocalTensor<T> &bmm1ResUb,
                                                             int64_t loopIdx)
 {
     if constexpr (bmm1Format == CubeFormat::NZ) {
@@ -1689,10 +1805,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::ComputeAttenMask(SelectWithBytesMaskShapeInfo &shapeInfo,
+                              enableL1Reuse, hasRope>::ComputeAttenMask(SelectWithBytesMaskShapeInfo &shapeInfo,
                                                                LocalTensor<T> &bmm1ResUb,
                                                                LocalTensor<uint8_t> &attenMaskUb,
                                                                const uint8_t maskType, event_t vWaitMte2)
@@ -1716,10 +1832,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::SoftMaxCheckResCompress(SplitExtraInfo &extraInfo,
+                              enableL1Reuse, hasRope>::SoftMaxCheckResCompress(SplitExtraInfo &extraInfo,
                                                                       int64_t vec1S1realSplitN)
 {
     if (unlikely(extraInfo.realSplitN == 1)) {
@@ -1739,10 +1855,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::InvalidLineSplitS2Process(SplitExtraInfo &extraInfo,
+                              enableL1Reuse, hasRope>::InvalidLineSplitS2Process(SplitExtraInfo &extraInfo,
                                                                         LocalTensor<T> &srcTensor,
                                                                         LocalTensor<T> &maxUb, int64_t loopIdx)
 {
@@ -1790,10 +1906,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::SoftMaxCompute(SplitExtraInfo &extraInfo, LocalTensor<T> &srcTensor,
+                              enableL1Reuse, hasRope>::SoftMaxCompute(SplitExtraInfo &extraInfo, LocalTensor<T> &srcTensor,
                                                              int64_t loopIdx)
 {
     uint32_t bmm1ResUbShape[] = {static_cast<uint32_t>(extraInfo.vec1S1RealSize),
@@ -1949,19 +2065,19 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
-                                                     isBasicBlock, bmm1Format, enableL1Reuse>::WaitBmm2Result()
+                                                     isBasicBlock, bmm1Format, enableL1Reuse, hasRope>::WaitBmm2Result()
 {
     this->bmm2.WaitIterateAll();
     this->bmm2.End();
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::IterateBmm2(SplitExtraInfo &extraInfo)
+                              enableL1Reuse, hasRope>::IterateBmm2(SplitExtraInfo &extraInfo)
 {
     int64_t bOffset = 0;
     int64_t n2Offset = 0;
@@ -2004,10 +2120,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::ProcessVec2(SplitExtraInfo &extraInfo)
+                              enableL1Reuse, hasRope>::ProcessVec2(SplitExtraInfo &extraInfo)
 {
     if constexpr (enableL1Reuse) {
         if (extraInfo.lastNotPair) {
@@ -2112,10 +2228,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::Bmm2ResultMul(SplitExtraInfo &extraInfo, LocalTensor<T> &bmm2ResUb,
+                              enableL1Reuse, hasRope>::Bmm2ResultMul(SplitExtraInfo &extraInfo, LocalTensor<T> &bmm2ResUb,
                                                             int64_t s1oIdx)
 {
     pipe_barrier(PIPE_V);
@@ -2154,10 +2270,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::Bmm2ResultDiv(SplitExtraInfo &extraInfo, int64_t s1oIdx)
+                              enableL1Reuse, hasRope>::Bmm2ResultDiv(SplitExtraInfo &extraInfo, int64_t s1oIdx)
 {
     LocalTensor<T> bmm2ResUb = this->stage2TBuf.template Get<T>();
 
@@ -2201,10 +2317,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::Bmm2DataCopyOut(SplitExtraInfo &extraInfo, int64_t s1oIdx,
+                              enableL1Reuse, hasRope>::Bmm2DataCopyOut(SplitExtraInfo &extraInfo, int64_t s1oIdx,
                                                               int64_t mm2ResCalcSize)
 {
     LocalTensor<T> bmm2ResUb = this->stage2TBuf.template Get<T>();
@@ -2289,10 +2405,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                              enableL1Reuse>::SoftmaxDataCopyOut(SplitExtraInfo &extraInfo, int64_t s1oIdx)
+                              enableL1Reuse, hasRope>::SoftmaxDataCopyOut(SplitExtraInfo &extraInfo, int64_t s1oIdx)
 {
     int64_t vec2S1Offset = s1oIdx * extraInfo.vec2S1BaseSize * this->softmaxReduceSize;
     int64_t vec2GmS1Offset = s1oIdx * extraInfo.vec2S1BaseSize * 8;
@@ -2313,10 +2429,10 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
-          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse>
+          typename T, bool isBasicBlock, CubeFormat bmm1Format, bool enableL1Reuse, bool hasRope>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T, isBasicBlock, bmm1Format,
-                                enableL1Reuse>::NdToNz(SplitExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
+                                enableL1Reuse, hasRope>::NdToNz(SplitExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
                                                     LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx)
 {
     auto nzResUbTmp = nzResUb.template ReinterpretCast<half>();

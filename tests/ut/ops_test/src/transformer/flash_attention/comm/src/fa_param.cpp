@@ -72,31 +72,43 @@ bool FaParam::Init()
     n1 = n2 * g;
     h1 = n1 * d;
     h2 = n2 * d;
+    h1_rope = n1 * rope_d;
+    h2_rope = n2 * rope_d;
 
     /* 由于是自动反向用例, 对于 Fas/Fag 均需使用的 Tensor, 以正向视角设置 TensorType */
 
     std::vector<int64_t> layout1;
     std::vector<int64_t> layout2;
+    std::vector<int64_t> layout1_rope;
+    std::vector<int64_t> layout2_rope;
     switch (layoutType) {
         case LayoutType::BSH:
             layout = "BSH";
             layout1 = {b, s1, h1};
             layout2 = {b, s2, h2};
+            layout1_rope = {b, s1, h1_rope};
+            layout2_rope = {b, s2, h2_rope};
             break;
         case LayoutType::SBH:
             layout = "SBH";
             layout1 = {s1, b, h1};
             layout2 = {s2, b, h2};
+            layout1_rope = {s1, b, h1_rope};
+            layout2_rope = {s2, b, h2_rope};
             break;
         case LayoutType::BNSD:
             layout = "BNSD";
             layout1 = {b, n1, s1, d};
             layout2 = {b, n2, s2, d};
+            layout1_rope = {b, n1, s1, rope_d};
+            layout2_rope = {b, n2, s2, rope_d};
             break;
         case LayoutType::BSND:
             layout = "BSND";
             layout1 = {b, s1, n1, d};
             layout2 = {b, s2, n2, d};
+            layout1_rope = {b, s1, n1, rope_d};
+            layout2_rope = {b, s2, n2, rope_d};
             break;
         case LayoutType::TND:
             layout = "TND";
@@ -119,6 +131,8 @@ bool FaParam::Init()
             }
             layout1 = {t1, n1, d};
             layout2 = {t2, n2, d};
+            layout1_rope = {t1, n1, rope_d};
+            layout2_rope = {t2, n2, rope_d};
             break;
         default:
             LOG_ERR("Unknown LayoutType=%d", static_cast<int32_t>(layoutType));

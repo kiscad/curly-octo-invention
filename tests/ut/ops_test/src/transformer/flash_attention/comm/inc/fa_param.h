@@ -89,6 +89,7 @@ public:
     int64_t s1 = 0;
     int64_t s2 = 0;
     int64_t d = 0;
+    int64_t rope_d = 0;
     ge::DataType dtype = ge::DataType::DT_UNDEFINED;
     LayoutType layoutType = LayoutType::SBH;
     float scale = 0.0f;
@@ -114,6 +115,8 @@ public:
     int64_t n1 = 0;
     int64_t h1 = 0;
     int64_t h2 = 0;
+    int64_t h1_rope = 0;
+    int64_t h2_rope = 0;
     int64_t t1 = 0;
     int64_t t2 = 0;
     std::string layout;
@@ -124,7 +127,7 @@ public:
     /* 输入输出 */
     Tensor query, key, value, dy, pse, dropMask, paddingMask, attenMask, prefix, softmaxMax, softmaxSum, softmaxRes,
         attenRes, dq, dk, dv, dPse, actualSeqQLen, actualSeqKvLen, qStartIdx, kvStartIdx, deqScaleQ, deqScaleK,
-        deqScaleV, deqScaleDy, deqScaleO;
+        deqScaleV, deqScaleDy, deqScaleO, queryRope, keyRope, dqRope, dkRope;
 
 public:
     FaParam() = default;

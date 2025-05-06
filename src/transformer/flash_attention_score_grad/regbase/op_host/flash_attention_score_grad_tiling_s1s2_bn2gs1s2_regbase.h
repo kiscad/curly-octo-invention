@@ -209,8 +209,8 @@
      void GetIsDeterArr();
      bool IsValid(int64_t blockIdx);
      void GetOffset(int64_t &currentDqOffset, int64_t &currentDkDvOffset, int64_t blockIdx);
-     void JudgeIsNeedDeter(std::array<int64_t, CORE_LIST_NUM>& dqOffset, std::array<int64_t, CORE_LIST_NUM>& dkDvOffset, std::array<int64_t, CORE_LIST_NUM>& dqOffsetpre,
-        std::array<int64_t, CORE_LIST_NUM>& dkDvOffsetpre, int64_t calcNum, bool &noNeedDeter, bool &dqNeedDeterpre, bool &dkDvNeedDeterpre);     bool CheckFuzzyArgsLegal(uint32_t s1Inner, uint32_t s2Inner);
+     void JudgeIsNeedDeter(std::array<int64_t, CORE_LIST_NUM>& dqOffset, std::array<int64_t, CORE_LIST_NUM>& dkDvOffset, int64_t calcNum, bool &noNeedDeter);
+     bool CheckFuzzyArgsLegal(uint32_t s1Inner, uint32_t s2Inner);
      std::tuple<uint32_t, uint32_t, uint32_t> FuzzyForBestSplit();
      virtual ge::graphStatus GetSparseBlockInfo();
      void DoPreTiling();
@@ -253,8 +253,7 @@
          int64_t gTail, int64_t& s1oIdx, int64_t& s2oIdx);
      void SetSparsePrefixBlockInterval(int64_t bIdx,
          int64_t nIdx, std::vector<std::vector<std::pair<int64_t, int64_t>>> &s1ValidIdx,
-         int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM], uint32_t &coreNum,
-         int64_t &tmepBlock);
+         int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM]);
      void CalValidUnpadBlockInfo(int64_t batchIdx,
          std::vector<std::vector<std::vector<int64_t>>> &calculatedBlockInfo);
      void GetUnpadS1S2OuterIndex(int64_t& s1oIdx, int64_t& s2oIdx,

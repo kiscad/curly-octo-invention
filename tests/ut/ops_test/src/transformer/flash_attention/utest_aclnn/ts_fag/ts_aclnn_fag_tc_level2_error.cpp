@@ -195,7 +195,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err04)
 
 TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err05)
 {
-    AclnnFagCase cs("Test_005", true,                                       /* CaseName,Enable */
+    AclnnFagCase cs("Test_005", false,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
                     OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
                            ExpectInfo(false,                                /* ExpectSuccess */

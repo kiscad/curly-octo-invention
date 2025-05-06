@@ -26,6 +26,8 @@ constexpr uint32_t OUTPUT_IDX_DQ = 0;
 constexpr uint32_t OUTPUT_IDX_DK = 1;
 constexpr uint32_t OUTPUT_IDX_DV = 2;
 constexpr uint32_t OUTPUT_IDX_DPSE = 3;
+constexpr uint32_t OUTPUT_IDX_DQ_ROPE = 4;
+constexpr uint32_t OUTPUT_IDX_DK_ROPE = 5;
 
 constexpr uint32_t QUERY_INPUT_INDEX = 0;
 constexpr uint32_t KEY_INPUT_INDEX = 1;
@@ -34,8 +36,10 @@ constexpr uint32_t DY_INPUT_INDEX = 3;
 constexpr uint32_t SOFTMAX_MAX = 8;
 constexpr uint32_t SOFTMAX_SUM = 9;
 constexpr uint32_t ATTENTION_IN = 11;
+constexpr uint32_t QUERY_ROPE_INPUT_INDEX = 22;
+constexpr uint32_t KEY_ROPE_INPUT_INDEX = 23;
 
-constexpr uint32_t HEAD_NUM_IDX =4;
+constexpr uint32_t HEAD_NUM_IDX = 4;
 constexpr uint32_t LAYOUT_ATTR_IDX = 5;
 
 constexpr uint32_t FAG_EMPTY_TILING_KEY = 90;
@@ -121,11 +125,18 @@ public:
 static bool IsEmptyOutput(gert::TilingContext *context)
 {
     const gert::StorageShape *dqShape = context->GetOutputShape(OUTPUT_IDX_DQ);
+    const gert::StorageShape *dqRopeShape = context->GetOutputShape(OUTPUT_IDX_DQ_ROPE);
     const gert::StorageShape *dkShape = context->GetOutputShape(OUTPUT_IDX_DK);
+    const gert::StorageShape *dkRopeShape = context->GetOutputShape(OUTPUT_IDX_DK_ROPE);
     const gert::StorageShape *dvShape = context->GetOutputShape(OUTPUT_IDX_DV);
     if (dqShape != nullptr && dkShape != nullptr && dvShape != nullptr) {
         if (dqShape->GetStorageShape().GetShapeSize() == 0 || dkShape->GetStorageShape().GetShapeSize() == 0 ||
             dvShape->GetStorageShape().GetShapeSize() == 0) {
+            return true;
+        }
+    }
+    if (dqRopeShape != nullptr && dkRopeShape != nullptr) {
+        if (dqRopeShape->GetStorageShape().GetShapeSize() == 0 || dkRopeShape->GetStorageShape().GetShapeSize() == 0) {
             return true;
         }
     }
@@ -222,6 +233,12 @@ static ge::graphStatus CheckParams(gert::TilingContext *context)
     OPS_LOG_E_IF(context == nullptr, context, return ge::GRAPH_FAILED, "context is null");
     OPS_ERR_IF(CheckAttrs(context) != ge::GRAPH_SUCCESS,
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "invalid attrs"), return ge::GRAPH_FAILED);
+    if ((context->GetInputShape(QUERY_ROPE_INPUT_INDEX) != nullptr && context->GetInputShape(KEY_ROPE_INPUT_INDEX) == nullptr) ||
+        (context->GetInputShape(QUERY_ROPE_INPUT_INDEX) == nullptr && context->GetInputShape(KEY_ROPE_INPUT_INDEX) != nullptr)) {
+        OPS_LOG_E(context, "input shape Query Rope and Key Rope must be either both defined or both undefined.");
+        return ge::GRAPH_FAILED;
+    }
+
     if (context->GetInputShape(QUERY_INPUT_INDEX) != nullptr && context->GetInputShape(KEY_INPUT_INDEX) != nullptr &&
         context->GetInputShape(VALUE_INPUT_INDEX) != nullptr && context->GetInputShape(DY_INPUT_INDEX) != nullptr &&
         context->GetOptionalInputShape(SOFTMAX_MAX) != nullptr &&

@@ -32,21 +32,21 @@ using AscendC::TPipe;
 using AscendC::TQue;
 
 template <typename OUT_TYPE, class TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE = 0>
 class FlashAttentionScoreGradPost {
 public:
     __aicore__ inline FlashAttentionScoreGradPost(){};
-    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv,
+    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dqRope, __gm__ uint8_t *dk, __gm__ uint8_t *dkRope, __gm__ uint8_t *dv,
                          __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
                          __gm__ uint8_t *workspace, const TILING_TYPE *__restrict ordTilingData, TPipe *pipe_in);
     __aicore__ inline void Process();
-    __aicore__ inline void InitIndex(uint64_t startIdx, int64_t curG, int64_t &curS, GM_ADDR seqS);
+    __aicore__ inline void InitIndex(uint64_t startIdx, int64_t curG, int64_t &curS, GM_ADDR seqS, int64_t d, int64_t dAlign);
     __aicore__ inline void NZ2ND(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, uint64_t sLen,
                           uint64_t ubOffset, uint64_t srcUbOffset);
     __aicore__ inline void NZVecClc(GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint64_t dataSize,
-                             GM_ADDR seqS, int64_t curG, int64_t &curS, bool needMuls, int64_t flag);
+                             GM_ADDR seqS, int64_t curG, int64_t &curS, bool needMuls, int64_t flag, int64_t d, int64_t dAlign);
     __aicore__ inline void NZProcess();
-    __aicore__ inline void ComputeDataCopyOffset(int64_t curG, int64_t &curS);
+    __aicore__ inline void ComputeDataCopyOffset(int64_t curG, int64_t &curS, int64_t d, int64_t dAlign);
 
     constexpr static uint32_t BUFFER_NUM = 1;
     TPipe *pipe;
@@ -62,8 +62,12 @@ public:
     TBuf<> tmpBufPong;
 
     AscendC::GlobalTensor<OUT_TYPE> dqGm, dkGm, dvGm;
+    AscendC::GlobalTensor<OUT_TYPE> dqRopeGm;
+    AscendC::GlobalTensor<OUT_TYPE> dkRopeGm;
     // input
     AscendC::GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm;
+    AscendC::GlobalTensor<float> dqRopeWorkSpaceGm;
+    AscendC::GlobalTensor<float> dkRopeWorkSpaceGm;
 
     const TILING_TYPE *__restrict tilingData;
     constexpr static uint32_t SYNC_GLOBAL_WORKSPACE_SIZE = 16 * 1024;
@@ -71,6 +75,7 @@ public:
     constexpr static uint64_t C0_SIZE = 16;
     constexpr static uint64_t VEC_REPEAT = 8;
     constexpr static uint32_t cal_block_num = 32 / sizeof(float);
+    constexpr static uint32_t ENABLE = 1;
 
     int64_t usedCoreNum;
     int64_t cBlockIdx;
@@ -88,6 +93,17 @@ public:
     int64_t kvPostTailNum;
     uint64_t kvSizeAlign;
 
+    int64_t qRopePostBlockFactor;
+    uint64_t qRopePostBlockTotal;
+    int64_t qRopePostBaseNum;
+    int64_t qRopePostTailNum;
+    uint64_t qRopeSizeAlign;
+    int64_t kRopePostBlockFactor;
+    uint64_t kRopePostBlockTotal;
+    int64_t kRopePostBaseNum;
+    int64_t kRopePostTailNum;
+    uint64_t kRopeSizeAlign;
+
     // org shape info
     int64_t b;
     int64_t n2;
@@ -96,7 +112,8 @@ public:
     int64_t s2;
     int64_t d;
     int64_t dAlign;
-
+    int64_t rope_d = 0;
+    int64_t rope_dAlign = 0;
     constexpr static uint32_t BNGSD = 0;
     constexpr static uint32_t SBNGD = 1;
     constexpr static uint32_t BSNGD = 2;
@@ -120,9 +137,9 @@ public:
 };
 
 template <typename OUT_TYPE, class TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::Init(
-    __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *actual_seq_qlen,
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT, HAS_ROPE>::Init(
+    __gm__ uint8_t *dq, __gm__ uint8_t *dqRope, __gm__ uint8_t *dk, __gm__ uint8_t *dkRope, __gm__ uint8_t *dv, __gm__ uint8_t *actual_seq_qlen,
     __gm__ uint8_t *actual_seq_kvlen, __gm__ uint8_t *workspace, const TILING_TYPE *__restrict ordTilingData,
     TPipe *pipe_in)
 {
@@ -132,7 +149,13 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     pipe = pipe_in;
 
     dqGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dq);
+    if constexpr (HAS_ROPE == ENABLE) {
+        dqRopeGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dqRope);
+    }
     dkGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dk);
+    if constexpr (HAS_ROPE == ENABLE) {
+        dkRopeGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dkRope);
+    }
     dvGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dv);
 
     // tiling_data
@@ -150,6 +173,18 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     qSizeAlign = tilingData->postTilingData.qSizeAlign;
     kvSizeAlign = tilingData->postTilingData.kvSizeAlign;
 
+    if constexpr (HAS_ROPE == ENABLE) {
+        qRopePostBlockFactor = tilingData->postTilingData.qRopePostBlockFactor;
+        qRopePostBlockTotal = tilingData->postTilingData.qRopePostBlockTotal;
+        qRopePostBaseNum = tilingData->postTilingData.qRopePostBaseNum;
+        qRopePostTailNum = tilingData->postTilingData.qRopePostTailNum;
+        kRopePostBlockFactor = tilingData->postTilingData.kRopePostBlockFactor;
+        kRopePostBlockTotal = tilingData->postTilingData.kRopePostBlockTotal;
+        kRopePostBaseNum = tilingData->postTilingData.kRopePostBaseNum;
+        kRopePostTailNum = tilingData->postTilingData.kRopePostTailNum;
+        qRopeSizeAlign = tilingData->postTilingData.qRopeSizeAlign;
+        kRopeSizeAlign = tilingData->postTilingData.kRopeSizeAlign;
+    }
     if constexpr (INPUT_FORMAT == NZ) {
         b = tilingData->postTilingData.b;
         n2 = tilingData->postTilingData.n2;
@@ -160,12 +195,24 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         dAlign = (d + 15) / 16 * 16;
         actual_seq_qlen_addr = actual_seq_qlen;
         actual_seq_kvlen_addr = actual_seq_kvlen;
+        if constexpr (HAS_ROPE == ENABLE) {
+            rope_d = tilingData->postTilingData.rope_d;
+            rope_dAlign = (rope_d + 15) / 16 * 16;
+        }
     }
 
     dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                   tilingData->postTilingData.dqWorkSpaceOffset / sizeof(float));
+    if constexpr (HAS_ROPE == ENABLE) {
+        dqRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                          tilingData->postTilingData.dqRopeWorkSpaceOffset / sizeof(float));
+    }
     dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                   tilingData->postTilingData.dkWorkSpaceOffset / sizeof(float));
+    if constexpr (HAS_ROPE == ENABLE) {
+        dkRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                          tilingData->postTilingData.dkRopeWorkSpaceOffset / sizeof(float));
+    }
     if constexpr (CAST_DV) {
         dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                       tilingData->postTilingData.dvWorkSpaceOffset / sizeof(float));
@@ -185,9 +232,9 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 }
 
 template <typename OUT_TYPE, class TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::InitIndex(
-    uint64_t startIdx, int64_t curG, int64_t &curS, GM_ADDR seqS)
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT, HAS_ROPE>::InitIndex(
+    uint64_t startIdx, int64_t curG, int64_t &curS, GM_ADDR seqS, int64_t d, int64_t dAlign)
 {
     if constexpr (LAYOUT == TND) {
         uint64_t totalLen = 0;
@@ -216,14 +263,14 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         nIdx = bTail / (curS * d);
         uint64_t nTail = bTail % (curS * d);
         sIdx = nTail / d;
-        ComputeDataCopyOffset(curG, curS);
+        ComputeDataCopyOffset(curG, curS, d, dAlign);
     }
 }
 
 
 template <typename OUT_TYPE, class TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::ComputeDataCopyOffset(int64_t curG, int64_t &curS)
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT, HAS_ROPE>::ComputeDataCopyOffset(int64_t curG, int64_t &curS, int64_t d, int64_t dAlign)
 {
     // src BNSD
     scrOffsetBase = bIdx * n2 * curS * curG * dAlign;
@@ -245,8 +292,8 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 }
 
 template <typename OUT_TYPE, class TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::NZ2ND(
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT, HAS_ROPE>::NZ2ND(
     LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, uint64_t sLen, uint64_t ubOffset,
     uint64_t srcUbOffset)
 {
@@ -279,10 +326,10 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 }
 
 template <typename OUT_TYPE, class TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::NZVecClc(
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT, HAS_ROPE>::NZVecClc(
     GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint64_t dataSize, GM_ADDR seqS, int64_t curG,
-    int64_t &curS, bool needMuls, int64_t flag)
+    int64_t &curS, bool needMuls, int64_t flag, int64_t d, int64_t dAlign)
 {
     if (dataSize == 0) {
         return;
@@ -396,7 +443,7 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
             copyInSrcOffset = scrOffsetBase + nIdx * curS * dAlign + sIdx * C0_SIZE;
             copyOutDstOffset = dstOffsetBase + (sIdx * n2 * curG + nIdx) * d;
         } else {
-            ComputeDataCopyOffset(curG, curS);
+            ComputeDataCopyOffset(curG, curS, d, dAlign);
         }
         ubOffset += dataLen;
         inUbOffset += dataLen + dAlign / C0_SIZE * cal_block_num;
@@ -417,8 +464,8 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 }
 
 template <typename OUT_TYPE, class TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::NZProcess()
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT, HAS_ROPE>::NZProcess()
 {
     uint64_t qBegin = cBlockIdx * qPostBlockFactor * qPostBaseNum;
     uint64_t qEnd = (cBlockIdx + 1) * qPostBlockFactor * qPostBaseNum;
@@ -426,48 +473,83 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         qEnd = qPostBlockTotal;
     }
 
-    InitIndex(qBegin, g, s1, actual_seq_qlen_addr);
+    InitIndex(qBegin, g, s1, actual_seq_qlen_addr, d, dAlign);
+
 
     for (uint64_t i = qBegin; i < qEnd; i = i + 2 * qPostBaseNum) {
         uint64_t dataSize = i + qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
-        NZVecClc(dqWorkSpaceGm, dqGm, dataSize, actual_seq_qlen_addr, g, s1, true, 0);
+        NZVecClc(dqWorkSpaceGm, dqGm, dataSize, actual_seq_qlen_addr, g, s1, true, 0, d, dAlign);
         uint64_t dataSize1 = i + 2 * qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
         dataSize1 = i + qPostBaseNum >= qPostBlockTotal ? 0 : dataSize1;
-        NZVecClc(dqWorkSpaceGm, dqGm, dataSize1, actual_seq_qlen_addr, g, s1, true, 1);
+        NZVecClc(dqWorkSpaceGm, dqGm, dataSize1, actual_seq_qlen_addr, g, s1, true, 1, d, dAlign);
     }
 
+    if constexpr (HAS_ROPE == ENABLE) {
+        uint64_t qRopeBegin = cBlockIdx * qRopePostBlockFactor * qRopePostBaseNum;
+        uint64_t qRopeEnd = (cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum;
+        if (((cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum) > qRopePostBlockTotal) {
+            qRopeEnd = qRopePostBlockTotal;
+        }
+
+        InitIndex(qRopeBegin, g, s1, actual_seq_qlen_addr, rope_d, rope_dAlign);
+
+        for (uint64_t i = qRopeBegin; i < qRopeEnd; i = i + 2 * qRopePostBaseNum) {
+            uint64_t dataSize = i + qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+            NZVecClc(dqRopeWorkSpaceGm, dqRopeGm, dataSize, actual_seq_qlen_addr, g, s1, true, 0, rope_d, rope_dAlign);
+            uint64_t dataSize1 = i + 2 * qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+            dataSize1 = i + qRopePostBaseNum >= qRopePostBlockTotal ? 0 : dataSize1;
+            NZVecClc(dqRopeWorkSpaceGm, dqRopeGm, dataSize1, actual_seq_qlen_addr, g, s1, true, 1, rope_d, rope_dAlign);
+        }
+    }
     // init k
     uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
     uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
     if (((cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum) > kvPostBlockTotal) {
         kvEnd = kvPostBlockTotal;
     }
-    InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr);
+    InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr, d, dAlign);
     for (uint64_t i = kvBegin; i < kvEnd; i = i + 2 * kvPostBaseNum) {
         uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
-        NZVecClc(dkWorkSpaceGm, dkGm, dataSize, actual_seq_kvlen_addr, 1, s2, true, 0);
+        NZVecClc(dkWorkSpaceGm, dkGm, dataSize, actual_seq_kvlen_addr, 1, s2, true, 0, d, dAlign);
         uint64_t dataSize1 = i + 2 * kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
         dataSize1 = i + kvPostBaseNum >= kvPostBlockTotal ? 0 : dataSize1;
-        NZVecClc(dkWorkSpaceGm, dkGm, dataSize1, actual_seq_kvlen_addr, 1, s2, true, 1);
+        NZVecClc(dkWorkSpaceGm, dkGm, dataSize1, actual_seq_kvlen_addr, 1, s2, true, 1, d, dAlign);
+    }
+
+    if constexpr (HAS_ROPE == ENABLE) {
+        // init kRope
+        uint64_t kRopeBegin = cBlockIdx * kRopePostBlockFactor * kRopePostBaseNum;
+        uint64_t kRopeEnd = (cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum;
+        if (((cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum) > kRopePostBlockTotal) {
+            kRopeEnd = kRopePostBlockTotal;
+        }
+        InitIndex(kRopeBegin, 1, s2, actual_seq_kvlen_addr, rope_d, rope_dAlign);
+        for (uint64_t i = kRopeBegin; i < kRopeEnd; i = i + 2 * kRopePostBaseNum) {
+            uint64_t dataSize = i + kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+            NZVecClc(dkRopeWorkSpaceGm, dkRopeGm, dataSize, actual_seq_kvlen_addr, 1, s2, true, 0, rope_d, rope_dAlign);
+            uint64_t dataSize1 = i + 2 * kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+            dataSize1 = i + kRopePostBaseNum >= kRopePostBlockTotal ? 0 : dataSize1;
+            NZVecClc(dkRopeWorkSpaceGm, dkRopeGm, dataSize1, actual_seq_kvlen_addr, 1, s2, true, 1, rope_d, rope_dAlign);
+        }
     }
 
     // init v
     if constexpr (CAST_DV) {
-        InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr);
+        InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr, d, dAlign);
         for (uint64_t i = kvBegin; i < kvEnd; i = i + 2 * kvPostBaseNum) {
             uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
-            NZVecClc(dvWorkSpaceGm, dvGm, dataSize, actual_seq_kvlen_addr, 1, s2, false, 0);
+            NZVecClc(dvWorkSpaceGm, dvGm, dataSize, actual_seq_kvlen_addr, 1, s2, false, 0, d, dAlign);
             uint64_t dataSize1 = i + 2 * kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
             dataSize1 = i + kvPostBaseNum >= kvPostBlockTotal ? 0 : dataSize1;
-            NZVecClc(dvWorkSpaceGm, dvGm, dataSize1, actual_seq_kvlen_addr, 1, s2, false, 1);
+            NZVecClc(dvWorkSpaceGm, dvGm, dataSize1, actual_seq_kvlen_addr, 1, s2, false, 1, d, dAlign);
         }
         pipe_barrier(PIPE_ALL);
     }
 }
 
 template <typename OUT_TYPE, class TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
-__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::Process()
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
+__aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT, HAS_ROPE>::Process()
 {
     if constexpr (INPUT_FORMAT == NZ) {
         NZProcess();
@@ -504,6 +586,40 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
         outQueue.FreeTensor(vecOut);
     }
     pipe_barrier(PIPE_ALL);
+    
+    if constexpr (HAS_ROPE == ENABLE) {
+        // init qRope
+        uint64_t qRopeBegin = cBlockIdx * qRopePostBlockFactor * qRopePostBaseNum;
+        uint64_t qRopeEnd = (cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum;
+
+        if (((cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum) > qRopePostBlockTotal) {
+            qRopeEnd = qRopePostBlockTotal;
+        }
+        for (uint64_t i = qRopeBegin; i < qRopeEnd; i = i + qRopePostBaseNum) {
+            AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+            AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
+            uint64_t dataSize = i + qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+            DataCopy(vecIn, dqRopeWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
+            inQueue.EnQue(vecIn);
+            inQueue.template DeQue<float>();
+            if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
+                Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                outQueue.EnQue(vecOut);
+                outQueue.template DeQue<OUT_TYPE>();
+                DataCopy(dqRopeGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
+            } else {
+                Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                pipe_barrier(PIPE_V);
+                Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
+                outQueue.EnQue(vecOut);
+                outQueue.template DeQue<OUT_TYPE>();
+                DataCopy(dqRopeGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+            }
+            inQueue.FreeTensor(vecIn);
+            outQueue.FreeTensor(vecOut);
+        }
+        pipe_barrier(PIPE_ALL);
+    }
     // init k
     uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
     uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
@@ -536,6 +652,40 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
     }
     pipe_barrier(PIPE_ALL);
 
+    if constexpr (HAS_ROPE == ENABLE) {
+        // init kRope
+        uint64_t kRopeBegin = cBlockIdx * kRopePostBlockFactor * kRopePostBaseNum;
+        uint64_t kRopeEnd = (cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum;
+        if (((cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum) > kRopePostBlockTotal) {
+            kRopeEnd = kRopePostBlockTotal;
+        }
+
+        for (uint64_t i = kRopeBegin; i < kRopeEnd; i = i + kRopePostBaseNum) {
+            AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+            AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
+            uint64_t dataSize = i + kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+            DataCopy(vecIn, dkRopeWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
+            inQueue.EnQue(vecIn);
+            inQueue.template DeQue<float>();
+            if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
+                Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                outQueue.EnQue(vecOut);
+                outQueue.template DeQue<OUT_TYPE>();
+                DataCopy(dkRopeGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
+            } else {
+                Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                pipe_barrier(PIPE_V);
+                Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
+                outQueue.EnQue(vecOut);
+                outQueue.template DeQue<OUT_TYPE>();
+                DataCopy(dkRopeGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+            }
+            inQueue.FreeTensor(vecIn);
+            outQueue.FreeTensor(vecOut);
+        }
+        pipe_barrier(PIPE_ALL);
+    }
+
     // init v
 
     if constexpr (CAST_DV && !AscendC::IsSameType<OUT_TYPE, float>::value) {
@@ -558,12 +708,12 @@ __aicore__ inline void FlashAttentionScoreGradPost<OUT_TYPE, TILING_TYPE, CAST_D
 
 // Partial Specialize for FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb
 template <typename OUT_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
 class FlashAttentionScoreGradPost<OUT_TYPE, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, CAST_DV, LAYOUT,
-          INPUT_FORMAT> {
+          INPUT_FORMAT, HAS_ROPE> {
 public:
     __aicore__ inline FlashAttentionScoreGradPost(){}
-    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv,
+    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dqRope, __gm__ uint8_t *dk, __gm__ uint8_t *dkRope, __gm__ uint8_t *dv,
                          __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
                          __gm__ uint8_t *workspace, const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb *__restrict ordTilingData, TPipe *pipe_in)
     {
@@ -573,7 +723,13 @@ public:
         pipe = pipe_in;
 
         dqGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dq);
+        if constexpr (HAS_ROPE == ENABLE) {
+            dqRopeGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dqRope);
+        }
         dkGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dk);
+        if constexpr (HAS_ROPE == ENABLE) {
+            dkRopeGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dkRope);
+        }
         dvGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dv);
 
         // tiling_data
@@ -596,6 +752,19 @@ public:
         kvSizeAlign = tilingData->postTilingData.kvSizeAlign;
         vSizeAlign = tilingData->postTilingData.vSizeAlign;
 
+        if constexpr (HAS_ROPE == ENABLE) {
+            qRopePostBlockFactor = tilingData->postTilingData.qRopePostBlockFactor;
+            qRopePostBlockTotal = tilingData->postTilingData.qRopePostBlockTotal;
+            qRopePostBaseNum = tilingData->postTilingData.qRopePostBaseNum;
+            qRopePostTailNum = tilingData->postTilingData.qRopePostTailNum;
+            kRopePostBlockFactor = tilingData->postTilingData.kRopePostBlockFactor;
+            kRopePostBlockTotal = tilingData->postTilingData.kRopePostBlockTotal;
+            kRopePostBaseNum = tilingData->postTilingData.kRopePostBaseNum;
+            kRopePostTailNum = tilingData->postTilingData.kRopePostTailNum;
+            qRopeSizeAlign = tilingData->postTilingData.qRopeSizeAlign;
+            kRopeSizeAlign = tilingData->postTilingData.kRopeSizeAlign;
+        }
+
         if constexpr (INPUT_FORMAT == NZ) {
             b = tilingData->postTilingData.b;
             n2 = tilingData->postTilingData.n2;
@@ -608,12 +777,24 @@ public:
             value_dAlign = (value_d + 15) / 16 * 16;
             actual_seq_qlen_addr = actual_seq_qlen;
             actual_seq_kvlen_addr = actual_seq_kvlen;
+            if constexpr (HAS_ROPE == ENABLE) {
+                rope_d = tilingData->postTilingData.rope_d;
+                rope_dAlign = (rope_d + 15) / 16 * 16;
+            }
         }
 
         dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     tilingData->postTilingData.dqWorkSpaceOffset / sizeof(float));
+        if constexpr (HAS_ROPE == ENABLE) {
+            dqRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                                tilingData->postTilingData.dqRopeWorkSpaceOffset / sizeof(float));
+        }
         dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     tilingData->postTilingData.dkWorkSpaceOffset / sizeof(float));
+        if constexpr (HAS_ROPE == ENABLE) {
+            dkRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                                tilingData->postTilingData.dkRopeWorkSpaceOffset / sizeof(float));
+        }
         if constexpr (CAST_DV) {
             dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                         tilingData->postTilingData.dvWorkSpaceOffset / sizeof(float));
@@ -710,6 +891,41 @@ public:
             outQueue.FreeTensor(vecOut);
         }
         pipe_barrier(PIPE_ALL);
+
+        if constexpr (HAS_ROPE == ENABLE) {
+            // init qRope
+            uint64_t qRopeBegin = cBlockIdx * qRopePostBlockFactor * qRopePostBaseNum;
+            uint64_t qRopeEnd = (cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum;
+    
+            if (((cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum) > qRopePostBlockTotal) {
+                qRopeEnd = qRopePostBlockTotal;
+            }
+            for (uint64_t i = qRopeBegin; i < qRopeEnd; i = i + qRopePostBaseNum) {
+                AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+                AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
+                uint64_t dataSize = i + qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+                DataCopy(vecIn, dqRopeWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
+                inQueue.EnQue(vecIn);
+                inQueue.template DeQue<float>();
+                if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
+                    Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                    outQueue.EnQue(vecOut);
+                    outQueue.template DeQue<OUT_TYPE>();
+                    DataCopy(dqRopeGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
+                } else {
+                    Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                    pipe_barrier(PIPE_V);
+                    Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
+                    outQueue.EnQue(vecOut);
+                    outQueue.template DeQue<OUT_TYPE>();
+                    DataCopy(dqRopeGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+                }
+                inQueue.FreeTensor(vecIn);
+                outQueue.FreeTensor(vecOut);
+            }
+            pipe_barrier(PIPE_ALL);
+        }
+
         // init k
         uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
         uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
@@ -741,6 +957,40 @@ public:
             outQueue.FreeTensor(vecOut);
         }
         pipe_barrier(PIPE_ALL);
+
+        if constexpr (HAS_ROPE == ENABLE) {
+            // init kRope
+            uint64_t kRopeBegin = cBlockIdx * kRopePostBlockFactor * kRopePostBaseNum;
+            uint64_t kRopeEnd = (cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum;
+            if (((cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum) > kRopePostBlockTotal) {
+                kRopeEnd = kRopePostBlockTotal;
+            }
+    
+            for (uint64_t i = kRopeBegin; i < kRopeEnd; i = i + kRopePostBaseNum) {
+                AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+                AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
+                uint64_t dataSize = i + kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+                DataCopy(vecIn, dkRopeWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
+                inQueue.EnQue(vecIn);
+                inQueue.template DeQue<float>();
+                if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
+                    Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                    outQueue.EnQue(vecOut);
+                    outQueue.template DeQue<OUT_TYPE>();
+                    DataCopy(dkRopeGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
+                } else {
+                    Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                    pipe_barrier(PIPE_V);
+                    Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
+                    outQueue.EnQue(vecOut);
+                    outQueue.template DeQue<OUT_TYPE>();
+                    DataCopy(dkRopeGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+                }
+                inQueue.FreeTensor(vecIn);
+                outQueue.FreeTensor(vecOut);
+            }
+            pipe_barrier(PIPE_ALL);
+        }
 
         // init v
         uint64_t vBegin = cBlockIdx * vPostBlockFactor * vPostBaseNum;
@@ -942,6 +1192,24 @@ public:
             NZVecClc(dqWorkSpaceGm, dqGm, dataSize1, actual_seq_qlen_addr, g, s1, true, 1, d, dAlign);
         }
 
+        if constexpr (HAS_ROPE == ENABLE) {
+            uint64_t qRopeBegin = cBlockIdx * qRopePostBlockFactor * qRopePostBaseNum;
+            uint64_t qRopeEnd = (cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum;
+            if (((cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum) > qRopePostBlockTotal) {
+                qRopeEnd = qRopePostBlockTotal;
+            }
+    
+            InitIndex(qRopeBegin, g, s1, actual_seq_qlen_addr, rope_d, rope_dAlign);
+    
+            for (uint64_t i = qRopeBegin; i < qRopeEnd; i = i + 2 * qRopePostBaseNum) {
+                uint64_t dataSize = i + qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+                NZVecClc(dqRopeWorkSpaceGm, dqRopeGm, dataSize, actual_seq_qlen_addr, g, s1, true, 0, rope_d, rope_dAlign);
+                uint64_t dataSize1 = i + 2 * qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+                dataSize1 = i + qRopePostBaseNum >= qRopePostBlockTotal ? 0 : dataSize1;
+                NZVecClc(dqRopeWorkSpaceGm, dqRopeGm, dataSize1, actual_seq_qlen_addr, g, s1, true, 1, rope_d, rope_dAlign);
+            }
+        }
+
         // init k
         uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
         uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
@@ -955,6 +1223,23 @@ public:
             uint64_t dataSize1 = i + 2 * kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
             dataSize1 = i + kvPostBaseNum >= kvPostBlockTotal ? 0 : dataSize1;
             NZVecClc(dkWorkSpaceGm, dkGm, dataSize1, actual_seq_kvlen_addr, 1, s2, true, 1, d, dAlign);
+        }
+
+        if constexpr (HAS_ROPE == ENABLE) {
+            // init kRope
+            uint64_t kRopeBegin = cBlockIdx * kRopePostBlockFactor * kRopePostBaseNum;
+            uint64_t kRopeEnd = (cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum;
+            if (((cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum) > kRopePostBlockTotal) {
+                kRopeEnd = kRopePostBlockTotal;
+            }
+            InitIndex(kRopeBegin, 1, s2, actual_seq_kvlen_addr, rope_d, rope_dAlign);
+            for (uint64_t i = kRopeBegin; i < kRopeEnd; i = i + 2 * kRopePostBaseNum) {
+                uint64_t dataSize = i + kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+                NZVecClc(dkRopeWorkSpaceGm, dkRopeGm, dataSize, actual_seq_kvlen_addr, 1, s2, true, 0, rope_d, rope_dAlign);
+                uint64_t dataSize1 = i + 2 * kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+                dataSize1 = i + kRopePostBaseNum >= kRopePostBlockTotal ? 0 : dataSize1;
+                NZVecClc(dkRopeWorkSpaceGm, dkRopeGm, dataSize1, actual_seq_kvlen_addr, 1, s2, true, 1, rope_d, rope_dAlign);
+            }
         }
 
         // init v
@@ -1010,8 +1295,10 @@ public:
     TBuf<> tmpBufPong;
 
     AscendC::GlobalTensor<OUT_TYPE> dqGm, dkGm, dvGm;
+    AscendC::GlobalTensor<OUT_TYPE> dqRopeGm, dkRopeGm;
     // input
     AscendC::GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm;
+    AscendC::GlobalTensor<float> dqRopeWorkSpaceGm, dkRopeWorkSpaceGm;
 
     const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb *__restrict tilingData;
     constexpr static uint32_t SYNC_GLOBAL_WORKSPACE_SIZE = 16 * 1024;
@@ -1019,6 +1306,7 @@ public:
     constexpr static uint64_t C0_SIZE = 16;
     constexpr static uint64_t VEC_REPEAT = 8;
     constexpr static uint32_t cal_block_num = 32 / sizeof(float);
+    constexpr static uint32_t ENABLE = 1;
 
     int64_t usedCoreNum;
     int64_t cBlockIdx;
@@ -1036,6 +1324,17 @@ public:
     int64_t kvPostTailNum;
     uint64_t kvSizeAlign;
 
+    int64_t qRopePostBlockFactor;
+    uint64_t qRopePostBlockTotal;
+    int64_t qRopePostBaseNum;
+    int64_t qRopePostTailNum;
+    uint64_t qRopeSizeAlign;
+    int64_t kRopePostBlockFactor;
+    uint64_t kRopePostBlockTotal;
+    int64_t kRopePostBaseNum;
+    int64_t kRopePostTailNum;
+    uint64_t kRopeSizeAlign;
+
     int64_t vPostBlockFactor;
     uint64_t vPostBlockTotal;
     int64_t vPostBaseNum;
@@ -1052,6 +1351,8 @@ public:
     int64_t dAlign;
     int64_t value_d;
     int64_t value_dAlign;
+    int64_t rope_d;
+    int64_t rope_dAlign;
     constexpr static uint32_t BNGSD = 0;
     constexpr static uint32_t SBNGD = 1;
     constexpr static uint32_t BSNGD = 2;
@@ -1077,12 +1378,12 @@ public:
 // EXACT the same with FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb except for class name.
 // Partial Specialize for FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2
 template <typename OUT_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
-          const uint32_t INPUT_FORMAT>
+          const uint32_t INPUT_FORMAT, const uint32_t HAS_ROPE>
 class FlashAttentionScoreGradPost<OUT_TYPE, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2, CAST_DV, LAYOUT,
-          INPUT_FORMAT> {
+          INPUT_FORMAT, HAS_ROPE> {
 public:
     __aicore__ inline FlashAttentionScoreGradPost(){}
-    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv,
+    __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dqRope, __gm__ uint8_t *dk, __gm__ uint8_t *dkRope, __gm__ uint8_t *dv,
                          __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
                          __gm__ uint8_t *workspace, const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2 *__restrict ordTilingData, TPipe *pipe_in)
     {
@@ -1092,7 +1393,13 @@ public:
         pipe = pipe_in;
 
         dqGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dq);
+        if constexpr (HAS_ROPE == ENABLE) {
+            dqRopeGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dqRope);
+        }
         dkGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dk);
+        if constexpr (HAS_ROPE == ENABLE) {
+            dkRopeGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dkRope);
+        }
         dvGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dv);
 
         // tiling_data
@@ -1115,6 +1422,19 @@ public:
         kvSizeAlign = tilingData->postTilingData.kvSizeAlign;
         vSizeAlign = tilingData->postTilingData.vSizeAlign;
 
+        if constexpr (HAS_ROPE == ENABLE) {
+            qRopePostBlockFactor = tilingData->postTilingData.qRopePostBlockFactor;
+            qRopePostBlockTotal = tilingData->postTilingData.qRopePostBlockTotal;
+            qRopePostBaseNum = tilingData->postTilingData.qRopePostBaseNum;
+            qRopePostTailNum = tilingData->postTilingData.qRopePostTailNum;
+            kRopePostBlockFactor = tilingData->postTilingData.kRopePostBlockFactor;
+            kRopePostBlockTotal = tilingData->postTilingData.kRopePostBlockTotal;
+            kRopePostBaseNum = tilingData->postTilingData.kRopePostBaseNum;
+            kRopePostTailNum = tilingData->postTilingData.kRopePostTailNum;
+            qRopeSizeAlign = tilingData->postTilingData.qRopeSizeAlign;
+            kRopeSizeAlign = tilingData->postTilingData.kRopeSizeAlign;
+        }
+
         if constexpr (INPUT_FORMAT == NZ) {
             b = tilingData->postTilingData.b;
             n2 = tilingData->postTilingData.n2;
@@ -1127,12 +1447,24 @@ public:
             value_dAlign = (value_d + 15) / 16 * 16;
             actual_seq_qlen_addr = actual_seq_qlen;
             actual_seq_kvlen_addr = actual_seq_kvlen;
+            if constexpr (HAS_ROPE == ENABLE) {
+                rope_d = tilingData->postTilingData.rope_d;
+                rope_dAlign = (rope_d + 15) / 16 * 16;
+            }
         }
 
         dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     tilingData->postTilingData.dqWorkSpaceOffset / sizeof(float));
+        if constexpr (HAS_ROPE == ENABLE) {
+            dqRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                                tilingData->postTilingData.dqRopeWorkSpaceOffset / sizeof(float));
+        }
         dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                     tilingData->postTilingData.dkWorkSpaceOffset / sizeof(float));
+        if constexpr (HAS_ROPE == ENABLE) {
+            dkRopeWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                                tilingData->postTilingData.dkRopeWorkSpaceOffset / sizeof(float));
+        }
         if constexpr (CAST_DV) {
             dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
                                         tilingData->postTilingData.dvWorkSpaceOffset / sizeof(float));
@@ -1219,6 +1551,41 @@ public:
             outQueue.FreeTensor(vecOut);
         }
         pipe_barrier(PIPE_ALL);
+
+        if constexpr (HAS_ROPE == ENABLE) {
+            // init qRope
+            uint64_t qRopeBegin = cBlockIdx * qRopePostBlockFactor * qRopePostBaseNum;
+            uint64_t qRopeEnd = (cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum;
+    
+            if (((cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum) > qRopePostBlockTotal) {
+                qRopeEnd = qRopePostBlockTotal;
+            }
+            for (uint64_t i = qRopeBegin; i < qRopeEnd; i = i + qRopePostBaseNum) {
+                AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+                AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
+                uint64_t dataSize = i + qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+                DataCopy(vecIn, dqRopeWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
+                inQueue.EnQue(vecIn);
+                inQueue.template DeQue<float>();
+                if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
+                    Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                    outQueue.EnQue(vecOut);
+                    outQueue.template DeQue<OUT_TYPE>();
+                    DataCopy(dqRopeGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
+                } else {
+                    Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                    pipe_barrier(PIPE_V);
+                    Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
+                    outQueue.EnQue(vecOut);
+                    outQueue.template DeQue<OUT_TYPE>();
+                    DataCopy(dqRopeGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+                }
+                inQueue.FreeTensor(vecIn);
+                outQueue.FreeTensor(vecOut);
+            }
+            pipe_barrier(PIPE_ALL);
+        }
+
         // init k
         uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
         uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
@@ -1250,6 +1617,40 @@ public:
             outQueue.FreeTensor(vecOut);
         }
         pipe_barrier(PIPE_ALL);
+
+        if constexpr (HAS_ROPE == ENABLE) {
+            // init kRope
+            uint64_t kRopeBegin = cBlockIdx * kRopePostBlockFactor * kRopePostBaseNum;
+            uint64_t kRopeEnd = (cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum;
+            if (((cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum) > kRopePostBlockTotal) {
+                kRopeEnd = kRopePostBlockTotal;
+            }
+    
+            for (uint64_t i = kRopeBegin; i < kRopeEnd; i = i + kRopePostBaseNum) {
+                AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
+                AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
+                uint64_t dataSize = i + kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+                DataCopy(vecIn, dkRopeWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
+                inQueue.EnQue(vecIn);
+                inQueue.template DeQue<float>();
+                if constexpr (AscendC::IsSameType<OUT_TYPE, float>::value) {
+                    Muls(vecOut, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                    outQueue.EnQue(vecOut);
+                    outQueue.template DeQue<OUT_TYPE>();
+                    DataCopy(dkRopeGm[i], vecOut, (dataSize + 7) / 8 * 8); // dataSize(fp16) align 32B
+                } else {
+                    Muls(vecIn, vecIn, (float)tilingData->postTilingData.scaleValue, dataSize);
+                    pipe_barrier(PIPE_V);
+                    Cast(vecOut, vecIn, AscendC::RoundMode::CAST_ROUND, dataSize);
+                    outQueue.EnQue(vecOut);
+                    outQueue.template DeQue<OUT_TYPE>();
+                    DataCopy(dkRopeGm[i], vecOut, (dataSize + 15) / 16 * 16); // dataSize(fp16) align 32B
+                }
+                inQueue.FreeTensor(vecIn);
+                outQueue.FreeTensor(vecOut);
+            }
+            pipe_barrier(PIPE_ALL);
+        }
 
         // init v
         uint64_t vBegin = cBlockIdx * vPostBlockFactor * vPostBaseNum;
@@ -1451,6 +1852,24 @@ public:
             NZVecClc(dqWorkSpaceGm, dqGm, dataSize1, actual_seq_qlen_addr, g, s1, true, 1, d, dAlign);
         }
 
+        if constexpr (HAS_ROPE == ENABLE) {
+            uint64_t qRopeBegin = cBlockIdx * qRopePostBlockFactor * qRopePostBaseNum;
+            uint64_t qRopeEnd = (cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum;
+            if (((cBlockIdx + 1) * qRopePostBlockFactor * qRopePostBaseNum) > qRopePostBlockTotal) {
+                qRopeEnd = qRopePostBlockTotal;
+            }
+    
+            InitIndex(qRopeBegin, g, s1, actual_seq_qlen_addr, rope_d, rope_dAlign);
+    
+            for (uint64_t i = qRopeBegin; i < qRopeEnd; i = i + 2 * qRopePostBaseNum) {
+                uint64_t dataSize = i + qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+                NZVecClc(dqRopeWorkSpaceGm, dqRopeGm, dataSize, actual_seq_qlen_addr, g, s1, true, 0, rope_d, rope_dAlign);
+                uint64_t dataSize1 = i + 2 * qRopePostBaseNum < qRopePostBlockTotal ? qRopePostBaseNum : qRopePostTailNum;
+                dataSize1 = i + qRopePostBaseNum >= qRopePostBlockTotal ? 0 : dataSize1;
+                NZVecClc(dqRopeWorkSpaceGm, dqRopeGm, dataSize1, actual_seq_qlen_addr, g, s1, true, 1, rope_d, rope_dAlign);
+            }
+        }
+
         // init k
         uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
         uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
@@ -1464,6 +1883,23 @@ public:
             uint64_t dataSize1 = i + 2 * kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
             dataSize1 = i + kvPostBaseNum >= kvPostBlockTotal ? 0 : dataSize1;
             NZVecClc(dkWorkSpaceGm, dkGm, dataSize1, actual_seq_kvlen_addr, 1, s2, true, 1, d, dAlign);
+        }
+
+        if constexpr (HAS_ROPE == ENABLE) {
+            // init kRope
+            uint64_t kRopeBegin = cBlockIdx * kRopePostBlockFactor * kRopePostBaseNum;
+            uint64_t kRopeEnd = (cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum;
+            if (((cBlockIdx + 1) * kRopePostBlockFactor * kRopePostBaseNum) > kRopePostBlockTotal) {
+                kRopeEnd = kRopePostBlockTotal;
+            }
+            InitIndex(kRopeBegin, 1, s2, actual_seq_kvlen_addr, rope_d, rope_dAlign);
+            for (uint64_t i = kRopeBegin; i < kRopeEnd; i = i + 2 * kRopePostBaseNum) {
+                uint64_t dataSize = i + kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+                NZVecClc(dkRopeWorkSpaceGm, dkRopeGm, dataSize, actual_seq_kvlen_addr, 1, s2, true, 0, rope_d, rope_dAlign);
+                uint64_t dataSize1 = i + 2 * kRopePostBaseNum < kRopePostBlockTotal ? kRopePostBaseNum : kRopePostTailNum;
+                dataSize1 = i + kRopePostBaseNum >= kRopePostBlockTotal ? 0 : dataSize1;
+                NZVecClc(dkRopeWorkSpaceGm, dkRopeGm, dataSize1, actual_seq_kvlen_addr, 1, s2, true, 1, rope_d, rope_dAlign);
+            }
         }
 
         // init v
@@ -1519,8 +1955,10 @@ public:
     TBuf<> tmpBufPong;
 
     AscendC::GlobalTensor<OUT_TYPE> dqGm, dkGm, dvGm;
+    AscendC::GlobalTensor<OUT_TYPE> dqRopeGm, dkRopeGm;
     // input
     AscendC::GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm;
+    AscendC::GlobalTensor<float> dqRopeWorkSpaceGm, dkRopeWorkSpaceGm;
 
     const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2 *__restrict tilingData;
     constexpr static uint32_t SYNC_GLOBAL_WORKSPACE_SIZE = 16 * 1024;
@@ -1528,6 +1966,7 @@ public:
     constexpr static uint64_t C0_SIZE = 16;
     constexpr static uint64_t VEC_REPEAT = 8;
     constexpr static uint32_t cal_block_num = 32 / sizeof(float);
+    constexpr static uint32_t ENABLE = 1;
 
     int64_t usedCoreNum;
     int64_t cBlockIdx;
@@ -1545,6 +1984,17 @@ public:
     int64_t kvPostTailNum;
     uint64_t kvSizeAlign;
 
+    int64_t qRopePostBlockFactor;
+    uint64_t qRopePostBlockTotal;
+    int64_t qRopePostBaseNum;
+    int64_t qRopePostTailNum;
+    uint64_t qRopeSizeAlign;
+    int64_t kRopePostBlockFactor;
+    uint64_t kRopePostBlockTotal;
+    int64_t kRopePostBaseNum;
+    int64_t kRopePostTailNum;
+    uint64_t kRopeSizeAlign;
+
     int64_t vPostBlockFactor;
     uint64_t vPostBlockTotal;
     int64_t vPostBaseNum;
@@ -1561,6 +2011,8 @@ public:
     int64_t dAlign;
     int64_t value_d;
     int64_t value_dAlign;
+    int64_t rope_d = 0;
+    int64_t rope_dAlign = 0;
     constexpr static uint32_t BNGSD = 0;
     constexpr static uint32_t SBNGD = 1;
     constexpr static uint32_t BSNGD = 2;

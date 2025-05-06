@@ -29,6 +29,8 @@ public:
     AclnnTensor aclnnQuery, aclnnKey, aclnnValue, aclnnDy, aclnnPse, aclnnDropMask, aclnnPaddingMask, aclnnAttenMask,
         aclnnPrefix, aclnnSoftmaxMax, aclnnSoftmaxSum, aclnnSoftmaxRes, aclnnAttenRes, aclnnDq, aclnnDk, aclnnDv,
         aclnnDpse, aclnnActualSeqQLen, aclnnActualSeqKvLen;
+    AclnnTensor aclnnQueryRope, aclnnKeyRope;
+    AclnnTensor aclnnDqRope, aclnnDkRope;
     aclIntArray *aclnnPrefixIntAry = nullptr;
     aclIntArray *aclnnActualSeqQLenIntAry = nullptr;
     aclIntArray *aclnnActualSeqKvLenIntAry = nullptr;

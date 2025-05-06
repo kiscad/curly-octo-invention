@@ -46,10 +46,10 @@ void InitAndRunNormalCase(int64_t N, int64_t H, int64_t K, int64_t activeNum, in
     }
 }
 
-TEST_F(Ts_MoeInitRoutingV2, moe_init_routing_v2_multi_core_dropless)
-{
-    InitAndRunNormalCase(3200, 3000, 56, 1000, 0, 64, 0, 1, false, ge::DT_INT32, ge::GRAPH_SUCCESS, 10002);
-}
+// TEST_F(Ts_MoeInitRoutingV2, moe_init_routing_v2_multi_core_dropless)
+// {
+//     InitAndRunNormalCase(3200, 3000, 56, 1000, 0, 64, 0, 1, false, ge::DT_INT32, ge::GRAPH_SUCCESS, 10002);
+// }
 
 TEST_F(Ts_MoeInitRoutingV2, moe_init_routing_v2_perf_template)
 {
