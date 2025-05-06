@@ -359,6 +359,13 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
     OPS_LOG_E(context_->opName, "Only support inputLayout(BSH, BNSD, BSND), actually is %s.", layout.c_str());
     return ge::GRAPH_FAILED;
   }
+
+  if (inputKvType_ == ge::DT_INT4 && headDim_ % KVINT4_BYTE_BLOCK != 0) {
+    OPS_LOG_E(context_->opName, "HeadDims must be a multiple of %u, current dim of D is %u.", KVINT4_BYTE_BLOCK,
+              headDim_);
+    return ge::GRAPH_FAILED;
+  }
+
   headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
 
   OPS_ERR_IF(nOfQuery != numHeads_, OPS_LOG_E(context_->opName,"N of query[%u] should be equal to numHeads[%u]",
