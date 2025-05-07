@@ -116,62 +116,62 @@ __aicore__ constexpr uint16_t Align64Func(uint16_t data) {
 }
 
 __aicore__ constexpr MatmulConfig GetMm2Cfg(
-    bool isFp32, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType,
+    bool isFp32, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dQTemplateType, DTemplateType dVTemplateType,
     PseTypeEnum pseMode, bool hasAtten, bool hasDrop)
 {
     if (isFp32) {
-        if ((uint16_t)dTemplateType > (uint16_t)DTemplateType::Aligned256) {
+        if ((uint16_t)dVTemplateType > (uint16_t)DTemplateType::Aligned256) {
             return GetFACustomCfg(true, IterateMode::ITERATE_MODE_ALL, true, L0C_SHARED_SIZE_128K/*sharedC1BufferSize*/,
-                (uint16_t)s1TemplateType, Align64Func((uint16_t)dTemplateType), (uint16_t)s2TemplateType,
-                (uint16_t)s1TemplateType, Align64Func((uint16_t)dTemplateType) >> SHIFT_NUM_2, (uint16_t)s2TemplateType,
+                (uint16_t)s1TemplateType, Align64Func((uint16_t)dVTemplateType), (uint16_t)s2TemplateType,
+                (uint16_t)s1TemplateType, Align64Func((uint16_t)dVTemplateType) >> SHIFT_NUM_2, (uint16_t)s2TemplateType,
                 false);
-        } else if ((uint16_t)dTemplateType <= (uint16_t)DTemplateType::Aligned128) {
+        } else if ((uint16_t)dVTemplateType <= (uint16_t)DTemplateType::Aligned128) {
             return GetFACustomCfg(
                 true, IterateMode::ITERATE_MODE_ALL, true/*isC1Shared*/, L0C_SHARED_SIZE_128K/*sharedC1BufferSize*/,
-                (uint16_t)s1TemplateType, Align64Func((uint16_t)dTemplateType), (uint16_t)s2TemplateType,
-                (uint16_t)s1TemplateType, Align64Func((uint16_t)dTemplateType), (uint16_t)s2TemplateType,
+                (uint16_t)s1TemplateType, Align64Func((uint16_t)dVTemplateType), (uint16_t)s2TemplateType,
+                (uint16_t)s1TemplateType, Align64Func((uint16_t)dVTemplateType), (uint16_t)s2TemplateType,
                 true);
         }
         return GetFACustomCfg(
                 true, IterateMode::ITERATE_MODE_ALL, false/*isC1Shared*/, L0C_SHARED_SIZE_128K/*sharedC1BufferSize*/,
-                (uint16_t)s1TemplateType, Align64Func((uint16_t)dTemplateType), (uint16_t)s2TemplateType,
-                (uint16_t)s1TemplateType, Align64Func((uint16_t)dTemplateType), (uint16_t)s2TemplateType >> 1,
+                (uint16_t)s1TemplateType, Align64Func((uint16_t)dVTemplateType), (uint16_t)s2TemplateType,
+                (uint16_t)s1TemplateType, Align64Func((uint16_t)dVTemplateType), (uint16_t)s2TemplateType >> 1,
                 true);
     }
-    if (dTemplateType == DTemplateType::Aligned64 && s2TemplateType == S2TemplateType::Aligned256 &&
+    if (dVTemplateType == DTemplateType::Aligned64 && s2TemplateType == S2TemplateType::Aligned256 &&
         s1TemplateType == S1TemplateType::Aligned128 && pseMode == PseTypeEnum::PSE_NONE_TYPE &&
         !hasAtten && !hasDrop) {
         return CFG_SAMEB_OPT_DN_D64;
     }
-    if ((uint16_t)dTemplateType > (uint16_t)DTemplateType::Aligned128) {
-        if ((uint16_t)dTemplateType > (uint16_t)DTemplateType::Aligned256) {
+    if ((uint16_t)dVTemplateType > (uint16_t)DTemplateType::Aligned128) {
+        if ((uint16_t)dVTemplateType > (uint16_t)DTemplateType::Aligned256) {
             return GetFACustomCfg(true, IterateMode::ITERATE_MODE_ALL, true, L0C_SHARED_SIZE_128K/*sharedC1BufferSize*/,
-                (uint16_t)s1TemplateType, Align64Func((uint16_t)dTemplateType), (uint16_t)s2TemplateType,
-                (uint16_t)s1TemplateType, Align64Func((uint16_t)dTemplateType) >> 1, (uint16_t)s2TemplateType,
+                (uint16_t)s1TemplateType, Align64Func((uint16_t)dVTemplateType), (uint16_t)s2TemplateType,
+                (uint16_t)s1TemplateType, Align64Func((uint16_t)dVTemplateType) >> 1, (uint16_t)s2TemplateType,
                 false);
         }
         if (s2TemplateType == S2TemplateType::Aligned256) {
             return GetFACustomCfg(true, IterateMode::ITERATE_MODE_ALL, true, L0C_SHARED_SIZE_128K/*sharedC1BufferSize*/,
-                (uint16_t) s1TemplateType, Align64Func((uint16_t) dTemplateType), (uint16_t) s2TemplateType,
-                (uint16_t) s1TemplateType, Align64Func((uint16_t) dTemplateType), (uint16_t) s2TemplateType >> 1,
+                (uint16_t) s1TemplateType, Align64Func((uint16_t) dVTemplateType), (uint16_t) s2TemplateType,
+                (uint16_t) s1TemplateType, Align64Func((uint16_t) dVTemplateType), (uint16_t) s2TemplateType >> 1,
                 true);
         } else {
             return GetFACustomCfg(true, IterateMode::ITERATE_MODE_ALL, true, L0C_SHARED_SIZE_128K/*sharedC1BufferSize*/,
-                (uint16_t) s1TemplateType, Align64Func((uint16_t) dTemplateType), (uint16_t) s2TemplateType,
-                (uint16_t) s1TemplateType, Align64Func((uint16_t) dTemplateType), (uint16_t) s2TemplateType,
+                (uint16_t) s1TemplateType, Align64Func((uint16_t) dVTemplateType), (uint16_t) s2TemplateType,
+                (uint16_t) s1TemplateType, Align64Func((uint16_t) dVTemplateType), (uint16_t) s2TemplateType,
                 true);
         }
     } else {
         if (s2TemplateType == S2TemplateType::Aligned256) {
             return GetFACustomCfg(true, IterateMode::ITERATE_MODE_ALL, true, L0C_SHARED_SIZE_64K/*sharedC1BufferSize*/,
-                (uint16_t) s1TemplateType, Align64Func((uint16_t) dTemplateType), (uint16_t) s2TemplateType,
-                (uint16_t) s1TemplateType, Align64Func((uint16_t) dTemplateType), (uint16_t) s2TemplateType,
+                (uint16_t) s1TemplateType, Align64Func((uint16_t) dVTemplateType), (uint16_t) s2TemplateType,
+                (uint16_t) s1TemplateType, Align64Func((uint16_t) dVTemplateType), (uint16_t) s2TemplateType,
                 true);
         } else {
             return GetFACustomCfg(true, IterateMode::ITERATE_MODE_ALL, true, L0C_SHARED_SIZE_64K/*sharedC1BufferSize*/,
-                (uint16_t) s1TemplateType, Align64Func((uint16_t) dTemplateType), (uint16_t) s2TemplateType,
-                (uint16_t) s1TemplateType, Align64Func((uint16_t) dTemplateType), (uint16_t) s2TemplateType,
-                true, true);
+                (uint16_t) s1TemplateType, Align64Func((uint16_t) dVTemplateType), (uint16_t) s2TemplateType,
+                (uint16_t) s1TemplateType, Align64Func((uint16_t) dVTemplateType), (uint16_t) s2TemplateType,
+                true, (uint16_t)dQTemplateType <= (uint16_t)DTemplateType::Aligned128);
         }
     }
 }
@@ -289,7 +289,7 @@ public:
     using c2Type = MatmulType<GetC2Position(dVTemplateType, UbOutCondition<INPUT_T>(IsSameType<INPUT_T, float>::value, pseMode, hasAtten, hasDrop, s2NonSplit,
         s1TemplateType == S1TemplateType::Aligned64), (s2TemplateType == S2TemplateType::Aligned256 && s1TemplateType == S1TemplateType::Aligned64)),
         CubeFormat::ND, T>;
-    constexpr static MatmulConfig mm2Cfg = GetMm2Cfg(IsSameType<INPUT_T, float>::value, s1TemplateType, s2TemplateType, dVTemplateType,
+    constexpr static MatmulConfig mm2Cfg = GetMm2Cfg(IsSameType<INPUT_T, float>::value, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType,
                                                      pseMode, hasAtten, hasDrop);
     constexpr static auto stcMm2Cfg = matmul::GetMatmulApiTiling<a2Type, b2Type, c2Type, bias2Type>(mm2Cfg);
     matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2Cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
