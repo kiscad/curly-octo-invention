@@ -53,6 +53,8 @@ target_sources(opsproto PRIVATE
         flash_attention_score_proto.cpp
 )
 
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_flash_attention_score.h
+install(FILES
+        ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_flash_attention_score.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/../regbase/op_host/aclnn_flash_attention_score_regbase.h
         DESTINATION ${ACLNN_INC_INSTALL_DIR} OPTIONAL
 )
