@@ -68,8 +68,8 @@ protected:
         const std::string& rName) const;
     bool SetShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* shape,
         const std::string inputName, int64_t& b, int64_t& n, int64_t& s, int64_t& d, int64_t& h) const;
-    bool CheckQueryOutParamsConsistency(ContextParamsForPFATiling& contextKeyParams,
-        const gert::StorageShape* queryShape, const gert::StorageShape* outShape);
+    bool CheckQueryOutParamsConsistency(const ContextParamsForPFATiling& contextKeyParams,
+        const gert::StorageShape* queryShape, const gert::StorageShape* outShape) const;
     bool CheckKVDataType(ContextParamsForPFATiling& contextKeyParams);
     bool CheckKeyValueParamsConsistency(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& keyShapeInfo,
         PFAShapeInfo& valueShapeInfo, const gert::StorageShape* keyShape, const gert::StorageShape* valueShape);
@@ -115,7 +115,7 @@ protected:
         PFAShapeInfo& keyShapeInfo, PromptFlashAttentionTilingData& tilingData);
     bool CheckPrefix(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo, PFAShapeInfo& keyShapeInfo, 
         PFAShapeInfo& valueShapeInfo, PromptFlashAttentionTilingData& tilingData);
-    bool CheckActSeq(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo, PFAShapeInfo& keyShapeInfo);
+    bool CheckActSeq(const ContextParamsForPFATiling& contextKeyParams, const PFAShapeInfo& queryShapeInfo) const;
     bool CheckActSeqLen(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo,
         PFAShapeInfo& keyShapeInfo, PromptFlashAttentionTilingData& tilingData);
     bool CheckPATypeAndShape(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo,
@@ -214,11 +214,9 @@ protected:
     ge::graphStatus CheckCrossoverAttribute(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo, 
         PFAShapeInfo& keyShapeInfo, std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV, 
         PromptFlashAttentionTilingData& tilingData);
-    ge::graphStatus AdjustTilingData(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo,
-        PromptFlashAttentionTilingData& tilingData);
-    ge::graphStatus ComputeTilingData(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo,
-        uint32_t sKV, std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV,
-        PromptFlashAttentionTilingData& tilingData);
+    ge::graphStatus AdjustTilingData(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData);
+    ge::graphStatus ComputeTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths,
+        std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData);
     ge::graphStatus ComputeTilingKey(uint64_t& tilingKey, ContextParamsForPFATiling& contextKeyParams,
         uint32_t& blockDimToBeSet, PromptFlashAttentionTilingData& tilingData);
 protected:

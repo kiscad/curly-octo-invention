@@ -53,12 +53,6 @@ constexpr uint32_t V_D_PFA_MLA = 128;
 #ifndef ASCEND_OPTILING_UT
 static bool CheckTensorList(gert::TilingContext* context, ContextParamsForPFATiling& contextKeyParams, 
     const string layoutStr, int64_t batchOfQ) {
-    // when layout is TND, tensorlist is not supported, no need to check
-    if (layoutStr == "TND") {
-        OPS_LOG_E(context->GetNodeName(), "When layout is TND, tensorlist is not supported");
-        return false;
-    }
-
     int64_t validBatchOfK = 0;
     int64_t validBatchOfV = 0;
     int64_t cumulativeKeyS = 0;
@@ -93,17 +87,25 @@ static bool CheckTensorList(gert::TilingContext* context, ContextParamsForPFATil
         return false);
 
     if (layoutStr == "BSH") { // check all H across batches and KVs are the same under BSH layout
-        auto standardH = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(KV_DIM_2);
+        auto standardKH = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(KV_DIM_2);
+        auto standardVH = contextKeyParams.vTensorList[0]->GetStorageShape().GetDim(KV_DIM_2);
         int64_t tmpNKv = (*contextKeyParams.numKeyValueHeads != 0) ? *contextKeyParams.numKeyValueHeads : *contextKeyParams.headsNumber;
+        if (standardKH != standardVH && !(standardKH / tmpNKv == QK_D_PFA_MLA && standardVH / tmpNKv == V_D_PFA_MLA)) {
+            OPS_LOG_E("FusedInferAttentionScore", "H of Key(%ld) and Value(%ld) is different in the first batch under tensorlist mode!",
+                standardKH, standardVH);
+            return false;
+        }
+
         for (int64_t tmpIdx = 0; tmpIdx < validBatchOfK; ++tmpIdx) {
             // 2: The second dimension of the tensorlist represents n, in order to check whether all n in the tensorlist are the same.
-            if (((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2) != standardH) ||
-                (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2) != standardH)) &&
-                !(contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2) / tmpNKv == QK_D_PFA_MLA &&
-                contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2) / tmpNKv == V_D_PFA_MLA)) {
-                OPS_LOG_E("FusedInferAttentionScore", "H of Key(%ld) and Value(%ld) in the %ld-th batch is different from H of Key(%ld) in the first batch under tensorlist mode!",
-                    contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2), contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2),
-                    tmpIdx + 1, standardH);
+            if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2) != standardKH) {
+                OPS_LOG_E("FusedInferAttentionScore", "H of Key(%ld) in the %ld-th batch is different from H of Key(%ld) in the first batch under tensorlist mode!",
+                    contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2), tmpIdx + 1, standardKH);
+                return false;
+            }
+            if (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2) != standardVH) {
+                OPS_LOG_E("FusedInferAttentionScore", "H of Value(%ld) in the %ld-th batch is different from H of Value(%ld) in the first batch under tensorlist mode!",
+                    contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2), tmpIdx + 1, standardVH);
                 return false;
             }
             if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(1) != contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(1)) { // k_s != v_s
@@ -121,10 +123,16 @@ static bool CheckTensorList(gert::TilingContext* context, ContextParamsForPFATil
     } else if (layoutStr == "BNSD" || layoutStr == "BNSD_BSND") { // check N and D, respectively, are the same
         // across batches and KVs under BNSD/BNSD_BSND
         auto standardN = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(1);
-        auto standardD = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(KV_DIM_3);
+        auto standardKD = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(KV_DIM_3);
+        auto standardVD = contextKeyParams.vTensorList[0]->GetStorageShape().GetDim(KV_DIM_3);
         int64_t tmpNKv = (*contextKeyParams.numKeyValueHeads != 0) ? *contextKeyParams.numKeyValueHeads : *contextKeyParams.headsNumber;
         if (tmpNKv != standardN) {
             OPS_LOG_E("FusedInferAttentionScore", "N of Key(%ld) in the first batch is different from numKeyValueHeads(%ld)!", standardN, tmpNKv);
+            return false;
+        }
+        if (standardKD != standardVD && !(standardKD == QK_D_PFA_MLA && standardVD == V_D_PFA_MLA)) {
+            OPS_LOG_E("FusedInferAttentionScore", "D of Key(%ld) and Value(%ld) is different in the first batch under tensorlist mode!",
+                standardKD, standardVD);
             return false;
         }
 
@@ -136,13 +144,14 @@ static bool CheckTensorList(gert::TilingContext* context, ContextParamsForPFATil
                     tmpIdx + 1, standardN);
                 return false;
             }
-            if (((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) != standardD) ||
-                (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) != standardD)) &&
-                !(contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) == QK_D_PFA_MLA &&
-                contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) == V_D_PFA_MLA)) {
-                OPS_LOG_E("FusedInferAttentionScore", "D of Key(%ld) and Value(%ld) in the %ld-th batch is different from D of Key(%ld) in the first batch under tensorlist mode!",
-                    contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3), contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3),
-                    tmpIdx + 1, standardD);
+            if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) != standardKD) {
+                OPS_LOG_E("FusedInferAttentionScore", "D of Key(%ld) in the %ld-th batch is different from D of Key(%ld) in the first batch under tensorlist mode!",
+                    contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3), tmpIdx + 1, standardKD);
+                return false;
+            }
+            if (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) != standardVD) {
+                OPS_LOG_E("FusedInferAttentionScore", "D of Value(%ld) in the %ld-th batch is different from D of Value(%ld) in the first batch under tensorlist mode!",
+                    contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3), tmpIdx + 1, standardVD);
                 return false;
             }
             if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_2) != // 2: Obtain the second dimension
@@ -160,11 +169,16 @@ static bool CheckTensorList(gert::TilingContext* context, ContextParamsForPFATil
         }
     } else { // check N and D, respectively, are the same across batches and KVs under BSND
         auto standardN = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(KV_DIM_2);
-        auto standardD = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(KV_DIM_3);
+        auto standardKD = contextKeyParams.kTensorList[0]->GetStorageShape().GetDim(KV_DIM_3);
+        auto standardVD = contextKeyParams.vTensorList[0]->GetStorageShape().GetDim(KV_DIM_3);
         int64_t tmpNKv = (*contextKeyParams.numKeyValueHeads != 0) ? *contextKeyParams.numKeyValueHeads : *contextKeyParams.headsNumber;
         if (tmpNKv != standardN) {
-            OPS_LOG_E("FusedInferAttentionScore", "kvN(%ld) for tensorlist does NOT equal kvN(%ld) from attribute!",
-                tmpNKv, standardN);
+            OPS_LOG_E("FusedInferAttentionScore", "N of Key(%ld) in the first batch is different from numKeyValueHeads(%ld)!", standardN, tmpNKv);
+            return false;
+        }
+        if (standardKD != standardVD && !(standardKD == QK_D_PFA_MLA && standardVD == V_D_PFA_MLA)) {
+            OPS_LOG_E("FusedInferAttentionScore", "D of Key(%ld) and Value(%ld) is different in the first batch under tensorlist mode!",
+                standardKD, standardVD);
             return false;
         }
 
@@ -176,13 +190,14 @@ static bool CheckTensorList(gert::TilingContext* context, ContextParamsForPFATil
                     tmpIdx + 1, standardN);
                 return false;
             }
-            if (((contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) != standardD) ||
-                (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) != standardD)) &&
-                !(contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) == QK_D_PFA_MLA &&
-                contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) == V_D_PFA_MLA)) {
-                OPS_LOG_E("FusedInferAttentionScore", "D of Key(%ld) and Value(%ld) in the %ld-th batch is different from D of Key(%ld) in the first batch under tensorlist mode!",
-                    contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3), contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3),
-                    tmpIdx + 1, standardD);
+            if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) != standardKD) {
+                OPS_LOG_E("FusedInferAttentionScore", "D of Key(%ld) in the %ld-th batch is different from D of Key(%ld) in the first batch under tensorlist mode!",
+                    contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3), tmpIdx + 1, standardKD);
+                return false;
+            }
+            if (contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3) != standardVD) {
+                OPS_LOG_E("FusedInferAttentionScore", "D of Value(%ld) in the %ld-th batch is different from D of Value(%ld) in the first batch under tensorlist mode!",
+                    contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(KV_DIM_3), tmpIdx + 1, standardVD);
                 return false;
             }
             if (contextKeyParams.kTensorList[tmpIdx]->GetStorageShape().GetDim(1) != contextKeyParams.vTensorList[tmpIdx]->GetStorageShape().GetDim(1)) {
@@ -318,11 +333,9 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
 
     const string layoutStr = string(contextKeyParams.layout);
     int64_t batchOfQ = 1;
-    int64_t batchOfK = 1;
     if (layoutStr != "NSD") {
         if (layoutStr != "TND") {
             batchOfQ = contextKeyParams.queryInputShape->GetStorageShape().GetDim(0);
-            batchOfK = contextKeyParams.keyInputShape->GetStorageShape().GetDim(0);
         } else {
 #ifndef ASCEND_OPTILING_UT
             const gert::Tensor* actSeqLenData = contextKeyParams.actualSeqenceLengthQ;
@@ -336,7 +349,6 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, actualSeqenceLengthKV is required"),
                 return ge::GRAPH_FAILED);
             batchOfQ = actSeqLenDims;
-            batchOfK = actSeqLenKVDims;
 #endif
         }
     }
@@ -351,10 +363,21 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext* context, C
         }
     }
 #ifndef ASCEND_OPTILING_UT
-    OPS_ERR_IF((batchOfQ != batchOfK) && (validBatchOfK > 1) && (contextKeyParams.blockTable == nullptr) && 
-        (!CheckTensorList(context, contextKeyParams, layoutStr, batchOfQ)), OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), 
-            "Check Tensorlist failed!"),
-        return ge::GRAPH_FAILED);
+    if (validBatchOfK > 1) { // k tensor 超过一个, 认为是tensorlist场景
+        // PA和TND格式, 与tensorlist本身的定义有冲突, 在判定tensorlist输入后先做校验, 之后再校验tensorlist信息正确性
+        OPS_ERR_IF((contextKeyParams.blockTable != nullptr),
+            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                "When tensorlist is used, page attention is not supported!"),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF((layoutStr == "TND"),
+            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                "When tensorlist is used, layout TND is not supported!"),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF((!CheckTensorList(context, contextKeyParams, layoutStr, batchOfQ)),
+            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                "Check Tensorlist failed!"),
+            return ge::GRAPH_FAILED);
+    }
 #endif
     OPS_ERR_IF(((contextKeyParams.isKvContinuous == 0) && ((context->GetOptionalInputDesc(QUERY_PADDING_SIZE_INDEX) != nullptr) ||
         (context->GetOptionalInputDesc(KV_PADDING_SIZE_INDEX) != nullptr))), OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
@@ -527,7 +550,7 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
     } else {
         s = tempQ->GetStorageShape().GetDim(1);
     }
-    if (inputLayoutStr == "NSD") {
+    if (inputLayoutStr == "NSD") { // 当前已没有NSD, 回主线后在FIA tiling v2内删除
         b = 1;
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != QUERY_DIM_3),
             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 3!"),
@@ -544,36 +567,47 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
 #ifndef ASCEND_OPTILING_UT
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != QUERY_DIM_3),
             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-                "The current layout is %s, input shape dim should be 3, but the input shape dim is %zu!",
-                inputLayoutStr.c_str(), tempQ->GetStorageShape().GetDimNum()),
-            return ge::GRAPH_FAILED);
+                "The current layout is %s, input query shape dim(%zu) should be 3!", inputLayoutStr.c_str(),
+                tempQ->GetStorageShape().GetDimNum()), return ge::GRAPH_FAILED);
+        OPS_ERR_IF((tempOut->GetStorageShape().GetDimNum() != QUERY_DIM_3),
+            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                "The current layout is %s, attention out shape dim(%zu) should be 3!", inputLayoutStr.c_str(),
+                tempOut->GetStorageShape().GetDimNum()), return ge::GRAPH_FAILED);
         queryD = tempQ->GetStorageShape().GetDim(QUERY_DIM_2);
         valueD = tempV->GetStorageShape().GetDim(VALUE_DIM_2);
         OPS_ERR_IF(((queryD == valueD) && (tempQ->GetStorageShape() != tempOut->GetStorageShape())),
             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), 
-            "Layout is TND and Query shape size[%ld, %ld, %ld] does NOT match Attention Out shape size[%ld, %ld, %ld]!",
-            tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(QUERY_DIM_2),
-            tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(OUT_DIM_2)),
+                "Layout is TND and Query shape size[%ld, %ld, %ld] does NOT match Attention Out shape size[%ld, %ld, %ld]!",
+                tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(QUERY_DIM_2),
+                tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(OUT_DIM_2)),
             return ge::GRAPH_FAILED);
 #endif
     } else if (inputLayoutStr == "BSH") {
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != QUERY_DIM_3),
-            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 3!"),
-            return ge::GRAPH_FAILED);
+            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                "The current layout is %s, input query shape dim(%zu) should be 3!", inputLayoutStr.c_str(),
+                tempQ->GetStorageShape().GetDimNum()), return ge::GRAPH_FAILED);
+        OPS_ERR_IF((tempOut->GetStorageShape().GetDimNum() != QUERY_DIM_3),
+            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                "The current layout is %s, attention out shape dim(%zu) should be 3!", inputLayoutStr.c_str(),
+                tempOut->GetStorageShape().GetDimNum()), return ge::GRAPH_FAILED);
         queryD = tempQ->GetStorageShape().GetDim(QUERY_DIM_2) / tempN;
         valueD = tempV->GetStorageShape().GetDim(VALUE_DIM_2) / tempKVN;
         OPS_ERR_IF(((queryD == valueD) && (tempQ->GetStorageShape() != tempOut->GetStorageShape())),
             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), 
-            "Layout is BSH and Query shape size[%ld, %ld, %ld] does NOT match Attention Out shape size[%ld, %ld, %ld]!",
-            tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(QUERY_DIM_2),
-            tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(OUT_DIM_2)),
+                "Layout is BSH and Query shape size[%ld, %ld, %ld] does NOT match Attention Out shape size[%ld, %ld, %ld]!",
+                tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(QUERY_DIM_2),
+                tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(OUT_DIM_2)),
             return ge::GRAPH_FAILED);
     } else if (inputLayoutStr == "BNSD_BSND" || inputLayoutStr == "BNSD" || inputLayoutStr == "BSND") {
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != QUERY_DIM_4),
+            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                "The current layout is %s, input query shape dim(%zu) should be 4!", inputLayoutStr.c_str(),
+                tempQ->GetStorageShape().GetDimNum()), return ge::GRAPH_FAILED);
+        OPS_ERR_IF((tempOut->GetStorageShape().GetDimNum() != QUERY_DIM_4),
             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), 
-            "The current layout is %s, input shape dim should be 4, but the input shape dim is %zu!", 
-            inputLayoutStr.c_str(), tempQ->GetStorageShape().GetDimNum()),
-            return ge::GRAPH_FAILED);
+                "The current layout is %s, attention out shape dim(%zu) should be 4!",inputLayoutStr.c_str(),
+                tempOut->GetStorageShape().GetDimNum()), return ge::GRAPH_FAILED);
         queryD = tempQ->GetStorageShape().GetDim(QUERY_DIM_3);
         valueD = tempV->GetStorageShape().GetDim(VALUE_DIM_3);
         if (inputLayoutStr == "BNSD_BSND") {
@@ -582,15 +616,15 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
                 (tempQ->GetStorageShape().GetDim(QUERY_DIM_2) != tempOut->GetStorageShape().GetDim(1)) ||
                 (tempQ->GetStorageShape().GetDim(QUERY_DIM_3) != tempOut->GetStorageShape().GetDim(OUT_DIM_3)))),
             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), 
-            "Layout is BNSD_BSND and Query shape size[%ld, %ld, %ld, %ld] does NOT match Attention Out shape size[%ld, %ld, %ld, %ld]!",
-            tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(QUERY_DIM_2), tempQ->GetStorageShape().GetDim(QUERY_DIM_3),
-            tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(OUT_DIM_2), tempOut->GetStorageShape().GetDim(OUT_DIM_3)),
+                "Layout is BNSD_BSND and Query shape size[%ld, %ld, %ld, %ld] does NOT match Attention Out shape size[%ld, %ld, %ld, %ld]!",
+                tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(QUERY_DIM_2), tempQ->GetStorageShape().GetDim(QUERY_DIM_3),
+                tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(OUT_DIM_2), tempOut->GetStorageShape().GetDim(OUT_DIM_3)),
             return ge::GRAPH_FAILED);
         } else if (inputLayoutStr == "BNSD") {
             OPS_ERR_IF(((queryD == valueD) && (tempQ->GetStorageShape() != tempOut->GetStorageShape())),
                 OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is BNSD and Query shape size[%ld, %ld, %ld, %ld] does NOT match Attention Out shape size[%ld, %ld, %ld, %ld]!",
-                tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(QUERY_DIM_2), tempQ->GetStorageShape().GetDim(QUERY_DIM_3),
-                tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(OUT_DIM_2), tempOut->GetStorageShape().GetDim(OUT_DIM_3)),
+                    tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1), tempQ->GetStorageShape().GetDim(QUERY_DIM_2), tempQ->GetStorageShape().GetDim(QUERY_DIM_3),
+                    tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(OUT_DIM_2), tempOut->GetStorageShape().GetDim(OUT_DIM_3)),
                 return ge::GRAPH_FAILED);
         }
     } else {

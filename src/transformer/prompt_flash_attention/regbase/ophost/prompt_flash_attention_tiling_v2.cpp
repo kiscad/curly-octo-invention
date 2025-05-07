@@ -377,8 +377,8 @@ bool PromptFlashAttentionTilingV2::GetAndCheckRopeShape(ContextParamsForPFATilin
     return true;
 }
 
-bool PromptFlashAttentionTilingV2::CheckQueryOutParamsConsistency(ContextParamsForPFATiling& contextKeyParams,
-    const gert::StorageShape* queryShape, const gert::StorageShape* outShape) {
+bool PromptFlashAttentionTilingV2::CheckQueryOutParamsConsistency(const ContextParamsForPFATiling& contextKeyParams,
+    const gert::StorageShape* queryShape, const gert::StorageShape* outShape) const {
     const size_t queryDimNum = queryShape->GetStorageShape().GetDimNum();
     const size_t outDimNum = outShape->GetStorageShape().GetDimNum();
     int64_t tmpqueryDim = 0;
@@ -1343,7 +1343,7 @@ bool PromptFlashAttentionTilingV2::CheckPrefix(ContextParamsForPFATiling& contex
     return true;
 }
 
-bool PromptFlashAttentionTilingV2::CheckActSeq(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo, PFAShapeInfo& keyShapeInfo) {
+bool PromptFlashAttentionTilingV2::CheckActSeq(const ContextParamsForPFATiling& contextKeyParams, const PFAShapeInfo& queryShapeInfo) const {
     if (inputLayout != InputLayout::TND) {
         return true;
     }
@@ -1372,16 +1372,24 @@ bool PromptFlashAttentionTilingV2::CheckActSeq(ContextParamsForPFATiling& contex
     for (uint32_t i = LOOP_BEGIN_NUM; i < batchSize; ++i) {
         int64_t curActSeq = actSeqLen->GetData<int64_t>()[i];
         int64_t curActSeqKV = actSeqLenKV->GetData<int64_t>()[i];
-        OPS_ERR_IF(curActSeq < lastActSeq,
+        OPS_ERR_IF(curActSeq < 0,
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSeqLengths[%u] = %ld, should >= 0",
+                i, curActSeq),
+            return false);
+        OPS_ERR_IF(((i >= 1) && (curActSeq < lastActSeq)),
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "When layout is TND, Actual_seq_lengths must be not decreasing, but it's not at %u, actSeqLen[%u]=%ld, actSeqLen[%u]=%ld",
-                i, i, curActSeq, i-1, lastActSeq),
+                "When layout is TND, actualSeqLengths must not be decreasing, but actSeqLen[%u]=%ld is smaller than actSeqLen[%u]=%ld",
+                i, curActSeq, i - 1, lastActSeq),
+            return false);
+        OPS_ERR_IF(curActSeqKV < 0,
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actualSeqLengthsKv[%u] = %ld, should >= 0",
+                i, curActSeqKV),
             return false);
         if (!enablePA) {
-            OPS_ERR_IF(curActSeqKV < lastActSeqKV,
+            OPS_ERR_IF(((i >= 1) && (curActSeqKV < lastActSeqKV)),
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "When layout is TND, Actual_seq_lengths_kv must be not decreasing, but it's not at %u, actSeqLenKV[%u]=%ld, actSeqLenKV[%u]=%ld",
-                    i, i, curActSeqKV, i-1, lastActSeqKV),
+                    "When layout is TND, actualSeqLengthsKv must not be decreasing, but actSeqLenKV[%u]=%ld is smaller than actSeqLenKV[%u]=%ld",
+                    i, curActSeqKV, i - 1, lastActSeqKV),
                 return false);
         }    
         lastActSeq = curActSeq;
@@ -1484,13 +1492,13 @@ bool PromptFlashAttentionTilingV2::CheckPATypeAndShape(ContextParamsForPFATiling
     // check blockTable shape is nullptr
     OPS_ERR_IF(blockTableShape == nullptr,
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "blockTable can't be nullptr when PA enable"),
-        return ge::GRAPH_FAILED);
+        return false);
     
     // check blockTable each dim cannot be 0
     OPS_ERR_IF(blockTableShape->GetStorageShape().GetShapeSize() == 0,
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "blockTable each dim can't be 0, blockTable Shape [%ld, %ld].",
             blockTableShape->GetStorageShape().GetDim(0), blockTableShape->GetStorageShape().GetDim(1)),
-        return ge::GRAPH_FAILED);
+        return false);
 
     // check Dtype
     ge::DataType blockTableType = contextKeyParams.blockTableType;
@@ -1789,6 +1797,9 @@ bool PromptFlashAttentionTilingV2::ParseActualSeqLengths(ContextParamsForPFATili
     actSeqLenKVDims = (actSeqLenDataKV != nullptr) ? actSeqLenDataKV->GetShapeSize() : 0;
 
     if (inputLayout == InputLayout::TND) {
+        if ((actSeqLenData == nullptr) || (actSeqLenDataKV == nullptr)) {
+            return false;
+        }
         middleActualSeqLengths = static_cast<uint32_t>(actSeqLenData->GetData<int64_t>()[lenDims-1]);
     }
     for (uint32_t i = LOOP_BEGIN_NUM; i < lenDims; i++) {
@@ -2886,43 +2897,43 @@ void PromptFlashAttentionTilingV2::GetPreNextTokensLeftUp(PromptFlashAttentionTi
 }
 
 void PromptFlashAttentionTilingV2::UpdateTilingKeyMatmulCfg(uint64_t& tilingKey) {
-    constexpr uint64_t TilingKeySplitCoreNBSVectorValue = 0;
-    constexpr uint64_t TilingKeySplitCoreNBSCubeValue = static_cast<uint64_t>(1e6); // Position 6
+    constexpr uint64_t tilingKeySplitCoreNBSVectorValue = 0;
+    constexpr uint64_t tilingKeySplitCoreNBSCubeValue = static_cast<uint64_t>(1e6); // Position 6
 
     if (splitCoreMode == SplitCoreMode::SPLIT_NBS_VECTOR) {
-        tilingKey += TilingKeySplitCoreNBSVectorValue;
+        tilingKey += tilingKeySplitCoreNBSVectorValue;
     } else if (splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE) {
-        tilingKey += TilingKeySplitCoreNBSCubeValue;
+        tilingKey += tilingKeySplitCoreNBSCubeValue;
     } else {
-        tilingKey += TilingKeySplitCoreNBSVectorValue;
+        tilingKey += tilingKeySplitCoreNBSVectorValue;
     }
 }
 
 void PromptFlashAttentionTilingV2::UpdateTilingKeyMaskCfg(PromptFlashAttentionTilingData& tilingData,
     uint64_t& tilingKey) {
-    constexpr uint64_t TilingKeyDisableMask = 0;
-    constexpr uint64_t TilingKeyEnableMaskNoBand = static_cast<uint64_t>(1e8); // Position 8
-    constexpr uint64_t TilingKeyEnableMaskBand = static_cast<uint64_t>(2e8);
+    constexpr uint64_t tilingKeyDisableMask = 0;
+    constexpr uint64_t tilingKeyEnableMaskNoBand = static_cast<uint64_t>(1e8); // Position 8
+    constexpr uint64_t tilingKeyEnableMaskBand = static_cast<uint64_t>(2e8);
 
     if (tilingData.promptAttentionBaseParams.get_useMask() == 0U) {
-        tilingKey += TilingKeyDisableMask;
+        tilingKey += tilingKeyDisableMask;
     } else if (tilingData.promptAttentionBaseParams.get_useMask() == 1U
         && tilingData.promptAttentionBaseParams.get_sparseMode() == SPARSE_MODE_BAND) {
-        tilingKey += TilingKeyEnableMaskBand;
+        tilingKey += tilingKeyEnableMaskBand;
     } else {
-        tilingKey += TilingKeyEnableMaskNoBand;
+        tilingKey += tilingKeyEnableMaskNoBand;
     }
 }
 
 void PromptFlashAttentionTilingV2::UpdateTilingKeyPseCfg(PromptFlashAttentionTilingData& tilingData,
     uint64_t& tilingKey) {
-    constexpr uint64_t TilingKeyDisablePse = 0;
-    constexpr uint64_t TilingKeyEnablePse = static_cast<uint64_t>(1e9); // Position 9
+    constexpr uint64_t tilingKeyDisablePse = 0;
+    constexpr uint64_t tilingKeyEnablePse = static_cast<uint64_t>(1e9); // Position 9
 
     if (usePseShift == 0U) {
-        tilingKey += TilingKeyDisablePse;
+        tilingKey += tilingKeyDisablePse;
     } else if (usePseShift == 1U) {
-        tilingKey += TilingKeyEnablePse;
+        tilingKey += tilingKeyEnablePse;
     }
 }
 
@@ -2949,42 +2960,42 @@ void PromptFlashAttentionTilingV2::UpdateTilingKeyDSizeConst(PromptFlashAttentio
 
 void PromptFlashAttentionTilingV2::UpdateTilingKeySInnerConst(PromptFlashAttentionTilingData &tilingData,
     uint64_t& tilingKey) {
-    constexpr uint64_t TilingKeySInnerConstValue128 = static_cast<uint64_t>(1e13); // Position 13
-    constexpr uint64_t TilingKeySInnerConstValue256 = static_cast<uint64_t>(2e13);
+    constexpr uint64_t tilingKeySInnerConstValue128 = static_cast<uint64_t>(1e13); // Position 13
+    constexpr uint64_t tilingKeySInnerConstValue256 = static_cast<uint64_t>(2e13);
 
     if (tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize() == 128) { // 128: sinner is 128
-        tilingKey += TilingKeySInnerConstValue128;
+        tilingKey += tilingKeySInnerConstValue128;
     } else if (tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize() == 256) { // 256: sinner is 256
-        tilingKey += TilingKeySInnerConstValue256;
+        tilingKey += tilingKeySInnerConstValue256;
     }
 }
 
 void PromptFlashAttentionTilingV2::UpdateTilingKeySOuterConst(PromptFlashAttentionTilingData &tilingData,
     uint64_t& tilingKey) {
-    constexpr uint64_t TilingKeySOuterConstValue64  = static_cast<uint64_t>(1e14); // Position 14
-    constexpr uint64_t TilingKeySOuterConstValue96  = static_cast<uint64_t>(2e14);
-    constexpr uint64_t TilingKeySOuterConstValue128 = static_cast<uint64_t>(3e14);
+    constexpr uint64_t tilingKeySOuterConstValue64  = static_cast<uint64_t>(1e14); // Position 14
+    constexpr uint64_t tilingKeySOuterConstValue96  = static_cast<uint64_t>(2e14);
+    constexpr uint64_t tilingKeySOuterConstValue128 = static_cast<uint64_t>(3e14);
 
     if (!isConstantization) {
         return;
     }
     if (ascendPlatformInfo.socVersion == platform_ascendc::SocVersion::ASCEND910_55) {
         if (tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() == 64) {  // 64:souter32
-            tilingKey += TilingKeySOuterConstValue64;
+            tilingKey += tilingKeySOuterConstValue64;
         } else if (tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() == 96) {  // 96:souter48*2
-            tilingKey += TilingKeySOuterConstValue96;
+            tilingKey += tilingKeySOuterConstValue96;
         } else if (tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() == 128) {  // 128:souter64*2
-            tilingKey += TilingKeySOuterConstValue128;
+            tilingKey += tilingKeySOuterConstValue128;
         }
         return;
     }
     // SAMEAB calculates the souter from the cube kernel perspective, which is twice the souter from the vector kernel perspective.
     if (tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() * 2 == 64) { // 64: souter32
-        tilingKey += TilingKeySOuterConstValue64;
+        tilingKey += tilingKeySOuterConstValue64;
     } else if (tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() * 2 == 96) { // 96: souter48*2
-        tilingKey += TilingKeySOuterConstValue96;
+        tilingKey += tilingKeySOuterConstValue96;
     } else if (tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() * 2 == 128) { // 128: souter64*2
-        tilingKey += TilingKeySOuterConstValue128;
+        tilingKey += tilingKeySOuterConstValue128;
     }
 }
 
@@ -3486,7 +3497,7 @@ ge::graphStatus PromptFlashAttentionTilingV2::CheckSingleAttribute(ContextParams
     }
 
     // actSeq check
-    if (!CheckActSeq(contextKeyParams, queryShapeInfo, keyShapeInfo)){
+    if (!CheckActSeq(contextKeyParams, queryShapeInfo)){
         OPS_LOG_E(contextKeyParams.opName, "Check actual sequence failed!");
         return ge::GRAPH_FAILED;
     }
@@ -3565,7 +3576,7 @@ ge::graphStatus PromptFlashAttentionTilingV2::CheckCrossoverAttribute(ContextPar
 }
 
 ge::graphStatus PromptFlashAttentionTilingV2::AdjustTilingData(ContextParamsForPFATiling& contextKeyParams,
-    PFAShapeInfo& queryShapeInfo, PromptFlashAttentionTilingData& tilingData) {
+    PromptFlashAttentionTilingData& tilingData) {
     uint32_t sOuterFactor = 0;
     uint32_t sInnerFactor = 0;
     uint32_t softmaxSInnerFactor = 0;
@@ -3590,8 +3601,8 @@ ge::graphStatus PromptFlashAttentionTilingV2::AdjustTilingData(ContextParamsForP
 }
 
 ge::graphStatus PromptFlashAttentionTilingV2::ComputeTilingData(ContextParamsForPFATiling& contextKeyParams,
-    PFAShapeInfo& queryShapeInfo, uint32_t sKV, std::vector<int64_t>& actualSeqLengths, 
-    std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData) {
+    std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV,
+    PromptFlashAttentionTilingData& tilingData) {
     // Compute tiling data.
     if (splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE || (splitCoreMode == SplitCoreMode::SPLIT_NBS_VECTOR && ascendPlatformInfo.socVersion == platform_ascendc::SocVersion::ASCEND910_55)) {
         bool isAttenMaskUsed = (contextKeyParams.attentionMaskShape != nullptr);
@@ -3695,14 +3706,14 @@ ge::graphStatus PromptFlashAttentionTilingV2::RunBigKernelTilingWithParams(Conte
     // Whether to enable constant templates
     InferConstantization();
 
-    if (AdjustTilingData(contextKeyParams, queryShapeInfo, tilingData) != ge::GRAPH_SUCCESS) {
+    if (AdjustTilingData(contextKeyParams, tilingData) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
 
     // DN check
     GetEnableDN(contextKeyParams, tilingData, queryShapeInfo, valueShapeInfo, actualSeqLengths, actualSeqLengthsKV);
 
-    if (ComputeTilingData(contextKeyParams, queryShapeInfo, keyShapeInfo.s, actualSeqLengths, actualSeqLengthsKV,
+    if (ComputeTilingData(contextKeyParams, actualSeqLengths, actualSeqLengthsKV,
         tilingData) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
