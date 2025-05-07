@@ -1288,6 +1288,10 @@ void FlashAttentionScoreConstTiling::SetSparseParamsRegbase(int64_t maxCoreNum)
 ge::graphStatus FlashAttentionScoreConstTiling::DoOpTiling()
 {
     OPS_LOG_D(context_, "try template[%s]", templateName);
+    OPS_ERR_IF(dSize > HEAD_DIM_MAX_VALUE,
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "query or key dSize is not in range:(0, 512]"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(dSizeV > HEAD_DIM_MAX_VALUE,
+               OPS_REPORT_VECTOR_INNER_ERR(opName, "value dSize is not in range:(0, 512]"), return ge::GRAPH_FAILED);
     CalcDBasicBlock();
     CalcDVBasicBlock();
     CalcS1S2BasicBlock();
@@ -2102,11 +2106,6 @@ protected:
             OPS_LOG_D(opName, "Current soc version is not platform_ascendc::SocVersion::ASCEND910_95.");
             return false;
         }
-        if (dSize > HEAD_DIM_MAX_VALUE || dSizeV > HEAD_DIM_MAX_VALUE) {
-            OPS_LOG_E(opName, "DSize is not in range:(0, 512]. This shape[s1:%ld, s2:%ld, d:%ld, dSizeV:%ld] is not supported.",
-                      s1Size, s2Size, dSize, dSizeV);
-            return false;
-        }
 
         return true;
     }
@@ -2331,11 +2330,6 @@ protected:
             return false;
         }
         if (tilingKeyLayout != LayoutType::LAYOUT_TND) {
-            return false;
-        }
-        if (dSize > HEAD_DIM_MAX_VALUE || dSizeV > HEAD_DIM_MAX_VALUE) {
-            OPS_LOG_E(opName, "DSize is not in range:(0, 512]. This shape[s1:%ld, s2:%ld, d:%ld, dSizeV:%ld] is not supported.",
-                      s1Size, s2Size, dSize, dSizeV);
             return false;
         }
         return true;

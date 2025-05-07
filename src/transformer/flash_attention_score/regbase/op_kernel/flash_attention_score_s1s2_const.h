@@ -493,20 +493,6 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Init(
         // 初始化unpack
         actualSeqQlenAddr = actualSeqLengths;
         actualSeqKvlenAddr = actualSeqLengthsKv;
-        int64_t actualS1Len;
-        int64_t actualS2Len;
-        for (int64_t i = 0; i < this->tilingData->inputParamsRegbase.bSize; ++i) {
-            GetSeqQlenKvlenByBoidx(i, actualS1Len, actualS2Len);
-            if (actualS2Len == 0 && actualS1Len != 0) {
-                int64_t accumSize = (i == 0) ? 0 : ((__gm__ int64_t *)actualSeqQlenAddr)[i - 1];
-                AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * constInfo.n2GDv],
-                                             actualS1Len * constInfo.n2GDv, static_cast<INPUT_T>(0.0));
-                AscendC::InitOutput<float>(this->softmaxMaxGm[accumSize * constInfo.n2G * 8],
-                                           actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
-                AscendC::InitOutput<float>(this->softmaxSumGm[accumSize * constInfo.n2G * 8],
-                                           actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
-            }
-        }
     }
     this->InitBuffer();
 }
@@ -1119,6 +1105,15 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::CalS1Ou
             this->boIdx++;
             continue;
         }
+        if (actualS2Len == 0 && actualS1Len != 0) {
+            int64_t accumSize = (i == 0) ? 0 : ((__gm__ int64_t *)actualSeqQlenAddr)[i - 1];
+            AscendC::InitOutput<OUTPUT_T>(this->attentionOutGm[accumSize * constInfo.n2GDv],
+                                          actualS1Len * constInfo.n2GDv, static_cast<OUTPUT_T>(0.0));
+            AscendC::InitOutput<float>(this->softmaxMaxGm[accumSize * constInfo.n2G * 8],
+                                       actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
+            AscendC::InitOutput<float>(this->softmaxSumGm[accumSize * constInfo.n2G * 8],
+                                       actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
+        }
         break;
     }
 }
@@ -1154,7 +1149,6 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
         this->n2oIdx = actualS1Outersize / tmpS1Outersize / this->tilingData->inputParamsRegbase.gSize;
         this->goIdx = actualS1Outersize / tmpS1Outersize % this->tilingData->inputParamsRegbase.gSize;
         this->s1oIdx = actualS1Outersize % tmpS1Outersize;
-        GetSeqQlenKvlenByBoidx(this->boIdx, constInfo.s1Size, constInfo.s2Size);
     } else {
         this->boIdx = multiCoreInnerIdx / constInfo.n2GS1o;
         this->n2oIdx = multiCoreInnerIdx % constInfo.n2GS1o / constInfo.gS1o;
@@ -1199,6 +1193,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetRunI
     runInfo.s2LoopLimit = s2LoopLimit;
 
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
+        GetSeqQlenKvlenByBoidx(this->boIdx, constInfo.s1Size, constInfo.s2Size);
         runInfo.b1SSOffset = this->b1SSOffset;
         runInfo.b1SSOffsetAlign = this->b1SSOffsetAlign16;
     } else {
