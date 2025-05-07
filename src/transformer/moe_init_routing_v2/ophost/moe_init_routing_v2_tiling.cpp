@@ -58,7 +58,7 @@ const static int64_t OUTOUT_EXPERT_TOKENS_COUNT_OR_CUMSUM = 2;
 const static int64_t OUTOUT_EXPERT_TOKENS_BEFORE_CAPACITY = 3;
 const static int64_t ONE_CORE_SORT_BUFFER = 6;
 const static int64_t EXPERT_TOKENS_COUNT = 2;
-const static int64_t SIMT_UB_SIZE_BYTE = 32 * 1024;
+const static int64_t SIMT_UB_SIZE_BYTE = 40960;
 
 #define CHECK_FAIL(context, cond, ...)                                                                                 \
     do {                                                                                                               \
@@ -97,10 +97,12 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetPlatformInfo()
     aicoreParams_.blockDim = aivNum;
     uint64_t ubSizePlatForm;
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSizePlatForm);
-    aicoreParams_.ubSize = ubSizePlatForm;
-    regBase = ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95;
-    if (regBase) {
-        aicoreParams_.ubSize = ubSizePlatForm - SIMT_UB_SIZE_BYTE;
+    aicoreParams_.ubSize = ubSizePlatForm - SIMT_UB_SIZE_BYTE;
+    mrgSortListMaxElement = 2048;   // DAVID下，单词搬运最大元素个数2048
+    regBase = (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95);
+    if (!regBase) {
+        aicoreParams_.ubSize = ubSizePlatForm;
+        mrgSortListMaxElement = 2040;   // 单词搬运最大元素个数2040
     }
     moeInitRoutingTilingData.set_coreNum(aivNum);
     return ge::GRAPH_SUCCESS;
