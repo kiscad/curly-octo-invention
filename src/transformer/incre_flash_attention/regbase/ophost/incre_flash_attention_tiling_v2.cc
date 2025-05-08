@@ -1863,7 +1863,8 @@ void IFATilingV2::SetSparseStartIdx(const std::vector<int64_t>& sparseValidArray
 
 void IFATilingV2::GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualSeqLengthsKV, uint32_t bIdx) {
   if (actualSeqLenFlag_  && actualLenDims_ > 0 && context_->actualSeqLengths.tensor->GetData<int64_t>() != nullptr) { // kvLengths
-    actualSeqLengthsKV = context_->actualSeqLengths.tensor->GetData<int64_t>()[bIdx];
+    actualSeqLengthsKV = actualLenDims_ == 1 ? context_->actualSeqLengths.tensor->GetData<int64_t>()[0] :
+      context_->actualSeqLengths.tensor->GetData<int64_t>()[bIdx];
   } else {
     actualSeqLengthsKV = kvListSeqLens_.size() == 1 ? kvListSeqLens_[0] : kvListSeqLens_[bIdx];
   }
