@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "aclnn_flash_attention_score_grad_regbase.h"
+#include "aclnn_flash_attention_score_grad_v3.h"
 #include "../../ophost/flash_attention_score_grad.h"
 #include "aclnn/aclnn_base.h"
 #include "aclnn_kernels/cast.h"
