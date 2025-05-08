@@ -24,7 +24,6 @@
 #include "kernel_tiling/kernel_tiling.h"
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
-#include "../../kernel_data_copy_transpose.h"
 
 template<typename T>
 class PromptFlashAttentionZeroOutPut {

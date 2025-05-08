@@ -24,7 +24,6 @@
 #include "lib/matmul_intf.h"
 #include "lib/../impl/matmul/policy/matmul_policy.h"
 #include "kernel_tiling/kernel_tiling.h"
-#include "../../../kernel_data_copy_transpose.h"
 // PFATODO ConstPolicySelector放到matmul_modules后，可以不include这些头文件
 #include "../matmul_modules/pfa_matmul_policy.h"
 
@@ -57,8 +56,6 @@ constexpr static uint32_t NEGATIVE_MIN_VAULE_FP16 = 0xC77FE000;
 constexpr static uint32_t NEGATIVE_MAX_VAULE_FP32 = 0x7F7FFFFF;
 
 constexpr static int64_t SPARSE_MODE_INT_MAX = 2147483647;
-
-constexpr event_t NULL_EVENT = static_cast<event_t>(INVALID_TEVENTID);
 
 __aicore__ inline constexpr MatmulConfig GetPFANormalConfig() {
     MatmulShapeParams shapeParams = {0, 0, 0, 0, 0, 0};
