@@ -101,6 +101,7 @@ private:
 
 private:
     typename mmType::MT& mm;
+    const uint32_t HALF_ALIGN = 16;
     GlobalTensor<DTYPE_X_DEV_A8W4MSD> xGm;
     GlobalTensor<DTYPE_WEIGHT_DEV_A8W4MSD> weightGm;
     GlobalTensor<DTYPE_BIAS_A8W4MSD> biasGm;  // for 8 * weight
@@ -303,7 +304,13 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::VectorCompute(uint32_t groupId
             LocalTensor<cT::T> mmOutLocal = vecInQueue.AllocTensor<cT::T>();
             DataCopyPad2DA8W4(mmOutLocal, mmOutGm[mmOutOffset + offsetM * 2 * curVecBaseN],
                           curVecBaseM, curVecBaseN, curVecBaseN * 2);   // 2: 2 lines int4 to 1 line int8
-            DataCopyPad2DA8W4(mmOutLocal[curVecBaseM * alignBaseN],
+            uint32_t targetAddr;
+            if constexpr (mmType::BT::format == CubeFormat::ND) {
+                targetAddr = (curVecBaseM * alignBaseN + HALF_ALIGN - 1) / HALF_ALIGN * HALF_ALIGN;
+            } else {
+                targetAddr = curVecBaseM * alignBaseN;
+            }
+            DataCopyPad2DA8W4(mmOutLocal[targetAddr],
                           mmOutGm[mmOutOffset + (offsetM * 2 + 1) * curVecBaseN],
                           curVecBaseM, curVecBaseN, curVecBaseN * 2);    // 2: 2 lines int4 to 1 line int8
             vecInQueue.EnQue(mmOutLocal);
@@ -323,14 +330,25 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::ComputeDequantAndActivate(MNCo
 {
     uint32_t computeSize = curVecBaseM * alignBaseN;
     LocalTensor<cT::T> mmOutInUb = vecInQueue.DeQue<cT::T>();
-
-    Cast(buffer1, mmOutInUb, RoundMode::CAST_NONE, computeSize * 2);  // 2: in pre process, x has been splited to [2m,n]
+    uint32_t castSize;
+    if constexpr (mmType::BT::format == CubeFormat::ND) {
+        castSize = computeSize + (computeSize + HALF_ALIGN - 1) / HALF_ALIGN * HALF_ALIGN;
+    } else {
+        castSize = computeSize * 2;
+    }
+    Cast(buffer1, mmOutInUb, RoundMode::CAST_NONE, castSize);
     PipeBarrier<PIPE_V>();
     vecInQueue.FreeTensor(mmOutInUb);
     const float RIGHT_MOVE = 16.0f;         // right move int4 to int8
     Muls(buffer2, buffer1, RIGHT_MOVE, computeSize);
     PipeBarrier<PIPE_V>();
-    Add(buffer3, buffer1[computeSize], buffer2, computeSize);
+    uint32_t addStartAddr;
+    if constexpr (mmType::BT::format == CubeFormat::ND) {
+        addStartAddr = (computeSize + HALF_ALIGN - 1) / HALF_ALIGN * HALF_ALIGN;
+    } else {
+        addStartAddr = computeSize;
+    }
+    Add(buffer3, buffer1[addStartAddr], buffer2, computeSize);
     PipeBarrier<PIPE_V>();
     uint32_t loop = alignBaseN / 64; // 256B为64个float，alignBaseN需约束为64倍数
     uint8_t blkStride = static_cast<uint8_t>(alignBaseN * sizeof(float) / 32);  //32: 单位32B
