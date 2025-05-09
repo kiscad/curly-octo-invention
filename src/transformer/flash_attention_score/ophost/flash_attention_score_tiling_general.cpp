@@ -4313,7 +4313,7 @@ protected:
 };
 
 // NOTE manually initialize tiling data in hostapi scenario in highest priority template
-REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingDropMask, 0);
+REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingDropMask, 90);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionVarLenScoreTiling, 94);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1s2Bn2gs1SameAB, 95);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1s2Bn2gs1, 96);

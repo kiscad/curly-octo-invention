@@ -2841,7 +2841,7 @@ protected:
 };
 
 
-REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingVarLenConst, 92);
-REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1S2Const, 93);
+REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingVarLenConst, 82);
+REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1S2Const, 83);
 } // namespace FA
 } // namespace optiling
