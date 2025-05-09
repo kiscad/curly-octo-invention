@@ -156,16 +156,6 @@ protected:
         std::vector<int64_t>& actualSeqLengthsKV, bool isAttenMaskUsed);
     void InferSplitCoreMode();
     void InferConstantization();
-    void GetRectangleFactor(uint32_t seqFactorThreshold, std::queue<uint32_t>& sQueue, int32_t threshold = 16);
-    void AdjustBasicBlock(PromptFlashAttentionTilingData& tilingData, uint32_t& sOuterFactor);
-    void PromptFlashAttentionSetTensorSize(PromptFlashAttentionTilingData& tilingData,
-        PromptAttentionSingleCoreTensorSize& tensorSize, uint32_t sOuterFactor, uint32_t sInnerFactor);
-    bool PromptFlashAttentionCheckArgsLegal(PromptFlashAttentionTilingData& tilingData, int64_t ubSize, int64_t l1Size,
-        int64_t l0CSize, uint32_t typeByteSize, uint32_t& sOuterFactor, uint32_t sInnerFactor, bool& updateDiv,
-        uint32_t maskTypeSize, uint32_t dSplitFactor);
-    bool AdjustCVTiling(uint32_t d, uint32_t n, int64_t middleActualSeqLengths, int64_t ubSize, int64_t l1Size,
-        int64_t l0CSize, uint32_t maskElemSize, uint32_t& sOuterFactor, uint32_t& sInnerFactor,
-        PromptFlashAttentionTilingData& tilingData);
     bool AdjustCVTilingCVDiff(int64_t ubSize, int64_t l1Size, int64_t l0CSize, uint32_t maskElemSize,
         uint32_t& sOuterFactor, uint32_t& sInnerFactor, uint32_t& softmaxSOuterFactor,
         PromptFlashAttentionTilingData& tilingData);
@@ -176,21 +166,11 @@ protected:
     bool PromptFlashAttentionCheckBmm1(PromptFlashAttentionTilingData& tilingData, TCubeTiling& bmm1TilingData,
         int64_t l1SizeRemain, int64_t l0CSize, uint32_t sOuterFactor, uint32_t sInnerFactor, bool allGM=false,
         bool autoBaseMNK=false);
-    bool PromptFlashAttentionCVDiffSetTensorSize(PromptFlashAttentionTilingData& tilingData,
-        PromptAttentionSingleCoreTensorSize& tensorSize, uint32_t sOuterFactor, uint32_t sInnerFactor,
-        uint32_t softmaxSOuterFactor);
-    bool FindOptimalTilingSouter(PromptFlashAttentionTilingData& tilingData, uint32_t& sOuterFactor,
-        uint32_t &sInnerFactor, uint32_t &softmaxSOuterFactor, int64_t ubSize, uint32_t typeByteSize,
-        uint32_t maskTypeSize);
-    bool FindOptimalTilingBasicBLock(PromptFlashAttentionTilingData& tilingData, uint32_t& sOuterFactor,
-        uint32_t &sInnerFactor, uint32_t &softmaxSOuterFactor, int64_t ubSize, uint32_t typeByteSize,
-        uint32_t maskTypeSize);
     bool PromptFlashAttentionCheckBmm2(PromptFlashAttentionTilingData& tilingData, TCubeTiling& bmm2TilingData,
         int64_t l1SizeRemain, int64_t l0CSize, uint32_t sOuterFactor, uint32_t sInnerFactor, uint32_t dSplitFactor,
         bool allGM=false, bool autoBaseMNK=false);
-    bool PromptFlashAttentionComputeCVDiffParams(PromptFlashAttentionTilingData& tilingData, int64_t ubSize,
-        int64_t l1Size, int64_t l0CSize, uint32_t typeByteSize, uint32_t& sOuterFactor, uint32_t &sInnerFactor,
-        uint32_t maskTypeSize, uint32_t &softmaxSOuterFactor);
+    bool PromptFlashAttentionComputeCVDiffParams(PromptFlashAttentionTilingData& tilingData,
+        int64_t l1Size, int64_t l0CSize, uint32_t& sOuterFactor, uint32_t &sInnerFactor);
     void GetPreNextTokensLeftUp(PromptFlashAttentionTilingData& tilingData, int64_t actualSeqLength, 
         int64_t actualSeqLengthKV, int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp);
     void UpdateTilingKeyMatmulCfg(uint64_t& tilingKey);
@@ -204,7 +184,6 @@ protected:
     void UpdateTilingKeyFlag(ContextParamsForPFATiling& contextKeyParams, uint64_t& tilingKey);
     bool TilingGetTilingKeyAttentionAscendC(uint64_t& tilingKey, ContextParamsForPFATiling& contextKeyParams,
         PromptFlashAttentionTilingData &tilingData);
-    bool PromptFlashAttentionApiTiling(PromptFlashAttentionTilingData& tilingData, uint32_t typeSize);
     size_t GetPFAWorkSpaceSize(PromptFlashAttentionTilingData& tilingData);
     ge::graphStatus SetPlatMemoryInfo(ContextParamsForPFATiling& contextKeyParams);
     ge::graphStatus SetAttributeInfo(ContextParamsForPFATiling& contextKeyParams);
@@ -275,12 +254,8 @@ protected:
     int32_t blockTableDim2 = 1;
     int32_t paBlockNumSum = 1;
     uint32_t maskTypeByteNum = 0;
-    uint32_t maxQuerySeq = 0;
-    int64_t apiTmpSize = 1;
-    uint32_t softmaxDataTypeNZ_ = FLOAT32SIZE;
     uint32_t softmaxDataTypeSize = FLOAT32SIZE; // BF16 calculates through FP32
     platform_ascendc::SocVersion curShortSocName;
-    uint32_t dataTypeSize_ = 4;
     uint32_t layoutType = 0;
     uint32_t paLayoutType = 0;
     int64_t sparsePreTokens = 0;
@@ -288,7 +263,6 @@ protected:
     int32_t sparseModeVal = 0;
     SplitCoreMode splitCoreMode = SplitCoreMode::SPLIT_NBS_VECTOR;
     bool isConstantization = false;
-    uint32_t splitD = 0;
     uint32_t splitS2 = 1; // It can only be 0 when the D axis is split
     int32_t innerPrecise = HIGH_PERFORMANCE;
     uint32_t sOuterFactorTiling = 0;
