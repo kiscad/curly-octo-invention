@@ -319,8 +319,7 @@ __aicore__ inline void PromptFlashAttentionNormalVector1<PFAT>::SoftmaxFirstComp
         uint32_t tmp = 0xFBFF; // fp16最小值
         minScalar = *((half*)&tmp);
     }
-    uint32_t srcMAlign = (PFAT::sInner == SINNER_CONST_256) ? taskParam.singleProcessSOuterSize :
-                         (((taskParam.cubeSOuterSize + 31) >> 5 << 5) / 2);
+    uint32_t srcMAlign = ((taskParam.cubeSOuterSize + 31) >> 5 << 5) / 2;
 
     ProcessVec1VfDn<computeType, T, false, PFAT::sInner>(tmpSoftmaxResUb, softmaxSumUb,
         softmaxMaxUb, mmResUb, null, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar);
@@ -341,8 +340,7 @@ __aicore__ inline void PromptFlashAttentionNormalVector1<PFAT>::SoftmaxUpdateCom
         uint32_t tmp = 0xFBFF; // fp16最小值
         minScalar = *((half*)&tmp);
     }
-    uint32_t srcMAlign = (PFAT::sInner == SINNER_CONST_256) ? taskParam.singleProcessSOuterSize :
-                         (((taskParam.cubeSOuterSize + 31) >> 5 << 5) / 2);
+    uint32_t srcMAlign = ((taskParam.cubeSOuterSize + 31) >> 5 << 5) / 2;
 
     ProcessVec1VfDn<computeType, T, true, PFAT::sInner>(tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb,
         mmResUb, softmaxExpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar);

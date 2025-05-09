@@ -462,11 +462,7 @@ __aicore__ inline void ComputeSouterParam(RunParam &runParam, const ConstParam &
         if (sOuterLoopIdx == runParam.sOuterBlockNum - 1) {
             uint32_t singleProcessCubeSOuterSizeTailV1;
             if constexpr (PFAT::useDN) { // DN场景下bmm1 split N轴，此时S1方向尾块会向上对齐32再分到vec核上，且优先分满vec0核
-                if constexpr (PFAT::sInner == SINNER_CONST_256) {
-                    singleProcessCubeSOuterSizeTailV1 = PFAT::vsOuter;
-                } else {
-                    singleProcessCubeSOuterSizeTailV1 = ((runParam.singleProcessCubeSOuterSizeTail + 31) >> 5 << 5) / 2;
-                }
+                singleProcessCubeSOuterSizeTailV1 = ((runParam.singleProcessCubeSOuterSizeTail + 31) >> 5 << 5) / 2;
                 uint32_t vec0SOuterSizeTail = (runParam.singleProcessCubeSOuterSizeTail > 16) ?
                     singleProcessCubeSOuterSizeTailV1 : runParam.singleProcessCubeSOuterSizeTail; // 当S1方向尾块小于16时，有效数据全部分布在vec0核
                 uint32_t vec1SOuterSizeTail = (runParam.singleProcessCubeSOuterSizeTail < singleProcessCubeSOuterSizeTailV1) ?

@@ -113,8 +113,7 @@ constexpr MatmulConfig CFG_SAMEAB_S1_128_S2_256_D64 = GetPFACustomConfig(
     256,   // baseM
     128,   // baseN
     64,    // baseK
-    false, // isA2B2Shared, disable L0ab double buffer
-    false  // enableSetTail
+    false  // isA2B2Shared, disable L0ab double buffer
 );
 
 constexpr MatmulConfig CFG_SAMEB_S1_128_S2_128_D64 = GetPFACustomConfig(
@@ -140,8 +139,7 @@ constexpr MatmulConfig CFG_SAMEB_S1_128_S2_256_D64 = GetPFACustomConfig(
     128,   // baseM
     64,    // baseN
     128,   // baseK
-    false, // isA2B2Shared, disable L0ab double buffer
-    false  // enableSetTail
+    false  // isA2B2Shared, disable L0ab double buffer
 );
 
 constexpr MatmulConfig CFG_SAMEAB_S1_128_S2_128_D128 = GetPFACustomConfig(
