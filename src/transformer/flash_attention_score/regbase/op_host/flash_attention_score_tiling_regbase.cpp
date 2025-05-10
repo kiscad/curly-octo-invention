@@ -31,6 +31,9 @@ static const int64_t NUM_64 = 64L;
 static const int64_t NUM_128 = 128L;
 static const int64_t NUM_192 = 192L;
 static const int64_t NUM_256 = 256L;
+static const int64_t NUM_320 = 320L;
+static const int64_t NUM_384 = 384L;
+static const int64_t NUM_448 = 448L;
 static const int64_t NUM_512 = 512L;
 static const int64_t NUM_1024 = 1024L;
 static const int64_t MIN_DN_S2 = 256L;
@@ -1918,6 +1921,9 @@ void FlashAttentionScoreConstTiling::CalcDVBasicBlock() {
         case NUM_256:
             dVTemplateType = DTemplateType::ALIGNED_256;
             break;
+        case NUM_320:
+        case NUM_384:
+        case NUM_448:
         case NUM_512:
             dVTemplateType = DTemplateType::ALIGNED_512;
             break;
@@ -2015,6 +2021,9 @@ protected:
             case NUM_256:
                 dTemplateType = DTemplateType::ALIGNED_256;
                 break;
+            case NUM_320:
+            case NUM_384:
+            case NUM_448:
             case NUM_512:
                 dTemplateType = DTemplateType::ALIGNED_512;
                 break;
@@ -2209,6 +2218,9 @@ protected:
             case NUM_256:
                 dTemplateType = DTemplateType::ALIGNED_256;
                 break;
+            case NUM_320:
+            case NUM_384:
+            case NUM_448:
             case NUM_512:
                 dTemplateType = DTemplateType::ALIGNED_512;
                 break;
