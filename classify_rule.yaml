@@ -81,6 +81,18 @@ src:
             options:
               - flash_attention_score_grad
 
+    nsa_selected_attention_grad:
+      module: True
+      src:
+        - src/transformer/nsa_selected_attention_grad
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/nsa_selected_attention_grad
+            options:
+              - nsa_selected_attention_grad
+
     detect_flash_attention_score:
       module: True
       src:

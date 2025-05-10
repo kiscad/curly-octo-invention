@@ -1,0 +1,87 @@
+/**
+ * Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/*!
+ * \file nsa_selected_attention_grad_bs1.h
+ * \brief
+ */
+
+#pragma once
+
+#include "nsa_selected_attention_grad_tiling_common.h"
+#include "tiling/tiling_base.h"
+#include "tiling/tiling_type.h"
+#include "nsa_selected_attention_grad_tiling.h"
+
+namespace optiling {
+namespace nsa {
+struct TempParams {
+    std::vector<int64_t> actualSeqQlen;
+    std::vector<int64_t> actualSeqKvlen;
+    std::vector<int64_t> s1s2Weight;
+    AttenMaskConfig atten_mask_cfg = AttenMaskConfig::NO_ATTEN_MASK;
+    uint32_t dataTypeSize;
+    uint32_t queryType;
+    int64_t b;
+    int64_t n2;
+    int64_t g;
+    int64_t s1;
+    int64_t s2;
+    int64_t d;
+    uint32_t layout;
+    int64_t t1 = 0;
+    int64_t t2 = 0;
+    int64_t sumS1S2Product = 0;
+    int64_t dropMaskSize = 0;
+    uint32_t selcted_block_count;
+    uint32_t selcted_block_size;
+};
+
+class NsaSelectedAttentionGradTiling : public TilingBaseClass {
+public:
+    explicit NsaSelectedAttentionGradTiling(gert::TilingContext *context) : TilingBaseClass(context)
+    {
+    }
+
+    NsaSelectedAttentionGradTilingData tilingData;
+
+protected:
+    bool IsCapable() override;
+    ge::graphStatus GetPlatformInfo() override;
+    ge::graphStatus GetShapeAttrsInfo() override;
+    ge::graphStatus DoOpTiling() override;
+    ge::graphStatus DoLibApiTiling() override;
+    uint64_t GetTilingKey() const override;
+    ge::graphStatus GetWorkspaceSize() override;
+    ge::graphStatus PostTiling() override;
+
+private:
+    ge::graphStatus GetLayoutInfo();
+    ge::graphStatus GetBaseShapeInfo();
+    ge::graphStatus DoBlockTiling();
+    ge::graphStatus DoCastTiling();
+    ge::graphStatus Setmm12TilingData();
+    ge::graphStatus Setmm3TilingData();
+    ge::graphStatus Setmm45TilingData();
+    ge::graphStatus SetBaseInfo(const gert::Shape &queryShape, const gert::Shape &keyShape, int64_t dimN1);
+    void PrintShapeInfo();
+    void DoPreTiling();
+
+    TempParams tmpData;
+    uint32_t baseM{0};
+    uint32_t baseN{0};
+    uint32_t singleM{0};
+    uint32_t singleN{0};
+    uint32_t s1Ratio{0};
+    bool tndEmptyTensorFlag{false};
+    SparseMode sparseMode = NO_MASK;
+};
+} // namespace nsa
+} // namespace optiling
