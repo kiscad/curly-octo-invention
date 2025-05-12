@@ -43,6 +43,7 @@ using AscendC::Nd2NzParams;
 
 #define BUFFER_NUM 2
 
+#define KV_INPUT_QUEUE_SIZE  BUFFER_SIZE_BYTE_16K
 struct ExtraInfo {
     uint64_t bIdx = 0;
     uint64_t nIdx = 0; // PFA指n1, IFA指n2
@@ -112,6 +113,11 @@ public:
     static constexpr bool QUANT = (IsSameType<Q_T, KV_T>::value && IsSameType<KV_T, int8_t>::value);
     // 目前只有FP4类型是pertoken伪量化，antiquant参数类型是fp16
     static constexpr bool KVFP4 = (IsSameType<KV_T, float4_e1m2_t>::value || IsSameType<KV_T, float4_e2m1_t>::value);
+
+    // 目前只有FP4支持per group,所以使用数据类型判断
+    static constexpr bool ANTIQUANT_PER_GROUP = (IsSameType<KV_T, float4_e1m2_t>::value
+        || IsSameType<KV_T, float4_e2m1_t>::value);
+
     static constexpr bool PAGE_ATTENTION_ANTIQUANT = (IFAT::antiquantMode == ANTIQUANTMODE::PER_TOKEN_PAGE_ATTENTION
         || IFAT::antiquantMode == ANTIQUANTMODE::PER_TOKEN_HEAD_PAGE_ATTENTION
     );
@@ -258,7 +264,6 @@ protected:
 
     uint32_t tmpBlockIdx;
     uint32_t subBlockIdx;      // aicore内 vector核id
-    uint32_t offsetForScmIdx;  // scm 下标偏移
 
     uint32_t beforeBlockSplitBnNums;
     uint32_t bnNums = 1;
@@ -422,7 +427,6 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Init(
 {
     tmpBlockIdx = GetBlockIdx();
     subBlockIdx = tmpBlockIdx % 2;
-    offsetForScmIdx = 0;
 
     // Only one vector core use one cube core when B*N number is less than half of core number
     if constexpr (!FLASH_DECODE) {
@@ -552,7 +556,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitBuffers
     pipe->InitBuffer(queryInputQue, BUFFER_NUM, QUERY_QUEUE_SIZE);
     pipe->InitBuffer(queryOutputQue, BUFFER_NUM, QUERY_QUEUE_SIZE);
     // kvInputQue有4块16k大小的buffer
-    pipe->InitBuffer(kvInputQue, KV_INPUT_BUFFER_NUM, BUFFER_SIZE_BYTE_16K);
+    pipe->InitBuffer(kvInputQue, KV_INPUT_BUFFER_NUM, KV_INPUT_QUEUE_SIZE);
     pipe->InitBuffer(kvOutputQue, BUFFER_NUM, BUFFER_SIZE_BYTE_32K + BUFFER_SIZE_BYTE_1K);
 
     pipe->InitBuffer(keyAntiqScaleInputQue, 1, ANTIQ_PARAM_QUEUE_SIZE);
@@ -900,7 +904,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantKe
 {
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
     uint8_t keyAntiquantResScmIdx = info.keyAntiquantResScmIdx;
-    uint32_t copySplitS = BUFFER_SIZE_BYTE_16K / sizeof(KV_T) / headDimAlign;
+    uint32_t copySplitS = KV_INPUT_QUEUE_SIZE / sizeof(KV_T) / headDimAlign;
     uint32_t curSequence = info.s2BatchOffset;
 
     if (!batchContinuous && (loop == 0 || info.nIdx == 0)) {
@@ -911,7 +915,6 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantKe
 
     taskParam.batchSize = batchSize;
     taskParam.seqSize = kvSeqSize;
-    taskParam.qHeadNum = qHeadNum;
     taskParam.kvHeadNum = kvHeadNum;
     taskParam.headDim = headDim;
     taskParam.headDimAlign = headDimAlign;
@@ -955,7 +958,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantKe
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
     taskParam.sInnerLoopSize = sInnerLoopSize;
     taskParam.antiqSeqSize = antiqSeqSize;
-    keyAntiquantProcessor.Process(kvAntiquantResScm[keyAntiquantResScmIdx + offsetForScmIdx], keyGm, keyAntiqScaleGm,
+    keyAntiquantProcessor.Process(kvAntiquantResScm[keyAntiquantResScmIdx], keyGm, keyAntiqScaleGm,
                               keyAntiquantOffsetGm, blockTableGm, kvInputQue, kvOutputQue, keyAntiqScaleInputQue,
                               keyAntiqOffsetInputQue, kvAntiqMxScaleRes, taskParam);
 }
@@ -965,9 +968,10 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantVa
 {
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
     uint8_t valueAntiquantResScmIdx = info.valueAntiquantResScmIdx;
-    uint32_t copySplitS = BUFFER_SIZE_BYTE_16K / sizeof(KV_T) / headDimAlign;
+    uint32_t copySplitS = KV_INPUT_QUEUE_SIZE / sizeof(KV_T) / headDimAlign;
     uint32_t curSequence = info.s2BatchOffset;
 
+    // tensorlist场景下跨batch时需要更新value的gm地址
     if (!batchContinuous && (loop == 0 || info.nIdx == 0)) {
         InitValueGm(info.bIdx);
     }
@@ -976,7 +980,6 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantVa
 
     taskParam.batchSize = batchSize;
     taskParam.seqSize = kvSeqSize;
-    taskParam.qHeadNum = qHeadNum;
     taskParam.kvHeadNum = kvHeadNum;
     taskParam.headDim = headDim;
     taskParam.headDimAlign = headDimAlign;
@@ -994,10 +997,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantVa
     taskParam.paKvShapeType = paKvShapeType;
     taskParam.kvPaddingBeginOffset = info.kvPaddingBeginOffset;
 
-    if constexpr (KVFP4) {
-        taskParam.isLoadAntiqParam = true;
-        taskParam.isFreeAntiqParam = false;
-    } else if constexpr (VALUE_ANTIQUANT_PER_TOKEN) {
+
+    if constexpr (VALUE_ANTIQUANT_PER_TOKEN || ANTIQUANT_PER_GROUP) {
         taskParam.isLoadAntiqParam = true;
         taskParam.isFreeAntiqParam = true;
     } else {
@@ -1020,7 +1021,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantVa
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
     taskParam.sInnerLoopSize = sInnerLoopSize;
     taskParam.antiqSeqSize = antiqSeqSize;
-    valueAntiquantProcessor.Process(kvAntiquantResScm[valueAntiquantResScmIdx + offsetForScmIdx], valueGm,
+    valueAntiquantProcessor.Process(kvAntiquantResScm[valueAntiquantResScmIdx], valueGm,
                                 valueAntiqScaleGm, valueAntiquantOffsetGm, blockTableGm, kvInputQue, kvOutputQue,
                                 valueAntiqScaleInputQue, valueAntiqOffsetInputQue, kvAntiqMxScaleRes, taskParam);
 }
@@ -1031,7 +1032,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CopyQueryTo
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
 
     uint32_t queryScmIdx = info.bnIdxInCurCore % BUFFER_NUM;
-    AntiQuantQPreprocessorTaskParam taskParam;
+    AntiquantQPreprocessorTaskParam taskParam;
     taskParam.queryInputQueBufferSize = QUERY_QUEUE_SIZE;
     taskParam.dealRowCount = info.gDealSize;
     taskParam.columnCount = headDim;
@@ -1055,8 +1056,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::SendQK(uint
     mm1Param.m = info.gDealSize;
     mm1Param.n = info.actualSingleProcessSInnerSize;
     mm1Param.k = headDim;
-    mm1Processor.Send(mmResultBufferArray[loop % BUFFER_NUM], queryScm[queryScmIdx + offsetForScmIdx],
-                      kvAntiquantResScm[keyAntiquantResScmIdx + offsetForScmIdx], mm1Param);
+    mm1Processor.Send(mmResultBufferArray[loop % BUFFER_NUM], queryScm[queryScmIdx],
+                      kvAntiquantResScm[keyAntiquantResScmIdx], mm1Param);
 }
 
 template <typename IFAT>
@@ -1070,6 +1071,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Vector1(uin
 {
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
     uint32_t outTensorIdx = loop % BUFFER_NUM;
+    // softmax计算时，非第一次计算时会使用上一轮的sum、max结果作为输入
     uint32_t inTensorIdx = info.isFirstSInnerLoop ? outTensorIdx : (loop - 1) % BUFFER_NUM;
     Vec1TaskParam taskParam;
     taskParam.dealRowCount = info.gDealSize;
@@ -1107,8 +1109,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::SendSV(uint
     taskParam.m = info.gDealSize;
     taskParam.n = headDim;
     taskParam.k = info.actualSingleProcessSInnerSize;
-    mm2Processor.Send(mmResultBufferArray[loop % BUFFER_NUM], mm2AScm[loop % BUFFER_NUM + offsetForScmIdx],
-                      kvAntiquantResScm[valueAntiquantResScmIdx + offsetForScmIdx], taskParam
+    mm2Processor.Send(mmResultBufferArray[loop % BUFFER_NUM], mm2AScm[loop % BUFFER_NUM],
+                      kvAntiquantResScm[valueAntiquantResScmIdx], taskParam
 
     );
 }
@@ -1383,7 +1385,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::FlashDecode
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Process()
 {
-    if (g_coreType == AIV && tmpBlockIdx >= usedCoreNum) {
+    if (tmpBlockIdx >= usedCoreNum) {
         // skip cores
     } else {
         if constexpr (!FLASH_DECODE) {

@@ -27,7 +27,6 @@
 struct AntiquantTaskParam {
     uint32_t batchSize;
     uint32_t seqSize;
-    uint32_t qHeadNum;
     uint32_t kvHeadNum;
     uint32_t headDim;
     uint32_t headDimAlign;
@@ -214,7 +213,6 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::LoadAntiqu
 
     antiqScale = kvAntiqMxScaleRes.Get<ANTIQ_PARAMS_T>();
     AntiqScaleByVF<Q_T, ANTIQ_PARAMS_T>(antiqScaleE8M0Ub, antiqScale, taskParam.copyTotalS, grpNum);
-    antiqScaleInputQue.FreeTensor(antiqScaleE8M0Ub);
 }
 
 template <typename IFAT, const bool ANTIQUANT_PER_TOKEN>

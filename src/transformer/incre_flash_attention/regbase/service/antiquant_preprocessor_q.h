@@ -23,7 +23,7 @@
 
 #include "../incre_flash_attention_pub.h"
 
-struct AntiQuantQPreprocessorTaskParam {
+struct AntiquantQPreprocessorTaskParam {
     uint32_t queryInputQueBufferSize;
     uint32_t dealRowCount;
     uint32_t columnCount;
@@ -43,16 +43,16 @@ public:
     __aicore__ inline AntiQuantQPreprocessor(){};
     __aicore__ inline void Process(TSCM<TPosition::VECIN, 1>& queryScm, TQue<QuePosition::VECIN, 1>& queryInputQue,
                                    TQue<QuePosition::VECOUT, 1>& queryOutputQue, GlobalTensor<Q_T> queryGm,
-                                   const AntiQuantQPreprocessorTaskParam& taskParam);
+                                   const AntiquantQPreprocessorTaskParam& taskParam);
 
 private:
     __aicore__ inline void CopyAntiqQuery(LocalTensor<Q_T>& queryUb, GlobalTensor<Q_T> queryGm, uint64_t qOffset, uint32_t dealRowCount,
-                                          const AntiQuantQPreprocessorTaskParam& taskParam, uint16_t elementTypeSize);
+                                          const AntiquantQPreprocessorTaskParam& taskParam, uint16_t elementTypeSize);
 };
 template <typename IFAT>
 __aicore__ inline void AntiQuantQPreprocessor<IFAT>::CopyAntiqQuery(LocalTensor<Q_T>& queryUb, GlobalTensor<Q_T> queryGm,
                                                                    uint64_t qOffset, uint32_t dealRowCount,
-                                                                   const AntiQuantQPreprocessorTaskParam& taskParam, uint16_t elementTypeSize)
+                                                                   const AntiquantQPreprocessorTaskParam& taskParam, uint16_t elementTypeSize)
 {
     if (taskParam.isPFABSH) {
         DataCopyParams intriParams;
@@ -71,7 +71,7 @@ __aicore__ inline void AntiQuantQPreprocessor<IFAT>::Process(TSCM<TPosition::VEC
                                                              TQue<QuePosition::VECIN, 1>& queryInputQue,
                                                              TQue<QuePosition::VECOUT, 1>& queryOutputQue,
                                                              GlobalTensor<Q_T> queryGm,
-                                                             const AntiQuantQPreprocessorTaskParam& taskParam)
+                                                             const AntiquantQPreprocessorTaskParam& taskParam)
 {
     LocalTensor<Q_T> queryScmTensor = queryScm.AllocTensor<Q_T>();
     if (taskParam.isFirstSInnerLoop) {
