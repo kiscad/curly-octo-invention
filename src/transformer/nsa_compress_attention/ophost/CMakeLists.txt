@@ -18,6 +18,21 @@ target_sources(op_host_aclnnInner PRIVATE
         nsa_compress_attention_def.cpp
 )
 
+target_sources(opapi PRIVATE
+        nsa_compress_attention.cpp
+        aclnn_nsa_compress_attention.cpp
+)
+if (NOT BUILD_OPEN_PROJECT)
+    target_sources(aclnn_ops_train PRIVATE
+            nsa_compress_attention.cpp
+            aclnn_nsa_compress_attention.cpp
+    )
+    target_sources(aclnn_ops_infer PRIVATE
+            nsa_compress_attention.cpp
+            aclnn_nsa_compress_attention.cpp
+    )
+endif ()
+
 target_sources(optiling PRIVATE
         nsa_compress_attention_tiling.cpp
         nsa_compress_attention_tiling_general.cpp
@@ -29,4 +44,8 @@ target_include_directories(optiling PRIVATE
 
 target_sources(opsproto PRIVATE
         nsa_compress_attention_proto.cpp
+)
+
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_nsa_compress_attention.h
+        DESTINATION ${ACLNN_INC_INSTALL_DIR} OPTIONAL
 )
