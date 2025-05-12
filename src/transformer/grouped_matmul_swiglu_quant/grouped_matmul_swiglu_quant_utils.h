@@ -45,7 +45,7 @@ constexpr uint32_t MOD_32_MASK = 0x1F;
 constexpr uint32_t MOD_16_MASK = 0x0F;
 constexpr uint32_t ALIGN_8_ELE = 8;
 constexpr uint32_t ALIGN_16_ELE = 16;
-constexpr float QUANT_SCALE_INT8 = 127.0f
+constexpr float QUANT_SCALE_INT8 = 127.0f;
 constexpr MatmulConfig NZ_CFG_MDL = GetMDLConfig(false, false, 0, true, false, false, true);
 constexpr MatmulConfig GetMMCFG() { 
     MatmulConfig MM_CFG = NZ_CFG_MDL;
