@@ -230,6 +230,17 @@ src:
               - tests/ut/ops_test/src/transformer/moe_init_routing_v2
             options:
               - moe_init_routing_v2
+    nsa_selected_attention:
+      module: True
+      src:
+        - src/transformer/nsa_selected_attention
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/nsa_selected_attention
+            options:
+              - nsa_selected_attention
 
     nsa_compress_attention:
       module: True

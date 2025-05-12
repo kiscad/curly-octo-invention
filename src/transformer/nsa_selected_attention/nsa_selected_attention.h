@@ -1,0 +1,584 @@
+
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/*!
+ * \file nsa_selected_attention.h
+ * \brief
+ */
+
+#ifndef NSA_SELECTED_ATTENTION_H
+#define NSA_SELECTED_ATTENTION_H
+#include "nsa_selected_attention_common.h"
+#include "kernel_operator.h"
+#include "lib/matmul_intf.h"
+
+using matmul::MatmulType;
+using namespace AscendC;
+
+struct SplitExtraInfo {
+    int64_t bs1oIdx;
+    int64_t boIdx;
+    int64_t n2oIdx;
+    int64_t goIdx;
+
+    int64_t selectedS2RealSize;
+
+    int64_t qCoreOffset;
+    int64_t attentionOutGmOffset;
+};
+
+template <typename INPUT_T>
+class NsaSelectedAttention {
+public:
+    __aicore__ inline NsaSelectedAttention(){};
+
+    __aicore__ inline void Init(GM_ADDR query, GM_ADDR key, GM_ADDR value,
+                                    GM_ADDR topkIndices, GM_ADDR attenMask,
+                                    GM_ADDR actualSeqQLen, GM_ADDR actualSeqKvLen,
+                                    GM_ADDR softmaxMax, GM_ADDR softmaxSum,
+                                    GM_ADDR attentionOut, GM_ADDR workspace,
+                                    const NsaSelectedAttentionTilingData *__restrict tiling, TPipe *tPipe);
+    __aicore__ inline void Process();
+
+    // define matmul1
+    using a1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T>;
+    using b1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, true, LayoutMode::NONE, false>;
+    using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
+    using c1Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
+    matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, CFG_EXCEED> bmm1;
+
+    // define matmul2
+    using a2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T>;
+    using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, true, LayoutMode::NONE, false>;
+    using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
+    using c2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T>;
+    matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, CFG_EXCEED> bmm2;
+
+protected:
+    __aicore__ inline void InitIOGm(GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR topkIndices,
+                                    GM_ADDR attenMask, GM_ADDR actualSeqQLen, GM_ADDR actualSeqKvLen,
+                                    GM_ADDR softmaxMax, GM_ADDR softmaxSum, GM_ADDR attentionOut);
+    __aicore__ inline void SetTiling(const NsaSelectedAttentionTilingData *__restrict tiling);
+    __aicore__ inline void InitWorkspace(GM_ADDR workspace);
+    __aicore__ inline void InitBuffer();
+
+    __aicore__ inline void GetIndices();
+    __aicore__ inline void CopyInSeq();
+    __aicore__ inline void CalcRealBS();
+    __aicore__ inline void SelectAndGatherK();
+    __aicore__ inline void SelectAndGatherV();
+
+    __aicore__ inline void IterateBmm1(SplitExtraInfo &extraInfo);
+    __aicore__ inline void IterateBmm2(SplitExtraInfo &extraInfo);
+    __aicore__ inline void WaitBmm1Result();
+    __aicore__ inline void WaitBmm2Result();
+    __aicore__ inline void SetBmm1TensorA(SplitExtraInfo &extraInfo);
+    __aicore__ inline void SetBmm1TensorB(SplitExtraInfo &extraInfo);
+
+    __aicore__ inline void SetExtraInfo(SplitExtraInfo &extraInfo);
+    __aicore__ inline void GetBmm1Result(SplitExtraInfo &extraInfo);
+    __aicore__ inline void ProcessSoftmax(SplitExtraInfo &extraInfo);
+    __aicore__ inline void SoftmaxDataCopyOut(SplitExtraInfo &extraInfo, int64_t s1oIdx);
+
+    // 轴的乘积
+    int64_t n2G;
+    int64_t gD;
+    int64_t gD2;
+    int64_t n2GD;
+    int64_t n2GD2;
+    int64_t s1n2GD2;
+    int64_t bN2GD2;
+    int64_t gSize;
+
+    int64_t currentCoreS1Len;  // 当前核处理的S1长度
+    int64_t startBS1Offset; // 当前核位于BS1的起始位置，单位：1
+    int64_t endBS1Offset;   // 当前核位于BS1的结束位置，单位：1
+    int64_t currentBStartOffset;   // 当前B索引下BS1的初始位置，单位：1
+    int64_t currentBS2StartOffset;   // 当前B索引下S1的长度，单位：1
+    int64_t currentBS1Len;   // 当前B索引下S1的长度，单位：1
+    int64_t currentS1BlockIdx; // 当前S1的块位置，单位：selectedBlockSize
+    int64_t maxBlockNum;  // 当前处理的块数
+    int64_t savedBS1Len; // 记录当前B索引下BS1最大长度
+
+    uint64_t selectedBlockSize;
+    uint64_t selectedBlockCount;
+    uint64_t selectedLength;
+    uint32_t dSize;
+    uint32_t d2Size;
+    uint32_t coreNum;
+    uint32_t aivCoreNum;
+    float scaleValue;
+    uint64_t frontCoreNum;
+    uint64_t frontCoreS1Len;
+    int32_t softmaxReduceSize = 8;
+    int32_t softmaxLocalWsSize;
+
+    float negativeFloatScalar;
+    float positiveFloatScalar;
+
+    int32_t blockIdx;
+    const NsaSelectedAttentionTilingData *__restrict tilingData;
+    // gather模块 变量
+    uint32_t dimK;
+    uint32_t dimV;
+    uint32_t b;
+    uint32_t n2;
+    uint32_t s2;
+    uint32_t s1;
+    uint64_t currentBS1;
+    uint64_t currentB;
+    uint64_t currentS1;
+    uint64_t currentN2;
+    uint64_t topkIndicesGmOffset;
+    uint64_t selectKeyGmOffset;
+    uint64_t selectValueGmOffset;
+    int64_t maxBlockSize;
+
+    TPipe *pipe;
+
+    // input
+    GlobalTensor<INPUT_T> queryGm;
+    GlobalTensor<INPUT_T> keyGm;
+    GlobalTensor<INPUT_T> valueGm;
+    GlobalTensor<int64_t> actualSeqQLenGm;
+    GlobalTensor<int64_t> actualSeqKvLenGm;
+    GlobalTensor<int32_t> topkIndicesGm;
+    GlobalTensor<uint8_t> attenMaskGmInt;
+    // output
+    GlobalTensor<INPUT_T> attentionOutGm;
+    GlobalTensor<float> softmaxMaxGm;
+    GlobalTensor<float> softmaxSumGm;
+    // workspace
+    GlobalTensor<INPUT_T> selectedKRes;
+    GlobalTensor<INPUT_T> selectedVRes;
+    GlobalTensor<float> mm1Res;
+    GlobalTensor<INPUT_T> softmaxRes;
+
+    LocalTensor<int32_t> topKIndicesBufferUB;
+    LocalTensor<INPUT_T> selectKBufferUB, selectVBufferUB;
+    LocalTensor<float> bmm1ResUb;
+    LocalTensor<float> sumUb, maxUb;
+    LocalTensor<uint8_t> softmaxLocalWorkspace;
+    LocalTensor<INPUT_T> softmaxResUb;
+    LocalTensor<int64_t> actualSeqQLenUB;
+    LocalTensor<int64_t> actualSeqKvLenUB;
+
+    TBuf<TPosition::VECCALC> vecQue; 
+};
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::Init(
+    GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR topkIndices,
+    GM_ADDR attenMask, GM_ADDR actualSeqQLen, GM_ADDR actualSeqKvLen,
+    GM_ADDR softmaxMax, GM_ADDR softmaxSum, GM_ADDR attentionOut, GM_ADDR workspace,
+    const NsaSelectedAttentionTilingData *__restrict tiling, TPipe *tPipe)
+{
+    this->blockIdx = GetBlockIdx();
+    this->pipe = tPipe;
+    this->SetTiling(tiling);
+
+    this->InitIOGm(query, key, value, topkIndices, attenMask, actualSeqQLen,
+    actualSeqKvLen, softmaxMax, softmaxSum, attentionOut);
+    this->InitWorkspace(workspace);
+    this->InitBuffer();
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::SetTiling(
+                                        const NsaSelectedAttentionTilingData *__restrict tiling)
+{
+    // copy base params
+    this->tilingData = tiling;
+    this->gSize = this->tilingData->inputParams.gSize;
+    this->dSize = this->tilingData->inputParams.dSize;
+    this->d2Size = this->tilingData->inputParams.d2Size;
+    this->selectedBlockSize = this->tilingData->inputParams.selectedBlockSize;
+    this->selectedBlockCount = this->tilingData->inputParams.selectedBlockCount;
+    this->selectedLength = this->selectedBlockSize * this->selectedBlockCount;
+    this->coreNum = this->tilingData->multiCoreParams.coreNum;
+    this->aivCoreNum = this->coreNum;
+    this->scaleValue = this->tilingData->inputParams.scaleValue;
+    this->softmaxLocalWsSize = this->tilingData->multiCoreParams.localWorkSpaceSize;
+    // gather 变量
+    this->dimK = this->tilingData->inputParams.dSize;
+    this->dimV = this->tilingData->inputParams.d2Size;
+    this->b = this->tilingData->inputParams.bSize;
+    this->n2 = this->tilingData->inputParams.n2Size;
+    this->s2 = this->tilingData->inputParams.s2Size;
+    this->s1 = this->tilingData->inputParams.s1Size;
+    // 轴的乘积
+    this->gD = this->tilingData->inputParams.gSize * this->tilingData->inputParams.dSize;
+    this->n2G = this->tilingData->inputParams.n2Size * this->tilingData->inputParams.gSize;
+    this->n2GD = this->n2G * this->tilingData->inputParams.dSize;
+    this->gD2 = this->tilingData->inputParams.gSize * this->tilingData->inputParams.d2Size;
+    this->n2GD2 = this->tilingData->inputParams.n2Size * this->gD2;
+    this->s1n2GD2 = this->tilingData->inputParams.s1Size * this->gD2; // TND 场景S1后续会不同
+    this->bN2GD2 = this->tilingData->inputParams.bSize * this->n2GD2;
+    // BS1切分
+    int64_t s1NumPerHeadCore = this->tilingData->multiCoreParams.s1NumPerHeadCore;
+    int64_t s1NumPerTailCore = this->tilingData->multiCoreParams.s1NumPerTailCore;
+    int64_t headCoreNum = this->tilingData->multiCoreParams.headCoreNum;
+    int64_t tailCoreOffset = s1NumPerHeadCore * headCoreNum;
+    bool isTailCore = headCoreNum <= this->blockIdx;
+    this->currentCoreS1Len = isTailCore ? s1NumPerTailCore : s1NumPerHeadCore;
+    this->startBS1Offset = isTailCore ? tailCoreOffset + (this->blockIdx - headCoreNum) * s1NumPerTailCore :
+                                        this->blockIdx * s1NumPerHeadCore;
+    this->endBS1Offset = this->startBS1Offset + this->currentCoreS1Len;
+};
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::InitIOGm(GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR topkIndices,
+    GM_ADDR attenMask, GM_ADDR actualSeqQLen, GM_ADDR actualSeqKvLen,
+    GM_ADDR softmaxMax, GM_ADDR softmaxSum, GM_ADDR attentionOut)
+{
+    this->queryGm.SetGlobalBuffer((__gm__ INPUT_T *)query);
+    this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)key);
+    this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
+    this->topkIndicesGm.SetGlobalBuffer((__gm__ int32_t *)topkIndices);
+    this->attenMaskGmInt.SetGlobalBuffer((__gm__ uint8_t *)attenMask);
+    this->actualSeqQLenGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqQLen);
+    this->actualSeqKvLenGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqKvLen);
+
+    this->softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmaxMax);
+    this->softmaxSumGm.SetGlobalBuffer((__gm__ float *)softmaxSum);
+    this->attentionOutGm.SetGlobalBuffer((__gm__ INPUT_T *)attentionOut);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::InitWorkspace(GM_ADDR workspace)
+{
+    uint64_t selectedDataSize = this->selectedLength * sizeof(INPUT_T);
+    uint64_t selectedKSize = this->dSize * selectedDataSize * this->aivCoreNum;
+    uint64_t selectedVSize = this->d2Size * selectedDataSize * this->aivCoreNum;
+
+    uint64_t selectedKCoreOffset = this->dSize * selectedDataSize * this->blockIdx;
+    uint64_t selectedVCoreOffset = this->d2Size * selectedDataSize * this->blockIdx;
+    uint64_t mm1ResCoreOffset = this->gSize * this->selectedLength * sizeof(float) * this->blockIdx;
+    
+    this->selectedKRes.SetGlobalBuffer((__gm__ INPUT_T *)(workspace + selectedKCoreOffset));
+    this->selectedVRes.SetGlobalBuffer((__gm__ INPUT_T *)(workspace + selectedKSize + selectedVCoreOffset));
+    this->mm1Res.SetGlobalBuffer((__gm__ float *)(workspace + selectedKSize + selectedVSize + mm1ResCoreOffset));
+    this->softmaxRes.SetGlobalBuffer((__gm__ INPUT_T *)(workspace + selectedKSize + selectedVSize + mm1ResCoreOffset));
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::InitBuffer()
+{
+    this->pipe->InitBuffer(vecQue, 191 * 1024);
+    uint32_t ubOffset = 0;
+
+    // selected indices calc ub
+    this->topKIndicesBufferUB = vecQue.GetWithOffset<int32_t>(this->selectedBlockCount, ubOffset);
+    ubOffset += this->selectedBlockCount * sizeof(int32_t);
+
+    this->selectKBufferUB = vecQue.GetWithOffset<INPUT_T>(this->selectedBlockSize * this->dimK, ubOffset);
+    ubOffset += this->selectedBlockSize * this->dimK * sizeof(INPUT_T);
+
+    this->selectVBufferUB = vecQue.GetWithOffset<INPUT_T>(this->selectedBlockSize * this->dimV, ubOffset);
+    ubOffset += this->selectedBlockSize * this->dimV * sizeof(INPUT_T);
+    // softmax calc ub
+    this->bmm1ResUb = vecQue.GetWithOffset<float>(this->gSize * this->selectedLength, ubOffset);
+    ubOffset += this->gSize * this->selectedLength * sizeof(float);
+
+    this->softmaxResUb = vecQue.GetWithOffset<INPUT_T>(this->gSize * this->selectedLength, ubOffset);
+    ubOffset += this->gSize * this->selectedLength * sizeof(INPUT_T);
+
+    this->sumUb = vecQue.GetWithOffset<float>(this->gSize * SOFTMAX_REDUCE_SIZE, ubOffset);
+    ubOffset += this->gSize * SOFTMAX_REDUCE_SIZE * sizeof(float);
+
+    this->maxUb = vecQue.GetWithOffset<float>(this->gSize * SOFTMAX_REDUCE_SIZE, ubOffset);
+    ubOffset += this->gSize * SOFTMAX_REDUCE_SIZE * sizeof(float);
+
+    this->softmaxLocalWorkspace = vecQue.GetWithOffset<uint8_t>(this->softmaxLocalWsSize, ubOffset);
+    ubOffset += this->softmaxLocalWsSize * sizeof(uint8_t);
+
+    int64_t AlignedB = CeilDiv(this->b, S64_DATA_BLOCK) * S64_DATA_BLOCK;
+    this->actualSeqQLenUB = vecQue.GetWithOffset<int64_t>(AlignedB, ubOffset);
+    ubOffset += AlignedB * sizeof(int64_t);
+
+    this->actualSeqKvLenUB = vecQue.GetWithOffset<int64_t>(AlignedB, ubOffset);
+    ubOffset += AlignedB * sizeof(int64_t);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::Process()
+{
+    if (this->blockIdx >= this->aivCoreNum) {
+        return;
+    }
+    SplitExtraInfo extraInfo;
+    this->CopyInSeq();
+    bool firstLoop = true;
+    this->currentB = 0;
+    this->currentS1 = 0;
+    this->savedBS1Len = 0;
+    for (this->currentBS1 = this->startBS1Offset; this->currentBS1 < this->endBS1Offset; this->currentBS1++) {
+        this->CalcRealBS();
+        for (this->currentN2 = 0; this->currentN2 < this->n2; this->currentN2++) {
+            this->GetIndices();
+            this->SelectAndGatherK();
+            this->SetExtraInfo(extraInfo);
+            if (!firstLoop) {
+                this->WaitBmm2Result();
+            } else {
+                firstLoop = false;
+            }
+            this->IterateBmm1(extraInfo);
+            this->SelectAndGatherV();
+            this->WaitBmm1Result();
+            this->ProcessSoftmax(extraInfo);
+            this->IterateBmm2(extraInfo);
+        }
+    }
+    if (!firstLoop) {
+        this->WaitBmm2Result();
+    }
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::CopyInSeq()
+{
+    event_t eventIdMte2ToS = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_S>());
+    DataCopyExtParams copyParams;
+    copyParams.blockCount = 1;
+    copyParams.blockLen = this->b * sizeof(int64_t);
+    DataCopyPadExtParams<int64_t> padParams;
+    DataCopyPad(this->actualSeqQLenUB, this->actualSeqQLenGm, copyParams, padParams);
+    DataCopyPad(this->actualSeqKvLenUB, this->actualSeqKvLenGm, copyParams, padParams);
+    AscendC::SetFlag<AscendC::HardEvent::MTE2_S>(eventIdMte2ToS);
+    AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(eventIdMte2ToS);
+    GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(eventIdMte2ToS);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::CalcRealBS()
+{
+    // currentBS1 未超过currentB索引下BS1最大长度,不需要更新currentB索引
+    if (this->savedBS1Len > this->currentBS1) {
+        this->currentS1 = this->currentBS1 - this->currentBStartOffset;
+        this->maxBlockNum = CeilDiv(this->currentS1, this->selectedBlockSize);
+        this->maxBlockNum = this->maxBlockNum < this->selectedBlockCount ? this->maxBlockNum : this->selectedBlockCount;
+        return;
+    }
+    // 更新currentB索引
+    for (int index = this->currentB; index < this->b; ++index) {
+        this->savedBS1Len = this->actualSeqQLenUB.GetValue(index);
+        if (this->savedBS1Len > this->currentBS1) {
+            this->currentB = index;
+            this->currentBStartOffset = index == 0 ? 0 : this->actualSeqQLenUB.GetValue(index - 1);
+            this->currentS1 = this->currentBS1 - this->currentBStartOffset;
+            this->currentBS1Len = this->savedBS1Len - this->currentBStartOffset;
+            this->currentBS2StartOffset = index == 0 ? 0 : this->actualSeqKvLenUB.GetValue(index - 1);
+            this->maxBlockNum = CeilDiv(this->currentS1, this->selectedBlockSize);
+            this->maxBlockNum = this->maxBlockNum < this->selectedBlockCount ? this->maxBlockNum : this->selectedBlockCount;
+            return;
+        }
+    }
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::GetIndices()
+{
+    this->topkIndicesGmOffset = static_cast<uint64_t>(
+        this->currentBS1 * this->n2 * this->selectedBlockCount +
+        this->currentN2 * this->selectedBlockCount);
+    DataCopy(this->topKIndicesBufferUB, this->topkIndicesGm[this->topkIndicesGmOffset], this->selectedBlockCount);
+    AscendC::SetFlag<AscendC::HardEvent::MTE2_S>(EVENT_ID0);
+    AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(EVENT_ID0);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::SelectAndGatherK()
+{
+    this->selectKeyGmOffset = 0;
+    uint64_t selectKTmpOffset = 0;
+    uint64_t selectKOffset = this->currentBS2StartOffset * this->n2 * this->dimK;
+    uint64_t copySize = this->selectedBlockSize * this->dimK;
+    DataCopyParams copyParams;
+    copyParams.blockCount = this->selectedBlockSize;
+    copyParams.blockLen = this->dimK / DATA_BLOCK;
+    copyParams.srcStride = (this->n2 - 1) * this->dimK / DATA_BLOCK;
+    copyParams.dstStride = 0;
+
+    for (int index = 0; index < this->selectedBlockCount; ++index) {
+        uint64_t topkIndex = static_cast<uint64_t>(this->topKIndicesBufferUB.GetValue(index));
+        selectKTmpOffset = static_cast<uint64_t>(selectKOffset + topkIndex * this->selectedBlockSize * this->n2 * this->dimK + this->currentN2 * this->dimK);
+
+        AscendC::SetFlag<AscendC::HardEvent::S_MTE2>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::S_MTE2>(EVENT_ID0);
+        DataCopy(this->selectKBufferUB, this->keyGm[selectKTmpOffset], copyParams);
+        AscendC::SetFlag<AscendC::HardEvent::MTE2_MTE3>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::MTE2_MTE3>(EVENT_ID0);
+        DataCopy(this->selectedKRes[this->selectKeyGmOffset], this->selectKBufferUB, copySize);
+        AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(EVENT_ID0);
+        this->selectKeyGmOffset += copySize;
+    }
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::SelectAndGatherV()
+{
+    this->selectValueGmOffset = 0;
+    uint64_t selectVTmpOffset = 0;
+    uint64_t selectVOffset = this->currentBS2StartOffset * this->n2 * this->dimV;
+    uint64_t copySize = this->selectedBlockSize * this->dimV;
+    DataCopyParams copyParams;
+    copyParams.blockCount = this->selectedBlockSize;
+    copyParams.blockLen = this->dimV / DATA_BLOCK;
+    copyParams.srcStride = (this->n2 - 1) * this->dimV / DATA_BLOCK;
+    copyParams.dstStride = 0;
+    for (int index = 0; index < this->selectedBlockCount; ++index) {
+        uint64_t topkIndex = static_cast<uint64_t>(this->topKIndicesBufferUB.GetValue(index));
+        selectVTmpOffset = static_cast<uint64_t>(selectVOffset + topkIndex * this->selectedBlockSize * this->n2 * this->dimV + this->currentN2 * this->dimV);
+
+        AscendC::SetFlag<AscendC::HardEvent::S_MTE2>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::S_MTE2>(EVENT_ID0);
+        DataCopy(this->selectVBufferUB, this->valueGm[selectVTmpOffset], copyParams);
+        AscendC::SetFlag<AscendC::HardEvent::MTE2_MTE3>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::MTE2_MTE3>(EVENT_ID0);
+
+        DataCopy(this->selectedVRes[this->selectValueGmOffset], this->selectVBufferUB, copySize);
+        AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(EVENT_ID0);
+        AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(EVENT_ID0);
+        this->selectValueGmOffset += copySize;
+    }
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::ProcessSoftmax(SplitExtraInfo &extraInfo)
+{
+    event_t eventIdMte2ToV = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_V>());
+    event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
+
+    // 获取mm1结果并做mask
+    this->GetBmm1Result(extraInfo);
+
+    // mul需要等mm结果搬完
+    uint64_t copyLength = this->gSize * this->selectedLength;
+    SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+    WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
+    Muls(bmm1ResUb, bmm1ResUb, scaleValue, copyLength);
+    AscendC::PipeBarrier<PIPE_V>();
+
+    // softmax API
+    AscendC::SoftMaxShapeInfo softmaxShapeInfo = {
+        static_cast<uint32_t>(this->gSize),
+        static_cast<uint32_t>(this->selectedLength),
+        static_cast<uint32_t>(this->gSize),
+        static_cast<uint32_t>(this->selectedLength)};
+    SoftMax(bmm1ResUb,
+            sumUb,
+            maxUb,
+            bmm1ResUb,
+            softmaxLocalWorkspace,
+            this->tilingData->softmaxTilingData,
+            softmaxShapeInfo);
+    AscendC::PipeBarrier<PIPE_V>();
+    Cast(softmaxResUb, bmm1ResUb, RoundMode::CAST_RINT, copyLength);
+
+    // softmax res --> workspace
+    AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(eventIdVToMte3);
+    AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(eventIdVToMte3);
+    DataCopy(this->softmaxRes, softmaxResUb, copyLength);
+    // softmax Max/Sum --> GM
+    uint64_t maxAndSumOutOffset = this->currentBStartOffset * this->n2 * this->gSize * SOFTMAX_REDUCE_SIZE +
+                                  this->currentS1 * SOFTMAX_REDUCE_SIZE +
+                                  this->currentN2 * this->gSize * this->currentBS1Len * SOFTMAX_REDUCE_SIZE;
+    uint16_t dstStride = (this->currentBS1Len * SOFTMAX_REDUCE_SIZE - SOFTMAX_REDUCE_SIZE) / FP32_DATA_BLOCK;
+    DataCopyParams copyParams = {static_cast<uint16_t>(this->gSize), 1, 0, dstStride};
+    DataCopy(this->softmaxMaxGm[maxAndSumOutOffset], maxUb, copyParams);
+    DataCopy(this->softmaxSumGm[maxAndSumOutOffset], sumUb, copyParams);
+
+    GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(eventIdMte2ToV);
+    GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE3>(eventIdVToMte3);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::GetBmm1Result(
+    SplitExtraInfo &extraInfo)
+{
+    DataCopy(this->bmm1ResUb, this->mm1Res, this->gSize * this->selectedLength);
+    //TODO: mask 
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::SetExtraInfo(SplitExtraInfo &extraInfo)
+{
+    extraInfo.bs1oIdx = this->currentBS1;
+    extraInfo.n2oIdx = this->currentN2;
+
+    extraInfo.selectedS2RealSize = this->selectedLength;
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::IterateBmm1(SplitExtraInfo &extraInfo)
+{
+    this->SetBmm1TensorA(extraInfo);
+    this->SetBmm1TensorB(extraInfo);
+
+    this->bmm1.template IterateAll<false>(this->mm1Res, false, false, true);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::SetBmm1TensorA(SplitExtraInfo &extraInfo)
+{
+    // 计算gm上的offset
+    int64_t bs1Offset = 0;
+    int64_t n2Offset = 0;
+
+    bs1Offset = extraInfo.bs1oIdx * this->n2GD;
+    n2Offset = extraInfo.n2oIdx * this->gD;
+    extraInfo.qCoreOffset = bs1Offset + n2Offset;
+    this->bmm1.SetTensorA(this->queryGm[extraInfo.qCoreOffset]);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::SetBmm1TensorB(SplitExtraInfo &extraInfo)
+{
+    this->bmm1.SetTensorB(this->selectedKRes, true);
+    this->bmm1.SetTail(this->tilingData->inputParams.gSize, extraInfo.selectedS2RealSize);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::WaitBmm1Result()
+{
+    this->bmm1.WaitIterateAll();
+    this->bmm1.End();
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::IterateBmm2(SplitExtraInfo &extraInfo)
+{
+    // 计算gm上的offset
+    int64_t bs1Offset = 0;
+    int64_t n2Offset = 0;
+
+    bs1Offset = extraInfo.bs1oIdx * this->n2GD2;
+    n2Offset = extraInfo.n2oIdx * this->gD2;
+    extraInfo.attentionOutGmOffset = bs1Offset + n2Offset;
+
+    this->bmm2.SetTensorA(this->softmaxRes);
+    this->bmm2.SetTensorB(this->selectedVRes);
+    this->bmm2.SetTail(this->tilingData->inputParams.gSize, this->d2Size, extraInfo.selectedS2RealSize);
+
+    this->bmm2.template IterateAll<false>(this->attentionOutGm[extraInfo.attentionOutGmOffset], false, false, true);
+}
+
+template <typename INPUT_T>
+__aicore__ inline void NsaSelectedAttention<INPUT_T>::WaitBmm2Result()
+{
+    this->bmm2.WaitIterateAll();
+    this->bmm2.End();
+}
+
+#endif // NSA_SELECTED_ATTENTION_H
+
