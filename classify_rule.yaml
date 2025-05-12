@@ -93,6 +93,18 @@ src:
             options:
               - nsa_selected_attention_grad
 
+    nsa_compress_grad:
+      module: True
+      src:
+        - src/transformer/nsa_compress_grad
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/nsa_compress_grad
+            options:
+              - nsa_compress_grad
+
     detect_flash_attention_score:
       module: True
       src:
