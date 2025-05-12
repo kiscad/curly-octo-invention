@@ -36,7 +36,7 @@ constexpr uint32_t X_INDEX = 0;
 constexpr uint32_t WEIGHT_INDEX = 1;
 constexpr uint32_t GROUPLIST_INDEX = 4;
 constexpr uint32_t SYS_WORKSPACE_SIZE = 16 * 1024 * 1024;
-constexpr int64_t USER_WORKSPACE_LIMIT = 26 * 1024 * 1024;
+constexpr int64_t USER_WORKSPACE_LIMIT = 256 * 1024 * 1024;
 constexpr int64_t DOUBLE_WORKSPACE_SPLIT = 2;
 constexpr int64_t INT32_DTYPE_SIZE = 4;
 

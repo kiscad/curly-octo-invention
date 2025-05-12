@@ -104,6 +104,7 @@ class GMMSwigluSplitWorkSpaceCompute{
     TQue<QuePosition::VECOUT, 1> quantOutQueue;
     TQue<QuePosition::VECOUT, 1> quantScaleOutQueue;
     TBuf<TPosition::VECCALC> reduceWorkspace; 
+    TBuf<TPosition::VECCALC> castWorkspace; 
     bool sequentialWrite = true;
     uint32_t cubeNum;  // Matmul completions on the kernel
     uint32_t groupNum; // Matmul completions on the kernel
@@ -423,6 +424,7 @@ __aicore__ inline void GMMSwigluSplitWorkSpaceCompute<mmType, sync, CHANNELDTYPE
     pipe->InitBuffer(quantOutQueue, 1, gmmSwiglu->maxProcessRowNum * gmmSwiglu->tokenLen / 2 * sizeof(int8_t));
     pipe->InitBuffer(quantScaleOutQueue, 1, AlignUp<int32_t>(gmmSwiglu->maxProcessRowNum, 8) * sizeof(float));
     pipe->InitBuffer(reduceWorkspace, 1024 * sizeof(float));
+    pipe->InitBuffer(castWorkspace, 32 * sizeof(int8_t));
 }
 
 template <typename mmType, bool sync, typename CHANNELDTYPE>
@@ -524,26 +526,15 @@ __aicore__ inline void GMMSwigluSplitWorkSpaceCompute<mmType, sync, CHANNELDTYPE
 template <typename mmType, bool sync, typename CHANNELDTYPE>
 __aicore__ inline void GMMSwigluSplitWorkSpaceCompute<mmType, sync, CHANNELDTYPE>::Quant(uint32_t loopIdx, VecConfig& vecConfig) {
     LocalTensor<float> _inMMLocal = mmOutQueue.DeQue<float>();
-    PipeBarrier<PIPE_ALL>();
-    Abs(_inMMLocal[loopIdx * gmmSwiglu->tokenLen + gmmSwiglu->tokenLen / 2],
+    Abs(_inMMLocal[loopIdx * gmmSwiglu->tokenLen + gmmSwiglu->tokenLen / BISECT],
         _inMMLocal[loopIdx * gmmSwiglu->tokenLen],
-        gmmSwiglu->tokenLen / 2);
+        gmmSwiglu->tokenLen / BISECT);
     LocalTensor<float> workspaceLocal= reduceWorkspace.Get<float>();
     PipeBarrier<PIPE_ALL>();
-    if (gmmSwiglu->tokenLen > 128){
-        WholeReduceMax(workspaceLocal, 
-                       _inMMLocal[loopIdx * gmmSwiglu->tokenLen + gmmSwiglu->tokenLen / 2], 64,
-                       (gmmSwiglu->tokenLen / 2) / 64, 1, 1, 8, ReduceOrder::ORDER_ONLY_VALUE);
-        PipeBarrier<PIPE_ALL>();
-        WholeReduceMax(workspaceLocal, workspaceLocal, 
-                       (gmmSwiglu->tokenLen / 2) / 64, 1, 1, 1, 8, ReduceOrder::ORDER_ONLY_VALUE);
-    } else {
-        WholeReduceMax(workspaceLocal, 
-                       _inMMLocal[loopIdx * gmmSwiglu->tokenLen + gmmSwiglu->tokenLen / 2], 
-                       gmmSwiglu->tokenLen / 2, 1, 1, 1, 8, ReduceOrder::ORDER_ONLY_VALUE);
-    }
+    ReduceMaxTemplate(workspaceLocal, 
+        _inMMLocal, loopIdx * gmmSwiglu->tokenLen + gmmSwiglu->tokenLen / BISECT, gmmSwiglu->tokenLen / BISECT);
     PipeBarrier<PIPE_ALL>();
-    float quantScale = workspaceLocal.GetValue(0) / 127.0f;
+    float quantScale = workspaceLocal.GetValue(0) / QUANT_SCALE_INT8;
     PipeBarrier<PIPE_ALL>();
     LocalTensor<float> quantScaleLocal = quantScaleOutQueue.DeQue<float>();
     PipeBarrier<PIPE_ALL>();
@@ -551,12 +542,15 @@ __aicore__ inline void GMMSwigluSplitWorkSpaceCompute<mmType, sync, CHANNELDTYPE
     PipeBarrier<PIPE_ALL>();
     quantScale = 1 / quantScale;
     PipeBarrier<PIPE_ALL>();
-    Muls(_inMMLocal[loopIdx * gmmSwiglu->tokenLen], _inMMLocal[loopIdx * gmmSwiglu->tokenLen], quantScale, gmmSwiglu->tokenLen / 2);
-    PipeBarrier<PIPE_ALL>();
+    Muls(_inMMLocal[loopIdx * gmmSwiglu->tokenLen], _inMMLocal[loopIdx * gmmSwiglu->tokenLen],
+         quantScale, gmmSwiglu->tokenLen / BISECT);
+    PipeBarrier<PIPE_V>();
     LocalTensor<int8_t> quantLocal = quantOutQueue.DeQue<int8_t>();
-    Cast(_inMMLocal[loopIdx * gmmSwiglu->tokenLen].ReinterpretCast<half>(), _inMMLocal[loopIdx * gmmSwiglu->tokenLen], RoundMode::CAST_RINT, gmmSwiglu->tokenLen / 2);
-    PipeBarrier<PIPE_ALL>();
-    Cast(quantLocal[loopIdx * gmmSwiglu->tokenLen / 2], _inMMLocal[loopIdx * gmmSwiglu->tokenLen].ReinterpretCast<half>(), RoundMode::CAST_RINT, gmmSwiglu->tokenLen / 2);
+    int32_t dstTempOffset = static_cast<int32_t>(loopIdx * gmmSwiglu->tokenLen / BISECT);
+    int32_t srcTempOffset = static_cast<int32_t>(loopIdx * gmmSwiglu->tokenLen);
+    int32_t tempCount = static_cast<int32_t>(gmmSwiglu->tokenLen / BISECT);
+    LocalTensor<int8_t> castSpace = castWorkspace.Get<int8_t>();
+    CastFp32ToInt8Template(quantLocal, _inMMLocal, castSpace, dstTempOffset, srcTempOffset, tempCount);
     mmOutQueue.EnQue(_inMMLocal);
     quantOutQueue.EnQue(quantLocal);
 }

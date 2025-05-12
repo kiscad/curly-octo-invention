@@ -38,7 +38,15 @@ constexpr uint32_t STEP_Ka = 4;
 constexpr uint32_t STEP_Kb = 4;
 constexpr uint32_t DEPTH_A1 = 8;
 constexpr uint32_t DEPTH_B1 = 8;
-constexpr MatmulConfig NZ_CFG_MDL = GetMDLConfig(false, false, 0, true, false, false, false);
+constexpr uint32_t VEC_LEN_ONCE_REPEAT_ELE = 64;
+constexpr uint32_t VEC_LEN_ONCE_REPEAT_BLOCK = 8;
+constexpr uint32_t BISECT = 2;
+constexpr uint32_t MOD_32_MASK = 0x1F;
+constexpr uint32_t MOD_16_MASK = 0x0F;
+constexpr uint32_t ALIGN_8_ELE = 8;
+constexpr uint32_t ALIGN_16_ELE = 16;
+constexpr float QUANT_SCALE_INT8 = 127.0f
+constexpr MatmulConfig NZ_CFG_MDL = GetMDLConfig(false, false, 0, true, false, false, true);
 constexpr MatmulConfig GetMMCFG() { 
     MatmulConfig MM_CFG = NZ_CFG_MDL;
     MM_CFG.singleCoreM = SINGLE_CORE_M; 
@@ -169,6 +177,53 @@ template <>
 __aicore__ inline uint32_t AlignUp<32, uint32_t>(uint32_t a) {
   // refer to the above comments.
   return (a + 31) & ~31;  // & ~31: set last five bits of (a+31) to be zero}
+}
+
+__aicore__ inline void ReduceMaxTemplate(LocalTensor<float>& dstLocal, LocalTensor<float>& srcLocal,
+                                         uint32_t srcOffset, uint32_t count)
+{
+  if (likely(count > VEC_LEN_ONCE_REPEAT_ELE && count % VEC_LEN_ONCE_REPEAT_ELE == 0)){
+    WholeReduceMax(dstLocal, 
+    srcLocal[srcOffset], VEC_LEN_ONCE_REPEAT_ELE,
+    count / VEC_LEN_ONCE_REPEAT_ELE, 1, 1, 
+    VEC_LEN_ONCE_REPEAT_BLOCK, ReduceOrder::ORDER_ONLY_VALUE);
+    PipeBarrier<PIPE_V>();
+    WholeReduceMax(dstLocal, dstLocal, 
+    count / VEC_LEN_ONCE_REPEAT_ELE, 1, 1, 1, 
+    VEC_LEN_ONCE_REPEAT_BLOCK, ReduceOrder::ORDER_ONLY_VALUE);
+  } else if (count <= VEC_LEN_ONCE_REPEAT_ELE) {
+    WholeReduceMax(dstLocal, 
+    srcLocal[srcOffset], 
+    count, 1, 1, 1, VEC_LEN_ONCE_REPEAT_BLOCK, ReduceOrder::ORDER_ONLY_VALUE);
+  } else {
+    ReduceMax(dstLocal, srcLocal[srcOffset], dstLocal, count, false);
+  }
+}
+
+__aicore__ inline void CastFp32ToInt8Template(LocalTensor<int8_t>& dstLocal, LocalTensor<float>& srcLocal,
+                                              LocalTensor<int8_t>& oneBlockWorkspace,
+                                              int32_t dstOffset, int32_t srcOffset, int32_t count)
+{
+  Cast(srcLocal[srcOffset].ReinterpretCast<half>(), srcLocal[srcOffset], RoundMode::CAST_RINT, count);
+  PipeBarrier<PIPE_V>();
+  if ((dstOffset & MOD_32_MASK) == 0) {
+      Cast(dstLocal[dstOffset], 
+           srcLocal[srcOffset].ReinterpretCast<half>(), 
+           RoundMode::CAST_RINT, count);
+  } else if ((dstOffset & MOD_16_MASK) == 0) {
+      Cast(dstLocal[dstOffset + ALIGN_16_ELE], 
+           srcLocal[srcOffset + ALIGN_8_ELE].ReinterpretCast<half>(), 
+           RoundMode::CAST_RINT, count - ALIGN_16_ELE);
+      PipeBarrier<PIPE_V>();
+      Cast(oneBlockWorkspace, srcLocal[srcOffset].ReinterpretCast<half>(), 
+           RoundMode::CAST_RINT, ALIGN_16_ELE);
+      PipeBarrier<PIPE_ALL>();
+      for (int32_t i = 0; i < ALIGN_16_ELE; i++) {
+          int8_t temp = oneBlockWorkspace.GetValue(i);
+          dstLocal.SetValue(dstOffset + i, temp);
+      }
+      PipeBarrier<PIPE_ALL>();
+  }
 }
 
 }  // namespace GROUPED_MATMUL
