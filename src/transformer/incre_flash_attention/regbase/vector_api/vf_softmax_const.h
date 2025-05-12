@@ -197,7 +197,7 @@ __aicore__ inline void SoftmaxFlashV2_base64_update(
         MicroAPI::DataCopyUnAlignPost<T, PostLiteral::POST_MODE_UPDATE>(tmpMaxUb, uregMax, 0);
         MicroAPI::DataCopyUnAlignPost<T, PostLiteral::POST_MODE_UPDATE>(tmpExpSumUb, uregExpSum, 0);
 
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         // update
         UPDATE_EXPSUM_MAX(expSumUb, maxUb, expMaxUb, inExpSumUb, inMaxUb, tmpExpSumUb2, tmpMaxUb2, rows);
@@ -338,7 +338,7 @@ __aicore__ inline void SoftmaxFlashV2_base128_update(
         MicroAPI::DataCopyUnAlignPost<T, PostLiteral::POST_MODE_UPDATE>(tmpMaxUb, uregMax, 0);
         MicroAPI::DataCopyUnAlignPost<T, PostLiteral::POST_MODE_UPDATE>(tmpExpSumUb, uregExpSum, 0);
 
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         UPDATE_EXPSUM_MAX(expSumUb, maxUb, expMaxUb, inExpSumUb, inMaxUb, tmpExpSumUb2, tmpMaxUb2, rows);
     }
@@ -374,7 +374,7 @@ __aicore__ inline void SoftmaxFlashV2_base256_update(
         __ubuf__ float* tmpMaxUb2 = tmpMaxUb;
         __ubuf__ T1* expUb = (__ubuf__ T1*)dstTensor.GetPhyAddr();
         __ubuf__ T1* expUb1 = expUb + (16 + 1) * 128; // 第二大块NZ的偏移是(16 + 1) * 128
- 
+
         __ubuf__ uint8_t* maskUb = (__ubuf__ uint8_t*)maskTensor.GetPhyAddr();
         __ubuf__ PSE_SHIFT_T* pseUb = (__ubuf__ PSE_SHIFT_T*)pseTensor.GetPhyAddr();
 
@@ -529,7 +529,7 @@ __aicore__ inline void SoftmaxFlashV2_base256_update(
         MicroAPI::DataCopyUnAlignPost<T, PostLiteral::POST_MODE_UPDATE>(tmpMaxUb, uregMax, 0);
         MicroAPI::DataCopyUnAlignPost<T, PostLiteral::POST_MODE_UPDATE>(tmpExpSumUb, uregExpSum, 0);
 
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         UPDATE_EXPSUM_MAX(expSumUb, maxUb, expMaxUb, inExpSumUb, inMaxUb, tmpExpSumUb2, tmpMaxUb2, rows);
     }
@@ -812,7 +812,7 @@ __aicore__ inline void SoftmaxFlashV2_base512_update(
         MicroAPI::DataCopyUnAlignPost<T, PostLiteral::POST_MODE_UPDATE>(tmpMaxUb, uregMax, 0);
         MicroAPI::DataCopyUnAlignPost<T, PostLiteral::POST_MODE_UPDATE>(tmpExpSumUb, uregExpSum, 0);
 
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         UPDATE_EXPSUM_MAX(expSumUb, maxUb, expMaxUb, inExpSumUb, inMaxUb, tmpExpSumUb2, tmpMaxUb2, rows);
     }

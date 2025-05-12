@@ -150,7 +150,7 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateGeneralImpl128(
                     (vregInputXUnroll, srcUb + floatRepSize + i * sInner);
             }
 
-            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value || 
+            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value ||
                 IsSameType<T2, float8_e4m3_t>::value || IsSameType<T2, hifloat8_t>::value) {
                 MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX, dequantScale1, pregAll);
                 MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputXUnroll, vregInputXUnroll, dequantScale1, pregAll);
@@ -223,7 +223,7 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateGeneralImpl128(
         MicroAPI::DataCopyUnAlignPost<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>
             (maxUb, uregMax, 0);
 
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         for (uint16_t i = 0; i < rows; ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BRC_B32>
@@ -276,7 +276,7 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateGeneralImpl128(
                 MicroAPI::Or<uint8_t, MicroAPI::MaskMergeMode::ZEROING>((MicroAPI::RegTensor<uint8_t>&)vregExpF16,
                     (MicroAPI::RegTensor<uint8_t>&)vregExpEvenF16, (MicroAPI::RegTensor<uint8_t>&)vregExpOddF16,
                     pregAllB16);
-                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes, 
+                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes,
                     (MicroAPI::RegTensor<uint16_t>&)vregExpF16);
                 MicroAPI::DataCopy<T2, MicroAPI::DataCopyMode::DATA_BLOCK_COPY,
                     MicroAPI::PostLiteral::POST_MODE_UPDATE>(expUb,
@@ -415,12 +415,12 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateImpl128(
                     (vregInputXUnroll, srcUb + floatRepSize + i * sInner);
             }
 
-            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value || 
+            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value ||
                 IsSameType<T2, float8_e4m3_t>::value || IsSameType<T2, hifloat8_t>::value) {
                 MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX, dequantScale1, pregAll);
                 MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputXUnroll, vregInputXUnroll, dequantScale1, pregAll);
             }
-            
+
             MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX,
                 scale, pregAll); // Muls(scale)
             MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputXUnroll, vregInputXUnroll,
@@ -483,7 +483,7 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateImpl128(
         MicroAPI::DataCopyUnAlignPost<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>
                 (maxUb, uregMax, 0);
 
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         for (uint16_t i = 0; i < rows; ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BRC_B32>
@@ -536,7 +536,7 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateImpl128(
                 MicroAPI::Or<uint8_t, MicroAPI::MaskMergeMode::ZEROING>((MicroAPI::RegTensor<uint8_t>&)vregExpF16,
                     (MicroAPI::RegTensor<uint8_t>&)vregExpEvenF16, (MicroAPI::RegTensor<uint8_t>&)vregExpOddF16,
                     pregAllB16);
-                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes, 
+                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes,
                     (MicroAPI::RegTensor<uint16_t>&)vregExpF16);
                 MicroAPI::DataCopy<T2, MicroAPI::DataCopyMode::DATA_BLOCK_COPY,
                     MicroAPI::PostLiteral::POST_MODE_UPDATE>(expUb,
@@ -671,11 +671,11 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateImpl64(
                     (vregInputX, srcUb + i * sInner);
             }
 
-            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value || 
+            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value ||
                 IsSameType<T2, float8_e4m3_t>::value || IsSameType<T2, hifloat8_t>::value) {
-                MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX, dequantScale1, pregAll);    
+                MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX, dequantScale1, pregAll);
             }
-            
+
             MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>
                 (vregInputX, vregInputX, scale, pregOriSrcN);  // Muls(scale)
             MicroAPI::Select<T>(vregInputX, vregInputX, vregMin, pregOriSrcN); // 筛除actual seq length引入的脏数据
@@ -721,7 +721,7 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateImpl64(
         MicroAPI::DataCopyUnAlignPost<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>
             (maxUb, uregMax, 0);
 
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         for (uint16_t i = 0; i < rows; ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BRC_B32>
@@ -758,9 +758,9 @@ __aicore__ inline void SoftmaxFlashV3NoUpdateImpl64(
                         MicroAPI::MaskMergeMode::ZEROING, RoundMode::CAST_HYBRID};
                     MicroAPI::Cast<T2, T, castTrait0>(vregExpEvenF16, vregMulsB32, pregAll);
                 }
-                MicroAPI::Pack<uint16_t, uint32_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint16_t>&)vregExpF16, 
+                MicroAPI::Pack<uint16_t, uint32_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint16_t>&)vregExpF16,
                     (MicroAPI::RegTensor<uint32_t>&)vregExpEvenF16);
-                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes, 
+                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes,
                     (MicroAPI::RegTensor<uint16_t>&)vregExpF16);
                 MicroAPI::DataCopy<T2, MicroAPI::DataCopyMode::DATA_BLOCK_COPY,
                     MicroAPI::PostLiteral::POST_MODE_UPDATE>(expUb,
@@ -950,12 +950,12 @@ __aicore__ inline void SoftmaxFlashV3UpdateGeneralImpl128(
                     (vregInputXUnroll, srcUb + floatRepSize + i * sInner);
             }
 
-            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value || 
+            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value ||
                 IsSameType<T2, float8_e4m3_t>::value || IsSameType<T2, hifloat8_t>::value) {
                 MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX, dequantScale1, pregAll);
                 MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputXUnroll, vregInputXUnroll, dequantScale1, pregAll);
             }
-            
+
             MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>
                 (vregInputX, vregInputX, scale, pregAll);  // Muls(scale)
             MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>
@@ -1027,7 +1027,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateGeneralImpl128(
         // load history max
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
             (vregInMax, inMaxUb);
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
         // load current max
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
             (vregInputMax, tmpMaxUbStart);
@@ -1043,7 +1043,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateGeneralImpl128(
         // store max
         MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>
             (maxUb, vregMax, pregM);
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         for (uint16_t i = 0; i < rows; ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BRC_B32>
@@ -1096,7 +1096,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateGeneralImpl128(
                 MicroAPI::Or<uint8_t, MicroAPI::MaskMergeMode::ZEROING>((MicroAPI::RegTensor<uint8_t>&)vregExpF16,
                     (MicroAPI::RegTensor<uint8_t>&)vregExpEvenF16, (MicroAPI::RegTensor<uint8_t>&)vregExpOddF16,
                     pregAllB16);
-                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes, 
+                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes,
                     (MicroAPI::RegTensor<uint16_t>&)vregExpF16);
                 MicroAPI::DataCopy<T2, MicroAPI::DataCopyMode::DATA_BLOCK_COPY,
                     MicroAPI::PostLiteral::POST_MODE_UPDATE>(expUb,
@@ -1127,7 +1127,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateGeneralImpl128(
         }
         MicroAPI::DataCopyUnAlignPost<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>
             (tmpExpSumUb, uregExpSum, 0);
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
         // x_sum = sum(exp_max * in_sum + x_sum)
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
             (vregInExpSum, inExpSumUb);
@@ -1264,12 +1264,12 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl128(const LocalTensor<T2>& dstTen
                     (vregInputXUnroll, srcUb + floatRepSize + i * sInner);
             }
 
-            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value || 
+            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value ||
                 IsSameType<T2, float8_e4m3_t>::value || IsSameType<T2, hifloat8_t>::value) {
                 MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX, dequantScale1, pregAll);
                 MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputXUnroll, vregInputXUnroll, dequantScale1, pregAll);
             }
-            
+
             MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>
                 (vregInputX, vregInputX, scale, pregAll);
             MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>
@@ -1336,7 +1336,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl128(const LocalTensor<T2>& dstTen
         // load history max
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
             (vregInMax, inMaxUb);
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
         // load current max
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
             (vregInputMax, tmpMaxUbStart);
@@ -1353,7 +1353,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl128(const LocalTensor<T2>& dstTen
         MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>
             (maxUb, vregMax, pregM);
 
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         for (uint16_t i = 0; i < rows; ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BRC_B32>
@@ -1406,7 +1406,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl128(const LocalTensor<T2>& dstTen
                 MicroAPI::Or<uint8_t, MicroAPI::MaskMergeMode::ZEROING>((MicroAPI::RegTensor<uint8_t>&)vregExpF16,
                     (MicroAPI::RegTensor<uint8_t>&)vregExpEvenF16, (MicroAPI::RegTensor<uint8_t>&)vregExpOddF16,
                     pregAllB16);
-                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes, 
+                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes,
                     (MicroAPI::RegTensor<uint16_t>&)vregExpF16);
                 MicroAPI::DataCopy<T2, MicroAPI::DataCopyMode::DATA_BLOCK_COPY,
                     MicroAPI::PostLiteral::POST_MODE_UPDATE>(expUb,
@@ -1437,7 +1437,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl128(const LocalTensor<T2>& dstTen
         }
         MicroAPI::DataCopyUnAlignPost<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>
             (tmpExpSumUb, uregExpSum, 0);
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         // x_sum = sum(exp_max * in_sum + x_sum)
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
@@ -1567,11 +1567,11 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl64(const LocalTensor<T2>& dstTens
                     (vregInputX, srcUb + i * sInner);
             }
 
-            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value || 
+            if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value ||
                 IsSameType<T2, float8_e4m3_t>::value || IsSameType<T2, hifloat8_t>::value) {
-                MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX, dequantScale1, pregAll);    
+                MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>(vregInputX, vregInputX, dequantScale1, pregAll);
             }
-            
+
             MicroAPI::Muls<T, T, MicroAPI::MaskMergeMode::ZEROING>
                 (vregInputX, vregInputX, scale, pregOriSrcN);  // Muls(scale)
             MicroAPI::Select<T>(vregInputX, vregInputX, vregMin, pregOriSrcN); // 筛除actual seq length引入的脏数据
@@ -1620,7 +1620,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl64(const LocalTensor<T2>& dstTens
         // load history max
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
             (vregInMax, inMaxUb);
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
         // load current max
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
             (vregInputMax, tmpMaxUbStart);
@@ -1636,7 +1636,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl64(const LocalTensor<T2>& dstTens
         // store max
         MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>
             (maxUb, vregMax, pregM);
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         for (uint16_t i = 0; i < rows; ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BRC_B32>
@@ -1645,7 +1645,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl64(const LocalTensor<T2>& dstTens
                 (vregInputX, srcUbTmp + i * sInner);
             MicroAPI::FusedExpSub<T, T, MicroAPI::RegLayout::ONE,
                 MicroAPI::MaskMergeMode::ZEROING>(vregExp, vregInputX, vregMax, pregOriSrcN);
-            
+
             if constexpr (IsSameType<T2, int8_t>::value) {
                 static constexpr MicroAPI::CastTrait castTrait0 = {MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::NO_SAT,
                     MicroAPI::MaskMergeMode::ZEROING, RoundMode::CAST_RINT};
@@ -1673,9 +1673,9 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl64(const LocalTensor<T2>& dstTens
                         MicroAPI::MaskMergeMode::ZEROING, RoundMode::CAST_HYBRID};
                     MicroAPI::Cast<T2, T, castTrait0>(vregExpEvenF16, vregMulsB32, pregAll);
                 }
-                MicroAPI::Pack<uint16_t, uint32_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint16_t>&)vregExpF16, 
+                MicroAPI::Pack<uint16_t, uint32_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint16_t>&)vregExpF16,
                     (MicroAPI::RegTensor<uint32_t>&)vregExpEvenF16);
-                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes, 
+                MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>((MicroAPI::RegTensor<uint8_t>&)vregRes,
                     (MicroAPI::RegTensor<uint16_t>&)vregExpF16);
                 MicroAPI::DataCopy<T2, MicroAPI::DataCopyMode::DATA_BLOCK_COPY,
                     MicroAPI::PostLiteral::POST_MODE_UPDATE>(expUb,
@@ -1701,7 +1701,7 @@ __aicore__ inline void SoftmaxFlashV3UpdateImpl64(const LocalTensor<T2>& dstTens
         }
         MicroAPI::DataCopyUnAlignPost<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>
             (tmpExpSumUb, uregExpSum, 0);
-        mem_bar(VST_VLD);
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
         // x_sum = sum(exp_max * in_sum + x_sum)
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
@@ -1778,7 +1778,7 @@ __aicore__ inline void SoftmaxFlashV3_VF(const LocalTensor<T2>& dstTensor, const
 {
     constexpr uint32_t blockU8 = 32;
     uint32_t blockN = 0;
-    if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value || 
+    if constexpr (IsSameType<T2, int8_t>::value || IsSameType<T2, float8_e5m2_t>::value ||
         IsSameType<T2, float8_e4m3_t>::value || IsSameType<T2, hifloat8_t>::value) {
         blockN = 32;
     } else {

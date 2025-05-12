@@ -75,7 +75,7 @@ public:
     // 目前只有FP4类型是pertoken伪量化，antiquant参数类型是fp16
     static constexpr bool KVFP4 = (IsSameType<KV_T, float4_e1m2_t>::value || IsSameType<KV_T, float4_e2m1_t>::value);
     static constexpr bool KVINT4 = IsSameType<KV_T, int4b_t>::value;
-    static constexpr bool PAGE_ATTENTION_ANTIQUANT = (IFAT::antiquantMode == ANTIQUANTMODE::PER_TOKEN_PAGE_ATTENTION || 
+    static constexpr bool PAGE_ATTENTION_ANTIQUANT = (IFAT::antiquantMode == ANTIQUANTMODE::PER_TOKEN_PAGE_ATTENTION ||
         IFAT::antiquantMode == ANTIQUANTMODE::PER_TOKEN_HEAD_PAGE_ATTENTION);
     using ANTIQ_PARAMS_T = typename std::conditional<ANTIQUANT_PER_TOKEN, T, Q_T>::type;
 
@@ -349,7 +349,7 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyAntiqu
                                                                       DataCopyPadExtParams<ANTIQ_PARAMS_T> copyInPadParams)
 {
     uint32_t useKvHeadNum = 1;
-    uint32_t useN2Idx = 0;  
+    uint32_t useN2Idx = 0;
     if (taskParam.isPerHead) {
         useKvHeadNum = taskParam.kvHeadNum;
         useN2Idx = taskParam.n2Idx;
@@ -486,16 +486,15 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyAntiqu
                                                                       const AntiquantTaskParam& taskParam)
 {
     uint16_t elementTypeSize = ONE_BLK_SIZE / sizeof(Q_T);
-    uint16_t lenBurst = dealRowCount;
-    uint16_t nBurst = taskParam.headDimAlign / elementTypeSize;
-    uint16_t srcStride = 1;
     uint16_t dstStep = ALIGN((uint16_t)taskParam.copyTotalS, (uint16_t)16);
-    uint16_t dstStride = dstStep - dealRowCount;
-
     uint64_t outOffset = copyLoopIdx * taskParam.copySplitS * 16;
-    __ubuf__ void* src = (__ubuf__ void*)antiqResUb.GetPhyAddr();
-    __cbuf__ void* dst = (__cbuf__ void*)antiqResScm[outOffset].GetPhyAddr();
 
-    copy_ubuf_to_cbuf((__cbuf__ void*)dst, (__ubuf__ void*)src, 0, nBurst, lenBurst, srcStride, dstStride);
+    struct DataCopyParams dataCopyParams;
+    dataCopyParams.blockCount = taskParam.headDimAlign / elementTypeSize;
+    dataCopyParams.blockLen = dealRowCount;
+    dataCopyParams.srcStride = 1;
+    dataCopyParams.dstStride = dstStep - dealRowCount;
+
+    DataCopy(antiqResScm[outOffset], antiqResUb, dataCopyParams);
 }
 #endif

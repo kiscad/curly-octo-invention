@@ -90,10 +90,10 @@ __aicore__ inline void ProcessVec1DnNoUpdate(
         MicroAPI::MaskReg preg_134;
         MicroAPI::MaskReg preg_135;
         MicroAPI::MaskReg preg_136;
-        preg_134 = pge_b8(PAT_ALL);
-        preg_135 = pge_b32(PAT_ALL);
+        preg_134 = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
+        preg_135 = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
         uint32_t sreg_92 = (uint32_t)128ULL;
-        preg_136 = plt_b16(sreg_92, POST_UPDATE);
+        preg_136 = MicroAPI::UpdateMask<T2>(sreg_92);
         MicroAPI::MaskReg preg_108;
         MicroAPI::RegTensor<T> src_00a, src_01a, src_02a, src_03a;
         MicroAPI::RegTensor<T> src_00b, src_01b, src_02b, src_03b;
@@ -224,7 +224,7 @@ __aicore__ inline void ProcessVec1DnNoUpdate(
                     (MicroAPI::RegTensor<uint16_t> &)vreg_x_exp_f16_1_packa,
                     (MicroAPI::RegTensor<uint16_t> &)vreg_x_exp_even_f16_1,
                     (MicroAPI::RegTensor<uint16_t> &)vreg_x_exp_odd_f16_1);
-            
+
             MicroAPI::DataCopy<T2, MicroAPI::DataCopyMode::DATA_BLOCK_COPY, MicroAPI::PostLiteral::POST_MODE_UPDATE>
                     (x_exp, vreg_x_exp_f16_pack, blockStride, repeatStride, preg_136);
             MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>
@@ -318,10 +318,10 @@ __aicore__ inline void ProcessVec1DnUpdate(
         MicroAPI::MaskReg preg_134;
         MicroAPI::MaskReg preg_135;
         MicroAPI::MaskReg preg_136;
-        preg_134 = pge_b8(PAT_ALL);
-        preg_135 = pge_b32(PAT_ALL);
+        preg_134 = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
+        preg_135 = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
         uint32_t sreg_92 = (uint32_t)128ULL;
-        preg_136 = plt_b16(sreg_92, POST_UPDATE);
+        preg_136 = MicroAPI::UpdateMask<T2>(sreg_92);
         MicroAPI::MaskReg preg_108;
         MicroAPI::RegTensor<T> src_00a, src_01a, src_02a, src_03a;
         MicroAPI::RegTensor<T> src_00b, src_01b, src_02b, src_03b;
@@ -460,7 +460,7 @@ __aicore__ inline void ProcessVec1DnUpdate(
                     (MicroAPI::RegTensor<uint16_t> &)vreg_x_exp_f16_1_packa,
                     (MicroAPI::RegTensor<uint16_t> &)vreg_x_exp_even_f16_1,
                     (MicroAPI::RegTensor<uint16_t> &)vreg_x_exp_odd_f16_1);
-            
+
             MicroAPI::DataCopy<T2, MicroAPI::DataCopyMode::DATA_BLOCK_COPY, MicroAPI::PostLiteral::POST_MODE_UPDATE>
                     (x_exp, vreg_x_exp_f16_pack, blockStride, repeatStride, preg_136);
             MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>
