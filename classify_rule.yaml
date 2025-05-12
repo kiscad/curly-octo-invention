@@ -231,6 +231,18 @@ src:
             options:
               - moe_init_routing_v2
 
+    nsa_compress_attention:
+      module: True
+      src:
+        - src/transformer/nsa_compress_attention
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/nsa_compress_attention
+            options:
+              - nsa_compress_attention
+
   utils:
     module: True
     src:
