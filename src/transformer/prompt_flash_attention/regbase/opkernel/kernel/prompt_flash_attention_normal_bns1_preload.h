@@ -247,7 +247,7 @@ __aicore__ inline void PromptFlashAttentionNormalBNS1Preload<PFAT>::Init(__gm__ 
     pipe->InitBuffer(Bmm2Queue, 2, PFAT::vsOuter * PFAT::vDSize * sizeof(computeType));
     pipe->InitBuffer(Bmm1Queue, 2, PFAT::vsOuter * PFAT::sInner * sizeof(computeType));
     if (constParam.isSoftmaxLseEnable) {
-        pipe->InitBuffer(softmaxLseQueue, 1, SOUTER_BASE_SIZE * sizeof(float) * 8); // 8: 适配TND, 每行的结果存为8个重复lse元素（32B对齐）
+        pipe->InitBuffer(softmaxLseQueue, 1, PFAT::vsOuter * sizeof(float) * 8); // 8: 适配TND, 每行的结果存为8个重复lse元素（32B对齐）
     }
     if constexpr (PFAT::isBand) {
         pipe->InitBuffer(maskQueue, 1, PFAT::vsOuter * PFAT::sInner * sizeof(U) * 2); // 2: band mode needs 2 mask

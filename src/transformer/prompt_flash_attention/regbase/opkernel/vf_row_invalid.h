@@ -78,13 +78,13 @@ __aicore__ inline void RowInvalidUpdate(const LocalTensor<T>& finalTensor, const
                 MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregFinal, finalUb + i * dSize + j * floatRepSize);
                 MicroAPI::Select<T>(vregFinalNew, vregZeroValue, vregFinal, pregCompare);
                 MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(finalUb + i * dSize + j * floatRepSize,
-                                                                                 vregFinalNew, pregAll);
+                    vregFinalNew, pregAll);
             }
             for (uint16_t t = 0; t < hasTail; ++t) {
                 MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregFinal, finalUb + i * dSize + dLoops * floatRepSize);
                 MicroAPI::Select<T>(vregFinalNew, vregZeroValue, vregFinal, pregCompare);
                 MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(finalUb + i * dSize + dLoops * floatRepSize,
-                                                                                 vregFinalNew, pregTailD);
+                    vregFinalNew, pregTailD);
             }
         }
     }

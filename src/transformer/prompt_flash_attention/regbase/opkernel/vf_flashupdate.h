@@ -732,10 +732,19 @@ __aicore__ inline void ComputeLseOutput_VF(const LocalTensor<T>& dstTensor, cons
         MicroAPI::RegTensor<T> vregSum;
         MicroAPI::RegTensor<T> vregMax;
         MicroAPI::RegTensor<T> vregRes;
-        const uint32_t dealRows = 8;
-        const uint32_t  floatRepSize = 64; // 64: 一个寄存器存64个float
+        MicroAPI::RegTensor<T> vregResFinal;
+        MicroAPI::RegTensor<float> vregMinValue;
+        MicroAPI::RegTensor<float> vregInfValue;
+        MicroAPI::MaskReg pregCompare;
+        constexpr uint32_t dealRows = 8;
+        constexpr uint32_t  floatRepSize = 64; // 64: 一个寄存器存64个float
+        constexpr float infValue = 3e+99; // 3e+99 for float inf
+        constexpr uint32_t tmpMin = 0xFF7FFFFF;
+        float minValue = *((float*)&tmpMin);
         uint16_t updateLoops = ((dealCount) + (dealRows - 1)) / dealRows;
         MicroAPI::MaskReg pregAll = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
+        MicroAPI::Duplicate<float, float>(vregMinValue, minValue);
+        MicroAPI::Duplicate<float, float>(vregInfValue, infValue);
 
         for (uint16_t i = 0; i < updateLoops; ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_E2B_B32>(vregSum, srcSumUb + (i * dealRows));
@@ -744,7 +753,10 @@ __aicore__ inline void ComputeLseOutput_VF(const LocalTensor<T>& dstTensor, cons
             MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregSum, pregAll);
             MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregMax, pregAll);
 
-            MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(dstUb + (i * floatRepSize), vregRes, pregAll);
+            MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare, vregMax, vregMinValue, pregAll);
+            MicroAPI::Select<T>(vregResFinal, vregInfValue, vregRes, pregCompare);
+
+            MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(dstUb + (i * floatRepSize), vregResFinal, pregAll);
         }
     }
 }
