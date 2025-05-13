@@ -419,6 +419,12 @@ src/transformer/mla_prolog/ophost/mla_prolog_tiling_register.cc
 src/transformer/mla_prolog/kernel_mla_prolog_vec_s1_cub_s2.h
 src/transformer/mla_prolog/mla_prolog_comm.h
 src/transformer/mla_prolog/mla_prolog.cpp
+src/transformer/nsa_compress/ophost/nsa_compress_def.cpp
+src/transformer/nsa_compress/ophost/nsa_compress.h
+src/transformer/nsa_compress/ophost/nsa_compress_tiling_common.h
+src/transformer/nsa_compress/ophost/nsa_compress_proto.cpp
+src/transformer/nsa_compress/nsa_compress_common.h
+src/transformer/nsa_compress/ophost/aclnn_nsa_compress.h
 src/transformer/mla_prolog/service_gather_sin_cos.h
 src/transformer/mla_prolog/service_matmul.h
 src/transformer/mla_prolog/service_quant_matmul.h
