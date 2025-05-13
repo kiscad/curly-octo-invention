@@ -189,7 +189,7 @@ protected:
     GlobalTensor<KV_T> valueGm;
     GlobalTensor<OUT_T> attentionOutGm;
     GlobalTensor<T> softmaxLseGm;
-    GlobalTensor<uint8_t> attenMaskBoolGm;
+    GlobalTensor<uint8_t> attenMaskGm;
     GlobalTensor<PSE_SHIFT_T> pseShiftGm;
     GlobalTensor<T> accumOutGm;
     GlobalTensor<T> softmaxMaxGm;
@@ -452,7 +452,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Init(
 
     attentionOutGm.SetGlobalBuffer((__gm__ OUT_T*)attentionOut);
     if constexpr (ATTEN_MASK) {
-        attenMaskBoolGm.SetGlobalBuffer((__gm__ uint8_t*)attenMask);
+        attenMaskGm.SetGlobalBuffer((__gm__ uint8_t*)attenMask);
     }
     if constexpr (PSE_SHIFT) {
         pseShiftGm.SetGlobalBuffer((__gm__ PSE_SHIFT_T*)pseShift);
@@ -1053,9 +1053,9 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::SendQK(uint
 
     uint8_t keyAntiquantResScmIdx = info.keyAntiquantResScmIdx;
     Mm1TaskParam mm1Param;
-    mm1Param.m = info.gDealSize;
-    mm1Param.n = info.actualSingleProcessSInnerSize;
-    mm1Param.k = headDim;
+    mm1Param.sigM = info.gDealSize;
+    mm1Param.sigN = info.actualSingleProcessSInnerSize;
+    mm1Param.sigK = headDim;
     mm1Processor.Send(mmResultBufferArray[loop % BUFFER_NUM], queryScm[queryScmIdx],
                       kvAntiquantResScm[keyAntiquantResScmIdx], mm1Param);
 }
@@ -1094,7 +1094,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Vector1(uin
 
     vec1Processor.Process(softmaxResOutputQue, mm2AScm[loop % BUFFER_NUM], softmaxMaxUb[outTensorIdx],
                           softmaxSumUb[outTensorIdx], softmaxExpUb[outTensorIdx], mmResultBufferArray[loop % BUFFER_NUM],
-                          softmaxMaxUb[inTensorIdx], softmaxSumUb[inTensorIdx], softmaxTmpUb, attenMaskBoolGm,
+                          softmaxMaxUb[inTensorIdx], softmaxSumUb[inTensorIdx], softmaxTmpUb, attenMaskGm,
                           maskInputQue, pseShiftGm, pseInputQue, softmaxLseOutputQue, softmaxLseGm, taskParam,
                           softmaxMaxGm, softmaxSumGm);
 }
@@ -1106,9 +1106,9 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::SendSV(uint
 
     uint8_t valueAntiquantResScmIdx = info.valueAntiquantResScmIdx;
     Mm2TaskParam taskParam;
-    taskParam.m = info.gDealSize;
-    taskParam.n = headDim;
-    taskParam.k = info.actualSingleProcessSInnerSize;
+    taskParam.sigM = info.gDealSize;
+    taskParam.sigN = headDim;
+    taskParam.sigK = info.actualSingleProcessSInnerSize;
     mm2Processor.Send(mmResultBufferArray[loop % BUFFER_NUM], mm2AScm[loop % BUFFER_NUM],
                       kvAntiquantResScm[valueAntiquantResScmIdx], taskParam
 

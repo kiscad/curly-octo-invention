@@ -22,9 +22,9 @@
 #define MM2_PROCESSOR_H
 
 struct Mm2TaskParam {
-    uint32_t m;
-    uint32_t n;
-    uint32_t k;
+    uint32_t sigM;
+    uint32_t sigN;
+    uint32_t sigK;
     uint32_t orgM;
     uint32_t orgN;
     uint32_t orgKa;
@@ -44,10 +44,10 @@ public:
     __aicore__ inline Mm2Processor(){};
     // 非量化
     __aicore__ inline void Send(LocalTensor<MM_OUT_T>& mm2OutResUb, TSCM<TPosition::VECIN, 1>& softmaxResScmQueue,
-                                GlobalTensor<KV_T>& valueGm, const Mm2TaskParam taskParam);
+                                GlobalTensor<KV_T>& valueGm, const Mm2TaskParam& taskParam);
     // 伪量化
     __aicore__ inline void Send(LocalTensor<MM_OUT_T>& mm2OutResUb, TSCM<TPosition::VECIN, 1> &softmaxResScmQueue,
-                                TSCM<TPosition::VECIN, 1>& valueScmQueue, const Mm2TaskParam taskParam);
+                                TSCM<TPosition::VECIN, 1>& valueScmQueue, const Mm2TaskParam& taskParam);
 
     __aicore__ inline void Wait();
     mmType bmm2;
@@ -56,13 +56,13 @@ public:
 template <typename IFAT, typename mmType>
 __aicore__ inline void Mm2Processor<IFAT, mmType>::Send(LocalTensor<MM_OUT_T>& mm2OutResUb,
                                                         TSCM<TPosition::VECIN, 1> &softmaxResScmQueue,
-                                                        GlobalTensor<KV_T>& valueGm, const Mm2TaskParam taskParam)
+                                                        GlobalTensor<KV_T>& valueGm, const Mm2TaskParam& taskParam)
 {
     LocalTensor<Q_T> softmaxResScmTensor = softmaxResScmQueue.DeQue<Q_T>();
     bmm2.SetOrgShape(taskParam.orgM, taskParam.orgN, taskParam.orgKa, taskParam.orgKb, taskParam.orgKc);
     bmm2.SetTensorA(softmaxResScmTensor);
     bmm2.SetTensorB(valueGm[taskParam.tensorBOffset]);
-    bmm2.SetTail(taskParam.m, taskParam.n, taskParam.k);
+    bmm2.SetTail(taskParam.sigM, taskParam.sigN, taskParam.sigK);
     bmm2.template IterateAll<false>(mm2OutResUb, false, false, true);
 
     softmaxResScmQueue.FreeTensor(softmaxResScmTensor);
@@ -72,14 +72,14 @@ template <typename IFAT, typename mmType>
 __aicore__ inline void Mm2Processor<IFAT, mmType>::Send(LocalTensor<MM_OUT_T>& mm2OutResUb,
                                                         TSCM<TPosition::VECIN, 1>& softmaxResScmQueue,
                                                         TSCM<TPosition::VECIN, 1>& valueScmQueue,
-                                                        const Mm2TaskParam taskParam)
+                                                        const Mm2TaskParam& taskParam)
 {
     LocalTensor<Q_T> softmaxResScmTensor = softmaxResScmQueue.DeQue<Q_T>();
     LocalTensor<Q_T> valueScmTensor = valueScmQueue.DeQue<Q_T>();
 
     bmm2.SetTensorA(softmaxResScmTensor);
     bmm2.SetTensorB(valueScmTensor);
-    bmm2.SetTail(taskParam.m, taskParam.n, taskParam.k);
+    bmm2.SetTail(taskParam.sigM, taskParam.sigN, taskParam.sigK);
     bmm2.template IterateAll<false>(mm2OutResUb, false, false, true);
     
     valueScmQueue.FreeTensor(valueScmTensor);

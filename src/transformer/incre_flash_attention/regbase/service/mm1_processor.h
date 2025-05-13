@@ -22,8 +22,6 @@
 #define MM1_PROCESSOR_H
 
 #include "kernel_operator.h"
-#include "kernel_operator_list_tensor_intf.h"
-#include "kernel_tiling/kernel_tiling.h"
 #include "lib/matmul_intf.h"
 #include "lib/matrix/matmul/tiling.h"
 #include "../matmul_modules/ifa_flag_data.h"
@@ -31,16 +29,15 @@
 using namespace matmul;
 
 struct Mm1TaskParam {
-    uint32_t m;
-    uint32_t n;
-    uint32_t k;
+    uint32_t sigM;
+    uint32_t sigN;
+    uint32_t sigK;
     uint32_t orgM;
     uint32_t orgN;
     uint32_t orgKa;
     uint32_t orgKb;
     uint32_t orgKc;
     uint32_t tscmIdx;
-    uint32_t tscmReuse;
     int64_t tensorAOffset;
     int64_t tensorBOffset;
 };
@@ -56,30 +53,25 @@ public:
     __aicore__ inline Mm1Processor(){};
     // 非量化
     __aicore__ inline void Send(LocalTensor<MM_OUT_T>& mm1OutResUb, GlobalTensor<Q_T>& queryGm,
-                                GlobalTensor<KV_T>& keyGm, const Mm1TaskParam taskParam);
+                                GlobalTensor<KV_T>& keyGm, const Mm1TaskParam& taskParam);
     // 伪量化
     __aicore__ inline void Send(LocalTensor<MM_OUT_T>& mm1OutResUb, TSCM<TPosition::VECIN, 1>& queryScmQueue,
-                                TSCM<TPosition::VECIN, 1>& keyScmQueue, const Mm1TaskParam taskParam);
+                                TSCM<TPosition::VECIN, 1>& keyScmQueue, const Mm1TaskParam& taskParam);
     // 非量化L1自管理
     __aicore__ inline void Send(LocalTensor<MM_OUT_T>& mm1OutResUb, TSCM<TPosition::GM, 1>& queryScmQueue,
-                                TSCM<TPosition::GM, 1>& keyScmQueue, const Mm1TaskParam taskParam);
+                                TSCM<TPosition::GM, 1>& keyScmQueue, const Mm1TaskParam& taskParam);
     __aicore__ inline void Wait();
     mmType mm;
 };
 
 template <typename IFAT, typename mmType>
 __aicore__ inline void Mm1Processor<IFAT, mmType>::Send(LocalTensor<MM_OUT_T>& mm1OutResUb, GlobalTensor<Q_T>& queryGm,
-                                                        GlobalTensor<KV_T>& keyGm, const Mm1TaskParam taskParam)
+                                                        GlobalTensor<KV_T>& keyGm, const Mm1TaskParam& taskParam)
 {
-    IFAFlagData sData;
-    sData.tscmIdx = taskParam.tscmIdx;
-    sData.tscmReuse = taskParam.tscmReuse;
-    mm.SetSelfDefineData(sData);
-
     mm.SetOrgShape(taskParam.orgM, taskParam.orgN, taskParam.orgKa, taskParam.orgKb, taskParam.orgKc);
     mm.SetTensorA(queryGm[taskParam.tensorAOffset]);
     mm.SetTensorB(keyGm[taskParam.tensorBOffset], true);
-    mm.SetTail(taskParam.m, taskParam.n, taskParam.k);
+    mm.SetTail(taskParam.sigM, taskParam.sigN, taskParam.sigK);
 
     mm.template IterateAll<false>(mm1OutResUb, false, false, true);
 }
@@ -88,13 +80,13 @@ template <typename IFAT, typename mmType>
 __aicore__ inline void Mm1Processor<IFAT, mmType>::Send(LocalTensor<MM_OUT_T>& mm1OutResUb,
                                                         TSCM<TPosition::GM, 1>& queryScmQueue,
                                                         TSCM<TPosition::GM, 1>& keyScmQueue,
-                                                        const Mm1TaskParam taskParam)
+                                                        const Mm1TaskParam& taskParam)
 {
     LocalTensor<Q_T> queryScmTensor = queryScmQueue.DeQue<Q_T>();
     LocalTensor<KV_T> keyScmTensor = keyScmQueue.DeQue<KV_T>();
     mm.SetTensorA(queryScmTensor);
     mm.SetTensorB(keyScmTensor, true);
-    mm.SetTail(taskParam.m, taskParam.n, taskParam.k);
+    mm.SetTail(taskParam.sigM, taskParam.sigN, taskParam.sigK);
     mm.template IterateAll<false>(mm1OutResUb, false, false, true);
 
     keyScmQueue.FreeTensor(keyScmTensor);
@@ -105,13 +97,13 @@ template <typename IFAT, typename mmType>
 __aicore__ inline void Mm1Processor<IFAT, mmType>::Send(LocalTensor<MM_OUT_T>& mm1OutResUb,
                                                         TSCM<TPosition::VECIN, 1>& queryScmQueue,
                                                         TSCM<TPosition::VECIN, 1>& keyScmQueue,
-                                                        const Mm1TaskParam taskParam)
+                                                        const Mm1TaskParam& taskParam)
 {
     LocalTensor<Q_T> queryScmTensor = queryScmQueue.DeQue<Q_T>();
     LocalTensor<Q_T> keyScmTensor = keyScmQueue.DeQue<Q_T>();
     mm.SetTensorA(queryScmTensor);
     mm.SetTensorB(keyScmTensor, true);
-    mm.SetTail(taskParam.m, taskParam.n, taskParam.k);
+    mm.SetTail(taskParam.sigM, taskParam.sigN, taskParam.sigK);
     mm.template IterateAll<false>(mm1OutResUb, false, false, true);
 
     keyScmQueue.FreeTensor(keyScmTensor);

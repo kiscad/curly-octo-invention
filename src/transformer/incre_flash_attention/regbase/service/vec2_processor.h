@@ -65,21 +65,21 @@ public:
     __aicore__ inline void Process(LocalTensor<MM_OUT_T>& bmm2ResUb, TQue<QuePosition::VECOUT, 1>& updateResOutputQue,
                               LocalTensor<T>& softmaxSumUb, LocalTensor<T>& softmaxExpUb,
                               GlobalTensor<OUT_T> attentionOutGm, GlobalTensor<T> accumOutGm,
-                              const Vec2TaskParam taskParam);
+                              const Vec2TaskParam& taskParam);
     __aicore__ inline void Bmm2Out(GlobalTensor<OUT_T> attentionOutGm, LocalTensor<MM_OUT_T>& bmm2PreResUb,
-                                   TQue<QuePosition::VECOUT, 1>& updateResOutputQue, const Vec2TaskParam taskParam);
+                                   TQue<QuePosition::VECOUT, 1>& updateResOutputQue, const Vec2TaskParam& taskParam);
 
 private:
     __aicore__ inline void RowDivs(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
-                                   const Vec2TaskParam taskParam);
+                                   const Vec2TaskParam& taskParam);
     __aicore__ inline void PostQuant();
     __aicore__ inline void Bmm2FDOut(GlobalTensor<T> accumOutGm, LocalTensor<MM_OUT_T>& bmm2PreResUb,
-                                     TQue<QuePosition::VECOUT, 1>& updateResOutputQue, const Vec2TaskParam taskParam);
+                                     TQue<QuePosition::VECOUT, 1>& updateResOutputQue, const Vec2TaskParam& taskParam);
     __aicore__ inline void Bmm2FDDataCopyOut(GlobalTensor<T> accumOutGm, LocalTensor<MM_OUT_T>& attenOutUb,
-                                             const Vec2TaskParam taskParam);
+                                             const Vec2TaskParam& taskParam);
 
     __aicore__ inline void Bmm2DataCopyOut(GlobalTensor<OUT_T> attentionOutGm, LocalTensor<OUT_T>& attenOutUb,
-                                           const Vec2TaskParam taskParam);
+                                           const Vec2TaskParam& taskParam);
     LocalTensor<MM_OUT_T> bmm2PreResUb;                             
 };
 template <typename IFAT>
@@ -87,7 +87,7 @@ __aicore__ inline void Vec2Processor<IFAT>::Process(LocalTensor<MM_OUT_T>& bmm2R
                                                     TQue<QuePosition::VECOUT, 1>& updateResOutputQue,
                                                     LocalTensor<T>& softmaxSumUb, LocalTensor<T>& softmaxExpUb,
                                                     GlobalTensor<OUT_T> attentionOutGm, GlobalTensor<T> accumOutGm,
-                                                    const Vec2TaskParam taskParam)
+                                                    const Vec2TaskParam& taskParam)
 {
     if (taskParam.s2Idx == 0) {
         bmm2PreResUb = updateResOutputQue.AllocTensor<T>();
@@ -109,7 +109,7 @@ __aicore__ inline void Vec2Processor<IFAT>::Process(LocalTensor<MM_OUT_T>& bmm2R
 
 template <typename IFAT>
 __aicore__ inline void Vec2Processor<IFAT>::RowDivs(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
-                                                    const Vec2TaskParam taskParam)
+                                                    const Vec2TaskParam& taskParam)
 {
     uint32_t dtypeMask = REPEAT_ELEMENT_NUM;
     uint32_t dLoop = taskParam.actualColumnCount / dtypeMask;
@@ -135,7 +135,7 @@ __aicore__ inline void Vec2Processor<IFAT>::RowDivs(LocalTensor<T> dstUb, LocalT
 template <typename IFAT>
 __aicore__ inline void Vec2Processor<IFAT>::Bmm2DataCopyOut(GlobalTensor<OUT_T> attentionOutGm,
                                                             LocalTensor<OUT_T>& attenOutUb,
-                                                            const Vec2TaskParam taskParam)
+                                                            const Vec2TaskParam& taskParam)
 {
     DataCopyExtParams dataCopyParams;
     dataCopyParams.blockCount = taskParam.dealRowCount;
@@ -153,7 +153,7 @@ __aicore__ inline void Vec2Processor<IFAT>::Bmm2DataCopyOut(GlobalTensor<OUT_T> 
 template <typename IFAT>
 __aicore__ inline void Vec2Processor<IFAT>::Bmm2FDDataCopyOut(GlobalTensor<T> accumOutGm,
                                                               LocalTensor<MM_OUT_T>& attenOutUb,
-                                                              const Vec2TaskParam taskParam)
+                                                              const Vec2TaskParam& taskParam)
 {
     DataCopyExtParams dataCopyParams;
     dataCopyParams.blockCount = taskParam.dealRowCount;
@@ -169,7 +169,7 @@ template <typename IFAT>
 __aicore__ inline void Vec2Processor<IFAT>::Bmm2Out(GlobalTensor<OUT_T> attentionOutGm,
                                                     LocalTensor<MM_OUT_T>& bmm2PreResUb,
                                                     TQue<QuePosition::VECOUT, 1>& updateResOutputQue,
-                                                    const Vec2TaskParam taskParam)
+                                                    const Vec2TaskParam& taskParam)
 {
     LocalTensor<OUT_T> tmpBmm2ResCastTensor;
     if constexpr (!POST_QUANT) {
@@ -189,7 +189,7 @@ __aicore__ inline void Vec2Processor<IFAT>::Bmm2Out(GlobalTensor<OUT_T> attentio
 template <typename IFAT>
 __aicore__ inline void Vec2Processor<IFAT>::Bmm2FDOut(GlobalTensor<T> accumOutGm, LocalTensor<MM_OUT_T>& bmm2PreResUb,
                                                       TQue<QuePosition::VECOUT, 1>& updateResOutputQue,
-                                                      const Vec2TaskParam taskParam)
+                                                      const Vec2TaskParam& taskParam)
 {
     updateResOutputQue.EnQue(bmm2PreResUb);
     updateResOutputQue.DeQue<T>();

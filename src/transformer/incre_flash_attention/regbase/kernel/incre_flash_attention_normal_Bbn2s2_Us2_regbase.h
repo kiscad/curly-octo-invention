@@ -178,7 +178,7 @@ protected:
     GlobalTensor<KV_T> valueGm;
     GlobalTensor<OUT_T> attentionOutGm;
     GlobalTensor<T> softmaxLseGm;
-    GlobalTensor<uint8_t> attenMaskBoolGm;
+    GlobalTensor<uint8_t> attenMaskGm;
     GlobalTensor<PSE_SHIFT_T> pseShiftGm;
     GlobalTensor<T> accumOutGm;
     GlobalTensor<T> softmaxMaxGm;
@@ -395,7 +395,7 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Init(
 
     attentionOutGm.SetGlobalBuffer((__gm__ OUT_T*)attentionOut);
     if constexpr (ATTEN_MASK) {
-        attenMaskBoolGm.SetGlobalBuffer((__gm__ uint8_t*)attenMask);
+        attenMaskGm.SetGlobalBuffer((__gm__ uint8_t*)attenMask);
     }
     if constexpr (PSE_SHIFT) {
         pseShiftGm.SetGlobalBuffer((__gm__ PSE_SHIFT_T*)pseShift);
@@ -857,9 +857,9 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::SendQK(uin
 #endif
 
     Mm1TaskParam taskParam;
-    taskParam.m = info.gDealSize;
-    taskParam.n = info.actualSingleProcessSInnerSize;
-    taskParam.k = headDim;
+    taskParam.sigM = info.gDealSize;
+    taskParam.sigN = info.actualSingleProcessSInnerSize;
+    taskParam.sigK = headDim;
     taskParam.orgM = gSize;
     taskParam.orgN = tilingData->baseParams.seqSize;
     taskParam.orgKa = headDim;
@@ -871,7 +871,6 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::SendQK(uin
 
     taskParam.orgKc = PROFILE.S;
     taskParam.tscmIdx = GetSubBlockIdx() * 2 + info.bn2IdxInCurCore % PRE_LOAD_NUM;
-    taskParam.tscmReuse = info.isFirstSInnerLoop ? 0 : 1;
     taskParam.tensorAOffset = info.tensorAOffset;
     taskParam.tensorBOffset = info.tensorBOffset;
 
@@ -915,7 +914,7 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Vector1(ui
 
     vec1Processor.Process(softmaxResOutputQue, mm2AScm[loop % PRE_LOAD_NUM], softmaxMaxUb[outTensorIdx],
                           softmaxSumUb[outTensorIdx], softmaxExpUb[outTensorIdx], mmResBuffArray[loop % PRE_LOAD_NUM],
-                          softmaxMaxUb[inTensorIdx], softmaxSumUb[inTensorIdx], softmaxTmpUb, attenMaskBoolGm,
+                          softmaxMaxUb[inTensorIdx], softmaxSumUb[inTensorIdx], softmaxTmpUb, attenMaskGm,
                           maskInputQue, pseShiftGm, pseInputQue, softmaxLseOutputQue, softmaxLseGm, taskParam,
                           softmaxMaxGm, softmaxSumGm);
 }
@@ -928,9 +927,9 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::SendSV(uin
         InitValueGm(info.bIdx);
     }
     Mm2TaskParam taskParam;
-    taskParam.m = info.gDealSize;
-    taskParam.n = headDim;
-    taskParam.k = info.actualSingleProcessSInnerSize;
+    taskParam.sigM = info.gDealSize;
+    taskParam.sigN = headDim;
+    taskParam.sigK = info.actualSingleProcessSInnerSize;
 
     taskParam.orgM = gSize;
     if constexpr (LAYOUT_T == LAYOUT::BSH) {
