@@ -41,6 +41,7 @@ using namespace matmul;
 using AscendC::CacheMode;
 using AscendC::Nd2NzParams;
 
+// BUFFER_NUM 是指K Buffer流水方案中每个模块的重复执行次数
 #define BUFFER_NUM 2
 
 #define KV_INPUT_QUEUE_SIZE  BUFFER_SIZE_BYTE_16K
@@ -799,6 +800,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateZeroA
     sInnerLoopTimes = (curActualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
 }
 
+// 此函数是用来获取当前的s2、G、n2、B的index, 其中s1指q的s，s2和n2指kv的s和n
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::GetBNId(uint32_t bnIdx)
 {
@@ -838,7 +840,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
             tensorACoreOffset = info.bIdx * qHeadNum * headDim * qSeqSize +
                                 info.nIdx * gSize * qSeqSize * headDim; // PFAGQA场景需要对gSize处理
             tensorBCoreOffset = info.bIdx * kvHeadNum * kvSeqSize * headDim + info.nIdx * kvSeqSize * headDim +
-                                kvPaddingBeginOffset * headDim;
+                                info.kvPaddingBeginOffset * headDim;
             if (!batchContinuous) {
                 uint64_t seqSize = SeqLenFromTensorList(info.bIdx);
                 tensorBCoreOffset = info.nIdx * seqSize * headDim;
@@ -849,7 +851,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
         } else {
             tensorACoreOffset = info.bIdx * qHeadNum * qSeqSize * headDim + info.nIdx * gSize * headDim;
             tensorBCoreOffset = info.bIdx * kvSeqSize * kvHeadNum * headDim + info.nIdx * headDim +
-                                kvPaddingBeginOffset * kvHeadNum * headDim;
+                                info.kvPaddingBeginOffset * kvHeadNum * headDim;
             if (!batchContinuous) {
                 tensorBCoreOffset = info.nIdx * headDim;
             }
@@ -865,8 +867,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     info.actualSingleProcessSInnerSize = singleProcessSInnerSize;
     info.antiqKeyParamOffset = info.nIdx * headDim;
     info.antiqValueParamOffset = info.nIdx * headDim;
-    info.attenMaskCoreOffset = info.bIdx * attentMaskSize + kvPaddingBeginOffset;
-    info.s2BatchOffset = singleProcessSInnerSize * info.s2Idx + kvPaddingBeginOffset;
+    info.attenMaskCoreOffset = info.bIdx * attentMaskSize + info.kvPaddingBeginOffset;
+    info.s2BatchOffset = singleProcessSInnerSize * info.s2Idx + info.kvPaddingBeginOffset;
     if constexpr (FLASH_DECODE) {
         info.attenMaskCoreOffset += info.flashDecodeS2Idx * sInnerLoopSize;
         info.s2BatchOffset +=
@@ -876,17 +878,17 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     if constexpr (PSE_SHIFT) {
         info.pseShiftCoreOffset =
             (pseShiftB == 1)
-                ? (info.nIdx * gSize * pseShiftS0 * pseShiftS + kvPaddingBeginOffset)
-                : (info.bIdx * qHeadNum * pseShiftS0 * pseShiftS + info.nIdx * gSize * pseShiftS0 * pseShiftS + kvPaddingBeginOffset);
+                ? (info.nIdx * gSize * pseShiftS0 * pseShiftS + info.kvPaddingBeginOffset)
+                : (info.bIdx * qHeadNum * pseShiftS0 * pseShiftS + info.nIdx * gSize * pseShiftS0 * pseShiftS + info.kvPaddingBeginOffset);
         if constexpr (FLASH_DECODE) {
             info.pseShiftCoreOffset += info.flashDecodeS2Idx * sInnerLoopSize;
         }
         info.pseShiftOffset = info.pseShiftCoreOffset + info.s2Idx * singleProcessSInnerSize;
     }
     // s不对齐场景需按实际 tail 刷新 singleProcessSInnerSizeTail;
-    if (info.s2Idx == sInnerLoopTimes - 1) {  // 尾块
+    if (info.s2Idx == info.sInnerLoopTimes - 1) {  // 尾块
         info.actualSingleProcessSInnerSize =
-            FLASH_DECODE ? actualSInnerLoopSize - (sInnerLoopTimes - 1) * PROFILE.S : curActualSeqLen - (sInnerLoopTimes - 1) * PROFILE.S;
+            FLASH_DECODE ? actualSInnerLoopSize - (info.sInnerLoopTimes - 1) * PROFILE.S : curActualSeqLen - (info.sInnerLoopTimes - 1) * PROFILE.S;
     }
     uint32_t loopCount = (curQueryActualSeqLen + PROFILE.G - 1) / PROFILE.G;
     if (info.s1Idx == (loopCount - 1)) {
