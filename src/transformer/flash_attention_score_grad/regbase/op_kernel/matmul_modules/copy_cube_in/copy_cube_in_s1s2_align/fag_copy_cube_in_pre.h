@@ -105,7 +105,7 @@ public:
         if constexpr (INPUT_TYPE::TAG == InputTypeTag::A) {
             Nd2NzParams intriParams;
             intriParams.ndNum = 1;
-            intriParams.nValue = tileHeight - flag.mAdditionalSize; // left matrix: m
+            intriParams.nValue = tileHeight; // left matrix: m
             intriParams.dValue = tileWidth;                         // left matrix: k;
             intriParams.srcNdMatrixStride = 0;
             intriParams.srcDValue = orgWidth;

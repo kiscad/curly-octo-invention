@@ -702,11 +702,10 @@ FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::Ite
     runInfo.kvPingPong = kvPingPong;
     flag.leftMatrixEncodingTableIdx = GET_Q_DX_ENCODING_TABLE_IDX(0, runInfo.qDxPingPongIdx);
     flag.rightMatrixEncodingTableIdx = GET_K_V_ENCODING_TABLE_IDX(0, 0);
-    flag.mAdditionalSize = runInfo.s1RealSizeAlign2 - runInfo.commonRunInfo.s1RealSize;
     mm1.SetSelfDefineData(flag);
     // SingleM不支持设置奇数
     if constexpr (HAS_TAIL) {
-        mm1.SetTail(runInfo.s1RealSizeAlign2, runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSize);
+        mm1.SetTail(runInfo.commonRunInfo.s1RealSize, runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSize);
     }
     mm1.SetTensorA(dxGm[dxOrQueryGmOffset]);
     mm1.SetTensorB(valueGm[keyOrValueGmOffset], true);
@@ -883,7 +882,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTIO
     dsScm.DeQue<T1>();
 
     if constexpr (HAS_TAIL) {
-        mm2.SetTail(runInfo.s1RealSizeAlign2, constInfo.commonConstInfo.dSize, runInfo.commonRunInfo.s2RealSize);
+        mm2.SetTail(runInfo.commonRunInfo.s1RealSize, constInfo.commonConstInfo.dSize, runInfo.commonRunInfo.s2RealSize);
     }
     mm2.SetTensorA(dsScmTensor);
     mm2.SetTensorB(keyGm[keyOrValueGmOffset]);
@@ -1012,7 +1011,6 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTIO
 {
     FagTscmFlagData flag{0};
     flag.rightMatrixEncodingTableIdx = GET_Q_DX_ENCODING_TABLE_IDX(3, runInfo.qDxPingPongIdx);
-    flag.mAdditionalSize = runInfo.s2RealSizeAlign2 - runInfo.commonRunInfo.s2RealSize;
     mm2.SetSelfDefineData(flag);
     if constexpr (IS_TND) {
         int64_t actualS1Len = 0;
@@ -1037,7 +1035,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTIO
     runInfo.s2RealSizeAlign2 = ((runInfo.commonRunInfo.s2RealSize + 1) >> 1 << 1);
 
     if constexpr (HAS_TAIL) {
-        mm2.SetTail(runInfo.s2RealSizeAlign2, constInfo.commonConstInfo.dSize, runInfo.commonRunInfo.s1RealSize);
+        mm2.SetTail(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSize, runInfo.commonRunInfo.s1RealSize);
     }
     mm2.SetTensorA(dsScmTensordq, true);
     mm2.SetTensorB(queryGm[dxOrQueryGmOffset]); // sameB

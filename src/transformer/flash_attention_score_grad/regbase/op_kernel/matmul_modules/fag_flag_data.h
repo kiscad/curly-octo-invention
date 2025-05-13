@@ -33,9 +33,8 @@ struct FagTscmFlagData {
     uint64_t rightMatrixEncodingTableIdx : 5;
     uint64_t kvNeedCopy : 1;
     uint64_t leftMatrixEncodingTableIdx : 5;
-    uint64_t mAdditionalSize : 2;
     // preload params
-    uint64_t nextAddr : 40;
+    uint64_t nextAddr : 42;
     uint64_t offsetSign : 1;
     uint64_t nextMorN : 8;
     uint64_t copyCurrent : 1;

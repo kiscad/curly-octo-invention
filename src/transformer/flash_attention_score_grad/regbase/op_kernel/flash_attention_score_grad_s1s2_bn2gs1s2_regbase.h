@@ -1236,15 +1236,12 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     runInfo.kvPingPong = kvPingPong;
     flag.leftMatrixEncodingTableIdx = GET_Q_DX_ENCODING_TABLE_IDX(0, runInfo.qDxPingPongIdx); // 0 means the 0th mm
     flag.rightMatrixEncodingTableIdx = GET_K_V_ENCODING_TABLE_IDX(0, 0); // 0 means 0th mm, 0 means v no ping pong
-    // SingleM不支持设置奇数
-    int32_t s1RealSizeAlign2 = ((runInfo.commonRunInfo.s1RealSize + 1) >> 1 << 1);
-    flag.mAdditionalSize = s1RealSizeAlign2 - runInfo.commonRunInfo.s1RealSize;
     SetTscmPreloadFlag(runInfo, flag, nextIndex, nextDxOffset, nextQueryOffset);
     flag.offsetSign = nextDxOffset > dxGmOffset ? 1 : 0;
     flag.nextAddr = flag.offsetSign ? nextDxOffset - dxGmOffset : dxGmOffset - nextDxOffset;
     mm1.SetSelfDefineData(flag);
     if constexpr (HAS_TAIL) {
-        mm1.SetTail(s1RealSizeAlign2, runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSizeV);
+        mm1.SetTail(runInfo.commonRunInfo.s1RealSize, runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSizeV);
     }
     mm1.SetTensorA(dxGm[dxGmOffset]);
     mm1.SetTensorB(valueGm[valueGmOffset], true);
@@ -1267,7 +1264,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         }
         
         if constexpr (HAS_TAIL) {
-            mm1.SetTail(s1RealSizeAlign2, runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSize);
+            mm1.SetTail(runInfo.commonRunInfo.s1RealSize, runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSize);
         }
     }
     flag.leftMatrixEncodingTableIdx = GET_Q_DX_ENCODING_TABLE_IDX(1, runInfo.qDxPingPongIdx); // 1 means the 1th mm
