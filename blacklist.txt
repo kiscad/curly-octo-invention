@@ -107,6 +107,10 @@ src/transformer/ffn/ophost/aclnn_ffn_v3.h
 src/transformer/ffn/ophost/fallback_ffn.cpp
 src/transformer/ffn/ophost/ffn_def.cpp
 src/transformer/ffn/ffn_nonquant_nz.h
+src/transformer/nsa_compress_attention_infer/ophost/nsa_compress_attention_infer_def.cpp
+src/transformer/nsa_compress_attention_infer/ophost/nsa_compress_attention_infer_tiling_utils.h
+src/transformer/nsa_compress_attention_infer/ophost/nsa_compress_attention_infer_proto.cpp
+src/transformer/nsa_compress_attention_infer/ncai_public_define.h
 src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul.h
 src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul_v2.h
 src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul_v3.h

@@ -64,6 +64,18 @@ src:
             options:
               - flash_attention_score
 
+    nsa_compress_attention_infer:
+      module: True
+      src:
+        - src/transformer/nsa_compress_attention_infer
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/nsa_compress_attention_infer
+            options:
+              - nsa_compress_attention_infer
+
     flash_attention_score_grad:
       module: True
       src:
