@@ -204,10 +204,10 @@ void FreeResource(aclTensor *q, aclTensor *k, aclTensor *v, aclTensor *attention
         aclrtFree(workspaceAddr);
     }
     if (stream != nullptr) {
-        aclrtDestroyStream(stream);
+        aclrtDestroyStream(*stream);
     }
     if (context != nullptr) {
-        aclrtDestroyContext(context);
+        aclrtDestroyContext(*context);
     }
     aclrtResetDevice(deviceId);
     aclFinalize();

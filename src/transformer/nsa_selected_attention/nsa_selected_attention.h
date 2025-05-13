@@ -120,6 +120,7 @@ protected:
     uint64_t frontCoreS1Len;
     int32_t softmaxReduceSize = 8;
     int32_t softmaxLocalWsSize;
+    uint32_t maxAndSumOutBlockSize;
 
     float negativeFloatScalar;
     float positiveFloatScalar;
@@ -222,6 +223,7 @@ __aicore__ inline void NsaSelectedAttention<INPUT_T>::SetTiling(
     this->n2GD2 = this->tilingData->inputParams.n2Size * this->gD2;
     this->s1n2GD2 = this->tilingData->inputParams.s1Size * this->gD2; // TND 场景S1后续会不同
     this->bN2GD2 = this->tilingData->inputParams.bSize * this->n2GD2;
+    this->maxAndSumOutBlockSize = static_cast<uint32_t>(this->gSize) * SOFTMAX_REDUCE_SIZE;
     // BS1切分
     int64_t s1NumPerHeadCore = this->tilingData->multiCoreParams.s1NumPerHeadCore;
     int64_t s1NumPerTailCore = this->tilingData->multiCoreParams.s1NumPerTailCore;
@@ -490,13 +492,10 @@ __aicore__ inline void NsaSelectedAttention<INPUT_T>::ProcessSoftmax(SplitExtraI
     AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(eventIdVToMte3);
     DataCopy(this->softmaxRes, softmaxResUb, copyLength);
     // softmax Max/Sum --> GM
-    uint64_t maxAndSumOutOffset = this->currentBStartOffset * this->n2 * this->gSize * SOFTMAX_REDUCE_SIZE +
-                                  this->currentS1 * SOFTMAX_REDUCE_SIZE +
-                                  this->currentN2 * this->gSize * this->currentBS1Len * SOFTMAX_REDUCE_SIZE;
-    uint16_t dstStride = (this->currentBS1Len * SOFTMAX_REDUCE_SIZE - SOFTMAX_REDUCE_SIZE) / FP32_DATA_BLOCK;
-    DataCopyParams copyParams = {static_cast<uint16_t>(this->gSize), 1, 0, dstStride};
-    DataCopy(this->softmaxMaxGm[maxAndSumOutOffset], maxUb, copyParams);
-    DataCopy(this->softmaxSumGm[maxAndSumOutOffset], sumUb, copyParams);
+    uint64_t maxAndSumOutOffset = this->currentBS1 * this->n2G * SOFTMAX_REDUCE_SIZE +
+                                  this->currentN2 * this->maxAndSumOutBlockSize;
+    DataCopy(this->softmaxMaxGm[maxAndSumOutOffset], maxUb, this->maxAndSumOutBlockSize);
+    DataCopy(this->softmaxSumGm[maxAndSumOutOffset], sumUb, this->maxAndSumOutBlockSize);
 
     GetTPipePtr()->ReleaseEventID<HardEvent::MTE2_V>(eventIdMte2ToV);
     GetTPipePtr()->ReleaseEventID<HardEvent::V_MTE3>(eventIdVToMte3);
