@@ -378,7 +378,7 @@ int main()
     int32_t numHeads = 2;
     int32_t numKeyValueHeads = 2;
     int32_t sequenceLengthQ = 1;
-    int32_t sequenceLengthKV = 16;
+    int32_t sequenceLengthKV = 512;
     int32_t headDims = 128;
     std::vector<int64_t> queryShape = {batchSize, numHeads, sequenceLengthQ, headDims};          // BNSD
     std::vector<int64_t> keyShape = {batchSize, numKeyValueHeads, sequenceLengthKV, headDims};   // BNSD
@@ -388,18 +388,18 @@ int main()
     void* queryDeviceAddr = nullptr;
     void* keyDeviceAddr = nullptr;
     void* valueDeviceAddr = nullptr;
-    void* attenDeviceAddr = nullptr;
+    void* attenMaskDeviceAddr = nullptr;
     void* outDeviceAddr = nullptr;
     aclTensor* queryTensor = nullptr;
     aclTensor* keyTensor = nullptr;
     aclTensor* valueTensor = nullptr;
-    aclTensor* attenTensor = nullptr;
+    aclTensor* attenMaskTensor = nullptr;
     aclTensor* outTensor = nullptr;
-    std::vector<op::fp16_t> queryHostData(batchSize * numHeads * sequenceLengthQ * headDims, 1.0f);
-    std::vector<op::fp16_t> keyHostData(batchSize * numKeyValueHeads * sequenceLengthKV * headDims, 1.0f);
-    std::vector<op::fp16_t> valueHostData(batchSize * numKeyValueHeads * sequenceLengthKV * headDims, 1.0f);
+    std::vector<op::fp16_t> queryHostData(batchSize * numHeads * sequenceLengthQ * headDims, 1.0);
+    std::vector<op::fp16_t> keyHostData(batchSize * numKeyValueHeads * sequenceLengthKV * headDims, 1.0);
+    std::vector<op::fp16_t> valueHostData(batchSize * numKeyValueHeads * sequenceLengthKV * headDims, 1.0);
     std::vector<int8_t> attenMaskHostData(batchSize * sequenceLengthKV, 0);
-    std::vector<op::fp16_t> outHostData(batchSize * numHeads * sequenceLengthQ * headDims, 1.0f);
+    std::vector<op::fp16_t> outHostData(batchSize * numHeads * sequenceLengthQ * headDims, 1.0);
 
     // 创建query aclTensor
     ret = CreateAclTensor(queryHostData, queryShape, &queryDeviceAddr, aclDataType::ACL_FLOAT16, &queryTensor);
@@ -417,8 +417,8 @@ int main()
     aclTensor* tensorsOfValue[kvTensorNum];
     tensorsOfValue[0] = valueTensor;
     auto tensorValueList = aclCreateTensorList(tensorsOfValue, kvTensorNum);
-    // 创建atten aclTensor
-    ret = CreateAclTensor(attenMaskHostData, attenMaskShape, &attenDeviceAddr, aclDataType::ACL_BOOL, &attenTensor);
+    // 创建attenMask aclTensor
+    ret = CreateAclTensor(attenMaskHostData, attenMaskShape, &attenMaskDeviceAddr, aclDataType::ACL_INT8, &attenMaskTensor);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建out aclTensor
     ret = CreateAclTensor(outHostData, outShape, &outDeviceAddr, aclDataType::ACL_FLOAT16, &outTensor);
@@ -438,6 +438,7 @@ int main()
     int blockSize = 0;
     int antiquantMode = 0;
     bool softmaxLseFlag = false;
+
     // 3. 调用CANN算子库API
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
@@ -477,13 +478,13 @@ int main()
     aclDestroyTensor(queryTensor);
     aclDestroyTensor(keyTensor);
     aclDestroyTensor(valueTensor);
-    aclDestroyTensor(attenTensor);
+    aclDestroyTensor(attenMaskTensor);
     aclDestroyTensor(outTensor);
     aclDestroyIntArray(actualSeqLengths);
     aclrtFree(queryDeviceAddr);
     aclrtFree(keyDeviceAddr);
     aclrtFree(valueDeviceAddr);
-    aclrtFree(attenDeviceAddr);
+    aclrtFree(attenMaskDeviceAddr);
     aclrtFree(outDeviceAddr);
     if (workspaceSize > 0) {
         aclrtFree(workspaceAddr);
