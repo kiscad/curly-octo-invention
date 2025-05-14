@@ -174,6 +174,18 @@ src:
             options:
               - ffn
 
+    nsa_compress:
+      module: True
+      src:
+        - src/transformer/nsa_compress
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/nsa_compress
+            options:
+              - nsa_compress
+
     grouped_matmul:
       module: True
       src:
