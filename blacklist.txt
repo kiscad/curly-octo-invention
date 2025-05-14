@@ -416,6 +416,10 @@ src/transformer/detect_mat_mul/mat_mul_block_stress_detect.h
 src/transformer/detect_mat_mul/mat_mul_kernel_stress_detect.h
 src/transformer/detect_mat_mul/mat_mul_nd2nz_stress_detect.h
 src/transformer/detect_mat_mul/mat_mul_optimized_fixpipe_algorithm_stress_detect.h
+src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache_tiling_common.h
+src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache.h
+src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache_def.cpp
+src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache_proto.cpp
 src/transformer/mla_prolog/ophost/fallback_mla_prolog.cpp
 src/transformer/mla_prolog/ophost/mla_prolog_def.cpp
 src/transformer/mla_prolog/ophost/mla_prolog_proto.cpp

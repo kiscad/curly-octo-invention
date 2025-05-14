@@ -1,0 +1,466 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/*!
+ * \file nsa_compress_with_cache_tiling_general.cpp
+ * \brief
+ */
+
+#include "nsa_compress_with_cache_tiling.h"
+#include "nsa_compress_with_cache_tiling_common.h"
+
+
+namespace optiling {
+namespace Nsa {
+
+static const size_t ACT_SEQ_LEN_INPUT_INDEX = 4UL;
+static const size_t BLOCK_TABLE_INPUT_INDEX = 5UL;
+static const size_t COMPRESS_ALIGN = 16UL;
+static const size_t ACT_SEQ_TYPE_COUNT = 1UL;
+
+static const size_t INPUT_INDEX_INPUT = 0UL;
+static const size_t INPUT_INDEX_WEIGHT = 1UL;
+static const size_t INPUT_INDEX_OUTPUT_CACHE = 3UL;
+
+static const uint64_t DIM_NUM_0 = 0;
+static const uint64_t DIM_NUM_1 = 1;
+static const uint64_t DIM_NUM_2 = 2;
+static const uint64_t DIM_NUM_3 = 3;
+
+static const size_t MAX_BATCH_SIZE = 2048UL;
+static const size_t DIM_ALIGN = 16UL;
+static const size_t UB_BLOCK_BYTES = 32UL;
+static const size_t MAX_CORE_NUM = 50UL;
+static const size_t FP32_NUM_PER_UB_BLOCK = 8UL;
+
+static const size_t WEIGHT_INIT_FLAG_DOUBLE_BROADCAST = 0UL;
+static const size_t WEIGHT_INIT_FLAG_TILE_BROADCAST = 1UL;
+static const size_t WEIGHT_INIT_FLAG_FULL_BROADCAST = 2UL;
+
+static const size_t SAL_BIT_1 = 1UL;
+static const size_t SAL_BIT_2 = 2UL;
+static const size_t SAL_BIT_4 = 4UL;
+static const size_t SAL_BIT_8 = 8UL;
+static const size_t SAL_BIT_16 = 16UL;
+
+static const size_t NUM_2 = 2UL;
+
+class NsaCompressWithCacheTiling : public TilingBaseClass {
+public:
+    explicit NsaCompressWithCacheTiling(gert::TilingContext *context) : TilingBaseClass(context) {};
+    ~NsaCompressWithCacheTiling() override = default;
+
+protected:
+    ge::graphStatus CheckContext()
+    {
+        auto attrs = context_->GetAttrs();
+        OPS_LOG_E_IF_NULL(context_, attrs, return ge::GRAPH_FAILED)
+        // 除了第一个属性都是必选属性
+        size_t idx = 1;
+        auto compressBlockSizePtr = attrs->GetAttrPointer<int64_t>(idx++);
+        auto compressStridePtr = attrs->GetAttrPointer<int64_t>(idx++);
+        auto actSeqLenTypePtr = attrs->GetAttrPointer<int64_t>(idx++);
+        auto pageBlockSizePtr = attrs->GetAttrPointer<int64_t>(idx++);
+        size_t *workspaces = context_->GetWorkspaceSizes(1);
+
+        OPS_LOG_E_IF_NULL(context_, compressBlockSizePtr, return ge::GRAPH_FAILED)
+        OPS_LOG_E_IF_NULL(context_, compressStridePtr, return ge::GRAPH_FAILED)
+        OPS_LOG_E_IF_NULL(context_, actSeqLenTypePtr, return ge::GRAPH_FAILED)
+        OPS_LOG_E_IF_NULL(context_, pageBlockSizePtr, return ge::GRAPH_FAILED)
+        OPS_LOG_E_IF_NULL(context_, workspaces, return ge::GRAPH_FAILED)
+
+        // 检查input、weight和outputCache
+        auto inputShape = context_->GetInputShape(INPUT_INDEX_INPUT);
+        auto weightShape = context_->GetInputShape(INPUT_INDEX_WEIGHT);
+        auto outputCacheShape = context_->GetInputShape(INPUT_INDEX_OUTPUT_CACHE);
+
+        OPS_LOG_E_IF_NULL(context_, inputShape, return ge::GRAPH_FAILED)
+        OPS_LOG_E_IF_NULL(context_, weightShape, return ge::GRAPH_FAILED)
+        OPS_LOG_E_IF_NULL(context_, outputCacheShape, return ge::GRAPH_FAILED)
+        OPS_LOG_E_IF_NULL(context_, context_->GetRawTilingData(), return ge::GRAPH_FAILED)
+        OPS_LOG_E_IF_NULL(context_, context_->GetRawTilingData()->GetData(), return ge::GRAPH_FAILED)
+        OPS_ERR_IF(context_->GetRawTilingData()->GetCapacity() < tilingData.GetDataSize(),
+                   OPS_REPORT_VECTOR_INNER_ERR(opName,
+                                               "context tiling data capacity %zu < actual tiling data size %zu.",
+                                               context_->GetRawTilingData()->GetCapacity(), tilingData.GetDataSize()),
+                   return ge::GRAPH_FAILED);
+        return ge::GRAPH_SUCCESS;
+    }
+
+    bool AnalyzeAttrs()
+    {
+        auto attrs = context_->GetAttrs();
+
+        size_t idx = 0;
+        inputLayout = attrs->GetAttrPointer<char>(idx++);
+        auto compressBlockSizePtr = attrs->GetAttrPointer<int64_t>(idx++);
+        auto compressStridePtr = attrs->GetAttrPointer<int64_t>(idx++);
+        auto actSeqLenTypePtr = attrs->GetAttrPointer<int64_t>(idx++);
+        auto pageBlockSizePtr = attrs->GetAttrPointer<int64_t>(idx++);
+
+        compressBlockSize = *compressBlockSizePtr;
+        compressStride = *compressStridePtr;
+        actSeqLenType = *actSeqLenTypePtr;
+        pageBlockSize = *pageBlockSizePtr;
+
+        OPS_ERR_IF(compressBlockSize % COMPRESS_ALIGN != 0,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "compressBlockSize should be divisible by 16."), return false);
+        OPS_ERR_IF(compressStride % COMPRESS_ALIGN != 0,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "compressStride should be divisible by 16."), return false);
+        OPS_ERR_IF(compressBlockSize < compressStride,
+                   OPS_REPORT_VECTOR_INNER_ERR(
+                       opName, "got compressBlockSize < compressStride, expect compressBlockSize >= compressStride."),
+                   return false);
+        OPS_ERR_IF(actSeqLenType != ACT_SEQ_TYPE_COUNT,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "attrs: actSeqLenType only support 1 now"), return false);
+
+        OPS_LOG_D(context_, "attrs: compressBlockSize[%ld] compressStride[%ld] actSeqLenType[%ld] pageBlockSize[%ld].",
+                  compressBlockSize, compressStride, actSeqLenType, pageBlockSize);
+        return true;
+    }
+
+    bool AnalyzeDtype()
+    {
+        // 目前默认转换成float32计算
+        inputDtype = context_->GetInputDesc(INPUT_INDEX_INPUT)->GetDataType();
+        ge::DataType weightDtype = context_->GetInputDesc(INPUT_INDEX_WEIGHT)->GetDataType();
+        OPS_ERR_IF(inputDtype != weightDtype,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "Dtype of input must equal to weight"), return false);
+        mInputDtypeBytes = ge::GetSizeByDataType(inputDtype);
+        switch (inputDtype) {
+            case ge::DT_FLOAT16:
+                mCalcTypeBytes = ge::GetSizeByDataType(ge::DT_FLOAT);
+                break;
+            case ge::DT_BF16:
+                mCalcTypeBytes = ge::GetSizeByDataType(ge::DT_FLOAT);
+                break;
+            default:
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "not support input dtype: %s for now",
+                                            ge::TypeUtils::DataTypeToSerialString(inputDtype).c_str());
+                return false;
+        }
+        return true;
+    }
+
+    bool AnalyzeInputShape()
+    {
+        auto inputShape = context_->GetInputShape(INPUT_INDEX_INPUT);
+        auto weightShape = context_->GetInputShape(INPUT_INDEX_WEIGHT);
+        auto outputCacheShape = context_->GetInputShape(INPUT_INDEX_OUTPUT_CACHE);
+        headNum = inputShape->GetStorageShape().GetDim(DIM_NUM_2);
+        headDim = inputShape->GetStorageShape().GetDim(DIM_NUM_3);
+        outTokenNum = outputCacheShape->GetStorageShape().GetDim(DIM_NUM_0);
+        OPS_ERR_IF(headNum != weightShape->GetStorageShape().GetDim(DIM_NUM_1),
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "2rd dim of weight should equal to headNum."), return false);
+
+        OPS_ERR_IF(compressBlockSize != weightShape->GetStorageShape().GetDim(DIM_NUM_0),
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "1rd dim of weight should equal to compressBlockSize."),
+                   return false);
+
+        OPS_ERR_IF(headNum != outputCacheShape->GetStorageShape().GetDim(DIM_NUM_1),
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "2rd dim of outputCache should equal to headNum."),
+                   return false);
+        OPS_ERR_IF(headDim != outputCacheShape->GetStorageShape().GetDim(DIM_NUM_2),
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "3rd dim of outputCache should equal to headDim."),
+                   return false);
+
+        OPS_ERR_IF(headDim % DIM_ALIGN != 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "headDim should be divisible by 16 ."),
+                   return false);
+
+        return true;
+    }
+
+    void AnalyzeActSeqLenData()
+    {
+        auto actSeqLenTensor = context_->GetOptionalInputTensor(ACT_SEQ_LEN_INPUT_INDEX);
+        if (actSeqLenTensor == nullptr) {
+            OPS_LOG_W(context_, "[%s]actSeqLenTensor is null pointer", opName);
+            return;
+        }
+        auto &actSeqLenShape = actSeqLenTensor->GetShape().GetStorageShape();
+        if (actSeqLenShape.GetDimNum() != 1) {
+            OPS_LOG_W(context_, "[%s]actSeqLenShape is invalid %ld %ld", opName, actSeqLenShape.GetDimNum(),
+                      actSeqLenShape.GetDim(0));
+            return;
+        }
+        /* Get Data from tensor. */
+        const int64_t *value = actSeqLenTensor->GetData<int64_t>();
+        if (value == nullptr) {
+            OPS_LOG_W(context_, "[%s]actSeqLenTensor data is null pointer", opName);
+            return;
+        }
+        compressBatchSize = 0;
+        for (int64_t i = 0; i < actSeqLenShape.GetDim(DIM_NUM_0); ++i) {
+            if (value[i] >= compressBlockSize && (value[i] - compressBlockSize) % compressStride == 0) {
+                compressBatchSize++;
+            }
+        }
+        if (compressBatchSize == 0)
+            isEmpty = true;
+        else
+            isEmpty = false;
+    }
+
+    uint32_t GetFullBroadcastByteSize()
+    {
+        return compressBlockSize * headDim * headNum * (mInputDtypeBytes + mCalcTypeBytes + mCalcTypeBytes) +
+               compressBlockSize * headNum * mCalcTypeBytes + headNum * headDim * mInputDtypeBytes;
+    }
+
+    uint32_t GetDoubleBroadcastByteSize(uint32_t headNumPerCore)
+    {
+        if (headNumPerCore == 0) return ubSize + 1;
+        else return compressBlockSize * headNumPerCore * headDim * (mInputDtypeBytes + mCalcTypeBytes + mCalcTypeBytes) +
+                    compressBlockSize * headNum * mCalcTypeBytes +
+                    compressBlockSize * headNum * (FP32_NUM_PER_UB_BLOCK / headNumPerCore) * mCalcTypeBytes +
+                    compressBlockSize * UB_BLOCK_BYTES + headNumPerCore * headDim * mInputDtypeBytes;
+    }
+
+    bool AnalyzeOptionalInput()
+    {
+        actSeqLenExistFlag = 0;
+        auto actSeqLenShape = context_->GetOptionalInputShape(ACT_SEQ_LEN_INPUT_INDEX);
+        auto actSeqLenInput = context_->GetOptionalInputDesc(ACT_SEQ_LEN_INPUT_INDEX);
+        if (actSeqLenShape != nullptr && actSeqLenShape->GetStorageShape().GetDimNum() != 0) {
+            actSeqLenExistFlag = 1;
+            auto actSeqLenDtype = actSeqLenInput->GetDataType();
+            OPS_ERR_IF(actSeqLenDtype != ge::DT_INT64,
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid actSeqLen dtype[%s], only support int64.",
+                                                   ge::TypeUtils::DataTypeToSerialString(actSeqLenDtype).c_str()),
+                       return false);
+            batchSize = actSeqLenShape->GetStorageShape().GetDim(0);
+            OPS_ERR_IF(batchSize > MAX_BATCH_SIZE,
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "do not support batchSize larger than 2048."), return false);
+            AnalyzeActSeqLenData();
+        }
+        blockTableExistFlag = 0;
+        auto blockTableShape = context_->GetOptionalInputShape(BLOCK_TABLE_INPUT_INDEX);
+        auto blockTableInput = context_->GetOptionalInputDesc(BLOCK_TABLE_INPUT_INDEX);
+        if (blockTableShape != nullptr && blockTableShape->GetStorageShape().GetDimNum() != 0) {
+            blockTableExistFlag = 1;
+            auto blockTableDtype = blockTableInput->GetDataType();
+            OPS_ERR_IF(blockTableDtype != ge::DT_INT32,
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid blockTable dtype[%s], only support int32.",
+                                                   ge::TypeUtils::DataTypeToSerialString(blockTableDtype).c_str()),
+                       return false);
+            pageNumPerBatch = blockTableShape->GetStorageShape().GetDim(1);
+        }
+        inputLayoutExitFlag = 0;
+        if (inputLayout != nullptr) {
+            inputLayoutExitFlag = 1;
+            std::string inputLayoutStr = std::string(inputLayout);
+            for (auto &c : inputLayoutStr) {
+                c = toupper(c);
+            }
+            OPS_ERR_IF(inputLayoutStr != "BSH" && inputLayoutStr != "SBH" && inputLayoutStr != "BSND" &&
+                           inputLayoutStr != "BNSD" && inputLayoutStr != "TND",
+                       OPS_REPORT_VECTOR_INNER_ERR(
+                           opName, "The inputLayout should be BSH/SBH/BSND/BNSD/TND(case-insensitive), but got %s.",
+                           inputLayoutStr.c_str()),
+                       return false);
+        }
+        OPS_LOG_D(context_, "actSeqLenExistFlag: %d, blockTableExistFlag: %d.", actSeqLenExistFlag,
+                  blockTableExistFlag);
+        return true;
+    }
+
+    uint32_t getCeilPower2(uint32_t num)
+    {
+        num--;
+        num |= num >> SAL_BIT_1;
+        num |= num >> SAL_BIT_2;
+        num |= num >> SAL_BIT_4;
+        num |= num >> SAL_BIT_8;
+        num |= num >> SAL_BIT_16;
+        return ++num;
+    }
+
+    uint32_t getHeadsNumPerCore(){
+        uint32_t headsNumPerCore = 1;
+
+        if (GetFullBroadcastByteSize() < ubSize) {
+            headsNumPerCore = headNum;
+            weightInitFlag = WEIGHT_INIT_FLAG_FULL_BROADCAST;
+        } else {
+            OPS_ERR_IF(GetDoubleBroadcastByteSize(headsNumPerCore) > ubSize,
+                       OPS_REPORT_VECTOR_INNER_ERR(opName, "input too large."), return ge::GRAPH_FAILED);
+            OPS_ERR_IF(headNum > headDim, OPS_REPORT_VECTOR_INNER_ERR(opName, "headNum can not larger than headDim"),
+                       return ge::GRAPH_FAILED);
+            weightInitFlag = WEIGHT_INIT_FLAG_DOUBLE_BROADCAST;
+            uint32_t headsNumTmp = headNum;
+            while (headsNumTmp % NUM_2 == 0 && GetDoubleBroadcastByteSize(headsNumPerCore * NUM_2) < ubSize) {
+                headsNumTmp = headsNumTmp / NUM_2;
+                headsNumPerCore *= NUM_2;
+            }
+            if (headsNumPerCore >= FP32_NUM_PER_UB_BLOCK) {
+                weightInitFlag = WEIGHT_INIT_FLAG_TILE_BROADCAST;
+                headsNumPerCore = FP32_NUM_PER_UB_BLOCK;
+            }
+        }
+        return headsNumPerCore;
+    }
+
+    bool IsCapable() override
+    {
+        // do some check
+        return true;
+    };
+    // 1、获取平台信息比如CoreNum、UB/L1/L0C资源大小
+    ge::graphStatus GetPlatformInfo() override
+    {
+        auto platformInfoPtr = context_->GetPlatformInfo();
+        if (platformInfoPtr == nullptr) {
+            auto compileInfoPtr = reinterpret_cast<const NsaCompressWithCacheCompileInfo *>(context_->GetCompileInfo());
+            OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "compileInfoPtr is null."),
+                       return ge::GRAPH_FAILED);
+            aivNum = compileInfoPtr->aivNum;
+            ubSize = compileInfoPtr->ubSize;
+        } else {
+            auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+            aivNum = ascendcPlatform.GetCoreNumAiv();
+            ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
+        }
+        OPS_LOG_I(context_, "get platform from compileInfo.aivNum(%u) ubSize(%lu).", aivNum, ubSize);
+        return ge::GRAPH_SUCCESS;
+    };
+    // 2、获取INPUT/OUTPUT/ATTR信息
+    ge::graphStatus GetShapeAttrsInfo() override
+    {
+        opName = context_->GetNodeName();
+        OPS_LOG_D_FULL(opName, "TilingContext: %s.", GetTilingContextDebugStr().c_str());
+        OPS_ERR_IF(CheckContext() != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid context."),
+                   return ge::GRAPH_FAILED);
+        OPS_ERR_IF(!AnalyzeAttrs() || !AnalyzeInputShape() || !AnalyzeDtype() || !AnalyzeOptionalInput(),
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to analyze context info."), return ge::GRAPH_FAILED);
+        return ge::GRAPH_SUCCESS;
+    };
+    // 3、计算数据切分TilingData
+    ge::graphStatus DoOpTiling() override
+    {
+        uint32_t headsNumPerCore = getHeadsNumPerCore();
+        uint32_t coresNumPerCompress = (headsNumPerCore == 0) ? 0 : (headNum / headsNumPerCore);
+        uint32_t totalBlockDim = coresNumPerCompress * compressBatchSize;
+        uint32_t headNumPerRealCore = totalBlockDim / aivNum;
+        uint32_t tailHeadNum = totalBlockDim - headNumPerRealCore * aivNum;
+        uint32_t repeatNumList[MAX_CORE_NUM];
+        uint32_t coreStartHeadIdx[MAX_CORE_NUM];
+        coreStartHeadIdx[0] = 0;
+        for (uint32_t i = 0; i < aivNum; i++) {
+            repeatNumList[i] = headNumPerRealCore;
+        }
+        for (uint32_t i = 0; i < aivNum; i++) {
+            if (i < tailHeadNum) {
+                repeatNumList[i] = repeatNumList[i] + 1;
+            }
+            coreStartHeadIdx[i + 1] = coreStartHeadIdx[i] + repeatNumList[i];
+        }
+        for (uint32_t i = 0; i < aivNum; i++) {
+            coreStartHeadIdx[i] *= headsNumPerCore;
+        }
+        if (totalBlockDim < aivNum)
+            blockDim = totalBlockDim;
+        else
+            blockDim = aivNum;
+        alignReduceSize = getCeilPower2(compressBlockSize) / NUM_2;
+        tilingData.set_kvCacheSize((uint64_t)batchSize * pageNumPerBatch * pageBlockSize * headNum * headDim);
+        tilingData.set_kvCacheSizePerCore(compressBlockSize * headsNumPerCore * headDim);
+        tilingData.set_weightSize((uint64_t)compressBlockSize * headNum);
+        tilingData.set_weightSizePerCore(compressBlockSize * headsNumPerCore * headDim);
+        tilingData.set_compressKvCacheSize((uint64_t)outTokenNum * headNum * headDim);
+        tilingData.set_compressKvCacheSizePerCore(headsNumPerCore * headDim);
+        tilingData.set_blockTableSize(batchSize * pageNumPerBatch);
+        tilingData.set_headNum(headNum);
+        tilingData.set_headDim(headDim);
+        tilingData.set_batchSize(batchSize);
+        tilingData.set_compressBlockSize(compressBlockSize);
+        tilingData.set_compressStride(compressStride);
+        tilingData.set_pageBlockSize(pageBlockSize);
+        tilingData.set_pageNumPerBatch(pageNumPerBatch);
+        tilingData.set_coresNumPerCompress(coresNumPerCompress);
+        tilingData.set_headsNumPerCore(headsNumPerCore);
+        tilingData.set_repeatNumList(repeatNumList);
+        tilingData.set_coreStartHeadIdxList(coreStartHeadIdx);
+        tilingData.set_isEmpty(isEmpty);
+        tilingData.set_alignReduceSize(alignReduceSize);
+        return ge::GRAPH_SUCCESS;
+    };
+    // 4、计算高阶API的TilingData
+    ge::graphStatus DoLibApiTiling() override
+    {
+        return ge::GRAPH_SUCCESS;
+    };
+    // 5、计算TilingKey
+    uint64_t GetTilingKey() const override
+    {
+        uint32_t is_fp16 = 0;
+        const auto *kvDesc = context_->GetRequiredInputDesc(INPUT_INDEX_INPUT);
+        OPS_LOG_E_IF_NULL(context_, kvDesc, return ge::GRAPH_FAILED);
+        auto kvDtype = kvDesc->GetDataType();
+        if (kvDtype == ge::DT_FLOAT16) {
+            is_fp16 = 1;
+        }
+        return weightInitFlag * NUM_2 + is_fp16;
+    };
+    // 6、计算Workspace 大小
+    ge::graphStatus GetWorkspaceSize() override
+    {
+        auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->GetPlatformInfo());
+        uint32_t sysWorkSpaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
+        size_t *currentWorkspace = context_->GetWorkspaceSizes(1);
+        currentWorkspace[0] = 0 + sysWorkSpaceSize;
+        return ge::GRAPH_SUCCESS;
+    };
+    // 7、保存Tiling数据
+    ge::graphStatus PostTiling() override
+    {
+        if (isEmpty)
+            blockDim = 1;
+        context_->SetBlockDim(blockDim);
+        tilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
+        context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
+        return ge::GRAPH_SUCCESS;
+    };
+
+    ge::DataType inputDtype;
+    uint32_t mInputDtypeBytes;
+    uint32_t mCalcTypeBytes;
+
+    const char *opName = "NsaCompressWithCache";
+    uint32_t aivNum;
+    uint64_t ubSize;
+
+    uint32_t weightInitFlag;
+
+    const char *inputLayout;
+    uint32_t blockDim;
+    uint32_t compressBlockSize;
+    uint32_t compressStride;
+    uint32_t actSeqLenType;
+    uint32_t pageBlockSize;
+    uint32_t batchSize;
+    uint32_t pageNumPerBatch;
+    uint32_t compressBatchSize;
+    uint32_t headNum;
+    uint32_t headDim;
+    uint32_t totalInSeqLen;
+    uint32_t totalOutSeqLen;
+    uint32_t outTokenNum;
+    uint32_t isEmpty;
+    uint32_t alignReduceSize;
+    uint8_t actSeqLenExistFlag = 0;
+    uint8_t blockTableExistFlag = 0;
+    uint8_t inputLayoutExitFlag = 0;
+
+    NsaCompressWithCacheTilingData tilingData;
+};
+// NOTE manually initialize tiling data in hostapi scenario in highest priority template
+REGISTER_TILING_TEMPLATE("NsaCompressWithCache", NsaCompressWithCacheTiling, 0);
+} // namespace Nsa
+} // namespace optiling

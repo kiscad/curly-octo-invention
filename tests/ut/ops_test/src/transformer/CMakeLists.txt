@@ -12,6 +12,7 @@ set(flash_attention_score_grad_alias flash_attention)
 set(detect_flash_attention_score_alias detect_flash_attention)
 set(detect_flash_attention_score_grad_alias detect_flash_attention)
 set(mla_prolog_alias mla_prolog)
+set(nsa_compress_with_cache_alias nsa_compress_with_cache)
 
 set(_CLANG_NOT_SUPPORTED_OP_LIST
         ffn
