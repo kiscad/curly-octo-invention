@@ -95,20 +95,28 @@ void TensorPreProcessV3(const aclTensorList *key, const aclTensorList *value, co
     }
     auto tempKey = const_cast<aclTensorList *>(tensorListKey);
     for (uint64_t i = 0; i < tempKey->Size(); i++) {
-        op::Shape viewShape = (*tempKey)[i]->GetViewShape();
-        auto viewShapeDim = viewShape.GetDimNum();
-        viewShape[viewShapeDim - 1] = viewShape[viewShapeDim - 1] * INT4_NUMS_IN_INT32;
-        (*tempKey)[i]->SetViewShape(viewShape);
-        (*tempKey)[i]->SetDataType(DataType::DT_INT4);
+        if ((*tempKey)[i] != nullptr) {
+            op::Shape viewShape = (*tempKey)[i]->GetViewShape();
+            auto viewShapeDim = viewShape.GetDimNum();
+            if (viewShapeDim >= 1) {
+                viewShape[viewShapeDim - 1] = viewShape[viewShapeDim - 1] * INT4_NUMS_IN_INT32;
+            }
+            (*tempKey)[i]->SetViewShape(viewShape);
+            (*tempKey)[i]->SetDataType(DataType::DT_INT4);
+        }
     }
 
     auto tempValue = const_cast<aclTensorList *>(tensorListValue);
     for (uint64_t i = 0; i < tempValue->Size(); i++) {
-        op::Shape viewShape = (*tempValue)[i]->GetViewShape();
-        auto viewShapeDim = viewShape.GetDimNum();
-        viewShape[viewShapeDim - 1] = viewShape[viewShapeDim - 1] * INT4_NUMS_IN_INT32;
-        (*tempValue)[i]->SetViewShape(viewShape);
-        (*tempValue)[i]->SetDataType(DataType::DT_INT4);
+        if ((*tempValue)[i] != nullptr) {
+            op::Shape viewShape = (*tempValue)[i]->GetViewShape();
+            auto viewShapeDim = viewShape.GetDimNum();
+            if (viewShapeDim >= 1) {
+                viewShape[viewShapeDim - 1] = viewShape[viewShapeDim - 1] * INT4_NUMS_IN_INT32;
+            }
+            (*tempValue)[i]->SetViewShape(viewShape);
+            (*tempValue)[i]->SetDataType(DataType::DT_INT4);
+       }
     }
 
     OP_LOGD("The conversion of kv from int32 to int4 is completed.");
