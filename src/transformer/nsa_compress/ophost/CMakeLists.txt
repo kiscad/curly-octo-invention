@@ -19,15 +19,18 @@ target_sources(op_host_aclnnExc PRIVATE
 
 target_sources(opapi PRIVATE
         nsa_compress.cpp
+        aclnn_nsa_compress.cpp
 )
 
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(aclnn_ops_train PRIVATE
         nsa_compress.cpp
+        aclnn_nsa_compress.cpp
     )
 
     target_sources(aclnn_ops_infer PRIVATE
         nsa_compress.cpp
+        aclnn_nsa_compress.cpp
     )
 endif ()
 
