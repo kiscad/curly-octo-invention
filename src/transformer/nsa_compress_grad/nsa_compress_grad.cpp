@@ -42,7 +42,7 @@ extern "C" __global__ __aicore__ void nsa_compress_grad(GM_ADDR outputGrad,
     }
 
     TPipe tPipe;
-    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
+    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIV_1_0);
 
     if (TILING_KEY_IS(10000)) {
         NsaCompressGradND<half> op;
