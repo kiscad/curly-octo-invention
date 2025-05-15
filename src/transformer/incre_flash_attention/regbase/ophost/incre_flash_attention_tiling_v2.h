@@ -131,6 +131,7 @@ class IFATilingV2 {
                          uint32_t* sparseStartIdx, int64_t splitFactorSize);
 
   bool IsFlashDecode() const;
+  void PromptFlashAttentionInitOutputSplit();
   void GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualSeqLengthsKV, uint32_t bIdx);
   void ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes,
                                     std::vector<int64_t> sInnerLoopTimes, double coreWightTarget);
@@ -163,6 +164,7 @@ class IFATilingV2 {
  private:
   bool passToOldTiling_ = false;
   bool isPFAFlag_ = false;
+  bool needInit_ = false;
   uint32_t numHeads_ = 0;
   float scaleValue_ = 0;
   uint32_t numKvHeads_ = 0;
@@ -234,12 +236,14 @@ class IFATilingV2 {
   std::vector<int64_t> kvListSeqLens_;
 
   bool actualSeqLenFlag_ = false;
+  bool actualSeqLenQFlag_ = false;
   bool kvPaddingSizeFlag_ = false;
 
   bool quantFlag_ = false;
   size_t quantUbSize_ = 0;
 
   uint32_t actualLenDims_ = 0;
+  uint32_t actualLenQDims_ = 0;
   uint32_t maxActualseq_ = 0;
   int64_t totalBatchActlen  = 0;
 

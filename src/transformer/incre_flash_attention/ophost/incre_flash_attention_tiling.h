@@ -42,6 +42,11 @@ namespace optiling {
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionInitOutputParams)
 TILING_DATA_FIELD_DEF(uint32_t, isPerChnOut)
 TILING_DATA_FIELD_DEF(uint32_t, isOutQuantTypeBf16)
+TILING_DATA_FIELD_DEF(uint32_t, singleCoreSize)
+TILING_DATA_FIELD_DEF(uint32_t, singleCoreLseSize)
+TILING_DATA_FIELD_DEF(int64_t, totalOutputSize)
+TILING_DATA_FIELD_DEF(int64_t, totalLseOutputSize)
+TILING_DATA_FIELD_DEF(uint32_t, needInit)
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionInitOutputParamsOp, IncreFlashAttentionInitOutputParams)
 
@@ -63,6 +68,7 @@ TILING_DATA_FIELD_DEF(uint32_t, pseShiftB)
 TILING_DATA_FIELD_DEF(uint32_t, pseShiftS)
 TILING_DATA_FIELD_DEF(uint32_t, pseShiftS0)
 TILING_DATA_FIELD_DEF(uint32_t, selectWithByteMaskTmpMinSize)
+TILING_DATA_FIELD_DEF(uint32_t, actualLenQDims)
 TILING_DATA_FIELD_DEF(uint32_t, actualLenDims)
 TILING_DATA_FIELD_DEF(uint32_t, kvPaddingFlag)
 TILING_DATA_FIELD_DEF(uint32_t, msdIterNum)
@@ -176,6 +182,7 @@ struct IncreFlashAttentionContext {
     RequiredParaInfo value;
     OptionalParaInfo pseShift;
     OptionalParaInfo attenMask;
+    OptionalParaInfo actualSeqLengthsQ;
     OptionalParaInfo actualSeqLengths;
     OptionalParaInfo deqScale1;
     OptionalParaInfo quantScale1;

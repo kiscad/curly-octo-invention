@@ -631,6 +631,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .value = {nullptr, nullptr},
                                               .pseShift = {nullptr, nullptr},
                                               .attenMask = {nullptr, nullptr},
+                                              .actualSeqLengthsQ = {nullptr, nullptr},
                                               .actualSeqLengths = {nullptr, nullptr}, // Initialize ifa context
                                               .deqScale1 = {nullptr, nullptr},
                                               .quantScale1 = {nullptr, nullptr},

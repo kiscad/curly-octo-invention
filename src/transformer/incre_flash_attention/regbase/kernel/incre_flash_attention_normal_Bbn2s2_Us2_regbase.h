@@ -84,8 +84,8 @@ class IncreFlashAttentionNormalSplitBbn2s2Us2
 public:
     __aicore__ inline IncreFlashAttentionNormalSplitBbn2s2Us2(
         const IncreFlashAttentionTilingData& __restrict tilingData);
-    __aicore__ inline void Init(__gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value,
-                                __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths,
+    __aicore__ inline void Init(__gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
+                                __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengthsQ, __gm__ uint8_t* actualSeqLengths,
                                 __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
                                 __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace, const IncreFlashAttentionTilingData* __restrict tiling,
                                 TPipe* tPipe);
@@ -367,9 +367,10 @@ __aicore__ inline IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::IncreFlashAtten
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Init(
     __gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
-    __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* blockTable,
-    __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse,
-    __gm__ uint8_t* workspace, const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe)
+    __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengthsQ, __gm__ uint8_t* actualSeqLengths,
+    __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
+    __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
+    const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe)
 {
     tmpBlockIdx = GetBlockIdx();
 

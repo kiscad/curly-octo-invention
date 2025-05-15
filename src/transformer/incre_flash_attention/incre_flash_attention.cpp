@@ -186,7 +186,7 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
 {
 #if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
-    incre_flash_attention_FIAS_regbase(query, key, value, pseShift, attenMask, actualSeqLengths, deqScale1, quantScale1,
+    incre_flash_attention_FIAS_regbase(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, deqScale1, quantScale1,
                                        deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
                                        blocktable, kvPaddingSize, keyAntiquantScale, keyAntiquantOffset,
                                        valueAntiquantScale, valueAntiquantOffset, keySharedPrefix, valueSharedPrefix,

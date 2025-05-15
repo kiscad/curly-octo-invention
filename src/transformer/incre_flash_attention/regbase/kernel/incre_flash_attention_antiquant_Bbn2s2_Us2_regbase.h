@@ -85,10 +85,10 @@ public:
     __aicore__ inline IncreFlashAttentionAntiqSplitBbn2s2Us2(
         const IncreFlashAttentionTilingData& __restrict tilingData);
     __aicore__ inline void Init(__gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
-                                __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* blockTable,
-                                __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse,
-                                __gm__ uint8_t* workspace, const IncreFlashAttentionTilingData* __restrict tiling,
-                                TPipe* tPipe);
+                                __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengthsQ, __gm__ uint8_t* actualSeqLengths,
+                                __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
+                                __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
+                                const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe);
     __aicore__ inline void InitQuant(__gm__ uint8_t* deqScale1, __gm__ uint8_t* quantScale1, __gm__ uint8_t* deqScale2,
                                      __gm__ uint8_t* quantScale2, __gm__ uint8_t* quantOffset2,
                                      __gm__ uint8_t* antiquantScale, __gm__ uint8_t* antiquantOffset,
@@ -204,6 +204,7 @@ protected:
     GlobalTensor<VALUE_ANTIQ_PARAMS_T> valueAntiqScaleGm;
 
     GlobalTensor<uint64_t> actualSeqLengthsGm;
+    GlobalTensor<uint64_t> actualSeqLengthsQGm;
     GlobalTensor<int64_t> kvPaddingSizeGm;
 
     // tilingData
@@ -215,6 +216,7 @@ protected:
     const uint32_t& kvSeqSize;
     const uint32_t& qSeqSize;
     const uint32_t& actualLenDims;
+    const uint32_t& actualLenQDims;
 
     uint32_t curNIdx = 0;
     uint32_t curBIdx = 0;
@@ -283,6 +285,12 @@ protected:
     uint32_t actualCombineLoopSize;
     uint64_t combineLseOffset;
     uint64_t combineAccumOutOffset;
+    // InitGm
+    bool needInit = false;
+    uint32_t singleCoreSize;
+    uint32_t singleCoreLseSize;
+    int64_t totalOutputSize;
+    int64_t totalLseOutputSize;
 
     // UB
     TQue<QuePosition::VECIN, 1> queryInputQue;
@@ -346,7 +354,9 @@ protected:
     __aicore__ inline void GetQueryActualSeqLen(uint32_t bIdx, uint64_t& qActualSeqLen);
     __aicore__ inline void GetActualSeqLen(uint32_t bIdx, uint64_t& actualSeqLen);
     __aicore__ inline bool ComputeKVPaddingBeginOffset();
-    __aicore__ inline void InitLeftPaddingData(); 
+    __aicore__ inline void InitLeftPaddingData();
+    __aicore__ inline void InitOutputSingleCore();
+    __aicore__ inline void InitLseOutputSingleCore();
 
     __aicore__ inline void GetBNId(uint32_t bnIdx);
     __aicore__ inline void CalcParams(uint32_t loop, TaskContext& task);
@@ -395,6 +405,7 @@ __aicore__ inline IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::IncreFlashAttent
       gSize(tilingData.baseParams.nNumOfQInOneGroup),
       qSeqSize(tilingData.baseParams.qSeqSize),
       kvSeqSize(tilingData.baseParams.seqSize),
+      actualLenQDims(tilingData.baseParams.actualLenQDims),
       actualLenDims(tilingData.baseParams.actualLenDims),
       headDim(tilingData.baseParams.headSize),
       batchContinuous(tilingData.baseParams.batchContinuousFlag),
@@ -415,16 +426,22 @@ __aicore__ inline IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::IncreFlashAttent
       paKvShapeType(tilingData.baseParams.paKvShapeType),
       kvCacheBlockSize(tilingData.baseParams.blockSize),
       maxBlockNumPerSeq(tilingData.baseParams.maxBlockNumPerSeq),
-      softmaxLseFlag(tilingData.baseParams.softmaxLseFlag)
+      softmaxLseFlag(tilingData.baseParams.softmaxLseFlag),
+      totalOutputSize(tilingData.outputParams.totalOutputSize),
+      totalLseOutputSize(tilingData.outputParams.totalLseOutputSize),
+      singleCoreSize(tilingData.outputParams.singleCoreSize),
+      singleCoreLseSize(tilingData.outputParams.singleCoreLseSize),
+      needInit(tilingData.outputParams.needInit)
 {
 }
 
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Init(
     __gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
-    __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* blockTable,
-    __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse,
-    __gm__ uint8_t* workspace, const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe)
+    __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengthsQ, __gm__ uint8_t* actualSeqLengths,
+    __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
+    __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
+    const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe)
 {
     tmpBlockIdx = GetBlockIdx();
     subBlockIdx = tmpBlockIdx % 2;
@@ -480,7 +497,17 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Init(
         softmaxSumGm.SetGlobalBuffer((__gm__ T*)(workspace + offset));
         offset = offset + tilingData->splitKVParams.logSumExpSize * sizeof(T);
     }
-
+    if constexpr (!FLASH_DECODE) {
+        if (actualLenQDims != 0) {
+            actualSeqLengthsQGm.SetGlobalBuffer((__gm__ uint64_t*)actualSeqLengthsQ, actualLenQDims);
+        }
+        if (needInit) {
+           InitOutputSingleCore();
+           if (softmaxLseFlag) {
+            InitLseOutputSingleCore();
+           }
+        }
+    }
     if (actualLenDims != 0) {
         actualSeqLengthsGm.SetGlobalBuffer((__gm__ uint64_t*)actualSeqLengths, actualLenDims);
     }
@@ -648,7 +675,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::DealActualS
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitAllZeroOutput(uint32_t bnIdx)
 {
-    uint32_t copySize = curQueryActualSeqLen * headDim;
+    uint32_t dealRow = qSeqSize == 1 ? gSize : qSeqSize;
+    uint32_t copySize = dealRow * headDim;
     if constexpr (POST_QUANT) {  // out int8
                                  //
     } else {
@@ -670,11 +698,35 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitAllZero
     }
 }
 
+template<typename IFAT>
+__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitOutputSingleCore()
+{
+    uint32_t tailSize = totalOutputSize - tmpBlockIdx * singleCoreSize;
+    uint32_t singleInitOutputSize = tailSize < singleCoreSize ? tailSize : singleCoreSize;
+    InitOutput<OUT_T>(attentionOutGm[tmpBlockIdx * singleCoreSize], singleInitOutputSize, 0);
+    SyncAll();
+}
+
+template<typename IFAT>
+__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitLseOutputSingleCore()
+{
+    uint32_t tailSize = totalLseOutputSize - tmpBlockIdx * singleCoreLseSize;
+    uint32_t singleInitLseOutputSize = tailSize < singleCoreLseSize ? tailSize : singleCoreLseSize;
+    InitOutput<float>(softmaxLseGm[tmpBlockIdx * singleCoreLseSize], singleInitLseOutputSize, FLOAT_MIN_INF);
+    SyncAll();
+}
+
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::GetQueryActualSeqLen(uint32_t bIdx,
                                                                                      uint64_t& qActualSeqLen)
 {
-    qActualSeqLen = qSeqSize; // 暂不支持ActualSeqLen，后续按照需求补充
+    if (actualLenQDims == 0) {
+        qActualSeqLen = qSeqSize;
+    } else if (actualLenQDims == 1) {
+        qActualSeqLen = actualSeqLengthsQGm.GetValue(0);
+    } else {
+        qActualSeqLen = actualSeqLengthsQGm.GetValue(bIdx);
+    }
 }
 
 template <typename IFAT>

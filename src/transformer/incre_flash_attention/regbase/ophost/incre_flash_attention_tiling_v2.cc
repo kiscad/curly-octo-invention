@@ -625,12 +625,12 @@ ge::graphStatus IFATilingV2::CheckLseOutShape()
     OPS_LOG_E(context_->opName, "SoftmaxLse shape dim(%zu) should be 4!", lseShape->GetStorageShape().GetDimNum()),
       return ge::GRAPH_FAILED);
   OPS_ERR_IF(((lseShape->GetStorageShape().GetDim(0) != queryShape->GetStorageShape().GetDim(0)) ||
-            (lseShape->GetStorageShape().GetDim(1) != numHeads_) || (lseShape->GetStorageShape().GetDim(2) != 1) ||
+            (lseShape->GetStorageShape().GetDim(1) != numHeads_) || (lseShape->GetStorageShape().GetDim(2) != sOfQuery_) ||
             (lseShape->GetStorageShape().GetDim(3) != 1)),
-            OPS_LOG_E(context_->opName, "SoftmaxLse shape[%ld, %ld, %ld, %ld] does not match BNS1[%ld, %d, 1, 1]!",
+            OPS_LOG_E(context_->opName, "SoftmaxLse shape[%ld, %ld, %ld, %ld] does not match BNS1[%ld, %d, %u, 1]!",
                       lseShape->GetStorageShape().GetDim(0), lseShape->GetStorageShape().GetDim(1),
                       lseShape->GetStorageShape().GetDim(2), lseShape->GetStorageShape().GetDim(3),
-                      queryShape->GetStorageShape().GetDim(0), numHeads_),
+                      queryShape->GetStorageShape().GetDim(0), numHeads_, sOfQuery_),
                       return ge::GRAPH_FAILED);
   return ge::GRAPH_SUCCESS;
 }
@@ -964,6 +964,25 @@ ge::graphStatus IFATilingV2::ProcessAttenMask() {
 }
 
 ge::graphStatus IFATilingV2::ProcessActualSeqLen() {
+  if (isPFAFlag_ && context_->actualSeqLengthsQ.tensor != nullptr) {
+    const gert::Tensor* actSeqLen = context_->actualSeqLengthsQ.tensor;
+    actualLenQDims_ = actSeqLen->GetShapeSize();
+    actualSeqLenQFlag_ = !(actualLenQDims_ == 0 || actSeqLen->GetData<int64_t>() == nullptr);
+    OPS_ERR_IF(actualLenQDims_ != 1 && actualLenQDims_ < batchSize_,
+      OPS_LOG_E(context_->opName, "ActualSeqLengths size(%d) of query should be greater than or equal to query batch[%u] or equal to 1.",
+      actualLenQDims_, batchSize_),
+      return ge::GRAPH_FAILED);
+    uint32_t actSeqLengthSize = std::min(actualLenQDims_, batchSize_);
+    for (uint32_t i = 0; i < actSeqLengthSize; ++i) {
+      int64_t actSeqTmp = actSeqLen->GetData<int64_t>()[i];
+      OPS_ERR_IF(actSeqTmp < 0 || actSeqTmp > sOfQuery_, OPS_LOG_E(context_->opName,
+        "ActualSeqLengths[%u](%ld) must be in range[0, %u]!", i, actSeqTmp, sOfQuery_),
+        return ge::GRAPH_FAILED);
+      if (actSeqTmp != static_cast<int64_t>(sOfQuery_)) {
+        needInit_ = true;
+      }
+    }
+  }
   if (context_->actualSeqLengths.tensor == nullptr) {
     maxActualseq_ = sMax_;
 
@@ -1697,6 +1716,9 @@ ge::graphStatus IFATilingV2::Split() {
   
     CalcInnerSize(seqSize_);
     if (isPFAFlag_) {
+      if (needInit_) {
+        PromptFlashAttentionInitOutputSplit();
+      }
       return PromptFlashAttentionSplitBNSeq();
     }
     return SplitBN();
@@ -1861,6 +1883,24 @@ void IFATilingV2::SetSparseStartIdx(const std::vector<int64_t>& sparseValidArray
   }
 }
 
+void IFATilingV2::PromptFlashAttentionInitOutputSplit() {
+  int64_t totalSize = context_->attenOut.shape->GetStorageShape().GetShapeSize();
+  uint32_t singleCoreSize = (totalSize + coreNum_ - 1) / (coreNum_);
+  if (outputType_ == ge::DT_INT8) {
+      // 2：In the int8 scenario, when initializing, fill in 0 according to the half type,
+      // requiring that the number of points allocated to each kernel must be even.
+      singleCoreSize = ((singleCoreSize + 1) / 2) * 2; // 2 : fill in 0
+  }
+  tilingData_->outputParams.set_singleCoreSize(singleCoreSize);
+  tilingData_->outputParams.set_totalOutputSize(totalSize);
+  if (softmaxLseFlag_) {
+    int64_t totalLseSize = context_->lseOut.shape->GetStorageShape().GetShapeSize();
+    uint32_t singleCoreLseSize = (totalLseSize + coreNum_ - 1) / (coreNum_);
+    tilingData_->outputParams.set_singleCoreLseSize(singleCoreLseSize);
+    tilingData_->outputParams.set_totalLseOutputSize(totalLseSize);
+  }
+}
+
 void IFATilingV2::GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualSeqLengthsKV, uint32_t bIdx) {
   if (actualSeqLenFlag_  && actualLenDims_ > 0 && context_->actualSeqLengths.tensor->GetData<int64_t>() != nullptr) { // kvLengths
     actualSeqLengthsKV = actualLenDims_ == 1 ? context_->actualSeqLengths.tensor->GetData<int64_t>()[0] :
@@ -1868,7 +1908,12 @@ void IFATilingV2::GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualS
   } else {
     actualSeqLengthsKV = kvListSeqLens_.size() == 1 ? kvListSeqLens_[0] : kvListSeqLens_[bIdx];
   }
-  actualSeqLengths = sOfQuery_; // qLengths
+  if (actualSeqLenQFlag_) { // qLengths
+    actualSeqLengths = actualLenQDims_ == 1 ? context_->actualSeqLengthsQ.tensor->GetData<int64_t>()[0] :
+      context_->actualSeqLengthsQ.tensor->GetData<int64_t>()[bIdx];
+  } else {
+    actualSeqLengths = sOfQuery_;
+  }
 }
 
 void IFATilingV2::ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes, std::vector<int64_t> sInnerLoopTimes, double coreWightTarget) {
@@ -2165,6 +2210,7 @@ void IFATilingV2::FillTilingBaseParams() {
   tilingData_->baseParams.set_selectWithByteMaskTmpMinSize(selectWithByteMaskTmpMinSize_);  // mask
 
   tilingData_->baseParams.set_actualLenDims(actualLenDims_);
+  tilingData_->baseParams.set_actualLenQDims(actualLenQDims_);
   tilingData_->baseParams.set_msdIterNum(msdIterNum_);
   tilingData_->baseParams.set_kvPaddingFlag(kvPaddingSizeFlag_ ? 1 : 0);
   tilingData_->baseParams.set_antiquantPerTensorFlag(antiquantPerTensorFlag_);
@@ -2218,6 +2264,7 @@ void IFATilingV2::FillTilingTranspose() {
 
 // for zero output
 void IFATilingV2::FillTilingOutputParams() {
+  tilingData_->outputParams.set_needInit(needInit_);
 }
 
 void IFATilingV2::AdjustPABmm1Tiling(uint32_t& bmm1BaseN) {

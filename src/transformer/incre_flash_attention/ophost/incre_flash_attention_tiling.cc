@@ -2458,6 +2458,7 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .value = {nullptr, nullptr},
                                           .pseShift = {nullptr, nullptr},
                                           .attenMask = {nullptr, nullptr},
+                                          .actualSeqLengthsQ = {nullptr, nullptr},
                                           .actualSeqLengths = {nullptr, nullptr},
                                           .deqScale1 = {nullptr, nullptr},
                                           .quantScale1 = {nullptr, nullptr},
