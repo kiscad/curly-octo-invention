@@ -19,13 +19,18 @@ target_sources(op_host_aclnnExc PRIVATE
 
 target_sources(opapi PRIVATE
         nsa_compress_with_cache.cpp
+        aclnn_nsa_compress_with_cache.cpp
 )
 
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(aclnn_ops_train PRIVATE
+        nsa_compress_with_cache.cpp
+        aclnn_nsa_compress_with_cache.cpp
     )
 
     target_sources(aclnn_ops_infer PRIVATE
+        nsa_compress_with_cache.cpp
+        aclnn_nsa_compress_with_cache.cpp
     )
 endif ()
 
@@ -42,6 +47,6 @@ target_sources(opsproto PRIVATE
         nsa_compress_with_cache_proto.cpp
 )
 
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_*.h
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_nsa_compress_with_cache.h
         DESTINATION ${ACLNN_INC_INSTALL_DIR} OPTIONAL
 )

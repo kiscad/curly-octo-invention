@@ -420,6 +420,8 @@ src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache_tiling_co
 src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache.h
 src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache_def.cpp
 src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache_proto.cpp
+src/transformer/nsa_compress_with_cache/ophost/aclnn_nsa_compress_with_cache.h
+src/transformer/nsa_compress_with_cache/ophost/aclnn_nsa_compress_with_cache.cpp
 src/transformer/mla_prolog/ophost/fallback_mla_prolog.cpp
 src/transformer/mla_prolog/ophost/mla_prolog_def.cpp
 src/transformer/mla_prolog/ophost/mla_prolog_proto.cpp

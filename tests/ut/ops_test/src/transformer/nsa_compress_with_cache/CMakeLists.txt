@@ -13,6 +13,7 @@
 
 set(_NCWC_OpApiSourcesExt
         ${OPS_ADV_DIR}/src/transformer/nsa_compress_with_cache/ophost/nsa_compress_with_cache.cpp
+        ${OPS_ADV_DIR}/src/transformer/nsa_compress_with_cache/ophost/aclnn_nsa_compress_with_cache.cpp
 )
 
 set(_NCWC_OpProtoSourcesExt
@@ -57,6 +58,11 @@ file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/*.cc")
 file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/*.cpp")
 list(APPEND _NCWC_UTestSourcesExtForce ${_Src1} ${_Src2})
 
+set(_NCWC_UTestAclnnSourcesExtForce)
+file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/*.cc")
+file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/*.cpp")
+list(APPEND _NCWC_UTestAclnnSourcesExtForce ${_Src1} ${_Src2})
+
 set(_NCWC_UTestCompileDefinitions)
 
 list(APPEND _NCWC_OpKernelSourcesExt
@@ -66,6 +72,10 @@ list(APPEND _NCWC_OpKernelSourcesExt
 file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest/*.cc")
 file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest/*.cpp")
 list(APPEND _NCWC_UTestSourcesExtForce ${_Src1} ${_Src2})
+
+file(GLOB_RECURSE _Src1 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/*.cc")
+file(GLOB_RECURSE _Src2 "${CMAKE_CURRENT_SOURCE_DIR}/utest_aclnn/*.cpp")
+list(APPEND _NCWC_UTestAclnnSourcesExtForce ${_Src1} ${_Src2})
 
 list(APPEND _NCWC_UTestCompileDefinitions)
 
@@ -88,4 +98,7 @@ OpsTest_Level2_AddOp(
         UTEST_SOURCES_EXT                         ${_NCWC_UTestSourcesExtForce}
         UTEST_SOURCES_EXT_FORCE                   ON
         UTEST_PRIVATE_COMPILE_DEFINITIONS         ${_NCWC_UTestCompileDefinitions}
+        UTEST_ACLNN_SOURCES_EXT                   ${_NCWC_UTestAclnnSourcesExtForce}
+        UTEST_ACLNN_SOURCES_EXT_FORCE             ON
+        UTEST_ACLNN_PRIVATE_COMPILE_DEFINITIONS   ${_NCWC_UTestCompileDefinitions}
 )
