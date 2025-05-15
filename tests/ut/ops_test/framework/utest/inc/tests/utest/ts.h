@@ -112,6 +112,16 @@ protected:
     }
 };
 
+template <class C> class Ts_Ascend910_9591 : public Ts<C> {
+protected:
+    void SetUp() override
+    {
+        Ts<C>::socVersion_ = SocVersion::Ascend910_9591;
+        Ts<C>::SetUp();
+    }
+};
+
+
 /**
  * 支持 TEST_P 类型用例的 TestSuite
  */

@@ -15,9 +15,11 @@
  */
 
 #include <numeric>
+#include <tiling/tiling_api.h>
 #include "tiling/tiling_base.h"
 #include "tiling/tiling_templates_registry.h"
 #include "tiling/tiling_type.h"
+#include "flash_attention_score_template_tiling_key.h"
 #include "flash_attention_score_tiling_regbase.h"
 
 namespace optiling {
@@ -144,34 +146,34 @@ enum class PseEncodeType : uint8_t {
     PSE_ENCODE_ALIBI_S2_FULL = 0x11, // shape: (1024, S2)
 };
 
-enum class DTemplateType : uint8_t {
+enum class DTemplateType : uint32_t {
     NONALIGNED = 0,
-    ALIGNED_16 = 1,
-    ALIGNED_32 = 2,
-    ALIGNED_48 = 3,
-    ALIGNED_64 = 4,
-    ALIGNED_80 = 5,
-    ALIGNED_96 = 6,
-    ALIGNED_128 = 7,
-    ALIGNED_160 = 8,
-    ALIGNED_192 = 9,
-    ALIGNED_224 = 10,
-    ALIGNED_256 = 11,
-    ALIGNED_320 = 12,
-    ALIGNED_384 = 13,
-    ALIGNED_448 = 14,
-    ALIGNED_512 = 15,
+    ALIGNED_16 = 16,
+    ALIGNED_32 = 32,
+    ALIGNED_48 = 48,
+    ALIGNED_64 = 64,
+    ALIGNED_80 = 80,
+    ALIGNED_96 = 96,
+    ALIGNED_128 = 128,
+    ALIGNED_160 = 160,
+    ALIGNED_192 = 192,
+    ALIGNED_224 = 224,
+    ALIGNED_256 = 256,
+    ALIGNED_320 = 320,
+    ALIGNED_384 = 384,
+    ALIGNED_448 = 448,
+    ALIGNED_512 = 512,
     DTEMPLATEBOTTOM
 };
 
-enum class STemplateType : uint8_t {
+enum class STemplateType : uint32_t {
     NONALIGNED = 0,
-    ALIGNED_16 = 1,
-    ALIGNED_32 = 2,
-    ALIGNED_64 = 3,
-    ALIGNED_128 = 4,
-    ALIGNED_256 = 5,
-    ALIGNED_512 = 6,
+    ALIGNED_16 = 16,
+    ALIGNED_32 = 32,
+    ALIGNED_64 = 64,
+    ALIGNED_128 = 128,
+    ALIGNED_256 = 256,
+    ALIGNED_512 = 512,
     STEMPLATEBOTTOM
 };
 
@@ -252,9 +254,7 @@ static auto CalcTailSize(T num1, T num2) -> T
 
 class FlashAttentionScoreConstTiling : public optiling::TilingBaseClass {
 public:
-    FlashAttentionScoreConstTiling(gert::TilingContext *context, InputParamsRegbase *inputParamsRegbase,
-                                   MultiCoreParamsRegbase *multiCoreParamsRegbase) : optiling::TilingBaseClass(context),
-        inputParamsRegbase_(inputParamsRegbase), multiCoreParamsRegbase_(multiCoreParamsRegbase)
+    explicit FlashAttentionScoreConstTiling(gert::TilingContext *context) : optiling::TilingBaseClass(context)
     {
         Reset();
     }
@@ -470,8 +470,9 @@ protected:
     bool regbase = false;
 
     DTemplateType dVTemplateType = DTemplateType::DTEMPLATEBOTTOM;
-    InputParamsRegbase *inputParamsRegbase_;
-    MultiCoreParamsRegbase *multiCoreParamsRegbase_;
+    FlashAttentionScoreSimplifiedTilingData *tilingData = context_->GetTilingData<FlashAttentionScoreSimplifiedTilingData>();
+    InputParamsRegbase *inputParamsRegbase_ = &tilingData->inputParamsRegbase;
+    MultiCoreParamsRegbase *multiCoreParamsRegbase_ = &tilingData->multiCoreParamsRegbase;
 };
 
 ge::graphStatus FlashAttentionScoreConstTiling::CheckContext()
@@ -1631,7 +1632,7 @@ void FlashAttentionScoreConstTiling::SetPrefixSparseStartIdx(const std::vector<s
 {
     int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParamsRegbase.get_coreNum()), maxCoreNum);
     int64_t totalSize = multiCoreParamsRegbase.get_totalSize(); // BN2GS1.o
-    int64_t *sparseStartIdx = multiCoreParamsRegbase.get_sparseStartIdx();
+    int64_t *sparseStartIdx = multiCoreParamsRegbase.get_sparseStartIdxPtr();
     for (int64_t idx = 0; idx < maxCoreNum; ++idx) {
         sparseStartIdx[idx] = totalSize;
     }
@@ -1700,7 +1701,7 @@ bool FlashAttentionScoreConstTiling::SetSparseStartIdx(const std::vector<int64_t
     // to avoid buffer overflow, or maybe sometimes we want to only verify single core
     int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParamsRegbase.get_coreNum()), maxCoreNum);
     int64_t totalSize = multiCoreParamsRegbase.get_totalSize(); // BN2GS1.o
-    int64_t *sparseStartIdx = multiCoreParamsRegbase.get_sparseStartIdx();
+    int64_t *sparseStartIdx = multiCoreParamsRegbase.get_sparseStartIdxPtr();
     for (int64_t idx = 0; idx < maxCoreNum; ++idx) {
         sparseStartIdx[idx] = totalSize;
     }
@@ -1962,9 +1963,8 @@ ge::graphStatus FlashAttentionScoreConstTiling::PostTiling()
 class FlashAttentionScoreTilingS1S2Const : public FlashAttentionScoreConstTiling {
 public:
     explicit FlashAttentionScoreTilingS1S2Const(gert::TilingContext *context) :
-        FlashAttentionScoreConstTiling(context, &tilingData.inputParamsRegbase, &tilingData.multiCoreParamsRegbase)
+        FlashAttentionScoreConstTiling(context)
     {
-        tilingData.SetDataPtr(this->context_->GetRawTilingData()->GetData());
         this->splitS2 = true;
         this->templateName = "S1S2Const";
         this->regbase = true;
@@ -1972,8 +1972,6 @@ public:
     ~FlashAttentionScoreTilingS1S2Const() override = default;
 
 protected:
-    FlashAttentionScoreSimplifiedTilingData tilingData;
-
     DTemplateType dTemplateType = DTemplateType::DTEMPLATEBOTTOM;
     STemplateType s1TemplateType = STemplateType::STEMPLATEBOTTOM;
     STemplateType s2TemplateType = STemplateType::STEMPLATEBOTTOM;
@@ -1981,10 +1979,6 @@ protected:
 
     ge::graphStatus CheckContext() override {
         FlashAttentionScoreConstTiling::CheckContext();
-        OPS_ERR_IF(context_->GetRawTilingData()->GetCapacity() < tilingData.GetDataSize(),
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "context tiling data capacity %zu < actual tiling data size %zu.",
-                                               context_->GetRawTilingData()->GetCapacity(), tilingData.GetDataSize()),
-                   return ge::GRAPH_FAILED);
         return ge::GRAPH_SUCCESS;
     }
 
@@ -2082,7 +2076,7 @@ protected:
         PseEncodeType pseEncodeType = PseEncodeType::PSE_ENCODE_NONE;
         if (pseS1Size == PSE_ALIBI_S_SIZE && s1Size > PSE_ALIBI_S_SIZE) {
             if (s1Size == s2Size) {
-                OPS_ERR_IF(tilingData.inputParamsRegbase.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL),
+                OPS_ERR_IF(inputParamsRegbase_->get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL),
                            OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support causal sparse type."), return false);
                 pseEncodeType = PseEncodeType::PSE_ENCODE_ALIBI_S2_FULL;
             } else {
@@ -2090,9 +2084,9 @@ protected:
                 return false;
             }
         }
-        tilingData.inputParamsRegbase.set_pseEncodeType(static_cast<uint8_t>(pseEncodeType));
-        tilingData.inputParamsRegbase.set_pseS1Size(pseS1Size);
-        tilingData.inputParamsRegbase.set_pseS2Size(pseS2Size);
+        inputParamsRegbase_->set_pseEncodeType(static_cast<uint8_t>(pseEncodeType));
+        inputParamsRegbase_->set_pseS1Size(pseS1Size);
+        inputParamsRegbase_->set_pseS2Size(pseS2Size);
         return true;
     }
 
@@ -2100,13 +2094,11 @@ protected:
     {
         uint8_t pseMode = hasPse ? static_cast<uint8_t>(pseType) : static_cast<uint8_t>(PseType::PSE_NONE_TYPE);
         // Const 128
-        return GET_TILINGKEY(AxisEnum::S1, AxisEnum::S2, AxisEnum::NONE, implMode, tilingKeyDType, LayoutEnum::BSND,
-                             SparseEnum::ANY, hasDropOut, hasAttenMask, pseMode, s1TemplateType, s2TemplateType,
-                             (static_cast<uint32_t>(dTemplateType) % NUM_10) /* D的类型的低位 */,
-                             (static_cast<uint32_t>(dTemplateType) / NUM_10) /* D的类型的高位 */,
-                             (static_cast<uint32_t>(dVTemplateType) % NUM_10) /* DV的类型的低位 */,
-                             (static_cast<uint32_t>(dVTemplateType) / NUM_10) /* DV的类型的高位 */,
-                             s2NonSplit, outDtype, regbase);
+        return GET_TPL_TILING_KEY(0, static_cast<uint8_t>(tilingKeyDType), static_cast<uint8_t>(implMode),
+            static_cast<uint8_t>(LayoutEnum::BSND), static_cast<uint16_t>(s1TemplateType),
+            static_cast<uint16_t>(s2TemplateType), static_cast<uint16_t>(dTemplateType),
+            static_cast<uint16_t>(dVTemplateType), pseMode, hasAttenMask, hasDropOut, s2NonSplit, 
+            static_cast<uint8_t>(outDtype), static_cast<uint8_t>(regbase));
     }
 
     bool IsCapable() override
@@ -2141,14 +2133,12 @@ protected:
         bmm2Bytes = AlignUp(bmm2Bytes, GM_ALIGN);
         vec2Bytes = AlignUp(vec2Bytes, GM_ALIGN);
         workspaces[0] = static_cast<size_t>((bmm2Bytes + vec2Bytes) * PING_PONG_VALUE *
-            tilingData.multiCoreParamsRegbase.get_coreNum()) + WORK_SPACE_RESERVE_SIZE;
+            multiCoreParamsRegbase_->get_coreNum()) + WORK_SPACE_RESERVE_SIZE;
         return ge::GRAPH_SUCCESS;
     }
 
     ge::graphStatus PostTiling() override
     {
-        context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
-        OPS_LOG_D(context_, "[%s]tiling data size: %zu", templateName, tilingData.GetDataSize());
         FlashAttentionScoreConstTiling::PostTiling();
         return ge::GRAPH_SUCCESS;
     }
@@ -2157,9 +2147,8 @@ protected:
 class FlashAttentionScoreTilingVarLenConst : public FlashAttentionScoreConstTiling {
 public:
     explicit FlashAttentionScoreTilingVarLenConst(gert::TilingContext *context) :
-        FlashAttentionScoreConstTiling(context, &tilingData.inputParamsRegbase, &tilingData.multiCoreParamsRegbase)
+        FlashAttentionScoreConstTiling(context)
     {
-        tilingData.SetDataPtr(this->context_->GetRawTilingData()->GetData());
         this->splitS2 = true;
         this->templateName = "VarLenConst";
         this->regbase = true;
@@ -2169,8 +2158,6 @@ public:
 protected:
     int64_t s2SizeLimitMax = 128;
 
-    FlashAttentionScoreSimplifiedTilingData tilingData;
-
     DTemplateType dTemplateType = DTemplateType::DTEMPLATEBOTTOM;
     STemplateType s1TemplateType = STemplateType::STEMPLATEBOTTOM;
     STemplateType s2TemplateType = STemplateType::STEMPLATEBOTTOM;
@@ -2178,10 +2165,6 @@ protected:
 
     ge::graphStatus CheckContext() override {
         FlashAttentionScoreConstTiling::CheckContext();
-        OPS_ERR_IF(context_->GetRawTilingData()->GetCapacity() < tilingData.GetDataSize(),
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "context tiling data capacity %zu < actual tiling data size %zu.",
-                                               context_->GetRawTilingData()->GetCapacity(), tilingData.GetDataSize()),
-                   return ge::GRAPH_FAILED);
         return ge::GRAPH_SUCCESS;
     }
 
@@ -2281,9 +2264,9 @@ protected:
         }
         if (pseType == static_cast<int64_t>(PseType::PSE_INNER_MUL_ADD_TYPE) ||
             pseType == static_cast<int64_t>(PseType::PSE_INNER_MUL_ADD_SQRT_TYPE)) {
-            OPS_ERR_IF(tilingData.inputParamsRegbase.get_sparseType() == static_cast<uint8_t>(SparseEnum::RIGHT_DOWN_CAUSAL_BAND),
+            OPS_ERR_IF(inputParamsRegbase_->get_sparseType() == static_cast<uint8_t>(SparseEnum::RIGHT_DOWN_CAUSAL_BAND),
                        OPS_REPORT_VECTOR_INNER_ERR(opName, "INNER Pse does not support sparse mode 7."), return false);
-            if (tilingData.inputParamsRegbase.get_sparseType() == static_cast<uint8_t>(SparseEnum::BAND_LEFT_UP_CAUSAL)) {
+            if (inputParamsRegbase_->get_sparseType() == static_cast<uint8_t>(SparseEnum::BAND_LEFT_UP_CAUSAL)) {
                 OPS_ERR_IF(!SetBandLeftUpCausalPseParamsRegbase(),
                    OPS_REPORT_VECTOR_INNER_ERR(opName, "Inner pse sparse mode 8 param set error."), return false);
                 return true;
@@ -2309,16 +2292,16 @@ protected:
                     return false;
                 }
             }
-            OPS_ERR_IF(tilingData.inputParamsRegbase.get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL) &&
-                           tilingData.inputParamsRegbase.get_sparseType() !=
+            OPS_ERR_IF(inputParamsRegbase_->get_sparseType() != static_cast<uint8_t>(SparseEnum::CAUSAL) &&
+                           inputParamsRegbase_->get_sparseType() !=
                                static_cast<uint8_t>(SparseEnum::RIGHT_DOWN_CAUSAL),
                        OPS_REPORT_VECTOR_INNER_ERR(opName, "Pse alibi only support causal sparse type."), return false);
             pseEncodeType = PseEncodeType::PSE_ENCODE_ALIBI_S2_FULL;
             OPS_LOG_D(context_, "[%s] PSE_ENCODE_ALIBI_S2_FULL.", templateName);
         }
-        tilingData.inputParamsRegbase.set_pseEncodeType(static_cast<uint8_t>(pseEncodeType));
-        tilingData.inputParamsRegbase.set_pseS1Size(pseS1Size);
-        tilingData.inputParamsRegbase.set_pseS2Size(pseS2Size);
+        inputParamsRegbase_->set_pseEncodeType(static_cast<uint8_t>(pseEncodeType));
+        inputParamsRegbase_->set_pseS1Size(pseS1Size);
+        inputParamsRegbase_->set_pseS2Size(pseS2Size);
         return true;
     }
 
@@ -2326,13 +2309,10 @@ protected:
     {
         uint8_t pseMode = hasPse ? static_cast<uint8_t>(pseType) : static_cast<uint8_t>(PseType::PSE_NONE_TYPE);
         // Const 128
-        return GET_TILINGKEY(AxisEnum::S1, AxisEnum::S2, AxisEnum::NONE, implMode, tilingKeyDType, LayoutEnum::TND,
-                             SparseEnum::ANY, hasDropOut, hasAttenMask, pseMode, s1TemplateType, s2TemplateType,
-                             (static_cast<uint32_t>(dTemplateType) % NUM_10) /* D的类型的低位 */,
-                             (static_cast<uint32_t>(dTemplateType) / NUM_10) /* D的类型的高位 */,
-                             (static_cast<uint32_t>(dVTemplateType) % NUM_10) /* DV的类型的低位 */,
-                             (static_cast<uint32_t>(dVTemplateType) / NUM_10) /* DV的类型的高位 */,
-                             s2NonSplit, 0, regbase);
+        return GET_TPL_TILING_KEY(0, static_cast<uint8_t>(tilingKeyDType), static_cast<uint8_t>(implMode),
+            static_cast<uint8_t>(LayoutEnum::TND), static_cast<uint16_t>(s1TemplateType),
+            static_cast<uint16_t>(s2TemplateType), static_cast<uint16_t>(dTemplateType),
+            static_cast<uint16_t>(dTemplateType), pseMode, hasAttenMask, hasDropOut, s2NonSplit, 0, static_cast<uint8_t>(regbase));
     }
 
     bool IsCapable() override
@@ -2380,7 +2360,7 @@ protected:
         bmm2Bytes = AlignUp(bmm2Bytes, GM_ALIGN);
         vec2Bytes = AlignUp(vec2Bytes, GM_ALIGN);
         workspaces[0] = static_cast<size_t>(((bmm2Bytes + vec2Bytes) * PING_PONG_VALUE) *
-            tilingData.multiCoreParamsRegbase.get_coreNum()) + WORK_SPACE_RESERVE_SIZE;
+            multiCoreParamsRegbase_->get_coreNum()) + WORK_SPACE_RESERVE_SIZE;
         return ge::GRAPH_SUCCESS;
     }
 
@@ -2671,7 +2651,7 @@ protected:
         // 和 {256, 256, 512, 512, 768, 768, 1024, 1024};
         // cof数组可变化，以下为当前选择参数，可优化不对齐场景负载均衡
         const int64_t cof[] = {128, 256, 384, 512, 640, 768, 896, 960, 1024};
-        uint8_t sparseType = tilingData.inputParamsRegbase.get_sparseType();
+        uint8_t sparseType = inputParamsRegbase_->get_sparseType();
         int64_t localAccumS1BlockNum = 0;
         for (int32_t i = 0; i < bSize; i++) {
             int64_t n2G = n2Size * gSize;
@@ -2770,7 +2750,7 @@ protected:
         int64_t validAivNum = std::min(static_cast<int64_t>(multiCoreParamsRegbase.get_coreNum()),
                                        static_cast<int64_t>(aicNum));
         int64_t totalSize = multiCoreParamsRegbase.get_totalSize(); // BN2GS1.o
-        int64_t *sparseStartIdx = multiCoreParamsRegbase.get_sparseStartIdx();
+        int64_t *sparseStartIdx = multiCoreParamsRegbase.get_sparseStartIdxPtr();
 
         OPS_ERR_IF(totalSize <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "totalSize should be larger than 0."),
                    return false);
@@ -2833,20 +2813,16 @@ protected:
 
     void SetSparseParamsRegbase(int64_t maxCoreNum) override
     {
-        auto &inputParamsRegbase = tilingData.inputParamsRegbase;
-        auto &multiCoreParamsRegbase = tilingData.multiCoreParamsRegbase;
-        std::vector<int64_t> sparseValidArray(multiCoreParamsRegbase.get_totalSize(), 0);
+        std::vector<int64_t> sparseValidArray(multiCoreParamsRegbase_->get_totalSize(), 0);
         InitSparseValidArray(sparseValidArray, 0);
-        SetSparseStartIdx(sparseValidArray, multiCoreParamsRegbase, maxCoreNum);
+        SetSparseStartIdx(sparseValidArray, *multiCoreParamsRegbase_, maxCoreNum);
 
-        inputParamsRegbase.set_s1SparseValidSize(s1SparseValidSize);
-        inputParamsRegbase.set_s2SparseValidSize(s2SparseValidSize);
+        inputParamsRegbase_->set_s1SparseValidSize(s1SparseValidSize);
+        inputParamsRegbase_->set_s2SparseValidSize(s2SparseValidSize);
     }
 
     ge::graphStatus PostTiling() override
     {
-        context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
-        OPS_LOG_D(context_, "[%s]tiling data size: %zu", templateName, tilingData.GetDataSize());
         FlashAttentionScoreConstTiling::PostTiling();
         return ge::GRAPH_SUCCESS;
     }

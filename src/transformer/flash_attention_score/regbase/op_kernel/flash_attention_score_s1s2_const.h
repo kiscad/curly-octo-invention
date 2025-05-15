@@ -30,6 +30,7 @@
 
 using matmul::MatmulType;
 using namespace AscendC;
+using namespace optiling;
 using namespace AscendC::Impl::Detail;
 using namespace regbaseutil;
 

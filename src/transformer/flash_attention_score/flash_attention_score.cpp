@@ -21,9 +21,9 @@
 #endif
 
 #include "kernel_operator.h"
+#if __CCE_AICORE__ != 310
 #include "flash_attention_score_empty_tensor.h"
 #include "flash_attention_score_drop_mask_adapter.h"
-#if __CCE_AICORE__ != 310
 #include "flash_attention_score_s1s2_bn2gs1.h"
 #include "flash_attention_score_s1s2_bn2gs1_sab.h"
 #include "flash_attention_score_s1_bn2gs1.h"
@@ -31,7 +31,11 @@
 #include "flash_attention_var_len_score.h"
 #include "flash_attention_var_len_score_sab.h"
 #else
+#include "regbase/op_kernel/flash_attention_score_empty_tensor_regbase.h"
+#include "regbase/op_kernel/flash_attention_score_template_tiling_key.h"
+#include "regbase/op_kernel/flash_attention_score_tiling_regbase.h"
 #include "regbase/op_kernel/flash_attention_score_entry_regbase.h"
+using namespace optiling;
 #endif
 
 using namespace AscendC;
@@ -362,6 +366,19 @@ using namespace AscendC;
 
 #endif
 
+#if __CCE_AICORE__ == 310
+template<uint8_t KernelTypeKey, uint8_t inputDtype, uint8_t implMode, uint8_t layout, uint16_t s1TemplateType, uint16_t s2TemplateType,
+    uint16_t dTemplateType, uint16_t dvTemplateType, uint8_t pseMode, bool hasAtten, bool hasDrop, bool s2NonSplit, uint8_t outDtype, uint8_t regbase>
+__global__ __aicore__ void
+flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
+                      __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask,
+                      __gm__ uint8_t *prefix, __gm__ uint8_t *actualSeqLengths, __gm__ uint8_t *actualSeqLengthsKv,
+                      __gm__ uint8_t *qStartIdx, __gm__ uint8_t *kvStartIdx, __gm__ uint8_t *deqScaleQ,
+                      __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV,
+                      __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope, __gm__ uint8_t *softmaxMax,
+                      __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut,
+                      __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
+#else
 extern "C" __global__ __aicore__ void
 flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
                       __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask,
@@ -371,7 +388,35 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                       __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope, __gm__ uint8_t *softmaxMax,
                       __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut,
                       __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
+#endif
 {
+#if __CCE_AICORE__ == 310
+    REGISTER_TILING_DEFAULT(optiling::FlashAttentionScoreSimplifiedTilingData);
+    if constexpr (KernelTypeKey == 10 || KernelTypeKey == 12 || KernelTypeKey == 14) {
+        REGISTER_TILING_FOR_TILINGKEY("(TILING_KEY_VAR & 0x1) || (TILING_KEY_VAR & 0x2) || (TILING_KEY_VAR & 0x3)", optiling::FlashAttentionScoreEmptyInputTilingDataRegbase);
+        GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreEmptyInputTilingDataRegbase, tiling_data_in, tiling);
+        const FlashAttentionScoreEmptyInputTilingDataRegbase *__restrict tiling_data = &tiling_data_in;
+        if constexpr (KernelTypeKey == 10) {
+            FlashAttentionScoreEmptyTensorRegbase<half> op;
+            op.Init(softmaxMax, softmaxSum, attentionOut, tiling_data);
+            op.Process();
+        } else if constexpr (KernelTypeKey == 12) {
+            FlashAttentionScoreEmptyTensorRegbase<float> op;
+            op.Init(softmaxMax, softmaxSum, attentionOut, tiling_data);
+            op.Process();
+        } else if constexpr (KernelTypeKey == 14) {
+            FlashAttentionScoreEmptyTensorRegbase<bfloat16_t> op;
+            op.Init(softmaxMax, softmaxSum, attentionOut, tiling_data);
+            op.Process();
+        }
+        return;
+    }
+    flash_attention_score_regbase<inputDtype, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dvTemplateType, pseMode,
+        hasAtten, hasDrop, s2NonSplit, outDtype, regbase>(query, key, value, pse, dropMask, paddingMask, attenMask,
+        prefix, actualSeqLengths, actualSeqLengthsKv,
+        qStartIdx, kvStartIdx, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut,
+        workspace, tiling);
+#else
     if (TILING_KEY_IS(90) || TILING_KEY_IS(92) || TILING_KEY_IS(94)) {
         GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreTilingData, tiling_data_in, tiling);
         const FlashAttentionScoreTilingData *__restrict tiling_data = &tiling_data_in;
@@ -390,12 +435,6 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
         }
         return;
     }
-#if __CCE_AICORE__ == 310
-    flash_attention_score_regbase(query, key, value, pse, dropMask, paddingMask, attenMask,
-        prefix, actualSeqLengths, actualSeqLengthsKv,
-        qStartIdx, kvStartIdx, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut,
-        workspace, tiling);
-#else
     TPipe tPipe;
     set_mask_norm();
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16)             // 3
