@@ -11,7 +11,7 @@
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
-## 功能描述
+## 功能说明
 
 - 算子功能：全量推理场景的FlashAttention算子。
 

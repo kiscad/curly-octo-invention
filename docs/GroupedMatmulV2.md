@@ -7,7 +7,7 @@
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)
 
-## 功能描述
+## 功能说明
 
 - 算子功能：实现分组矩阵乘计算，每组矩阵乘的维度大小可以不同。基本功能为矩阵乘，如$y_i[m_i,n_i]=x_i[m_i,k_i] \times weight_i[k_i,n_i], i=1...g$，其中g为分组个数，$m_i/k_i/n_i$为应对shape。相较于[GroupedMatmul](GroupedMatmul.md)接口，**此接口新增**：
     -   支持不同分组轴，由groupType表示。

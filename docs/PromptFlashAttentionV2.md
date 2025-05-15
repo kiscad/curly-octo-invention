@@ -10,7 +10,7 @@
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
-## 功能描述
+## 功能说明
 
 -   算子功能：全量推理场景的FlashAttention算子，相较于[aclnnPromptFlashAttention](PromptFlashAttention.md)接口，**此接口新增**了支持sparse优化、支持actualSeqLengthsKv优化、支持int8量化功能。
 -   计算公式：

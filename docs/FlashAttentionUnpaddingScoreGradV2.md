@@ -7,7 +7,7 @@ Atlas A2 训练系列产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
-## 功能描述
+## 功能说明
 
 - 算子功能：训练场景下计算注意力的反向输出，即[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)的反向计算。**该接口相较于[FlashAttentionUnpaddingScoreGrad](./FlashAttentionUnpaddingScoreGrad.md)接口，新增psetype参数**：
 

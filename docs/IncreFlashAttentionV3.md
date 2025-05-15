@@ -10,7 +10,7 @@
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
-## 功能描述
+## 功能说明
 
 -   算子功能：兼容[IncreFlashAttentionV2](IncreFlashAttentionV2.md)接口功能，在其基础上**新增位置编码，page attention，kv cache反量化特性**。
 

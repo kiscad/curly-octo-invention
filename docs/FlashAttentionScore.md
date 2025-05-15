@@ -8,7 +8,7 @@ Atlas A2 训练系列产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
-## 功能描述
+## 功能说明
 
 - 算子功能：训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。
 
