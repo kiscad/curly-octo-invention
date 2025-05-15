@@ -65,6 +65,7 @@ protected:
 private:
     ge::graphStatus GetLayoutInfo();
     ge::graphStatus GetBaseShapeInfo();
+    ge::graphStatus DoSftTiling();
     ge::graphStatus DoBlockTiling();
     ge::graphStatus DoCastTiling();
     ge::graphStatus Setmm12TilingData();
@@ -75,8 +76,6 @@ private:
     void DoPreTiling();
 
     TempParams tmpData;
-    uint32_t baseM{0};
-    uint32_t baseN{0};
     uint32_t singleM{0};
     uint32_t singleN{0};
     uint32_t s1Ratio{0};

@@ -23,8 +23,9 @@ using matmul::MatmulType;
 struct StaticParams {
     uint32_t singleM = 0;
     uint32_t singleN = 0;
+    uint32_t sftBaseM = 0;
+    uint32_t sftBaseN = 0;
 };
-
 static constexpr MatmulConfig MM_CFG = GetNormalConfig(false);
 template <typename T1, const uint32_t INPUT_LAYOUT = 0, typename... Args> struct SELECTED_FAG_TYPE {
     using t1 = T1;
@@ -69,7 +70,7 @@ protected:
     __aicore__ inline void DumpGmZero(GlobalTensor<float> &gm, int64_t num);
     __aicore__ inline void InitUB(TPipe *pipe);
     // process
-    __aicore__ inline void GetSeqQlenKvlenByBidx(int64_t bIdx);
+    __aicore__ inline void GetTndSeqLen(const int64_t t1Idx);
     __aicore__ inline void CVProcess();
     __aicore__ inline void SelectAndGather();
     __aicore__ inline void Scatter(GlobalTensor<float> &inGmTensor, GlobalTensor<float> &outGmTensor,
@@ -85,9 +86,12 @@ protected:
                                         const bool is_sync, const uint8_t kvAtomic);
     __aicore__ inline void VectorProcess(int64_t mm12Addr, int64_t mm345Addr);
     __aicore__ inline void CalRowsumAndSftCopyIn();
-    __aicore__ inline void CalSoftmax(const int64_t mm12Addr, const int64_t mm345Addr);
-    __aicore__ inline void CalSoftmaxGrad(const int64_t mm12Addr, const int64_t mm345Addr);
-    __aicore__ inline void CalSub(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor);
+    __aicore__ inline void CalSoftmax(const int32_t loopIdx, const int32_t processM, const int64_t mm12Addr,
+                                      const int64_t mm345Addr);
+    __aicore__ inline void CalSoftmaxGrad(const int32_t loopIdx, const int32_t processM, const int64_t mm12Addr,
+                                          const int64_t mm345Addr);
+    __aicore__ inline void CalSub(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, int32_t baseM,
+                                  int32_t baseN);
 
 protected:
     StaticParams params;
@@ -109,7 +113,7 @@ protected:
     GlobalTensor<float> scatterDvWorkspaceGm;
     GlobalTensor<float> mm1WorkspaceGm;
     GlobalTensor<float> mm2WorkspaceGm;
-    GlobalTensor<T1> dqkInputWorkspaceGm;
+    GlobalTensor<T1> dsInputWorkspaceGm;
     GlobalTensor<T1> dvInputWorkspaceGm;
     GlobalTensor<float> dqWorkspaceGm;
     GlobalTensor<float> dkWorkspaceGm;
@@ -150,8 +154,8 @@ protected:
     int64_t dimN2;
     int64_t dimS1;
     int64_t dimS2;
-    int64_t currentS1;
-    int64_t currentS2;
+    int64_t currentS1{0};
+    int64_t currentS2{0};
     int64_t currentS1Offset{0};
     int64_t currentS2Offset{0};
     int64_t lastS1Offset;
@@ -180,12 +184,12 @@ protected:
     int64_t dvWorkspaceLen;
     // Index
     uint32_t processBS1ByCore;
-    int64_t bIndex;
+    int64_t bIndex{0};
     int64_t s1Index{0};
-    int64_t n2Index;
-    int64_t lastBIndex;
+    int64_t n2Index{0};
+    int64_t lastBIndex{0};
     int64_t lastS1Index{0};
-    int64_t lastN2Index;
+    int64_t lastN2Index{0};
     uint64_t currentLoop{0};
     int32_t topkIndicesOffset{0};
     int32_t lastTopkIndicesOffset{0};
@@ -303,6 +307,8 @@ SelectedAttentionGrad<FAGT>::InitParams(const NsaSelectedAttentionGradTilingData
 
     params.singleM = tilingData->splitCoreParams.singleM;
     params.singleN = tilingData->splitCoreParams.singleN;
+    params.sftBaseM = tilingData->splitCoreParams.sftBaseM;
+    params.sftBaseN = tilingData->splitCoreParams.sftBaseN;
 
     selectedS2 = selectedBlockCount * selectedBlockSize;
 
@@ -327,20 +333,28 @@ SelectedAttentionGrad<FAGT>::InitParams(const NsaSelectedAttentionGradTilingData
     }
 }
 
-template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::GetSeqQlenKvlenByBidx(int64_t bIdx)
+template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::GetTndSeqLen(const int64_t t1Idx)
 {
-    if (unlikely(bIdx == 0)) {
+    int64_t curT1 = ((__gm__ int64_t *)actual_seq_qlen_addr)[bIndex];
+    while (t1Idx >= curT1) {
+        curT1 = ((__gm__ int64_t *)actual_seq_qlen_addr)[++bIndex];
+    }
+
+    if (unlikely(bIndex == 0)) {
         currentS1 = ((__gm__ int64_t *)actual_seq_qlen_addr)[0];
         currentS2 = ((__gm__ int64_t *)actual_seq_kvlen_addr)[0];
         currentS1Offset = 0;
         currentS2Offset = 0;
     } else {
-        currentS1 = ((__gm__ int64_t *)actual_seq_qlen_addr)[bIdx] - ((__gm__ int64_t *)actual_seq_qlen_addr)[bIdx - 1];
+        currentS1 =
+            ((__gm__ int64_t *)actual_seq_qlen_addr)[bIndex] - ((__gm__ int64_t *)actual_seq_qlen_addr)[bIndex - 1];
         currentS2 =
-            ((__gm__ int64_t *)actual_seq_kvlen_addr)[bIdx] - ((__gm__ int64_t *)actual_seq_kvlen_addr)[bIdx - 1];
-        currentS1Offset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bIdx - 1];
-        currentS2Offset = ((__gm__ int64_t *)actual_seq_kvlen_addr)[bIdx - 1];
+            ((__gm__ int64_t *)actual_seq_kvlen_addr)[bIndex] - ((__gm__ int64_t *)actual_seq_kvlen_addr)[bIndex - 1];
+        currentS1Offset = ((__gm__ int64_t *)actual_seq_qlen_addr)[bIndex - 1];
+        currentS2Offset = ((__gm__ int64_t *)actual_seq_kvlen_addr)[bIndex - 1];
     }
+
+    s1Index = t1Idx - currentS1Offset;
 }
 
 template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::InitUB(TPipe *pipe)
@@ -355,13 +369,15 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Ini
     gatherTensor = vecQue.GetWithOffset<T1>(191 * 1024 - topkNumber, topkNumber * sizeof(int32_t));
     ubOffset += topkNumber * sizeof(int32_t);
 
-    // softmaxGrad
+    // rowsum out
     rowSumOutTensor = vecQue.GetWithOffset<float>(dimG * BLOCK_FP32, ubOffset);
     ubOffset += dimG * BLOCK_FP32 * sizeof(float);
     maxTensor = vecQue.GetWithOffset<float>(dimG * BLOCK_FP32, ubOffset);
     ubOffset += dimG * BLOCK_FP32 * sizeof(float);
     sumTensor = vecQue.GetWithOffset<float>(dimG * BLOCK_FP32, ubOffset);
     ubOffset += dimG * BLOCK_FP32 * sizeof(float);
+
+    // rowsum cal
     attentionGradT1Tensor = vecQue.GetWithOffset<T1>(dimG * dimDqk, ubOffset);
     ubOffset += dimG * dimDqk * sizeof(T1);
     attentionGradFP32Tensor = vecQue.GetWithOffset<float>(dimG * dimDqk, ubOffset);
@@ -370,18 +386,21 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Ini
     ubOffset += dimG * dimDqk * sizeof(T1);
     attentionFP32Tensor = vecQue.GetWithOffset<float>(dimG * dimDqk, ubOffset);
     ubOffset += dimG * dimDqk * sizeof(float);
-    pTensor = vecQue.GetWithOffset<float>(dimG * selectedS2, ubOffset);
-    ubOffset += dimG * selectedS2 * sizeof(float);
-    dPTensor = vecQue.GetWithOffset<float>(dimG * selectedS2, ubOffset);
-    ubOffset += dimG * selectedS2 * sizeof(float);
 
-    sftOutT1Tensor = vecQue.GetWithOffset<T1>(dimG * selectedS2, ubOffset);
-    ubOffset += dimG * selectedS2 * sizeof(T1);
-    sftgOutT1Tensor = vecQue.GetWithOffset<T1>(dimG * selectedS2, ubOffset);
-    ubOffset += dimG * selectedS2 * sizeof(T1);
+    // sftGard
+    int32_t sftDataSize = params.sftBaseM * params.sftBaseN;
+    pTensor = vecQue.GetWithOffset<float>(sftDataSize, ubOffset);
+    ubOffset += sftDataSize * sizeof(float);
+    dPTensor = vecQue.GetWithOffset<float>(sftDataSize, ubOffset);
+    ubOffset += sftDataSize * sizeof(float);
+
+    sftOutT1Tensor = vecQue.GetWithOffset<T1>(sftDataSize, ubOffset);
+    ubOffset += sftDataSize * sizeof(T1);
+    sftgOutT1Tensor = vecQue.GetWithOffset<T1>(sftDataSize, ubOffset);
+    ubOffset += sftDataSize * sizeof(T1);
 
     helpTensor = vecQue.GetWithOffset<uint8_t>(64 * 1024, 96 * 1024);
-    scatterTensor = vecQue.GetWithOffset<float>(64 * 1024 / sizeof(float), 64 * 1024);
+    scatterTensor = vecQue.GetWithOffset<float>(64 * 1024 / sizeof(float), 96 * 1024);
 
 
     uint32_t attentionShape[2] = {params.singleM, static_cast<uint32_t>(dimDqk)};
@@ -403,7 +422,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Ini
     sumTensor.SetShapeInfo(ShapeInfo(2, softmaxShape, DataFormat::ND));
     maxTensor.SetShapeInfo(ShapeInfo(2, softmaxShape, DataFormat::ND));
 
-    uint32_t dstSoftShape[2] = {static_cast<uint32_t>(params.singleM), static_cast<uint32_t>(params.singleN)};
+    uint32_t dstSoftShape[2] = {static_cast<uint32_t>(params.sftBaseM), static_cast<uint32_t>(params.sftBaseN)};
     pTensor.SetShapeInfo(ShapeInfo(2, dstSoftShape, DataFormat::ND));
     mte2WaitMte3 = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE3_MTE2>());
     mte3WaitMte2 = static_cast<event_t>(GetTPipePtr()->AllocEventID<HardEvent::MTE2_MTE3>());
@@ -471,7 +490,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Ini
 
     mm1WorkspaceGm.SetGlobalBuffer((__gm__ float *)workspace + mm1Addr);
     mm2WorkspaceGm.SetGlobalBuffer((__gm__ float *)workspace + mm2Addr);
-    dqkInputWorkspaceGm.SetGlobalBuffer((__gm__ T1 *)workspace + mm3Addr);
+    dsInputWorkspaceGm.SetGlobalBuffer((__gm__ T1 *)workspace + mm3Addr);
     dvInputWorkspaceGm.SetGlobalBuffer((__gm__ T1 *)workspace + mm4Addr);
     dqWorkspaceGm.SetGlobalBuffer((__gm__ float *)workspace + dqAddr);
     dkWorkspaceGm.SetGlobalBuffer((__gm__ float *)workspace + dkAddr);
@@ -507,7 +526,7 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::SendMatmulDQ(const int64_t a
 {
     mm3.SetOrgShape(params.singleM, dimD, params.singleN);
     mm3.SetTail(params.singleM, dimD, params.singleN);
-    mm3.SetTensorA(dqkInputWorkspaceGm[a_in_addr]);
+    mm3.SetTensorA(dsInputWorkspaceGm[a_in_addr]);
     mm3.SetTensorB(selectedKWorkspaceGm[b_in_addr]);
 
     if (is_sync) {
@@ -544,7 +563,7 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::SendMatmulDK(const int64_t a
 {
     mm45.SetOrgShape(params.singleN, dimD, params.singleM);
     mm45.SetTail(params.singleN, dimD, params.singleM);
-    mm45.SetTensorA(dqkInputWorkspaceGm[a_in_addr], true);
+    mm45.SetTensorA(dsInputWorkspaceGm[a_in_addr], true);
     mm45.SetTensorB(queryGm[b_in_addr]);
 
     if (is_sync) {
@@ -556,7 +575,8 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::SendMatmulDK(const int64_t a
 }
 
 template <typename FAGT>
-__aicore__ inline void SelectedAttentionGrad<FAGT>::CalSub(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor)
+__aicore__ inline void SelectedAttentionGrad<FAGT>::CalSub(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor,
+                                                           int32_t baseM, int32_t baseN)
 {
     /*
     需要支持：非对齐，bf16/fp16数据类型
@@ -565,19 +585,18 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::CalSub(LocalTensor<float> &d
     计算逻辑：S1方向repeat，S2方向for
     当前仅支持（B，N2，G，S1，D) fp16, D不切分,S1<=255;
     */
-    dstTensor.SetSize(params.singleM * params.singleN);
-    int64_t s2_for_time = params.singleN / BLOCK_FP32 / 8;
-    int64_t s2_for_remain = params.singleN / BLOCK_FP32 % 8;
+    dstTensor.SetSize(baseM * baseN);
+    int64_t s2_for_time = baseN / BLOCK_FP32 / 8;
+    int64_t s2_for_remain = baseN / BLOCK_FP32 % 8;
     int64_t mask_sub = 8 * BLOCK_FP32;
 
     for (int64_t i = 0; i < s2_for_time; i++) {
-        Sub(dstTensor[i * mask_sub], dstTensor[i * mask_sub], srcTensor, mask_sub, params.singleM,
-            {1, 1, 0, (uint8_t)(params.singleN / BLOCK_FP32), (uint8_t)(params.singleN / BLOCK_FP32), 1});
+        Sub(dstTensor[i * mask_sub], dstTensor[i * mask_sub], srcTensor, mask_sub, baseM,
+            {1, 1, 0, (uint8_t)(baseN / BLOCK_FP32), (uint8_t)(baseN / BLOCK_FP32), 1});
     }
     if (s2_for_remain) {
-        Sub(dstTensor[s2_for_time * mask_sub], dstTensor[s2_for_time * mask_sub], srcTensor, s2_for_remain * 8,
-            params.singleM,
-            {1, 1, 0, (uint8_t)(params.singleN / BLOCK_FP32), (uint8_t)(params.singleN / BLOCK_FP32), 1});
+        Sub(dstTensor[s2_for_time * mask_sub], dstTensor[s2_for_time * mask_sub], srcTensor, s2_for_remain * 8, baseM,
+            {1, 1, 0, (uint8_t)(baseN / BLOCK_FP32), (uint8_t)(baseN / BLOCK_FP32), 1});
     }
 }
 
@@ -608,55 +627,87 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Cal
 }
 
 template <typename FAGT>
-__aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmax(const int64_t mm12Addr, const int64_t mm345Addr)
+__aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmax(const int32_t loopIdx, const int32_t processM,
+                                                               const int64_t mm12Addr, const int64_t mm345Addr)
 {
-    int64_t dataSize = params.singleM * params.singleN;
+    int64_t dataSize = processM * params.sftBaseN;
+    int64_t maxOffset = loopIdx * processM * BLOCK_FP32;
+    auto tmpMaxTensor = maxTensor[maxOffset];
+    auto tmpSumTensor = sumTensor[maxOffset];
 
     DataCopyPad(pTensor, mm2WorkspaceGm[mm12Addr], {1, static_cast<uint32_t>(dataSize * sizeof(float)), 0, 0, 0},
                 {false, 0, 0, 0});
     set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
-    wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2); // wait softmax_max and softmax_sum MTE2
     wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     Muls(pTensor, pTensor, scaleValue, dataSize);
     pipe_barrier(PIPE_V);
-    SimpleSoftMax<float, true, false>(pTensor, sumTensor, maxTensor, pTensor, helpTensor,
+    SimpleSoftMax<float, true, false>(pTensor, tmpSumTensor, tmpMaxTensor, pTensor, helpTensor,
                                       tilingData->softmaxTilingData);
     pipe_barrier(PIPE_V);
     Cast(sftOutT1Tensor, pTensor, RoundMode::CAST_ROUND, dataSize);
     set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
     wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
+
     DataCopyPad(dvInputWorkspaceGm[mm345Addr], sftOutT1Tensor,
                 {1, static_cast<uint32_t>(dataSize * sizeof(T1)), 0, 0, 0});
+    set_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
+    wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
 }
 
 template <typename FAGT>
-__aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmaxGrad(const int64_t mm12Addr, const int64_t mm345Addr)
+__aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmaxGrad(const int32_t loopIdx, const int32_t processM,
+                                                                   const int64_t mm12Addr, const int64_t mm345Addr)
 {
-    int64_t dataSize = params.singleM * params.singleN;
+    int64_t dataSize = processM * params.sftBaseN;
+    int64_t rowsumOffset = loopIdx * processM * BLOCK_FP32;
+    auto tmpRowSumOutTensor = rowSumOutTensor[rowsumOffset];
+
     DataCopyPad(dPTensor, mm1WorkspaceGm[mm12Addr], {1, static_cast<uint32_t>(dataSize * sizeof(float)), 0, 0, 0},
                 {false, 0, 0, 0});
     set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
-    CalSub(dPTensor, rowSumOutTensor);
+    CalSub(dPTensor, tmpRowSumOutTensor, processM, params.sftBaseN);
     pipe_barrier(PIPE_V);
     Mul(pTensor, pTensor, dPTensor, dataSize);
     pipe_barrier(PIPE_V);
     Cast(sftgOutT1Tensor, pTensor, RoundMode::CAST_ROUND, dataSize);
     set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
     wait_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
-    DataCopyPad(dqkInputWorkspaceGm[mm345Addr], sftgOutT1Tensor,
+
+    DataCopyPad(dsInputWorkspaceGm[mm345Addr], sftgOutT1Tensor,
                 {1, static_cast<uint32_t>(dataSize * sizeof(T1)), 0, 0, 0});
+    set_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
+    wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
 }
 
 template <typename FAGT>
-__aicore__ inline void SelectedAttentionGrad<FAGT>::VectorProcess(const int64_t mm12Addr, const int64_t mm345Addr)
+__aicore__ inline void SelectedAttentionGrad<FAGT>::VectorProcess(int64_t mm12Addr, int64_t mm345Addr)
 {
     CalRowsumAndSftCopyIn();
-    mm12.WaitIterateAll();
-    CalSoftmax(mm12Addr, mm345Addr);
-    pipe_barrier(PIPE_V);
-    mm12.WaitIterateAll();
-    CalSoftmaxGrad(mm12Addr, mm345Addr);
+
+    int32_t loop = params.singleM / params.sftBaseM;
+    int32_t processM = params.sftBaseM;
+    int32_t tailM = params.singleM % params.sftBaseM;
+    int64_t dataSize = processM * params.sftBaseN;
+
+    for (int32_t i = 0; i < loop; i++) {
+        if (i == 0) {
+            mm12.WaitIterateAll();
+            wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2); // wait softmax_max and softmax_sum MTE2
+        }
+        if (i == loop - 1 && tailM != 0) {
+            processM = tailM;
+        }
+        CalSoftmax(i, processM, mm12Addr, mm345Addr);
+
+        if (i == 0) {
+            mm12.WaitIterateAll();
+        }
+        CalSoftmaxGrad(i, processM, mm12Addr, mm345Addr);
+
+        mm12Addr += dataSize;
+        mm345Addr += dataSize;
+    }
 }
 
 template <typename FAGT>
@@ -813,10 +864,8 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Pro
     }
 
     for (int64_t i = 0; i < processBS1ByCore; i++) {
-        bIndex = (blockIdx + usedCoreNum * i) / dimS1;
-        s1Index = (blockIdx + usedCoreNum * i) % dimS1;
+        GetTndSeqLen(blockIdx + usedCoreNum * i);
         topKPingpongIdx = 1 - topKPingpongIdx;
-        GetSeqQlenKvlenByBidx(bIndex);
         for (int64_t n2Idx = 0; n2Idx < dimN2; n2Idx++) {
             n2Index = n2Idx;
             isLastBN2S1 = (i == processBS1ByCore - 1 && n2Idx == dimN2 - 1) ? true : false;

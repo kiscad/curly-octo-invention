@@ -56,6 +56,8 @@ BEGIN_TILING_DATA_DEF(NsaSelectedAttentionGradSplitCoreParams)
 TILING_DATA_FIELD_DEF(uint32_t, s2OuterOuter);
 TILING_DATA_FIELD_DEF(uint32_t, singleM);
 TILING_DATA_FIELD_DEF(uint32_t, singleN);
+TILING_DATA_FIELD_DEF(uint32_t, sftBaseM);
+TILING_DATA_FIELD_DEF(uint32_t, sftBaseN);
 TILING_DATA_FIELD_DEF(uint32_t, rsv);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(NsaSelectedAttentionGradSplitCoreParamsOp, NsaSelectedAttentionGradSplitCoreParams)

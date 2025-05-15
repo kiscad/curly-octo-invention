@@ -128,22 +128,41 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoBlockTiling()
     return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus NsaSelectedAttentionGradTiling::DoSftTiling()
+{
+    constexpr int32_t maxProcessDataSize = 10 * 1024;
+    uint32_t typeSize = tmpData.queryType == ge::DT_FLOAT ? B32 : B16;
+    uint32_t dataSize = singleM * singleN * typeSize;
+
+    uint32_t loop = CeilCommon(dataSize, maxProcessDataSize);
+    uint32_t sftBaseM = (singleM + loop - 1) / loop;
+    uint32_t sftBaseN = singleN;
+
+    tilingData.splitCoreParams.set_sftBaseM(sftBaseM);
+    tilingData.splitCoreParams.set_sftBaseN(sftBaseN);
+
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus NsaSelectedAttentionGradTiling::DoOpTiling()
 {
     OPS_LOG_I(context_, "NsaSelectedAttentionGradTiling DoTiling start");
 
     // Init
     singleM = tilingData.opInfo.get_G();
-    singleN = tilingData.opInfo.get_S2();
-    baseM = singleM;
-    baseN = singleN;
+    singleN = tmpData.selcted_block_count * tmpData.selcted_block_size;
 
     // setTilingData
     tilingData.splitCoreParams.set_singleM(singleM);
     tilingData.splitCoreParams.set_singleN(singleN);
     tilingData.splitCoreParams.set_s2OuterOuter(1);
 
-    auto status = DoBlockTiling();
+    auto status = DoSftTiling();
+    if (status != ge::GRAPH_SUCCESS) {
+        return status;
+    }
+
+    status = DoBlockTiling();
     if (status != ge::GRAPH_SUCCESS) {
         return status;
     }
@@ -166,7 +185,7 @@ void NsaSelectedAttentionGradTiling::PrintShapeInfo()
 ge::graphStatus NsaSelectedAttentionGradTiling::DoLibApiTiling()
 {
     // calc for simpleSoftMax which dstShape is as same as srcShape
-    auto simpleSoftMaxShape = ge::Shape({baseM, baseN});
+    auto simpleSoftMaxShape = ge::Shape({singleM, singleN});
     auto helpLenA = singleM * singleN * tmpData.dataTypeSize; // UB内数据类型
     AscendC::SoftMaxTilingFunc(simpleSoftMaxShape, sizeof(float), helpLenA, tilingData.softmaxTilingData);
 
@@ -528,7 +547,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm12TilingData()
     mm1.SetOrgShape(singleM, singleN, ka, kb);
     mm1.SetBias(false);
     mm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-    mm1.SetFixSplit(baseM, baseN, -1);
+    mm1.SetFixSplit(singleM, singleN, -1);
 
     OPS_ERR_IF((mm1.GetTiling(tilingData.mm1TilingData) != 0),
                OPS_LOG_W(context_, "NsaSelectedAttentionGradTiling mm1 GetTiling Failed."),
