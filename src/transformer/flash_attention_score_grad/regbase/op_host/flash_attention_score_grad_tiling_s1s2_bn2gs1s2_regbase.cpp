@@ -672,7 +672,7 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CheckUnpadSparseLeftAndRight(
     int64_t actualS2Len = fBaseParams.actualSeqKvlen[bIdx];
     if (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::PREFIX_COMPRESS)) {
         int64_t s2IgnoredEndLen =
-            actualS1Len - static_cast<int64_t>(fBaseParams.s1CvInner * (s1oDimIdx + 1));
+            actualS1Len - static_cast<int64_t>(fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * (s1oDimIdx + 1));
         int64_t s2EndLen = 0;
         if (actualS2Len > s2IgnoredEndLen) {
             s2EndLen = actualS2Len - s2IgnoredEndLen;
@@ -703,10 +703,10 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CheckUnpadSparseLeftAndRight(
         actualCalcS2Token = fBaseParams.s2Token - actualS1Len + actualS2Len;
     }
     int64_t s2SparseLeft =
-        std::max(fBaseParams.s1CvInner * s1oDimIdx - actualCalcS1Token, static_cast<int64_t>(0));
+        std::max(fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * s1oDimIdx - actualCalcS1Token, static_cast<int64_t>(0));
     s2SparseLeft = AlignTo(s2SparseLeft, ALIGN64);
     int64_t s2SparseRight =
-        AlignTo(std::min(fBaseParams.s1CvInner * (s1oDimIdx + 1), fBaseParams.s1) + actualCalcS2Token,
+        AlignTo(std::min(fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * (s1oDimIdx + 1), fBaseParams.s1) + actualCalcS2Token,
                 static_cast<int64_t>(64));
     s2SparseRight = std::min(s2SparseRight, actualS2Len);
     bool isValid = s2IdxLeft < s2SparseRight && s2IdxRight > s2SparseLeft;
@@ -723,7 +723,7 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CheckSparseLeftAndRight(int64
             fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::PREFIX) ||
             fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::PREFIX_COMPRESS)) {
             int64_t s2IgnoredEndLen = static_cast<int64_t>(fBaseParams.s1) -
-                                        static_cast<int64_t>(fBaseParams.s1CvInner * (s1oDimIdx + 1));
+                                        static_cast<int64_t>(fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * (s1oDimIdx + 1));
             int64_t s2EndLen = static_cast<int64_t>(fBaseParams.s2) > s2IgnoredEndLen ?
                                     static_cast<int64_t>(fBaseParams.s2) - s2IgnoredEndLen :
                                     0;
@@ -738,10 +738,10 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CheckSparseLeftAndRight(int64
             return isValid;
         } else {
             int64_t s2SparseLeft =
-                std::max(fBaseParams.s1CvInner * s1oDimIdx - fBaseParams.s1Token, static_cast<int64_t>(0));
+                std::max(fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * s1oDimIdx - fBaseParams.s1Token, static_cast<int64_t>(0));
             s2SparseLeft = AlignTo(s2SparseLeft, ALIGN64);
             int64_t s2SparseRight =
-                AlignTo(std::min(fBaseParams.s1CvInner * (s1oDimIdx + 1), fBaseParams.s1) + fBaseParams.s2Token,
+                AlignTo(std::min(fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * (s1oDimIdx + 1), fBaseParams.s1) + fBaseParams.s2Token,
                         static_cast<int64_t>(64));
             s2SparseRight = std::min(s2SparseRight, fBaseParams.s2);
             bool isValid = s2IdxLeft < s2SparseRight && s2IdxRight > s2SparseLeft;
@@ -756,15 +756,15 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::IsValidUnpad(int64_t blockIdx
     for (int64_t bIdx = 0; bIdx < fBaseParams.b; bIdx++) {
         int64_t actualS1Len = fBaseParams.actualSeqQlen[bIdx];
         int64_t actualS2Len = fBaseParams.actualSeqKvlen[bIdx];
-        int64_t s1OuterTmp = (actualS1Len + fBaseParams.s1CvInner - 1) / fBaseParams.s1CvInner;
-        int64_t s2OuterTmp = (actualS2Len + fBaseParams.s2Inner - 1) / fBaseParams.s2Inner;
+        int64_t s1OuterTmp = (actualS1Len + fBaseParams.s1Inner * S1CV_RATIO_DEFAULT - 1) / (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT);
+        int64_t s2OuterTmp = (actualS2Len + fBaseParams.s2Inner * S2CV_RATIO_DEFAULT - 1) / (fBaseParams.s2Inner * S2CV_RATIO_DEFAULT);
         int64_t totalBaseIdx = fBaseParams.n2 * fBaseParams.g * s1OuterTmp * s2OuterTmp;
         if (resbaseIdx < totalBaseIdx) {
             int64_t gDimTail = resbaseIdx % (s1OuterTmp * s2OuterTmp);
             int64_t s2oDimIdx = gDimTail / s1OuterTmp;
             int64_t s1oDimIdx = gDimTail % s1OuterTmp;
-            int64_t s2IdxLeft = s2oDimIdx * fBaseParams.s2Inner;
-            int64_t s2IdxRight = std::min((s2oDimIdx + 1) * fBaseParams.s2Inner, actualS2Len);
+            int64_t s2IdxLeft = s2oDimIdx * fBaseParams.s2Inner * S2CV_RATIO_DEFAULT;
+            int64_t s2IdxRight = std::min((s2oDimIdx + 1) * fBaseParams.s2Inner * S2CV_RATIO_DEFAULT, actualS2Len);
             if (fBaseParams.attenMaskOptional != EMPTY_TENSOR) {
                 return CheckSparseLeftAndRight(s1oDimIdx, s2IdxLeft, s2IdxRight, bIdx);
             } else {
@@ -785,8 +785,8 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::IsValid(int64_t blockIdx)
         int64_t gDimTail = blockIdx % (fBaseParams.s1Outer * fBaseParams.s2Outer);
         int64_t s2oDimIdx = gDimTail / fBaseParams.s1Outer;
         int64_t s1oDimIdx = gDimTail % fBaseParams.s1Outer;
-        int64_t s2IdxLeft = s2oDimIdx * fBaseParams.s2Inner;
-        int64_t s2IdxRight = std::min((s2oDimIdx + 1) * fBaseParams.s2Inner, fBaseParams.s2);
+        int64_t s2IdxLeft = s2oDimIdx * fBaseParams.s2Inner * S2CV_RATIO_DEFAULT;
+        int64_t s2IdxRight = std::min((s2oDimIdx + 1) * fBaseParams.s2Inner * S2CV_RATIO_DEFAULT, fBaseParams.s2);
         if (fBaseParams.attenMaskOptional != EMPTY_TENSOR) {
             return CheckSparseLeftAndRight(s1oDimIdx, s2IdxLeft, s2IdxRight,
                 static_cast<int64_t>(0), blockIdx);
@@ -817,7 +817,7 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetOffset(int64_t &currentDqO
         for (int64_t bIdx = 0; bIdx < fBaseParams.b; bIdx++) {
             int64_t actualS1Len = fBaseParams.actualSeqQlen[bIdx];
             int64_t actualS2Len = fBaseParams.actualSeqKvlen[bIdx];
-            int64_t s1OuterTmp = (actualS1Len + fBaseParams.s1CvInner - 1) / fBaseParams.s1CvInner;
+            int64_t s1OuterTmp = (actualS1Len + fBaseParams.s1Inner * S1CV_RATIO_DEFAULT - 1) / (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT);
             int64_t s2OuterTmp = (actualS2Len + fBaseParams.s2Inner - 1) / fBaseParams.s2Inner;
             int64_t totalBaseIdx = fBaseParams.n2 * fBaseParams.g * s1OuterTmp * s2OuterTmp;
             if (resbaseIdx < totalBaseIdx) {
@@ -838,7 +838,7 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetOffset(int64_t &currentDqO
         for (int64_t bIdx = 0; bIdx < boIdx; bIdx++) {
             bOffset += fBaseParams.actualSeqQlen[bIdx] * (fBaseParams.n2 * fBaseParams.g * fBaseParams.d);
         }
-        s1Offset = s1oIdx * fBaseParams.s1CvInner * (fBaseParams.n2 * fBaseParams.g * fBaseParams.d);
+        s1Offset = s1oIdx * fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * (fBaseParams.n2 * fBaseParams.g * fBaseParams.d);
         n2Offset = n2oIdx * fBaseParams.g * fBaseParams.d;
         gOffset = goIdx * fBaseParams.d;
         currentDqOffset = bOffset + n2Offset + gOffset + s1Offset;
@@ -864,15 +864,15 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetOffset(int64_t &currentDqO
             bOffset = boIdx * (fBaseParams.n2 * fBaseParams.g * fBaseParams.s1 * fBaseParams.d);
             n2Offset = n2oIdx * (fBaseParams.g * fBaseParams.s1 * fBaseParams.d);
             gOffset = goIdx * (fBaseParams.s1 * fBaseParams.d);
-            s1Offset = s1oIdx * fBaseParams.s1CvInner * fBaseParams.d;
+            s1Offset = s1oIdx * fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * fBaseParams.d;
         } else if (fBaseParams.layoutType == INPUT_FROAMT_S2BN2GD) {
-            s1Offset = s1oIdx * fBaseParams.s1CvInner * (fBaseParams.b * fBaseParams.n2 * fBaseParams.g * fBaseParams.d);
+            s1Offset = s1oIdx * fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * (fBaseParams.b * fBaseParams.n2 * fBaseParams.g * fBaseParams.d);
             bOffset = boIdx * (fBaseParams.n2 * fBaseParams.g * fBaseParams.d);
             n2Offset = n2oIdx * (fBaseParams.g * fBaseParams.d);
             gOffset = goIdx * fBaseParams.d;
         } else if (fBaseParams.layoutType == INPUT_FROAMT_BS2N2GD) {
             bOffset = boIdx * (fBaseParams.n2 * fBaseParams.g * fBaseParams.s1 * fBaseParams.d);
-            s1Offset = s1oIdx * fBaseParams.s1CvInner * (fBaseParams.n2 * fBaseParams.g * fBaseParams.d);
+            s1Offset = s1oIdx * fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * (fBaseParams.n2 * fBaseParams.g * fBaseParams.d);
             n2Offset = n2oIdx * (fBaseParams.g * fBaseParams.d);
             gOffset = goIdx * fBaseParams.d;
         }
@@ -895,9 +895,9 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetOffset(int64_t &currentDqO
     }
 }
 
-void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::JudgeIsNeedDeter(std::array<int64_t, CORE_LIST_NUM>& dqOffset, std::array<int64_t, CORE_LIST_NUM>& dkDvOffset,
-                                                                  int64_t calcNum, bool &noNeedDeter)
-{
+void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::JudgeIsNeedDeter(std::array<int64_t, CORE_LIST_NUM>& dqOffset, std::array<int64_t, CORE_LIST_NUM>& dkDvOffset, std::array<int64_t, CORE_LIST_NUM>& dqOffsetpre,
+    std::array<int64_t, CORE_LIST_NUM>& dkDvOffsetpre, int64_t calcNum, bool &noNeedDeter, bool &dqNeedDeterpre, bool &dkDvNeedDeterpre)
+{   
     bool dqNeedDeter = false;
     bool dkDvNeedDeter = false;
     for (uint16_t i = 0; i < fBaseParams.blockOuter - 1; i++) {
@@ -909,6 +909,26 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::JudgeIsNeedDeter(std::array<i
                 dkDvNeedDeter = true;
             }
         }
+    }
+    if (calcNum != 0 && ((!dqNeedDeter && dqNeedDeterpre) || (!dkDvNeedDeter && dkDvNeedDeterpre))) {
+        for (uint16_t i = 0; i < fBaseParams.blockOuter; i++) {
+            for (uint16_t j = 0; j < fBaseParams.blockOuter; j++) {
+                if (!dqNeedDeter && dqNeedDeterpre && dqOffset[i] == dqOffsetpre[j] && dqOffset[i] != OUTINDEX) {
+                    dqNeedDeter = true;
+                }
+                if (!dkDvNeedDeter && dkDvNeedDeterpre && dkDvOffset[i] == dkDvOffsetpre[j] && dkDvOffset[i] != OUTINDEX) {
+                    dkDvNeedDeter = true;
+                }
+            }
+        }
+    }
+
+    dqNeedDeterpre = dqNeedDeter;
+    dkDvNeedDeterpre = dkDvNeedDeter;
+
+    for (uint16_t i = 0; i < fBaseParams.blockOuter; i++) {
+        dqOffsetpre[i] = dqOffset[i];
+        dkDvOffsetpre[i] = dkDvOffset[i];
     }
     noNeedDeter = noNeedDeter && !dqNeedDeter && !dkDvNeedDeter;
     // caculate index and position
@@ -934,7 +954,11 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetIsDeterArr()
 {
     std::array<int64_t, CORE_LIST_NUM> dqOffset;
     std::array<int64_t, CORE_LIST_NUM> dkDvOffset;
+    std::array<int64_t, CORE_LIST_NUM> dqOffsetpre;
+    std::array<int64_t, CORE_LIST_NUM> dkDvOffsetpre;
     std::array<int64_t, CORE_LIST_NUM> loopIdx;
+    bool dqNeedDeterpre = false;
+    bool dkDvNeedDeterpre = false;
     int64_t calcNum = 0;
     std::fill(std::begin(loopIdx), std::end(loopIdx), static_cast<int64_t>(0));
     while (calcNum < fBaseParams.maxValidBBLen) {
@@ -952,7 +976,7 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetIsDeterArr()
             GetOffset(dqOffset[cBlockIdx], dkDvOffset[cBlockIdx], validBlockIdx);
             loopIdx[cBlockIdx]++;
         }
-        JudgeIsNeedDeter(dqOffset, dkDvOffset, calcNum, fBaseParams.noNeedDeter);
+        JudgeIsNeedDeter(dqOffset, dkDvOffset, dqOffsetpre, dkDvOffsetpre, calcNum, fBaseParams.noNeedDeter, dqNeedDeterpre, dkDvNeedDeterpre);
         calcNum++;
     }
 }
@@ -1877,10 +1901,8 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CheckPrefixNExist(
 
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SetSparsePrefixBlockInterval(int64_t bIdx,
     int64_t nIdx, std::vector<std::vector<std::pair<int64_t, int64_t>>> &s1ValidIdx,
-    int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM])
+    int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM], uint32_t &coreNum, int64_t &tmepBlock)
 {
-    uint32_t coreNum = 0;
-    int64_t tmepBlock = 0;
     for (int64_t gIdx = 0; gIdx < fBaseParams.g; ++gIdx) {
         for (int64_t s2Idx = 0; s2Idx < fBaseParams.s2Outer; ++s2Idx) {
             tmepBlock += s1ValidIdx[bIdx][s2Idx].first;
@@ -1938,10 +1960,12 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetSparsePrefixBlo
     blockStarts[0] = 0;
     blockEnds[blockOuter - 1] =
         fBaseParams.b * fBaseParams.n2 * fBaseParams.g * fBaseParams.s1Outer * fBaseParams.s2Outer;
-
+    
+    uint32_t coreNum = 0;
+    int64_t tmepBlock = 0;
     for (int64_t bIdx = 0; bIdx < fBaseParams.b; ++bIdx) {
         for (int64_t nIdx = 0; nIdx < fBaseParams.n2; ++nIdx) {
-            SetSparsePrefixBlockInterval(bIdx, nIdx, s1ValidIdx, blockStarts, blockEnds);
+            SetSparsePrefixBlockInterval(bIdx, nIdx, s1ValidIdx, blockStarts, blockEnds, coreNum, tmepBlock);
         }
     }
 

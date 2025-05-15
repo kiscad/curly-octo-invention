@@ -121,7 +121,7 @@ public:
 
     // 开启c1Shared后，确保每一块L0C大小够用
     constexpr static uint32_t SHARED_C1_BUFFER_SZIE = GET_SHARED_C1_BUFFER_SZIE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN);
-    constexpr static bool IS_TSCM_REUSE = IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1);
+    constexpr static bool IS_TSCM_REUSE = IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER);
     constexpr static bool IS_L0DB =
         (HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned128 && !IsSameType<T1, float>::value);
     constexpr static bool IS_TSCM_PRELOAD = IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER, IS_TND);

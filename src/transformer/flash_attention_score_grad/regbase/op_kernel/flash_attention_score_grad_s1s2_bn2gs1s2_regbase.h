@@ -141,7 +141,7 @@ public:
     constexpr static uint32_t FRACTAL_NZ_C0_SIZE = 32 / sizeof(T1);
     constexpr static uint32_t DETER_DQ_UB_SIZE_FP16 = 32 * 1024;
     constexpr static uint32_t DETER_DQ_UB_SIZE_FP32_D256 = 16 * 1024;
-    constexpr static uint32_t DETER_DQ_UB_SIZE_FP32_D512 = 128 * 1024;
+    constexpr static uint32_t DETER_DQ_UB_SIZE_FP32_D512 = 64 * 1024;
     constexpr static uint32_t DETER_DQ_UB_SIZE = 
         IS_FP32_INPUT ? (HEAD_DIM_ALIGN > 256 ? DETER_DQ_UB_SIZE_FP32_D512 : DETER_DQ_UB_SIZE_FP32_D256) : DETER_DQ_UB_SIZE_FP16;
     constexpr static uint32_t DETER_DKV_UB_SIZE = VECTOR_BASEM * VECTOR_BASEN * sizeof(T2);
@@ -164,7 +164,7 @@ public:
 
     // 开启c1Shared后，确保每一块L0C大小够用
     constexpr static uint32_t SHARED_C1_BUFFER_SZIE = GET_SHARED_C1_BUFFER_SZIE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN);
-    constexpr static bool IS_TSCM_REUSE = IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1);
+    constexpr static bool IS_TSCM_REUSE = IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER);
     constexpr static bool IS_L0DB =
         (HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned128 && !IS_FP32_INPUT);
     constexpr static bool IS_L0C_REUSE = IS_L0C_REUSE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_DETER, T1, IS_TND);
@@ -1638,11 +1638,9 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         }
     }
     LocalTensor<T1> dsScmTensordq = dsScm.AllocTensor<T1>();
-    if constexpr (IS_MM3_L0_EXCEED) {
-        if (dqIsNeedDeter[deterPpFlag]) {
-            dsScmTensordq.SetAddrWithOffset(dsScmTensordq, CUBE_BASEM * CUBE_BASEN);
-            CopyUB2L1(runInfo, dsScmTensordq, vecOutBuffer);
-        }
+    if (dqIsNeedDeter[deterPpFlag]) {
+        dsScmTensordq.SetAddrWithOffset(dsScmTensordq, CUBE_BASEM * CUBE_BASEN);
+        CopyUB2L1(runInfo, dsScmTensordq, vecOutBuffer);
     }
     dsScm.EnQue(dsScmTensordq);
     dsScm.DeQue<T1>();
@@ -1685,7 +1683,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     }
     LocalTensor<T1> dsScmTensordq = dsScm.AllocTensor<T1>();
     if constexpr (IS_DETER) {
-        if (IS_MM3_L0_EXCEED && dqIsNeedDeter[deterPpFlag]) {
+        if (dqIsNeedDeter[deterPpFlag]) {
             dsScmTensordq.SetAddrWithOffset(dsScmTensordq, CUBE_BASEM * CUBE_BASEN);
             CopyUB2L1(runInfo, dsScmTensordq, vecOutBuffer);
         }

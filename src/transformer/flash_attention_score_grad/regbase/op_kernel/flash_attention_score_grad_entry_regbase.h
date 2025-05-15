@@ -45,9 +45,7 @@
         TSCM<QuePosition::VECIN, 1, GROUP_TSCM_MASK> dsScm;                                                            \
         TSCM<QuePosition::VECIN, 1, GROUP_TSCM_MASK> pScm;                                                             \
         if constexpr (IsSameType<INPUT_TYPE, float8_e5m2_t>::value || IsSameType<INPUT_TYPE, float8_e4m3_t>::value ||  \
-                      (IS_DETER &&                                                                                     \
-                       (((uint32_t)s1TemplateType * (uint32_t)s2TemplateType * sizeof(INPUT_TYPE)) > L0_MAX_SIZE ||    \
-                        ((uint32_t)s1TemplateType * (uint32_t)dTemplateType * sizeof(INPUT_TYPE)) > L0_MAX_SIZE))) {   \
+                      IS_DETER) {                                                                                      \
             pipeBase.InitBuffer(dsScm, 1,                                                                              \
                                 (uint32_t)s1TemplateType *(uint32_t)s2TemplateType * sizeof(INPUT_TYPE) * 2);          \
         } else {                                                                                                       \
