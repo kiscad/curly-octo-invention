@@ -120,7 +120,7 @@
 
     返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
 
-## 约束与限制
+## 约束说明
 
 -   输入x和expertIdx都必须为2维，且x的numRows等于expertIdx的numRows。
 -   dropPadMode为1时，expertNum和expertCapacity必须大于0。

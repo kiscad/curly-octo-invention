@@ -5,7 +5,7 @@
 ## 支持的产品型号
 
 - Atlas A2 训练系列产品
-- 昇腾910D AI处理器
+- 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -13,14 +13,14 @@
 
 - 算子功能：训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**该接口query、key、value参数支持多个长度相等或者多个长度不相等的sequence**
   - **该接口相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)接口，新增支持数据类型FLOAT8_E5M2、FLOAT8_E4M3FN，调整Dropout功能**：
-    -   昇腾910D AI处理器：
+    -   昇腾910_95 AI处理器：
         -   针对计算输入query、key、value，支持的数据类型相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)，新增支持数据类型FLOAT8_E5M2、FLOAT8_E4M3FN
         -   在keepProb小于1.0时，相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)，不使用外部传入的DropoutMask，而是使用新增参数生成的DropoutMask
     -   Atlas A2 训练系列产品：
         -   针对计算输入query、key、value，支持的数据类型与[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)相同
         -   在keepProb小于1.0时，默认使用外部传入的DropoutMask，与[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)实现相同
   - **该接口相较于[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)接口，调整Dropout功能**：
-    -   昇腾910D AI处理器：在keepProb小于1.0时，相较于[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)，不使用外部传入的DropoutMask，而是使用新增参数生成的DropoutMask
+    -   昇腾910_95 AI处理器：在keepProb小于1.0时，相较于[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)，不使用外部传入的DropoutMask，而是使用新增参数生成的DropoutMask
     -   Atlas A2 训练系列产品：在keepProb小于1.0时，默认使用外部传入的DropoutMask，与[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)实现相同
 
 - 计算公式：
@@ -69,26 +69,26 @@
 ### aclnnFlashAttentionScoreV3GetWorkspaceSize
 
 - **参数说明：**
-  - query（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32。数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#约束与限制)。
-  - key（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#约束与限制)。
-  - value（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#约束与限制)。
+  - query（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32。数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
+  - key（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
+  - value（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - realShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse。数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型与query的数据类型一致。[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[B,N,S,S\]、\[B,N,1,S\]、\[1,N,S,S\]。如果Sq大于1024的每个batch的Sq与Skv等长且是sparseMode为0、2、3的下三角掩码场景，可使能alibi位置编码压缩，此时只需要输入原始PSE最后1024行，实现内存优化，即alibi_compress = ori_pse\[:, :, -1024:, :\]，参数每个batch不相同时，输入BNHSkv(H=1024)，每个batch相同时，输入1NHSkv(H=1024)。后续章节如无特殊说明，S表示query或key、value的sequence length，Sq表示query的sequence length，Skv表示key、value的sequence length，SS表示Sq*Skv。如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N]或\[N]。如不使用该参数可传入nullptr。
   - dropMaskOptional（aclTensor\*，计算输入）：**预留参数，暂未使用**。
   - paddingMaskOptional（aclTensor\*，计算输入）：**预留参数，暂未使用**。
-  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的atten_mask，数据类型支持BOOL、UINT8，[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[B,N,S,S\]、\[B,1,S,S\]、\[1,1,S,S\]、\[S,S\]，varlen场景只支持SS格式，SS分别是maxSq和maxSkv；综合约束请见[约束与限制](#约束与限制)。如不使用该参数可传入nullptr。
+  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的atten_mask，数据类型支持BOOL、UINT8，[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[B,N,S,S\]、\[B,1,S,S\]、\[1,1,S,S\]、\[S,S\]，varlen场景只支持SS格式，SS分别是maxSq和maxSkv；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
   - dScaleQOptional （aclTensor\*，计算输入）：Device侧的aclTensor ，量化参数，图片中第一个MUL的结果按128分块乘以该系数，可选参数，数据类型支持FLOAT32， [数据格式](common/数据格式.md)支持ND；输入shape为\[B, N1, S1/128, 1\]。只在量化场景下生效。
   - dScaleKOptional （aclTensor\*，计算输入）：Device侧的aclTensor ，量化参数，图片中第一个MUL的结果按128分块乘以该系数，可选参数，数据类型支持FLOAT32， [数据格式](common/数据格式.md)支持ND；输入shape为\[B, N2, S2/128, 1\]。只在量化场景下生效。
   - dScaleVOptional （aclTensor\*，计算输入）：Device侧的aclTensor ，量化参数，图片中第二个MUL的结果按128分块乘以该系数，可选参数，数据类型支持FLOAT32， [数据格式](common/数据格式.md)支持ND；输入shape为\[B, N2, S2/128, 1\]。只在量化场景下生效。
-  - prefixOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表prefix稀疏计算场景每个Batch的N值，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#约束与限制)。如不使用该参数可传入nullptr。
+  - prefixOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表prefix稀疏计算场景每个Batch的N值，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
   - actualSeqQLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的query S大小。只在sequence长度不相等的场景下需要输入，其余场景下输入nullptr。
   - actualSeqKvLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的key/value S大小。只在sequence长度不相等的场景下需要输入，其余场景下输入nullptr。
-  - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表外切场景，当前分块的query的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#约束与限制)。如不使用该参数可传入nullptr。
-  - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表外切场景，当前分块的key和value的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#约束与限制)。如不使用该参数可传入nullptr。
+  - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表外切场景，当前分块的query的sequence在全局中的起始索引，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
+  - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表外切场景，当前分块的key和value的sequence在全局中的起始索引，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
   - scaleValue（double，计算输入）：Host侧的double，公式中的scale，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE，一般设置为D^-0.5。D的含义见下文**说明**。
-  - keepProb（double，计算输入）：Host侧的double，数据类型支持DOUBLE，代表dropMaskOptional中1的比例。用户不特意指定时可传入默认值1.0。
-  - preTokens（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于稀疏计算 ，表示slides window的左边界；综合约束请见[约束与限制](#约束与限制)。用户不特意指定时可传入默认值2147483647。
-  - nextTokens（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于稀疏计算，表示slides window的右边界；综合约束请见[约束与限制](#约束与限制)。用户不特意指定时可传入默认值2147483647。
-  - headNum（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，代表单卡的head个数；综合约束请见[约束与限制](#约束与限制)。
+  - keepProb（double，计算输入）：Host侧的double，数据类型支持DOUBLE，代表dropMaskOptional中1的比例。用户不特意指定时建议传入1.0。
+  - preTokens（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于稀疏计算 ，表示slides window的左边界；综合约束请见[约束说明](#约束说明)。用户不特意指定时建议传入2147483647。
+  - nextTokens（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于稀疏计算，表示slides window的右边界；综合约束请见[约束说明](#约束说明)。用户不特意指定时建议传入2147483647。
+  - headNum（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，代表单卡的head个数；综合约束请见[约束说明](#约束说明)。
   - inputLayout（string\*，计算输入）：Host侧的string，数据类型支持String，代表输入query、key、value的数据排布格式，支持BSH、SBH、BSND、BNSD、TND。
 
     **说明：**
@@ -99,20 +99,21 @@
     **说明：**
     当前0、1为保留配置值，当计算过程中存在整行mask进而导致精度有损失时，可以尝试将该参数配置为2以提升精度，但是该配置会导致性能下降。
     在非TND数据排布下，如果算子可判断出存在无效行场景，会自动使能无效行计算，例如sparseMode为3，Sq > Skv场景。
-  - sparseMode（int64\_t，计算输入）：Host侧的int64_t。数据类型支持：INT64。用户不特意指定时可传入默认值：0，在sequence长度相等的场景下，支持配置值为0、1、2、3、4、5、6；在sequence长度不相等的场景下，支持配置值为0、1、2、3、4、6、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
+  - sparseMode（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。用户不特意指定时建议传入0，在sequence长度相等的场景下，支持配置值为0、1、2、3、4、5、6；在sequence长度不相等的场景下，支持配置值为0、1、2、3、4、6、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
   - outDtypeOptional （int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。只在量化场景下生效， 0表示attenout输出是fp16格式，1表示输出是bf16格式。
-  - pseType（int64\_t，计算输入）：Host侧的int64_t。数据类型支持：INT64。用户不特意指定时可传入1，跟[FlashAttentionScore](./FlashAttentionScore.md)实现一致，支持配置值为0、1、2、3。
+  - pseType（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。用户不特意指定时可传入1，跟[FlashAttentionScore](./FlashAttentionScore.md)实现一致，支持配置值为0、1、2、3。
     | pseType     | 含义                              |      备注   |
     | ----------- | --------------------------------- | ----------|
     | 0           | 外部传入pse 先mul再add              | - |
     | 1           | 外部传入pse 先add再mul              | 与[FlashAttentionScore](./FlashAttentionScore.md)实现一致 |
     | 2           | 内部生成pse 先mul再add              | - |
     | 3           | 内部生成pse 先mul再add再sqrt         | - |
-  - seed（int64\_t，计算输入）：Host侧的int64_t。数据类型支持：INT64。只在昇腾910D AI处理器有效。
-  - offset（int64\_t，计算输入）：Host侧的int64_t。数据类型支持：INT64。只在昇腾910D AI处理器有效。
+  - seed（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。
 
-    **说明：**
-    昇腾910D AI处理器：keepProb小于1.0时，默认根据seed和offset生成DropoutMask。
+    - Atlas A2 训练系列产品：该场景下参数不生效。
+  - offset（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。keepProb小于1.0时，默认根据seed和offset生成DropoutMask。
+    - Atlas A2 训练系列产品：该场景下参数不生效。
+
   - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]，[数据格式](common/数据格式.md)支持ND。
   - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]，[数据格式](common/数据格式.md)支持ND。
   - softmaxOutOut（aclTensor\*，计算输出）：**预留参数，暂未使用**。
@@ -142,9 +143,9 @@
 
     返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
 
-## 约束与限制
+## 约束说明
 
-- 该接口与pytorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
+- 该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
 - 输入query、key、value的B：batchsize必须相等。
 - 输入query、key、value的D：Head-Dim必须满足(qD == kD && kD >= vD)。
 - 输入query、key、value的input_layout必须一致。
@@ -167,7 +168,7 @@
 - 支持actualSeqQLenOptional中某个Batch上的S长度为0；如果存在S为0的情况，不支持pse输入，
   假设真实的S长度为\[2,2,0,2,2\]，则传入的actualSeqQLenOptional为\[2,4,4,6,8\]。
 - pseType为2或3的时候，当前只支持Sq和Skv等长。
-- 昇腾910D AI处理器：seed和offset只在keepProb小于1.0时生效，否则不生效
+- 昇腾910_95 AI处理器：seed和offset只在keepProb小于1.0时生效，否则不生效
 
 ## 算子原型
 

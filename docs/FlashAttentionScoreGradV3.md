@@ -4,7 +4,7 @@
 
 ## 支持的产品型号
 - Atlas A2 训练系列产品
-- 昇腾910D AI处理器
+- 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -12,7 +12,7 @@
 
 - 算子功能：训练场景下计算注意力的反向输出，即[FlashAttentionScoreV3](./FlashAttentionScoreV3.md)的反向计算。**该接口query、key、value参数支持多个长度相等或者长度不相等的sequence**
   - **该接口合并了[FlashAttentionScoreGradV2](./FlashAttentionScoreGradV2.md)接口和[FlashAttentionUnpaddingScoreGradV2](./FlashAttentionUnpaddingScoreGradV2.md)接口，并调整了Dropout功能**：
-    -   昇腾910D AI处理器：keepProb小于1.0时，不使用外部传入的DropoutMask，而是根据新增seed和offset参数生成DropoutMask
+    -   昇腾910_95 AI处理器：keepProb小于1.0时，不使用外部传入的DropoutMask，而是根据新增seed和offset参数生成DropoutMask
     -   Atlas A2 训练系列产品：keepProb小于1.0时，默认使用外部传入的DropoutMask，忽略seed和offset
   
 - 计算公式：
@@ -70,24 +70,24 @@
 
 ### aclnnFlashAttentionScoreGradV3GetWorkspaceSize
 
-  **说明：**
-  query、keyIn、value数据排布格式支持从多种维度解读，其中T (Total S Length) 表示所有batch对应的S的总长、B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、d（Head-Dim）表示隐藏层最小的单元尺寸，且满足d=H/N。
+>**说明：**
+>query、keyIn、value数据排布格式支持从多种维度解读，其中T (Total S Length) 表示所有batch对应的S的总长、B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、d（Head-Dim）表示隐藏层最小的单元尺寸，且满足d=H/N。
 
 - **参数说明：**
-  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
-    -   昇腾910D AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
+  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
-  - keyIn（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
-    -   昇腾910D AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
+  - keyIn（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
-  - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
-    -   昇腾910D AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
+  - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
-  - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
-    -   昇腾910D AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
+  - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
   - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，表示位置编码，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024；alibi位置编码场景，preTokens和nextTokens必须配置下三角；如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N],\[N]。
@@ -96,20 +96,20 @@
 
   - paddingMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，**预留参数暂未使用，调用时该参数需传空**。
 
-  - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND。
+  - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，[数据格式](common/数据格式.md)支持ND。
 
-  - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，默认值为0，[数据格式](common/数据格式.md)支持ND。
+  - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可选参数，数据类型支持INT64，代表外切场景，当前分块的Q的sequence在全局中的起始索引，[数据格式](common/数据格式.md)支持ND。
 
-  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max, S2Max\]；综合约束请见[约束与限制](#1)。
+  - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，数据类型支持BOOL\(8bit的BOOL\)、UINT8，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[S1Max, S2Max\]；综合约束请见[约束说明](#1)。
 
-  - softmaxMaxOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
+  - softmaxMaxOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
 
-  - softmaxSumOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束与限制](#1)。
+  - softmaxSumOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束说明](#1)。
 
   - softmaxInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，**预留参数暂未使用，调用时该参数需传空**。
 
   - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型和shape与query一致，[数据格式](common/数据格式.md)支持ND。
-    -   昇腾910D AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
   - dScaleQOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选参数，是query输入的反量化参数，数据类型支持FLOAT32，数据类型为[B,N2,G,S1/128,1]，[数据格式](common/数据格式.md)支持ND。
@@ -122,21 +122,21 @@
 
   - dScaleOOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选参数，是attentionOptional输入的反量化参数，数据类型支持FLOAT32，数据类型为[B,N2,G,S1/128,1]，[数据格式](common/数据格式.md)支持ND。
 
-  - prefixOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，代表prefix稀疏计算场景每个Batch的N值，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束与限制](#1)。
+  - prefixOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选属性，代表prefix稀疏计算场景每个Batch的N值，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
 
-  - actualSeqQLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的query S大小；综合约束请见[约束与限制](#1)。
+  - actualSeqQLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的query S大小；综合约束请见[约束说明](#1)。
 
   - actualSeqKvLenOptional（aclIntArray\*，计算输入）：数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的key/value S大小。
 
   - scaleValueOptional（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。一般设置为d^-0.5。
 
-  - keepProbOptional（double，计算输入）：Host侧的double，代表dropMaskOptional中1的比例，数据类型支持DOUBLE；综合约束请见[约束与限制](#1)。
+  - keepProbOptional（double，计算输入）：Host侧的double，代表dropMaskOptional中1的比例，数据类型支持DOUBLE；综合约束请见[约束说明](#1)。
 
   - preTokensOptional（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，数据类型支持INT64。
 
   - nextTokensOptional（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，数据类型支持INT64。
 
-  - headNum（int64\_t，计算输入）：Host侧的int64\_t，代表head个数，数据类型支持INT64；综合约束请见[约束与限制](#1)。
+  - headNum（int64\_t，计算输入）：Host侧的int64\_t，代表head个数，数据类型支持INT64；综合约束请见[约束说明](#1)。
 
   - inputLayout（char\*，计算输入）：Host侧的string，代表输入query、keyIn、value的数据排布格式，支持BSH、SBH、BSND、BNSD、TND。
 
@@ -154,13 +154,13 @@
     -   sparseModeOptional为7时，代表rightDownCausal_Band场景，该场景由长序列外切产生，需要正确配置preTokensOptional和nextTokensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
     -   sparseModeOptional为8时，代表band_LeftUpCausal场景，该场景由长序列外切产生，需要正确配置preTokensOptional和nextTokensOptional参数；传入shape为\[2048, 2048\]的下三角attenMaskOptional矩阵。
 
-    用户不特意指定时可传入默认值0。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
+    用户不特意指定时建议传入0。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
-    **说明：**
-    当所有的attenMaskOptional的shape小于2048且相同的时候，建议使用default模式，来减少内存使用量；sparseModeOptional配置为1、2、3、5、6时，用户配置的preTokensOptional、nextTokensOptional不会生效；sparseModeOptional配置为0、4时，须保证attenMaskOptional与preTokensOptional、nextTokensOptional的范围一致。
-    layout为非TND时支持sparseModeOptional配置范围：0到6（包含0和6），layout为TND时支持sparseModeOptional配置范围：0到8（包含0和8），但不支持值5。
+    >**说明：**
+    >当所有的attenMaskOptional的shape小于2048且相同的时候，建议使用default模式，来减少内存使用量；sparseModeOptional配置为1、2、3、5、6时，用户配置的preTokensOptional、nextTokensOptional不会生效；sparseModeOptional配置为0、4时，须保证attenMaskOptional与preTokensOptional、nextTokensOptional的范围一致。
+    >layout为非TND时支持sparseModeOptional配置范围：0到6（包含0和6），layout为TND时支持sparseModeOptional配置范围：0到8（包含0和8），但不支持值5。
 
-  - pseTypeOptional （int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用户不特意指定时可传入1，跟当前[FlashAttentionScoreGrad](./FlashAttentionScoreGrad.md)实现一致，支持配置值为0、1、2、3。
+  - pseTypeOptional （int64\_t，计算输入）：Host侧的整型，数据类型支持INT64，用户不特意指定时可传入1，跟当前[FlashAttentionScoreGrad](./FlashAttentionScoreGrad.md)实现一致，支持配置值为0、1、2、3。
     | pseType     | 含义                              |      备注   |
     | ----------- | --------------------------------- | ----------|
     | 0           | 外部传入pse 先mul再add              | - |
@@ -168,42 +168,46 @@
     | 2           | 内部生成pse 先mul再add              | - |
     | 3           | 内部生成pse 先mul再add再sqrt         | - |
 
-  - seedOptional（int64\_t，计算输入）：Host侧的int64_t。数据类型支持：INT64。只在昇腾910D AI处理器有效。
+  - seedOptional（int64\_t，计算输入）：Host侧的整型。数据类型支持INT64。keepProbOptional小于1.0时，根据seedOptional和offsetOptional生成DropoutMask。
     
-    - 昇腾910D AI处理器：keepProbOptional小于1.0时，默认根据seedOptional和offsetOptional生成DropoutMask。
-
-  - offsetOptional（int64\_t，计算输入）：Host侧的int64_t。数据类型支持：INT64。只在昇腾910D AI处理器有效。
-
-  - outDtypeOptional（int64\_t，计算输入）：Host侧的int64_t。值为0表示dqOut等输出是FLOAT16类型，值为1表示dqOut等输出是BFLOAT16格式。只在昇腾910D AI处理器及量化场景下有效。
-
+    - Atlas A2 训练系列产品：该场景下参数不生效。
+    
+  - offsetOptional（int64\_t，计算输入）：Host侧的整型。数据类型支持INT64。
+  
+    - Atlas A2 训练系列产品：该场景下参数不生效。
+  
+  - outDtypeOptional（int64\_t，计算输入）：Host侧的整型。值为0表示dqOut等输出是FLOAT16类型，值为1表示dqOut等输出是BFLOAT16格式。
+  
+    - Atlas A2 训练系列产品：该场景下参数不生效。
+    
   - dqOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的dQ，表示query的梯度，[数据格式](common/数据格式.md)支持ND。
-    -   昇腾910D AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
-        -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
+      -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
         -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
-
+  
   - dkOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的dK，表示keyIn的梯度，[数据格式](common/数据格式.md)支持ND。
-    -   昇腾910D AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
-        -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
+      -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
         -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
-
+  
   - dvOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的dV，表示value的梯度，[数据格式](common/数据格式.md)支持ND。
-    -   昇腾910D AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
-        -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
+      -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
         -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
-
+  
   - dpseOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的d\(pse\)，表示pse的梯度，[数据格式](common/数据格式.md)支持ND，**预留参数暂未使用，调用时该参数需传空**。但在pseShiftOptional不为空时，shape和数据类型与pseShiftOptional一致。
-    -   昇腾910D AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
-        -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
-        -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
+    -   昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
+      -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
+      -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
     -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
-
+  
   - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
-
+  
   - executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
-
+  
 - **返回值：**
 
      返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
@@ -226,9 +230,9 @@
 
     返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
 
-## 约束与限制<a name="1"></a>
+## 约束说明<a name="1"></a>
 
-- 该接口与pytorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配
+- 该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配
 - 输入query、key、value、dy的B：batchsize必须相等。
 - 输入query、key、value、dy的input_layout必须一致。
 - 输入key/value的shape必须一致，在query/key/value的d大小相同的情况下，query/dy的shape必须一致。注：当前版本仅支持query/key/value的d大小相同的情况。
@@ -247,7 +251,7 @@
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入pseShiftOptional。
 - 关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\],TND的输入格式除外，此时为\[T, N, 8\]，注：T=B*S。
 - headNum的取值必须和传入的Query中的N值保持一致。
-- 昇腾910D AI处理器：seedOptional和offsetOptional只在keepProbOptional小于1.0时生效，否则不生效。
+- 昇腾910_95 AI处理器：seedOptional和offsetOptional只在keepProbOptional小于1.0时生效，否则不生效。
 
 ## 算子原型
 
