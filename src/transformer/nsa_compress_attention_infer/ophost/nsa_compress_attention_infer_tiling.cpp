@@ -69,6 +69,63 @@ ge::graphStatus NCAITiling::CheckQkv()
     return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus NCAITiling::CheckQkvShape()
+{
+    // query、blockTable、actualCmpKvSeqLen的第一维是否相同
+    uint32_t batchSizeInQ = ncaiContext_->query.shape->GetStorageShape().GetDim(DIM_0);
+    uint64_t batchSizeInBlockTable = ncaiContext_->blockTable.tensor->GetStorageShape().GetDim(DIM_0);
+    uint64_t batchSizeInCmpKvSeqLen = ncaiContext_->actualCmpKvSeqLengths.tensor->GetStorageShape().GetDim(DIM_0);
+    OPS_ERR_IF(batchSizeInQ != batchSizeInBlockTable && batchSizeInBlockTable != batchSizeInCmpKvSeqLen,
+        OPS_LOG_E(ncaiContext_->opName, "batchSize in q, blockTable, actualCmpKvSeqLengths must be equal"),
+        return ge::GRAPH_FAILED);
+    
+    // query第二维是否等于 attr中的qHeadNum_
+    uint32_t headNumInQ = ncaiContext_->query.shape->GetStorageShape().GetDim(DIM_1);
+    OPS_ERR_IF(headNumInQ != qHeadNum_,
+        OPS_LOG_E(ncaiContext_->opName, "headNum in query, attr must be euqal"), return ge::GRAPH_FAILED);
+    
+    // key的第一维 和 value的第一维是否相同
+    uint32_t numBlocksInK = ncaiContext_->key.shape->GetStorageShape().GetDim(DIM_0);
+    uint32_t numBlocksInV = ncaiContext_->value.shape->GetStorageShape().GetDim(DIM_0);
+    OPS_ERR_IF(numBlocksInK != numBlocksInV,
+        OPS_LOG_E(ncaiContext_->opName, "numBlocks in k, v must be euqal"), return ge::GRAPH_FAILED);
+    
+    // key的第2维 和 value的第2维 和 参数中的pageBlockSize是否相同
+    uint32_t blockSizeInK = ncaiContext_->key.shape->GetStorageShape().GetDim(DIM_1);
+    uint32_t blockSizeInV = ncaiContext_->value.shape->GetStorageShape().GetDim(DIM_1);
+    OPS_ERR_IF(blockSizeInK != blockSizeInV || blockSizeInV != *ncaiContext_->blockSize,
+        OPS_LOG_E(ncaiContext_->opName, "pageBlockSize in k, v, attr must be equal"), return ge::GRAPH_FAILED);
+    
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus NCAITiling::CheckAttr()
+{   
+    OPS_ERR_IF(compSizeL_ % 16U != 0, 
+        OPS_LOG_E(ncaiContext_->opName, "compressBlockSize must be a multiple of 16"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(compStrideD_ % 16U != 0, 
+        OPS_LOG_E(ncaiContext_->opName, "compressStride must be a multiple of 16"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(selectSize_ % 16U != 0, 
+        OPS_LOG_E(ncaiContext_->opName, "selectBlockSize must be a multiple of 16"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(compSizeL_ < compStrideD_, 
+        OPS_LOG_E(ncaiContext_->opName, "compressStride can not be greater than compressBlockSize"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(compSizeL_ > selectSize_, 
+        OPS_LOG_E(ncaiContext_->opName, "compressBlockSize can not be greater than selectBlockSize"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(selectSize_ % compStrideD_ != 0, 
+        OPS_LOG_E(ncaiContext_->opName, "selectBlockSize must be divisible by compressStride"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(compSizeL_ != 16U && compSizeL_ != 32U && compSizeL_ != 64U, 
+        OPS_LOG_E(ncaiContext_->opName, "compressBlockSize must be 16 or 32 or 64"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(compStrideD_ != 16U && compStrideD_ != 32U && compStrideD_ != 64U, 
+        OPS_LOG_E(ncaiContext_->opName, "compressStride must be 16 or 32 or 64"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(selectSize_ != 16U && selectSize_ != 32U && selectSize_ != 64U, 
+        OPS_LOG_E(ncaiContext_->opName, "selectBlockSize must be 16 or 32 or 64"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(*ncaiContext_->blockSize <= 0 || *ncaiContext_->blockSize > 128U, 
+        OPS_LOG_E(ncaiContext_->opName, "pageBlockSize must be within (0, 128]"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(*ncaiContext_->blockSize % 16U != 0, 
+        OPS_LOG_E(ncaiContext_->opName, "pageBlockSize must be a multiple of 16"), return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus NCAITiling::ParamsPostCheck()
 {   
     groupSize_ = qHeadNum_ / kvHeadNum_;
@@ -81,9 +138,11 @@ ge::graphStatus NCAITiling::ParamsPostCheck()
     OPS_ERR_IF(blockSize_ % 16U != 0,
         OPS_LOG_E(ncaiContext_->opName, "blockSize must be a multiple of 16"), return ge::GRAPH_FAILED);
     OPS_ERR_IF(headSizeQk_ <= 0 || headSizeQk_ > 192U,
-        OPS_LOG_E(ncaiContext_->opName, "blockSize must be within (0, 192]"), return ge::GRAPH_FAILED);
-    OPS_ERR_IF(headSizeVo_ <= 0 || headSizeVo_ > 192U,
-        OPS_LOG_E(ncaiContext_->opName, "blockSize must be within (0, 192]"), return ge::GRAPH_FAILED);
+        OPS_LOG_E(ncaiContext_->opName, "headSizeQK must be within (0, 192]"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(headSizeVo_ <= 0 || headSizeVo_ > 128U,
+        OPS_LOG_E(ncaiContext_->opName, "headSizeVO must be within (0, 128]"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(headSizeVo_ > headSizeQk_,
+        OPS_LOG_E(ncaiContext_->opName, "headSizeVo_ can not be greater than headSizeQk_"), return ge::GRAPH_FAILED);
     OPS_ERR_IF(sMax_ <= 0 || sMax_ > SEQLEN_LIMIT,
         OPS_LOG_E(ncaiContext_->opName, "maxSeqlen must be within (0, 8192]"), return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
@@ -109,6 +168,9 @@ ge::graphStatus NCAITiling::ProcessQkv()
     } else {
         return ge::GRAPH_FAILED;
     }
+    if (CheckQkvShape() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
     return ge::GRAPH_SUCCESS;
 }
 
@@ -125,6 +187,9 @@ ge::graphStatus NCAITiling::ProcessInput()
 {
     if (ProcessQkv() != ge::GRAPH_SUCCESS ||
         ProcessEpilogue() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+    if (CheckAttr() != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
@@ -248,10 +313,12 @@ ge::graphStatus NCAITiling::TopKTiling()
     uint32_t maxsize = 0;
     uint32_t minsize = 0;
     uint32_t dtypesize = 4;  // float类型
-    uint32_t alignedColLen = (sMax_ + COLLEN_ALIGNED_REQUIRED - ONE) / COLLEN_ALIGNED_REQUIRED * COLLEN_ALIGNED_REQUIRED;
+    uint32_t selectKvSeqlen = (sMax_ - ONE) * compStrideD_ + compSizeL_;
+    uint32_t selectBlockNum = (selectKvSeqlen + selectSize_ - ONE) / selectSize_;
+    uint32_t alignedTopkIn = (selectBlockNum + ALIGNED_32 - ONE) / ALIGNED_32 * ALIGNED_32;
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(this->ncaiContext_->platformInfo);
-    AscendC::TopKTilingFunc(ascendcPlatform, alignedColLen,1,selectNum_, dtypesize, true , AscendC::TopKMode::TOPK_NORMAL, true, tilingData_->topkTilingData);
-    AscendC::GetTopKMaxMinTmpSize(ascendcPlatform, alignedColLen,1, false, true , AscendC::TopKMode::TOPK_NORMAL, true, dtypesize, maxsize, minsize);
+    AscendC::TopKTilingFunc(ascendcPlatform, alignedTopkIn, 1, selectNum_, dtypesize, true , AscendC::TopKMode::TOPK_NORMAL, true, tilingData_->topkTilingData);
+    AscendC::GetTopKMaxMinTmpSize(ascendcPlatform, alignedTopkIn, 1, false, true , AscendC::TopKMode::TOPK_NORMAL, true, dtypesize, maxsize, minsize);
 
     return ge::GRAPH_SUCCESS;
 }

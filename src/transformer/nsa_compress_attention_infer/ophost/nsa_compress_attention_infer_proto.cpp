@@ -67,6 +67,7 @@ static ge::graphStatus InferDataTypeNsaCompressAttentionInfer(gert::InferDataTyp
 {
     const auto inputDataType = context->GetInputDataType(0);
     context->SetOutputDataType(0, inputDataType);
+    context->SetOutputDataType(1, ge::DataType::DT_INT32);
     return GRAPH_SUCCESS;
 }
 

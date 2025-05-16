@@ -27,6 +27,8 @@ namespace NSA_COMPRESS_ATTENTION_INFER {
 constexpr uint32_t BASE_L1_BLOCK_ELEM_NUM_QKV = 128 * 192;
 constexpr uint32_t BASE_L0C_BLOCK_ELEM_NUM = 128 * 128;
 constexpr uint32_t BASE_L0AB_BLOCK_ELEM_NUM = 128 * 128;
+constexpr uint32_t BASE_L1_BUF_ADDR_OFFSET = 128 * 192 * 2 * 2;
+constexpr uint32_t DOUBLE_BUFFER = 2;
 constexpr uint32_t BLOCK_SIZE = 16;
 constexpr uint32_t SOFTMAX_BLOCK_SIZE = 32;
 constexpr int32_t MM1_READY = 0;
@@ -34,6 +36,7 @@ constexpr int32_t SOFTMAX_READY = 1;
 constexpr int32_t MM2_READY = 2;
 constexpr uint32_t BUFFER_NUM = 1;
 constexpr uint64_t SYNC_MODE2 = 2;
+constexpr uint32_t BASE_TOPK_ELEM_NUM_OFFSET = 8192;
 
 enum class LAYOUT : uint8_t {
     TND = 0

@@ -174,9 +174,9 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::Init(GM_ADDR quer
     this->mm2InGm.SetGlobalBuffer((__gm__ Q_T *)(workspace + mm1ResWorkSpaceSize + scoreInWorkSpaceSize));
 
     l1qBufAddrOffset = 0;
-    l1kBufAddrOffset = 128 * 192 * 2 * 2;
-    l1vBufAddrOffset = l1kBufAddrOffset + 128 * 192 * 2 * 2;
-    l1pBufAddrOffset = l1vBufAddrOffset + 128 * 192 * 2 * 2;
+    l1kBufAddrOffset = BASE_L1_BUF_ADDR_OFFSET;
+    l1vBufAddrOffset = l1kBufAddrOffset + BASE_L1_BUF_ADDR_OFFSET;
+    l1pBufAddrOffset = l1vBufAddrOffset + BASE_L1_BUF_ADDR_OFFSET;
 
     l1qBufAddrTensor = buf.GetBuffer<BufferType::ASCEND_CB, Q_T>(l1qBufAddrOffset);
     l1kBufAddrTensor = buf.GetBuffer<BufferType::ASCEND_CB, KV_T>(l1kBufAddrOffset);
@@ -327,6 +327,7 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::LoadQKToL0(const 
                                                                           const uint32_t sLoop)
 {
     AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(0);
+    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(1);
     if (qRowNum != 1) {
         for (uint64_t l0aLoadIdx = 0; l0aLoadIdx < qRowNumRound / BLOCK_SIZE; ++l0aLoadIdx) {
             AscendC::LoadData(
@@ -348,7 +349,8 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::LoadQKToL0(const 
     }
 
     AscendC::WaitFlag<AscendC::HardEvent::MTE2_MTE1>(1);
-    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(1);
+    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(2);
+    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(3);
     AscendC::LoadData(
         l0bBufTensor,
         l1kBufAddrTensor[l1kPingPongFlag * BASE_L1_BLOCK_ELEM_NUM_QKV],
@@ -367,7 +369,7 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::LoadPVToL0(const 
                                                                           const uint32_t l0abPingPongFlag)
 {
     AscendC::WaitFlag<AscendC::HardEvent::MTE2_MTE1>(l0abPingPongFlag + 2);
-    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(l0abPingPongFlag + 2);
+    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(l0abPingPongFlag);
     if (pRowNum != 1) {
         for (uint64_t l0aLoadIdx = 0; l0aLoadIdx < pRowNumRound / BLOCK_SIZE; ++l0aLoadIdx) {
             AscendC::LoadData(
@@ -387,7 +389,7 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::LoadPVToL0(const 
     AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(l1pvPingPongFlag + 2);
 
     AscendC::WaitFlag<AscendC::HardEvent::MTE2_MTE1>(l0abPingPongFlag + 4);
-    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(l0abPingPongFlag + 4);
+    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(l0abPingPongFlag + 2);
     AscendC::LoadData2dTransposeParams loadDataParams;
     loadDataParams.startIndex = 0;
     loadDataParams.dstFracGap = 0;
@@ -419,6 +421,8 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::PerformQKMmad(con
         AscendC::MmadParams(qRowNum, kvSeqTile, headSizeQk, 0, false, 1));
     AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(0);
     AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(1);
+    AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(2);
+    AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(3);
     AscendC::SetFlag<AscendC::HardEvent::M_FIX>(l0cPingPongFlag);
 }
 
@@ -440,8 +444,8 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::PerformPVMmad(con
         l0bBufTensor[l0abPingPongFlag * BASE_L0AB_BLOCK_ELEM_NUM],
         AscendC::MmadParams(pRowNum, headSizeVo, kvSeqTile, 0, false, sIdx == 0));
     AscendC::PipeBarrier<PIPE_M>();
+    AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(l0abPingPongFlag);
     AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(l0abPingPongFlag + 2);
-    AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(l0abPingPongFlag + 4);
 }
 
 template <typename NCAIType>
@@ -463,7 +467,7 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::CopySToWorkSpace(
         false);      // enRelu
     intriParams.quantPre = QuantMode_t::NoQuant;
     AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(
-        mm1ResGm[mm1ResPingPongFlag * (mm1ResWorkSpaceSize / 2 / 4) + // db offset
+        mm1ResGm[mm1ResPingPongFlag * (mm1ResWorkSpaceSize / DOUBLE_BUFFER / sizeof(float)) + // db offset
                  cubeBlockIdx * workSpaceElemNum +                    // core offset
                  curKvHeadIdx * groupSize * curSeqlenRound +          // row offset
                  sIdx * blockSize],                                   // column offset
@@ -607,8 +611,6 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::Process()
     AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(1);
     AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(2);
     AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(3);
-    AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(4);
-    AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(5);
     AscendC::SetFlag<AscendC::HardEvent::FIX_M>(0);
     AscendC::SetFlag<AscendC::HardEvent::FIX_M>(1);
     AscendC::SetFlag<AscendC::HardEvent::FIX_M>(2);
@@ -617,7 +619,7 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::Process()
         bIdx = processIdx / processPerBatch;
         uint32_t kvHeadSplitIdx = processIdx % processPerBatch;
         uint32_t kvHeadOffset = kvHeadSplitIdx * kvHeadSplitSize;
-        uint32_t curKvHeadNum = (kvHeadSplitIdx == processPerBatch - 1) ? kvHeadSplitSize : (kvHeadNum - kvHeadOffset);
+        uint32_t curKvHeadNum = (kvHeadSplitIdx == processPerBatch - 1) ? (kvHeadNum - kvHeadOffset) :  kvHeadSplitSize;
         ProcessMm1(processIdx, kvHeadOffset, curKvHeadNum);
         CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(MM1_READY);
         CrossCoreWaitFlag(SOFTMAX_READY);
@@ -635,8 +637,6 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::Process()
     AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(1);
     AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(2);
     AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(3);
-    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(4);
-    AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(5);
     AscendC::WaitFlag<AscendC::HardEvent::FIX_M>(0);
     AscendC::WaitFlag<AscendC::HardEvent::FIX_M>(1);
     AscendC::WaitFlag<AscendC::HardEvent::FIX_M>(2);
@@ -915,10 +915,10 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::PreProcess(const 
 
     // 设置topk buffer
     const uint32_t topkInputbufOffset = 0;
-    const uint32_t topkOutvaluebufOffset = alignedColLen * sizeof(float);
-    const uint32_t topkOutindexbufOffset = 2 * alignedColLen * sizeof(float)*2;
-    const uint32_t arithbufferoffset = 3 * alignedColLen * sizeof(float)*2;
-    const uint32_t topktempbufOffset = 4 * alignedColLen * sizeof(float)*2;
+    const uint32_t topkOutvaluebufOffset = BASE_TOPK_ELEM_NUM_OFFSET * sizeof(float);
+    const uint32_t topkOutindexbufOffset = 2 * BASE_TOPK_ELEM_NUM_OFFSET * sizeof(float);
+    const uint32_t arithbufferoffset = 3 * BASE_TOPK_ELEM_NUM_OFFSET * sizeof(float);
+    const uint32_t topktempbufOffset = 4 * BASE_TOPK_ELEM_NUM_OFFSET * sizeof(float);
     topkInputbufTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(topkInputbufOffset);
     topkoutvalueLocal = buf.GetBuffer<BufferType::ASCEND_UB, float>(topkOutvaluebufOffset);
     topkoutindexLocal = buf.GetBuffer<BufferType::ASCEND_UB, int32_t>(topkOutindexbufOffset);
@@ -931,6 +931,7 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::Process()
 {
     AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(0); // softmax搬入等待softmax计算结束
     AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(4); // softmax搬入等待softmax搬出结束
+    AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(5); // topk搬入等待topk搬出结束
     AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(1); // score搬入等score搬出结束，由于ub上使用了同一块地址
     AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(2); // topk搬入等待topk计算结束
     AscendC::SetFlag<AscendC::HardEvent::MTE2_MTE3>(0); // softmax搬出等待score搬入结束
@@ -953,13 +954,17 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::Process()
         ProcessImportanceScore(processIdx);
         AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(2); // topk搬入等score搬出结束
         AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(2); // topk搬入等score搬出结束
-        PipeBarrier<PIPE_ALL>();
+        AscendC::SetFlag<AscendC::HardEvent::MTE3_V>(0); // topk Duplicate等score搬出结束
+        AscendC::WaitFlag<AscendC::HardEvent::MTE3_V>(0); // topk Duplicate等score搬出结束
+        AscendC::SetFlag<AscendC::HardEvent::MTE3_S>(0); // topk SetValue等score搬出结束
+        AscendC::WaitFlag<AscendC::HardEvent::MTE3_S>(0); // topk SetValue等score搬出结束
         // TopK
         ProcessTopK(kvHeadOffset);
         AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(3); // softmax搬入等待topk搬出结束
     }
     AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(0); // softmax搬入等待softmax计算结束
     AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(4); // softmax搬入等待softmax搬出结束
+    AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(5); // topk搬入等待topk搬出结束
     AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(1); // score搬入等score搬出结束，由于ub上使用了同一块地址
     AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(2); // topk搬入等待topk计算结束
     AscendC::WaitFlag<AscendC::HardEvent::MTE2_MTE3>(0); // softmax搬出等待score搬入结束
@@ -978,9 +983,11 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessSoftmax(ui
         DataCopyParams splitCopyoutParams;
         DataCopyParams splitCopyout32Params;
 
-        splitCopyinParams = {basicRowLenCal, (uint16_t)(alignedColLen * sizeof(float)), 0, 0};  // 4.29前参数 curSeqlen
+        splitCopyinParams = {basicRowLenCal, (uint16_t)(alignedColLen * sizeof(float)), 0, 0};
         splitCopyoutParams = {basicRowLenCal, (uint16_t)(curSeqlen * sizeof(half)), 0, 0};
-        splitCopyout32Params = {basicRowLenCal, (uint16_t)(curSeqlen * sizeof(float)), 0, 0};
+
+        uint16_t copyoutSrcStride = alignedColLen - curSeqlen >= 8 ? 1 : 0;
+        splitCopyout32Params = {basicRowLenCal, (uint16_t)(curSeqlen * sizeof(float)), copyoutSrcStride, 0};
         // 计算从哪个数据开始
         SoftmaxComputeVecInGmOffset(processIdx, ridx);
         AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(0); // softmax搬入等待softmax计算结束
@@ -1008,8 +1015,10 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::SoftmaxComputeVec
     uint32_t vecInSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore * alignedColLen;  // 输入对齐
     uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore * curSeqlen;  // 输出不对齐
     // 计算从哪个数据开始处理
-    softmaxTmpVecGmOffset = vecBlockIdx / 2 * workSpaceElemNum + mm1ResPingPongFlag * (mm1ResWorkSpaceSize / 2 / 4) + vecInSplitOffset + ridx * softmaxBasicRowLen * alignedColLen;
-    mm2InWorkSpaceOffset = vecBlockIdx / 2 * workSpaceElemNum + mm2InPingPongFlag * (mm2InWorkSpaceSize / 2 / 2) + vecOutSplitOffset + ridx * softmaxBasicRowLen * curSeqlen;
+    softmaxTmpVecGmOffset = vecBlockIdx / 2 * workSpaceElemNum + mm1ResPingPongFlag * (mm1ResWorkSpaceSize / DOUBLE_BUFFER / sizeof(float)) + 
+                            vecInSplitOffset + ridx * softmaxBasicRowLen * alignedColLen;
+    mm2InWorkSpaceOffset = vecBlockIdx / 2 * workSpaceElemNum + mm2InPingPongFlag * (mm2InWorkSpaceSize / DOUBLE_BUFFER / sizeof(half)) + 
+                           vecOutSplitOffset + ridx * softmaxBasicRowLen * curSeqlen;
     scoreInWorkSpaceOffset = vecBlockIdx / 2 * workSpaceElemNum + vecOutSplitOffset + ridx * softmaxBasicRowLen * curSeqlen;
 }
 
@@ -1112,7 +1121,7 @@ template <typename NCAIType>
 __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessImpScoreS2Loop(uint32_t loopCnt, uint32_t processIdx, uint32_t taskId, uint32_t startRowIdx, uint32_t endRowIdx)
 {
     // S2方向上的切分
-    uint32_t loopOutS2 =  outS2 / maxBaseJ + 1;
+    uint32_t loopOutS2 =  CeilDiv(outS2, maxBaseJ);
     uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore * curSeqlen;
     uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore / gHeadNums * outS2;
     impScoreInputGmOffset = vecBlockIdx / 2 * workSpaceElemNum + vecOutSplitOffset + startRowIdx * curSeqlen;
@@ -1133,15 +1142,16 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ComputeImpScoreVa
     uint32_t groupNum = rowCount / gHeadNums;
     uint32_t blockLength = maxBaseS2 * 4;
 
-    if (offsetS2Split >= curSeqlen) {
-        if (startJ == outS2 - 1) {
-            LocalTensor<int32_t> tmpInfLocal = pslcTensor.template ReinterpretCast<int32_t>();
-            Duplicate(tmpInfLocal[0], FLOAT_TYPE_MASK, groupNum);
-            PipeBarrier<PIPE_V>();
-            int64_t outputOffsetTail = impScoreOutputGmOffset + startJ;
-            blockLength = 1 * 4;
-            ImpScoreDataCopyOut(taskId, baseS2Id, outputOffsetTail, groupNum, blockLength, 0);
+    if (startJ == outS2 - 1) {
+        if (taskId == loopCnt - 1) {
+            AscendC::SetFlag<AscendC::HardEvent::MTE2_MTE3>(0); // softmax搬出等待score搬入结束
         }
+        LocalTensor<int32_t> tmpInfLocal = pslcTensor.template ReinterpretCast<int32_t>();
+        Duplicate(tmpInfLocal[0], FLOAT_TYPE_MASK, groupNum);
+        PipeBarrier<PIPE_V>();
+        int64_t outputOffsetTail = impScoreOutputGmOffset + startJ;
+        blockLength = 1 * 4;
+        ImpScoreDataCopyOut(taskId, baseS2Id, outputOffsetTail, groupNum, blockLength, 0);
         return;
     }
     if ((offsetS2Split + maxBaseS2) > curSeqlen) {
@@ -1328,6 +1338,7 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessTopK(uint3
     for (uint32_t taskId = 0; taskId < perCoreGroup; taskId++) {
         topkInputGmOffset = vecBlockIdx / 2 * workSpaceElemNum / gHeadNums + impScoreOutputSubCoreOffset + taskId * outS2;
         topkOutputGmOffset = bIdx * kvHeadNum * selectNum + kvHeadOffset * selectNum + topkOutputSubCoreOffset + taskId * selectNum;
+        AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(5); // topk搬入等待topk搬出结束
         AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(2); // topk搬入等待topk计算结束
         TopkCopyIn(splitCopyintopkParams);
         if (taskId == perCoreGroup - 1) {
@@ -1335,12 +1346,16 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessTopK(uint3
         }
         AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(2); // topk计算等待topk搬入结束
         AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(2); // topk计算等待topk搬入结束
+        AscendC::SetFlag<AscendC::HardEvent::V_S>(0);
+        AscendC::WaitFlag<AscendC::HardEvent::V_S>(0);
+        AscendC::SetFlag<AscendC::HardEvent::MTE2_S>(0);
+        AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(0);
         TopkCompute();
         AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(2); // topk搬入等待topk计算结束
         AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(2);
         AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(2);
-        PipeBarrier<PIPE_V>();
         TopkCopyOut(splitCopyouttopkParams);
+        AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(5); // topk搬入等待topk搬出结束
     }
 }
 
@@ -1368,13 +1383,16 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::TopkCompute()
     for(int i=0; i<8; i++){
         arithbuffer.SetValue(i, i);
     }
+    AscendC::SetFlag<AscendC::HardEvent::S_V>(0);
+    AscendC::WaitFlag<AscendC::HardEvent::S_V>(0);
     uint32_t topindexloop = alignedTok32 / 8;
     for(int i=1; i<topindexloop; i++){
         Adds(arithbuffer[i * 8], arithbuffer, (int32_t)i * 8, 8);
         PipeBarrier<PIPE_V>();
     }
     AscendC::TopK<float, true, false, false, AscendC::TopKMode::TOPK_NORMAL>(topkoutvalueLocal,
-        topkoutindexLocal, topkInputbufTensor, arithbuffer, topksrcLocalFinish, topksharedTmpBuffer, selectNum, this->topkTilingData, topkinfo, true); 
+        topkoutindexLocal, topkInputbufTensor, arithbuffer, topksrcLocalFinish, topksharedTmpBuffer, selectNum, this->topkTilingData, topkinfo, true);
+    PipeBarrier<PIPE_V>();
 }
 
 #endif

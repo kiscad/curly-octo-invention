@@ -162,6 +162,8 @@ private:
     ge::graphStatus Split();
     ge::graphStatus SplitBN();
     ge::graphStatus ProcessQkv();
+    ge::graphStatus CheckQkvShape();
+    ge::graphStatus CheckAttr();
     ge::graphStatus ProcessEpilogue();
     ge::graphStatus ProcessInput();
     ge::graphStatus CheckQkv();
