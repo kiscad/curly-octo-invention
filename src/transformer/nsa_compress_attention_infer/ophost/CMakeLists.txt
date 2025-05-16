@@ -12,6 +12,7 @@ add_ops_compile_options(
         OPTIONS --cce-auto-sync=off
                 -Wno-deprecated-declarations
                 -Werror
+                -fpermissive
 )
 
 target_sources(op_host_aclnnExc PRIVATE
@@ -19,13 +20,19 @@ target_sources(op_host_aclnnExc PRIVATE
 )
 
 target_sources(opapi PRIVATE
+        aclnn_nsa_compress_attention_infer.cpp
+        nsa_compress_attention_infer.cpp
 )
 
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(aclnn_ops_train PRIVATE
+        aclnn_nsa_compress_attention_infer.cpp
+        nsa_compress_attention_infer.cpp
     )
 
     target_sources(aclnn_ops_infer PRIVATE
+        aclnn_nsa_compress_attention_infer.cpp
+        nsa_compress_attention_infer.cpp
     )
 endif ()
 

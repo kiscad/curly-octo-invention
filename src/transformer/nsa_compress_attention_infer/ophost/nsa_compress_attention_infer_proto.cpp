@@ -21,6 +21,10 @@ using namespace ge;
 
 namespace ops {
 
+constexpr uint32_t QUERY_INPUT_INDEX = 0;
+constexpr uint32_t VALUE_INPUT_INDEX = 2;
+constexpr uint32_t ATTEN_OUTPUT_INDEX = 0;
+constexpr uint32_t TOPK_OUTPUT_INDEX = 1;
 constexpr uint32_t KV_NUM_HEADS_ATTR_INDEX = 1;
 constexpr uint32_t SELECT_BLOCK_ATTR_INDEX = 3;
 static const uint64_t DIM_NUM_0 = 0;
@@ -28,22 +32,30 @@ static const uint64_t DIM_NUM_1 = 1;
 static const uint64_t DIM_NUM_2 = 2;
 static const uint64_t DIM_NUM_3 = 3;
 
-static ge::graphStatus InferShapeNsaCompressAttentionInfer(gert::InferShapeContext* context)
+static ge::graphStatus InferShapeNsaCompressAttentionInfer(gert::InferShapeContext *context)
 {
-    const gert::Shape* queryShape = context->GetInputShape(0);
-    gert::Shape* outShape = context->GetOutputShape(0);
-    *outShape = *queryShape;
-
-    int64_t batchSize = queryShape->GetDim(0);
-    gert::Shape *topkIndicesOutShape = context->GetOutputShape(1);
-    OPS_LOG_E_IF_NULL(context, topkIndicesOutShape, return ge::GRAPH_FAILED)
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    const gert::Shape *queryShape = context->GetInputShape(QUERY_INPUT_INDEX);
+    gert::Shape *outShape = context->GetOutputShape(ATTEN_OUTPUT_INDEX);
+    const gert::Shape *valueShape = context->GetInputShape(VALUE_INPUT_INDEX);
+    
     auto attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED)
-
     const uint32_t *kvHeadNumsPtr = attrs->GetAttrPointer<uint32_t>(KV_NUM_HEADS_ATTR_INDEX);
     const int *selectBlockCountPtr = attrs->GetAttrPointer<int32_t>(SELECT_BLOCK_ATTR_INDEX);
     auto kvHeadNums = *kvHeadNumsPtr;
     auto selectBlockCount = *selectBlockCountPtr;
+
+    auto shapeD2 = valueShape->GetDim(DIM_NUM_2);
+    *outShape = *queryShape;
+    outShape->SetDim(DIM_NUM_2, shapeD2 / kvHeadNums);
+
+    int64_t batchSize = queryShape->GetDim(0);
+    gert::Shape *topkIndicesOutShape = context->GetOutputShape(TOPK_OUTPUT_INDEX);
+    OPS_LOG_E_IF_NULL(context, topkIndicesOutShape, return ge::GRAPH_FAILED)
+
     topkIndicesOutShape->SetDimNum(DIM_NUM_3);
     topkIndicesOutShape->SetDim(DIM_NUM_0, batchSize);
     topkIndicesOutShape->SetDim(DIM_NUM_1, kvHeadNums);

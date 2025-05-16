@@ -30,6 +30,7 @@ message(STATUS "SocName=${_SocName}")
 # 添加示例工程
 if (_SocName MATCHES ascend910b*)
     add_subdirectory(flash_attention_score)
+    add_subdirectory(nsa_compress_attention_infer)
     add_subdirectory(flash_attention_score_grad)
     add_subdirectory(fused_infer_attention_score)
     add_subdirectory(grouped_matmul)
