@@ -149,6 +149,35 @@ static bool IsTransposeLastTwoDims(const aclTensor *tensor) {
   return false;
 }
 
+namespace {
+static bool CheckSpecialTranspose(const aclTensorList *tensorList) {
+  // if last two axis shape is (1, 1), IsTransposeLastTwoDims() api always return true,
+  // when group type is 0 or -1, x is required to not be transposed. To ensure this case can execute normally,
+  // transposeX is setted to false manually.
+  // when groupType = 2, IsTransposeLastTwoDims() returns true, and weight requires to not be transposed,
+  // transposeWeight need to set false
+  int64_t loopNum = tensorList->Size();
+  int64_t dimNum = 0;
+  int64_t checkedAxisNum = 0;
+  int64_t lastAxisSize = 1;
+  bool transpose = false;
+  for (int64_t i = 0; i < loopNum; ++i) {
+    transpose = IsTransposeLastTwoDims((*tensorList)[i]);
+    auto shape = (*tensorList)[i]->GetViewShape();
+    dimNum = shape.GetDimNum();
+    checkedAxisNum = dimNum > 1 ? 2 : 1;  // 2:need to check last two axis' shape
+    for (int64_t j = 1; j <= checkedAxisNum; ++j) {
+      lastAxisSize *= shape.GetDim(dimNum - j);
+    }
+    transpose = transpose && (lastAxisSize != 1);
+    if (transpose) {
+      break;
+    }
+  }
+  return transpose;
+}
+}
+
 static aclnnStatus CheckShapeSameLengthTensorList(const aclTensorList *tensorList1, const aclTensorList *tensorList2,
                                                   const std::vector<size_t>& dimIds, const int64_t innerAxisDimId,
                                                   const std::vector<std::string>& tensorType) {
@@ -250,7 +279,8 @@ static aclnnStatus CheckDimNumAndFormat(const GroupedMatmulParams &gmmParams, co
                "%s[%lu] dim num should be %lu in this case, but now is %lu.",
                tensorType.c_str(), i, expectedDimNum, dimNum);
     if (tensorType == "weight") {
-      CHECK_COND(IsTransposeLastTwoDims((*gmmParams.weight)[i]) == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
+      bool transpose = gmmParams.groupType == SPLIT_K ? CheckSpecialTranspose(tensorList) : IsTransposeLastTwoDims((*gmmParams.weight)[i]);
+      CHECK_COND(transpose == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
                  "The transpose state must be the same for each tensor in weight.");
     }
   }
@@ -1732,33 +1762,13 @@ static aclnnStatus CheckTransposeStatus(const aclTensorList *x, const aclTensorL
                                         bool &transposeWeight, int64_t groupType) {
   CHECK_COND((*x)[0] != nullptr, ACLNN_ERR_PARAM_INVALID, "x[0] is nullptr!");
   CHECK_COND((*weight)[0] != nullptr, ACLNN_ERR_PARAM_INVALID, "weight[0] is nullptr!");
-  // if last two axis shape is (1, 1), IsTransposeLastTwoDims() api will return x is transposed,
-  // when group type is 0 or -1, x is required to not be transposed. To ensure this case can execute normally,
-  // transposeX is setted to false manually.
-  // In this case, when groupType = 2, IsTransposeLastTwoDims() returns true, and x requires to be transposed,
-  // always meet the requirement.
   if (groupType == SPLIT_K) {
     transposeX = IsTransposeLastTwoDims((*x)[0]);  // check is transpose x
+    transposeWeight = CheckSpecialTranspose(weight);
   } else if (groupType == SPLIT_M || groupType == NO_SPLIT) {
-    size_t loopNum = groupType == SPLIT_M ? 1: x->Size();
-    size_t x0DimNum = 0;
-    size_t checkedAxisNum = 0;
-    size_t lastAxisSize = 1;
-    for (size_t i = 0; i < loopNum; ++i) {
-      transposeX = IsTransposeLastTwoDims((*x)[i]);
-      auto xShape = (*x)[i]->GetViewShape();
-      x0DimNum = xShape.GetDimNum();
-      checkedAxisNum = x0DimNum > 1 ? 2 : 1;  // 2:need to check last two axis' shape
-      for (size_t j = 1; j <= checkedAxisNum; ++j) {
-        lastAxisSize *= xShape.GetDim(x0DimNum - j);
-      }
-      transposeX = transposeX && (lastAxisSize != 1);
-      if (transposeX) { // if one of tensor in x is transposed, break.
-        break;
-      }
-    }
+    transposeX = CheckSpecialTranspose(x);
+    transposeWeight = IsTransposeLastTwoDims((*weight)[0]); // check is transpose w
   }
-  transposeWeight = IsTransposeLastTwoDims((*weight)[0]);  // check is transpose w
   return ACLNN_SUCCESS;
 }
 
