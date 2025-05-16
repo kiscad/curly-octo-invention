@@ -104,6 +104,18 @@ src:
               - tests/ut/ops_test/src/transformer/nsa_selected_attention_grad
             options:
               - nsa_selected_attention_grad
+    
+    nsa_select_attention_infer:
+      module: True
+      src:
+        - src/transformer/nsa_select_attention_infer
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/nsa_select_attention_infer
+            options:
+              - nsa_select_attention_infer
 
     nsa_compress_grad:
       module: True
