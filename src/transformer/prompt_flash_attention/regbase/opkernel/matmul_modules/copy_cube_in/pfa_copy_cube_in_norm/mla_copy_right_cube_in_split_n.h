@@ -93,7 +93,12 @@ public:
         nd2nzParams_.nValue = tileHeight;
         nd2nzParams_.dValue = tileWidth;
         nd2nzParams_.srcDValue = orgWidth_;
-        nd2nzParams_.dstNzC0Stride = Align16Func(tileHeight);
+        if constexpr (IsSameType<SrcT, int8_t>::value || IsSameType<SrcT, float8_e5m2_t>::value || 
+            IsSameType<SrcT, float8_e4m3_t>::value || IsSameType<SrcT, hifloat8_t>::value) {
+            nd2nzParams_.dstNzC0Stride = Ceil(tileHeight, 32) * 32; // int8/fp8类型，32B对齐需要有32个数
+        } else {
+            nd2nzParams_.dstNzC0Stride = Ceil(tileHeight, 16) * 16; // fp16类型，32B对齐需要有16个数
+        }
         DataCopy(l1, aGlobal, nd2nzParams_);
         MATMUL_MODULE(CubeInBuffer)->EnQue(l1);
         MATMUL_MODULE(CubeInBuffer)->DeQue();

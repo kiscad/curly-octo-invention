@@ -89,7 +89,8 @@ public:
                                     const int row, const int col, const int height,
                                     const int width, const int gCol, const int ndNum = 1, 
                                     const int srcNdMatrixStride = 0, const int dstNzMatrixStride = 1, 
-                                    const bool kAlignToC0Size = false, const int dstNzC0Stride = 0) 
+                                    const bool kAlignToC0Size = false, const int dstNzC0Stride = 0, 
+                                    const bool isTranspose = false) 
     {
         int64_t srcOffset = (int64_t)row * (int64_t)gCol + (int64_t)col;
         int32_t alignNum = 16;
@@ -102,7 +103,11 @@ public:
         if (kAlignToC0Size) {
             if constexpr (IsSameType<SrcT, int8_t>::value || IsSameType<SrcT, float8_e5m2_t>::value || 
                 IsSameType<SrcT, float8_e4m3_t>::value || IsSameType<SrcT, hifloat8_t>::value) {
-                alignNum = 32; // int8类型，32B对齐需要有32个数
+                if (isTranspose) {
+                    alignNum = 16; // 此处对齐方式需要与matmul中L1到L0A/B逻辑保持一致，matmul中tileHeight参数在转置时按照16对齐，非转置时按照c0size对齐。
+                } else {
+                    alignNum = 32; // 当数据类型时fp8/int8时，c0size=32；当数据类型为fp16/bf16时，c0size=16。
+                }
             } else if constexpr (IsSameType<SrcT, float>::value) {
                 alignNum = 8; // float32类型，32B对齐需要有8个数
             }
@@ -187,10 +192,10 @@ public:
                     }
                     if (flag.isbmm1) {
                         CopyND2NZ(l1[copyFinishRowCnt * colElementCnt], src[curOffset], baseRowOffsetInSingle,
-                                    baseColOffsetInSingle, copyRowCnt, tileHeight, g_col, 1, 0, 1, true, tileWidth);
+                                    baseColOffsetInSingle, copyRowCnt, tileHeight, g_col, 1, 0, 1, true, tileWidth, true);
                     } else {
                         CopyND2NZ(l1[copyFinishRowCnt * colElementCnt], src[curOffset], baseRowOffsetInSingle,
-                                    baseColOffsetInSingle, copyRowCnt, tileWidth, g_col, 1, 0, 1, true, tileHeight);
+                                    baseColOffsetInSingle, copyRowCnt, tileWidth, g_col, 1, 0, 1, true, tileHeight, false);
                     }
                     copyFinishRowCnt += copyRowCnt;
                     s2AllOffset += copyRowCnt;
