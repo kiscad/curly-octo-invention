@@ -87,6 +87,15 @@ static aclnnStatus InputDtypeCheck(const aclTensor *input, const aclTensor *weig
     return ACLNN_SUCCESS;
 }
 
+static aclnnStatus Contiguous(const aclTensor *&input, const aclTensor *&weight, aclOpExecutor *executor)
+{
+    input = l0op::Contiguous(input, executor);
+    CHECK_RET(input != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    weight = l0op::Contiguous(weight, executor);
+    CHECK_RET(weight != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    return ACLNN_SUCCESS;
+}
+
 static aclnnStatus AnalysisAxis(const aclTensor *input, const aclTensor *weight, char *layoutOptional,
                                 int64_t compressBlockSize, int64_t compressStride, CompressShapeInfo &shapeInfo)
 {
@@ -189,6 +198,9 @@ aclnnStatus aclnnNsaCompressGetWorkspaceSize(const aclTensor *input, const aclTe
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
+
+    CHECK_RET(Contiguous(input, weight, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
     // 调用L0接口
     auto l0NsaCompressOuts = l0op::NsaCompress(input, weight, actSeqLenOptional, layoutOptional, compressBlockSize,
                                                compressStride, actSeqLenType, l0Executor);

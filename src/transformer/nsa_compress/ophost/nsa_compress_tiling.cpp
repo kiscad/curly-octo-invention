@@ -46,25 +46,43 @@ static ge::graphStatus CheckParams(const gert::TilingContext *context)
                    OPS_REPORT_VECTOR_INNER_ERR(context, "The inputLayout currently only supports the 'TND' format"),
                    return ge::GRAPH_FAILED);
 
-        OPS_ERR_IF((inputShape.GetDim(1) != weightShape.GetDim(1)),
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "The 2nd dim of input must equal 2nd dim of weight"),
-                   return ge::GRAPH_FAILED);
+        OPS_ERR_IF(
+            (inputShape.GetDim(1) != weightShape.GetDim(1)),
+            OPS_REPORT_VECTOR_INNER_ERR(
+                context,
+                "The 2nd dim of input must equal 2nd dim of weight, but got input.shape[1]=%ld, weight.shape[1]=%ld",
+                inputShape.GetDim(1), weightShape.GetDim(1)),
+            return ge::GRAPH_FAILED);
 
         OPS_ERR_IF((weightShape.GetDim(0) != inputCompressBlockSize),
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "The 1st dim of weight must equal compressStride"),
+                   OPS_REPORT_VECTOR_INNER_ERR(context,
+                                               "The 1st dim of weight must equal compressBlockSize, but got "
+                                               "weight.shape[0]=%ld, compressBlockSize=%ld",
+                                               weightShape.GetDim(0), inputCompressBlockSize),
                    return ge::GRAPH_FAILED);
 
         OPS_ERR_IF((inputCompressBlockSize % 16 != 0),
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "compressBlockSize is invalid"), return ge::GRAPH_FAILED);
+                   OPS_REPORT_VECTOR_INNER_ERR(
+                       context, "compressBlockSize must be a multiple of 16, but got compressBlockSize=%ld",
+                       inputCompressBlockSize),
+                   return ge::GRAPH_FAILED);
 
-        OPS_ERR_IF((inputCompressStride % 16 != 0), OPS_REPORT_VECTOR_INNER_ERR(context, "compressStride is invalid"),
+        OPS_ERR_IF((inputCompressStride % 16 != 0),
+                   OPS_REPORT_VECTOR_INNER_ERR(context,
+                                               "compressStride must be a multiple of 16, but got compressStride=%ld",
+                                               inputCompressStride),
                    return ge::GRAPH_FAILED);
 
         OPS_ERR_IF((inputCompressBlockSize < inputCompressStride),
-                   OPS_REPORT_VECTOR_INNER_ERR(context, "compressStride can not greater than inputCompressBlockSize"),
+                   OPS_REPORT_VECTOR_INNER_ERR(context,
+                                               "compressStride can not greater than compressBlockSize, but got "
+                                               "compressBlockSize=%ld, compressStride=%ld",
+                                               inputCompressBlockSize, inputCompressStride),
                    return ge::GRAPH_FAILED);
 
-        OPS_ERR_IF((actseqlenType == 1), OPS_REPORT_VECTOR_INNER_ERR(context, "actseqlenType only support 0"),
+        OPS_ERR_IF((actseqlenType == 1),
+                   OPS_REPORT_VECTOR_INNER_ERR(context, "actseqlenType only support 0, but got actseqlenType=%ld",
+                                               actseqlenType),
                    return ge::GRAPH_FAILED);
 
         return ge::SUCCESS;
