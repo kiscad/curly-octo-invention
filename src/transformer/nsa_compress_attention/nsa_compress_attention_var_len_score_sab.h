@@ -215,7 +215,6 @@ __aicore__ inline void NsaCompressAttentionVarLenScoreSameAB<layOutType, hasAtte
 
         WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
         this->IterateBmm2(extraInfo[taskId % 2], this->bmm2);
-        this->ProcessVec2(extraInfo[taskId % 2]); // ImpScore
         this->WaitBmm2Result(extraInfo[taskId % 2]);
 
         if (multiCoreInnerIdx != multiCoreInnerLimit - 1) {
@@ -223,8 +222,8 @@ __aicore__ inline void NsaCompressAttentionVarLenScoreSameAB<layOutType, hasAtte
             this->SetExtraInfo(extraInfo[(taskId + 1) % 2], taskId + 1, multiCoreInnerIdx);
             this->IterateBmm1(extraInfo[(taskId + 1) % 2], this->bmm1);
         }
-        // TopK
-        this->TopkCompute(extraInfo[taskId % 2]);
+        this->ProcessVec2(extraInfo[taskId % 2]); // ImpScore
+        this->TopkCompute(extraInfo[taskId % 2]); // TopK
 
         taskId++;
     }

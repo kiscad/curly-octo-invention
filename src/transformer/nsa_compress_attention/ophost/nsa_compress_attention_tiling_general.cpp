@@ -725,7 +725,7 @@ void NsaCompressAttentionTilingBase::TopKTiling()
     uint32_t S2size = s2BasicBlock / importanceScoreParams.get_isM(); //4096/(l'/d)
     uint32_t S2sizeAlign32 = (S2size + BLOCK_BYTE - 1) / BLOCK_BYTE * BLOCK_BYTE;
     int32_t k = selectBlockCount;
-    uint32_t topkBase = (aicoreParams_.ubSize - 2 * SIZE_1024 - 20 * S2sizeAlign32) / (4 * S2sizeAlign32 + 8 * k);
+    uint32_t topkBase = std::min((aicoreParams_.ubSize - 2 * SIZE_1024 - 20 * S2sizeAlign32) / (4 * S2sizeAlign32 + 8 * k), (uint64_t)s1VecBasicBlock);
     uint32_t dtypesize = 4;  // float类型
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->GetPlatformInfo());
     AscendC::TopKTilingFunc(ascendcPlatform, 

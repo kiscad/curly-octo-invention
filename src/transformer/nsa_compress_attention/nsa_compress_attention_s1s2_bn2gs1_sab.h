@@ -276,8 +276,9 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
         (__gm__ INPUT_T *)(workspace + this->cubeBlockIdx * totalOffset));
 
     // impScore
-    int64_t impScoreOffset = 128 * this->tilingData->inputParams.alignedS2 * sizeof(float) * GM_DOUBLE_BUFFER * 20;
-    int64_t perCoreOffset = (128 / this->tilingData->inputParams.gSize) * (this->tilingData->inputParams.alignedS2 / 4) * sizeof(float) * GM_DOUBLE_BUFFER;
+    int64_t totalAicNum = AscendC::GetBlockNum();
+    int64_t impScoreOffset = NSA_BASE_S1G_SIZE * this->tilingData->inputParams.alignedS2 * sizeof(float) * GM_DOUBLE_BUFFER * totalAicNum;
+    int64_t perCoreOffset = (NSA_BASE_S1G_SIZE / this->tilingData->inputParams.gSize) * (this->tilingData->inputParams.alignedS2 / 4) * sizeof(float) * GM_DOUBLE_BUFFER;
     this->impScoreRes[0].SetGlobalBuffer(
         (__gm__ T *)(workspace + impScoreOffset + perCoreOffset * this->cubeBlockIdx));
     this->impScoreRes[1].SetGlobalBuffer(
@@ -766,7 +767,8 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
     uint32_t S2sizeTopK = extraInfo.s2RealSize / (this->tilingData->importanceScoreParams.isM); 
     uint32_t k = this->tilingData->inputParams.selectBlockCount;
     uint32_t k_pad = (k + 8 - 1) / 8 * 8; //float数据类型对齐，暂时不考虑其他
-    uint32_t topkBase = (190 * 1024 - 20 * S2sizeTopK) / (4 * S2sizeTopK + 8 * k_pad);
+    uint32_t maxTopkBase = (190 * 1024 - 20 * S2sizeTopK) / (4 * S2sizeTopK + 8 * k_pad);
+    uint32_t topkBase = maxTopkBase > S1Base ? S1Base : maxTopkBase;
     AscendC::DataCopyExtParams copyInParamsV1, copyInParamsPad;
     AscendC::DataCopyPadExtParams<float> padParamsFloat {false, 0, 0, 0};
 
@@ -812,12 +814,15 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
     for(uint64_t taskLoop = 0; taskLoop < topkLoopNum; taskLoop++) {
         uint64_t topkOutNum = taskLoop == topkLoopNum - 1 ? topkBaseTail : topkBase;
         copyInParamsV1 = {1, (uint32_t)(topkOutNum * S2sizeTopK * sizeof(float)), 0, 0, 0};
-        copyInParamsPad = {(uint16_t)topkOutNum, (uint32_t)(S2sizeTopK * sizeof(float)), 0, 0, 0};
+        copyInParamsPad = {(uint16_t)topkOutNum, (uint32_t)(S2sizeTopK * sizeof(float)), 0, (S2sizeAlign32 - S2sizeAlign8) / 8, 0};
 
         topKInfoData.outter = topkOutNum;
 
+        AscendC::PipeBarrier<PIPE_V>();
+        Duplicate(sorceResultLocal[S2sizeAlign32 - blockLength], (T)-1, blockLength, topkBase, 1, S2sizeAlign32 / 8);
+
         WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2);
-        if (S2sizeTopK % 8 == 0){
+        if (S2sizeTopK % 32 == 0){
             DataCopyPad(sorceResultLocal, this->impScoreRes[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset / this->gSize) * (extraInfo.s2RealSize / 4) + taskLoop * topkBase * S2sizeTopK], copyInParamsV1, padParamsFloat);
         } else {
             DataCopyPad(sorceResultLocal, this->impScoreRes[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset / this->gSize) * (extraInfo.s2RealSize / 4) + taskLoop * topkBase * S2sizeTopK], copyInParamsPad, padParamsFloat);
