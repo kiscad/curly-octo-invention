@@ -943,6 +943,7 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::CopyInMm1AToL1(LocalTensor
 {
     uint32_t mmRowCount = msdIterNum * gSize;
     uint32_t copyIterNum = (mmRowCount + 15) / 16;
+    uint32_t copyStride = 16 * headDimAlign;
     for(int i = 0; i < copyIterNum; i++){
         Nd2NzParams mm1Nd2NzParamsForA;
         mm1Nd2NzParamsForA.ndNum = 1; // ND矩阵的个数
@@ -958,7 +959,7 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::CopyInMm1AToL1(LocalTensor
         mm1Nd2NzParamsForA.dstNzC0Stride = 16; // 转换为NZ矩阵后，相邻Block起始地址之间的偏移, 单位为Block个数  16
         mm1Nd2NzParamsForA.dstNzNStride = 1; // 转换为NZ矩阵后，ND中之前相邻两行在NZ矩阵中起始地址之间的偏移
         mm1Nd2NzParamsForA.dstNzMatrixStride = 0; // 两个NZ矩阵，起始地址之间的偏移   
-        DataCopy(l1Tensor, queryGm[info.tensorAOffset], mm1Nd2NzParamsForA);
+        DataCopy(l1Tensor[i * copyStride], queryGm[info.tensorAOffset + i * copyStride], mm1Nd2NzParamsForA);
     }
 }
 
