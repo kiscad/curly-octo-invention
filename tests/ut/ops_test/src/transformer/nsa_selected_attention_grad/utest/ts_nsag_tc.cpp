@@ -37,3 +37,25 @@ TEST_F(Ts_nsaGrad, case_nsa_selcted_attention_grad_0)
     ASSERT_TRUE(cs.Init());
     ASSERT_TRUE(cs.Run());
 }
+
+
+TEST_F(Ts_nsaGrad, case_nsa_selcted_attention_grad_1)
+{
+    nsaGradCase cs;
+    cs.mParam.B = 64;
+    cs.mParam.S1 = 1;
+    cs.mParam.S2 = 1024;
+    cs.mParam.N1 = 4;
+    cs.mParam.N2 = 1;
+    cs.mParam.D = 192;
+    cs.mParam.SelectedBlockCount = 16;
+    cs.mParam.SelectedBlockSize = 64;
+    cs.mParam.scaleValue = 1.0;
+    cs.mParam.inputLayout = "TND";
+    cs.mParam.sparseMode = 3;
+    cs.mOpInfo.mExp.mTilingBlockDim = 24; // expected block dim
+    cs.mOpInfo.mCtr.mRunTiling = true;
+    cs.mOpInfo.mCtr.mRunKernel = false;
+    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Run());
+}

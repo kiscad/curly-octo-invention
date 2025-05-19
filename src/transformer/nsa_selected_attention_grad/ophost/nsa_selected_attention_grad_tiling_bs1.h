@@ -42,6 +42,7 @@ struct TempParams {
     int64_t dropMaskSize = 0;
     uint32_t selcted_block_count;
     uint32_t selcted_block_size;
+    bool attenEnable = false;
 };
 
 class NsaSelectedAttentionGradTiling : public TilingBaseClass {

@@ -123,7 +123,8 @@ enum AttrIndex {
     SELECTED_BLOCK_COUNT,
     SELECTED_BLOCK_SIZE,
     HEAD_NUM, // N1
-    INPUT_LAYOUT
+    INPUT_LAYOUT,
+    SPARSE_MODE
 };
 
 enum SparseMode {

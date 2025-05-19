@@ -22,7 +22,7 @@ constexpr static uint32_t ND = 0;
 constexpr static uint32_t NZ = 1;
 constexpr static uint32_t TND = 3;
 
-#define INVOKE_SELECTED_ATTENTION_IMPL(INPUT_TYPE)                                                                     \
+#define INVOKE_SELECTED_ATTENTION_IMPL(INPUT_TYPE, ATTEN_ENABLE)                                                       \
     do {                                                                                                               \
         TPipe pipeIn;                                                                                                  \
         set_mask_norm();                                                                                               \
@@ -32,7 +32,7 @@ constexpr static uint32_t TND = 3;
         const TCubeTiling *__restrict bmm1tiling = &(tilingData->mm1TilingData);                                       \
         const TCubeTiling *__restrict bmm31tiling = &(tilingData->mm31TilingData);                                     \
         const TCubeTiling *__restrict bmm4tiling = &(tilingData->mm4TilingData);                                       \
-        SelectedAttentionGrad<SELECTED_FAG_TYPE<INPUT_TYPE>> op;                                                       \
+        SelectedAttentionGrad<SELECTED_FAG_TYPE<INPUT_TYPE, TND, ATTEN_ENABLE>> op;                                    \
         REGIST_MATMUL_OBJ(&pipeIn, GetSysWorkSpacePtr(), op.mm12, bmm1tiling, op.mm45, bmm4tiling, op.mm3,             \
                           bmm31tiling);                                                                                \
         op.Init(query, key, value, attention_out, attention_out_grad, softmax_max, softmax_sum, topk_indices,          \
@@ -56,10 +56,16 @@ nsa_selected_attention_grad(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ u
                             __gm__ uint8_t *workspace, __gm__ uint8_t *tiling_data)
 {
     if (TILING_KEY_IS(0)) {
-        INVOKE_SELECTED_ATTENTION_IMPL(bfloat16_t);
+        INVOKE_SELECTED_ATTENTION_IMPL(bfloat16_t, false);
         return;
     } else if (TILING_KEY_IS(1)) {
-        INVOKE_SELECTED_ATTENTION_IMPL(half);
+        INVOKE_SELECTED_ATTENTION_IMPL(half, false);
+        return;
+    } else if (TILING_KEY_IS(2)) {
+        INVOKE_SELECTED_ATTENTION_IMPL(bfloat16_t, true);
+        return;
+    } else if (TILING_KEY_IS(3)) {
+        INVOKE_SELECTED_ATTENTION_IMPL(half, true);
         return;
     }
 }

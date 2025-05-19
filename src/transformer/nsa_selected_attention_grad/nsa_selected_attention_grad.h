@@ -27,9 +27,12 @@ struct StaticParams {
     uint32_t sftBaseN = 0;
 };
 static constexpr MatmulConfig MM_CFG = GetNormalConfig(false);
-template <typename T1, const uint32_t INPUT_LAYOUT = 0, typename... Args> struct SELECTED_FAG_TYPE {
+template <typename T1, const uint32_t INPUT_LAYOUT = 0, const uint32_t ATTEN_ENABLE = 1, typename... Args>
+struct SELECTED_FAG_TYPE {
     using t1 = T1;
+    static constexpr uint32_t atten_enable = ATTEN_ENABLE;
 };
+
 template <typename FAGT> class SelectedAttentionGrad {
 public:
     __aicore__ inline SelectedAttentionGrad(){};
@@ -41,6 +44,8 @@ public:
     __aicore__ inline void Process();
 
     using T1 = typename FAGT::t1;
+    static constexpr uint32_t ATTEN_ENABLE = FAGT::atten_enable;
+
     using aType = MatmulType<TPosition::GM, CubeFormat::ND, T1>;
     using aTypeMM34 = MatmulType<TPosition::GM, CubeFormat::ND, T1>;
     using bType = MatmulType<TPosition::GM, CubeFormat::ND, T1>;
@@ -140,10 +145,11 @@ protected:
     GM_ADDR actual_seq_qlen_addr;
     GM_ADDR actual_seq_kvlen_addr;
 
-    constexpr static const uint32_t BLOCK = 32;
-    constexpr static const uint32_t BLOCK_T1 = BLOCK / sizeof(T1);
-    constexpr static const uint32_t BLOCK_FP32 = BLOCK / sizeof(float);
-    constexpr static const uint32_t BLOCK_INT32 = BLOCK / sizeof(int32_t);
+    constexpr static const int32_t BLOCK = 32;
+    constexpr static const int32_t BLOCK_T1 = BLOCK / sizeof(T1);
+    constexpr static const int32_t BLOCK_FP32 = BLOCK / sizeof(float);
+    constexpr static const int32_t BLOCK_INT32 = BLOCK / sizeof(int32_t);
+    constexpr static const int32_t MSK_LEN = 64;
     // core
     int64_t usedCoreNum;
     int64_t formerCoreNum;
@@ -193,6 +199,10 @@ protected:
     uint64_t currentLoop{0};
     int32_t topkIndicesOffset{0};
     int32_t lastTopkIndicesOffset{0};
+    int32_t attenMskStartIdx{0};
+    int32_t attenMskLen{0};
+    int32_t lastAttenMskStartIdx{0};
+    int32_t lastAttenMskLen{0};
     // 地址相关
     int64_t s1GmAddr{0};
     int64_t s2GmAddr{0};
@@ -459,6 +469,8 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Ato
     DumpGmZero(dvWorkspaceGm, dkvSize); // FP32 FUNC:T1 FP16
     DumpGmZero(dqWorkspaceGm, dqSize);
     DumpGmZero(dkWorkspaceGm, dkvSize);
+    InitOutput<T1>(selectedKWorkspaceGm, selectedKWorkspaceLen, 0);
+    InitOutput<T1>(selectedVWorkspaceGm, selectedVWorkspaceLen, 0);
 }
 
 template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::InitWorkspace(GM_ADDR workspace)
@@ -641,6 +653,36 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmax(const int32_t loo
     wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     Muls(pTensor, pTensor, scaleValue, dataSize);
     pipe_barrier(PIPE_V);
+
+    if constexpr (ATTEN_ENABLE) {
+        if (lastAttenMskStartIdx != -1) {
+            uint32_t tmp = 0xFF7FFFFF;
+            float scalar = *((float *)&tmp);
+            LocalTensor<float> tmpTensor;
+            uint64_t mask[1];
+
+            for (int32_t i = 0; i < processM; i++) {
+                int32_t pOffset = i * params.sftBaseN;
+                int32_t mskLoop = (params.sftBaseN + MSK_LEN - 1) / MSK_LEN;
+                int32_t selectIdx = (lastAttenMskStartIdx - 1) / selectedBlockSize;
+
+                if (lastAttenMskLen != MSK_LEN) {
+                    tmpTensor = pTensor[selectIdx * selectedBlockSize + pOffset];
+                    mask[0] = UINT64_MAX - ((1ULL << lastAttenMskLen) - 1);
+                    Duplicate(tmpTensor, scalar, mask, 1, 0, 0);
+                }
+                // 一次计算selectedS2，后续所有进行mask
+                if (lastS1Index + 1 < selectedS2) {
+                    tmpTensor = pTensor[(selectIdx + 1) * selectedBlockSize + pOffset];
+                    Duplicate(tmpTensor, scalar, (selectedBlockCount - (selectIdx + 1)) * selectedBlockSize);
+                }
+            }
+
+            pipe_barrier(PIPE_V);
+        }
+    }
+
+
     SimpleSoftMax<float, true, false>(pTensor, tmpSumTensor, tmpMaxTensor, pTensor, helpTensor,
                                       tilingData->softmaxTilingData);
     pipe_barrier(PIPE_V);
@@ -716,7 +758,7 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::Scatter(GlobalTensor<float> 
 {
     pipe_barrier(PIPE_ALL);
     DataCopyParams intriParams;
-    for (uint32_t i = 0; i < selectedBlockCount; i++) {
+    for (int32_t i = 0; i < selectedBlockCount; i++) {
         int32_t topkIdx = topkIndicesTensor.GetValue(i + lastTopkIndicesOffset);
 
         int32_t s2Idx = topkIdx * selectedBlockSize;
@@ -752,14 +794,47 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::Gather(GlobalTensor<T1> &inG
                                                            uint64_t workSpaceOffset)
 {
     DataCopyParams intriParams;
+    int32_t totalProcessLen = selectedS2;
+    int32_t loop = selectedBlockCount;
+    int32_t processLen = selectedBlockSize;
+    int32_t tailLen = totalProcessLen % processLen;
+    int32_t startS2Idx = 0;
+    int32_t dataSize = processLen * dimD;
+    uint64_t inGmOffset;
 
-    for (uint32_t i = 0; i < selectedBlockCount; i++) {
+    if constexpr (ATTEN_ENABLE) {
+        if (s1Index + 1 < selectedS2) {
+            totalProcessLen = s1Index + 1;
+            loop = (totalProcessLen + selectedBlockSize - 1) / selectedBlockSize;
+            tailLen = totalProcessLen % processLen;
+            attenMskStartIdx = -1;
+        }
+    }
+
+    for (uint32_t i = 0; i < loop; i++) {
+        if (i == loop - 1 && tailLen != 0) {
+            processLen = tailLen;
+            dataSize = processLen * dimD;
+        }
         int32_t topkIdx = topkIndicesTensor.GetValue(i + topkIndicesOffset);
-        int32_t startS2Idx = topkIdx * selectedBlockSize;
-        int32_t dataSize = selectedBlockSize * dimD;
-        uint64_t inGmOffset = currentS2Offset * (dimN2 * dimD) + startS2Idx * (dimN2 * dimD) + n2Index * dimD;
 
-        intriParams.blockCount = selectedBlockSize;
+        if constexpr (ATTEN_ENABLE) {
+            if (topkIdx * selectedBlockSize <= s1Index && (topkIdx + 1) * selectedBlockSize > s1Index) {
+                attenMskLen = s1Index + 1 - (topkIdx * selectedBlockSize);
+                attenMskStartIdx = i * selectedBlockSize + attenMskLen;
+            }
+
+            if (s1Index + 1 < selectedS2) {
+                startS2Idx = i * selectedBlockSize;
+            } else {
+                startS2Idx = topkIdx * selectedBlockSize;
+            }
+        } else {
+            startS2Idx = topkIdx * selectedBlockSize;
+        }
+
+        inGmOffset = currentS2Offset * (dimN2 * dimD) + startS2Idx * (dimN2 * dimD) + n2Index * dimD;
+        intriParams.blockCount = processLen;
         intriParams.blockLen = dimD * sizeof(T1);
         intriParams.srcStride = (dimN2 - 1) * dimD * sizeof(T1);
         intriParams.dstStride = 0;
@@ -843,7 +918,8 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
     lastS1Index = s1Index;
     lastN2Index = n2Index;
     lastTopkIndicesOffset = topkIndicesOffset;
-
+    lastAttenMskLen = attenMskLen;
+    lastAttenMskStartIdx = attenMskStartIdx;
     // 当前核的最后一次
     bool is_last = isLastBN2S1;
     if (unlikely(is_last)) {
@@ -858,10 +934,10 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
 
 template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Process()
 {
-    SyncAll();
     if (blockIdx >= usedCoreNum) {
         return;
     }
+    pipe_barrier(PIPE_ALL); // wait init GM
 
     for (int64_t i = 0; i < processBS1ByCore; i++) {
         GetTndSeqLen(blockIdx + usedCoreNum * i);

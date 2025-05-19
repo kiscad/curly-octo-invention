@@ -36,6 +36,9 @@ bool NsaSelectedAttentionGradTiling::IsCapable()
 uint64_t NsaSelectedAttentionGradTiling::GetTilingKey() const
 {
     uint64_t tilingKey = tmpData.queryType == ge::DT_BF16 ? 0 : 1;
+    if (tmpData.attenEnable) {
+        tilingKey += 2;
+    }
     OPS_LOG_I(context_, "NsaSelectedAttentionGrad DoTiling success, tilingkey is %lu.", tilingKey);
     return tilingKey;
 }
@@ -103,8 +106,12 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetShapeAttrsInfo()
 
     auto selcted_block_count = *context_->GetAttrs()->GetAttrPointer<int>(SELECTED_BLOCK_COUNT);
     auto selcted_block_size = *context_->GetAttrs()->GetAttrPointer<int>(SELECTED_BLOCK_SIZE);
+    auto sparse_mode = *context_->GetAttrs()->GetAttrPointer<int>(SPARSE_MODE);
     tmpData.selcted_block_count = selcted_block_count;
     tmpData.selcted_block_size = selcted_block_size;
+    if (sparse_mode != 0) {
+        tmpData.attenEnable = true;
+    }
 
     tilingData.opInfo.set_scaleValue(*context_->GetAttrs()->GetAttrPointer<float>(SCALE_VALUE));
     tilingData.opInfo.set_selectedBlockCount(selcted_block_count);
