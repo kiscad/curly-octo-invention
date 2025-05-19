@@ -31,6 +31,7 @@ struct ExtraInfo {
     uint32_t n2Idx = 0;
     uint32_t s2Idx = 0;
     uint32_t bn2IdxInCurCore = 0;
+    uint32_t bn2IdxInPreCore = 0;
     uint32_t curSInnerLoopTimes = 0;
     uint64_t tensorAOffset = 0;
     uint64_t tensorBOffset = 0;
@@ -49,6 +50,7 @@ struct ExtraInfo {
         n2Idx = 0;
         s2Idx = 0;
         bn2IdxInCurCore = 0;
+        bn2IdxInPreCore = 0;
         curSInnerLoopTimes = 0;
         tensorAOffset = 0;
         tensorBOffset = 0;
@@ -160,7 +162,6 @@ protected:
     TQue<QuePosition::VECIN, 1> inputQue1;   // 32K, inque
     TQue<QuePosition::VECIN, 1> inputQue2;   // 16K, inque
     TQue<QuePosition::VECOUT, 1> outputQue1; // 32K, outque
-    TQue<QuePosition::VECOUT, 1> outputQue2; // 8K, outque
     TQue<QuePosition::A1, 1> inputQueL1A;
     TQue<QuePosition::B1, 1> inputQueL1B;
     // L0_A
@@ -176,13 +177,8 @@ protected:
     // 临时tbuf
     TBuf<> tmpBuff1; // 32K
     TBuf<> tmpBuff2; // 32K
-    TBuf<> tmpBuff3; // 2K
 
     // 常驻tbuf
-    TBuf<> qAmaxBuff[PRE_LOAD_NUM];   // PRE_LOAD_NUM * (2K + 256B)
-    TBuf<> softmaxResAmaxBuff[PRE_LOAD_NUM];        // 2K + 256B
-    TBuf<> qRowSumBuff[PRE_LOAD_NUM];               // 2K + 256B
-    TBuf<> softmaxResRowSumBuff[PRE_LOAD_NUM];      // 2K + 256B
     TBuf<> softmaxMaxBuff[PRE_LOAD_NUM]; // PRE_LOAD_NUM * 2K
     TBuf<> softmaxExpBuff[PRE_LOAD_NUM]; // PRE_LOAD_NUM * 2K
     TBuf<> softmaxSumBuff[PRE_LOAD_NUM]; // PRE_LOAD_NUM * 2K
@@ -264,6 +260,7 @@ protected:
     uint64_t sInnerLoopSize = 0ULL;
 
     uint64_t curActualSeqLen = 0ULL;
+    uint64_t curActualSeqLenOri = 0ULL;
     uint64_t curSingleProcessSInnerSizeAlign = 0ULL;
     uint64_t actualSingleProcessSInnerSize = 0ULL;
     uint64_t actualSingleProcessSInnerSizeAlign = 0ULL;
@@ -281,7 +278,20 @@ protected:
     uint32_t bn2IdxInCurCore = 0;
     uint32_t bn2s2LoopTimes = 0;
     uint32_t numDouble = 2;
+    uint32_t numEight = 8;
     ExtraInfo extraInfo[PRE_LOAD_NUM]{};
+
+    // topk索引取数参数
+    // mm1
+    int64_t x = 0; // 上一轮topk索引已处理数据量
+    int64_t currentTopDeal = -1; // 上一轮topk索引最大处理数据量
+    int64_t topKIdOffset = 0; // 当前topk索引偏移
+    int64_t idIntopKRecord = -1; // 当前topk索引偏移
+    // mm2
+    int64_t xMM2 = 0;
+    int64_t currentTopDealMM2 = -1;
+    int64_t topKIdOffsetMM2 = 0;
+    int64_t idIntopKRecordMM2 = -1;
 
     __aicore__ inline void CalcParams(uint32_t loop);
     __aicore__ inline void ComputeMm1(uint32_t loop);
@@ -382,30 +392,22 @@ template <typename NSAT> __aicore__ inline void NsaSelectAttentionInfer<NSAT>::I
         pipe->InitBuffer(inputQue1, 1, BUFFER_SIZE_BYTE_32K);
         pipe->InitBuffer(inputQue2, 1, BUFFER_SIZE_BYTE_16K);
         pipe->InitBuffer(outputQue1, 1, BUFFER_SIZE_BYTE_32K);
-        pipe->InitBuffer(outputQue2, 1, BUFFER_SIZE_BYTE_8K);
 
         // tmpBuff
         pipe->InitBuffer(tmpBuff1, BUFFER_SIZE_BYTE_32K);
         pipe->InitBuffer(tmpBuff2, BUFFER_SIZE_BYTE_32K);
-        pipe->InitBuffer(tmpBuff3, BUFFER_SIZE_BYTE_2K);
 
         // 常驻buffer
         // 预留空间2K = 64 * 32，支持 gSize = 64
         // brcb 操作每次操作8*32字节输出，startRow接近64时，
         // 输出最多可能超出2k空间7*32字节， 这里预留256B防止越界
         for (int i = 0; i < PRE_LOAD_NUM; i++) {
-            pipe->InitBuffer(qAmaxBuff[i], BUFFER_SIZE_BYTE_256B + BUFFER_SIZE_BYTE_256B);
-            pipe->InitBuffer(softmaxResAmaxBuff[i], BUFFER_SIZE_BYTE_256B + BUFFER_SIZE_BYTE_256B); // perToken使用,perChannel不需要
-            pipe->InitBuffer(qRowSumBuff[i], BUFFER_SIZE_BYTE_256B + BUFFER_SIZE_BYTE_256B); // perToken,systenfix,lse需要使用,perChannel不需要
-            pipe->InitBuffer(softmaxResRowSumBuff[i], BUFFER_SIZE_BYTE_256B + BUFFER_SIZE_BYTE_256B); // perToken,systenfix需要使用,perChannel不需要
+            pipe->InitBuffer(softmaxMaxBuff[i], BUFFER_SIZE_BYTE_256B * numEight);
+            pipe->InitBuffer(softmaxExpBuff[i], BUFFER_SIZE_BYTE_256B * numEight);
+            pipe->InitBuffer(softmaxSumBuff[i], BUFFER_SIZE_BYTE_256B * numEight);
         }
-        for (int i = 0; i < PRE_LOAD_NUM; i++) {
-            pipe->InitBuffer(softmaxMaxBuff[i], BUFFER_SIZE_BYTE_256B);
-            pipe->InitBuffer(softmaxExpBuff[i], BUFFER_SIZE_BYTE_256B);
-            pipe->InitBuffer(softmaxSumBuff[i], BUFFER_SIZE_BYTE_256B);
-        }
-        pipe->InitBuffer(softmaxMaxDefaultBuff, BUFFER_SIZE_BYTE_256B);
-        pipe->InitBuffer(softmaxSumDefaultBuff, BUFFER_SIZE_BYTE_256B);
+        pipe->InitBuffer(softmaxMaxDefaultBuff, BUFFER_SIZE_BYTE_256B * numEight);
+        pipe->InitBuffer(softmaxSumDefaultBuff, BUFFER_SIZE_BYTE_256B * numEight);
     } else {  
     // L1
     pipe->InitBuffer(queryBufL1, L1_Q_SIZE);
@@ -456,6 +458,22 @@ template <typename NSAT> __aicore__ inline void NsaSelectAttentionInfer<NSAT>::G
     } else {
         curActualSeqLen = actualSeqLengthsGm.GetValue(bIdx);
     }
+    uint32_t curActualSelNum = Ceil(curActualSeqLen, selectedBlockSize);
+    uint32_t validTopkNum = 0;
+    bool lastIndexFlag = false;
+    for (uint64_t topkIdx = 0; topkIdx < selectedBlockCount; topkIdx++) {
+        uint64_t baseOffset = bIdx * selectedBlockCount * kvHeadNum;
+        int32_t topKIndices = topKGm.GetValue(baseOffset + topkIdx);
+        if (topKIndices > -1) {
+            validTopkNum++;
+        }
+        if (topKIndices == (selectedBlockCount - 1)) {
+            lastIndexFlag = true;
+        }
+    }
+    curActualSeqLenOri = curActualSeqLen;
+    curActualSeqLen = lastIndexFlag == true ?
+        (curActualSeqLen - (curActualSelNum - validTopkNum) * selectedBlockSize) : validTopkNum * selectedBlockSize;
 }
 
 template <typename NSAT>
@@ -846,6 +864,7 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::CalcParams(uint32_t loop) 
     info.curSInnerLoopTimes = curSInnerLoopTimes;
 
     info.isFirstSInnerLoop = (info.s2Idx == 0);
+    info.bn2IdxInPreCore = info.bn2IdxInCurCore;
     if (info.isFirstSInnerLoop) {
         bn2IdxInCurCore++;
     }
@@ -1066,58 +1085,55 @@ template <typename NSAT>
 __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm1(uint32_t loop) {
     ExtraInfo& info = extraInfo[loop % (PRE_LOAD_NUM)];
     gSize = gSizeCube;
-    
     LocalTensor<KV_T> aL1Tensor = qL1Tensor;
     WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT1);
     CopyInMm1AToL1(aL1Tensor, info);
     SetFlag<HardEvent::MTE2_MTE1>(Q_EVENT1);
     WaitFlag<HardEvent::MTE2_MTE1>(Q_EVENT1);
-    
+    if (info.bn2IdxInCurCore != info.bn2IdxInPreCore && info.isFirstSInnerLoop) {
+        x = 0;
+        currentTopDeal = -1;
+        topKIdOffset = 0;
+        idIntopKRecord = -1;
+    }
     constexpr int64_t nCopyRowCount = 128; // n方向切分
     int64_t nCopyTimes = (info.actualSingleProcessSInnerSize + nCopyRowCount - 1) / nCopyRowCount;
     int64_t nTailCopyRowCount = info.actualSingleProcessSInnerSize - (nCopyTimes - 1) * nCopyRowCount;
     int64_t nTailCopyRowCountAlign = info.actualSingleProcessSInnerSizeAlign - (nCopyTimes - 1) * nCopyRowCount;
-    int64_t x = 0;
-    int64_t idIntopKRecord = -1;
-    int64_t currentTopDeal = -1;
-    int64_t topKIdOffset = 0;
     for (int64_t nCopyIdx = 0, nActCopyRowCount = nCopyRowCount, nActCopyRowCountAlign = nCopyRowCount; nCopyIdx < nCopyTimes; nCopyIdx++) {
         if (nCopyIdx + 1 == nCopyTimes) {
             nActCopyRowCount = nTailCopyRowCount;
             nActCopyRowCountAlign = nTailCopyRowCountAlign;
         }
         WaitFlag<HardEvent::MTE1_MTE2>(KP_EVENT0 + (kpL1BufIter % 2));
-
         LocalTensor<KV_T> bL1Tensor = kpL1Tensor[(kpL1BufIter % 2) * (L1_KP_SIZE / sizeof(KV_T))];
         int64_t topKBaseOffset = info.bIdx * kvHeadNum * selectedBlockCount + info.n2Idx * selectedBlockCount;
         int64_t blockTableBaseOffset = info.bIdx * maxBlockNumPerBatch;
         int64_t curSeqIdx = info.s2BatchOffset + nCopyIdx * nCopyRowCount;
         int64_t copyStartRowCnt = 0;
-        int64_t whileLoopTime = 0;
         while (copyStartRowCnt < nActCopyRowCount) {
             if (x == currentTopDeal) {
                 topKIdOffset += 1;
             }
-            int32_t idIntopK = topKGm.GetValue(topKBaseOffset + topKIdOffset); // 从topK上的获取编号
+            int64_t idIntopK = topKGm.GetValue(topKBaseOffset + topKIdOffset);
             if (idIntopK != -1) {
                 if(idIntopKRecord != idIntopK) {
-                    x = 0; // 当前topk已经处理的数据
+                    x = 0;
                     idIntopKRecord = idIntopK;
                     int64_t globalStart = idIntopK * selectedBlockSize;
-                    int64_t globalEnd = (globalStart + selectedBlockSize > info.actualSingleProcessSInnerSizeAlign) ?
-                                        info.actualSingleProcessSInnerSizeAlign : (globalStart + selectedBlockSize);
-                    currentTopDeal = globalEnd - globalStart; // 当前topk能过处理的数据
+                    int64_t globalEnd = (globalStart + selectedBlockSize > curActualSeqLenOri ) ?
+                                        curActualSeqLenOri : (globalStart + selectedBlockSize);
+                    currentTopDeal = globalEnd - globalStart;
                 }
                 // 计算全局起始位置
                 int64_t globalStart = idIntopK * selectedBlockSize;
-                int64_t globalEnd = (globalStart + selectedBlockSize > info.actualSingleProcessSInnerSizeAlign) ?
-                                    info.actualSingleProcessSInnerSizeAlign : (globalStart + selectedBlockSize);
+                int64_t globalEnd = (globalStart + selectedBlockSize > curActualSeqLenOri ) ?
+                                    curActualSeqLenOri : (globalStart + selectedBlockSize);
                 globalStart += x;
                 int64_t start_offset = globalStart % kvCacheBlockSize;
                 int64_t start_block_idx = globalStart / kvCacheBlockSize;
                 int64_t end_block_idx = (globalEnd - 1) / kvCacheBlockSize;
                 int64_t reaminRowCnt = start_offset;
-                // 计算可以拷贝行数
                 int64_t copyRowCnt = start_block_idx == end_block_idx ?
                                 globalEnd - globalStart : kvCacheBlockSize - reaminRowCnt;
                 if (copyStartRowCnt + copyRowCnt > nActCopyRowCount) {
@@ -1133,7 +1149,6 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm1(uint32_t loop) 
                 curSeqIdx += copyRowCnt;
                 x += copyRowCnt;
             }
-            whileLoopTime++;
         }
         SetFlag<HardEvent::MTE2_MTE1>(KP_EVENT0 + (kpL1BufIter % 2));
         WaitFlag<HardEvent::MTE2_MTE1>(KP_EVENT0 + (kpL1BufIter % 2));
@@ -1314,56 +1329,52 @@ template <typename NSAT>
 __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) {
     ExtraInfo& info = extraInfo[loop % (PRE_LOAD_NUM)];
     gSize = gSizeCube;
-
     constexpr uint32_t kCopyRowCount = 256;
     uint32_t kCopyTimes = (info.actualSingleProcessSInnerSize + kCopyRowCount - 1) / kCopyRowCount;
     uint32_t kTailCopyRowCount = info.actualSingleProcessSInnerSize - (kCopyTimes - 1) * kCopyRowCount;
     uint32_t kTailCopyRowCountAlign = info.actualSingleProcessSInnerSizeAlign - (kCopyTimes - 1) * kCopyRowCount;
-
-    
     LocalTensor<MM_OUT_T> cL0Tensor = cL0TensorPingPong[(cL0BufIter % 2) * (L0C_PP_SIZE / sizeof(MM_OUT_T))];
     WaitFlag<HardEvent::FIX_M>(L0C_EVENT0 + cL0BufIter % 2);
-    int64_t idIntopKRecord = -1;
-    int64_t x = 0;
-    int64_t currentTopDeal = -1;
-    int64_t topKIdOffset = 0;
-    for (int32_t kCopyIdx = 0, kActCopyRowCount = kCopyRowCount, kActCopyRowCountAlign = kCopyRowCount; kCopyIdx < kCopyTimes; kCopyIdx++) {
+    if (info.bn2IdxInCurCore != info.bn2IdxInPreCore && info.isFirstSInnerLoop) {
+        xMM2 = 0;
+        currentTopDealMM2 = -1;
+        topKIdOffsetMM2 = 0;
+        idIntopKRecordMM2 = -1;
+    }
+    for (uint32_t kCopyIdx = 0, kActCopyRowCount = kCopyRowCount, kActCopyRowCountAlign = kCopyRowCount; kCopyIdx < kCopyTimes; kCopyIdx++) {
         if (kCopyIdx + 1 == kCopyTimes) {
             kActCopyRowCount = kTailCopyRowCount;
             kActCopyRowCountAlign = kTailCopyRowCountAlign;
         }
-
         LocalTensor<KV_T> aL1Tensor = kpL1Tensor[(kpL1BufIter % 2) * L1_KP_SIZE / sizeof(KV_T)];
         WaitFlag<HardEvent::MTE1_MTE2>(KP_EVENT0 + (kpL1BufIter % 2));
-        
         CopyInMm2AToL1(aL1Tensor, info, kCopyIdx, kCopyRowCount, kActCopyRowCountAlign);
         SetFlag<HardEvent::MTE2_MTE1>(KP_EVENT0 + kpL1BufIter % 2);
-
         LocalTensor<KV_T> bL1Tensor = vL1Tensor[(vL1BufIter % 2) * (L1_V_SIZE / sizeof(KV_T))];
         WaitFlag<HardEvent::MTE1_MTE2>(V_EVENT0 + (vL1BufIter % 2));
-
         int64_t topKBaseOffset = info.bIdx * kvHeadNum * selectedBlockCount + info.n2Idx * selectedBlockCount;
         int64_t blockTableBaseOffset = info.bIdx * maxBlockNumPerBatch;
         int64_t curSeqIdx = info.s2BatchOffset + kCopyIdx * kCopyRowCount;
         int64_t copyStartRowCnt = 0;
         while (copyStartRowCnt < kActCopyRowCount) {
-             if (x == currentTopDeal) {
-                topKIdOffset += 1;
+            if (xMM2 == currentTopDealMM2) {
+                topKIdOffsetMM2 += 1;
             }
-            int64_t idIntopK = topKGm.GetValue(topKBaseOffset + topKIdOffset);
+            int64_t idIntopK = topKGm.GetValue(topKBaseOffset + topKIdOffsetMM2);
             if (idIntopK != -1) {
-                if(idIntopKRecord != idIntopK) {
-                    x = 0; // 当前topk已经处理的数据
-                    idIntopKRecord = idIntopK;
+                if(idIntopKRecordMM2 != idIntopK) {
+                     xMM2 = 0;
+                    idIntopKRecordMM2 = idIntopK;
                     int64_t globalStart = idIntopK * selectedBlockSize;
-                    int64_t globalEnd = (globalStart + selectedBlockSize > (info.s2BatchOffset + info.actualSingleProcessSInnerSize)) ?
-                                        (info.s2BatchOffset + info.actualSingleProcessSInnerSize) : (globalStart + selectedBlockSize);
-                    currentTopDeal = globalEnd - globalStart;
+                    int64_t globalEnd = (globalStart + selectedBlockSize > curActualSeqLenOri ) ?
+                                         curActualSeqLenOri : (globalStart + selectedBlockSize);
+                    currentTopDealMM2 = globalEnd - globalStart;
                 }
+                
                 int64_t globalStart = idIntopK * selectedBlockSize;
-                int64_t globalEnd = (globalStart + selectedBlockSize) > (info.s2BatchOffset + info.actualSingleProcessSInnerSize) ?
-                                            (info.s2BatchOffset + info.actualSingleProcessSInnerSize) : (globalStart + selectedBlockSize);
-                globalStart += x;
+                int64_t globalEnd = (globalStart + selectedBlockSize > curActualSeqLenOri ) ?
+                                         curActualSeqLenOri : (globalStart + selectedBlockSize);
+                globalStart += xMM2;
                 int64_t start_offset = globalStart % kvCacheBlockSize;
                 int64_t start_block_idx = globalStart / kvCacheBlockSize;
                 int64_t end_block_idx = (globalEnd - 1) / kvCacheBlockSize;
@@ -1371,8 +1382,7 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
                     blockTableGm.GetValue(blockTableBaseOffset + start_block_idx);
 
                 int64_t reaminRowCnt = start_offset;
-                // 计算可以拷贝行数
-                uint32_t copyRowCnt = start_block_idx == end_block_idx ?
+                int64_t copyRowCnt = start_block_idx == end_block_idx ?
                                     globalEnd - globalStart : kvCacheBlockSize - reaminRowCnt;
                 if (copyStartRowCnt + copyRowCnt > kActCopyRowCount) {
                     copyRowCnt = kActCopyRowCount - copyStartRowCnt;
@@ -1383,7 +1393,7 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
                 // 更新循环变量
                 copyStartRowCnt += copyRowCnt;
                 curSeqIdx += copyRowCnt;
-                x += copyRowCnt;
+                xMM2 += copyRowCnt;
             }
         }
 
@@ -1404,7 +1414,6 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
                 WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
                 LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0A_PP_SIZE / sizeof(KV_T))];
                 LocalTensor<KV_T> curAL1Tensor = aL1Tensor[16 * baseK * i];
-
                 uint32_t mmRowCount = msdIterNum * gSize;
                 uint32_t copyStrideL0 = 16 * actualBaseKAlign;
                 uint32_t copyStrideL1 = 16 * kActCopyRowCountAlign;
@@ -1428,7 +1437,6 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
                 LoadDataWithTranspose(bL0Tensor, bL1Tensor[l1BaseOffset], loadData2DTransposeParamsForB);
                 SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
                 WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
-
                 MmadParams mmadParams;
                 mmadParams.m = msdIterNum * gSize;
                 if (mmadParams.m == 1) {  //m等于1会默认开GEMV模式，文档上没有写怎么关闭GEMV，所以规避当作矩阵计算
