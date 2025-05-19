@@ -348,12 +348,12 @@ protected:
     __aicore__ inline void InitValueGm(uint32_t bIdx);
     __aicore__ inline void SetLoopTimes();
     __aicore__ inline void UpdateSOuterLoopEnd(uint32_t bnIdx);
-    __aicore__ inline void UpdateZeroActualSeqLen();
+    __aicore__ inline void UpdateZeroActualSeqLen(uint32_t bIdx, uint32_t& loopTimes, uint64_t& actualSeqLen);
     __aicore__ inline void DealActualSeqLenIsZero(uint32_t bnIdx);
     __aicore__ inline void InitAllZeroOutput(uint32_t bnIdx);
     __aicore__ inline void GetQueryActualSeqLen(uint32_t bIdx, uint64_t& qActualSeqLen);
     __aicore__ inline void GetActualSeqLen(uint32_t bIdx, uint64_t& actualSeqLen);
-    __aicore__ inline bool ComputeKVPaddingBeginOffset();
+    __aicore__ inline bool ComputeKVPaddingBeginOffset(uint64_t actualSeqLen);
     __aicore__ inline void InitLeftPaddingData();
     __aicore__ inline void InitOutputSingleCore();
     __aicore__ inline void InitLseOutputSingleCore();
@@ -746,13 +746,13 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::GetActualSe
 }
 
 template <typename IFAT>
-__aicore__ inline bool IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::ComputeKVPaddingBeginOffset()
+__aicore__ inline bool IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::ComputeKVPaddingBeginOffset(uint64_t actualSeqLen)
 {
     if (kvPaddingFlag != 1) {
         return true;
     }
 
-    int64_t startPosition = remainSeqLen - curActualSeqLen;
+    int64_t startPosition = remainSeqLen - actualSeqLen;
     
     if (startPosition < 0) {
         return false;
@@ -798,11 +798,11 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::SetLoopTime
         }
         sInnerLoopTimes = (actualSInnerLoopSize + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
         bnLoopTimes = 1;
-        ComputeKVPaddingBeginOffset();
+        ComputeKVPaddingBeginOffset(curActualSeqLen);
     } else {
         for (uint32_t bnIdx = beforeBlockSplitBnNums; bnIdx < beforeBlockSplitBnNums + bnNums; bnIdx++) {
             GetActualSeqLen(bnIdx / headNum, curActualSeqLen);
-            if (curActualSeqLen == 0 || !ComputeKVPaddingBeginOffset()) {
+            if (curActualSeqLen == 0 || !ComputeKVPaddingBeginOffset(curActualSeqLen)) {
                 DealActualSeqLenIsZero(bnIdx);
                 continue;
             }
@@ -843,13 +843,14 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateSOute
 }
 
 template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateZeroActualSeqLen()
+__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateZeroActualSeqLen(uint32_t bIdx,
+                                                                                            uint32_t& loopTimes, uint64_t& actualSeqLen)
 {
-    GetActualSeqLen(curBIdx, curActualSeqLen);
-    if (!ComputeKVPaddingBeginOffset()) {
-        curActualSeqLen = 0;
+    GetActualSeqLen(bIdx, actualSeqLen);
+    if (!ComputeKVPaddingBeginOffset(actualSeqLen)) {
+        actualSeqLen = 0;
     }
-    sInnerLoopTimes = (curActualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
+    loopTimes = (actualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
 }
 
 // 此函数是用来获取当前的s2、G、n2、B的index, 其中s1指q的s，s2和n2指kv的s和n
@@ -870,14 +871,23 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(uint32_t loop, TaskContext& task)
 {
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
-    if constexpr (FLASH_DECODE) {
-        info.flashDecodeS2Idx = tmpBlockIdx % splitKVNum;  // 用于偏移
-    }
+    uint64_t qActualSeqLen = curQueryActualSeqLen;
+    uint64_t kvActualSeqLen = curActualSeqLen;
     info.bIdx = task.bIdx;
     info.nIdx = task.nIdx;
     info.s1Idx = task.s1Idx;
     info.s2Idx = task.s2Idx;
     info.sInnerLoopTimes = sInnerLoopTimes;
+    if constexpr (FLASH_DECODE) {
+        info.flashDecodeS2Idx = tmpBlockIdx % splitKVNum;  // 用于偏移
+    } else {
+        if (info.bIdx != curBIdx) {
+            if (qSeqSize > 1) {
+                GetQueryActualSeqLen(info.bIdx, qActualSeqLen);
+            }
+            UpdateZeroActualSeqLen(info.bIdx, info.sInnerLoopTimes, kvActualSeqLen);
+        }
+    }
     info.kvPaddingBeginOffset = kvPaddingBeginOffset;
 
     info.isFirstSInnerLoop = (info.s2Idx == 0);
@@ -940,11 +950,11 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     // s不对齐场景需按实际 tail 刷新 singleProcessSInnerSizeTail;
     if (info.s2Idx == info.sInnerLoopTimes - 1) {  // 尾块
         info.actualSingleProcessSInnerSize =
-            FLASH_DECODE ? actualSInnerLoopSize - (info.sInnerLoopTimes - 1) * PROFILE.S : curActualSeqLen - (info.sInnerLoopTimes - 1) * PROFILE.S;
+            FLASH_DECODE ? actualSInnerLoopSize - (info.sInnerLoopTimes - 1) * PROFILE.S : kvActualSeqLen - (info.sInnerLoopTimes - 1) * PROFILE.S;
     }
-    uint32_t loopCount = (curQueryActualSeqLen + PROFILE.G - 1) / PROFILE.G;
+    uint32_t loopCount = (qActualSeqLen + PROFILE.G - 1) / PROFILE.G;
     if (info.s1Idx == (loopCount - 1)) {
-        info.gDealSize = curQueryActualSeqLen - (loopCount - 1) * PROFILE.G;
+        info.gDealSize = qActualSeqLen - (loopCount - 1) * PROFILE.G;
     } else {
         info.gDealSize = PROFILE.G;
     }
@@ -1427,7 +1437,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::FlashDecode
         return;
     }
     GetActualSeqLen(bIdx, curActualSeqLen);
-    if (curActualSeqLen == 0 || !ComputeKVPaddingBeginOffset()) {
+    if (curActualSeqLen == 0 || !ComputeKVPaddingBeginOffset(curActualSeqLen)) {
         DealActualSeqLenIsZero(bIdx * kvHeadNum + n2Idx);
         return;
     }
@@ -1453,7 +1463,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Process()
             GetBNId(bnIdx);
             if constexpr (!FLASH_DECODE) {
                 UpdateSOuterLoopEnd(bnIdx);
-                UpdateZeroActualSeqLen();
+                UpdateZeroActualSeqLen(curBIdx, sInnerLoopTimes, curActualSeqLen);
             }
             for (uint32_t sOuterLoopIdx = curS1Idx; sOuterLoopIdx < sOuterLoopEnd; sOuterLoopIdx++) {
                 for (uint32_t sInnerLoopIdx = 0; sInnerLoopIdx < sInnerLoopTimes; sInnerLoopIdx++) {
