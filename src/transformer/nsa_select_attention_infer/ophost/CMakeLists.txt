@@ -8,19 +8,32 @@
 # ======================================================================================================================
 
 add_ops_compile_options(
-        OP_NAME NSASelectAttentionInfer
+        OP_NAME NsaSelectAttentionInfer
         OPTIONS --cce-auto-sync=off
                 -Wno-deprecated-declarations
                 -Werror
 )
-add_ops_compile_options(
-        OP_NAME NSASelectAttentionInfer
-        OPTIONS -mllvm
-                -cce-aicore-jump-expand=true
-)
-target_sources(op_host_aclnnInner PRIVATE
+
+target_sources(op_host_aclnnExc PRIVATE
         nsa_select_attention_infer_def.cpp
 )
+
+target_sources(opapi PRIVATE
+        aclnn_nsa_select_attention_infer.cpp
+        nsa_select_attention_infer.cpp
+)
+
+if (NOT BUILD_OPEN_PROJECT)
+    target_sources(aclnn_ops_train PRIVATE
+        aclnn_nsa_select_attention_infer.cpp
+        nsa_select_attention_infer.cpp
+    )
+
+    target_sources(aclnn_ops_infer PRIVATE
+        nsa_select_attention_infer.cpp
+        aclnn_nsa_select_attention_infer.cpp
+    )
+endif ()
 
 target_sources(optiling PRIVATE
         nsa_select_attention_infer_tiling.cc
@@ -28,13 +41,10 @@ target_sources(optiling PRIVATE
         nsa_select_attention_infer_tiling_register.cc
 )
 
-if (NOT BUILD_OPEN_PROJECT)
-    target_sources(opmaster_ct PRIVATE
-        nsa_select_attention_infer_tiling.cc
-        nsa_select_attention_infer_tiling_check.cc
-    )
-endif ()
+target_sources(opsproto PRIVATE
+        nsa_select_attention_infer_proto.cpp
+)
 
-target_include_directories(optiling PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_nsa_select_attention_infer.h
+        DESTINATION ${ACLNN_INC_INSTALL_DIR} OPTIONAL
 )
