@@ -1039,7 +1039,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
                 this->softMaxCheckRes = true;
             }
         }
-        bool isLastBmm1 = (multiCoreInnerIdx == multiCoreInnerLimit - 3);
+        bool isLastBmm1 = (multiCoreInnerIdx == multiCoreInnerLimit - 4);
         for (int64_t s2LoopCount = 0; s2LoopCount <= s2LoopLimit; s2LoopCount++) {
             if (taskId >= 1 && notLastTwoLoop) {
                 WaitBmm1Result();
