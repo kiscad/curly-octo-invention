@@ -973,6 +973,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       uint32_t n = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(TWO);
       uint32_t k = context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(1);
       uint32_t m = context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(0);
+      uint32_t quantGroupNum = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1);
       tilingData.gmmBaseParams.set_coreNum(usedCoreNum_);
       tilingData.gmmBaseParams.set_groupNum(context->GetDynamicInputTensor(WEIGHT_INDEX, 0)->GetStorageShape().GetDim(0));
       tilingData.gmmBaseParams.set_totalInGroup(m);
@@ -982,12 +983,12 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       tilingData.gmmBaseParams.set_ubCalSize(UBCALSIZE);
       tilingData.gmmBaseParams.set_ubRestBytes(UBRESTBYTES);
       tilingData.gmmBaseParams.set_parallNum(cvParallNum);
-      tilingData.gmmBaseParams.set_quantGroupNum(context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1));
+      tilingData.gmmBaseParams.set_quantGroupNum(quantGroupNum);
       tilingData.gmmBaseParams.set_m(context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(0));
       context->SetBlockDim(aicNum);
 
       //GEMM Tiling
-      constexpr uint32_t A8W4_MSD_BASE_M = 64;
+      constexpr uint32_t A8W4_MSD_BASE_M = 16;
       constexpr uint32_t A8W4_MSD_BASE_K = 256;
       constexpr uint32_t A8W4_MSD_BASE_N = 512;
       matmul_tiling::PlatformInfo platformInfo;
@@ -1007,7 +1008,17 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       if (mm.GetTiling(tilingData.mmTilingData) == -1){
         return ge::GRAPH_FAILED;
       }
-
+      if (quantGroupNum == 0 || k % quantGroupNum != 0) {
+        OPS_LOG_E(context->GetNodeName(), "GMM_tiling: k should be divisible by quantGroupNum, but now k=%u and quantGroupNum=%u",
+            k, quantGroupNum);
+        return ge::GRAPH_FAILED;
+      }
+      const uint32_t MAX_K_A8W4_MSD = 18432;  // k is limited by pre process, a line of X should be able to put in UB
+      if (k > MAX_K_A8W4_MSD) {
+        OPS_LOG_E(context->GetNodeName(), "GMM_tiling: K should be less than 18432 on the A8W4 scenario, but now is %u",
+            k);
+        return ge::GRAPH_FAILED;
+      }
       constexpr uint32_t FOUR = 4;
       tilingData.mmTilingData.set_dbL0C(1);  // disable double buffer for LOC
       tilingData.mmTilingData.set_stepKa(FOUR);  // set precomputed mmStepKa

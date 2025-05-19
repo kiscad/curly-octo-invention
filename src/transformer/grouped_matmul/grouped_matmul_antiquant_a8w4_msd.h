@@ -63,6 +63,20 @@ __aicore__ inline void DataCopyPad2DA8W4(const LocalTensor<T> dst, const GlobalT
 }
 
 template <typename T>
+__aicore__ inline void DataCopyPad2DA8W4ND(const LocalTensor<T> dst, const GlobalTensor<T> src, uint32_t dim1, uint32_t dim0,
+    uint32_t srcDim0) {
+    DataCopyExtParams params;
+    params.blockCount = dim1;
+    params.blockLen = dim0 * sizeof(T);
+    params.srcStride = (srcDim0 - dim0) * sizeof(T);
+    params.dstStride = 0;
+
+    DataCopyPadExtParams<T> padParams{true, 0, 0, 0};
+    DataCopyPad(dst, src, params, padParams);
+    return;
+}
+
+template <typename T>
 __aicore__ inline void DataCopyPad2DA8W4(const GlobalTensor<T> dst, const LocalTensor<T> src, uint32_t dim1, uint32_t dim0,
                                      uint32_t srcDim0, uint32_t dstDim0) {
     DataCopyExtParams params;
@@ -302,17 +316,28 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::VectorCompute(uint32_t groupId
             if (taskRation != 0 && vecCount % taskRation != subBlockIdx) { continue; }
             if (unlikely(offsetM + vecBaseM >= curCubeSingleM)) { curVecBaseM = curCubeSingleM - offsetM; }
             LocalTensor<cT::T> mmOutLocal = vecInQueue.AllocTensor<cT::T>();
-            DataCopyPad2DA8W4(mmOutLocal, mmOutGm[mmOutOffset + offsetM * 2 * curVecBaseN],
-                          curVecBaseM, curVecBaseN, curVecBaseN * 2);   // 2: 2 lines int4 to 1 line int8
+            if constexpr (mmType::BT::format == CubeFormat::ND) {
+                DataCopyPad2DA8W4ND(mmOutLocal, mmOutGm[mmOutOffset + offsetM * 2 * curVecBaseN],
+                    curVecBaseM, curVecBaseN, curVecBaseN * 2);   // 2: 2 lines int4 to 1 line int8
+            } else {
+                DataCopyPad2DA8W4(mmOutLocal, mmOutGm[mmOutOffset + offsetM * 2 * curVecBaseN],
+                    curVecBaseM, curVecBaseN, curVecBaseN * 2);   // 2: 2 lines int4 to 1 line int8
+            }
             uint32_t targetAddr;
             if constexpr (mmType::BT::format == CubeFormat::ND) {
-                targetAddr = (curVecBaseM * alignBaseN + HALF_ALIGN - 1) / HALF_ALIGN * HALF_ALIGN;
-            } else {
-                targetAddr = curVecBaseM * alignBaseN;
+                alignBaseN = (alignBaseN + HALF_ALIGN - 1) / HALF_ALIGN * HALF_ALIGN;
             }
-            DataCopyPad2DA8W4(mmOutLocal[targetAddr],
-                          mmOutGm[mmOutOffset + (offsetM * 2 + 1) * curVecBaseN],
-                          curVecBaseM, curVecBaseN, curVecBaseN * 2);    // 2: 2 lines int4 to 1 line int8
+            targetAddr = curVecBaseM * alignBaseN;
+            uint64_t lowBitAddr = mmOutOffset + (offsetM * 2 + 1) * curVecBaseN;
+            if constexpr (mmType::BT::format == CubeFormat::ND) {
+                DataCopyPad2DA8W4ND(mmOutLocal[targetAddr],
+                    mmOutGm[lowBitAddr],
+                    curVecBaseM, curVecBaseN, curVecBaseN * 2);    // 2: 2 lines int4 to 1 line int8
+            } else {
+                DataCopyPad2DA8W4(mmOutLocal[targetAddr],
+                    mmOutGm[lowBitAddr],
+                    curVecBaseM, curVecBaseN, curVecBaseN * 2);    // 2: 2 lines int4 to 1 line int8
+            }
             vecInQueue.EnQue(mmOutLocal);
             ComputeDequantAndActivate(mnConfig, curVecBaseM, alignBaseN, curVecBaseN, offsetM);
             LocalTensor<DTYPE_OUT> yLocal = vecOutQueue.DeQue<DTYPE_OUT>();
