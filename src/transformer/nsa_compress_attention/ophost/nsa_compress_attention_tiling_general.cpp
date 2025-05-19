@@ -756,11 +756,12 @@ void NsaCompressAttentionTilingBase::SetImportanceScoreParams()
     uint64_t outerLoop = (s2ScoreLoopLen - S2PerScore) / isM + 1;
     uint64_t innerLoop = isM + isN - 1;
 
-    uint64_t s2Loop = CeilDiv(s2BasicBlock / isM, outerLoop);
+    uint64_t impScoreNums = CeilDiv(static_cast<uint64_t>(s2BasicBlock), isM);
+    uint64_t s2Loop = CeilDiv(impScoreNums, outerLoop);
     uint64_t lastLoopLen = s2Size % (outerLoop * isM) + innerLoop - isM;
     lastLoopLen = std::min(lastLoopLen, uint64_t(s2Size));
     lastLoopLen = (lastLoopLen + FRACTAL_NUM - 1) / FRACTAL_NUM * FRACTAL_NUM;
-    uint64_t lastOuterLoop = s2BasicBlock / isM - outerLoop*(s2Loop-1);
+    uint64_t lastOuterLoop = impScoreNums - outerLoop*(s2Loop-1);
 
     auto &importanceScoreParams = tilingData.importanceScoreParams;
     importanceScoreParams.set_isM(isM);
