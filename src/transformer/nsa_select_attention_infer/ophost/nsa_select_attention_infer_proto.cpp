@@ -20,14 +20,11 @@
  using namespace ge;
  
  namespace ops {
- 
- constexpr int NSA_SOFTMAXMAX_F32_DIM0SHAPE = 8;
  static const uint64_t DIM_NUM_3 = 3;
  static const uint64_t DIM_NUM_2 = 2;
  constexpr size_t QUERY_INPUT_INDEX = 0;
  constexpr size_t KEY_INPUT_INDEX = 1;
  constexpr size_t VALUE_INPUT_INDEX = 2;
- constexpr size_t TOPK_INDICES_INPUT_INDEX = 3;
  constexpr size_t INPUT_LAYOUT_ATTR_INDEX = 0;
  
  ge::graphStatus InferShapeNsaSelectAttentionInfer(gert::InferShapeContext *context)
