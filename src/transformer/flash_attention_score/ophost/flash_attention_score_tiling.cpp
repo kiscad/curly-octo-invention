@@ -264,14 +264,19 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
     auto keyShape = context->GetInputShape(KEY_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, keyShape, return false)
 
+    auto valueShape = context->GetInputShape(VALUE_INPUT_INDEX);
+    OPS_LOG_E_IF_NULL(context, valueShape, return false)
+
     auto softmaxSumShape = context->GetOutputShape(SOFTMAXSUM_OUTPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, softmaxSumShape, return false)
 
     uint64_t attentionOutShapeSize = attentionOutShape->GetStorageShape().GetShapeSize();
     int64_t queryShapeSize = queryShape->GetStorageShape().GetShapeSize();
     int64_t keyShapeSize = keyShape->GetStorageShape().GetShapeSize();
+    int64_t valueShapeSize = valueShape->GetStorageShape().GetShapeSize();
     int64_t softmaxSumShapeSize = softmaxSumShape->GetStorageShape().GetShapeSize();
-    if ((queryShapeSize == 0 || keyShapeSize == 0) && (attentionOutShapeSize != 0 || softmaxSumShapeSize != 0)) {
+    if ((queryShapeSize == 0 || keyShapeSize == 0 || valueShapeSize == 0) &&
+        (attentionOutShapeSize != 0 || softmaxSumShapeSize != 0)) {
         /* 以 MIN_COPY_UINT_SIZE 为 32Byte说明, blocks为数据的块数, blocks与coreNum存在三种关系:
           (1) blocks % coreNum == 0
              主核数量为coreNum,主核处理块数为blocks / coreNum, 最后一个核处理非32Byte对齐的数据, 尾核数量为0
@@ -293,7 +298,7 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
                    return false);
 
         EmptyArgs emptyArgs;
-        if (!GetEmptyArgs(emptyArgs, context, compileInfoPtr->aivNum, attentionOutShapeSize, softmaxSumShapeSize)){
+        if (!GetEmptyArgs(emptyArgs, context, compileInfoPtr->aicNum, attentionOutShapeSize, softmaxSumShapeSize)){
             return false;
         }
         regbaseEmptyInputTiling->set_coreNum(emptyArgs.coreNum);

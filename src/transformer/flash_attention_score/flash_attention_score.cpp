@@ -393,6 +393,7 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
 #if __CCE_AICORE__ == 310
     REGISTER_TILING_DEFAULT(optiling::FlashAttentionScoreSimplifiedTilingData);
     if constexpr (KernelTypeKey == 10 || KernelTypeKey == 12 || KernelTypeKey == 14) {
+        TPipe tPipe;
         REGISTER_TILING_FOR_TILINGKEY("(TILING_KEY_VAR & 0x1) || (TILING_KEY_VAR & 0x2) || (TILING_KEY_VAR & 0x3)", optiling::FlashAttentionScoreEmptyInputTilingDataRegbase);
         GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreEmptyInputTilingDataRegbase, tiling_data_in, tiling);
         const FlashAttentionScoreEmptyInputTilingDataRegbase *__restrict tiling_data = &tiling_data_in;
@@ -417,6 +418,8 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
         qStartIdx, kvStartIdx, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut,
         workspace, tiling);
 #else
+    TPipe tPipe;
+    set_mask_norm();
     if (TILING_KEY_IS(90) || TILING_KEY_IS(92) || TILING_KEY_IS(94)) {
         GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreTilingData, tiling_data_in, tiling);
         const FlashAttentionScoreTilingData *__restrict tiling_data = &tiling_data_in;
@@ -435,8 +438,7 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
         }
         return;
     }
-    TPipe tPipe;
-    set_mask_norm();
+
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16)             // 3
     if (TILING_KEY_IS(10000000000220130943UL)) { // SplitS1S2HighPerf: FLOAT16_PRECISION
         INVOKE_FA_GENERAL_OP_IMPL(FlashAttentionScoreS1s2Bn2gs1, ImplModeEnum::AA_HIGH_PRECISION,
