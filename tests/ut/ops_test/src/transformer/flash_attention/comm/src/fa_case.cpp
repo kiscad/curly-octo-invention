@@ -177,8 +177,8 @@ bool RunFlashAttentionGrad(void *func, uint64_t tilingKey, int64_t blockDim, std
                 outputs[1]->GetDevData(), // dk
                 outputs[2]->GetDevData(), // dv
                 outputs[3]->GetDevData(), // dpse
-                outputs[4]->GetDevData(), // dqRope
-                outputs[5]->GetDevData(), // dkRope
+                outputs[4]->GetDevData(), // dq_rope
+                outputs[5]->GetDevData(), // dk_rope
                 workspace, tilingData);
     return true;
 }

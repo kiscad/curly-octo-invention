@@ -132,9 +132,9 @@ ge::graphStatus InferDataType4FlashAttentionScoreGrad(gert::InferDataTypeContext
     // dpse, outidx:3
     // 后续针对pse内部生成的场景，Dtype就不能跟随qkv了
     context->SetOutputDataType(3, dtype);
-    // dqRope, outidx:4
+    // dq_rope, outidx:4
     context->SetOutputDataType(4, dtype);
-    // dkRope, outidx:5
+    // dk_rope, outidx:5
     context->SetOutputDataType(5, dtype);
     return GRAPH_SUCCESS;
 }
