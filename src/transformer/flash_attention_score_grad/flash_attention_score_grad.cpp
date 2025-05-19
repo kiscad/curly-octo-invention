@@ -170,6 +170,53 @@ constexpr static const uint32_t TND = 3;
         opPost.Process();                                                                                              \
     } while (0)
 
+#define INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_ROPE_IMPL(INPUT_TYPE, IS_ATTEN_MASK, IS_PSE, IS_DROP,        \
+    MM_OUT_FORMAT, INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM, S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE, HAS_ROPE)      \
+    do {                                                                                                               \
+        GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, tiling_data_in, tiling_data); \
+        const FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb *__restrict tilingData = &tiling_data_in;            \
+        const TCubeTiling *__restrict bmm1tiling = &(tilingData->mm1TilingData);                                       \
+        const TCubeTiling *__restrict bmm2tiling = &(tilingData->mm2TilingData);                                       \
+        const TCubeTiling *__restrict bmm3tiling = &(tilingData->mm3TilingData);                                       \
+        FlashAttentionScoreGradPre<INPUT_TYPE, float, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, true,       \
+             HAS_ROPE> opPre;                                                                                          \
+        opPre.Init(dq, dqRope, dk, dkRope, dv, drop_mask, user, tilingData, &pipeIn);                                  \
+        opPre.Process();                                                                                               \
+        pipeIn.Destroy();                                                                                              \
+        if ASCEND_IS_AIV {                                                                                             \
+            TPipe pipeSfmg;                                                                                            \
+            FlashAttentionScoreGradSfmg<INPUT_TYPE, float, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb,        \
+                INPUT_LAYOUT> opSfmg;                                                                                  \
+            opSfmg.Init(dy, attention_in, actual_seq_qlen, dq, dk, dv, drop_mask, user, tilingData, &pipeSfmg);        \
+            opSfmg.Process();                                                                                          \
+            pipeSfmg.Destroy();                                                                                        \
+        }                                                                                                              \
+        TPipe pipeBase;                                                                                                \
+        FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGType<INPUT_TYPE, float, IS_ATTEN_MASK, IS_PSE, IS_DROP,           \
+            MM_OUT_FORMAT, INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM,                                                       \
+            S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE, HAS_ROPE>> op;                                              \
+        GlobalTscmArray tscmArray[TOTAL_L1_BUF_NUMS];                                                                  \
+        tscmGlobal = tscmArray;                                                                                        \
+        InitTscmBuffer<INPUT_TYPE, S1TEMPLATETYPE, S2TEMPLATETYPE, DTEMPLATETYPE>(&pipeBase, tscmGlobal,tilingData);   \
+        REGIST_MATMUL_OBJ(&pipeBase, GetSysWorkSpacePtr(), op.mm1, bmm1tiling, op.mm3, bmm2tiling, op.mm4,             \
+                          bmm3tiling);                                                                                 \
+        op.Init(key, keyRope, value, dy, query, queryRope, pse_shift, drop_mask, atten_mask, attention_in, softmax_max,\
+                softmax_sum, prefix, actual_seq_qlen, actual_seq_kvlen, dq, dqRope, dk, dkRope, dv, dpse, user,        \
+                tilingData);                                                                                           \
+        op.ProcessFirstMM();                                                                                           \
+        op.InitBuffer(&pipeBase);                                                                                      \
+        op.Process();                                                                                                  \
+        op.SyncALLCores();                                                                                             \
+        pipeBase.Destroy();                                                                                            \
+        TPipe pipePost;                                                                                                \
+        constexpr static uint32_t input_format = (MM2_OUT_FORMAT == MM_NZ_OUT_FORMAT) ? NZ : ND;                       \
+        FlashAttentionScoreGradPost<INPUT_TYPE, FlashAttentionScoreGradTilingDataS1s2Bn2gs1s2SameAb, true, INPUT_LAYOUT,\
+                                    input_format, HAS_ROPE>                                                            \
+            opPost;                                                                                                    \
+        opPost.Init(dq, dqRope, dk, dkRope, dv, actual_seq_qlen, actual_seq_kvlen, user, tilingData, &pipePost);       \
+        opPost.Process();                                                                                              \
+    } while (0)
+
 #define INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_IMPL(INPUT_TYPE, IS_ATTEN_MASK, IS_PSE, IS_DROP,                       \
     MM_OUT_FORMAT, INPUT_LAYOUT, MM2_OUT_FORMAT, IS_DTM)                                                               \
     do {                                                                                                               \
@@ -2605,20 +2652,40 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
             MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
         return;
+    } else if (TILING_KEY_IS(10015111011100022434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz, has_rope:1
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_ROPE_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128, INPUT_ENABLE);
+        return;
     } else if (TILING_KEY_IS(10005111011100002434UL)) {
         // attention_mask:1, pse:0, drop:0, mm_out:nz
         INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BSNGD,
             MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
+        return;
+    } else if (TILING_KEY_IS(10015111011100002434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz, has_rope:1
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_ROPE_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BSNGD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128, INPUT_ENABLE);
         return;
     } else if (TILING_KEY_IS(10005111011100012434UL)) {
         // attention_mask:1, pse:0, drop:0, mm_out:nz
         INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, SBNGD,
             MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128);
         return;
+    } else if (TILING_KEY_IS(10015111011100012434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz, has_rope:1
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_ROPE_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, SBNGD,
+            MM_NZ_OUT_FORMAT, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned128, INPUT_ENABLE);
+        return;
     } else if (TILING_KEY_IS(10006111001100022434UL)) {
         // attention_mask:1, pse:0, drop:0, mm_out:nz
         INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
             MM_ND_OUT_NOALIGN, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned192);
+        return;
+    } else if (TILING_KEY_IS(10016111001100022434UL)) {
+        // attention_mask:1, pse:0, drop:0, mm_out:nz, has_rope:1
+        INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_SAMEAB_L1_CUSTOM_ROPE_IMPL(bfloat16_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, MM_NZ_OUT_FORMAT, BNGSD,
+            MM_ND_OUT_NOALIGN, INPUT_DISABLE, STemplateType::Aligned512, STemplateType::Aligned512, DTemplateType::Aligned192, INPUT_ENABLE);
         return;
     }else if (TILING_KEY_IS(10001111001000002434UL)) {
         // BSH attention_mask:0, pse:0, drop:0, mm_out:nz
