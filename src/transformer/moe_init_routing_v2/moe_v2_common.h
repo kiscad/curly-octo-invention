@@ -1,20 +1,14 @@
-/* *
- * Copyright (c) Huawei Technologies Co., Ltd. 2023-2025. All rights reserved.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+/**
+ * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-/* !
+/*!
  * \file moe_v2_common.h
  * \brief
  */
@@ -22,17 +16,6 @@
 #define MOE_V2_COMMON_H
 
 #include "kernel_operator.h"
-
-#ifdef __DAV_C310__
-#define THREAD_NUM 2048
-#define ParallelEXE(threadNums, simt_func, ...)                       \
-    cce::parallel_for(cce::dim3{ static_cast<uint32_t>(threadNums) }, \
-        [=, *this]() LAUNCH_BOUND(THREAD_NUM) { simt_func(__VA_ARGS__); })
-
-#define ParallelDim2EXE(threadXNums, threadYNums, simt_func, ...)                       \
-    cce::parallel_for(cce::dim3{ static_cast<uint32_t>(threadXNums), static_cast<uint32_t>(threadYNums) }, \
-        [=, *this]() LAUNCH_BOUND(THREAD_NUM) { simt_func(__VA_ARGS__); })
-#endif
 
 namespace MoeInitRoutingV2 {
 using namespace AscendC;
@@ -60,17 +43,6 @@ constexpr int64_t EXERPT_TOKENS_COUNT = 2;
 constexpr int64_t EXERPT_TOKENS_CUMSUM = 1;
 constexpr int64_t EXERPT_TOKENS_NONE = 0;
 constexpr int64_t EXERPT_TOKENS_BEFORE_CAPACITY = 1;
-
-constexpr int32_t MAX_THREAD_DIM_Y_NUM = 8;
-
-constexpr int32_t BLOCK_B32_SIZE = 8;
-constexpr int32_t REPEAT_B32_SIZE = 64;
-constexpr int32_t CONSTANT_TWO = 2;
-constexpr int32_t CONSTANT_THREE = 3;
-constexpr int32_t CONSTANT_FOUR = 4;
-constexpr int32_t CONSTANT_FIVE = 5;
-constexpr int32_t CONSTANT_SIX = 6;
-constexpr int32_t CONSTANT_SEVEN = 7;
 
 const __gm__ int32_t assist[256] = {
     0,  0, 0, 0, 0, 0, 0, 0, 1,  0, 0, 0, 0, 0, 0, 0, 2,  0, 0, 0, 0, 0, 0, 0, 3,  0, 0, 0, 0, 0, 0, 0,
@@ -120,48 +92,5 @@ template <HardEvent event> __aicore__ inline void SetWaitFlag(HardEvent evt)
     WaitFlag<event>(eventId);
 }
 
-__aicore__ inline constexpr uint32_t GetVRegSize()
-{
-    return 256U;
-}
-
-__aicore__ inline void ArithProgressionPerf(const LocalTensor<int32_t> &dst, const int32_t firstValue,
-    const int32_t diffValue, int32_t countAlign)
-{
-    // countAlign must be eight aligned
-    countAlign = (countAlign + CONSTANT_SEVEN) / BLOCK_B32_SIZE * BLOCK_B32_SIZE;
-    dst.SetValue(0, firstValue);
-    dst.SetValue(1, firstValue + diffValue * 1);
-    dst.SetValue(CONSTANT_TWO, firstValue + diffValue * CONSTANT_TWO);
-    dst.SetValue(CONSTANT_THREE, firstValue + diffValue * CONSTANT_THREE);
-    dst.SetValue(CONSTANT_FOUR, firstValue + diffValue * CONSTANT_FOUR);
-    dst.SetValue(CONSTANT_FIVE, firstValue + diffValue * CONSTANT_FIVE);
-    dst.SetValue(CONSTANT_SIX, firstValue + diffValue * CONSTANT_SIX);
-    dst.SetValue(CONSTANT_SEVEN, firstValue + diffValue * CONSTANT_SEVEN);
-    auto eventID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
-    SetFlag<HardEvent::S_V>(eventID);
-    WaitFlag<HardEvent::S_V>(eventID);
-    if (countAlign > BLOCK_B32_SIZE) {
-        int32_t offset;
-        if (countAlign > REPEAT_B32_SIZE) {
-            for (int32_t i = 1; i < BLOCK_B32_SIZE; i++) {
-                offset = i * BLOCK_B32_SIZE;
-                Adds(dst[offset], dst, diffValue * offset, BLOCK_B32_SIZE, 1, { 1, 1, 1, 1 });
-            }
-            int32_t loopTimes = (countAlign + REPEAT_B32_SIZE - 1) / REPEAT_B32_SIZE;
-            for (int32_t i = 1; i < loopTimes - 1; i++) {
-                offset = i * REPEAT_B32_SIZE;
-                Adds(dst[offset], dst, diffValue * offset, REPEAT_B32_SIZE, 1, { 1, 1, 1, 1 });
-            }
-            offset = (loopTimes - 1) * REPEAT_B32_SIZE;
-            Adds(dst[offset], dst, diffValue * offset, countAlign - offset, 1, { 1, 1, 1, 1 });
-        } else {
-            for (int32_t i = 1; i < countAlign / BLOCK_B32_SIZE; i++) {
-                offset = i * BLOCK_B32_SIZE;
-                Adds(dst[offset], dst, diffValue * offset, BLOCK_B32_SIZE, 1, { 1, 1, 1, 1 });
-            }
-        }
-    }
-}
 } // namespace MoeInitRoutingV2
 #endif // MOE_V2_COMMON_H

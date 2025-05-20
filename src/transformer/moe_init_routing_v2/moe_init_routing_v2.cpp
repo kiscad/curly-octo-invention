@@ -18,17 +18,23 @@
  * \file moe_init_routing_v2.cpp
  * \brief
  */
+
+
+#ifdef __DAV_C310__
+#include "regbase/op_kernel/moe_v2_mrgsort_out.h"
+#include "regbase/op_kernel/moe_v2_mrgsort.h"
+#include "regbase/op_kernel/moe_v2_sort_multi_core.h"
+#include "regbase/op_kernel/moe_v2_sort_one_core.h"
+#include "regbase/op_kernel/moe_v2_expert_token_out_regbase.h"
+#include "regbase/op_kernel/moe_v2_expert_token_out_simt.h"
+#include "regbase/op_kernel/moe_v2_src_to_dst_op_simt.h"
+#include "regbase/op_kernel/moe_v2_src_to_dst_with_capacity_simt.h"
+#include "regbase/op_kernel/moe_v2_gather_out_for_simt.h"
+#else
 #include "moe_v2_mrgsort_out.h"
 #include "moe_v2_mrgsort.h"
 #include "moe_v2_sort_multi_core.h"
 #include "moe_v2_sort_one_core.h"
-#ifdef __DAV_C310__
-#include "moe_v2_expert_token_out_regbase.h"
-#include "moe_v2_expert_token_out_simt.h"
-#include "moe_v2_src_to_dst_op_simt.h"
-#include "moe_v2_src_to_dst_with_capacity_simt.h"
-#include "moe_v2_gather_out_for_simt.h"
-#else
 #include "moe_v2_expert_token_out.h"
 #include "moe_v2_src_to_dst_op.h"
 #include "moe_v2_src_to_dst_with_capacity.h"

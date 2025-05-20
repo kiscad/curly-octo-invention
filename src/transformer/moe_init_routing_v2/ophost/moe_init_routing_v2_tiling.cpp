@@ -386,9 +386,14 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetWorkspaceSize()
     size_t sortWorkspaceSize = totalLength * sizeof(float) * NUM_TWO * NUM_THREE; // 排序需要的空间
     size_t scatterWorkspaceSize = totalLength * sizeof(int32_t) * NUM_TWO;
     size_t expertTokenFlagSize = aivNum * 2 * sizeof(int32_t);
-    size_t expertNumSize = expertNum * sizeof(int32_t);
-    workspaceSize_ = sortWorkspaceSize + scatterWorkspaceSize + expertTokenFlagSize + expertNumSize +
-                     SIZE_16 * LENGTH_1024 * LENGTH_1024;
+    if (regBase) {
+        size_t expertNumSize = expertNum * sizeof(int32_t);
+        workspaceSize_ = sortWorkspaceSize + scatterWorkspaceSize + expertTokenFlagSize + expertNumSize +
+                        SIZE_16 * LENGTH_1024 * LENGTH_1024;
+    } else {
+        workspaceSize_ = 
+            sortWorkspaceSize + scatterWorkspaceSize + expertTokenFlagSize + SIZE_16 * LENGTH_1024 * LENGTH_1024;
+    }
     return ge::GRAPH_SUCCESS;
 }
 
@@ -397,7 +402,9 @@ ge::graphStatus MoeInitRoutingV2TilingBase::PostTiling()
     context_->SetBlockDim(aivNum);
     size_t *currentWorkspace = context_->GetWorkspaceSizes(1);
     currentWorkspace[0] = workspaceSize_;
-    context_->SetLocalMemorySize(aicoreParams_.ubSize);
+    if (regBase) {
+        context_->SetLocalMemorySize(aicoreParams_.ubSize);
+    }
     moeInitRoutingTilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(),
                                           context_->GetRawTilingData()->GetCapacity());
     context_->GetRawTilingData()->SetDataSize(moeInitRoutingTilingData.GetDataSize());
