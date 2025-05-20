@@ -98,6 +98,16 @@ public:
             tilingData.emptyTensorTilingData.set_singleCoreDkNum(dkNum / aivNum + 1);
             tilingData.emptyTensorTilingData.set_tailCoreDkNum(dkNum / aivNum);
         }
+        uint64_t dvNum = static_cast<uint64_t>(context->GetOutputShape(OUTPUT_IDX_DV)->GetStorageShape().GetShapeSize());
+        if (dvNum % aivNum == 0) {
+            tilingData.emptyTensorTilingData.set_formerDvNum(aivNum);
+            tilingData.emptyTensorTilingData.set_singleCoreDvNum(dvNum / aivNum);
+            tilingData.emptyTensorTilingData.set_tailCoreDvNum(0);
+        } else {
+            tilingData.emptyTensorTilingData.set_formerDvNum(dvNum % aivNum);
+            tilingData.emptyTensorTilingData.set_singleCoreDvNum(dvNum / aivNum + 1);
+            tilingData.emptyTensorTilingData.set_tailCoreDvNum(dvNum / aivNum);
+        }
         const gert::StorageShape *dpseShape = context->GetOutputShape(OUTPUT_IDX_DPSE);
         uint64_t dpseNum = (dpseShape == nullptr) ? 0 : static_cast<uint64_t>(dpseShape->GetStorageShape().GetShapeSize());
         if (dpseNum % aivNum == 0) {

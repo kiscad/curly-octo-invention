@@ -25,12 +25,15 @@ namespace optiling {
 BEGIN_TILING_DATA_DEF(EmptyTensorTilingData)
 TILING_DATA_FIELD_DEF(uint32_t, formerDqNum);
 TILING_DATA_FIELD_DEF(uint32_t, formerDkNum);
+TILING_DATA_FIELD_DEF(uint32_t, formerDvNum);
 TILING_DATA_FIELD_DEF(uint32_t, formerDpseNum);
 TILING_DATA_FIELD_DEF(uint32_t, res);
 TILING_DATA_FIELD_DEF(uint64_t, singleCoreDqNum);
 TILING_DATA_FIELD_DEF(uint64_t, tailCoreDqNum);
 TILING_DATA_FIELD_DEF(uint64_t, singleCoreDkNum);
 TILING_DATA_FIELD_DEF(uint64_t, tailCoreDkNum);
+TILING_DATA_FIELD_DEF(uint64_t, singleCoreDvNum);
+TILING_DATA_FIELD_DEF(uint64_t, tailCoreDvNum);
 TILING_DATA_FIELD_DEF(uint64_t, singleCoreDpseNum);
 TILING_DATA_FIELD_DEF(uint64_t, tailCoreDpseNum);
 END_TILING_DATA_DEF;

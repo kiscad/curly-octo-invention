@@ -17,6 +17,7 @@
 #define FLASH_ATTENTION_SCORE_GRAD_ENTRY_REGBASE_H_
 
 #include "common.h"
+#include "flash_attention_score_grad_empty_tensor_regbase.h"
 #include "flash_attention_score_grad_s1s2_bn2_regbase.h"
 #include "flash_attention_score_grad_s1s2_bn2gs1s2_regbase.h"
 #include "flash_attention_score_grad_s1s2_bn2gs1s2_post_regbase.h"
@@ -152,6 +153,15 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
     __gm__ uint8_t *user = GetUserWorkspace(workspace);
 
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
+    // 空tensor
+    if (TILING_KEY_IS(90)) {
+        GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreGradTilingData, tiling_data_in, tiling_data);
+        const FlashAttentionScoreGradTilingData *__restrict tilingData = &tiling_data_in;
+        FlashAttentionScoreGradEmptyTensorRegbase<DTYPE_DQ> op;
+        op.Init(dq, dk, dv, dpse, tilingData);
+        op.Process();
+        return;
+    }
 #if (ORIG_DTYPE_QUERY == DT_FLOAT) // FP32
     TILING_KEY_IS(11000100006430000100UL);
     TILING_KEY_IS(11000110006430000100UL);
