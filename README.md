@@ -76,6 +76,9 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   |   ├── moe_init_routing_v2                    # 训练/推理MoeInitRoutingV2算子源代码
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── moe*.*                             # MoeInitRoutingV2算子Kernel源文件
+  |   |   ├── nsa_compress_attention_infer           # 推理NsaCompressAttentionInfer算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── nsa_compress_attention_infer*.*    # NsaCompressAttentionInfer算子kernel源文件
   |   |   ├── nsa_selected_attention                 # 训练NsaSelectedAttention算子源代码
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── nsa_selected_attention*.*          # NsaSelectedAttention算子Kernel源文件
@@ -123,6 +126,7 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | MlaProlog                  | Multi-Head Latent Attention前处理的计算。                  | [MlaProlog](./docs/MlaProlog.md)   |
 | NsaCompress                | Native Sparse Attention中的Compress操作。                  | [NsaCompress](./docs/NsaCompress.md)   |
 | MoeInitRoutingV2           | 在Moe网络中使用，根据TopKSoftmax的结果计算Routing。       | [MoeInitRoutingV2](./docs/MoeInitRoutingV2.md)   |
+| NsaCompressAttentionInfer  | Native Sparse Attention推理过程中，Compress Attention的计算。| [NsaCompressAttentionInfer](./docs/NsaCompressAttentionInfer.md)     |
 | NsaSelectedAttention       | 训练场景下，实现NativeSparseAttention算法中selected-attention（选择注意力）的计算    | [NsaSelectedAttention](./docs/NsaSelectedAttention.md)   |
 | NsaSelectedAttentionGrad   | 训练场景下，实现NativeSparseAttention算法中selected-attention（选择注意力）的反向计算。       | [NsaSelectedAttentionGrad](./docs/NsaSelectedAttentionGrad.md)   |
 
