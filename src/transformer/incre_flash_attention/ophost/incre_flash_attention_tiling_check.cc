@@ -805,6 +805,15 @@ bool IFATiling::EnableCubeViewMM()
             return false;
         }
     }
+
+    if (pageAttentionFlag_ && layOutStr == "BNSD") {
+        bool quantFlag = antiQuantFlag_ && (antiquantMode_ == PER_CHANNEL_MODE) && (inputQType_ == ge::DT_FLOAT16 || inputQType_ == ge::DT_BF16) && (inputKvType_ == ge::DT_INT8);
+        bool noQuantFlag = (inputQType_ == ge::DT_FLOAT16 && inputKvType_ == ge::DT_FLOAT16) || (inputQType_ == ge::DT_BF16 && inputKvType_ == ge::DT_BF16);
+        if (quantFlag || noQuantFlag) {
+            return true;
+        }
+    }
+
     return false;
 }
 
