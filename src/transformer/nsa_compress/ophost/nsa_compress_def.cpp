@@ -43,7 +43,7 @@ public:
             .DataType({ge::DT_FLOAT16, ge::DT_BF16})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
-        this->Attr("layoutOptional").String();
+        this->Attr("layoutOptional").AttrType(OPTIONAL).String("TND");
         this->Attr("compressBlockSize").Int();
         this->Attr("compressStride").Int();
         this->Attr("actSeqLenType").Int();
