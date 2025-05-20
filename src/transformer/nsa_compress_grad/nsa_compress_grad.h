@@ -32,6 +32,7 @@ using namespace AscendC;
 
 constexpr uint32_t BLOCK_16 = 16;
 constexpr uint32_t ONE_KILO = 1024;
+constexpr bool deterministicFlag = true;
 
 template <typename T>
 class NsaCompressGradND {
@@ -72,6 +73,7 @@ private:
     __aicore__ inline void MoveWtGrad();
     __aicore__ inline void PresetFlag();
     __aicore__ inline void ClearPresetFlag();
+    __aicore__ inline void DeterministicComputeSumWtGrad();
 
 private:
     TPipe *pipe_;
@@ -100,6 +102,8 @@ private:
     LocalTensor<float> transInputGradPong_;
     LocalTensor<T> halfTransInputGradPing_;
     LocalTensor<T> halfTransInputGradPong_;
+    LocalTensor<float> transDeterministicWtGrad_;
+    LocalTensor<T> halfTransDeterministicWtGrad_;
     LocalTensor<float> transWtGrad_;
     LocalTensor<T> halfTransWtGrad_;
 
@@ -244,8 +248,14 @@ __aicore__ inline void NsaCompressGradND<T>::InitBuffers() {
     halfTransInputGradPing_ = ubTBuf.GetWithOffset<T>(maxInputNum, maxInputNum * sizeof(float));
     halfTransInputGradPong_ = ubTBuf.GetWithOffset<T>(maxInputNum, maxInputNum * sizeof(float) * 2);
 
-    transWtGrad_ = ubTBuf.GetWithOffset<float>(headNum_ * blockSize_, 0);
-    halfTransWtGrad_ = ubTBuf.GetWithOffset<T>(headNum_ * blockSize_, 0);
+    if (deterministicFlag){
+        transDeterministicWtGrad_ = ubTBuf.GetWithOffset<float>(headNum_ * coreNum_ * (blockSize_ / coreNum_ + 1), 0);
+        halfTransDeterministicWtGrad_ = ubTBuf.GetWithOffset<T>(headNum_ * coreNum_ * (blockSize_ / coreNum_ + 1), 0);
+    } else {
+        transWtGrad_ = ubTBuf.GetWithOffset<float>(headNum_ * blockSize_, 0);
+        halfTransWtGrad_ = ubTBuf.GetWithOffset<T>(headNum_ * blockSize_, 0);
+    }
+
 }
 
 template <typename T>
@@ -406,9 +416,14 @@ template<typename T>
 __aicore__ inline void NsaCompressGradND<T>::CopyOutWtGrad(uint32_t offsetWt, uint32_t size) {
     WaitFlag<HardEvent::V_MTE3>(EVENT_ID3);
     DataCopyExtParams dataCopyParams{1, static_cast<uint32_t>(size * sizeof(float)), 0, 0, 0};
-    AscendC::SetAtomicAdd<float>();
-    DataCopyPad(wtGradAtomicWs_[offsetWt], inputFp32Ub_, dataCopyParams);
-    AscendC::SetAtomicNone();
+    if (deterministicFlag) {
+        //拷出偏移
+        DataCopyPad(wtGradAtomicWs_[offsetWt + blockSize_ * headNum_ * coreId_], inputFp32Ub_, dataCopyParams);
+    } else {
+        AscendC::SetAtomicAdd<float>();
+        DataCopyPad(wtGradAtomicWs_[offsetWt], inputFp32Ub_, dataCopyParams);
+        AscendC::SetAtomicNone();
+    }
     SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID3);
 }
 
@@ -462,7 +477,9 @@ __aicore__ inline void NsaCompressGradND<T>::MoveResult() {
         AscendC::SyncAll();
     #endif
 
-    if (coreId_ == 0) {
+    if (deterministicFlag) {
+        DeterministicComputeSumWtGrad();
+    } else if (coreId_ == 0){
         // wtGrad数量很少，一个核搬运即可
         MoveWtGrad();
     }
@@ -470,6 +487,74 @@ __aicore__ inline void NsaCompressGradND<T>::MoveResult() {
     if (isOverLap_) {
         MoveInputGrad();
     }
+}
+
+template<typename T>
+__aicore__ inline void NsaCompressGradND<T>::DeterministicComputeSumWtGrad() {
+    if (coreId_ >= blockSize_){
+        // 超出blockSize数量，当前核不参与确定性计算
+        return;
+    } else if (coreId_ >= coreNum_){
+        return;
+    }
+
+    // 进行确定性计算的多核累加
+    auto totalWeightLength = blockSize_ * headNum_;
+    auto nLengthBase = blockSize_ / coreNum_;
+    auto nLengthReminder = blockSize_ % coreNum_;
+    // 当前核从第几个数据开始算
+    auto startLengthPlus = coreId_ < nLengthReminder ? coreId_ * headNum_ : nLengthReminder * headNum_;
+    auto startLengthIdx = nLengthBase * coreId_ * headNum_ + startLengthPlus;
+    // 当前核需要处理几个数据
+    auto lengthPlus = coreId_ < nLengthReminder ? 1 : 0;
+    auto nLengthCurCore = (nLengthBase + lengthPlus) * headNum_;
+
+    auto linesNum = coreNum_;
+
+    DataCopyExtParams dataCopyParams{static_cast<uint16_t>(coreNum_), static_cast<uint32_t>(nLengthCurCore * sizeof(float)), static_cast<uint32_t>((totalWeightLength - nLengthCurCore) * sizeof(float)), 0, 0};
+    DataCopyPadExtParams<float> padParams{false, 0, 0, 0};
+    DataCopyPad(transDeterministicWtGrad_, wtGradAtomicWs_[startLengthIdx], dataCopyParams, padParams);
+
+    SetFlag<HardEvent::MTE2_V>(EVENT_ID7);
+    WaitFlag<HardEvent::MTE2_V>(EVENT_ID7);
+
+    // 记录额外行
+    auto extraLine = coreNum_ + 1;
+    while (linesNum > 1 || (extraLine > 1 && extraLine < (coreNum_ + 1))) {
+        PipeBarrier<PIPE_V>();
+        if (linesNum % 2 == 0) {
+            // 偶数，前一半加后一半
+            Add(transDeterministicWtGrad_, transDeterministicWtGrad_, transDeterministicWtGrad_[(linesNum / 2) * nLengthCurCore], linesNum / 2 * nLengthCurCore);
+        } else {
+            // 奇数，总行数减一后前一半加后一半
+            // 判断行数减一后是否大于1，如果是则相加
+            if (linesNum > 1) {
+                Add(transDeterministicWtGrad_, transDeterministicWtGrad_, transDeterministicWtGrad_[(linesNum / 2) * nLengthCurCore], linesNum / 2 * nLengthCurCore);
+            }
+            // 如果之前存在额外行
+            if (extraLine <= coreNum_) {
+                PipeBarrier<PIPE_V>();
+                Add(transDeterministicWtGrad_[(linesNum / 2) * nLengthCurCore], transDeterministicWtGrad_[(linesNum - 1) * nLengthCurCore], transDeterministicWtGrad_[(extraLine - 1) * nLengthCurCore], nLengthCurCore);
+                extraLine = linesNum / 2 + 1;
+            } else {
+                // 否则记录额外行
+                extraLine = linesNum;
+            }
+        }
+        linesNum = linesNum / 2;
+    }
+
+    PipeBarrier<PIPE_V>();
+
+    // 每个核结果原地cast
+    CastByCondition(halfTransDeterministicWtGrad_, transDeterministicWtGrad_, headNum_, true);
+    PipeBarrier<PIPE_V>();
+    SetFlag<HardEvent::V_MTE3>(EVENT_ID7);
+    WaitFlag<HardEvent::V_MTE3>(EVENT_ID7);
+    
+    //copyout
+    DataCopyExtParams copyOutParams{1, static_cast<uint32_t>(headNum_ * sizeof(T)), 0, 0, 0};
+    DataCopyPad(weightGradGm_[headNum_ * coreId_], halfTransDeterministicWtGrad_, copyOutParams);
 }
 
 template<typename T>
