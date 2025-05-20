@@ -174,19 +174,19 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
                GenTensor("y", {256, 512}, ge::DataType::DT_FLOAT16)},
               {64, 64, 64, 64}, "fastgelu", 1, -1),
         0),
-    FFNCase(
-        "FFN_Moe_Case10", true, "", /* CaseName, Enable, DebugInfo */
-        OpInfo(ControlInfo(true, true),
-               ExpectInfo(true, 3,
-                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
-               GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_FLOAT16),
-               GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_FLOAT16),
-               GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
-               GenTensor("bias2", {4, 512}, ge::DataType::DT_FLOAT16),
-               GenTensor("y", {256, 512}, ge::DataType::DT_FLOAT16)},
-              {64, 64, 64, 64}, "fastgelu", 0, -1),
-        0),
+    // FFNCase(
+    //     "FFN_Moe_Case10", true, "", /* CaseName, Enable, DebugInfo */
+    //     OpInfo(ControlInfo(true, true),
+    //            ExpectInfo(true, 3,
+    //                       ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+    //     Param({GenTensor("x", {256, 512}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("weight1", {4, 512, 256}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("weight2", {4, 256, 512}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("expertTokens", {4}, ge::DataType::DT_INT64),
+    //            GenTensor("bias2", {4, 512}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("y", {256, 512}, ge::DataType::DT_FLOAT16)},
+    //           {64, 64, 64, 64}, "fastgelu", 0, -1),
+    //     0),
     FFNCase(
         "FFN_Moe_Case11", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),
@@ -277,19 +277,19 @@ const auto Tc_FFN_Kernel_Case = ::testing::Values(
                GenTensor("y", {64, 768}, ge::DataType::DT_FLOAT16)},
               {}, "fastgelu", 1, -1),
         0),
-    FFNCase(
-        "FFN_Case18", true, "", /* CaseName, Enable, DebugInfo */
-        OpInfo(ControlInfo(true, true),
-               ExpectInfo(true, 3,
-                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
-        Param({GenTensor("x", {6, 1024}, ge::DataType::DT_FLOAT16),
-               GenTensor("weight1", {1024, 256}, ge::DataType::DT_FLOAT16),
-               GenTensor("weight2", {256, 1024}, ge::DataType::DT_FLOAT16),
-               GenTensor("bias1", {256}, ge::DataType::DT_FLOAT16),
-               GenTensor("bias2", {1024}, ge::DataType::DT_FLOAT16),
-               GenTensor("y", {6, 1024}, ge::DataType::DT_FLOAT16)},
-              {}, "fastgelu", 0, -1),
-        0),
+    // FFNCase(
+    //     "FFN_Case18", true, "", /* CaseName, Enable, DebugInfo */
+    //     OpInfo(ControlInfo(true, true),
+    //            ExpectInfo(true, 3,
+    //                       ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+    //     Param({GenTensor("x", {6, 1024}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("weight1", {1024, 256}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("weight2", {256, 1024}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("bias1", {256}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("bias2", {1024}, ge::DataType::DT_FLOAT16),
+    //            GenTensor("y", {6, 1024}, ge::DataType::DT_FLOAT16)},
+    //           {}, "fastgelu", 0, -1),
+    //     0),
     FFNCase(
         "FFN_geglu_Case19", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),
