@@ -1594,6 +1594,10 @@ ge::graphStatus IFATilingV2::ProcessAntiQuant() {
     }
   } else {
     OPS_LOG_D(context_->opName, "KeyAntiquant/valueAntiquant is not split mode.");
+    OPS_ERR_IF((inputKvType_ == ge::DT_HIFLOAT8 || inputKvType_ == ge::DT_FLOAT8_E5M2 || inputKvType_ == ge::DT_FLOAT8_E4M3FN ||
+                inputKvType_ == ge::DT_FLOAT4_E2M1 || inputKvType_ == ge::DT_FLOAT4_E1M2),
+                OPS_LOG_E(context_->opName, "When input key/value dataType is fp8/hifp8/fp4, keyAntiquant/valueAntiquant must be split mode."),
+                return ge::GRAPH_FAILED);
     if (context_->antiquantMode != nullptr) {
       antiquantMode_ = *context_->antiquantMode;
     }
