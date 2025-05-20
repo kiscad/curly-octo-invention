@@ -64,15 +64,18 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── incre_flash_attention*.*           # IFA算子kernel源文件
   |   |   ├── prompt_flash_attention                 # 推理PFA算子源代码
-  |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
-  |   |       ├── prompt_flash_attention*.*          # PFA算子Kernel源文件
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── prompt_flash_attention*.*          # PFA算子Kernel源文件
   |   |   ├── mla_prolog                             # 推理MlaProlog算子源代码
-  |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
-  |   |       ├── mla_prolog*.*                      # MlaProlog算子Kernel源文件
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── mla_prolog*.*                      # MlaProlog算子Kernel源文件
   |   |   ├── moe_init_routing_v2                    # 训练/推理MoeInitRoutingV2算子源代码
-  |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
-  |   |       ├── moe*.*                             # MoeInitRoutingV2算子Kernel源文件
-  |   |   ├── nsa_selected_attention_grad                    # 训练/推理MoeInitRoutingV2算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── moe*.*                             # MoeInitRoutingV2算子Kernel源文件
+  |   |   ├── nsa_selected_attention                 # 训练NsaSelectedAttention算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── nsa_selected_attention*.*          # NsaSelectedAttention算子Kernel源文件
+  |   |   ├── nsa_selected_attention_grad            # 训练NsaSelectedAttentionGrad算子源代码
   |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |       ├── nsa_selected_attention_grad*.*     # NsaSelectedAttentionGrad算子Kernel源文件
   |   |
@@ -115,7 +118,9 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | PromptFlashAttentionV3     | 相较于PromptFlashAttentionV2新增支持指定精度模式特性。       | [PromptFlashAttentionV3](./docs/PromptFlashAttentionV3.md)   |
 | MlaProlog                  | Multi-Head Latent Attention前处理的计算。                  | [MlaProlog](./docs/MlaProlog.md)   |
 | MoeInitRoutingV2           | 在Moe网络中使用，根据TopKSoftmax的结果计算Routing。       | [MoeInitRoutingV2](./docs/MoeInitRoutingV2.md)   |
+| NsaSelectedAttention       | 训练场景下，实现NativeSparseAttention算法中selected-attention（选择注意力）的计算    | [NsaSelectedAttention](./docs/NsaSelectedAttention.md)   |
 | NsaSelectedAttentionGrad   | 训练场景下，实现NativeSparseAttention算法中selected-attention（选择注意力）的反向计算。       | [NsaSelectedAttentionGrad](./docs/NsaSelectedAttentionGrad.md)   |
+
 
 ## 环境准备<a name="1"></a>
 

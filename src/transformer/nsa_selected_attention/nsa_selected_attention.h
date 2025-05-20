@@ -287,11 +287,10 @@ __aicore__ inline void NsaSelectedAttention<INPUT_T>::InitBuffer()
     this->selectVBufferUB = vecQue.GetWithOffset<INPUT_T>(this->selectedBlockSize * this->dimV, ubOffset);
     ubOffset += this->selectedBlockSize * this->dimV * sizeof(INPUT_T);
     // softmax calc ub
+    // softmaxResUb, bmm1ResUb UB复用
+    this->softmaxResUb = vecQue.GetWithOffset<INPUT_T>(this->gSize * this->selectedLength, ubOffset);
     this->bmm1ResUb = vecQue.GetWithOffset<float>(this->gSize * this->selectedLength, ubOffset);
     ubOffset += this->gSize * this->selectedLength * sizeof(float);
-
-    this->softmaxResUb = vecQue.GetWithOffset<INPUT_T>(this->gSize * this->selectedLength, ubOffset);
-    ubOffset += this->gSize * this->selectedLength * sizeof(INPUT_T);
 
     this->sumUb = vecQue.GetWithOffset<float>(this->gSize * SOFTMAX_REDUCE_SIZE, ubOffset);
     ubOffset += this->gSize * SOFTMAX_REDUCE_SIZE * sizeof(float);
@@ -485,7 +484,7 @@ __aicore__ inline void NsaSelectedAttention<INPUT_T>::ProcessSoftmax(SplitExtraI
             this->tilingData->softmaxTilingData,
             softmaxShapeInfo);
     AscendC::PipeBarrier<PIPE_V>();
-    Cast(softmaxResUb, bmm1ResUb, RoundMode::CAST_RINT, copyLength);
+    Cast(softmaxResUb, bmm1ResUb, RoundMode::CAST_ROUND, copyLength);
 
     // softmax res --> workspace
     AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(eventIdVToMte3);
