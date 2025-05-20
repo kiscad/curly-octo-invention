@@ -230,7 +230,8 @@ ge::graphStatus IFATiling::QKVPreProcess()
             OPS_LOG_E(context_->opName, "H should be an interger multiple of numHeads"),
             return ge::GRAPH_FAILED);
         sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
-        headDim_ = context_->query.shape->GetStorageShape().GetDim(2) / numHeads_; // 2, dim of H
+        headDim_ = context_->query.shape->GetStorageShape().GetDim(2) / numHeads_; // 2, QK dim of H
+        headDimV_ = context_->value.shape->GetStorageShape().GetDim(2) / numKvHeads_; // 2, V dim of H
         sOfHeadnum = numHeads_;
         uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
         if ((*context_->kvHeadNums) && (kDimNum == 3U)) { // 3, dim of kv when the layout of kv is BSH
@@ -239,7 +240,8 @@ ge::graphStatus IFATiling::QKVPreProcess()
     } else if (layout == "BSND") {
         inputLayout_ = IfaLayout::BSH_BSND;
         sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);   // 1, dim of S
-        headDim_ = context_->query.shape->GetStorageShape().GetDim(3);   // 3, dim of D
+        headDim_ = context_->query.shape->GetStorageShape().GetDim(3);   // 3, QK dim of D
+        headDimV_ = context_->value.shape->GetStorageShape().GetDim(3);   // 3, V dim of D
         sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(2); // 2, dim of N
     } else if (layout == "BNSD") {
         inputLayout_ = IfaLayout::BNSD;
@@ -261,8 +263,13 @@ ge::graphStatus IFATiling::QKVPreProcess()
     }
     if (inputKvType_ == ge::DT_INT4) {
         headDimAlign_ = Align(headDim_, KVINT4_BYTE_BLOCK); // 元素个数按照基本块大小对齐
+        headDimVAlign_ = headDimAlign_;
     } else {
         headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
+        if (headDimV_ == 0U) {
+            headDimV_ = headDim_;
+        }
+        headDimVAlign_ = Align(headDimV_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
     }
 
     OPS_ERR_IF((context_->queryRope.tensor != nullptr && context_->keyRope.tensor == nullptr),
@@ -315,6 +322,11 @@ ge::graphStatus IFATiling::InputAttrsPreProcess()
             context_->blockTable.tensor->GetStorageShape().GetShapeSize() == 0,
             OPS_LOG_E(context_->opName, "check blockTable shape failed, blockTable shapeSize is zero."),
             return ge::GRAPH_FAILED);
+    }
+
+    // achieve windowSize when sliding
+    if (context_->windowSize != nullptr) {
+        windowSize_ = *context_->windowSize;
     }
 
     if (context_->softmaxLseFlag != nullptr) {
@@ -1100,11 +1112,12 @@ ge::graphStatus IFATiling::ProcessBlockTable()
     }
 
     // gm到l1，copynd2nz的srcDValue最大支持65535
-    if ((inputLayout_ == IfaLayout::BSH_BSND) && (numKvHeads_ * headDim_ > COPYND2NZ_SRC_STRIDE_LIMITATION)) { // 0: BSH
+    if ((inputLayout_ == IfaLayout::BSH_BSND) && (numKvHeads_ * headDim_ > COPYND2NZ_SRC_STRIDE_LIMITATION)
+                                && (numKvHeads_ * headDimV_ > COPYND2NZ_SRC_STRIDE_LIMITATION)) { // 0: BSH
         OPS_LOG_E(context_->opName,
-            "When input kvcache layout is BSH, the N * D of kvcache is %u, "
+            "When input kvcache layout is BSH, the N * D of kcache is %u, the N * D of vcache is %u, "
             "exceeds the maximum limit (%u) of the datacopy instruction.",
-            numKvHeads_ * headDim_, COPYND2NZ_SRC_STRIDE_LIMITATION);
+            numKvHeads_ * headDim_, numKvHeads_ * headDimV_, COPYND2NZ_SRC_STRIDE_LIMITATION);
         return ge::GRAPH_FAILED;
     }
 
@@ -1609,7 +1622,7 @@ bool IFATiling::CalcUbBmm()
         }
     }
     mmResUbSize_ = msdIterNum_ * sInnerSizeAlign_ * cubeMSize;
-    bmm2ResUbSize_ = msdIterNum_ * headDimAlign_ * cubeMSize;
+    bmm2ResUbSize_ = static_cast<size_t>(msdIterNum_ * headDimVAlign_ * cubeMSize);
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
         SetDealBN2Num();
         mmResUbSize_ *= dealBN2Num_;
@@ -1692,7 +1705,7 @@ ge::graphStatus IFATiling::CalcWorkSpace()
         }
     }
     if (splitKVFlag_) {
-        auto accumOutSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_;
+        auto accumOutSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimVAlign_;
         auto logSumExpSize = 2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);
         workspaceSize_ += (accumOutSize + logSumExpSize) * blockTypeSize_;
         if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
@@ -1744,6 +1757,7 @@ void IFATiling::FillTilingBaseParams()
     tilingData_->baseParams.set_seqSize(sMax_);
     tilingData_->baseParams.set_qSeqSize(qSeqSize_);
     tilingData_->baseParams.set_headSize(headDim_);
+    tilingData_->baseParams.set_headSizeV(headDimV_);
     tilingData_->baseParams.set_blockSize(blockSize_);
     tilingData_->baseParams.set_maxBlockNumPerBatch(maxBlockNumPerBatch_);
     tilingData_->baseParams.set_scaleValue(scaleValue_);
@@ -1769,6 +1783,7 @@ void IFATiling::FillTilingBaseParams()
     tilingData_->baseParams.set_totalBlockNum(totalBlockNum_);
     tilingData_->baseParams.set_antiqSeqSize(antiqSeqSize_);
     tilingData_->baseParams.set_sparseMode(sparseMode_);
+    tilingData_->baseParams.set_windowSize(windowSize_);
 }
 
 // for flash decode
@@ -1785,7 +1800,7 @@ void IFATiling::FillTilingSplitKV()
         sInnerLoopSize_ = Align(sInnerLoopSize_, 2U);
     }
     tilingData_->splitKVParams.set_sInnerLoopSize(sInnerLoopSize_);
-    tilingData_->splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_);
+    tilingData_->splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimVAlign_);
     tilingData_->splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *
                                                  (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
     if (!splitKVFlag_) {
@@ -1935,12 +1950,12 @@ bool IFATiling::GetBmm2Tiling(const matmul_tiling::DataType &kvType, const uint3
                       matmul_tiling::DataType::DT_FLOAT);
     }
     // (m, n, k) (so, d, si)
-    bmm2.SetShape(M, headDim_, sInnerSize_);
+    bmm2.SetShape(M, headDimV_, sInnerSize_);
     // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
     if (inputLayout_ == IfaLayout::BSH_BSND) {
-        bmm2.SetOrgShape(M, headDim_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
+        bmm2.SetOrgShape(M, headDimV_ * numKvHeads_, sInnerSizeAlign_, seqSize_);
     } else {
-        bmm2.SetOrgShape(M, headDim_, sInnerSizeAlign_, seqSize_);
+        bmm2.SetOrgShape(M, headDimV_, sInnerSizeAlign_, seqSize_);
     }
     bmm2.SetBias(false);
     OPS_ERR_IF((bmm2.SetFixSplit(std::min(Align(M, 16U), MAX_MATMUL_BASE_M)) == -1),
@@ -2492,6 +2507,7 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .keyAntiquantMode = nullptr,
                                           .valueAntiquantMode = nullptr,
                                           .sparseMode = nullptr,
+                                          .windowSize = nullptr,
                                           .workSpaces = nullptr,
                                           .kCache = {nullptr},
                                           .vCache = {nullptr},

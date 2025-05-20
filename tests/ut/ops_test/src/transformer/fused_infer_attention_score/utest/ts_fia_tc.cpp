@@ -1271,3 +1271,29 @@ TEST_F(Ts_Fia_Ascend910B1, case_deepseek_mla_kv_nz_bsnd) // for mla kv nz
     cs.mOpInfo.mExp.mSuccess = true;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
+
+TEST_F(Ts_Fia_Ascend910B1, case_ifa_sliding_pa_kv_unequal_bsh) // for IFA sliding page attention
+{
+    FiaCase cs;
+    cs.mParam.b = 4;
+    cs.mParam.s = 1;
+    cs.mParam.layout = "BSH";
+    cs.mParam.numHeads = 1;
+    cs.mParam.kvNumHeads = 1;
+    cs.mParam.blockSize = 128;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.sparse_mode = 0;
+    cs.mParam.pre_tokens = 128;
+    cs.mParam.key_antiquant_mode = 0;
+    cs.mParam.value_antiquant_mode = 0;
+    cs.mParam.kvDataType = ge::DT_FLOAT16;
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {4, 1, 192}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.key = Tensor("key", {64, 128, 192}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.value = Tensor("value", {64, 128, 128}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.attentionOut = Tensor("attentionOut", {4, 1, 128}, "BSH", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.actualSeqLengthsKV = Tensor("actualSeqLengthsKV", {32}, "B", ge::DT_INT64, ge::FORMAT_ND);
+    cs.blocktable = Tensor("blockTable", {32, 2}, "BSH", ge::DT_INT32, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}

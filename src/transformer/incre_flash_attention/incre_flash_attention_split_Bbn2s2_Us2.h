@@ -159,19 +159,26 @@ public:
         uint32_t bmm1TensorBAddrLow = bmm1LocalInfo.GetValue(4);
         uint32_t bmm1BlockTableAddrHigh = bmm1LocalInfo.GetValue(5);
         uint32_t bmm1BlockTableAddrLow = bmm1LocalInfo.GetValue(6);
+        uint32_t slidingFlag = bmm1LocalInfo.GetValue(7);
+        uint32_t slidingBeginOffset = bmm1LocalInfo.GetValue(8);
         uint64_t bmm1TensorBAddr =
             (static_cast<uint64_t>(bmm1TensorBAddrHigh) << 32) | static_cast<uint64_t>(bmm1TensorBAddrLow);
         uint64_t bmm1BlockTableAddr =
             (static_cast<uint64_t>(bmm1BlockTableAddrHigh) << 32) | static_cast<uint64_t>(bmm1BlockTableAddrLow);
 
         uint32_t startRow = col * bmm1BaseN;                                  // 在single块内偏移
-        uint64_t curSeqIdx = s2BatchOffset + startRow;
+        uint64_t curSeqIdx = s2BatchOffset + slidingBeginOffset + startRow;
         uint32_t copyFinishRowCnt = 0;
         uint64_t bmm1N2Offset = 0;
         if constexpr (LAYOUT_T == LAYOUT::BSH) {
             bmm1N2Offset = bmm1N2Idx * headSize;
         } else {
             bmm1N2Offset = bmm1N2Idx * headSize * kvCacheBlockSize;
+        }
+
+        uint32_t slidingBeginOffsetInBlock = 0;
+        if (slidingFlag == 1) {
+            slidingBeginOffsetInBlock = slidingBeginOffset % kvCacheBlockSize;
         }
 
         GlobalTensor<KV_T> src;
@@ -199,13 +206,13 @@ public:
 
             uint32_t baseRowOffsetInSingle = col * bmm1BaseN; // 当前base起始点在single中偏移
             // 处理大包搬运时baseN < blocksize的情况，且需要考虑多组col共用某个block
-            uint32_t baseRowOffsetInBlock = (baseRowOffsetInSingle + copyFinishRowCnt) % kvCacheBlockSize;
+            uint32_t baseRowOffsetInBlock = (baseRowOffsetInSingle + copyFinishRowCnt + slidingBeginOffsetInBlock) % kvCacheBlockSize;
             // 大包模式，非尾块情况下useN = stepN * baseN，尾块情况下补齐 dstNzC0Stride 时需要16元素对齐
 
             uint32_t alignedUseN = ((useN - 1 + ALIGN_BLOCK_SIZE) / ALIGN_BLOCK_SIZE) * ALIGN_BLOCK_SIZE;
 
             if (bmm1BaseN == kvCacheBlockSize) { // bmm1BaseN = kvCacheBlockSize时不需要考虑k方向step，一次拷贝效率更高
-                CopyND2NZ(dst[copyFinishRowCnt * blockElementCnt], src[srcOffset + row * bmm1BaseK], 0, 0,
+                CopyND2NZ(dst[copyFinishRowCnt * blockElementCnt], src[srcOffset + row * bmm1BaseK], baseRowOffsetInBlock, 0,
                           currentCopyRowCnt, useK, bmm1Kb, 1, 0, 0, alignedUseN);
             } else {
                 for (int i = 0; i < bmm1StepKb; i++) { // K方向多Step
@@ -263,14 +270,21 @@ public:
         uint32_t bmm2TensorBAddrLow = bmm2LocalInfo.GetValue(4);
         uint32_t bmm2BlockTableAddrHigh = bmm2LocalInfo.GetValue(5);
         uint32_t bmm2BlockTableAddrLow = bmm2LocalInfo.GetValue(6);
+        uint32_t slidingFlag = bmm2LocalInfo.GetValue(7);
+        uint32_t slidingBeginOffset = bmm2LocalInfo.GetValue(8);
         uint64_t bmm2TensorBAddr =
             (static_cast<uint64_t>(bmm2TensorBAddrHigh) << 32) | static_cast<uint64_t>(bmm2TensorBAddrLow);
         uint64_t bmm2BlockTableAddr =
             (static_cast<uint64_t>(bmm2BlockTableAddrHigh) << 32) | static_cast<uint64_t>(bmm2BlockTableAddrLow);
 
         uint32_t startRow = row * bmm2BaseK;
-        uint64_t curSeqIdx = s2BatchOffset + startRow;
+        uint64_t curSeqIdx = s2BatchOffset + slidingBeginOffset + startRow;
         uint32_t copyFinishRowCnt = 0;
+        uint32_t slidingBeginOffsetInBlock = 0;
+        if (slidingFlag == 1) {
+            headSize = allTilingData.baseParams.headSizeV;
+            slidingBeginOffsetInBlock = slidingBeginOffset % kvCacheBlockSize;
+        }
         uint64_t bmm2N2Offset = 0;
         if constexpr (LAYOUT_T == LAYOUT::BSH) {
             bmm2N2Offset = bmm2N2Idx * headSize;
@@ -309,7 +323,7 @@ public:
             uint32_t baseRowOffsetInSingle = row * bmm2BaseK;
             // 考虑一组stepK * baseK 跨多个block情况
             // 1. stepK * baseK的起点在block起始，但拷贝跨block  2. stepK * baseK的起点在block中间位置，但拷贝跨block
-            uint32_t baseRowOffsetInBlock = (baseRowOffsetInSingle + copyFinishRowCnt) % kvCacheBlockSize;
+            uint32_t baseRowOffsetInBlock = (baseRowOffsetInSingle + copyFinishRowCnt + slidingBeginOffsetInBlock) % kvCacheBlockSize;
 
             // MDL下，每次回调拷贝一组step*base，每次都是从头开始拷贝，只需要关注copyFinishRowCnt
             uint32_t dstOffset = copyFinishRowCnt * blockElementCnt;
@@ -479,6 +493,11 @@ protected:
     uint32_t kvPaddingFlag = 0;
     uint64_t kvPaddingBeginOffset = 0;
 
+    // sliding
+    uint32_t kvSlidingFlag = 0;
+    uint64_t kvSlidingBeginOffset = 0;
+    int64_t windowSize = -1;
+
     // for workspace pingpong
     const uint32_t dbWorkspaceRatio = 1;
 
@@ -513,6 +532,8 @@ protected:
     uint64_t kvSeqSize = 0ULL;
     uint64_t headDim = 0ULL;
     uint64_t headDimAlign = 0ULL;
+    uint64_t headDimV = 0ULL;
+    uint64_t headDimVAlign = 0ULL;
 
     // 是否返回lse
     bool softmaxLseFlag;
@@ -530,8 +551,14 @@ protected:
     uint32_t pseMaskSizeAlign = 0U;
     // offset
     uint64_t tensorACoreOffset = 0ULL;
+    uint64_t tensorOutCoreOffset = 0ULL;
+
     uint64_t tensorBCoreOffset = 0ULL;
     uint64_t tensorBOffset = 0ULL;
+
+    uint64_t tensorBValueCoreOffset = 0ULL;
+    uint64_t tensorBValueOffset = 0ULL;
+
     uint64_t valueOffset = 0ULL;
     uint64_t attenOutOffset = 0ULL;
     uint64_t antiqParamOffset = 0ULL;
@@ -773,13 +800,24 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     gSize = tilingData->baseParams.nNumOfQInOneGroup;
     kvSeqSize = tilingData->baseParams.seqSize;
     headDim = tilingData->baseParams.headSize;
+    headDimV = headDim; // default
     batchContinuous = tilingData->baseParams.batchContinuousFlag;
     msdIterNum = tilingData->baseParams.msdIterNum;
     antiquantPerTensorFlag = tilingData->baseParams.antiquantPerTensorFlag;
     antiquantPerHeadFlag = (tilingData->baseParams.antiquantPerHeadFlag == 1);
     antiquantParamsInPagedAttentionFlag = (tilingData->baseParams.antiquantParamsInPagedAttentionFlag == 1);
 
+    // get window size when sliding
+    windowSize = tilingData->baseParams.windowSize;
+    kvSlidingFlag = windowSize > 0 ? 1 : 0;
+
+    if constexpr (PAGE_ATTENTION) {
+        if (kvSlidingFlag == 1) {
+            headDimV = tilingData->baseParams.headSizeV;
+        }
+    }
     headDimAlign = Align(headDim, BYTE_BLOCK);
+    headDimVAlign = Align(headDimV, BYTE_BLOCK);
 
     attenMaskFlag = (tilingData->baseParams.attenMaskFlag != 0) ? true : false;
     attenMaskSize = tilingData->baseParams.attenMaskSize;
@@ -876,7 +914,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::InitAllZeroOutput(uint32_t bIdx)
 {
-    uint32_t copySize = gSize * headDim;
+    uint32_t copySize = gSize * headDimV;
     if constexpr (POST_QUANT) { // out int8
         InitAllZeroInt8Output();
     } else {
@@ -939,6 +977,18 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
         return;
     }
     curActSeqLenIsZero = false;
+
+    if constexpr (PAGE_ATTENTION) {
+        if (kvSlidingFlag == 1) {
+            int64_t startPosition = curActualSeqLen - windowSize;
+            if (startPosition > 0) {
+                curActualSeqLen = windowSize;
+            } else {
+                startPosition = 0;
+            }
+            kvSlidingBeginOffset = static_cast<uint64_t>(startPosition);
+        }
+    }
 
     int32_t remainSinnerSize = (int32_t)curActualSeqLen;
     int32_t computeSinnerSize = (int32_t)curActualSeqLen;
@@ -1355,29 +1405,39 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
     if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
         // B,1,N2,G,D
         tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
+        tensorOutCoreOffset = bIdx * qHeadNum * headDimV + n2Idx * gSize * headDimV;
         // B,S2,N2,D
         tensorBCoreOffset =
             bIdx * kvSeqSize * kvHeadNum * headDim + n2Idx * headDim + kvPaddingBeginOffset * kvHeadNum * headDim;
+        tensorBValueCoreOffset =
+            bIdx * kvSeqSize * kvHeadNum * headDimV + n2Idx * headDimV + kvPaddingBeginOffset * kvHeadNum * headDimV;
 
         if (!batchContinuous) {
             tensorBCoreOffset = n2Idx * headDim;
+            tensorBValueCoreOffset = n2Idx * headDimV;
         }
 
         if (flashDecodeFlag) {
             tensorBCoreOffset += s2Idx * sInnerLoopSize * kvHeadNum * headDim;
+            tensorBValueCoreOffset += s2Idx * sInnerLoopSize * kvHeadNum * headDimV;
         }
     } else {
         tensorACoreOffset = bIdx * qHeadNum * headDim + n2Idx * gSize * headDim;
+        tensorOutCoreOffset = bIdx * qHeadNum * headDimV + n2Idx * gSize * headDimV;
         // B,N2,S2,D
         tensorBCoreOffset =
             bIdx * kvHeadNum * kvSeqSize * headDim + n2Idx * kvSeqSize * headDim + kvPaddingBeginOffset * headDim;
+        tensorBValueCoreOffset =
+            bIdx * kvHeadNum * kvSeqSize * headDimV + n2Idx * kvSeqSize * headDimV + kvPaddingBeginOffset * headDimV;
 
         if (!batchContinuous) {
             uint64_t seqSize = SeqLenFromTensorList(bIdx);
             tensorBCoreOffset = n2Idx * seqSize * headDim;
+            tensorBValueCoreOffset = n2Idx * seqSize * headDimV;
         }
         if (flashDecodeFlag) {
             tensorBCoreOffset += s2Idx * sInnerLoopSize * headDim;
+            tensorBValueCoreOffset += s2Idx * sInnerLoopSize * headDimV;
         }
     }
 }
@@ -1448,11 +1508,13 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CalcSInnerOffsetAndParams(const ui
     if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
       // B,Si,N2,D
       tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * kvHeadNum * headDim;
+      tensorBValueOffset = tensorBValueCoreOffset + sInnerOffsetDataSize * kvHeadNum * headDimV;
     } else {
       tensorBOffset = tensorBCoreOffset + sInnerOffsetDataSize * headDim;
+      tensorBValueOffset = tensorBValueCoreOffset + sInnerOffsetDataSize * headDimV;
     }
-    attenOutOffset = tensorACoreOffset;
-    valueOffset = tensorBOffset;
+    attenOutOffset = tensorOutCoreOffset;
+    valueOffset = tensorBValueOffset;
     attenMaskOffset = attenMaskCoreOffset + sInnerOffsetDataSize;
     antiqParamOffsetPerToken = antiqKeyParamCoreOffsetPerToken + sInnerOffsetDataSize;
     if constexpr (SHARED_PREFIX) {
@@ -2072,17 +2134,17 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyAccumOu
     DataCopyExtParams copyInParams;
     DataCopyPadExtParams<T> copyInPadParams;
     copyInParams.blockCount = dealRowCount;
-    copyInParams.blockLen = headDim * sizeof(T);
+    copyInParams.blockLen = headDimV * sizeof(T);
     copyInParams.srcStride = 0;
-    copyInParams.dstStride = (headDimAlign - headDim) / BLOCK_ELEMENT_NUM;
+    copyInParams.dstStride = (headDimVAlign - headDimV) / BLOCK_ELEMENT_NUM;
 
     copyInPadParams.isPad = true;
     copyInPadParams.leftPadding = 0;
-    copyInPadParams.rightPadding = (headDimAlign - headDim) % BLOCK_ELEMENT_NUM;
+    copyInPadParams.rightPadding = (headDimVAlign - headDimV) % BLOCK_ELEMENT_NUM;
     copyInPadParams.paddingValue = 0;
 
     combineAccumOutOffset =
-        (bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum + splitKVIndex) * gSize * headDim + startRow * headDim;
+        (bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum + splitKVIndex) * gSize * headDimV + startRow * headDimV;
     DataCopyPad(accumOutLocal, accumOutGm[combineAccumOutOffset], copyInParams, copyInPadParams);
     inputQue1.EnQue(accumOutLocal);
 }
@@ -2155,11 +2217,11 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ReduceFinalRes(LocalTensor<T> &dst
     BinaryRepeatParams repeatParams;
     repeatParams.src0RepStride = 1;
     repeatParams.src0BlkStride = 0;
-    repeatParams.src1RepStride = headDimAlign / FP32_ONE_BLOCK_SIZE;
-    repeatParams.dstRepStride = headDimAlign / FP32_ONE_BLOCK_SIZE;
+    repeatParams.src1RepStride = headDimVAlign / FP32_ONE_BLOCK_SIZE;
+    repeatParams.dstRepStride = headDimVAlign / FP32_ONE_BLOCK_SIZE;
     int32_t dtypeMask = 256 / sizeof(float);
-    int32_t mulLoop = headDimAlign / dtypeMask;
-    int32_t mulRemain = headDimAlign % dtypeMask;
+    int32_t mulLoop = headDimVAlign / dtypeMask;
+    int32_t mulRemain = headDimVAlign % dtypeMask;
 
     // 第一次，mul结果直接放到dst里
     CopyAccumOutIn(0, startRow, dealRowCount);
@@ -2186,7 +2248,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ReduceFinalRes(LocalTensor<T> &dst
                 accumOutLocal[mulLoop * dtypeMask], mulRemain, dealRowCount, repeatParams);
         }
         pipe_barrier(PIPE_V);
-        Add(dst, dst, accumOutLocal, dealRowCount * headDimAlign);
+        Add(dst, dst, accumOutLocal, dealRowCount * headDimVAlign);
         pipe_barrier(PIPE_V);
         // pipe_barrier(PIPI_V)与inputQue1.FreeTensor之间没有关系，这里的PIPE_V是为了让Add和接下来的VEC指令隔开
         inputQue1.FreeTensor(accumOutLocal);
@@ -2200,17 +2262,17 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::CopyFinalRe
 {
     if constexpr (!POST_QUANT) {
         LocalTensor<OUT_T> tmpBmm2ResCastTensor = outputQue1.AllocTensor<OUT_T>();
-        uint32_t shapeArray[] = {dealRowCount, (uint32_t)headDim};
+        uint32_t shapeArray[] = {dealRowCount, (uint32_t)headDimV};
         tmpBmm2ResCastTensor.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
         if constexpr (IsSameType<OUT_T, bfloat16_t>::value) { // bf16 采取四舍六入五成双模式
-            Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_RINT, dealRowCount * headDimAlign);
+            Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_RINT, dealRowCount * headDimVAlign);
         } else {
-            Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_ROUND, dealRowCount * headDimAlign);
+            Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_ROUND, dealRowCount * headDimVAlign);
         }
 
         outputQue1.EnQue(tmpBmm2ResCastTensor);
         outputQue1.DeQue<OUT_T>();
-        Bmm2DataCopyOut(tmpBmm2ResCastTensor, startRow, dealRowCount, headDimAlign, headDim);
+        Bmm2DataCopyOut(tmpBmm2ResCastTensor, startRow, dealRowCount, headDimVAlign, headDimV);
         outputQue1.FreeTensor(tmpBmm2ResCastTensor);
     } else {
         LocalTensor<OUT_T> bmm2ResUbInt8 = outputQue1.AllocTensor<OUT_T>();
@@ -2228,7 +2290,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 {
     if (curActualSeqLen != 0) {
         uint32_t gSplitSizeLse = BUFFER_SIZE_BYTE_16K / (BYTE_BLOCK * splitKVNum);
-        uint32_t gSplitSizeAccumOut = BASE_BLOCK_MAX_ELEMENT_NUM / headDimAlign;
+        uint32_t gSplitSizeAccumOut = BASE_BLOCK_MAX_ELEMENT_NUM / headDimVAlign;
         // 取两者较小的，用来切g，保证ub够用
         uint32_t gSplitSize = (gSplitSizeLse < gSplitSizeAccumOut) ? gSplitSizeLse : gSplitSizeAccumOut;
         gSplitSize = (gSplitSize > gSize) ? gSize : gSplitSize; // 最大为gSize
@@ -2247,7 +2309,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
             ComputeScaleValue(lseSum, lseMax, startRow, actualGSplitSize);
             inputQue1.FreeTensor(lseMax);
 
-            uint32_t gSplitBmm2UbSize = headDimAlign * actualGSplitSize;
+            uint32_t gSplitBmm2UbSize = headDimVAlign * actualGSplitSize;
             LocalTensor<T> tmp1 = tmpBuff1.Get<T>(gSplitBmm2UbSize);
             ReduceFinalRes(tmp1, lseSum, startRow, actualGSplitSize);
             inputQue2.FreeTensor(lseSum);
@@ -2265,7 +2327,7 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
 {
     bIdx = tmpBlockIdx / kvHeadNum;
     n2Idx = tmpBlockIdx % kvHeadNum;
-    attenOutOffset = bIdx * kvHeadNum * gSize * headDim + n2Idx * gSize * headDim;
+    attenOutOffset = bIdx * kvHeadNum * gSize * headDimV + n2Idx * gSize * headDimV;
     perChannelQuantOffset = n2Idx * headDim * gSize;
     if (tmpBlockIdx >= batchSize * kvHeadNum) {
         return;
@@ -2381,12 +2443,14 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm1Compute
         bmm1PageAttentionDataUb.SetValue(
             5, (uint32_t)((reinterpret_cast<uint64_t>(blocktablePtr) >> 32) & 0x00000000ffffffff));
         bmm1PageAttentionDataUb.SetValue(6, (uint32_t)(reinterpret_cast<uint64_t>(blocktablePtr)));
+        bmm1PageAttentionDataUb.SetValue(7, (uint32_t)(kvSlidingFlag));
+        bmm1PageAttentionDataUb.SetValue(8, (uint32_t)(kvSlidingBeginOffset));
 
         event_t eventIDSToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE3));
         SetFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
         WaitFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
 
-        DataCopy(bmm1CallBackDataGm, bmm1PageAttentionDataUb, 8); // 对齐
+        DataCopy(bmm1CallBackDataGm, bmm1PageAttentionDataUb, 16); // 对齐
 
         event_t eventIDMTE3ToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_S));
         SetFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
@@ -2456,12 +2520,14 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2Compute
         bmm2PageAttentionDataUb.SetValue(
             5, (uint32_t)((reinterpret_cast<uint64_t>(blocktablePtr) >> 32) & 0x00000000ffffffff));
         bmm2PageAttentionDataUb.SetValue(6, (uint32_t)(reinterpret_cast<uint64_t>(blocktablePtr)));
+        bmm2PageAttentionDataUb.SetValue(7, (uint32_t)(kvSlidingFlag));
+        bmm2PageAttentionDataUb.SetValue(8, (uint32_t)(kvSlidingBeginOffset));
 
         event_t eventIDSToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE3));
         SetFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
         WaitFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
 
-        DataCopy(bmm2CallBackDataGm, bmm2PageAttentionDataUb, 8); // 对齐
+        DataCopy(bmm2CallBackDataGm, bmm2PageAttentionDataUb, 16); // 对齐
 
         event_t eventIDMTE3ToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_S));
         SetFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
@@ -2479,7 +2545,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2Compute
             bmm2.SetTail(msdIterNum * gSize, headDim, actualSingleProcessSInnerSize);
         }
     } else {
-        bmm2.SetTail(msdIterNum * gSize, headDim, actualSingleProcessSInnerSize);
+        bmm2.SetTail(msdIterNum * gSize, headDimV, actualSingleProcessSInnerSize);
     }
     bmm2.template IterateAll<false>(mm2ResGm, false, false, true);
     bmm2.WaitIterateAll();
@@ -2589,7 +2655,7 @@ IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::Bmm2FDDataCopyOut(LocalTensor<T> &
     outputQue1.EnQue(tmp);
     outputQue1.DeQue<T>();
 
-    size_t base = (bIdx * qHeadNum * headDim + n2Idx * gSize * headDim) * splitKVNum;
+    size_t base = (bIdx * qHeadNum * headDimV + n2Idx * gSize * headDimV) * splitKVNum;
     DataCopyPad(accumOutGm[base + s2Idx * gSize * actualColumnCount + startRow * actualColumnCount], tmp,
                 dataCopyParams);
     outputQue1.FreeTensor(tmp);
@@ -3441,7 +3507,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::DealAntiqBm
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ProcessVec2Inner(const uint32_t sInnerLoopIdx)
 {
-    uint32_t gSplitSize = BASE_BLOCK_MAX_ELEMENT_NUM / headDimAlign;
+    uint32_t gSplitSize = BASE_BLOCK_MAX_ELEMENT_NUM / headDimVAlign;
     if (gSplitSize > gSize) {
         gSplitSize = gSize;
     }
@@ -3461,7 +3527,7 @@ __aicore__ inline void IncreFlashAttentionAttenSplitBbn2s2Us2<IFAT>::ProcessVec2
                 DealAntiqBmm2ResBaseBlockPerToken(sInnerLoopIdx, i * gSplitSize, dealSize, headDimAlign, headDim);
             }
         } else {
-            DealBmm2ResBaseBlock(sInnerLoopIdx, i * gSplitSize, dealSize, headDimAlign, headDim);
+            DealBmm2ResBaseBlock(sInnerLoopIdx, i * gSplitSize, dealSize, headDimVAlign, headDimV);
         }
     }
 }
@@ -3517,23 +3583,43 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenSplitBbn
      */
     if (curSingleProcessSInnerSizeAlign != actualSingleProcessSInnerSizeAlign) {
         // mm1 setOrgShape
-        uint32_t orgKa;
+        uint32_t orgM = msdIterNum * gSize;
+        uint32_t mmOrgKc = actualSingleProcessSInnerSizeAlign;
+        uint32_t bmm2OrgKa = actualSingleProcessSInnerSizeAlign;
+        uint32_t bmm2OrgKc = headDimVAlign;
+
+        uint32_t mmOrgN;
+        uint32_t mmOrgKa;
+        uint32_t mmOrgKb;
+        uint32_t bmm2OrgN;
+        uint32_t bmm2OrgKb;
         if constexpr (ANTIQUANT) {
-            orgKa = headDimAlign;
+            mmOrgKa = headDimAlign;
         } else {
-            orgKa = headDim;
+            mmOrgKa = headDim;
         }
         if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || PAGE_ATTENTION) {
-            mm.SetOrgShape(msdIterNum * gSize, tilingData->baseParams.seqSize, orgKa, kvHeadNum * headDim,
-                           actualSingleProcessSInnerSizeAlign);
-            bmm2.SetOrgShape(msdIterNum * gSize, kvHeadNum * headDim, actualSingleProcessSInnerSizeAlign,
-                             tilingData->baseParams.seqSize, headDimAlign);
+            if (kvSlidingFlag == 1) {
+                uint64_t kvCacheBlockSize = tilingData->baseParams.blockSize;
+                uint32_t windowSizeAligned = ((windowSize - 1) / kvCacheBlockSize + 1) * kvCacheBlockSize;
+                mmOrgN = windowSizeAligned;
+                mmOrgKb = kvHeadNum * headDim;
+                bmm2OrgN =  kvHeadNum * headDimV;
+                bmm2OrgKb = windowSizeAligned;
+            } else {
+                mmOrgN = tilingData->baseParams.seqSize;
+                mmOrgKb = kvHeadNum * headDim;
+                bmm2OrgN =  kvHeadNum * headDimV;
+                bmm2OrgKb = tilingData->baseParams.seqSize;
+            }
         } else {
-            mm.SetOrgShape(msdIterNum * gSize, tilingData->baseParams.seqSize, orgKa, headDim,
-                           actualSingleProcessSInnerSizeAlign);
-            bmm2.SetOrgShape(msdIterNum * gSize, headDim, actualSingleProcessSInnerSizeAlign,
-                             tilingData->baseParams.seqSize, headDimAlign);
+            mmOrgN = tilingData->baseParams.seqSize;
+            mmOrgKb = headDim;
+            bmm2OrgN =  headDimV;
+            bmm2OrgKb = tilingData->baseParams.seqSize;
         }
+        mm.SetOrgShape(orgM, mmOrgN, mmOrgKa, mmOrgKb, mmOrgKc);
+        bmm2.SetOrgShape(orgM, bmm2OrgN, bmm2OrgKa, bmm2OrgKb, bmm2OrgKc);
         // 更新curSingleProcessSInnerSizeAlign，为了下一次判断是否进行setOrgShape使用
         curSingleProcessSInnerSizeAlign = actualSingleProcessSInnerSizeAlign;
     }
