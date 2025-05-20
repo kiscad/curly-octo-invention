@@ -11,51 +11,51 @@
 -  **算子功能**：推理场景，Multi-Head Latent Attention前处理的计算。主要计算过程分为四路，首先对输入$x$乘以$W^{DQ}$进行下采样和RmsNorm后分为两路，第一路乘以$W^{UQ}$和$W^{UK}$经过两次上采样后得到$q^N$；第二路乘以$W^{QR}$后经过旋转位置编码（ROPE）得到$q^R$；第三路是输入$x$乘以$W^{DKV}$进行下采样和RmsNorm后传入Cache中得到$k^C$；第四路是输入$x$乘以$W^{KR}$后经过旋转位置编码后传入另一个Cache中得到$k^R$。
 -  **计算公式**：
 
-RmsNorm公式
+    RmsNorm公式
 
-$$
-\text{RmsNorm}(x) = \gamma \cdot \frac{x_i}{\text{RMS}(x)}
-$$
+    $$
+    \text{RmsNorm}(x) = \gamma \cdot \frac{x_i}{\text{RMS}(x)}
+    $$
 
-$$
-\text{RMS}(x) = \sqrt{\frac{1}{N} \sum_{i=1}^{N} x_i^2 + \epsilon}
-$$
+    $$
+    \text{RMS}(x) = \sqrt{\frac{1}{N} \sum_{i=1}^{N} x_i^2 + \epsilon}
+    $$
 
-Query计算公式，包括下采样，RmsNorm和两次上采样
+    Query计算公式，包括下采样，RmsNorm和两次上采样
 
-$$
-c^Q = RmsNorm(x \cdot W^{DQ})
-$$
+    $$
+    c^Q = RmsNorm(x \cdot W^{DQ})
+    $$
 
-$$
-q^C = c^Q \cdot W^{UQ}
-$$
+    $$
+    q^C = c^Q \cdot W^{UQ}
+    $$
 
-$$
-q^N = q^C \cdot W^{UK}
-$$
+    $$
+    q^N = q^C \cdot W^{UK}
+    $$
 
-对Query的进行ROPE旋转位置编码
+    对Query的进行ROPE旋转位置编码
 
-$$
-q^R = ROPE(c^Q \cdot W^{QR})
-$$
+    $$
+    q^R = ROPE(c^Q \cdot W^{QR})
+    $$
 
-Key计算公式，包括下采样和RmsNorm，将计算结果存入cache
+    Key计算公式，包括下采样和RmsNorm，将计算结果存入cache
 
-$$
-c^{KV} = RmsNorm(x \cdot W^{DKV})
-$$
+    $$
+    c^{KV} = RmsNorm(x \cdot W^{DKV})
+    $$
 
-$$
-k^C = Cache(c^{KV})
-$$
+    $$
+    k^C = Cache(c^{KV})
+    $$
 
-对Key进行ROPE旋转位置编码，并将结果存入cache
+    对Key进行ROPE旋转位置编码，并将结果存入cache
 
-$$
-k^R = Cache(ROPE(x \cdot W^{KR}))
-$$
+    $$
+    k^R = Cache(ROPE(x \cdot W^{KR}))
+    $$
 
 ## 实现原理
 
@@ -86,34 +86,40 @@ shape格式字段含义：
   - Nkv：kv的head数，取值固定为：1
   - BlockNum：PagedAttention场景下的块数，取值为计算B*Skv/BlockSize的值后再向上取整，其中Skv表示kv的序列长度
   - BlockSize：PagedAttention场景下的块大小，取值范围：16、128
+  - T：BS合轴后的大小，取值范围：1~65536。注：若采用BS合轴，此时tokenX、ropeSin、ropeCos均为2维，cacheIndex为1维，queryOut、queryRopeOut为3维。
 ```
 
 - **参数说明：**
 
-  - tokenX（aclTensor\*，计算输入）：表示输入的tensor，用于计算Query和Key的x，Device侧的aclTensor。shape支持3维，格式为(B,S,He)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - tokenX（aclTensor\*，计算输入）：表示输入的tensor，用于计算Query和Key的x，Device侧的aclTensor。shape支持2维和3维，格式为(T,He)和(B,S,He)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - weightDq（aclTensor\*，计算输入）：表示用于计算Query的下采样权重矩阵，对应公式中的$W^{DQ}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
-  - weightUqQr（aclTensor\*，计算输入）：表示用于计算Query的上采样权重矩阵和Query的位置编码权重矩阵，对应公式中的$W^{UQ}$和$W^{QR}$，Device侧的aclTensor。其shape支持2维，格式为(Hcq,N*(D+Dr))，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
+  - weightUqQr（aclTensor\*，计算输入）：表示用于计算Query的上采样权重矩阵和Query的位置编码权重矩阵，对应公式中的$W^{UQ}$和$W^{QR}$，Device侧的aclTensor。其shape支持2维，格式为(Hcq,N*(D+Dr))，dtype支持BFLOAT16和INT8，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
+    - 当weightUqQr为INT8类型时，weightUqQr是一个per-tensor的量化后的输入，表示当前为部分量化场景。
+      - 此时若kvCacheRef、kRCacheRef为BFLOAT16类型，对应输出为非量化输出，此时dequantScaleWUqQrOptional、smoothScalesCqOptional字段有效。
+      - 此时若kvCacheRef、kRCacheRef为INT8类型，对应输出为量化输出，此时dequantScaleWUqQrOptional、quantScaleCkvOptional、quantScaleCkrOptional、smoothScalesCqOptional字段有效。
+    - 当weightUqQr为BFLOAT16类型时，表示当前为非量化场景。
+      - 此时dequantScaleWUqQrOptional、quantScaleCkvOptional、quantScaleCkrOptional、smoothScalesCqOptional字段均无效。
   - weightUk（aclTensor\*，计算输入）：表示用于计算Key的上采样权重，对应公式中的$W^{UK}$，Device侧的aclTensor。其shape支持3维，格式为(N,D,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - weightDkvKr（aclTensor\*，计算输入）：表示用于计算Key的下采样权重矩阵和Key的位置编码权重矩阵，对应公式中的$W^{DKV}$和$W^{KR}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hckv+Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
   - rmsnormGammaCq（aclTensor\*，计算输入）：表示计算$c^Q$的RmsNorm公式中的$\gamma$参数，Device侧的aclTensor。其shape支持1维，格式为(Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - rmsnormGammaCkv（aclTensor\*，计算输入）：表示计算$c^{KV}$的RmsNorm公式中的$\gamma$参数，Device侧的aclTensor。其shape支持1维，格式为(Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - ropeSin（aclTensor\*，计算输入）：表示用于计算旋转位置编码的正弦参数矩阵，Device侧的aclTensor。其shape支持3维，格式为(B,S,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - ropeCos（aclTensor\*，计算输入）：表示用于计算旋转位置编码的余弦参数矩阵，Device侧的aclTensor。其shape支持3维，格式为(B,S,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - cacheIndex（aclTensor\*，计算输入）：表示用于存储kvCache和krCache的索引，Device侧的aclTensor。其shape支持2维，格式为(B,S)，dtype支持INT64，[数据格式](common/数据格式.md)支持ND格式。
-  - kvCacheRef（aclTensor\*，计算输入）：表示用于cache索引的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**，更新后结果对应公式中的$k^C$。
-  - krCacheRef（aclTensor\*，计算输入）：表示用于key位置编码的cache，Device侧的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**，更新后结果对应公式中的$k^R$。
+  - ropeSin（aclTensor\*，计算输入）：表示用于计算旋转位置编码的正弦参数矩阵，Device侧的aclTensor。其shape支持2维和3维，格式为(T,Dr)和(B,S,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - ropeCos（aclTensor\*，计算输入）：表示用于计算旋转位置编码的余弦参数矩阵，Device侧的aclTensor。其shape支持2维和3维，格式为(T,Dr)和(B,S,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - cacheIndex（aclTensor\*，计算输入）：表示用于存储kvCache和krCache的索引，Device侧的aclTensor。其shape支持1维和2维，格式为(T)和(B,S)，dtype支持INT64，[数据格式](common/数据格式.md)支持ND格式。
+  - kvCacheRef（aclTensor\*，计算输入）：表示用于cache索引的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Hckv)，dtype支持BFLOAT16和INT8，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**，更新后结果对应公式中的$k^C$。
+  - krCacheRef（aclTensor\*，计算输入）：表示用于key位置编码的cache，Device侧的aclTensor。其shape支持4维，格式为(BlockNum,BlockSize,Nkv,Dr)，dtype支持BFLOAT16和INT8，[数据格式](common/数据格式.md)支持ND格式。**计算结果原地更新**，更新后结果对应公式中的$k^R$。
   - dequantScaleXOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
   - dequantScaleWDqOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - dequantScaleWUqQrOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - dequantScaleWUqQrOptional（aclTensor\*，计算输入）：用于对MatmulQcQr矩阵乘后进行反量化操作时的参数，量化参数为per-channel，Device侧的aclTensor。其shape支持2维，格式为(1,N*(D+Dr))，dtype支持FLOAT，[数据格式](common/数据格式.md)支持ND格式。
   - dequantScaleWDkvKrOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - quantScaleCkvOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - quantScaleCkrOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
-  - smoothScalesCqOptional（aclTensor\*，计算输入）：**预留参数，当前版本暂未使用，传入空指针**。
+  - quantScaleCkvOptional（aclTensor\*，计算输入）：用于对输出到KVCache中的数据做量化操作时的参数，Device侧的aclTensor。其shape支持2维，格式为(1,Hckv)，dtype支持FLOAT，[数据格式](common/数据格式.md)支持ND格式。
+  - quantScaleCkrOptional（aclTensor\*，计算输入）：用于对输出到KRCache中的数据做量化操作时的参数，Device侧的aclTensor。其shape支持2维，格式为(1,Dr)，dtype支持FLOAT，[数据格式](common/数据格式.md)支持ND格式。
+  - smoothScalesCqOptional（aclTensor\*，计算输入）：用于对RmsNormCq输出做动态量化操作时的参数，Device侧的aclTensor。其shape支持2维，格式为(1,Hcq)，dtype支持FLOAT，[数据格式](common/数据格式.md)支持ND格式。
   - rmsnormEpsilonCq（double，计算输入）：表示计算$c^Q$的RmsNorm公式中的$\epsilon$参数，用户不特意指定时建议传入1e-05。
   - rmsnormEpsilonCkv（double，计算输入）：表示计算$c^{KV}$的RmsNorm公式中的$\epsilon$参数，用户不特意指定时建议传入1e-05。
   - cacheModeOptional（char\*，计算输入）：表示kvCache的模式，支持"PA_BSND"，"PA_NZ"，用户不特意指定时建议传入"PA_BSND"。
-  - queryOut（aclTensor\*，计算输出）：表示Query的输出tensor，对应公式中的$q^N$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
-  - queryRopeOut（aclTensor\*，计算输出）：表示Query位置编码的输出tensor，对应公式中的$q^R$，Device侧的aclTensor。shape支持4维，格式为(B,S,N,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - queryOut（aclTensor\*，计算输出）：表示Query的输出tensor，对应公式中的$q^N$，Device侧的aclTensor。shape支持3维和4维，格式为(T,N,Hckv)和(B,S,N,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
+  - queryRopeOut（aclTensor\*，计算输出）：表示Query位置编码的输出tensor，对应公式中的$q^R$，Device侧的aclTensor。shape支持3维和4维，格式为(T,N,Dr)和(B,S,N,Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - workspaceSize（uint64_t\*，计算输出）：返回需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor\*\*，计算输出）：返回op执行器，包含了算子计算流程。
 

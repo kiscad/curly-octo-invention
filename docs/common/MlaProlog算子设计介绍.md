@@ -199,6 +199,27 @@ c_{norm}^{KV} = RmsNorm(c^{KV}) \tag{8}
 $$
 RmsNorm的计算参考公式3-4.
 
+### PostQuant/Dequant
+- 基本概念
+  - 量化：泛指用低位宽数据（通常是INT8）替代高位宽数据（通常是浮点数）完成存储、传输、计算等任务。有时特指把浮点数变成整数的计算过程。
+  - 反量化：把低位宽数据恢复成高位宽数据。
+- 量化基础公式是：
+  $$
+  x\_float≈round(x\_float/scale)∗scale
+  $$
+  其中PostQuant对应的是$round(x\_float/scale)$，将数据里的每个值都进行scale缩放，然后计算四舍五入。乘scale参数对应着反量化操作。
+
+当前包含两种量化方式：
+
+  - 动态量化：需要根据输入计算scale，并使用smooth_scale对输入进行平滑，对应公式为
+    $$
+    scale=max(abs(x\_float∗smooth\_scale))/127
+    $$
+    smooth是指将数据变得“平滑”一些，容易对数据进行量化，如下图所示：
+
+    ![smooth概念](../fig/smooth概念.png)
+
+  - 静态量化：当前仅支持Perchannel量化，该量化是指按列量化，对输入tensor的每一列用一个scale进行量化。
 
 ### MatmulQcQr
 对归一化的$C^q$矩阵乘上Query上采样矩阵$W^{UQ}$得到$q^C$矩阵。
