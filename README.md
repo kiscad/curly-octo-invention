@@ -40,6 +40,7 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |       ├── grouped_matmul                         # 推理GroupedMatmul算子示例代码
   |       ├── incre_flash_attention                  # 推理IFA算子示例代码
   |       ├── prompt_flash_attention                 # 推理PFA算子示例代码
+  |       ├── nsa_compress_with_cache                # 推理NsaCompressWithCache算子示例代码
   |       ├── mla_prolog                             # 推理MlaProlog算子示例代码
   |       ├── nsa_compress                           # 训练/推理NsaCompress算子示例代码
   |       ├── moe_init_routing_v2                    # 训练/推理MoeInitRoutingV2算子示例代码
@@ -67,6 +68,9 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   |   ├── prompt_flash_attention                 # 推理PFA算子源代码
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── prompt_flash_attention*.*          # PFA算子Kernel源文件
+  |   |   ├── nsa_compress_with_cache                # 推理NsaCompressWithCache算子源代码
+  |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |       ├── nsa_compress_with_cache*.*         # NsaCompressWithCache算子Kernel源文件
   |   |   ├── mla_prolog                             # 推理MlaProlog算子源代码
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── mla_prolog*.*                      # MlaProlog算子Kernel源文件
@@ -123,6 +127,7 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | PromptFlashAttention       | 使用FlashAttention算法实现self-attention（自注意力）的计算。 | [PromptFlashAttention](./docs/PromptFlashAttention.md)       |
 | PromptFlashAttentionV2     | 相较于PromptFlashAttention新增量化特性、sparse特性、指定key/value的有效Sequence Length特性。 | [PromptFlashAttentionV2](./docs/PromptFlashAttentionV2.md)   |
 | PromptFlashAttentionV3     | 相较于PromptFlashAttentionV2新增支持指定精度模式特性。       | [PromptFlashAttentionV3](./docs/PromptFlashAttentionV3.md)   |
+| NsaCompressWithCache       | 使用Native-Sparse-Attention的压缩算法压缩KVCache中的token         | [NsaCompressWithCache](./docs/NsaCompressWithCache.md)   |
 | MlaProlog                  | Multi-Head Latent Attention前处理的计算。                  | [MlaProlog](./docs/MlaProlog.md)   |
 | NsaCompress                | Native Sparse Attention中的Compress操作。                  | [NsaCompress](./docs/NsaCompress.md)   |
 | MoeInitRoutingV2           | 在Moe网络中使用，根据TopKSoftmax的结果计算Routing。       | [MoeInitRoutingV2](./docs/MoeInitRoutingV2.md)   |
@@ -316,6 +321,7 @@ cann-ops-adv仓提供了如下融合算子的代码实现设计，方便开发�
 - [GroupedMatmul算子设计介绍](./docs/common/GroupedMatmul算子设计介绍.md)
 - [IFA算子设计介绍](./docs/common/IFA算子设计介绍.md)
 - [PFA算子设计介绍](./docs/common/PFA算子设计介绍.md)
+- [NsaCompressWithCache算子设计介绍](./docs/common/NsaCompressWithCache算子设计介绍.md)
 - [MlaProlog算子设计介绍](./docs/common/MlaProlog算子设计介绍.md)
 - [MoeInitRoutingV2算子设计介绍](./docs/common/MoeInitRoutingV2算子设计介绍.md)
 

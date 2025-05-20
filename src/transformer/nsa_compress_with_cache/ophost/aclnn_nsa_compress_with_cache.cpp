@@ -51,12 +51,12 @@ static aclnnStatus CheckNsaCompressWithCacheParam(const aclTensor *input, const 
                                                   uint64_t *workspaceSize, aclOpExecutor **executor)
 {
     // 必须的参数指针判空
-    CHECK_RET(input != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(weight != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(slotMapping != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(outputCacheRef != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(executor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(input != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(weight != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(slotMapping != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(outputCacheRef != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     return ACLNN_SUCCESS;
 }
 
