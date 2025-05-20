@@ -269,6 +269,8 @@ ge::graphStatus IFATiling::CheckKVHeadNum(const gert::StorageShape *inputShape)
     if (layOutStr == "BSH") {
         auto H = inputShape->GetStorageShape().GetDim(2);
         tmpNumHeads = H / headDim_;
+    } else if (layOutStr == "TND") {
+        tmpNumHeads = inputShape->GetStorageShape().GetDim(1);
     } else if (layOutStr == "BNSD") {
         tmpNumHeads = inputShape->GetStorageShape().GetDim(1);
     } else if (layOutStr == "BSND") {
@@ -307,6 +309,16 @@ ge::graphStatus IFATiling::CheckKVShape(const size_t &size, const gert::StorageS
                 valueTensorInList->GetStorageShape().GetDimNum()),
                 return ge::GRAPH_FAILED);
     }
+    if (layOutStr == "TND") {
+        OPS_ERR_IF(
+            (keyTensorInList->GetStorageShape().GetDimNum() != DIM_TND) ||
+            (valueTensorInList->GetStorageShape().GetDimNum() != DIM_TND),
+            OPS_LOG_E(context_->opName,
+                "IFA check input param failed, tensor in list dim num should be 4, k: %lu, v: %lu.",
+                keyTensorInList->GetStorageShape().GetDimNum(),
+                valueTensorInList->GetStorageShape().GetDimNum()),
+                return ge::GRAPH_FAILED);
+    }
     OPS_ERR_IF(
         keyTensorInList->GetStorageShape().GetDim(0) != 1,
         OPS_LOG_E(
@@ -334,7 +346,7 @@ ge::graphStatus IFATiling::CheckQKOutShape()
     auto dimOfQ = queryShape->GetStorageShape().GetDimNum();
     auto dimOfK = keyShape->GetStorageShape().GetDimNum();
     auto dimOfOut = context_->attenOut.shape->GetStorageShape().GetDimNum();
-    if (inputLayoutStr == "BSH") {
+    if (inputLayoutStr == "BSH" || inputLayoutStr == "BSH_NBSD") {
         OPS_ERR_IF(
             (dimOfQ != DIM_BSH) || (dimOfK != DIM_BSH) || (dimOfOut != DIM_BSH),
             OPS_LOG_E("[IFA]",
@@ -352,6 +364,20 @@ ge::graphStatus IFATiling::CheckQKOutShape()
                              queryShape->GetStorageShape().GetDim(2) / numHeads_,
                              keyShape->GetStorageShape().GetDim(2) / numKvHeads_),
                    return ge::GRAPH_FAILED);
+    } else if (inputLayoutStr == "TND" || inputLayoutStr == "TND_NTD") {
+        OPS_ERR_IF(
+            (dimOfQ != DIM_TND) || (dimOfK != DIM_TND) || (dimOfOut != DIM_TND),
+            OPS_LOG_E("[IFA]",
+                        "When input layout is BSH, the dimension should be 2, dimOfQ: %lu, dimOfK: %lu, dimOfOut: %lu",
+                        dimOfQ, dimOfK, dimOfOut),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF(queryShape->GetStorageShape().GetDim(1) / numHeads_ !=
+                        keyShape->GetStorageShape().GetDim(1) / numKvHeads_,
+                    OPS_LOG_E("[IFA]","When input layout is TND,"
+                                "the 2nd dimOfQ/numHeads(%ld) should be equal to the 2nd dimOfK/numKvHeads(%ld)",
+                                queryShape->GetStorageShape().GetDim(1) / numHeads_,
+                                keyShape->GetStorageShape().GetDim(1) / numKvHeads_),
+                    return ge::GRAPH_FAILED);
     } else {
         OPS_ERR_IF(
             (dimOfQ != DIM_BNSD_OR_BNSD) || (dimOfK != DIM_BNSD_OR_BNSD) || (dimOfOut != DIM_BNSD_OR_BNSD),
@@ -735,8 +761,12 @@ ge::graphStatus IFATiling::CheckUbSpace()
     return true;
 }
 
-bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode) const
+bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode)
 {
+    if (inputLayout_ == IfaLayout::TND) {
+        uint32_t tndFDCoreArrLen = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreArrLen();
+        return tndFDCoreArrLen > 0;
+    }
     if (pageAttentionFlag_ && socVersion_ == IfaSocVersion::SOC_ASCEND_910B &&
         perfMode != IfaPerfMode::CUBE_VIEW_MM_MLA && maxActualseq_ <= 1024) { // 1024, 经验值
         return false;
@@ -862,6 +892,7 @@ bool IFATiling::EnableCubeViewMMFullLoad()
     if(softmaxLseFlag_){
         return false;
     }
+
     std::string layOutStr = context_->layOut;
     if (layOutStr == "BSH" || layOutStr == "BSND") {
         // 拷贝KV时, DataCopy ND2NZ指令不支持行Stride大于等于65536
@@ -1037,7 +1068,7 @@ ge::graphStatus IFATiling::ProcessAttenMask()
         return ge::GRAPH_FAILED;
     }
 
-    if (ropeFlag_ && (qSeqSize_ > 1U)) {
+    if (ropeFlag_ && (qSeqSize_ > 1U || inputLayout_ == IfaLayout::TND)) {
         auto shape = context_->attenMask.tensor->GetStorageShape();
         OPS_ERR_IF(shape.GetDimNum() != 2U || shape.GetDim(0) != 2048 || shape.GetDim(1) != 2048,  // 2， 只支持2维shape
             OPS_LOG_E(context_->opName, "when queryS > 1 and sparse = 3, atten_mask tensor shape must be [2048, 2048] in MLA."),

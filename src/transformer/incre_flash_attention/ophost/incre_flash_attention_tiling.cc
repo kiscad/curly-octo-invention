@@ -18,6 +18,7 @@
 #include "../regbase/ophost/incre_flash_attention_tiling_v2.h"
 #include <numeric>
 #include <algorithm>
+#include <vector>
 #include <graph/utils/type_utils.h>
 #include "error/ops_error.h"
 #include "register/op_def_registry.h"
@@ -72,6 +73,10 @@ void IFATiling::SetCoreNum()
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
         coreNum_ = aicNum_; // use aic num in 310p
     } else {
+        if (inputLayout_ == IfaLayout::TND) {
+            coreNum_ = aicNum_;
+            return;
+        }
         if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
             coreNum_ = aicNum_; // use aiv num when compute mm by vec
         } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
@@ -224,8 +229,9 @@ ge::graphStatus IFATiling::QKVPreProcess()
     if (context_->keySharedPrefix.tensor == nullptr && context_->valueSharedPrefix.tensor == nullptr) {
         prefixFlag = false;
     }
-    if (layout == "BSH") {
+    if (layout == "BSH" || layout == "BSH_NBSD") {
         inputLayout_ = IfaLayout::BSH_BSND;
+        outputLayout_ = (layout == "BSH") ?  inputLayout_ : IfaLayout::NBSD;
         OPS_ERR_IF(context_->query.shape->GetStorageShape().GetDim(2) % numHeads_ != 0,
             OPS_LOG_E(context_->opName, "H should be an interger multiple of numHeads"),
             return ge::GRAPH_FAILED);
@@ -237,19 +243,34 @@ ge::graphStatus IFATiling::QKVPreProcess()
         if ((*context_->kvHeadNums) && (kDimNum == 3U)) { // 3, dim of kv when the layout of kv is BSH
             sOfHeadnum = headDim_ * numHeads_ * numKvHeads_ / context_->key.shape->GetStorageShape().GetDim(2); // 2, dim of H
         }
-    } else if (layout == "BSND") {
+    } else if (layout == "BSND" || layout == "BSND_NBSD") {
         inputLayout_ = IfaLayout::BSH_BSND;
-        sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);   // 1, dim of S
-        headDim_ = context_->query.shape->GetStorageShape().GetDim(3);   // 3, QK dim of D
+        outputLayout_ = (layout == "BSND") ? inputLayout_ : IfaLayout::NBSD;
+        sOfQuery = context_->query.shape->GetStorageShape().GetDim(1); // 1, dim of S
+        headDim_ = context_->query.shape->GetStorageShape().GetDim(3); // 3, dim of D
         headDimV_ = context_->value.shape->GetStorageShape().GetDim(3);   // 3, V dim of D
         sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(2); // 2, dim of N
-    } else if (layout == "BNSD") {
+    } else if (layout == "BNSD" || layout == "BNSD_NBSD") {
         inputLayout_ = IfaLayout::BNSD;
-        sOfQuery = context_->query.shape->GetStorageShape().GetDim(2);   // 2, dim of S
-        headDim_ = context_->query.shape->GetStorageShape().GetDim(3);   // 3, dim of D
+        outputLayout_ = (layout == "BNSD") ? inputLayout_ : IfaLayout::NBSD;
+        sOfQuery = context_->query.shape->GetStorageShape().GetDim(2); // 2, dim of S
+        headDim_ = context_->query.shape->GetStorageShape().GetDim(3); // 3, dim of D
         sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(1); // 1, dim of N
+    } else if (layout == "TND" || layout == "TND_NTD") {
+        inputLayout_ = IfaLayout::TND;
+        outputLayout_ = (layout == "TND") ? inputLayout_ : IfaLayout::NTD;
+        sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(1); // 2, dim of N
+        headDim_ = context_->query.shape->GetStorageShape().GetDim(2); // 3, dim of D
+        sOfQuery = context_->query.shape->GetStorageShape().GetDim(0); // 1, dim of T, S == 1, D = T / S = T
+        if (!isWorkspace_) {  // workspace不計算actual seq
+            if (context_->actualSeqLengthsQ.tensor == nullptr) {
+                OPS_LOG_E(context_->opName, "TND actual_seq_lengths_q is null!");
+                return ge::GRAPH_FAILED;
+            }
+            batchSizeQ_ = batchSize_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
+        }
     } else {
-        OPS_LOG_E(context_->opName, "Only support input_layout(BSH, BNSD, BSND), actually is %s", layout.c_str());
+        OPS_LOG_E(context_->opName, "Only support input_layout(BSH, BNSD, BSND, TND), actually is %s", layout.c_str());
         return ge::GRAPH_FAILED;
     }
     if (numHeads_ != sOfHeadnum && !prefixFlag) {
@@ -278,7 +299,6 @@ ge::graphStatus IFATiling::QKVPreProcess()
     OPS_ERR_IF((context_->queryRope.tensor == nullptr && context_->keyRope.tensor != nullptr),
         OPS_LOG_E(context_->opName, "QueryRope is null, but keyRope exists, they should be both null or exist. "),
         return ge::GRAPH_FAILED);
-
     if (context_->keyRope.tensor != nullptr && context_->queryRope.tensor != nullptr) {
         ropeFlag_ = true;
     }
@@ -287,12 +307,37 @@ ge::graphStatus IFATiling::QKVPreProcess()
         OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, " S of Query:%u is invalid, it should be 1", sOfQuery),
                    return ge::GRAPH_FAILED);
 
-    } else {
+    } else if (layout != "TND" && layout != "TND_NTD") {
         OPS_ERR_IF(sOfQuery > 16, OPS_LOG_E(context_->opName, "QueryS(%u) should not be bigger than 16 in MLA.", sOfQuery),
                    return ge::GRAPH_FAILED);
     }
 
     qSeqSize_ = sOfQuery;
+    if ((layout == "TND" || layout == "TND_NTD") && isWorkspace_) {      // TND+tiling下沉场景，qSeqSize_=T轴长度，来申请workspace大小
+        tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
+        qSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
+    } else if (layout == "TND" || layout == "TND_NTD") {
+        tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
+        if ((context_->actualSeqLengthsQ.tensor != nullptr) &&
+            (context_->actualSeqLengthsQ.tensor->GetShapeSize() > 0)) {  // TND场景，必须传入actualSeqLengthsQ，后面有校验
+            actualLenQDims_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
+            const int64_t *actual_seq_q_tnd = context_->actualSeqLengthsQ.tensor->GetData<int64_t>();
+            std::vector<int64_t> actual_seq_q(actualLenQDims_);
+            actual_seq_q[0] = actual_seq_q_tnd[0];
+            for (int b = 1; b < (int)actualLenQDims_; b++) {
+                actual_seq_q[b] = actual_seq_q_tnd[b] - actual_seq_q_tnd[b - 1];
+            }
+
+            int64_t tmpQSeqSize = 0;
+            for (int i = 0; i < (int)actualLenQDims_; i++) {
+                tmpQSeqSize = std::max(tmpQSeqSize, actual_seq_q[i]);
+            }
+            qSeqSize_ = tmpQSeqSize;
+            OPS_LOG_I(context_->opName, "TND MAX actual_seq_q:%d", qSeqSize_);
+        }
+    } else {
+        qSeqSize_ = sOfQuery;
+    }
     s1SplitSize_ = qSeqSize_;
     return ge::GRAPH_SUCCESS;
 }
@@ -397,28 +442,40 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
     sMax_ = maxBlockNumPerBatch_ * blockSize_;
     seqSize_ = sMax_;
     uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
-    if (!ropeFlag_) {
-        if (kDimNum == 3U) { // BSH
-            inputLayout_ = IfaLayout::BSH_BSND;
-        } else {
-            inputLayout_ = IfaLayout::BNSD;
-        }
-    } else {
+    if (inputLayout_ == IfaLayout::TND) {
         if (kDimNum == 3U) { // BSH
             inputKvLayout_ = IfaLayout::BSH_BSND;
         } else if (kDimNum == 4U) { // BNSD
             inputKvLayout_ = IfaLayout::BNSD;
         } else if (kDimNum == 5U) { // NZ: block_num, N, D/12, block_size, 16
             inputKvLayout_ = IfaLayout::NZ;
+        }
+    } else {
+        if (!ropeFlag_) {
+            if (kDimNum == 3U) { // BSH
+                inputLayout_ = IfaLayout::BSH_BSND;
+            } else {
+                inputLayout_ = IfaLayout::BNSD;
+            }
         } else {
-            OPS_LOG_E(context_->opName, "The dim of keyShape[%u] should be one of 3,4,5 in MLA. ", kDimNum);
-            return ge::GRAPH_FAILED;
+            if (kDimNum == 3U) { // BSH
+                inputKvLayout_ = IfaLayout::BSH_BSND;
+            } else if (kDimNum == 4U) { // BNSD
+                inputKvLayout_ = IfaLayout::BNSD;
+            } else if (kDimNum == 5U) { // NZ: block_num, N, D/12, block_size, 16
+                inputKvLayout_ = IfaLayout::NZ;
+            } else {
+                OPS_LOG_E(context_->opName, "The dim of keyShape[%u] should be one of 3,4,5 in MLA. ", kDimNum);
+                    return ge::GRAPH_FAILED;
+            }
         }
     }
 
     const std::string inputLayoutStr = context_->layOut;
-    OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayoutStr != "BNSD"),
-        OPS_LOG_E(context_->opName, "when Page Attention scene, kvcache is BNBD, query layout must be BNSD"),
+    bool isPAinputLayoutStr = inputLayoutStr != "BNSD" && inputLayoutStr != "TND" && inputLayoutStr != "TND_NTD" &&
+        inputLayoutStr != "BNSD_NBSD";
+    OPS_ERR_IF((kDimNum == DIM_BNSD && isPAinputLayoutStr),
+        OPS_LOG_E(context_->opName, "when Page Attention scene, kvcache is BNBD, query layout must be BNSD, BNSD_NBSD, TND or TND_NTD"),
         return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
@@ -541,7 +598,8 @@ ge::graphStatus IFATiling::ProcessOptionalTensors()
         (ProcessDequant2() != ge::GRAPH_SUCCESS) ||
         (ProcessAntiQuant() != ge::GRAPH_SUCCESS) ||
         (ProcessBlockTable() != ge::GRAPH_SUCCESS) ||
-        (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS)) {
+        (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS) ||
+        (ProcessMlaRope() != ge::GRAPH_SUCCESS)) {
         return ge::GRAPH_FAILED;
     }
 
@@ -549,16 +607,43 @@ ge::graphStatus IFATiling::ProcessOptionalTensors()
     if ((ProcessSharedPrefix() != ge::GRAPH_SUCCESS) || (ProcessSharedPrefixLen() != ge::GRAPH_SUCCESS)) {
         return ge::GRAPH_FAILED;
     }
-
-    if ((ProcessMlaRope() != ge::GRAPH_SUCCESS)) {
-        return ge::GRAPH_FAILED;
-    }
-
     return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus IFATiling::ProcessActualSeqLen()
 {
+    if (inputLayout_ == IfaLayout::TND) {
+        if (isWorkspace_) {
+            actualSeqLenFlag_ = true;
+            maxActualseq_ = sMax_;
+            return ge::GRAPH_SUCCESS;
+        }
+
+        // Q的actual_seq要求非空
+        if (context_->actualSeqLengthsQ.tensor == nullptr) {
+            OPS_LOG_E(context_->opName, "TND actual_seq_lengths_q is null!");
+            return ge::GRAPH_FAILED;
+        }
+        actualLenQDims_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
+        if (actualLenQDims_ == 0) {
+            OPS_LOG_E(context_->opName, "TND actualLenQDims_ is 0!");
+            return ge::GRAPH_FAILED;
+        }
+
+        // KV的actual_seq要求非空
+        if (context_->actualSeqLengths.tensor == nullptr) {
+            OPS_LOG_E(context_->opName, "TND actual_seq_lengths_kv is null!");
+            return ge::GRAPH_FAILED;
+        }
+        actualLenDims_ = context_->actualSeqLengths.tensor->GetShapeSize();
+        if (actualLenDims_ == 0) {
+            OPS_LOG_E(context_->opName, "TND actualLenDims_ is 0!");
+            return ge::GRAPH_FAILED;
+        }
+
+        actualSeqLenFlag_ = true;
+        maxActualseq_ = sMax_;
+    } else {
     if (context_->actualSeqLengths.tensor == nullptr) {
         OPS_LOG_D(context_->opName, "actual_seq_lengths is nullptr");
         maxActualseq_ = sMax_;
@@ -581,8 +666,9 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
     if (actualLenDims_ == 0) {
         // pa场景必须带actual_seq_lens
         if (pageAttentionFlag_) {
-            OPS_LOG_W(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
+            OPS_LOG_E(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
                       actualLenDims_);
+            return ge::GRAPH_FAILED;
         }
         maxActualseq_ = sMax_;
         return ge::GRAPH_SUCCESS;
@@ -595,6 +681,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
         return ge::GRAPH_FAILED);
 
     actualLenDims_ = std::min(actualLenDims_, batchSize_);
+    }
 
     const int64_t *actualLenData = context_->actualSeqLengths.tensor->GetData<int64_t>();
     if (actualLenData != nullptr) {
@@ -629,7 +716,8 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
         OPS_LOG_D(context_->opName, "data of actual_seq_lengths is nullptr");
         // pa场景必须带actual_seq_lens
         if (pageAttentionFlag_ && (!isWorkspace_)) {
-            OPS_LOG_W(context_->opName, "data of actual_seq_lengths can not be nullptr in pageAttention scene");
+            OPS_LOG_E(context_->opName, "data of actual_seq_lengths can not be nullptr in pageAttention scene");
+            return ge::GRAPH_FAILED;
         }
         maxActualseq_ = sMax_;
     }
@@ -830,9 +918,9 @@ ge::graphStatus IFATiling::CheckKVAntiQuantParamsInPagedAttention() {
 ge::graphStatus IFATiling::CheckKVAntiQuantMode() {
     if ((antiquantMode_ != DEQUANT_PER_CHANNEL_MODE) &&
             (antiquantMode_ != DEQUANT_PER_TOKEN_MODE) &&
-            (antiquantMode_ != DEQUANT_PER_TENSOR_HEAD_MODE) && 
-            (antiquantMode_ != DEQUANT_PER_TOKEN_HEAD_MODE) && 
-            (antiquantMode_ != DEQUANT_PER_TOKEN_PA_MODE) && 
+            (antiquantMode_ != DEQUANT_PER_TENSOR_HEAD_MODE) &&
+            (antiquantMode_ != DEQUANT_PER_TOKEN_HEAD_MODE) &&
+            (antiquantMode_ != DEQUANT_PER_TOKEN_PA_MODE) &&
             (antiquantMode_ != DEQUANT_PER_TOKEN_HEAD_PA_MODE)) {
         OPS_LOG_E(context_->opName,
             "antiquantMode value:%u is invalid, it should be 0、1、2、3、4 or 5", antiquantMode_);
@@ -970,9 +1058,12 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
     auto valueAntiquantOffsetTensor = context_->valueAntiquantOffset.tensor;
     auto valueAntiquantOffsetDesc = context_->valueAntiquantOffset.desc;
     auto valueAntiquantScaleDesc = context_->valueAntiquantScale.desc;
+    auto keyRopeAntiquantScaleTensor = context_->keyRopeAntiquantScale.tensor;
+
     if (!antiQuantFlag_ && (antiquantScaleTensor != nullptr || antiquantOffsetTensor != nullptr ||
                             keyAntiquantScaleTensor != nullptr || keyAntiquantOffsetTensor != nullptr ||
-                            valueAntiquantScaleTensor != nullptr || valueAntiquantOffsetTensor != nullptr)) {
+                            valueAntiquantScaleTensor != nullptr || valueAntiquantOffsetTensor != nullptr ||
+                            keyRopeAntiquantScaleTensor != nullptr)) {
         OPS_LOG_E(context_->opName, "KV antiquant is unenabled, but antiquant antiquantScale/antiquantOffset exist");
         return ge::GRAPH_FAILED;
     }
@@ -1001,6 +1092,14 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
         OPS_LOG_E(context_->opName, "keyAntiquantScaleTensor is null, but keyAntiquantOffsetTensor exist");
         return ge::GRAPH_FAILED;
     }
+
+    if (ropeFlag_) {
+        if (keyAntiquantScaleTensor != nullptr && keyRopeAntiquantScaleTensor == nullptr) {
+            OPS_LOG_E(context_->opName, "Mla mode: keyRopeAntiquantScaleTensor is null, but keyAntiquantScaleTensor exist");
+            return ge::GRAPH_FAILED;
+        }
+    }
+
     uint32_t keyAntiquantMode_kvSep = context_->keyAntiquantMode != nullptr ? *context_->keyAntiquantMode : 0;
     uint32_t valueAntiquantMode_kvSep = context_->valueAntiquantMode != nullptr ? *context_->valueAntiquantMode : 0;
     if (keyAntiquantOffsetTensor != nullptr && valueAntiquantOffsetTensor != nullptr) {
@@ -1279,6 +1378,156 @@ ge::graphStatus IFATiling::ProcessMlaRope()
 
 ge::graphStatus IFATiling::Split()
 {
+    if (inputLayout_ == IfaLayout::TND) {
+        if (isWorkspace_) {
+            CalcInnerSize(seqSize_);
+            OPS_LOG_I(context_->opName, "aicNum_(use for usedCoreNum_ and kvSplitPart_):%d\n", aicNum_);
+            usedCoreNum_ = aicNum_;
+            splitKVFlag_ = true;
+            kvSplit_++;
+            kvSplitPart_ = aicNum_;
+            return ge::GRAPH_SUCCESS;
+        }
+
+        CalcInnerSize(seqSize_);
+
+        uint32_t s1gBasicSize = FIA_TND_SG_BASIC_SIZE;
+        uint32_t s2BasicSize = sInnerSize_;
+        // coreNum_ = 24;      // 这里确认下核数，是不是按照cube分核的
+
+        uint32_t bSize = batchSize_;
+        uint32_t gSize = nNumOfQInOneGroup_;
+        uint32_t n2Size = numKvHeads_;
+        s1SplitSize_ = s1gBasicSize / gSize;               // QS的切分
+        uint32_t souter = s1SplitSize_;
+
+        // TND场景G轴不切
+        groupSplitSize_ = nNumOfQInOneGroup_;
+        gOuter_ = (nNumOfQInOneGroup_ + groupSplitSize_ - 1) / groupSplitSize_;
+
+        std::vector<uint32_t> s1OuterNum(bSize);                           // S1方向，切了多少个基本块
+        std::vector<uint32_t> s2OuterNum(bSize);                           // S2方向，切了多少个基本块
+        std::vector<uint64_t> coreLoad(coreNum_);
+        uint64_t totalS2Length = 0;
+
+        // TND格式，actual_seq_q定义为累积长度，这里做转化再分核
+        const int64_t *actual_seq_q_tnd = context_->actualSeqLengthsQ.tensor->GetData<int64_t>();
+        const int64_t *actual_seq_kv = context_->actualSeqLengths.tensor->GetData<int64_t>();
+        std::vector<int64_t> actual_seq_q(bSize);
+        actual_seq_q[0] = actual_seq_q_tnd[0];
+        for (int b = 1; b < (int)bSize; b++) {
+            actual_seq_q[b] = actual_seq_q_tnd[b] - actual_seq_q_tnd[b - 1];
+        }
+
+        OPS_LOG_I(context_->opName, "bSize:%d, gSize:%d, n2Size:%d, souter:%d\n", bSize, gSize, n2Size, souter);
+
+        // 分核主流程
+        // 计算线段总长度和平均长度
+        uint32_t lastValidBIdx = 0;
+        for (uint32_t bIdx=0; bIdx<bSize; bIdx++) {
+            uint32_t s1 = actual_seq_q[bIdx];
+            s2OuterNum[bIdx] = (actual_seq_kv[bIdx] + s2BasicSize - 1) / s2BasicSize;       // 线段长度
+            s1OuterNum[bIdx] = (s1 + (souter - 1)) / souter;                                // s1总共切多少分，即线段个数
+            uint32_t bTotalS2Length = s1OuterNum[bIdx] * s2OuterNum[bIdx] * n2Size;         // 线段个数*线段长度*N2=当前batch线段总长度
+
+            totalS2Length += bTotalS2Length;                                 // 更新一次总长度
+            OPS_LOG_I(context_->opName, "s1OuterNum[%d]:%d, s2OuterNum[%d]:%d\n", bIdx, s1OuterNum[bIdx], bIdx, s2OuterNum[bIdx]);
+            if ((s1OuterNum[bIdx] > 0) && (s2OuterNum[bIdx] > 0)) {
+                lastValidBIdx = bIdx;
+            }
+        }
+        uint64_t avgS2Length = 1;
+        if (totalS2Length > coreNum_) {
+            avgS2Length = (totalS2Length + coreNum_ - 1) / coreNum_;   // 平均长度向上取整
+        }
+
+        // 启动分核
+        uint64_t accumS2Length = 0;       // 当前累积的权重
+        uint32_t currCoreIdx = 0;
+        uint32_t *coreBEnd = tilingDataMla_.increFlashAttentionCoreParams.get_coreBEnd();
+        uint32_t *coreS1OuterEnd = tilingDataMla_.increFlashAttentionCoreParams.get_coreS1OuterEnd();
+        uint32_t *coreS2End = tilingDataMla_.increFlashAttentionCoreParams.get_coreS2End();
+        uint32_t *tndFDCoreBArr = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreBArr();
+        uint32_t *tndFDCoreS1Arr = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreS1Arr();
+        uint32_t *tndFDCoreKVSplitArr = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreKVSplitArr();
+        uint32_t *tndFDCoreStartKVSplitNum = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreStartKVSplitNum();
+        tndFDCoreStartKVSplitNum[0] = 0;
+        bool needUpdate = false;
+
+        OPS_LOG_I(context_->opName, "totalS2Length:%u, avgS2Length:%u, coreNum_:%u\n", totalS2Length, avgS2Length, coreNum_);
+
+        uint32_t maxKvSplitPart_ = 0;
+        uint32_t tndFDCoreArrLen = 0;
+        for (uint32_t bIdx=0; bIdx<bSize; bIdx++) {
+            uint32_t s1 = actual_seq_q[bIdx];
+            uint32_t s2 = actual_seq_kv[bIdx];                              // 线段长度
+            OPS_LOG_I(context_->opName, "bIdx:%d, s1:%d, s2:%d\n", bIdx, s1, s2);
+            for (uint32_t nIdx=0; nIdx<n2Size; nIdx++) {
+                for (uint32_t s1OuterIdx=0; s1OuterIdx<s1OuterNum[bIdx]; s1OuterIdx++) {
+                    uint32_t currKvSplitPart = 1;           // [B,N2,S1]确定后，S2被切了几份
+                    for (uint32_t s2Idx=0; s2Idx<s2OuterNum[bIdx]; s2Idx++) {
+                        uint64_t targetS2Length = (currCoreIdx + 1) * avgS2Length;         // 计算当前的目标权重
+                        if (accumS2Length + 1 >= targetS2Length) {
+                            accumS2Length += 1;
+                            coreLoad[currCoreIdx] = accumS2Length;
+                            // 更新当前核的End分核信息
+                            coreBEnd[currCoreIdx] = bIdx;
+                            coreS1OuterEnd[currCoreIdx] = s1OuterIdx;
+                            coreS2End[currCoreIdx] = s2Idx;
+                            currCoreIdx += 1;
+                            if (s2Idx < s2OuterNum[bIdx] - 1) {    // 只有切到S2的中间位置，才涉及规约，将currKvSplitPart加1
+                                currKvSplitPart += 1;
+                                tndFDCoreStartKVSplitNum[currCoreIdx] = currKvSplitPart - 1;
+                            } else {
+                                tndFDCoreStartKVSplitNum[currCoreIdx] = 0;
+                             }
+                            needUpdate = false;
+                        } else {
+                            accumS2Length += 1;
+                            needUpdate = true;
+                        }
+                    }
+                    maxKvSplitPart_ = std::max(maxKvSplitPart_, currKvSplitPart);
+                    if (currKvSplitPart > 1) {
+                        // S2被切过了，需要规约，记录[B,N,S1]三根轴的idx和切分份数，用于规约
+                        tndFDCoreBArr[tndFDCoreArrLen] = bIdx;
+                        tndFDCoreS1Arr[tndFDCoreArrLen] = s1OuterIdx;
+                        tndFDCoreKVSplitArr[tndFDCoreArrLen] = currKvSplitPart;
+                        tndFDCoreArrLen += 1;
+                    }
+                }
+            }
+        }
+        if (needUpdate) {
+            // 更新最后一个核的End分核信息
+            coreBEnd[currCoreIdx] = lastValidBIdx;
+            coreS1OuterEnd[currCoreIdx] = s1OuterNum[lastValidBIdx] - 1;
+            coreS2End[currCoreIdx] = s2OuterNum[lastValidBIdx]  - 1;
+            coreLoad[currCoreIdx] = accumS2Length;
+            currCoreIdx += 1;
+        }
+
+        usedCoreNum_ = currCoreIdx;
+        tilingDataMla_.tndSplitCoreParams.set_tndFDCoreArrLen(tndFDCoreArrLen);
+        OPS_LOG_I(context_->opName, "usedCoreNum_:%d\n", usedCoreNum_);
+        OPS_LOG_I(context_->opName, "tndFDCoreArrLen:%d\n", tndFDCoreArrLen);
+        OPS_LOG_I(context_->opName, "maxKvSplitPart_:%d\n", maxKvSplitPart_);
+        OPS_LOG_I(context_->opName, "avgS2Length:%d\n", avgS2Length);
+        OPS_LOG_I(context_->opName, "sInnerSize_:%d\n", sInnerSize_);
+
+        if (IsFlashDecode(coreNum_, perfMode_)) {
+            splitKVFlag_ = true;
+            kvSplit_++;
+            kvSplitPart_ = maxKvSplitPart_;
+        }
+
+        // 这里后续可以加个check
+        return ge::GRAPH_SUCCESS;
+    }
+
+    if (IsEnableAMla() == IfaAmlaMode::AMLA_3BUF) {
+        gMax_ = 512;
+    }
     if (ropeFlag_) {
         if (inputLayout_ == IfaLayout::BSH_BSND) {
             s1SplitSize_ = gMax_ / nNumOfQInOneGroup_;
@@ -1573,9 +1822,20 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
         uint32_t idx = std::min(nNumOfQInOneGroup_ / 5U, 2U);
         sInnerSize_ = sInnerSize[idx];
     }
-  
+
     if (ropeFlag_) {
         sInnerSize_ = 512;
+        // FlashDecode时，如果S2的计算量>=256(确保切分后不小于128)但又不足以分2次计算时，则修改sInnerSize_，均分为2份进行计算，确保Nbuffer=2
+        if (splitKVFlag_ && inputLayout_ != IfaLayout::TND) {
+            if (seqSize == 256) {
+                sInnerSize_ = 128;
+            } else if (seqSize > 256 && seqSize <= sInnerSize_) {
+                sInnerSize_ = (sInnerSize_ + 1) / 2;
+            }
+        }        
+        if (antiQuantFlag_) {
+            sInnerSize_ = 1024; // 1024: 伪量化场景下，sInnerSize_设置为1024
+        }
     }
 
     // PA特性泛化场景，blockSize_可能为112等值，无法被sInnerSize_整除，当step*base跨block时，搬运处理复杂，通过向下对齐避免
@@ -1617,12 +1877,20 @@ bool IFATiling::CalcUbBmm()
 {
     uint32_t cubeMSize = nNumOfQInOneGroup_ * qSeqSize_;
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
-        if (cubeMSize > gMax_) {
-            cubeMSize = gMax_;
+        uint32_t maxMSize = (inputLayout_ == IfaLayout::TND) ? FIA_TND_SG_BASIC_SIZE : gMax_;
+        if (cubeMSize > maxMSize) {
+            cubeMSize = maxMSize;
         }
     }
-    mmResUbSize_ = msdIterNum_ * sInnerSizeAlign_ * cubeMSize;
-    bmm2ResUbSize_ = static_cast<size_t>(msdIterNum_ * headDimVAlign_ * cubeMSize);
+    if (ropeFlag_) {
+        mmResUbSize_ = sInnerSizeAlign_ * cubeMSize;
+        bmm2ResUbSize_ = headDimAlign_ * cubeMSize;
+    } else {
+        mmResUbSize_ = msdIterNum_ * sInnerSizeAlign_ * cubeMSize;
+        bmm2ResUbSize_ = static_cast<size_t>(msdIterNum_ * headDimVAlign_ * cubeMSize);
+    }
+
+    qPreSizeMla_ = msdIterNum_ * nNumOfQInOneGroup_ * (headDimAlign_ + 64U) * qSeqSize_;
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
         SetDealBN2Num();
         mmResUbSize_ *= dealBN2Num_;
@@ -1651,10 +1919,17 @@ bool IFATiling::CalcUbAttenMask()
     }
     // bool/int8/uint8类型的mask，每个占1字节
     attenMaskTypeSize_ = 1; // 1:sizeof(bool)
-    auto selectWithByteMaskTmpShape =
-        Shape({msdIterNum_ * nNumOfQInOneGroup_, Align(sInnerSize_, BYTE_BLOCK / attenMaskTypeSize_)});
-    selectWithByteMaskTmpMinSize_ = GetSelectWithBytesMaskMinTmpSize(
-        selectWithByteMaskTmpShape, Shape({1, 1}), FP32_BYTES, selectWithByteMaskTmpShape, FP32_BYTES, false);
+    if (ropeFlag_) {
+        auto selectWithByteMaskTmpShape = 
+            Shape({nNumOfQInOneGroup_, Align(sInnerSize_, BYTE_BLOCK / attenMaskTypeSize_)});
+        selectWithByteMaskTmpMinSize_ = GetSelectWithBytesMaskMinTmpSize(
+            selectWithByteMaskTmpShape, Shape({1, 1}), FP32_BYTES, selectWithByteMaskTmpShape, FP32_BYTES, false);
+    } else {
+        auto selectWithByteMaskTmpShape =
+            Shape({msdIterNum_ * nNumOfQInOneGroup_, Align(sInnerSize_, BYTE_BLOCK / attenMaskTypeSize_)});
+        selectWithByteMaskTmpMinSize_ = GetSelectWithBytesMaskMinTmpSize(
+            selectWithByteMaskTmpShape, Shape({1, 1}), FP32_BYTES, selectWithByteMaskTmpShape, FP32_BYTES, false);
+    }
 
     return true;
 }
@@ -1667,13 +1942,21 @@ ge::graphStatus IFATiling::CalcWorkSpace()
     uint32_t vec2ResElemSize = 4;       // 4:fp32
     uint32_t qPreProcResElemSize = 0;   // 普通场景不涉及Q预处理
     uint32_t mmPACallBackDataSize = 64; // 64: matmul回调信息需要7个uint32值，dcci cacheline需要64B对齐
+    uint32_t nUpdateElemSize = 4;   // 4:int32
+    uint32_t softmaxSumElemSize = 4;   // 4:int32
     float kvDtypeRatio = 1.0;
     if (antiQuantFlag_) {
-        mmResElemSize = 4;       // 4:int32
-        vec1ResElemSize = 1;     // int
-        bmm2ResElemSize = 4;     // 4:int32
-        vec2ResElemSize = 4;     // 4:float
-        qPreProcResElemSize = 1; // int
+        if (ropeFlag_) {
+            mmResElemSize = 2;       // 2: S已经被转换成FP16存在workspace上
+            bmm2ResElemSize = 2;     // 2: O已经被转换成FP16在workspace上
+            vec2ResElemSize = 2;
+        } else {
+            mmResElemSize = 4;       // 4:int32
+            bmm2ResElemSize = 4;     // 4:int32
+            vec2ResElemSize = 4;     // 4:float 
+        }
+        vec1ResElemSize = 1;     // 1:int8
+        qPreProcResElemSize = 1; // int8
         kvDtypeRatio = inputKvType_ == ge::DT_INT4 ? 0.5 : 1.0; // 0.5:int4 1.0:elseType
     }
 
@@ -1691,10 +1974,20 @@ ge::graphStatus IFATiling::CalcWorkSpace()
 
     if (perfMode_ != IfaPerfMode::BMM_ALL_BY_VEC) {
         workspaceSize_ += preLoadNum * (mmResUbSize_ * actCoreNum * mmResElemSize);
-        workspaceSize_ += preLoadNum * (size_t)((float)(mmResUbSize_ * actCoreNum * vec1ResElemSize) * kvDtypeRatio);
+        if (ropeFlag_) {
+            workspaceSize_ += preLoadNum * (size_t)((float)(mmResUbSize_ * msdIterNum_ * actCoreNum * vec1ResElemSize) * kvDtypeRatio);
+		} else {
+            workspaceSize_ += preLoadNum * (size_t)((float)(mmResUbSize_ * actCoreNum * vec1ResElemSize) * kvDtypeRatio);
+        }
         workspaceSize_ += preLoadNum * bmm2ResUbSize_ * actCoreNum * bmm2ResElemSize;
         workspaceSize_ += preLoadNum * bmm2ResUbSize_ * actCoreNum * vec2ResElemSize;
-        workspaceSize_ += preLoadNum * (size_t)((float)(bmm2ResUbSize_ * actCoreNum * qPreProcResElemSize) * kvDtypeRatio);
+        if (ropeFlag_) {
+            workspaceSize_ += preLoadNum * (size_t)((float)(qPreSizeMla_ * actCoreNum * qPreProcResElemSize) * kvDtypeRatio);
+        } else {
+            workspaceSize_ += preLoadNum * (size_t)((float)(bmm2ResUbSize_ * actCoreNum * qPreProcResElemSize) * kvDtypeRatio);
+        }
+        workspaceSize_ += preLoadNum * gMax_ * actCoreNum * nUpdateElemSize; // aMla nUpdate, Gmax=128
+        workspaceSize_ += preLoadNum * gMax_ * actCoreNum * softmaxSumElemSize; // aMla softmaxSum, Gmax=128
         if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
             uint32_t tmpWsNum = 1; // 1块workspace: aMaxBmm1Gm
             if (antiquantMode_ == PER_TOKEN_MODE) {
@@ -1705,8 +1998,15 @@ ge::graphStatus IFATiling::CalcWorkSpace()
         }
     }
     if (splitKVFlag_) {
-        auto accumOutSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimVAlign_;
-        auto logSumExpSize = 2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);
+        uint32_t accumOutSize = 0;
+        uint32_t logSumExpSize = 0;
+        if (inputLayout_ == IfaLayout::TND) {
+            accumOutSize = tSeqSize_ * numHeads_ * kvSplitPart_ * headDimAlign_;
+            logSumExpSize = 2 * batchSizeQ_ * qSeqSize_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);  // 2份
+        } else {
+            accumOutSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimVAlign_;
+            logSumExpSize = 2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);
+        }
         workspaceSize_ += (accumOutSize + logSumExpSize) * blockTypeSize_;
         if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
             workspaceSize_ += static_cast<size_t>(actCoreNum) * 32; // 每个核SyncAll软同步需要32Byte记录状态
@@ -1770,6 +2070,7 @@ void IFATiling::FillTilingBaseParams()
     tilingData_->baseParams.set_pseShiftS(pseShiftS1_);
     tilingData_->baseParams.set_selectWithByteMaskTmpMinSize(selectWithByteMaskTmpMinSize_); // mask
 
+    tilingData_->baseParams.set_actualLenQDims(actualLenQDims_);
     tilingData_->baseParams.set_actualLenDims(isSysPrefixTiling_ ? actualLenDimsPrefix_ : actualLenDims_);
     tilingData_->baseParams.set_msdIterNum(msdIterNum_);
     tilingData_->baseParams.set_kvPaddingFlag(kvPaddingSizeFlag_ ? 1 : 0);
@@ -1800,9 +2101,15 @@ void IFATiling::FillTilingSplitKV()
         sInnerLoopSize_ = Align(sInnerLoopSize_, 2U);
     }
     tilingData_->splitKVParams.set_sInnerLoopSize(sInnerLoopSize_);
-    tilingData_->splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimVAlign_);
-    tilingData_->splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *
-                                                 (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
+    if (inputLayout_ == IfaLayout::TND) {
+        tilingData_->splitKVParams.set_accumOutSize(tSeqSize_ * numHeads_ * kvSplitPart_ * headDimAlign_);
+        tilingData_->splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * qSeqSize_ *   // 2份
+                                                    (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
+    } else {
+        tilingData_->splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimVAlign_);
+        tilingData_->splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *
+                                                    (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
+    }
     if (!splitKVFlag_) {
         tilingData_->splitKVParams.set_s2(0);
     }
@@ -1883,7 +2190,8 @@ void IFATiling::AdjustPABmm2Tiling() const
               targetBaseK);
 }
 
-bool IFATiling::GetBmm1Tiling(const matmul_tiling::DataType &kvType, const uint32_t M)
+bool IFATiling::GetBmm1Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType,
+                              const uint32_t M)
 {
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
     matmul_tiling::MatmulApiTiling bmm1(ascendcPlatform);
@@ -1936,7 +2244,8 @@ bool IFATiling::GetBmm1Tiling(const matmul_tiling::DataType &kvType, const uint3
     return true;
 }
 
-bool IFATiling::GetBmm2Tiling(const matmul_tiling::DataType &kvType, const uint32_t M)
+bool IFATiling::GetBmm2Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType,
+                              const uint32_t M)
 {
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
     matmul_tiling::MatmulApiTiling bmm2(ascendcPlatform);
@@ -1984,7 +2293,7 @@ bool IFATiling::FillTilingBmm()
     if (isSysPrefixTiling_) {
         M *= batchSizeQ_;
     }
-    return GetBmm1Tiling(kvType, M) && GetBmm2Tiling(kvType, M);
+    return GetBmm1Tiling(qType, kvType, M) && GetBmm2Tiling(qType, kvType, M);
 }
 
 ge::graphStatus IFATiling::FillTilingMla()
@@ -2006,9 +2315,11 @@ void IFATiling::FillTilingBaseParamsMla()
     tilingDataMla_.baseParams.set_maxBlockNumPerBatch(maxBlockNumPerBatch_);
     tilingDataMla_.baseParams.set_scaleValue(scaleValue_);
     tilingDataMla_.baseParams.set_nNumOfQInOneGroup(numHeads_ / numKvHeads_);
+    tilingDataMla_.baseParams.set_actualLenQDims(actualLenQDims_);
     tilingDataMla_.baseParams.set_actualLenDims(actualLenDims_);
     tilingDataMla_.baseParams.set_attenMaskFlag(attenMaskFlag_ ? 1 : 0);
     tilingDataMla_.baseParams.set_attenMaskSize(attenMaskSize_);
+    tilingDataMla_.baseParams.set_outputLayout(outputLayout_);
 }
 
 // for flash decode
@@ -2025,9 +2336,15 @@ void IFATiling::FillTilingSplitKVMla()
         sInnerLoopSize_ = Align(sInnerLoopSize_, 2U);
     }
     tilingDataMla_.splitKVParams.set_sInnerLoopSize(sInnerLoopSize_);
-    tilingDataMla_.splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_);
-    tilingDataMla_.splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *
-                                                (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
+    if (inputLayout_ == IfaLayout::TND) {
+        tilingDataMla_.splitKVParams.set_accumOutSize(tSeqSize_ * numHeads_ * kvSplitPart_ * headDimAlign_);
+        tilingDataMla_.splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * qSeqSize_ *   // 2份
+                                                    (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
+    } else {
+        tilingDataMla_.splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_);
+        tilingDataMla_.splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *
+                                                    (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
+    }
     if (!splitKVFlag_) {
         tilingDataMla_.splitKVParams.set_s2(0);
     }
@@ -2072,6 +2389,24 @@ bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmTy
     }
     return false;
 }
+ // S1 * G > 128
+uint32_t IFATiling::IsEnableAMla()
+{
+    OPS_LOG_I(context_->opName, "input Key and Value format is NZ and blockSize_[%d], nNumOfQInOneGroup_[%d]",
+        blockSize_, nNumOfQInOneGroup_);
+	if (antiQuantFlag_) {
+        return false;
+    }
+    // 当前暂时只支持 大于24batch G128 MTP1,3 512对齐 走3buf模板
+    if ((blockSize_ == 128) && (nNumOfQInOneGroup_ % 16 == 0)) {
+        if ((batchSize_ >= aicNum_) && (batchSize_ % aicNum_ == 0) && (nNumOfQInOneGroup_ * qSeqSize_ > 128) && (inputLayout_ != IfaLayout::TND)) {
+            return IfaAmlaMode::AMLA_3BUF;
+        } else {
+            return IfaAmlaMode::AMLA; // s1 * G <= 128 nz amla
+        }
+    }
+    return IfaAmlaMode::NORMAL;
+}
 
 ge::graphStatus IFATiling::GenTilingKey()
 {
@@ -2081,11 +2416,13 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint8_t antiquantModeVal = antiquantMode_ == PER_TOKEN_MODE ? 1 * 4 : 0;
     uint64_t modeVal = sysPrefixFlag_ ? 2 : 1;
     uint8_t kvLayoutVal = 0;
+    uint8_t isAMla = 0;
 
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
         switch (inputKvLayout_) {
             case IfaLayout::NZ:
                 kvLayoutVal = 2;
+                isAMla = IsEnableAMla();
                 break;
             case IfaLayout::BSH_BSND:
                 kvLayoutVal = 1;
@@ -2105,6 +2442,9 @@ ge::graphStatus IFATiling::GenTilingKey()
     }
 
     switch (inputLayout_) {
+        case IfaLayout::TND:
+            layoutVal = 2;      // 2:TND
+            break;
         case IfaLayout::BSH_BSND:
             layoutVal = 1;
             break;
@@ -2164,10 +2504,10 @@ ge::graphStatus IFATiling::GenTilingKey()
         modeVal * IFA_TILINGKEYOFFSET + (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
     if (antiquantMode_ == PER_TOKEN_MODE || antiquantMode_ == PER_CHANNEL_MODE){
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                            (paVal + splitKvVal + antiquantModeVal), 0, kvLayoutVal);
+                                                            (paVal + splitKvVal + antiquantModeVal), 0, kvLayoutVal, isAMla);
     } else {
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                            (paVal + splitKvVal), antiquantMode_, kvLayoutVal);
+                                                            (paVal + splitKvVal), antiquantMode_, kvLayoutVal, isAMla);
     }
 
     OPS_LOG_D(context_->opName, "IFA tilingKey: %llu", context_->tilingKey);

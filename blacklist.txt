@@ -148,6 +148,9 @@ src/transformer/grouped_matmul/910_95/non_quant/grouped_matmul_basic_kernel.h
 src/transformer/incre_flash_attention/ifa_public_define.h
 src/transformer/incre_flash_attention/ifa_service_matmul_kv_nd.h
 src/transformer/incre_flash_attention/ifa_service_matmul_kv_nz.h
+src/transformer/incre_flash_attention/ifa_service_matmul_kv_nz_amla.h
+src/transformer/incre_flash_attention/ifa_service_matmul_3buf_kv_nz_amla.h
+src/transformer/incre_flash_attention/ifa_service_matmul_kv_nd_s8.h
 src/transformer/incre_flash_attention/incre_flash_attention.cpp
 src/transformer/incre_flash_attention/incre_flash_attention_allvec_new.h
 src/transformer/incre_flash_attention/incre_flash_attention_preload_mla.h
@@ -155,6 +158,7 @@ src/transformer/incre_flash_attention/incre_flash_attention_preload.h
 src/transformer/incre_flash_attention/incre_flash_attention_s2_full_load.h
 src/transformer/incre_flash_attention/incre_flash_attention_split_Bbn2s2_Us2.h
 src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling.cc
+src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling_check.cc
 src/transformer/incre_flash_attention/regbase/ophost/incre_flash_attention_tiling_v2.h
 src/transformer/incre_flash_attention/regbase/ophost/incre_flash_attention_tiling_v2.cc
 src/transformer/incre_flash_attention/regbase/opkernel/kernel/incre_flash_attention_antiquant_Bbn2s2_Us2_regbase.h
@@ -186,6 +190,7 @@ src/transformer/incre_flash_attention/ophost/aclnn_incre_flash_attention_v4.h
 src/transformer/incre_flash_attention/ophost/fallback_incre_flash_attention.cpp
 src/transformer/incre_flash_attention/ophost/incre_flash_attention_def.cpp
 src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling.h
+src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling_mla.h
 src/transformer/incre_flash_attention/ophost/incre_flash_attention_tiling_register.cc
 src/transformer/incre_flash_attention/ophost/incre_flash_attention_proto.cpp
 src/transformer/prompt_flash_attention/kernel_data_copy_transpose.h

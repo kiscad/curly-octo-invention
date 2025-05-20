@@ -175,14 +175,32 @@ constexpr uint32_t REPEATE_STRIDE_UP_BOUND = 256; // repeat stride不能超过25
 
 enum class LAYOUT {
     BSH = 0,
-    BNSD,
-    BSND,
-    NZ
+    BSND = 0,
+    BNSD = 1,
+    NZ = 2,
+    TND = 3,
+    NBSD = 4,
+    NTD = 5
 };
+
+enum class AMLAMODE {
+    NORMAL = 0,
+    AMLA = 1,
+    AMLA_3BUF = 2
+};
+
+struct TNDFDSplitInfo {
+    uint32_t bIdx;
+    uint32_t n2Idx;
+    uint32_t s1Idx;
+    uint32_t kvSplitNum;  // [B, N2, S1]确定后，kv被切分的份数
+};
+
 
 template <typename Q_T, typename KV_T, typename OUT_T, typename ORIGIN_T, const bool PAGE_ATTENTION = false,
           const bool FLASH_DECODE = false, LAYOUT LAYOUT_T = LAYOUT::BSH, const uint8_t ANTIQUANT_MODE = 0,
-          const bool SHARED_PREFIX = false, LAYOUT KV_LAYOUT_T = LAYOUT::BSH, typename... Args>
+          const bool SHARED_PREFIX = false, LAYOUT KV_LAYOUT_T = LAYOUT::BSH, const AMLAMODE AMLA = AMLAMODE::NORMAL,
+          typename... Args>
 struct IFAType {
     using queryType = Q_T;
     using kvType = KV_T;
@@ -194,6 +212,7 @@ struct IFAType {
     static constexpr uint8_t antiquantMode = ANTIQUANT_MODE;
     static constexpr bool sharedPrefix = SHARED_PREFIX;
     static constexpr LAYOUT kvLayout = KV_LAYOUT_T;
+    static constexpr AMLAMODE isAMla = AMLA;
 };
 
 constexpr uint32_t FP32_BLOCK_ELEMENT_NUM = BYTE_BLOCK / sizeof(float);
@@ -230,6 +249,43 @@ __aicore__ inline void VecMulMat(LocalTensor<float> dstUb, LocalTensor<float> sr
         uint32_t offset = 0;
         for (int i = 0; i < dealRowCount; i++) {
             Mul(dstUb[offset], src0Ub, src1Ub[offset], actualColumnCount);
+            offset += columnCount;
+        }
+    }
+}
+
+__aicore__ inline void MatDivVec(LocalTensor<float> dstUb, LocalTensor<float> src0Ub, LocalTensor<float> src1Ub,
+                                 uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
+{
+    // vec mul by row
+    // dstUb[i, j] = src1Ub[i, j] / src0Ub[j],
+    // src0Ub:[dealRowCount, actualColumnCount] src1Ub:[1, columnCount] dstUb:[dealRowCount, columnCount]
+    // restraint: dealRowCount < 256
+    if (columnCount < REPEATE_STRIDE_UP_BOUND * FP32_BLOCK_ELEMENT_NUM) { // dstRepStride为0~255,columnCount需要小于2048
+        BinaryRepeatParams repeatParams;
+        repeatParams.dstBlkStride = 1;
+        repeatParams.src1BlkStride = 1;
+        repeatParams.src0BlkStride = 1;
+        repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        repeatParams.src1RepStride = 0;
+        repeatParams.src0RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        uint32_t mask = FP32_REPEAT_ELEMENT_NUM;
+        uint32_t loopCount = actualColumnCount / mask;
+        uint32_t remainCount = actualColumnCount % mask;
+        uint32_t offset = 0;
+        for (int i = 0; i < loopCount; i++) {
+            // offset = i * mask
+            Div(dstUb[offset], src0Ub[offset], src1Ub[offset], mask, dealRowCount, repeatParams);
+            offset += mask;
+        }
+        if (remainCount > 0) {
+            // offset = loopCount * mask
+            Div(dstUb[offset], src0Ub[offset], src1Ub[offset], remainCount, dealRowCount, repeatParams);
+        }
+    } else {
+        uint32_t offset = 0;
+        for (int i = 0; i < dealRowCount; i++) {
+            Div(dstUb[offset], src0Ub[offset], src1Ub, actualColumnCount);
             offset += columnCount;
         }
     }
@@ -358,7 +414,8 @@ __aicore__ inline void RowDivs(LocalTensor<float> dstUb, LocalTensor<float> src0
     }
 }
 
-__aicore__ inline void RowMuls(LocalTensor<float> dstUb, LocalTensor<float> src0Ub, LocalTensor<float> src1Ub,
+template <typename T>
+__aicore__ inline void RowMuls(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
                                uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
 {
     // muls by row, 每行的元素乘以相同的元素
@@ -366,25 +423,35 @@ __aicore__ inline void RowMuls(LocalTensor<float> dstUb, LocalTensor<float> src0
     // src0Ub:[dealRowCount, columnCount] src1Ub:[dealRowCount, FP32_BLOCK_ELEMENT_NUM] dstUb:[dealRowCount,
     // columnCount]
     // dealRowCount is repeat times, must be less 256
-    uint32_t dtypeMask = FP32_REPEAT_ELEMENT_NUM;
-    uint32_t dLoop = actualColumnCount / dtypeMask;
-    uint32_t dRemain = actualColumnCount % dtypeMask;
-    if (columnCount < REPEATE_STRIDE_UP_BOUND * FP32_BLOCK_ELEMENT_NUM) {
+    uint32_t repeatElementNum = FP32_REPEAT_ELEMENT_NUM;
+    uint32_t blockElementNum = FP32_BLOCK_ELEMENT_NUM;
+
+    if constexpr (std::is_same<T, half>::value) {
+        // 此限制由于每个repeat至多连续读取256B数据
+        repeatElementNum = FP32_REPEAT_ELEMENT_NUM * 2; // 256/4 * 2=128
+        blockElementNum = FP32_BLOCK_ELEMENT_NUM * 2; // 32/4 * 2 = 16
+    }
+
+    // 每次只能连续读取256B的数据进行计算，故每次只能处理256B/sizeof(dType)=
+    // 列方向分dLoop次，每次处理8列数据
+    uint32_t dLoop = actualColumnCount / repeatElementNum;
+    uint32_t dRemain = actualColumnCount % repeatElementNum;
+    // REPEATE_STRIDE_UP_BOUND=256， 此限制由于src0RepStride数据类型为uint8之多256个datablock间距
+    if (columnCount < REPEATE_STRIDE_UP_BOUND * blockElementNum) {
         BinaryRepeatParams repeatParams;
         repeatParams.src0BlkStride = 1;
         repeatParams.src1BlkStride = 0;
         repeatParams.dstBlkStride = 1;
-        repeatParams.src0RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        repeatParams.src0RepStride = columnCount / blockElementNum;
         repeatParams.src1RepStride = 1;
-        repeatParams.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+        repeatParams.dstRepStride = columnCount / blockElementNum;
 
-        uint32_t columnRepeatCount = dLoop;
-        if (columnRepeatCount <= dealRowCount) {
+        // 如果以列为repeat所处理的次数小于行处理次数，则以列方式处理。反之则以行进行repeat处理
+        if (dLoop <= dealRowCount) {
             uint32_t offset = 0;
             for (uint32_t i = 0; i < dLoop; i++) {
-                // offset = i * dtypeMask
-                Mul(dstUb[offset], src0Ub[offset], src1Ub, dtypeMask, dealRowCount, repeatParams);
-                offset += dtypeMask;
+                Mul(dstUb[offset], src0Ub[offset], src1Ub, repeatElementNum, dealRowCount, repeatParams);
+                offset += repeatElementNum;
             }
         } else {
             BinaryRepeatParams columnRepeatParams;
@@ -395,28 +462,33 @@ __aicore__ inline void RowMuls(LocalTensor<float> dstUb, LocalTensor<float> src0
             columnRepeatParams.src1RepStride = 0;
             columnRepeatParams.dstRepStride = 8; // 列方向上两次repeat起始地址间隔dtypeMask=64个元素，即8个block
             for (uint32_t i = 0; i < dealRowCount; i++) {
-                Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * FP32_BLOCK_ELEMENT_NUM], dtypeMask,
-                    columnRepeatCount, columnRepeatParams);
+                Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * blockElementNum], repeatElementNum,
+                    dLoop, columnRepeatParams);
             }
         }
 
+        // 最后一次完成[dealRowCount, dRemain] * [dealRowCount, blockElementNum] 只计算有效部分
         if (dRemain > 0) {
-            Mul(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub, dRemain, dealRowCount, repeatParams);
+            Mul(dstUb[dLoop * repeatElementNum], src0Ub[dLoop * repeatElementNum], src1Ub, dRemain, dealRowCount,
+                repeatParams);
         }
     } else {
         BinaryRepeatParams repeatParams;
-        repeatParams.src0RepStride = 8;
+        repeatParams.src0RepStride = 8; // 每个repeat为256B数据，正好8个datablock
         repeatParams.src0BlkStride = 1;
         repeatParams.src1RepStride = 0;
         repeatParams.src1BlkStride = 0;
         repeatParams.dstRepStride = 8;
         repeatParams.dstBlkStride = 1;
+        // 每次计算一行，共计算dealRowCount行
         for (uint32_t i = 0; i < dealRowCount; i++) {
-            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * FP32_BLOCK_ELEMENT_NUM],
-                dtypeMask, dLoop, repeatParams);
+            // 计算一行中的dLoop个repeat, 每个repeat计算256/block_size 个data_block
+            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * blockElementNum],
+                repeatElementNum, dLoop, repeatParams);
+            //  计算一行中的尾块
             if (dRemain > 0) {
-                Mul(dstUb[i * columnCount + dLoop * dtypeMask], src0Ub[i * columnCount + dLoop * dtypeMask],
-                    src1Ub[i * FP32_BLOCK_ELEMENT_NUM], dRemain, 1, repeatParams);
+                Mul(dstUb[i * columnCount + dLoop * repeatElementNum], src0Ub[i * columnCount + dLoop * repeatElementNum],
+                    src1Ub[i * blockElementNum], dRemain, 1, repeatParams);
             }
         }
     }
@@ -701,6 +773,7 @@ struct ExtraInfoMla {
     uint32_t s2Idx;
     uint32_t bn2IdxInCurCore;
     uint32_t curSInnerLoopTimes;
+    uint64_t tndBIdxOffset;
     uint64_t tensorAOffset;
     uint64_t tensorBOffset;
     uint64_t tensorARopeOffset;
@@ -718,6 +791,13 @@ struct ExtraInfoMla {
     uint32_t mSize;
     uint32_t mSizeV;
     uint32_t mSizeVStart;
+    uint32_t tndIsS2SplitCore;
+    uint32_t tndCoreStartKVSplitPos;
+    bool isBmm2Output;
+
+    uint64_t antiqKeyParamOffset;
+    uint64_t antiqKeyRopeParamOffset;
+    uint64_t antiqValueParamOffset;
     static constexpr uint32_t n2Idx = 0;
 };
 

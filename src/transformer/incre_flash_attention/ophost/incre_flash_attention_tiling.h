@@ -266,6 +266,15 @@ enum IfaLayout : uint32_t {
     BSH_BSND = 0,
     BNSD = 1,
     NZ = 2,
+    TND = 3,
+    NBSD = 4,
+    NTD = 5
+};
+
+enum IfaAmlaMode : uint32_t {
+    NORMAL = 0,
+    AMLA = 1,
+    AMLA_3BUF = 2
 };
 
 constexpr uint32_t BYTE_BLOCK = 32;
@@ -284,6 +293,7 @@ constexpr uint32_t L0C_SIZE = 128 * 1024;
 constexpr uint32_t DIM_BNSD = 4;
 constexpr uint32_t DIM_BNSD_OR_BNSD = 4;
 constexpr uint32_t DIM_BSH = 3;
+constexpr uint32_t DIM_TND = 3;
 constexpr uint32_t DIM_PER_TOKEN_KvSplit = 2;
 constexpr uint32_t DIM_PER_TOKEN = 3;
 constexpr uint32_t PER_CHANNEL_MODE = 0;
@@ -302,6 +312,7 @@ constexpr uint32_t DIM_PER_TENSOR = 1;
 constexpr uint32_t PER_TOKEN_N = 0;
 constexpr uint32_t PER_TOKEN_B = 1;
 constexpr uint32_t PER_TOKEN_S = 2;
+constexpr uint32_t FIA_TND_SG_BASIC_SIZE = 128;   // TND格式，cube M轴的tiling大小
 
 
 class IFATiling {
@@ -427,9 +438,10 @@ private:
     void SetSparseStartIdx(const std::vector<int64_t> &sparseValidArray, int64_t totalSize, int64_t validAivNum,
                            uint32_t *sparseStartIdx, int64_t splitFactorSize);
 
-    bool IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode) const;
+    bool IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode);
     bool DealSameSeqEachBatch();
     bool HasZeroSeqBatch();
+    uint32_t IsEnableAMla();
 
     ge::graphStatus SplitBN_V0();
     ge::graphStatus SplitBNS();
@@ -451,8 +463,8 @@ private:
     void FillTilingSoftmaxFlashTiling();
     void FillTilingTranspose();
     void FillTilingOutputParams();
-    bool GetBmm1Tiling(const matmul_tiling::DataType &kvType, const uint32_t M);
-    bool GetBmm2Tiling(const matmul_tiling::DataType &kvType, const uint32_t M);
+    bool GetBmm1Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType, const uint32_t M);
+    bool GetBmm2Tiling(const matmul_tiling::DataType &qType, const matmul_tiling::DataType &kvType, const uint32_t M);
     bool FillTilingBmm(); // may fail
 
     ge::graphStatus FillTilingMla();
@@ -489,7 +501,9 @@ private:
     uint32_t batchSize_ = 0;
     IfaLayout inputLayout_ = IfaLayout::BSH_BSND;
     IfaLayout inputKvLayout_ = IfaLayout::BSH_BSND;
+    IfaLayout outputLayout_ = IfaLayout::BSH_BSND;
     uint32_t sMax_ = 0;
+    uint32_t tSeqSize_ = 1; // TND格式T轴长度
     uint32_t qSeqSize_ = 1; // 默认S1 = 1
     uint32_t blockTypeSize_ = 0; // 计算中间量大小
     uint32_t kvSplitPart_ = 1;
@@ -514,6 +528,7 @@ private:
 
     size_t mmResUbSize_ = 0;
     size_t bmm2ResUbSize_ = 0;
+    size_t qPreSizeMla_= 0;
 
     size_t softmaxFlashTmpSize_ = 0;
     size_t softmaxTmpSize_ = 0;
@@ -551,6 +566,7 @@ private:
     bool isOutQuantPerChnOut_ = false;
     bool isOutQuantTypeBf16_ = false;
 
+    uint32_t actualLenQDims_ = 0;
     uint32_t actualLenDims_ = 0;
     uint32_t maxActualseq_ = 0;
     bool isSameActualseq_ = true;
