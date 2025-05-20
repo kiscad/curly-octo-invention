@@ -25,6 +25,17 @@ TEST_P(Ts_Aclnn_GroupedMatmul_WithParam_Ascend910B3, Tc_Aclnn_GroupedMatmul)
 }
 
 const auto Tc_GroupedMatmul_Aclnn_Case = ::testing::Values(
+    AclnnGroupedMatmulCase("Test_GMMV4_SplitK", true, "",                         /* CaseName,Enable,DebugInfo */
+                            OpInfo(ControlInfo(true, true),                     /* RunTiling,RunKernel */
+                                   ExpectInfo(true,                             /* ExpectSuccess */
+                                          ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                          ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                            AclnnGroupedMatmulParam({GenTensorList("x", {{256,64}}, ge::DataType::DT_FLOAT16),
+                                                 GenTensorList("weight", {{32,64},{32,64}}, ge::DataType::DT_FLOAT16),
+                                                 GenTensorList("y", {{256,64},{256,64}}, ge::DataType::DT_FLOAT16)},
+                                                 GenTensor("grouped_list", {0}, ge::DataType::DT_INT64),
+                                                 {}, 0, -1, false, true, 2, 1, 0, FunctionType::NO_QUANT,
+                                                 AclnnGroupedMatmulVersion::V4)),
     AclnnGroupedMatmulCase("Test_GMMV4_A8W4", true, "",                         /* CaseName,Enable,DebugInfo */
                             OpInfo(ControlInfo(true, true),                     /* RunTiling,RunKernel */
                                    ExpectInfo(true,                             /* ExpectSuccess */

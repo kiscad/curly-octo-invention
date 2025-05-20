@@ -4,7 +4,7 @@
 
 ## 支持的产品型号
 
-- Atlas A2 训练系列产品/Atlas 800I A2 推理产品
+- Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件
 - Atlas 推理系列产品
 - 昇腾910_95 AI处理器
 
@@ -87,11 +87,11 @@
 ### aclnnGroupedMatmulV4GetWorkspaceSize
 
 - **参数说明：**
-  -   x（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的输入x，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
+  -   x（aclTensorList\*，计算输入）：Device侧的aclTensorList，公式中的输入x，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
       - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E4M3FN、FLOAT8_E5M2。
-  -   weight（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的weight，[数据格式](common/数据格式.md)支持ND和FRACTAL_NZ格式，支持的最大长度为128个。
+  -   weight（aclTensorList\*，计算输入）：Device侧的aclTensorList，公式中的weight，[数据格式](common/数据格式.md)支持ND和FRACTAL_NZ格式，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
       - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E4M3FN、FLOAT8_E5M2。
@@ -217,6 +217,7 @@
         | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等，长度最大为128<br>3）x,weight,y中tensor需为2维<br>4）weight中每个tensor的N轴必须相等<br>5）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置 |
         | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为2维<br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional，当groupListType为0时，groupListOptional的差值需与x中tensor的第一维一一对应，当groupListType为1时，groupListOptional的数值需与x中tensor的第一维一一对应，且长度最大为128<br>5）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置 |
         | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，y中tensor需为3维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第二维相等，当groupListType为1时，数值的总和与x中tensor的第二维相等<br>4）groupListOptional第1维最大支持1024， 即最多支持1024个group<br>5）x必须转置，weight不能转置 |
+        | 2 | 单多多 |1）仅支持splitItem为0/1<br>2）x，weight，y中tensor需为2维<br>3）groupListOptional必须传空<br>4）weight长度最大支持128，即最多支持128个group<br>5）x必须转置，weight不能转置<br>6）原始shape中weight每个tensor的第一维之和不应超过x第一维 |
     - x和weight中每一组tensor的最后一维大小都应小于65536。$x_i$的最后一维指当x不转置时$x_i$的K轴或当x转置时$x_i$的M轴。$weight_i$的最后一维指当weight不转置时$weight_i$的N轴或当weight转置时$weight_i$的K轴。
     - 仅量化场景 (per-token)、反量化场景支持激活函数计算。
 

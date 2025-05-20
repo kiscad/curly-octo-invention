@@ -266,6 +266,23 @@ static ge::graphStatus MultiInMultiOutWithoutGroupList(gert::InferShapeContext* 
     return GRAPH_SUCCESS;
 }
 
+static ge::graphStatus MultiWeightMultiOutWithoutGroupList(gert::InferShapeContext* context) {
+    size_t idx = 0;
+    const gert::Shape* x0Shape = context->GetDynamicInputShape(INDEX_IN_X, 0);
+    OPS_LOG_E_IF_NULL(context, x0Shape, return ge::GRAPH_FAILED);
+    while (true) {
+        const gert::Shape* wShape = context->GetDynamicInputShape(INDEX_IN_WEIGHT, idx);
+        if (!wShape) {
+            break;
+        }
+        ++idx;
+        OPS_CHECK(UpdateShapeYMultiDim(context, INDEX_OUT_Y + idx - 1, x0Shape, wShape) != GRAPH_SUCCESS,
+                  OPS_LOG_E(context->GetNodeName(), "Failed to update shape of y."), return GRAPH_FAILED);
+    }
+
+    return GRAPH_SUCCESS;
+}
+
 static ge::graphStatus GetAttrs(gert::InferShapeContext* context, GMMAttrs& gmmAttrs) {
     const gert::RuntimeAttrs* attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED);
@@ -1160,7 +1177,7 @@ static ge::graphStatus CheckCaseSplitK(gert::InferShapeContext* context, bool tr
     const size_t& xSize = paramsInfo.numX;
     const size_t& weightSize = paramsInfo.numWeight;
     const size_t& ySize = paramsInfo.numY;
-    if (xSize == 1 && ySize == 1 && weightSize == 1) {
+    if (xSize == 1) {
         OPS_CHECK(!transposeX,
                   OPS_LOG_E(context->GetNodeName(),
                             "When groupType is 2 and x is not separated, tensor in x should be transposed."),
@@ -1175,17 +1192,19 @@ static ge::graphStatus CheckCaseSplitK(gert::InferShapeContext* context, bool tr
         // check shape, x(m,k), weight(k,n), y(b,m,n)
         int64_t innerAxisDimId = 1;  // x always is transposed, and the inner axis is always the last axis, M axis.
         size_t kAxisOfWeight = transposeWeight ? 1 : 0;
-        OPS_CHECK(CheckShapeSameLengthTensorList(context, {0, kAxisOfWeight}, innerAxisDimId, tenorXAndWeight, xSize) != GRAPH_SUCCESS,
-                  OPS_LOG_E(context->GetNodeName(), "k dim value of x and weight is not matched."),
-                  return GRAPH_FAILED);
-        innerAxisDimId = 1;  // w always is not transposed, and the inner axis is always the last axis, N axis.
+        if(weightSize == 1 && ySize == 1) {
+            OPS_CHECK(CheckShapeSameLengthTensorList(context, {0, kAxisOfWeight}, innerAxisDimId, tenorXAndWeight, xSize) != GRAPH_SUCCESS,
+                    OPS_LOG_E(context->GetNodeName(), "k dim value of x and weight is not matched."),
+                    return GRAPH_FAILED);
+            innerAxisDimId = 1;  // w always is not transposed, and the inner axis is always the last axis, N axis.
+            // check groupList
+            OPS_CHECK(CheckGroupListCommonTensor(context, true, 1) != GRAPH_SUCCESS,
+                    OPS_LOG_E(context->GetNodeName(), "Invalid groupList."),
+                    return GRAPH_FAILED);
+        }
         OPS_CHECK(CheckInnerAxisOfTensorList(context, INDEX_IN_WEIGHT, innerAxisDimId, weightSize) != GRAPH_SUCCESS,
-                  OPS_LOG_E(context->GetNodeName(), "inner axis size of weight is larger than %ld!", MAX_INNER_AXIS),
-                  return GRAPH_FAILED);
-        // check groupList
-        OPS_CHECK(CheckGroupListCommonTensor(context, true, 1) != GRAPH_SUCCESS,
-                  OPS_LOG_E(context->GetNodeName(), "Invalid groupList."),
-                  return GRAPH_FAILED);
+                OPS_LOG_E(context->GetNodeName(), "inner axis size of weight is larger than %ld!", MAX_INNER_AXIS),
+                return GRAPH_FAILED);
         return GRAPH_SUCCESS;
     }
     OPS_LOG_E(context->GetNodeName(),
@@ -1311,8 +1330,13 @@ static ge::graphStatus InferShape4GroupedMatmul(gert::InferShapeContext* context
 
     // set y shape
     if (isSingleX && !isSingleY) {
-        OPS_CHECK(XSingleYSeparated(context, weightDimN, gmmAttrs.transposeX, xDimM) != GRAPH_SUCCESS,
-                  OPS_LOG_E(context->GetNodeName(), "Failed to update shape of y."), return GRAPH_FAILED);
+        if(gmmAttrs.groupType != SPLIT_K) {
+            OPS_CHECK(XSingleYSeparated(context, weightDimN, gmmAttrs.transposeX, xDimM) != GRAPH_SUCCESS,
+            OPS_LOG_E(context->GetNodeName(), "Failed to update shape of y."), return GRAPH_FAILED);
+        } else {
+            OPS_CHECK(MultiWeightMultiOutWithoutGroupList(context)!= GRAPH_SUCCESS, OPS_LOG_E(context->GetNodeName(),
+            "Failed to process multi-in-multi-out case without GroupList."), return GRAPH_FAILED);
+        }
     } else if (isSingleX && isSingleY) {
         OPS_CHECK(gmmAttrs.groupType != SPLIT_M && gmmAttrs.groupType != SPLIT_K, OPS_LOG_E(context->GetNodeName(),
                   "When x is single tensor, input tensors can only be split along M or K axis."), return GRAPH_FAILED);

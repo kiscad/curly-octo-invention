@@ -1233,13 +1233,10 @@ static aclnnStatus CheckCaseSplitK(const GroupedMatmulParams &gmmParams) {
   size_t xSize = gmmParams.x->Size();
   size_t ySize = gmmParams.y->Size();
   size_t weightSize = gmmParams.weight->Size();
-  if (xSize == 1 && ySize == 1 && weightSize == 1) {
+  if (xSize == 1) {
     // The left matrix must be transposed.
     CHECK_COND(gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
                "When groupType is 2 and x is not separated, tensor in x should be transposed.");
-    // When groupType is 2, splitItem mast be 2/3.
-    CHECK_COND(gmmParams.splitItem == X_SEPARATED || gmmParams.splitItem == NO_SEPARATED, ACLNN_ERR_PARAM_INVALID,
-               "When groupType is 2, splitItem should be 2/3, but current splitItem is %ld", gmmParams.splitItem);
     // check dim
     CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "Dim num or format of tensor in tensor list x is invalid.");
@@ -1247,26 +1244,28 @@ static aclnnStatus CheckCaseSplitK(const GroupedMatmulParams &gmmParams) {
                ACLNN_ERR_PARAM_INVALID,
                "Dim num or format of tensor in tensor list weight is invalid.");
     // 3:y is 3 Dims in single-tensor case when split K.
-    CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, 3, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-               "Dim num or format of tensor in tensor list y is invalid.");
-    // check shape, x(m,k), weight(k,n), y(b,m,n)
-    int64_t innerAxisDimId = 0;  // x always is transposed, check M axis
-    CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.x, gmmParams.weight, {1, 0}, innerAxisDimId, TENSOR_X_WEIGHT) == ACLNN_SUCCESS,
-               ACLNN_ERR_PARAM_INVALID, "k dim value of x and weight is not matched.");
-    CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.x, gmmParams.y, {0, 1}, -1, TENSOR_X_Y) == ACLNN_SUCCESS,
-               ACLNN_ERR_PARAM_INVALID, "m dim value of x and y is not matched.");
-    innerAxisDimId = 1;  // w always is not transposed, check N axis
-    // 2:N axis index of y
-    CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.weight, gmmParams.y, {1, 2}, innerAxisDimId, TENSOR_WEIGHT_Y) == ACLNN_SUCCESS,
-               ACLNN_ERR_PARAM_INVALID, "n dim value of weight and y is not matched.");
-    // check groupList
-    size_t batchSizeY = (*gmmParams.y)[0]->GetViewShape().GetDim(0);
-    CHECK_COND(CheckGroupListSplitK(gmmParams, true, false, false, batchSizeY) == ACLNN_SUCCESS,
-               ACLNN_ERR_PARAM_INVALID, "Invalid groupList.");
+    if(weightSize == 1 && ySize == 1) {
+      CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, 3, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+                "Dim num or format of tensor in tensor list y is invalid.");
+      // check shape, x(m,k), weight(k,n), y(b,m,n)
+      int64_t innerAxisDimId = 0;  // x always is transposed, check M axis
+
+      CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.x, gmmParams.weight, {1, 0}, innerAxisDimId, TENSOR_X_WEIGHT) == ACLNN_SUCCESS,
+                ACLNN_ERR_PARAM_INVALID, "k dim value of x and weight is not matched.");
+      CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.x, gmmParams.y, {0, 1}, -1, TENSOR_X_Y) == ACLNN_SUCCESS,
+                ACLNN_ERR_PARAM_INVALID, "m dim value of x and y is not matched.");
+      innerAxisDimId = 1;  // w always is not transposed, check N axis
+      // 2:N axis index of y
+      CHECK_COND(CheckShapeSameLengthTensorList(gmmParams.weight, gmmParams.y, {1, 2}, innerAxisDimId, TENSOR_WEIGHT_Y) == ACLNN_SUCCESS,
+                ACLNN_ERR_PARAM_INVALID, "n dim value of weight and y is not matched.");
+      // check groupList
+      size_t batchSizeY = (*gmmParams.y)[0]->GetViewShape().GetDim(0);
+      CHECK_COND(CheckGroupListSplitK(gmmParams, true, false, false, batchSizeY) == ACLNN_SUCCESS,
+                ACLNN_ERR_PARAM_INVALID, "Invalid groupList.");
+    }
     return ACLNN_SUCCESS;
   }
-  OP_LOGE(ACLNN_ERR_PARAM_INVALID,
-          "When groupType is 2, only support case with unseparated x, weight and y, "
+  OP_LOGE(ACLNN_ERR_PARAM_INVALID,"When groupType is 2, only support case with unseparated x, y, "
           "but now x size is %lu, weight size is %lu, y size is %lu.", xSize, weightSize, ySize);
   return ACLNN_ERR_PARAM_INVALID;
 }
@@ -1629,7 +1628,7 @@ static aclnnStatus CheckOutputShape(const aclTensorList* l0Res, const aclTensorL
     auto const &yShape = (*y)[i]->GetViewShape();
     if (resShape != yShape) {
       if (!(resShape.GetShapeSize() == 1 && yShape.GetShapeSize() == 1)) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Output tensor's shape[%s] is not equal with infered output's shape[%s].",
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "tensorlist Output %lu tensor's shape[%s] is not equal with infered output's shape[%s].", i,
                 op::ToString(yShape).GetString(), op::ToString(resShape).GetString());
         return ACLNN_ERR_PARAM_INVALID;
       }

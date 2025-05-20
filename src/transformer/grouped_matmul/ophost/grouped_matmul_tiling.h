@@ -143,19 +143,21 @@ protected:
     ge::graphStatus GMMSetUbDivideBlkAntiquant();
     ge::graphStatus GMMSetUbDivideBlkQuant();
     ge::graphStatus GMMCalUbSize(const gert::TilingContext *context, uint32_t ubSize);
-    int64_t GMMGetBS(const gert::Shape xShape) const;
+    int64_t GMMGetBS(const gert::Shape &xShape) const;
     ge::graphStatus PrepareTilingData(const gert::TilingContext *context);
     ge::graphStatus CheckWeightNZShape(const gert::TilingContext *context, int64_t numInOneBlk) const;
-    ge::graphStatus GMMGetTensorShapeSplitM(const gert::TilingContext *context, const gert::Shape xShape,
-                                            const gert::Shape wShape);
-    ge::graphStatus GMMGetTensorShapeSplitK(const gert::TilingContext *context, const gert::Shape xShape,
-                                            const gert::Shape wShape);
-    ge::graphStatus SplitMSingleXSingleWeightSingleY(const gert::Shape xShape, const gert::Shape wShape);
-    ge::graphStatus SplitMSingleXSeparatedWeight(const gert::TilingContext *context, const gert::Shape xShape);
+    ge::graphStatus GMMGetTensorShapeSplitM(const gert::TilingContext *context, const gert::Shape &xShape,
+                                            const gert::Shape &wShape);
+    ge::graphStatus GMMGetTensorShapeSplitK(const gert::TilingContext *context, const gert::Shape &xShape,
+                                            const gert::Shape &wShape);
+    ge::graphStatus SplitMSingleXSingleWeightSingleY(const gert::Shape &xShape, const gert::Shape &wShape);
+    ge::graphStatus SplitMSingleXSeparatedWeight(const gert::TilingContext *context, const gert::Shape &xShape);
     ge::graphStatus SeparatedXSeparatedWeight(const gert::TilingContext *context);
-    ge::graphStatus SeparatedXSingleWeight(const gert::TilingContext *context, const gert::Shape wShape);
-    ge::graphStatus SplitKSingleXSingleWeightSingleY(const gert::TilingContext *context, const gert::Shape xShape,
-                                                     const gert::Shape wShape);
+    ge::graphStatus SeparatedXSingleWeight(const gert::TilingContext *context, const gert::Shape &wShape);
+    ge::graphStatus SplitKSingleXSingleWeightSingleY(const gert::TilingContext *context, const gert::Shape &xShape,
+                                                     const gert::Shape &wShape);
+    ge::graphStatus SplitKSingleXSeparatedWeight(const gert::TilingContext* context, const gert::Shape &xShape,
+    const gert::Shape &wShape);
     ge::graphStatus DivideUbAndSetWorkspace(gert::TilingContext *context, const uint32_t &aicNum);
     void DivideUbAndSetWorkspaceAntiquant(size_t *workspaces, const uint32_t &aicNum, uint32_t &ubSize);
     ge::graphStatus CalcStepKaKb(const gert::TilingContext *context, const GMMCompileInfo *compileInfoPtr,
@@ -199,6 +201,7 @@ private:
     uint32_t groupListType_;
     uint32_t xKDim_;
     uint32_t weightNDim_;
+    uint32_t weightKDim_;
     uint32_t xDimNum_;
     bool antiquantPerformance_ = false;
     uint32_t actType_;

@@ -94,6 +94,7 @@ ge::graphStatus GMMTiling::PrepareTilingData(const gert::TilingContext* context)
   gert::Shape wShape = wTensor->GetOriginShape();
   uint32_t wDimNum = static_cast<uint32_t>(wShape.GetDimNum());
   weightNDim_ = transposeWeight_ ? wDimNum - 2 : wDimNum - 1;  // -2: when w is transposed, the last 2 dim is n; -1: otherwise, the last dim is n
+  weightKDim_ = transposeWeight_ ? wDimNum - 1 : wDimNum - 2;  // -2: when w is transposed, the last 1 dim is k; -1: otherwise, the last 2 dim is k
   nzFactor_ = 1;  // init
   if (wFormat_ == matmul_tiling::CubeFormat::NZ) {
     uint32_t numInOneBlk = UB_BLOCK_UNIT_SIZE / std::max(1, GetSizeByDataType(weightDtype_));
@@ -129,8 +130,8 @@ ge::graphStatus GMMTiling::PrepareTilingData(const gert::TilingContext* context)
   return ge::GRAPH_FAILED;
 }
 
-ge::graphStatus GMMTiling::GMMGetTensorShapeSplitM(const gert::TilingContext* context, const gert::Shape xShape,
-    const gert::Shape wShape) {
+ge::graphStatus GMMTiling::GMMGetTensorShapeSplitM(const gert::TilingContext* context, const gert::Shape &xShape,
+    const gert::Shape &wShape) {
     if (isSingleX_ && isSingleWeight_ && isSingleY_) {  // split M, s-s-s
       return SplitMSingleXSingleWeightSingleY(xShape, wShape);
     }
@@ -154,10 +155,13 @@ ge::graphStatus GMMTiling::GMMGetTensorShapeSplitM(const gert::TilingContext* co
     return ge::GRAPH_FAILED;
 }
 
-ge::graphStatus GMMTiling::GMMGetTensorShapeSplitK(const gert::TilingContext* context, const gert::Shape xShape,
-    const gert::Shape wShape) {
+ge::graphStatus GMMTiling::GMMGetTensorShapeSplitK(const gert::TilingContext* context, const gert::Shape &xShape,
+    const gert::Shape &wShape) {
     if (isSingleX_ && isSingleWeight_ && isSingleY_) {  // splitK, s-s-s
       return SplitKSingleXSingleWeightSingleY(context, xShape, wShape);
+    }
+    if (isSingleX_ && !isSingleWeight_ && !isSingleY_) {  // splitK, s-m-s
+      return SplitKSingleXSeparatedWeight(context, xShape, wShape);
     }
     if (!isSingleX_ && isSingleWeight_) {  // splitK, m-s-m/m-s-s
       return SeparatedXSingleWeight(context, wShape);
@@ -169,7 +173,7 @@ ge::graphStatus GMMTiling::GMMGetTensorShapeSplitK(const gert::TilingContext* co
 
 /** @brief split M：single-single-single(s-s-s)
 */
-ge::graphStatus GMMTiling::SplitMSingleXSingleWeightSingleY(const gert::Shape xShape, const gert::Shape wShape) {
+ge::graphStatus GMMTiling::SplitMSingleXSingleWeightSingleY(const gert::Shape &xShape, const gert::Shape &wShape) {
   groupNum_ = static_cast<int32_t>(wShape.GetDim(0));
   int64_t m = GMMGetBS(xShape);
   int64_t k = xShape.GetDim(xKDim_);
@@ -186,7 +190,7 @@ ge::graphStatus GMMTiling::SplitMSingleXSingleWeightSingleY(const gert::Shape xS
 
 /** @brief split M：single-multi-single(s-m-s)/single-multi-multi(s-m-m), share the same function.
 */
-ge::graphStatus GMMTiling::SplitMSingleXSeparatedWeight(const gert::TilingContext* context, const gert::Shape xShape) {
+ge::graphStatus GMMTiling::SplitMSingleXSeparatedWeight(const gert::TilingContext* context, const gert::Shape &xShape) {
   int64_t m = GMMGetBS(xShape);
   int64_t k = xShape.GetDim(xKDim_);
   for (uint32_t i = 0; i < MAX_TENSOR_CONT; i++) {
@@ -235,7 +239,7 @@ ge::graphStatus GMMTiling::SeparatedXSeparatedWeight(const gert::TilingContext* 
 
 /** @brief split M : multi-single-multi(m-s-m), split K : multi-single-multi(m-s-m), share the same function
 */
-ge::graphStatus GMMTiling::SeparatedXSingleWeight(const gert::TilingContext* context, const gert::Shape wShape) {
+ge::graphStatus GMMTiling::SeparatedXSingleWeight(const gert::TilingContext* context, const gert::Shape &wShape) {
   int64_t n = wShape.GetDim(weightNDim_) * nzFactor_;
   for (uint32_t i = 0; i < MAX_TENSOR_CONT; i++) {
     auto xTensor = context->GetDynamicInputTensor(X_INDEX, i);
@@ -259,7 +263,7 @@ ge::graphStatus GMMTiling::SeparatedXSingleWeight(const gert::TilingContext* con
 /** @brief split K single-single-single
 */
 ge::graphStatus GMMTiling::SplitKSingleXSingleWeightSingleY(const gert::TilingContext* context,
-    const gert::Shape xShape, const gert::Shape wShape) {
+    const gert::Shape &xShape, const gert::Shape &wShape) {
   int64_t m = GMMGetBS(xShape);
   int64_t k = xShape.GetDim(xKDim_);
   int64_t n = wShape.GetDim(weightNDim_) * nzFactor_;
@@ -278,6 +282,31 @@ ge::graphStatus GMMTiling::SplitKSingleXSingleWeightSingleY(const gert::TilingCo
   maxN_ = n;
   maxK_ = k;
   totalM_ = m;
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus GMMTiling::SplitKSingleXSeparatedWeight(const gert::TilingContext* context,
+  const gert::Shape &xShape, const gert::Shape &wShape) {
+  int64_t m = GMMGetBS(xShape);
+  int64_t k = xShape.GetDim(xKDim_);
+  int64_t n = wShape.GetDim(weightNDim_) * nzFactor_;
+  for (uint32_t i = 0; i < MAX_TENSOR_CONT; i++) {
+    auto wTensor = context->GetDynamicInputTensor(WEIGHT_INDEX, i);
+    if (wTensor == nullptr) { break; }
+    auto wShape = wTensor->GetOriginShape();
+    groupNum_ += 1;
+    mList_[i] = static_cast<int32_t>(m);
+    k = wShape.GetDim(weightKDim_);
+    kList_[i] = static_cast<int32_t>(k);
+    maxK_ = std::max(maxK_, k);
+    n = wShape.GetDim(weightNDim_);
+    nList_[i] = static_cast<int32_t>(n);
+    maxN_ = std::max(maxN_, n);
+  }
+  maxM_ = m;
+  totalM_ = m;
+  groupType_ = NO_SPLIT;
+
   return ge::GRAPH_SUCCESS;
 }
 
@@ -579,7 +608,7 @@ ge::graphStatus GMMTiling::GMMCalUbSize(const gert::TilingContext* context, uint
   return ge::GRAPH_SUCCESS;
 }
 
-int64_t GMMTiling::GMMGetBS(const gert::Shape xShape) const {
+int64_t GMMTiling::GMMGetBS(const gert::Shape &xShape) const {
     int64_t bs = 0;  // init bs
     if (transposeX_) {
       bs = xShape.GetDim(1);  // x shape is [k, m] if x is transpose_
