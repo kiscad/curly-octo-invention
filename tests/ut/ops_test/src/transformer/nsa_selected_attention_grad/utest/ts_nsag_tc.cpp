@@ -52,7 +52,7 @@ TEST_F(Ts_nsaGrad, case_nsa_selcted_attention_grad_1)
     cs.mParam.SelectedBlockSize = 64;
     cs.mParam.scaleValue = 1.0;
     cs.mParam.inputLayout = "TND";
-    cs.mParam.sparseMode = 3;
+    cs.mParam.sparseMode = 2;
     cs.mOpInfo.mExp.mTilingBlockDim = 24; // expected block dim
     cs.mOpInfo.mCtr.mRunTiling = true;
     cs.mOpInfo.mCtr.mRunKernel = false;

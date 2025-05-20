@@ -27,6 +27,7 @@ constexpr uint32_t BASE_LEN_256 = 256;
 constexpr uint32_t BASE_LEN_64 = 64;
 constexpr int64_t GM_ALIGN = 512;
 constexpr uint32_t BUFFER_NUM = 1;
+constexpr uint32_t PING_PONG_BUFFER = 2;
 
 bool NsaSelectedAttentionGradTiling::IsCapable()
 {
@@ -109,8 +110,14 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetShapeAttrsInfo()
     auto sparse_mode = *context_->GetAttrs()->GetAttrPointer<int>(SPARSE_MODE);
     tmpData.selcted_block_count = selcted_block_count;
     tmpData.selcted_block_size = selcted_block_size;
-    if (sparse_mode != 0) {
+    if (sparse_mode == 0) {
+        tmpData.attenEnable = false;
+    } else if (sparse_mode == 2) {
+        OPS_LOG_I(context_, "NsaSelectedAttentionGrad AttenMask enable.");
         tmpData.attenEnable = true;
+    } else {
+        OPS_LOG_E(context_, "NsaSelectedAttentionGrad only support sparse_mode=2, now sparse_mode=%d.", sparse_mode);
+        return ge::GRAPH_FAILED;
     }
 
     tilingData.opInfo.set_scaleValue(*context_->GetAttrs()->GetAttrPointer<float>(SCALE_VALUE));
@@ -153,7 +160,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoSftTiling()
 
 ge::graphStatus NsaSelectedAttentionGradTiling::DoOpTiling()
 {
-    OPS_LOG_I(context_, "NsaSelectedAttentionGradTiling DoTiling start");
+    OPS_LOG_I(context_, "NsaSelectedAttentionGrad DoTiling start");
 
     // Init
     singleM = tilingData.opInfo.get_G();
@@ -184,9 +191,9 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoOpTiling()
 
 void NsaSelectedAttentionGradTiling::PrintShapeInfo()
 {
-    OPS_LOG_I(context_, "FAG S1s2Bn2 with shape b[%u] n2[%u] g[%u] s1[%u] s2[%u] d[%u]!", tilingData.opInfo.get_B(),
-              tilingData.opInfo.get_N2(), tilingData.opInfo.get_G(), tilingData.opInfo.get_S1(),
-              tilingData.opInfo.get_S2(), tilingData.opInfo.get_D());
+    OPS_LOG_I(context_, "NsaSelectedAttentionGrad with shape b[%u] n2[%u] g[%u] s1[%u] s2[%u] d[%u]!",
+              tilingData.opInfo.get_B(), tilingData.opInfo.get_N2(), tilingData.opInfo.get_G(),
+              tilingData.opInfo.get_S1(), tilingData.opInfo.get_S2(), tilingData.opInfo.get_D());
 }
 
 ge::graphStatus NsaSelectedAttentionGradTiling::DoLibApiTiling()
@@ -202,18 +209,23 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoLibApiTiling()
     AscendC::SoftMaxGradTilingFunc(softmaxGradShape, tmpData.dataTypeSize, helpLenB, tilingData.softmaxGradTilingData,
                                    true);
 
-    // calc BMM
-    auto status = Setmm12TilingData();
+    matmul_tiling::DataType inputType = matmul_tiling::DataType::DT_FLOAT16;
+    matmul_tiling::DataType outputType = matmul_tiling::DataType::DT_FLOAT;
+    auto valueType = static_cast<uint32_t>(context_->GetInputDesc(VALUE)->GetDataType());
+    if (valueType == ge::DT_BF16) {
+        inputType = matmul_tiling::DataType::DT_BF16;
+    }
+    auto status = Setmm12TilingData(inputType, outputType);
     if (status != ge::GRAPH_SUCCESS) {
         return status;
     }
 
-    status = Setmm3TilingData();
+    status = Setmm3TilingData(inputType, outputType);
     if (status != ge::GRAPH_SUCCESS) {
         return status;
     }
 
-    status = Setmm45TilingData();
+    status = Setmm45TilingData(inputType, outputType);
     if (status != ge::GRAPH_SUCCESS) {
         return status;
     }
@@ -308,6 +320,9 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetWorkspaceSize()
 {
     int64_t currentUseCoreNum = tilingData.opInfo.get_usedCoreNum();
     int64_t launchBlockDims = aicoreParams_.blockDim;
+    int64_t inputDtypeSize = tmpData.queryType == ge::DT_FLOAT ? B32 : B16;
+    int64_t selectedS2 = tmpData.selcted_block_count * tmpData.selcted_block_size;
+
     // Tiling传递的内存大小、起始地址，统一为字节数，单位为B
     auto blockdim = CalcTschBlockDim(launchBlockDims, aicoreParams_.aicNum, aicoreParams_.blockDim);
     OPS_ERR_IF(blockdim == 0,
@@ -318,62 +333,62 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetWorkspaceSize()
 
     // 系统预留
     int64_t sysLen = WORKSPACE_BASE_CAL;
-    // bmm1/bmm2 output
-    int64_t mm1WorkspaceLen = singleM * singleN * tmpData.dataTypeSize * 2;
+    // mm
+    int64_t mm1WorkspaceLen = singleM * singleN * B32;
+    int64_t mm2WorkspaceLen = singleM * singleN * B32;
+    int64_t mm3InputWorkspaceLen = singleM * singleN * inputDtypeSize;
+    int64_t mm4InputWorkspaceLen = singleM * singleN * inputDtypeSize;
     mm1WorkspaceLen = AlignData(mm1WorkspaceLen, GM_ALIGN);
-    int64_t mm2WorkspaceLen = singleM * singleN * tmpData.dataTypeSize * 2;
     mm2WorkspaceLen = AlignData(mm2WorkspaceLen, GM_ALIGN);
+    mm3InputWorkspaceLen = AlignData(mm3InputWorkspaceLen, GM_ALIGN);
+    mm4InputWorkspaceLen = AlignData(mm4InputWorkspaceLen, GM_ALIGN);
 
-    // bmm4/bmm3.1/bmm3.2 input
-    int64_t typeSize = tmpData.queryType == ge::DT_FLOAT ? B32 : B16;
-    int64_t space = singleM * singleN * typeSize;
-    space = AlignData(space, GM_ALIGN);
-    // 输出matmul异步需要做PingPang防止被踩
-    int64_t mm4InputWorkspaceLen = space + space;
-    int64_t mm3InputWorkspaceLen = space + space;
+    mm1WorkspaceLen *= PING_PONG_BUFFER;
+    mm2WorkspaceLen *= PING_PONG_BUFFER;
+    mm3InputWorkspaceLen *= PING_PONG_BUFFER;
+    mm4InputWorkspaceLen *= PING_PONG_BUFFER;
 
-    // dqCast
-    int64_t dqWorkspaceLen = tilingData.opInfo.get_dqWorkspaceLen();
-    // dkCast
-    int64_t dkWorkspaceLen = tilingData.opInfo.get_dkWorkspaceLen();
-    // dvCast
-    int64_t dvWorkspaceLen = tilingData.opInfo.get_dvWorkspaceLen();
-
-    // selcted And Gather
-    int64_t selectedKWorkspaceLen =
-        (tmpData.selcted_block_count * tmpData.selcted_block_size * tmpData.d * B16 * 2 + GM_ALIGN - 1) / GM_ALIGN *
-        GM_ALIGN;
+    // Gather/Scatter
+    int64_t selectedKWorkspaceLen = selectedS2 * tmpData.d * inputDtypeSize;
     int64_t selectedVWorkspaceLen = selectedKWorkspaceLen;
-
-    // selcted And Gather
-    int64_t scatterDkWorkspaceLen = (tmpData.s2 * tmpData.d * B32 * 2 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN;
+    int64_t scatterDkWorkspaceLen = selectedS2 * tmpData.d * B32;
     int64_t scatterDvWorkspaceLen = scatterDkWorkspaceLen;
+    selectedKWorkspaceLen = AlignData(selectedKWorkspaceLen, GM_ALIGN);
+    selectedVWorkspaceLen = AlignData(selectedVWorkspaceLen, GM_ALIGN);
+    scatterDkWorkspaceLen = AlignData(scatterDkWorkspaceLen, GM_ALIGN);
+    scatterDvWorkspaceLen = AlignData(scatterDvWorkspaceLen, GM_ALIGN);
 
+    selectedKWorkspaceLen *= PING_PONG_BUFFER;
+    selectedVWorkspaceLen *= PING_PONG_BUFFER;
+    scatterDkWorkspaceLen *= PING_PONG_BUFFER;
+    scatterDvWorkspaceLen *= PING_PONG_BUFFER;
+
+    int64_t dqWorkspaceLen = tilingData.opInfo.get_dqWorkspaceLen();
+    int64_t dkWorkspaceLen = tilingData.opInfo.get_dkWorkspaceLen();
+    int64_t dvWorkspaceLen = tilingData.opInfo.get_dvWorkspaceLen();
     // set global workspace
     // 内存顺序排布
     size_t *workspaces = context_->GetWorkspaceSizes(1);
     workspaces[0] = sysLen;
+    workspaces[0] += (selectedKWorkspaceLen + selectedVWorkspaceLen) * currentUseCoreNum;
     workspaces[0] += (mm1WorkspaceLen + mm2WorkspaceLen) * currentUseCoreNum;
-    workspaces[0] += (mm4InputWorkspaceLen + mm3InputWorkspaceLen) * tilingData.opInfo.get_usedCoreNum();
+    workspaces[0] += (mm3InputWorkspaceLen + mm4InputWorkspaceLen) * currentUseCoreNum;
+    workspaces[0] += (scatterDkWorkspaceLen + scatterDvWorkspaceLen) * currentUseCoreNum;
     workspaces[0] += dqWorkspaceLen + dkWorkspaceLen + dvWorkspaceLen;
-    workspaces[0] += (selectedKWorkspaceLen + selectedVWorkspaceLen) * tilingData.opInfo.get_usedCoreNum();
-    workspaces[0] += (scatterDkWorkspaceLen + scatterDvWorkspaceLen) * tilingData.opInfo.get_usedCoreNum();
 
     tilingData.opInfo.set_mm1WorkspaceLen(mm1WorkspaceLen);
     tilingData.opInfo.set_mm2WorkspaceLen(mm2WorkspaceLen);
-    tilingData.opInfo.set_mm4InputWorkspaceLen(mm4InputWorkspaceLen);
     tilingData.opInfo.set_mm3InputWorkspaceLen(mm3InputWorkspaceLen);
+    tilingData.opInfo.set_mm4InputWorkspaceLen(mm4InputWorkspaceLen);
     tilingData.opInfo.set_selectedKWorkspaceLen(selectedKWorkspaceLen);
     tilingData.opInfo.set_selectedVWorkspaceLen(selectedVWorkspaceLen);
     tilingData.opInfo.set_scatterDkWorkspaceLen(scatterDkWorkspaceLen);
     tilingData.opInfo.set_scatterDvWorkspaceLen(scatterDvWorkspaceLen);
 
-
-    int64_t workspaceOffsets =
-        (tilingData.opInfo.get_mm1WorkspaceLen() + tilingData.opInfo.get_mm2WorkspaceLen()) * currentUseCoreNum;
-    workspaceOffsets += (tilingData.opInfo.get_mm4InputWorkspaceLen() + tilingData.opInfo.get_mm3InputWorkspaceLen()) *
-                        tilingData.opInfo.get_usedCoreNum();
-
+    int64_t workspaceOffsets = (selectedKWorkspaceLen + selectedVWorkspaceLen) * currentUseCoreNum;
+    workspaceOffsets += (mm1WorkspaceLen + mm2WorkspaceLen) * currentUseCoreNum;
+    workspaceOffsets += (mm3InputWorkspaceLen + mm4InputWorkspaceLen) * currentUseCoreNum;
+    workspaceOffsets += (scatterDkWorkspaceLen + scatterDvWorkspaceLen) * currentUseCoreNum;
     tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceOffsets);
 
     workspaceOffsets = workspaceOffsets + tilingData.opInfo.get_dqWorkspaceLen();
@@ -408,12 +423,12 @@ ge::graphStatus NsaSelectedAttentionGradTiling::PostTiling()
 ge::graphStatus NsaSelectedAttentionGradTiling::GetLayoutInfo()
 {
     const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
-    if (strcmp(inputLayout, TND_STR) == 0) {
-        tilingData.opInfo.set_layout(static_cast<uint32_t>(InputLayout::TND));
-    } else {
-        OPS_LOG_E(context_, "NsaSelectedAttentionGradTiling unsupported layout");
+    if (strcmp(inputLayout, TND_STR) != 0) {
+        OPS_LOG_E(context_, "NsaSelectedAttentionGrad only support TND layout, now layout is %s.", inputLayout);
         return ge::GRAPH_FAILED;
     }
+
+    tilingData.opInfo.set_layout(static_cast<uint32_t>(InputLayout::TND));
     tmpData.layout = tilingData.opInfo.get_layout();
     return ge::GRAPH_SUCCESS;
 }
@@ -524,8 +539,9 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetBaseShapeInfo()
     const gert::StorageShape *vShape = context_->GetInputShape(VALUE);
 
     auto ret = IsSameShape(kShape, vShape);
-    OPS_ERR_IF(!ret, OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG different shape keyShape and valueShape"),
-               return ge::GRAPH_FAILED);
+    OPS_ERR_IF(
+        !ret, OPS_REPORT_VECTOR_INNER_ERR(context_, "NsaSelectedAttentionGrad different shape keyShape and valueShape"),
+        return ge::GRAPH_FAILED);
     tmpData.dataTypeSize = FLOAT_PRECISION_SIZE;
     tmpData.queryType = static_cast<uint32_t>(context_->GetInputDesc(QUERY)->GetDataType());
 
@@ -534,31 +550,21 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetBaseShapeInfo()
 }
 
 
-ge::graphStatus NsaSelectedAttentionGradTiling::Setmm12TilingData()
+ge::graphStatus NsaSelectedAttentionGradTiling::Setmm12TilingData(matmul_tiling::DataType inputDtype,
+                                                                  matmul_tiling::DataType outputDtype)
 {
-    int64_t ka = tilingData.opInfo.get_D();
-    int64_t kb = tilingData.opInfo.get_N2() * tilingData.opInfo.get_D();
-
-    auto inputType = matmul_tiling::DataType::DT_FLOAT16;
-    auto outputType = matmul_tiling::DataType::DT_FLOAT;
-    auto valueType = static_cast<uint32_t>(context_->GetInputDesc(VALUE)->GetDataType());
-    if (valueType == ge::DT_BF16) {
-        inputType = matmul_tiling::DataType::DT_BF16;
-    }
-
     matmul_tiling::MatmulApiTiling mm1;
-    mm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputType, false);
-    mm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputType, true);
-    mm1.SetCType(matmul_tiling::TPosition::VECCALC, matmul_tiling::CubeFormat::ND, outputType);
-    mm1.SetShape(singleM, singleN, tilingData.opInfo.get_D());
-    mm1.SetOrgShape(singleM, singleN, ka, kb);
+    mm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, false);
+    mm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, true);
+    mm1.SetCType(matmul_tiling::TPosition::VECCALC, matmul_tiling::CubeFormat::ND, outputDtype);
+    mm1.SetShape(singleM, singleN, tmpData.d);
+    mm1.SetOrgShape(singleM, singleN, tmpData.d);
     mm1.SetBias(false);
     mm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
     mm1.SetFixSplit(singleM, singleN, -1);
 
     OPS_ERR_IF((mm1.GetTiling(tilingData.mm1TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGradTiling mm1 GetTiling Failed."),
-               return ge::GRAPH_PARAM_INVALID);
+               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm1 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
     tilingData.mm1TilingData.set_shareMode(0);
     tilingData.mm1TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm1TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
@@ -567,32 +573,20 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm12TilingData()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus NsaSelectedAttentionGradTiling::Setmm3TilingData()
+ge::graphStatus NsaSelectedAttentionGradTiling::Setmm3TilingData(matmul_tiling::DataType inputDtype,
+                                                                 matmul_tiling::DataType outputDtype)
 {
-    int64_t ka = tilingData.opInfo.get_S2();
-    int64_t kb = tilingData.opInfo.get_S2();
-    int64_t m = tilingData.opInfo.get_S1();
-    int64_t n = tilingData.opInfo.get_N2() * tilingData.opInfo.get_D();
-
-    auto inputType = matmul_tiling::DataType::DT_FLOAT16;
-    auto outputType = matmul_tiling::DataType::DT_FLOAT;
-    auto valueType = static_cast<uint32_t>(context_->GetInputDesc(VALUE)->GetDataType());
-    if (valueType == ge::DT_BF16) {
-        inputType = matmul_tiling::DataType::DT_BF16;
-    }
-
     matmul_tiling::MatmulApiTiling mm31;
-    mm31.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputType, false);
-    mm31.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputType, false);
-    mm31.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, outputType);
+    mm31.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, false);
+    mm31.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, false);
+    mm31.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, outputDtype);
     mm31.SetShape(singleM, tilingData.opInfo.get_D(), singleN);
-    mm31.SetOrgShape(m, n, ka, kb);
+    mm31.SetOrgShape(singleM, tilingData.opInfo.get_D(), singleN);
     mm31.SetBias(false);
 
     mm31.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
     OPS_ERR_IF((mm31.GetTiling(tilingData.mm31TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGradTiling mm31 GetTiling Failed."),
-               return ge::GRAPH_PARAM_INVALID);
+               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm3 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
     tilingData.mm31TilingData.set_shareMode(0);
     tilingData.mm31TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm31TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
@@ -602,27 +596,20 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm3TilingData()
 }
 
 
-ge::graphStatus NsaSelectedAttentionGradTiling::Setmm45TilingData()
+ge::graphStatus NsaSelectedAttentionGradTiling::Setmm45TilingData(matmul_tiling::DataType inputDtype,
+                                                                  matmul_tiling::DataType outputDtype)
 {
-    auto inputType = matmul_tiling::DataType::DT_FLOAT16;
-    auto outputType = matmul_tiling::DataType::DT_FLOAT;
-    auto valueType = static_cast<uint32_t>(context_->GetInputDesc(VALUE)->GetDataType());
-    if (valueType == ge::DT_BF16) {
-        inputType = matmul_tiling::DataType::DT_BF16;
-    }
-
     matmul_tiling::MatmulApiTiling mm4;
-    mm4.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputType, true);
-    mm4.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputType, false);
-    mm4.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, outputType);
+    mm4.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, true);
+    mm4.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, false);
+    mm4.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, outputDtype);
     mm4.SetShape(singleN, tilingData.opInfo.get_D(), singleM);
     mm4.SetOrgShape(singleN, tilingData.opInfo.get_D(), singleM);
     mm4.SetBias(false);
 
     mm4.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
     OPS_ERR_IF((mm4.GetTiling(tilingData.mm4TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGradTiling mm4 GetTiling Failed."),
-               return ge::GRAPH_PARAM_INVALID);
+               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm44 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
     tilingData.mm4TilingData.set_shareMode(0);
     tilingData.mm4TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm4TilingData.set_shareL0CSize(aicoreParams_.l0cSize);

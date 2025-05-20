@@ -136,6 +136,7 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
     qSizeAlign = tilingData->postTilingData.qSizeAlign;
     kvSizeAlign = tilingData->postTilingData.kvSizeAlign;
 
+
     if constexpr (INPUT_FORMAT == NZ) {
         b = tilingData->postTilingData.b;
         n2 = tilingData->postTilingData.n2;

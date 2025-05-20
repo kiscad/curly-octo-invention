@@ -26,9 +26,10 @@ struct TempParams {
     std::vector<int64_t> actualSeqQlen;
     std::vector<int64_t> actualSeqKvlen;
     std::vector<int64_t> s1s2Weight;
-    AttenMaskConfig atten_mask_cfg = AttenMaskConfig::NO_ATTEN_MASK;
     uint32_t dataTypeSize;
     uint32_t queryType;
+    int64_t t1 = 0;
+    int64_t t2 = 0;
     int64_t b;
     int64_t n2;
     int64_t g;
@@ -36,10 +37,7 @@ struct TempParams {
     int64_t s2;
     int64_t d;
     uint32_t layout;
-    int64_t t1 = 0;
-    int64_t t2 = 0;
     int64_t sumS1S2Product = 0;
-    int64_t dropMaskSize = 0;
     uint32_t selcted_block_count;
     uint32_t selcted_block_size;
     bool attenEnable = false;
@@ -69,9 +67,9 @@ private:
     ge::graphStatus DoSftTiling();
     ge::graphStatus DoBlockTiling();
     ge::graphStatus DoCastTiling();
-    ge::graphStatus Setmm12TilingData();
-    ge::graphStatus Setmm3TilingData();
-    ge::graphStatus Setmm45TilingData();
+    ge::graphStatus Setmm12TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
+    ge::graphStatus Setmm3TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
+    ge::graphStatus Setmm45TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
     ge::graphStatus SetBaseInfo(const gert::Shape &queryShape, const gert::Shape &keyShape, int64_t dimN1);
     void PrintShapeInfo();
     void DoPreTiling();
@@ -81,7 +79,6 @@ private:
     uint32_t singleN{0};
     uint32_t s1Ratio{0};
     bool tndEmptyTensorFlag{false};
-    SparseMode sparseMode = NO_MASK;
 };
 } // namespace nsa
 } // namespace optiling
