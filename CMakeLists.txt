@@ -558,6 +558,11 @@ foreach (op_dir ${OP_DIR_LIST})
             DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}
             OPTIONAL
     )
+
+    install(DIRECTORY ${op_dir}/regbase/opkernel
+            DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}/regbase
+            OPTIONAL
+    )
 endforeach ()
 
 # ------------------------------------------------ generate compile cmd ------------------------------------------------

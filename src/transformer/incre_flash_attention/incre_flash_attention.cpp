@@ -16,7 +16,7 @@
 #include "kernel_operator.h"
 
 #if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
-#include "regbase/incre_flash_attention_entry_regbase.h"
+#include "regbase/opkernel/incre_flash_attention_entry_regbase.h"
 #else
 #include "incre_flash_attention_allvec_new.h"
 #if (__CCE_AICORE__ > 200)
