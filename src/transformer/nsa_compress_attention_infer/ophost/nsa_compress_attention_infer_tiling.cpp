@@ -75,7 +75,7 @@ ge::graphStatus NCAITiling::CheckQkvShape()
     uint32_t batchSizeInQ = ncaiContext_->query.shape->GetStorageShape().GetDim(DIM_0);
     uint64_t batchSizeInBlockTable = ncaiContext_->blockTable.tensor->GetStorageShape().GetDim(DIM_0);
     uint64_t batchSizeInCmpKvSeqLen = ncaiContext_->actualCmpKvSeqLengths.tensor->GetStorageShape().GetDim(DIM_0);
-    OPS_ERR_IF(batchSizeInQ != batchSizeInBlockTable && batchSizeInBlockTable != batchSizeInCmpKvSeqLen,
+    OPS_ERR_IF(batchSizeInQ != batchSizeInBlockTable || batchSizeInBlockTable != batchSizeInCmpKvSeqLen,
         OPS_LOG_E(ncaiContext_->opName, "batchSize in q, blockTable, actualCmpKvSeqLengths must be equal"),
         return ge::GRAPH_FAILED);
     
@@ -96,6 +96,20 @@ ge::graphStatus NCAITiling::CheckQkvShape()
     OPS_ERR_IF(blockSizeInK != blockSizeInV || blockSizeInV != *ncaiContext_->blockSize,
         OPS_LOG_E(ncaiContext_->opName, "pageBlockSize in k, v, attr must be equal"), return ge::GRAPH_FAILED);
     
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus NCAITiling::CheckTopK()
+{   
+    uint32_t selectKvSeqlenMax = (sMax_ - ONE) * compStrideD_ + compSizeL_;
+    uint32_t selectBlockNumMax = (selectKvSeqlenMax + selectSize_ - ONE) / selectSize_;
+    uint32_t selectKvSeqlenMin = (sMin_ - ONE) * compStrideD_ + compSizeL_;
+    uint32_t selectBlockNumMin = (selectKvSeqlenMin + selectSize_ - ONE) / selectSize_;
+    OPS_ERR_IF(selectBlockNumMax > 4096U, 
+        OPS_LOG_E(ncaiContext_->opName, "selectBlockNum must be within (0, 4096]"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(selectBlockNumMin < *ncaiContext_->selectNum, 
+        OPS_LOG_E(ncaiContext_->opName, "selectBlockCount should be smaller than the total candidate select blocks"),
+                  return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -123,6 +137,9 @@ ge::graphStatus NCAITiling::CheckAttr()
         OPS_LOG_E(ncaiContext_->opName, "pageBlockSize must be within (0, 128]"), return ge::GRAPH_FAILED);
     OPS_ERR_IF(*ncaiContext_->blockSize % 16U != 0, 
         OPS_LOG_E(ncaiContext_->opName, "pageBlockSize must be a multiple of 16"), return ge::GRAPH_FAILED);
+    if (CheckTopK() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
     return ge::GRAPH_SUCCESS;
 }
 
@@ -163,8 +180,8 @@ ge::graphStatus NCAITiling::ProcessQkv()
         headSizeVo_ = (ncaiContext_->value.shape->GetStorageShape().GetDim(DIM_2)) / kvHeadNum_;
         blockSize_ = ncaiContext_->value.shape->GetStorageShape().GetDim(DIM_1);
         maxBlockNumPerBatch_ = ncaiContext_->blockTable.tensor->GetStorageShape().GetDim(DIM_1);
-        OPS_ERR_IF(GetMaxSeqlen() != ge::GRAPH_SUCCESS,
-            OPS_LOG_E(ncaiContext_->opName, "get max seqlen failed"), return ge::GRAPH_FAILED);
+        OPS_ERR_IF(GetMaxMinSeqlen() != ge::GRAPH_SUCCESS,
+            OPS_LOG_E(ncaiContext_->opName, "get max/min seqlen failed"), return ge::GRAPH_FAILED);
     } else {
         return ge::GRAPH_FAILED;
     }
@@ -432,16 +449,18 @@ ge::graphStatus NCAITiling::GetNCAITiling(NsaCompressAttentionInferContext &ncai
     return CalcTilingKey();
 }
 
-ge::graphStatus NCAITiling::GetMaxSeqlen()
+ge::graphStatus NCAITiling::GetMaxMinSeqlen()
 {
     if (batchSize_ == 0U) {
         OPS_LOG_E(ncaiContext_->opName, "must acquire actual batchSize before getting maxSeqlen");
         return ge::GRAPH_FAILED;
     }
     const int64_t *actualLenData = ncaiContext_->actualCmpKvSeqLengths.tensor->GetData<int64_t>();
+    sMin_ = static_cast<uint32_t>(actualLenData[0]);
     for (uint32_t i = 0; i < batchSize_; i++) {
         int64_t actLen = actualLenData[i];
         sMax_ = sMax_ < static_cast<uint32_t>(actLen) ? static_cast<uint32_t>(actLen) : sMax_;
+        sMin_ = sMin_ > static_cast<uint32_t>(actLen) ? static_cast<uint32_t>(actLen) : sMin_;
     }
     return ge::GRAPH_SUCCESS;
 }

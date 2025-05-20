@@ -164,6 +164,7 @@ private:
     ge::graphStatus ProcessQkv();
     ge::graphStatus CheckQkvShape();
     ge::graphStatus CheckAttr();
+    ge::graphStatus CheckTopK();
     ge::graphStatus ProcessEpilogue();
     ge::graphStatus ProcessInput();
     ge::graphStatus CheckQkv();
@@ -173,12 +174,13 @@ private:
     ge::graphStatus FillTilingData();
     ge::graphStatus CalcWorkSpace();
     ge::graphStatus CalcTilingKey();
+    ge::graphStatus GetMaxMinSeqlen();
 
-    ge::graphStatus GetMaxSeqlen();
 private:
     uint32_t batchSize_ = 0;
     uint32_t qSeqSize_ = 0;
     uint32_t sMax_ = 0;
+    uint32_t sMin_ = 0;
     uint32_t qHeadNum_ = 0;
     uint32_t kvHeadNum_ = 0;
     uint32_t groupSize_ = 0;

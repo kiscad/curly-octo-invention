@@ -393,7 +393,7 @@ __aicore__ inline void NsaCompressAttentionInferAic<NCAIType>::LoadPVToL0(const 
     AscendC::LoadData2dTransposeParams loadDataParams;
     loadDataParams.startIndex = 0;
     loadDataParams.dstFracGap = 0;
-    loadDataParams.repeatTimes = headSizeVo / BLOCK_SIZE;
+    loadDataParams.repeatTimes = headSizeVoRound / BLOCK_SIZE;
     loadDataParams.srcStride = kvSeqTileRound / BLOCK_SIZE;
     loadDataParams.dstGap = 0;
     for (uint32_t l0bLoadIdx = 0; l0bLoadIdx < kvSeqTileRound / BLOCK_SIZE; ++l0bLoadIdx) {
@@ -714,10 +714,10 @@ protected:
     uint32_t coreNumUsed;
     uint32_t bnPerHeadCore;
     uint32_t bnPerTailCore;
-    uint32_t rowLenPerHeadCore;      // 第1个核处理的行数
-    uint32_t rowLenPerTailCore;      // 第2个核处理的行数
-    uint32_t baseRowLenHeadCore;   // 第1个核每次计算的行数
-    uint32_t baseRowLenTailCore;   // 第2个每次计算的行数
+    uint32_t rowNumVec0;      // 第1个核处理的行数
+    uint32_t rowNumVec1;      // 第2个核处理的行数
+    uint32_t basicRowNumSMVec0;   // 第1个核每次计算的行数
+    uint32_t basicRowNumSMVec1;   // 第2个每次计算的行数
     uint32_t softmaxRowLenPerCore;
     uint32_t softmaxBasicRowLen;
     uint32_t softmaxRowLoop;
@@ -777,8 +777,7 @@ protected:
     AscendC::LocalTensor<int32_t> arithbuffer;
 
     __aicore__ inline void InitTilingData(const NsaCompressAttentionInferTilingData *__restrict tilingData);
-    __aicore__ inline void PreProcess(const uint32_t processIdx);
-    __aicore__ inline void InitCalcParams();
+    __aicore__ inline void PreProcess(const uint32_t processIdx, const uint32_t curKvHeadNum);
     __aicore__ inline void ProcessSoftmax(uint32_t processIdx);
     __aicore__ inline void SoftmaxComputeVecInGmOffset(uint32_t bn2Idx, uint32_t ridx);
     __aicore__ inline void SoftmaxCopyIn(DataCopyParams &splitCopyinParams,uint32_t ridx);
@@ -818,7 +817,6 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::Init(GM_ADDR quer
     InitTilingData(tilingData);
     vecBlockIdx = GetBlockIdx();
     this->cubeBlockIdx = vecBlockIdx / GetSubBlockNum();
-    InitCalcParams();
     
     this->actualKvSeqLenGm.SetGlobalBuffer((__gm__ int64_t *)actualKvSeqLen);
     this->topkOutGm.SetGlobalBuffer((__gm__ int32_t *)topkIndicesOut);
@@ -853,10 +851,6 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::InitTilingData(co
 
     coreNumUsed = tilingData->splitBNParams.coreNumUsed;
 
-    rowLenPerHeadCore = tilingData->splitBNParams.rowLenPerHeadCore;      
-    rowLenPerTailCore = tilingData->splitBNParams.rowLenPerTailCore; 
-    baseRowLenHeadCore = tilingData->splitBNParams.baseRowLenHeadCore; 
-    baseRowLenTailCore = tilingData->splitBNParams.baseRowLenTailCore;
     softmaxTilingData = tilingData->softmaxTilingData;
     topkTilingData = tilingData->topkTilingData;
 
@@ -871,31 +865,26 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::InitTilingData(co
     compStrideD = tilingData->baseParams.compStrideD;
 }
 
-template <typename NCAIType> 
-__aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::InitCalcParams()
-{   
-    cubeBlockIdx = vecBlockIdx / 2;
-    if (vecBlockIdx % 2 == 0) {
-        // 第1个核
-        softmaxRowLenPerCore = rowLenPerHeadCore;
-        softmaxBasicRowLen = baseRowLenHeadCore;
-    } else {
-        // 第2个核
-        softmaxRowLenPerCore = rowLenPerTailCore;
-        softmaxBasicRowLen = baseRowLenTailCore;
-    }
-    // 计算行循环次数
-    softmaxRowLoop = softmaxBasicRowLen == 0 ? 0 : (softmaxRowLenPerCore + softmaxBasicRowLen - 1) / softmaxBasicRowLen;
-}
-
-
 template <typename NCAIType>
-__aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::PreProcess(const uint32_t processIdx)
+__aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::PreProcess(const uint32_t processIdx,
+                                                                          const uint32_t curKvHeadNum)
 {
     bIdx = processIdx / processPerBatch;
     curSeqlen = actualKvSeqLenGm.GetValue(bIdx);
     // 对齐列数
     alignedColLen = AlignUp(curSeqlen, 16);
+
+    uint32_t groupNumVec0 = CeilDiv(curKvHeadNum, 2);
+    uint32_t groupNumVec1 = curKvHeadNum / 2;
+
+    rowNumVec0 = groupNumVec0 * groupSize;
+    rowNumVec1 = groupNumVec1 * groupSize;
+
+    softmaxRowLenPerCore = (vecBlockIdx % 2 == 0) ? rowNumVec0 : rowNumVec1;
+    uint32_t maxRowNumSM = 12 * 1024 / alignedColLen;
+    softmaxBasicRowLen = (maxRowNumSM < softmaxRowLenPerCore) ? maxRowNumSM : softmaxRowLenPerCore;
+    softmaxRowLoop = softmaxBasicRowLen == 0 ? 0 : (softmaxRowLenPerCore + softmaxBasicRowLen - 1) / softmaxBasicRowLen;
+
     // 每次处理的元素数量， 行数*对齐后的列数
     softmaxTileLength = softmaxBasicRowLen * alignedColLen;
     // 列需要填充几个数？
@@ -926,6 +915,37 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::PreProcess(const 
     topksharedTmpBuffer = buf.GetBuffer<BufferType::ASCEND_UB, uint8_t>(topktempbufOffset);
 }
 
+template <typename NCAIType> 
+__aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::InitImportanceScoreParams()
+{   
+    baseBlockSize = (ubSize - 18*1024 - 32*1024) / (2 + 0) / sizeof(float);
+    uint32_t t = (curSeqlen-1) * compStrideD + compSizeL;
+    gHeadNums = qHeadNum / kvHeadNum;
+    gHeadNumsAlign = AlignUp(gHeadNums, 16);
+
+    outS2 = t % selectSize == 0 ? t / selectSize : t / selectSize + 1;
+    strideOut = selectSize / compStrideD;
+    maxM = selectSize /compStrideD - 1;
+    maxN = compSizeL /compStrideD - 1;
+    
+    impSocreCoreRowCount = (vecBlockIdx % 2 == 0) ? rowNumVec0 : rowNumVec1;
+    uint32_t impSocreCoreRowCountAlign = AlignUp(impSocreCoreRowCount, 16);
+    maxRowCountPerLoop = impSocreCoreRowCountAlign > 128 ? 128 : impSocreCoreRowCountAlign;
+    maxBaseS2 = baseBlockSize / maxRowCountPerLoop;
+    maxBaseJ = (maxBaseS2 - maxM - maxN) / strideOut + 1;
+    maxBaseS2 = (maxBaseJ - 1) * strideOut + maxM + maxN + 1;
+    baseBlockSize = AlignUp(maxBaseS2, 16) * maxRowCountPerLoop;
+    const uint32_t impScoreInputbufOffset = 0;
+    const uint32_t impScoreCalcbufOffset = baseBlockSize * sizeof(float);
+    const uint32_t impScoreTmpbufOffset = 2 * baseBlockSize * sizeof(float);
+    const uint32_t impScoreOffset = 2 * baseBlockSize * sizeof(float) + 1024;
+
+    pslcTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(impScoreInputbufOffset);
+    pslcCalcTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(impScoreCalcbufOffset);
+    pslcTmpTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(impScoreTmpbufOffset);
+    pslcSharedBuffer = buf.GetBuffer<BufferType::ASCEND_UB, uint8_t>(impScoreOffset);
+}
+
 template <typename NCAIType>
 __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::Process()
 {
@@ -939,10 +959,10 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::Process()
     AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(3); // softmax搬入等待topk搬出结束
     for (uint32_t processIdx = cubeBlockIdx; processIdx < processNum; processIdx+=aicNum) {
         
-        PreProcess(processIdx);
         uint32_t kvHeadSplitIdx = processIdx % processPerBatch;
         uint32_t kvHeadOffset = kvHeadSplitIdx * kvHeadSplitSize;
-        uint32_t curKvHeadNum = (kvHeadSplitIdx == processPerBatch - 1) ? kvHeadSplitSize : (kvHeadNum - kvHeadOffset);
+        uint32_t curKvHeadNum = (kvHeadSplitIdx == processPerBatch - 1) ? (kvHeadNum - kvHeadOffset) :  kvHeadSplitSize;
+        PreProcess(processIdx, curKvHeadNum);
         CrossCoreWaitFlag(MM1_READY);
         AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(3); // softmax搬入等待topk搬出结束
         // Softmax
@@ -1012,8 +1032,8 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::SoftmaxComputeVec
 {
     uint32_t mm1ResPingPongFlag = (processIdx / aicNum) % 2;
     uint32_t mm2InPingPongFlag = (processIdx / aicNum) % 2;
-    uint32_t vecInSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore * alignedColLen;  // 输入对齐
-    uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore * curSeqlen;  // 输出不对齐
+    uint32_t vecInSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 * alignedColLen;  // 输入对齐
+    uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 * curSeqlen;  // 输出不对齐
     // 计算从哪个数据开始处理
     softmaxTmpVecGmOffset = vecBlockIdx / 2 * workSpaceElemNum + mm1ResPingPongFlag * (mm1ResWorkSpaceSize / DOUBLE_BUFFER / sizeof(float)) + 
                             vecInSplitOffset + ridx * softmaxBasicRowLen * alignedColLen;
@@ -1065,41 +1085,6 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::SoftmaxCompute(ui
     PipeBarrier<PIPE_V>();
 }
 
-template <typename NCAIType> 
-__aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::InitImportanceScoreParams()
-{   
-    baseBlockSize = (ubSize - 18*1024 - 32*1024) / (2 + 0) / sizeof(float);
-    uint32_t t = (curSeqlen-1) * compStrideD + compSizeL;
-    gHeadNums = qHeadNum / kvHeadNum;
-    gHeadNumsAlign = AlignUp(gHeadNums, 16);
-
-    outS2 = t % selectSize == 0 ? t / selectSize : t / selectSize + 1;
-    strideOut = selectSize / compStrideD;
-    maxM = selectSize /compStrideD - 1;
-    maxN = compSizeL /compStrideD - 1;
-    if (vecBlockIdx % 2 == 0) {
-        // 第1个核
-        impSocreCoreRowCount = rowLenPerHeadCore;
-    } else {
-        // 第2个核
-        impSocreCoreRowCount = rowLenPerTailCore;
-    }
-    maxRowCountPerLoop = impSocreCoreRowCount > 64 ? 64 : impSocreCoreRowCount;
-    maxBaseS2 = baseBlockSize / maxRowCountPerLoop;
-    maxBaseJ = (maxBaseS2 - maxM - maxN) / strideOut + 1;
-    maxBaseS2 = (maxBaseJ - 1) * strideOut + maxM + maxN + 1;
-    baseBlockSize = AlignUp(maxBaseS2, 16) * maxRowCountPerLoop;
-    const uint32_t impScoreInputbufOffset = 0;
-    const uint32_t impScoreCalcbufOffset = baseBlockSize * sizeof(float);
-    const uint32_t impScoreTmpbufOffset = 2 * baseBlockSize * sizeof(float);
-    const uint32_t impScoreOffset = 2 * baseBlockSize * sizeof(float) + 1024;
-    pslcTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(impScoreInputbufOffset);
-    pslcCalcTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(impScoreCalcbufOffset);
-    pslcTmpTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(impScoreTmpbufOffset);
-    pslcSharedBuffer = buf.GetBuffer<BufferType::ASCEND_UB, uint8_t>(impScoreOffset);
-}
-
-
 template <typename NCAIType>
 __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessImportanceScore(uint32_t processIdx)
 {
@@ -1122,8 +1107,8 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessImpScoreS2
 {
     // S2方向上的切分
     uint32_t loopOutS2 =  CeilDiv(outS2, maxBaseJ);
-    uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore * curSeqlen;
-    uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore / gHeadNums * outS2;
+    uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 * curSeqlen;
+    uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 / gHeadNums * outS2;
     impScoreInputGmOffset = vecBlockIdx / 2 * workSpaceElemNum + vecOutSplitOffset + startRowIdx * curSeqlen;
     impScoreOutputGmOffset = vecBlockIdx / 2 * workSpaceElemNum / gHeadNums + impScoreOutputSubCoreOffset + startRowIdx * outS2 / gHeadNums;
 
@@ -1328,8 +1313,8 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessTopK(uint3
     alignedTok32 = AlignUp(outS2, 32);
     alignedTokloop = AlignUp(outS2, 32) - alignedoutS2;
     topkRightPadding = alignedoutS2 - outS2;
-    uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore / gHeadNums * outS2;
-    uint32_t topkOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowLenPerHeadCore / gHeadNums * selectNum;
+    uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 / gHeadNums * outS2;
+    uint32_t topkOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 / gHeadNums * selectNum;
     uint32_t perCoreGroup = impSocreCoreRowCount / gHeadNums;
     splitCopyintopkParams = {1, (uint16_t)(outS2 * sizeof(float)), 0, 0};
 
