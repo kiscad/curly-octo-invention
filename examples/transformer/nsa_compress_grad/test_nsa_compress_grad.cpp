@@ -22,7 +22,7 @@
 #include <fcntl.h>
 
 #include "acl/acl.h"
-#include "/aclnnop/aclnn_nsa_compress_grad.h"
+#include "aclnnop/aclnn_nsa_compress_grad.h"
 
 #define SUCCESS 0
 #define FAILED 1
@@ -148,7 +148,6 @@ int main() {
     std::vector<int64_t> outputGradShape = {blockNum, headNum, headDim};
     std::vector<int64_t> inputKVShape = {seqLensSum, headNum, headDim};
     std::vector<int64_t> weightShape = {blockSize, headNum};
-    std::vector<int64_t> actSeqLenOptionalShape = {seqLen};
     std::vector<int64_t> inputGradOutShape = {seqLensSum, headNum, headDim};
     std::vector<int64_t> weightGradOutShape = {blockSize, headNum};
     int64_t SeqLenType = 0;
@@ -157,14 +156,12 @@ int main() {
     void* outputGradDeviceAddr =  nullptr;
     void* inputKVDeviceAddr =  nullptr;
     void* weightDeviceAddr =  nullptr;
-    void* actSeqLenOptionalDeviceAddr =  nullptr;
     void* inputGradOutDeviceAddr =  nullptr;
     void* weightGradOutDeviceAddr =  nullptr;
 
     aclTensor* outputGrad =  nullptr;
     aclTensor* inputKV =  nullptr;
     aclTensor* weight =  nullptr;
-    aclTensor* actSeqLenOptional =  nullptr;
     aclTensor* inputGradOut =  nullptr;
     aclTensor* weightGradOut =  nullptr;
 
@@ -176,6 +173,8 @@ int main() {
     std::vector<float> weightHostData(blockSize * headNum, 1.0);
     std::vector<int64_t> actSeqLenOptionalHostData = {0, 128, 272};
 
+    aclIntArray *actSeqLenOptional = aclCreateIntArray(actSeqLenOptionalHostData.data(), actSeqLenOptionalHostData.size());
+
     // 创建dy aclTensor
     ret = CreateAclTensor(outputGradHostData, outputGradShape, &outputGradDeviceAddr, aclDataType::ACL_FLOAT16,
                             &outputGrad);
@@ -185,9 +184,6 @@ int main() {
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     // 创建gelu aclTensor
     ret = CreateAclTensor(weightHostData, weightShape, &weightDeviceAddr, aclDataType::ACL_FLOAT16, &weight);
-    CHECK_RET(ret == ACL_SUCCESS, return ret);
-    // 创建gradInput aclTensor
-    ret = CreateAclTensor(actSeqLenOptionalHostData, actSeqLenOptionalShape, &actSeqLenOptionalDeviceAddr, aclDataType::ACL_FLOAT16, &actSeqLenOptional);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     
     ret = CreateAclTensor(inputGradOutHostData, inputGradOutShape, &inputGradOutDeviceAddr, aclDataType::ACL_FLOAT16, &inputGradOut);
@@ -232,7 +228,6 @@ int main() {
     aclDestroyTensor(outputGrad);
     aclDestroyTensor(inputKV);
     aclDestroyTensor(weight);
-    aclDestroyTensor(actSeqLenOptional);
     aclDestroyTensor(inputGradOut);
     aclDestroyTensor(weightGradOut);
 
@@ -240,7 +235,6 @@ int main() {
     aclrtFree(outputGradDeviceAddr);
     aclrtFree(inputKVDeviceAddr);
     aclrtFree(weightDeviceAddr);
-    aclrtFree(actSeqLenOptionalDeviceAddr);
     aclrtFree(inputGradOutDeviceAddr);
     aclrtFree(weightGradOutDeviceAddr);
     if (workspaceSize > 0) {

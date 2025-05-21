@@ -92,6 +92,9 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   |   ├── nsa_selected_attention_grad            # 训练NsaSelectedAttentionGrad算子源代码
   |   |       ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |       ├── nsa_selected_attention_grad*.*     # NsaSelectedAttentionGrad算子Kernel源文件
+  |   |   ├── nsa_compress_grad                      # 训练NsaCompressGrad算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── nsa_compress_grad*.*               # NsaCompressGrad算子Kernel源文件
   |   |
   |   ├── utils                                      # 所有算子用到的公共接口
   |       ├── inc                                    # 公共头文件
@@ -138,6 +141,7 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
 | NsaSelectAttentionInfer    | Native Sparse Attention推理过程中，Selected Attention的计算。| [NsaSelectAttentionInfer](./docs/NsaSelectAttentionInfer.md)     |
 | NsaSelectedAttention       | 训练场景下，实现NativeSparseAttention算法中selected-attention（选择注意力）的计算    | [NsaSelectedAttention](./docs/NsaSelectedAttention.md)   |
 | NsaSelectedAttentionGrad   | 训练场景下，实现NativeSparseAttention算法中selected-attention（选择注意力）的反向计算。       | [NsaSelectedAttentionGrad](./docs/NsaSelectedAttentionGrad.md)   |
+| NsaCompressGrad            | 训练场景下，实现NsaCompress反向的计算    | [NsaCompressGrad](./docs/NsaCompressGrad.md)   |
 
 
 ## 环境准备<a name="1"></a>
