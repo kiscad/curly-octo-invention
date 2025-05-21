@@ -71,15 +71,15 @@ TILING_DATA_FIELD_DEF(uint32_t, blockOuter);
 TILING_DATA_FIELD_DEF(uint32_t, maxValidBBLen);
 TILING_DATA_FIELD_DEF(uint32_t, noNeedDeter);
 TILING_DATA_FIELD_DEF(int64_t, bandIdx);
-TILING_DATA_FIELD_DEF_ARR(uint64_t, 32, dqIsNeedDeter);
-TILING_DATA_FIELD_DEF_ARR(uint64_t, 32, dkDvIsNeedDeter);
+TILING_DATA_FIELD_DEF_ARR(uint64_t, 36, dqIsNeedDeter);
+TILING_DATA_FIELD_DEF_ARR(uint64_t, 36, dkDvIsNeedDeter);
 END_TILING_DATA_DEF;
 // 固定写法不能换行，会失败
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGradS1S2BNGS1S2SplitCoreParamsRegbaseOp, FlashAttentionScoreGradS1S2BNGS1S2SplitCoreParamsRegbase)
 
 BEGIN_TILING_DATA_DEF(BlockNumListParamsRegbase)
-TILING_DATA_FIELD_DEF_ARR(int64_t, 32, blockStarts);
-TILING_DATA_FIELD_DEF_ARR(int64_t, 32, blockEnds);
+TILING_DATA_FIELD_DEF_ARR(int64_t, 36, blockStarts);
+TILING_DATA_FIELD_DEF_ARR(int64_t, 36, blockEnds);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(BlockNumListParamsRegbaseOp, BlockNumListParamsRegbase)
 

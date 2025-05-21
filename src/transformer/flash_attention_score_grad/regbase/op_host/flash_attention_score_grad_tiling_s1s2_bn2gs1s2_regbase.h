@@ -85,7 +85,7 @@
      pseSlopeN = 3
  };
  
- constexpr uint32_t CORE_LIST_NUM = 32;
+ constexpr uint32_t CORE_LIST_NUM = 36;
  constexpr uint32_t ARRAY_LENGTH = 3;
  constexpr uint32_t DETER_LENGTH = 4;
  struct FuzzyBaseInfoParamsRegbase { // 频繁使用的基础参数
@@ -268,6 +268,7 @@
      ge::graphStatus QuantScaleDtypeValidCheck();
  
      FuzzyBaseInfoParamsRegbase fBaseParams;
+     platform_ascendc::SocVersion socVersion;
  };
  
  class FlashAttentionScoreGradTilingUnpaddedAttensionRegbase : public FlashAttentionScoreGradTilingUs1s2Bs2Regbase {

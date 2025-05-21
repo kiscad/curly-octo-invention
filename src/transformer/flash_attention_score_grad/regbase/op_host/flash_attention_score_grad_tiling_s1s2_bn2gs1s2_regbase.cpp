@@ -79,7 +79,6 @@ constexpr uint32_t S1CV_RATIO_DEFAULT = 2;
 constexpr uint32_t S2CV_RATIO_DEFAULT = 1;
 constexpr size_t WORKSPACE_BUFFER = static_cast<size_t>(20 * 1024 * 1024);
 constexpr uint32_t BIT_NUMS = 8;
-constexpr uint32_t REGBASE_CORE_NUM = 64;
 constexpr int64_t ALIGN128 = 128;
 constexpr int64_t BN2_MAX_S = 128;
 constexpr int64_t BN2_MAX_D = 512;
@@ -90,7 +89,7 @@ constexpr uint32_t CAST_BUFFER_LEN = static_cast<uint32_t>(60 * 1024);
 constexpr uint32_t OUTPUT_BUFFER_LEN = static_cast<uint32_t>(30 * 1024);
 constexpr int64_t OUTINDEX = static_cast<int64_t>(-1);
 constexpr int64_t ALIGN64 = 64;
-constexpr int64_t AIC_NUM = 32;
+constexpr int64_t INT64_NUM = 32;
 constexpr uint32_t DKDV_OUT = 2;
 constexpr uint32_t NUM_TWO = 2;
 
@@ -522,7 +521,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetPlatformInfo()
         auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreGradCompileInfo *>(context_->GetCompileInfo());
         OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_CUBE_INNER_ERR(context_, "compile_info is null"),
                    return ge::GRAPH_FAILED);
-
+        socVersion = compileInfoPtr->socVersion;
         fBaseParams.coreNum = compileInfoPtr->aivNum;
         fBaseParams.aicNum = compileInfoPtr->aicNum;
         fBaseParams.ubSize = compileInfoPtr->ubSize;
@@ -531,6 +530,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetPlatformInfo()
         fBaseParams.l0cSize = compileInfoPtr->l0cSize;
     } else {
         auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+        socVersion = ascendcPlatform.GetSocVersion();
         coreNum = ascendcPlatform.GetCoreNumAiv();
         fBaseParams.coreNum = coreNum;
         fBaseParams.aicNum = ascendcPlatform.GetCoreNumAic();
@@ -553,7 +553,7 @@ bool FlashAttentionScoreGradTilingUnpaddedAttensionRegbase::IsCapable()
 {
     auto actualSeqQLenTensor = context_->GetOptionalInputTensor(static_cast<size_t>(InputIndex::ACTUAL_SEQ_Q_LEN));
     OPS_LOG_D(context_, "coreNum is %d", fBaseParams.coreNum);
-    if (fBaseParams.coreNum == REGBASE_CORE_NUM && actualSeqQLenTensor != nullptr &&
+    if (socVersion == platform_ascendc::SocVersion::ASCEND910_95 && actualSeqQLenTensor != nullptr &&
         actualSeqQLenTensor->GetShapeSize() != 0) {
         OPS_LOG_D("FlashAttentionScoreGradTilingUnpaddedAttensionRegbase hit");
         return true;
@@ -564,7 +564,7 @@ bool FlashAttentionScoreGradTilingUnpaddedAttensionRegbase::IsCapable()
 bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::IsCapable()
 {
     // 基础模板 全部支持
-    if (fBaseParams.coreNum == REGBASE_CORE_NUM) {
+    if (socVersion == platform_ascendc::SocVersion::ASCEND910_95) {
         OPS_LOG_D("FlashAttentionScoreGradTilingUs1s2Bs2Regbase hit");
         return true;
     }
@@ -934,7 +934,7 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::JudgeIsNeedDeter(std::array<i
     // caculate index and position
     int64_t index = calcNum / 64;
     int64_t bitPosition = calcNum % 64;
-    if (index >= 0 && index < AIC_NUM) {
+    if (index >= 0 && index < INT64_NUM) {
         if (dqNeedDeter) {
             fBaseParams.dqIsNeedDeter[index] |= (1ULL << bitPosition);
         } else {
