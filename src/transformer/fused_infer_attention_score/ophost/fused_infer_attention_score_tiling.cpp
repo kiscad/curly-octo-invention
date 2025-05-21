@@ -424,10 +424,10 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.layOut = attrs->GetStr(ATTR_INPUT_LAYOUT_INDEX);
     ifaContext.kvHeadNums = attrs->GetAttrPointer<uint32_t>(ATTR_NUM_KV_HEADS_INDEX);
     ifaContext.blockSize = attrs->GetAttrPointer<uint32_t>(ATTR_BLOCK_SIZE_INDEX);
-    ifaContext.antiquantMode = attrs->GetAttrPointer<uint32_t>(ANTIQUANT_MODE_INDEX);
+    ifaContext.antiquantMode = attrs->GetAttrPointer<int64_t>(ANTIQUANT_MODE_INDEX);
     ifaContext.softmaxLseFlag = attrs->GetAttrPointer<bool>(SOFTMAX_LSE_FLAG_INDEX);
-    ifaContext.keyAntiquantMode = attrs->GetAttrPointer<uint32_t>(KEY_ANTIQUANT_MODE_INDEX);
-    ifaContext.valueAntiquantMode = attrs->GetAttrPointer<uint32_t>(VALUE_ANTIQUANT_MODE_INDEX);
+    ifaContext.keyAntiquantMode = attrs->GetAttrPointer<int64_t>(KEY_ANTIQUANT_MODE_INDEX);
+    ifaContext.valueAntiquantMode = attrs->GetAttrPointer<int64_t>(VALUE_ANTIQUANT_MODE_INDEX);
     ifaContext.innerPrecise = attrs->GetAttrPointer<uint32_t>(ATTR_INNER_PRECISE_INDEX);
     ifaContext.sparseMode = attrs->GetAttrPointer<uint32_t>(ATTR_SPARSE_MODE_INDEX);
 

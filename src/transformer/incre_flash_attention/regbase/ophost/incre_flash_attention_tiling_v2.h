@@ -98,11 +98,16 @@ class IFATilingV2 {
   ge::graphStatus ProcessQuant2Dtype();
   ge::graphStatus CheckKVAntiQuantPerChannel(const gert::Shape &inputParaShape);
   ge::graphStatus CheckKVAntiQuantParamsShapeInPageAttention(const gert::Shape &inputParaShape);
-  ge::graphStatus CheckKVAntiQuantParaShapeLegal(const uint32_t antiquantMode, const gert::Shape &inputParaShape);
-  ge::graphStatus CheckAntiQuantParam(const uint32_t antiquantMode, const gert::Tensor* antiquantScaleTensor, const gert::Tensor* antiquantOffsetTensor,
+  ge::graphStatus CheckKVAntiQuantParaShapeLegal(const int64_t antiquantMode, const gert::Shape &inputParaShape);
+  ge::graphStatus CheckAntiQuantParam(const int64_t antiquantMode, const gert::Tensor* antiquantScaleTensor, const gert::Tensor* antiquantOffsetTensor,
                                       const gert::CompileTimeTensorDesc* antiquantScaleDesc, const gert::CompileTimeTensorDesc* antiquantOffsetDesc);
   ge::graphStatus CheckSupportKVLeftPadding();
   ge::graphStatus CheckInputFormatAndLimits();
+  ge::graphStatus KeyAndValueAntiQuantParamConsistencyCheck(const gert::Tensor* keyAntiquantTensor,
+                                                            const gert::Tensor* valueAntiquantTensor,
+                                                            const gert::CompileTimeTensorDesc * keyAntiquantDesc,
+                                                            const gert::CompileTimeTensorDesc * valueAntiquantDesc,
+                                                            int64_t keyAntiquantMode, int64_t valueAntiquantMode, const std::string sName);
   bool CalcUbBmm();
   bool CalcUbSoftMax();
   bool CalcUbAttenMask();
@@ -172,7 +177,7 @@ class IFATilingV2 {
   uint32_t innerPrecise_ = 0;
   uint32_t nNumOfQInOneGroup_ = 1;
   uint32_t msdIterNum_ = 1;
-  uint32_t antiquantMode_ = 0;
+  int64_t antiquantMode_ = 0;
   uint32_t antiquantPerTensorFlag_ = 0;
   uint32_t antiquantNum_ = 2;
   uint32_t antiquantPerHeadFlag_ = 0;

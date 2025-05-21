@@ -148,8 +148,10 @@
     
     - blockSize（int64\_t，计算输入）：Host侧的int64\_t，PageAttention中KV存储每个block中最大的token个数，默认为0，数据类型支持INT64。
     
-    - antiquantMode（int64，计算输入）：伪量化的方式，传入0时表示为per-channel（per-channel包含per-tensor），传入1时表示per-token。Q_S大于等于2时该参数无效，用户不特意指定时建议传入0，传入0和1之外的其他值会执行异常。
-    
+    - antiquantMode（int64，计算输入）：伪量化的方式，传入0时表示为per-channel（per-channel包含per-tensor），传入1时表示per-token。用户不特意指定时建议传入0。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：Q_S等于1时，传入0和1之外的其他值会执行异常。Q_S大于等于2时该参数无效。
+        -  昇腾910_95 AI处理器：传入0和1之外的其他值会执行异常。
+
     - softmaxLseFlag（bool，计算输入）：是否输出softmax_lse，支持S轴外切（增加输出）。用户不特意指定时建议传入false。
     
     - keyAntiquantMode（int64，计算输入）：key 的伪量化的方式。用户不特意指定时建议传入0。除了keyAntiquantMode为0并且valueAntiquantMode为1的场景外，需要与valueAntiquantMode一致。综合约束请见[约束说明](#约束说明)。

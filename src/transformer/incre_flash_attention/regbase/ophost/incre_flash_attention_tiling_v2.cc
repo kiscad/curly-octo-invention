@@ -1257,7 +1257,8 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantPerChannel(const gert::Shape& input
         antiquantNum_, numKvHeads_ * headDim_),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF(!validOffsetShape,
-      OPS_LOG_E(context_->opName, "The layout[%lu] does not match the dimension of antiquant, when per_channel mode.",
+      OPS_LOG_E(context_->opName, "The layout[%lu] does not match the dimension of antiquant, " 
+                "when per_channel mode, it should be 2, 3 or 4.",
                 inputParaShape.GetDimNum()),
                 return ge::GRAPH_FAILED);
     } else {
@@ -1323,7 +1324,7 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantParamsShapeInPageAttention(const ge
 }
 
 
-ge::graphStatus IFATilingV2::CheckKVAntiQuantParaShapeLegal(const uint32_t antiquantMode, const gert::Shape &inputParaShape) {
+ge::graphStatus IFATilingV2::CheckKVAntiQuantParaShapeLegal(const int64_t antiquantMode, const gert::Shape &inputParaShape) {
   if (kvAntiParamSplitFlag_) {
     antiquantNum_ = 1;
   }
@@ -1438,22 +1439,22 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantPerHead(const gert::Shape &inputPar
   }
 }
 
-ge::graphStatus IFATilingV2::CheckAntiQuantParam(const uint32_t antiquantMode, const gert::Tensor* antiquantScaleTensor, const gert::Tensor* antiquantOffsetTensor,
+ge::graphStatus IFATilingV2::CheckAntiQuantParam(const int64_t antiquantMode, const gert::Tensor* antiquantScaleTensor, const gert::Tensor* antiquantOffsetTensor,
                                                const gert::CompileTimeTensorDesc * antiquantScaleDesc, const gert::CompileTimeTensorDesc * antiquantOffsetDesc) {
   // 3:per-token+pergroup
   OPS_ERR_IF(((antiquantMode != PER_CHANNEL_MODE) && (antiquantMode != PER_TOKEN_MODE) &&
              (socVersion_ == IfaSocVersion::SOC_ASCEND_910D && antiquantMode != PER_TENSOR_HEAD_MODE &&
               antiquantMode != PER_TOKEN_HEAD_MODE && antiquantMode != PER_TOKEN_PA_MODE &&
               antiquantMode != PER_TOKEN_HEAD_PA_MODE && antiquantMode != PER_TOKEN_GROUP_MODE)),
-             OPS_LOG_E(context_->opName, "AntiquantMode value:%u is invalid, it should be 0, 1, 2, 3 4, 5 or 6.", antiquantMode),
+             OPS_LOG_E(context_->opName, "AntiquantMode value:%ld is invalid, it should be 0, 1, 2, 3 4, 5 or 6.", antiquantMode),
              return ge::GRAPH_FAILED);
 
   OPS_ERR_IF(antiquantScaleTensor == nullptr,
-            OPS_LOG_E(context_->opName, "KeyAntiquant/valueAntiquant is enabled, but the input antiquantScale is null."),
+            OPS_LOG_E(context_->opName, "Antiquant is enabled, but the input antiquantScale is null."),
             return ge::GRAPH_FAILED);
   OPS_ERR_IF((antiquantOffsetTensor != nullptr &&
               antiquantScaleTensor->GetStorageShape().GetDimNum() != antiquantOffsetTensor->GetStorageShape().GetDimNum()),
-              OPS_LOG_E(context_->opName, "When keyAntiquant/valueAntiquant is enabled, "
+              OPS_LOG_E(context_->opName, "Antiquant is enabled, "
                                           "but antiquant params have different layouts[scale: %ld, offset: %ld].",
               antiquantScaleTensor->GetStorageShape().GetDimNum(), antiquantOffsetTensor->GetStorageShape().GetDimNum()),
               return ge::GRAPH_FAILED);
@@ -1464,7 +1465,11 @@ ge::graphStatus IFATilingV2::CheckAntiQuantParam(const uint32_t antiquantMode, c
               OPS_LOG_E(context_->opName, "When input key/value dataType is fp8/hifp8/fp4, antiquantOffset is not supported."),
               return ge::GRAPH_FAILED);
   OPS_ERR_IF(((antiquantMode == PER_TOKEN_PA_MODE || antiquantMode == PER_TOKEN_HEAD_PA_MODE) && inputKvType_ != ge::DT_INT8),
-            OPS_LOG_E(context_->opName, "When antiquantMode of key/value is 4 or 5, input key/value type should be int8."),
+            OPS_LOG_E(context_->opName, "When antiquantMode of key/value is 4 or 5, input key/value type should be int8, "
+                      "but now is %s.", DataTypeToSerialString(inputKvType_).c_str()),
+            return ge::GRAPH_FAILED);
+  OPS_ERR_IF((antiquantOffsetTensor != nullptr && (!ShapeEqual(antiquantScaleTensor->GetStorageShape(), antiquantOffsetTensor->GetStorageShape()))),
+            OPS_LOG_E(context_->opName, "antiquantScaleTensor and antiquantOffsetTensor should have the same shape"),
             return ge::GRAPH_FAILED);
   auto tmpAntiquantScale = antiquantScaleTensor->GetStorageShape();
   OPS_ERR_IF(CheckKVAntiQuantParaShapeLegal(antiquantMode, tmpAntiquantScale) == ge::GRAPH_FAILED,
@@ -1482,18 +1487,22 @@ ge::graphStatus IFATilingV2::CheckAntiQuantParam(const uint32_t antiquantMode, c
 
   OPS_ERR_IF(((antiquantMode == 0U || antiquantMode == 2U) && antiquantScaleType != inputQType_),  // per-tensor per-channel and per-tensor-head
              OPS_LOG_E(context_->opName,
-                       "Datatype of antiquant scale is illegal, it should be same with input qtype when per-tensor mode or per-channel mode or per-tensor-head mode."),
+                       "Datatype(%s) of antiquant scale is illegal, it should be same with input qtype(%s) when per-tensor mode or "
+                       "per-channel mode or per-tensor-head mode.", DataTypeToSerialString(antiquantScaleType).c_str(),
+                       DataTypeToSerialString(inputQType_).c_str()),
              return ge::GRAPH_FAILED);
 
   OPS_ERR_IF((antiquantMode == PER_TOKEN_MODE|| antiquantMode == PER_TOKEN_HEAD_MODE ||
               antiquantMode == PER_TOKEN_PA_MODE|| antiquantMode == PER_TOKEN_HEAD_PA_MODE) && (antiquantScaleType != ge::DT_FLOAT),
           OPS_LOG_E(context_->opName,
-                    "Per-token/per-token-head/per-token-pa/per-token-head-pa mode is enabled, datatype of antiquant scale should be float32."),
+                    "Per-token/per-token-head/per-token-pa/per-token-head-pa mode is enabled, datatype of antiquant scale(%s) should be float32.",
+                    DataTypeToSerialString(antiquantScaleType).c_str()),
           return ge::GRAPH_FAILED);
 
   OPS_ERR_IF((antiquantMode == 6U && antiquantScaleType != ge::DT_FLOAT8_E8M0),
              OPS_LOG_E(context_->opName,
-                       "Per-token-group mode is enabled, datatype of antiquant scale should be float8_e8m0."),
+                       "Per-token-group mode is enabled, datatype of antiquant scale(%s) should be float8_e8m0.",
+                       DataTypeToSerialString(antiquantScaleType).c_str()),
              return ge::GRAPH_FAILED);
 
   if (antiquantOffsetTensor != nullptr && antiquantOffsetDesc != nullptr) {
@@ -1504,6 +1513,30 @@ ge::graphStatus IFATilingV2::CheckAntiQuantParam(const uint32_t antiquantMode, c
     }
   }
 
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATilingV2::KeyAndValueAntiQuantParamConsistencyCheck(const gert::Tensor* keyAntiquantTensor,
+                                                                       const gert::Tensor* valueAntiquantTensor,
+                                                                       const gert::CompileTimeTensorDesc * keyAntiquantDesc,
+                                                                       const gert::CompileTimeTensorDesc * valueAntiquantDesc,
+                                                                       int64_t keyAntiquantMode, int64_t valueAntiquantMode, const std::string sName) {
+  OPS_ERR_IF((keyAntiquantDesc == nullptr),
+             OPS_LOG_E(context_->opName, "key %s exist, but it's dataType doesn't exist.", sName.c_str()),
+             return ge::GRAPH_FAILED);
+  OPS_ERR_IF((valueAntiquantDesc == nullptr),
+            OPS_LOG_E(context_->opName, "value %s exist, but it's dataType doesn't exist.", sName.c_str()),
+            return ge::GRAPH_FAILED);
+  OPS_ERR_IF(((!kPerChnVPerTokFlag_) && (keyAntiquantDesc->GetDataType() != valueAntiquantDesc->GetDataType())),
+            OPS_LOG_E(context_->opName, "key%s and value%s should have the same datatype "
+                    "when keyAntiquantMode(%ld) isn't 0 and valueAntiquantMode(%ld) isn't 1.", sName.c_str(), sName.c_str(),
+                    keyAntiquantMode, valueAntiquantMode),
+            return ge::GRAPH_FAILED);
+  if ((!kPerChnVPerTokFlag_) && (!ShapeEqual(keyAntiquantTensor->GetStorageShape(), valueAntiquantTensor->GetStorageShape()))) {
+    OPS_LOG_E(context_->opName, "Key%s and value%s should have the same shape when keyAntiquantMode(%ld) "
+              "isn't 0 and valueAntiquantMode(%ld) isn't 1.",sName.c_str(), sName.c_str(), keyAntiquantMode, valueAntiquantMode);
+    return ge::GRAPH_FAILED;
+  }
   return ge::GRAPH_SUCCESS;
 }
 
@@ -1547,30 +1580,19 @@ ge::graphStatus IFATilingV2::ProcessAntiQuant() {
   OPS_ERR_IF((keyAntiquantScaleTensor == nullptr && keyAntiquantOffsetTensor != nullptr),
     OPS_LOG_E(context_->opName, "KeyAntiquantScaleTensor is null, but keyAntiquantOffsetTensor exists."),
       return ge::GRAPH_FAILED);
-  uint32_t keyAntiquantMode = (context_->keyAntiquantMode != nullptr) ? *context_->keyAntiquantMode : 0;
-  uint32_t valueAntiquantMode = (context_->valueAntiquantMode != nullptr) ? *context_->valueAntiquantMode : 0;
+  int64_t keyAntiquantMode = (context_->keyAntiquantMode != nullptr) ? *context_->keyAntiquantMode : 0;
+  int64_t valueAntiquantMode = (context_->valueAntiquantMode != nullptr) ? *context_->valueAntiquantMode : 0;
   kPerChnVPerTokFlag_  = (inputKvType_ == ge::DT_INT4 || inputKvType_ == ge::DT_INT8) &&
                          (keyAntiquantMode == PER_CHANNEL_MODE && valueAntiquantMode == PER_TOKEN_MODE);
   if (keyAntiquantOffsetTensor != nullptr && valueAntiquantOffsetTensor != nullptr) {
-    OPS_ERR_IF((keyAntiquantOffsetDesc == nullptr),
-             OPS_LOG_E(context_->opName, "KeyAntiquantScaleTensor isn't null, keyAntiquantOffsetDesc is null."),
-             return ge::GRAPH_FAILED);
-    OPS_ERR_IF((valueAntiquantOffsetDesc == nullptr),
-             OPS_LOG_E(context_->opName, "ValueAntiquantScaleTensor isn't null, valueAntiquantOffsetDesc is null."),
-             return ge::GRAPH_FAILED);
-    OPS_ERR_IF(((!kPerChnVPerTokFlag_) && (keyAntiquantOffsetDesc->GetDataType() != valueAntiquantOffsetDesc->GetDataType())),
-             OPS_LOG_E(context_->opName, "ValueAntiquantScaleDesc and keyAntiquantScaleDesc should have the same datatype "
-                      "when keyAntiquantMode(%u) isn't 0 and valueAntiquantMode(%u) isn't 1.", keyAntiquantMode, valueAntiquantMode),
-             return ge::GRAPH_FAILED);
-    OPS_ERR_IF((!kPerChnVPerTokFlag_) && (!ShapeEqual(keyAntiquantOffsetTensor->GetStorageShape(), valueAntiquantOffsetTensor->GetStorageShape())),
-             OPS_LOG_E(context_->opName, "KeyAntiquantOffsetTensor and valueAntiquantOffsetTensor should have the same shape "
-                      "when keyAntiquantMode(%u) isn't 0 and valueAntiquantMode(%u) isn't 1.", keyAntiquantMode, valueAntiquantMode),
-             return ge::GRAPH_FAILED);
+    if (KeyAndValueAntiQuantParamConsistencyCheck(keyAntiquantOffsetTensor, valueAntiquantOffsetTensor, keyAntiquantOffsetDesc,
+                                              valueAntiquantOffsetDesc, keyAntiquantMode, valueAntiquantMode, "AntiquantOffset")) {
+      return ge::GRAPH_FAILED;                                          
+    }
   }
   if (keyAntiquantScaleTensor != nullptr && valueAntiquantScaleTensor != nullptr) {
-    if ((!kPerChnVPerTokFlag_) && (!ShapeEqual(keyAntiquantScaleTensor->GetStorageShape(), valueAntiquantScaleTensor->GetStorageShape()))) {
-      OPS_LOG_E(context_->opName, "KeyAntiquantScaleTensor and valueAntiquantScaleTensor should have the same shape "
-               "when keyAntiquantMode(%u) isn't 0 and valueAntiquantMode(%u) isn't 1.", keyAntiquantMode, valueAntiquantMode);
+    if (KeyAndValueAntiQuantParamConsistencyCheck(keyAntiquantScaleTensor, valueAntiquantScaleTensor, keyAntiquantScaleDesc,
+                                              valueAntiquantScaleDesc, keyAntiquantMode, valueAntiquantMode, "AntiquantScale")) {
       return ge::GRAPH_FAILED;
     }
     kvAntiParamSplitFlag_ = true;
@@ -1578,7 +1600,7 @@ ge::graphStatus IFATilingV2::ProcessAntiQuant() {
   if (kvAntiParamSplitFlag_) {
     if ((!kPerChnVPerTokFlag_) && (keyAntiquantMode != valueAntiquantMode)) {
       OPS_LOG_E(context_->opName, "KeyAntiquantMode and valueAntiquantMode should be the same "
-               "when keyAntiquantMode(%u) isn't 0 and ValueAntiquantMode(%u) isn't 1.", keyAntiquantMode, valueAntiquantMode);
+               "when keyAntiquantMode(%ld) isn't 0 and ValueAntiquantMode(%ld) isn't 1.", keyAntiquantMode, valueAntiquantMode);
       return ge::GRAPH_FAILED;
     }
     antiquantMode_ = keyAntiquantMode;
@@ -1593,6 +1615,12 @@ ge::graphStatus IFATilingV2::ProcessAntiQuant() {
       }
     }
   } else {
+    OPS_ERR_IF((antiquantScaleTensor !=nullptr && antiquantScaleDesc == nullptr),
+             OPS_LOG_E(context_->opName, "antiquantScaleTensor exist, but it's datatype doesn't exist."),
+             return ge::GRAPH_FAILED);
+    OPS_ERR_IF((antiquantOffsetTensor !=nullptr && antiquantOffsetDesc == nullptr),
+             OPS_LOG_E(context_->opName, "antiquantOffsetTensor exist, but it's datatype doesn't exist."),
+             return ge::GRAPH_FAILED);
     OPS_LOG_D(context_->opName, "KeyAntiquant/valueAntiquant is not split mode.");
     OPS_ERR_IF((inputKvType_ == ge::DT_HIFLOAT8 || inputKvType_ == ge::DT_FLOAT8_E5M2 || inputKvType_ == ge::DT_FLOAT8_E4M3FN ||
                 inputKvType_ == ge::DT_FLOAT4_E2M1 || inputKvType_ == ge::DT_FLOAT4_E1M2),
@@ -1601,11 +1629,12 @@ ge::graphStatus IFATilingV2::ProcessAntiQuant() {
     if (context_->antiquantMode != nullptr) {
       antiquantMode_ = *context_->antiquantMode;
     }
+    
     if (CheckAntiQuantParam(antiquantMode_, antiquantScaleTensor, antiquantOffsetTensor, antiquantScaleDesc, antiquantOffsetDesc) == ge::GRAPH_FAILED) {
       return ge::GRAPH_FAILED;
     }
   }
-  OPS_LOG_D(context_->opName, "Antiquant info, iterNum:%u, antiquantMode:%u.", msdIterNum_, antiquantMode_);
+  OPS_LOG_D(context_->opName, "Antiquant info, iterNum:%u, antiquantMode:%ld.", msdIterNum_, antiquantMode_);
   return ge::GRAPH_SUCCESS;
 }
 

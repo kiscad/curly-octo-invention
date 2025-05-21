@@ -212,10 +212,10 @@ struct IncreFlashAttentionContext {
     const char *layOut;
     const uint32_t *blockSize;
     const uint32_t *innerPrecise;
-    const uint32_t *antiquantMode;
+    const int64_t *antiquantMode;
     const bool *softmaxLseFlag;
-    const uint32_t *keyAntiquantMode;
-    const uint32_t *valueAntiquantMode;
+    const int64_t *keyAntiquantMode;
+    const int64_t *valueAntiquantMode;
     const uint32_t *sparseMode;
 
     size_t *workSpaces;
