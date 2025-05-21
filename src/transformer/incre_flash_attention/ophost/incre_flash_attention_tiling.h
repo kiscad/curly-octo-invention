@@ -55,7 +55,6 @@ TILING_DATA_FIELD_DEF(uint32_t, batchSize)
 TILING_DATA_FIELD_DEF(uint32_t, seqSize)
 TILING_DATA_FIELD_DEF(uint32_t, qSeqSize)
 TILING_DATA_FIELD_DEF(uint32_t, headSize)
-TILING_DATA_FIELD_DEF(uint32_t, headSizeV)
 TILING_DATA_FIELD_DEF(uint32_t, blockSize)
 TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerBatch)
 TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerSeq)
@@ -84,7 +83,6 @@ TILING_DATA_FIELD_DEF(uint32_t, totalBlockNum)
 TILING_DATA_FIELD_DEF(uint32_t, paKvShapeType)
 TILING_DATA_FIELD_DEF(uint32_t, antiqSeqSize)
 TILING_DATA_FIELD_DEF(uint32_t, sparseMode)
-TILING_DATA_FIELD_DEF(int64_t, windowSize);
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionBaseParamsOp, IncreFlashAttentionBaseParams)
 
@@ -219,7 +217,6 @@ struct IncreFlashAttentionContext {
     const uint32_t *keyAntiquantMode;
     const uint32_t *valueAntiquantMode;
     const uint32_t *sparseMode;
-    const int64_t *windowSize;
 
     size_t *workSpaces;
     std::vector<gert::StorageShape *> kCache;
@@ -496,7 +493,6 @@ private:
 
     uint32_t headDimRope_ = 64;
     uint32_t headDim_ = 0;
-    uint32_t headDimV_ = 0;
     uint32_t seqSize_ = 0;
     uint32_t batchSize_ = 0;
     IfaLayout inputLayout_ = IfaLayout::BSH_BSND;
@@ -581,7 +577,6 @@ private:
     uint32_t sInnerSizeTail_ = 0;
     uint32_t sInnerSizeAlign_ = 0;
     uint32_t headDimAlign_ = 0;
-    uint32_t headDimVAlign_ = 0;
     // uint32_t sOuterSize_;  // flash decode s2
 
     bool isSplitBPolicy_ = false;
@@ -612,9 +607,6 @@ private:
     uint32_t s1Outer_ = 1;
     uint32_t sparseMode_ = 3;
     uint32_t gMax_ = 128;
-
-    // sliding window
-    int64_t windowSize_ = -1LL; // defalut is negative without sliding
 
     uint32_t l2CacheOffFlag_ = 0;
     // softmaxLse
