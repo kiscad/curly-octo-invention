@@ -654,9 +654,8 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
     if (actualLenDims_ == 0) {
         // pa场景必须带actual_seq_lens
         if (pageAttentionFlag_) {
-            OPS_LOG_E(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
+            OPS_LOG_W(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
                       actualLenDims_);
-            return ge::GRAPH_FAILED;
         }
         maxActualseq_ = sMax_;
         return ge::GRAPH_SUCCESS;
@@ -704,8 +703,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
         OPS_LOG_D(context_->opName, "data of actual_seq_lengths is nullptr");
         // pa场景必须带actual_seq_lens
         if (pageAttentionFlag_ && (!isWorkspace_)) {
-            OPS_LOG_E(context_->opName, "data of actual_seq_lengths can not be nullptr in pageAttention scene");
-            return ge::GRAPH_FAILED;
+            OPS_LOG_W(context_->opName, "data of actual_seq_lengths can not be nullptr in pageAttention scene");
         }
         maxActualseq_ = sMax_;
     }
