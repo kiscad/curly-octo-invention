@@ -743,8 +743,8 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
                     return ge::GRAPH_FAILED);
             } else {
                 OPS_ERR_IF(((tempLse->GetStorageShape().GetDimNum() != 4)), // 4：lse shape BNS1
-                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SoftmaxLse shape dim should be 4, but got %zu!",
-                        tempLse->GetStorageShape().GetDimNum()),
+                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, SoftmaxLse shape dim should be 4, but got %zu!",
+                    inputLayoutStr.c_str(), tempLse->GetStorageShape().GetDimNum()),
                     return ge::GRAPH_FAILED);
                 OPS_ERR_IF(
                     (((tempLse->GetStorageShape().GetDim(0) != b) || (tempLse->GetStorageShape().GetDim(1) != tempN) || // 0: the first dimension 1: the second dimension
