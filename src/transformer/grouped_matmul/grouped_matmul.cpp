@@ -193,10 +193,10 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
     do {                                                                                                           \
         templateClass<DTYPE_X, DTYPE_WEIGHT, DTYPE_BIAS, DTYPE_SCALE, DTYPE_Y, wFormat,                            \
                       transposeX1, transposeX2> op;                                                                \
-        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
-        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
-        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
-        op.Init(x, weight, bias, scale, groupList, perTokenScale, y, user1, &gmmBaseParams_, &mmTilingData_,       \
+        GET_TILING_DATA_MEMBER(GMMQuantTilingData, gmmQuantParams, gmmQuantParams_, tiling);                       \
+        GET_TILING_DATA_MEMBER(GMMQuantTilingData, mmTilingData, mmTilingData_, tiling);                           \
+        GET_TILING_DATA_MEMBER_ADDR(GMMQuantTilingData, gmmArray, gmmArrayAddr_, tiling);                          \
+        op.Init(x, weight, bias, scale, groupList, perTokenScale, y, user1, &gmmQuantParams_, &mmTilingData_,      \
                     gmmArrayAddr_, &tPipe);                                                                        \
         op.Process();                                                                                              \
     } while (0)
@@ -213,12 +213,12 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
 #ifndef __CCE_KT_TEST__
 #if defined(V310_GMM_QUANT_MX) // mxfpx
-    if (TILING_KEY_IS(1)) { // transX = true, transW = false, groupType = 2
-        KERNEL_TASK_TYPE(1, KERNEL_TYPE_MIX_AIC_1_2);
-        GMM_QUANT_IMPL_CLASS(true, false, GmmMixMxScaleTransASWKernel);
-    } else if (TILING_KEY_IS(2)) { // transX = false, transW = true, groupType = 0
-        KERNEL_TASK_TYPE(2, KERNEL_TYPE_AIC_ONLY);
+    if (TILING_KEY_IS(20000000001)) { // transX = false, transW = true, groupType = 0
+        KERNEL_TASK_TYPE(20000000001, KERNEL_TYPE_AIC_ONLY);
         GMM_QUANT_IMPL_CLASS(false, true, GmmASWKernel);
+    } else if (TILING_KEY_IS(20000000010)) { // transX = true, transW = false, groupType = 2
+        KERNEL_TASK_TYPE(20000000010, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_QUANT_IMPL_CLASS(true, false, GmmMixMxScaleTransASWKernel);
     }
 #elif defined(V310_GMM_ANTI_QUANT)
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);

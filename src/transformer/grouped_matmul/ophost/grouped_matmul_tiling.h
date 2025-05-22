@@ -57,6 +57,31 @@ TILING_DATA_FIELD_DEF_ARR(int32_t, 128, nList);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMArrayOp, GMMArray)
 
+BEGIN_TILING_DATA_DEF(GMMQuantParams)
+TILING_DATA_FIELD_DEF(uint32_t, groupNum);
+TILING_DATA_FIELD_DEF(uint32_t, activeType);
+TILING_DATA_FIELD_DEF(uint32_t, aQuantMode);
+TILING_DATA_FIELD_DEF(uint32_t, bQuantMode);
+TILING_DATA_FIELD_DEF(uint8_t, singleX);
+TILING_DATA_FIELD_DEF(uint8_t, singleW);
+TILING_DATA_FIELD_DEF(uint8_t, singleY);
+TILING_DATA_FIELD_DEF(int8_t, groupType);
+TILING_DATA_FIELD_DEF(uint8_t, groupListType);
+TILING_DATA_FIELD_DEF(uint8_t, hasBias);
+TILING_DATA_FIELD_DEF(uint16_t, reserved);
+END_TILING_DATA_DEF;
+REGISTER_TILING_DATA_CLASS(GMMQuantParamsOp, GMMQuantParams)
+
+BEGIN_TILING_DATA_DEF(GMMQuantTilingData)
+TILING_DATA_FIELD_DEF_STRUCT(GMMQuantParams, gmmQuantParams);
+TILING_DATA_FIELD_DEF_STRUCT(GMMArray, gmmArray);
+TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, mmTilingData);
+END_TILING_DATA_DEF;
+
+REGISTER_TILING_DATA_CLASS(GroupedMatmul_20000000001, GMMQuantTilingData)
+REGISTER_TILING_DATA_CLASS(GroupedMatmul_20000000010, GMMQuantTilingData)
+
+
 BEGIN_TILING_DATA_DEF(GMMWeightQuantParam)
 TILING_DATA_FIELD_DEF(uint32_t, groupNum);
 TILING_DATA_FIELD_DEF(uint32_t, coreNum);
@@ -110,29 +135,11 @@ struct GMMCompileInfo {
     platform_ascendc::SocVersion socVersion;
 };
 
-struct GmmInputInfo {
-    bool transA = false;
-    bool transB = false;
-    bool hasBias = false;
-    uint64_t mSize = 0UL;
-    uint64_t kSize = 0UL;
-    uint64_t nSize = 0UL;
-    ge::DataType aDtype = ge::DT_INT8;
-    ge::DataType bDtype = ge::DT_INT8;
-    ge::DataType cDtype = ge::DT_FLOAT16;
-    ge::DataType biasDtype = ge::DT_INT32;
-    ge::DataType scaleDtype = ge::DT_UINT64;
-    ge::DataType perTokenScaleDtype = ge::DT_FLOAT;
-    bool isMxPerGroup = false;
-    bool isPerChannel = false;
-};
-
 class GMMTiling {
 public:
     GMMTilingData tilingData;
     ge::graphStatus Init(const gert::TilingContext *context);
     ge::graphStatus RunFusionKernelTiling(gert::TilingContext *context);
-    void GetInputInfo(GmmInputInfo &inputInfo);
 
 protected:
     ge::graphStatus CalMMTiling(const gert::TilingContext *context, const GMMCompileInfo *compileInfoPtr);

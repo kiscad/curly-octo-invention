@@ -945,20 +945,6 @@ ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const
   return ge::GRAPH_SUCCESS;
 }
 
-void GMMTiling::GetInputInfo(GmmInputInfo &inputInfo)
-{
-    inputInfo.transA = transposeX_;
-    inputInfo.transB = transposeWeight_;
-    inputInfo.hasBias = hasBias_;
-    inputInfo.mSize = maxM_;
-    inputInfo.kSize = maxK_;
-    inputInfo.nSize = maxN_;
-    inputInfo.aDtype = xDType_;
-    inputInfo.bDtype = weightDtype_;
-    inputInfo.cDtype = yDtype_;
-    inputInfo.scaleDtype = scaleDtype_;
-}
-
 ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
   auto xDesc = context->GetDynamicInputDesc(X_INDEX, 0);
   OPS_LOG_E_IF_NULL(context, xDesc, return ge::GRAPH_FAILED);  // check xDesc is not null
@@ -969,7 +955,10 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
   auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
   OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);
   if (compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910_95) {
-      if (xDType == ge::DT_FLOAT8_E5M2 || xDType == ge::DT_FLOAT8_E4M3FN) {
+      // 全量化：双8bits或双4bits(不会有A4W2)
+      bool isQuant = xDType == ge::DT_FLOAT4_E1M2 || xDType == ge::DT_FLOAT4_E2M1 || xDType == ge::DT_INT4 ||
+                     (ge::GetSizeByDataType(xDType) == 1 && ge::GetSizeByDataType(weightDtype) == 1);
+      if (isQuant) {
           return TilingRegistry::GetInstance().DoTilingImpl(context);
       } else if (xDType != weightDtype) {
           GroupedWeightQuantBatchMatmulTiling groupedWeightQuantTiling;

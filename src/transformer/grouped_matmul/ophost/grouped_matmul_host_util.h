@@ -19,10 +19,10 @@ namespace GroupedMatmul {
 constexpr uint32_t X_INDEX = 0;
 constexpr uint32_t WEIGHT_INDEX = 1;
 constexpr uint32_t BIAS_INDEX = 2;
+constexpr uint32_t SCALE_INDEX = 3;
 constexpr uint32_t ANTIQUANT_SCALE_INDEX = 5;
 constexpr uint32_t GROUPLIST_INDEX = 7;
 constexpr uint32_t PER_TOKEN_SCALE_INDEX = 8;
-constexpr uint32_t SCALE_INDEX = 3;
 constexpr uint32_t Y_INDEX = 0;
 constexpr uint64_t BEST_L1_PARTA = 256UL * 1024UL;
 constexpr uint64_t BEST_L1_PARTB = 128UL * 1024UL;
@@ -93,6 +93,8 @@ constexpr int64_t FULL_K_M_THRESHOLD = 2048;     // used for fullload k case, by
 constexpr int64_t FULL_K_M_E_THRESHOLD = 256;    // used for fullload k case, by experiment
 constexpr int64_t FULL_K_MAX_K_THRESHOLD = 384;  // used for fullload k case, by experiment
 constexpr int64_t FULL_K_MIN_K_THRESHOLD = 320;  // used for fullload k case, by experiment
+constexpr uint32_t MIN_NZ_DIM = 4;
+constexpr uint32_t MIN_ND_DIM = 2;
 
 template <typename T1, typename T2>
 auto CeilDiv(T1 a, T2 b) -> T1

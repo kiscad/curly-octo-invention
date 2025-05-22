@@ -29,7 +29,7 @@ public:
     }
     __aicore__ inline void Init(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR scale, GM_ADDR groupList,
                                 GM_ADDR perTokenScale, GM_ADDR y, GM_ADDR workspace,
-                                const GMMBaseParams *__restrict gmmBaseParamsIn,
+                                const GMMQuantParams *__restrict gmmBaseParamsIn,
                                 const TCubeTiling *__restrict mmTilingDataIn, TILING_TYPE *gmmArrayAddrIn, TPipe *que);
     __aicore__ inline void Process();
 
@@ -74,11 +74,13 @@ protected:
     uint32_t blockIdx_;
     uint32_t subBlockIdx_;
     uint32_t groupNum_;
+    int8_t groupType_;
+    uint8_t groupListType_;
     int32_t preOffset_;
     uint32_t scaleFactor_;
     uint32_t scaleTransLoops_;
     const TCubeTiling *__restrict mmTilingData_;
-    const GMMBaseParams *__restrict gmmBaseParams_;
+    const GMMQuantParams *__restrict gmmQuantParams_;
 
     TILING_TYPE *mListGm_;
     TILING_TYPE *kListGm_;
@@ -134,17 +136,19 @@ protected:
 LOCAL_TEMPLATE_CLASS_PARAMS
 __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::Init(
     GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR scale, GM_ADDR groupList, GM_ADDR perTokenScale, GM_ADDR y,
-    GM_ADDR workspace, const GMMBaseParams *__restrict gmmBaseParamsIn, const TCubeTiling *__restrict mmTilingDataIn,
+    GM_ADDR workspace, const GMMQuantParams *__restrict gmmBaseParamsIn, const TCubeTiling *__restrict mmTilingDataIn,
     TILING_TYPE *gmmArrayAddrIn, TPipe *que)
 {
     mmTilingData_ = mmTilingDataIn;
-    gmmBaseParams_ = gmmBaseParamsIn;
+    gmmQuantParams_ = gmmBaseParamsIn;
     blockIdx_ = GetBlockIdx();
     if ASCEND_IS_AIV {
         blockIdx_ = blockIdx_ / AscendC::GetTaskRation();
     }
     subBlockIdx_ = AscendC::GetSubBlockIdx();
-    groupNum_ = gmmBaseParams_->groupNum;
+    groupNum_ = gmmQuantParams_->groupNum;
+    groupType_ = gmmQuantParams_->groupType;
+    groupListType_ = gmmQuantParams_->groupListType;
     // mx K轴分组需要让scaleFactorA与scaleFactorB相等，减少硬同步次数
     scaleFactor_ = mmTilingData_->mxTypePara & QuantUtils::MASK_SCALE_A_FACTOR;
     scaleTransLoops_ = 0; // 所有group的scaleA/B搬运次数
@@ -218,19 +222,19 @@ __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
                                                                                        int32_t &kSize)
 {
     int32_t splitValue =
-        GROUPED_MATMUL::GetSplitValueFromGroupList(groupIdx, preOffset_, gmmBaseParams_, groupListGlobal_);
-    switch (gmmBaseParams_->groupType) {
+        QuantUtils::GetSplitValueFromGroupList(groupIdx, preOffset_, groupType_, groupListType_, groupListGlobal_);
+    switch (groupType_) {
         case (QuantUtils::SPLIT_M): {
             mSize = splitValue;
-            uint32_t valueIdx = gmmBaseParams_->singleWeight == 1 ? 0 : groupIdx;
+            uint32_t valueIdx = gmmQuantParams_->singleW == 1 ? 0 : groupIdx;
             kSize = kListGm_[valueIdx];
             nSize = nListGm_[valueIdx];
             break;
         }
         case (QuantUtils::SPLIT_K): {
-            mSize = gmmBaseParams_->singleX == 1 ? mListGm_[0] : mListGm_[groupIdx];
+            mSize = gmmQuantParams_->singleX == 1 ? mListGm_[0] : mListGm_[groupIdx];
             kSize = splitValue;
-            nSize = gmmBaseParams_->singleWeight == 1 ? nListGm_[0] : nListGm_[groupIdx];
+            nSize = gmmQuantParams_->singleW == 1 ? nListGm_[0] : nListGm_[groupIdx];
             break;
         }
         default: {
@@ -298,7 +302,7 @@ __aicore__ inline bool GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
 LOCAL_TEMPLATE_CLASS_PARAMS
 __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::Process()
 {
-    if (gmmBaseParams_->groupType != -1) { // -1: no split
+    if (groupType_ != -1) { // -1: no split
         if (unlikely(groupListPtr_ == nullptr)) {
             return;
         }
@@ -315,7 +319,7 @@ __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
         int32_t kSize;
         // 更新group内的输入参数M,N,K
         SetMNK(groupIdx, mSize, nSize, kSize);
-        block_.template UpdateGroupOffset<QuantUtils::IsMxType<scaleType>()>(mSize, nSize, kSize);
+        block_.template UpdateGroupOffset<scaleType>(mSize, nSize, kSize);
         if (mSize <= 0 || nSize <= 0) {
             continue;
         }
@@ -335,11 +339,11 @@ __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
         for (uint64_t roundIdx = 0; roundIdx < block_.params_.round; ++roundIdx) {
             bool isLastGroupRound = IsLastGroupAndRound(groupIdx, roundIdx);
             block_.template UpdateBasicIndex<true>(roundIdx, isLastGroupRound);
-            block_.UpdateBlockParams(roundIdx, isLastGroupRound);
+            block_.template UpdateBlockParams<aTrans, bTrans>(roundIdx, isLastGroupRound);
             if (block_.params_.singleCoreM <= 0 || block_.params_.singleCoreN <= 0) {
                 continue;
             }
-            block_.template CalcGMOffset<aTrans, bTrans>();
+            block_.template CalcGMOffset<aTrans, bTrans, scaleType>();
             ComputeFullK(scaleL1DBSwitch, kSize, kLoops, eachK, mainSingleK);
         }
     }

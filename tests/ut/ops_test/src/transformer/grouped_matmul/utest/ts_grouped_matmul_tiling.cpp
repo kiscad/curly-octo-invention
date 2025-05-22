@@ -614,7 +614,7 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
     GroupedMatmulCase(
         "GroupedQuantMM_Case0", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
-               ExpectInfo(true, 2, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+               ExpectInfo(true, 20000000001, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
         Param({GenTensorList("x", {{256, 512}}, ge::DataType::DT_FLOAT8_E5M2),
                GenTensorList("weight", {{2, 128, 512}}, ge::DataType::DT_FLOAT8_E5M2),
                GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT),
@@ -627,9 +627,9 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
               GenTensor("group_list", {4}, ge::DataType::DT_INT64), {64, 64, 64, 64}, 2, -1, true, false, 0, 1, 0),
         0),
     GroupedMatmulCase(
-        "GroupedQuantMM_Case0", true, "", /* CaseName, Enable, DebugInfo */
+        "GroupedQuantMM_Case1", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
-               ExpectInfo(true, 1, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+               ExpectInfo(true, 20000000010, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
         Param({GenTensorList("x", {{960, 2068}}, ge::DataType::DT_FLOAT8_E5M2),
                GenTensorList("weight", {{960, 1014}}, ge::DataType::DT_FLOAT8_E5M2),
                GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT),
@@ -642,9 +642,9 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
               GenTensor("group_list", {4}, ge::DataType::DT_INT64), {0,}, 2, -1, false, true, 2, 1, 0),
         0),
     GroupedMatmulCase(
-        "GroupedQuantMM_Case0", true, "", /* CaseName, Enable, DebugInfo */
+        "GroupedQuantMM_Case2", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
-               ExpectInfo(true, 1, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+               ExpectInfo(true, 20000000010, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
         Param({GenTensorList("x", {{8192, 7168}}, ge::DataType::DT_FLOAT8_E5M2),
                GenTensorList("weight", {{8192, 2048}}, ge::DataType::DT_FLOAT8_E5M2),
                GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT),

@@ -44,8 +44,6 @@ constexpr uint32_t BASIC_BLOCK_BASE_N_MIN = 128;
 constexpr uint32_t STEP_K_4 = 4;
 constexpr uint32_t DEPTH_8 = 8;
 constexpr uint32_t BUFFER_NUM_2 = 2;
-constexpr uint32_t MIN_NZ_DIM = 4;
-constexpr uint32_t MIN_ND_DIM = 2;
 
 struct TailBlockResplitParam {
     uint32_t mainBlockSize = 0;

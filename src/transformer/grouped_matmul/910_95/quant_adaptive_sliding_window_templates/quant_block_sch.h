@@ -40,6 +40,7 @@ struct ASWTilingParam {
     uint64_t cGroupAddrOffset;
     uint64_t xScaleGroupAddrOffset;
     uint64_t wScaleGroupAddrOffset;
+    uint64_t biasGroupAddrOffset;
     uint64_t mTailTile;
     uint64_t nTailTile;
     uint64_t mainRow;
@@ -62,15 +63,16 @@ public:
     __aicore__ inline QuantASWBlockSch() {}
     template <bool isGmm>
     __aicore__ inline void Init(const TCubeTiling* __restrict &tilingData, uint32_t blockIdx);
-    template <bool isMxFp8>
+    template <class scaleType>
     __aicore__ inline void UpdateGroupOffset(int32_t m, int32_t n, int32_t k); // 每一个group需要更新mm的group偏移和MNK
     template <bool isGmm>
     __aicore__ inline void UpdateGroupParams(); // 每一个group需要更新mm的参数
     __aicore__ inline void UpdateTailTile();
     template <bool isGmm>
     __aicore__ inline void UpdateBasicIndex(uint64_t roundIdx, bool isLastGroupRound);
-    __aicore__ inline void UpdateBlockParams(uint64_t roundIdx, bool isLastGroupRound = true);
     template <bool aTrans, bool bTrans>
+    __aicore__ inline void UpdateBlockParams(uint64_t roundIdx, bool isLastGroupRound = true);
+    template <bool aTrans, bool bTrans, class scaleType = AscendC::float8_e8m0_t>
     __aicore__ inline void CalcGMOffset();
     template <bool aTrans, bool bTrans>
     __aicore__ inline void CalcGMOffsetForK(uint64_t kOffset);
@@ -112,6 +114,7 @@ __aicore__ inline void QuantASWBlockSch::Init(const TCubeTiling* __restrict &til
         params_.bGroupAddrOffset = 0;
         params_.cGroupAddrOffset = 0;
         params_.wScaleGroupAddrOffset = 0;
+        params_.biasGroupAddrOffset = 0;
         // 标记每个group的结束核
         endBlockIdx_ = tilingData_->usedCoreNum - 1; // 上个group核使用结束的索引
     } else {               // MM
@@ -122,20 +125,24 @@ __aicore__ inline void QuantASWBlockSch::Init(const TCubeTiling* __restrict &til
     }
 }
 
-template <bool isMxFp8>
+template <class scaleType>
 __aicore__ inline void QuantASWBlockSch::UpdateGroupOffset(int32_t m, int32_t n, int32_t k)
 {
     // 用初始化或上个group的mm的m,k,n值更新group矩阵的偏移量。group内2维mm。
     params_.aGroupAddrOffset += params_.m * params_.k;
     params_.bGroupAddrOffset += params_.n * params_.k;
     params_.cGroupAddrOffset += params_.m * params_.n;
-    if constexpr (isMxFp8) {
+    if constexpr (QuantUtils::IsMxType<scaleType>()) {
         uint64_t kScale = QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE); // 兼容不对齐shape
         params_.xScaleGroupAddrOffset += params_.m * kScale;
         params_.wScaleGroupAddrOffset += params_.n * kScale;
+    } else { // 当perChannel/perToken（重点场景）计算offset，kernel侧在perTensor场景下直接使用groupIdx偏移，减少分支判断
+        params_.xScaleGroupAddrOffset += params_.m;
+        params_.wScaleGroupAddrOffset += params_.n;
+        params_.biasGroupAddrOffset += params_.n;
     }
 
-    // 需要kernel传参m,n,k, 兼容group_type=0,2情况
+    // 需要kernel传参m,n,k, 兼容group_type=0,2和多tensor情况
     params_.m = m;
     params_.n = n;
     params_.k = k;
@@ -222,6 +229,7 @@ __aicore__ inline uint32_t QuantASWBlockSch::GetEndBlockIdx() const
     return endBlockIdx_;
 }
 
+template <bool aTrans, bool bTrans>
 __aicore__ inline void QuantASWBlockSch::UpdateBlockParams(uint64_t roundIdx, bool isLastGroupRound)
 {
     params_.singleCoreM = params_.mIndex != (params_.mCnt - 1) ? tilingData_->baseM : params_.mBaseTail;
@@ -235,6 +243,12 @@ __aicore__ inline void QuantASWBlockSch::UpdateBlockParams(uint64_t roundIdx, bo
                                     params_.mTailTile;
         uint64_t singleCoreNSplit = (params_.singleCoreN + params_.nTailTile - 1) /
                                     params_.nTailTile;
+        if constexpr (aTrans) { // (k, m)
+            singleCoreMSplit = QuantUtils::Align(singleCoreMSplit, QuantUtils::INNER_AXIS_MIN_SPLIT_VAL);
+        }
+        if constexpr (!bTrans) { // (k, n)
+            singleCoreNSplit = QuantUtils::Align(singleCoreNSplit, QuantUtils::INNER_AXIS_MIN_SPLIT_VAL);
+        }
         uint64_t totalTailTile = params_.mTailTile * params_.nTailTile;
         uint64_t mSplitIdx = (blockIdx_ % totalTailTile) % params_.mTailTile;
         uint64_t nSplitIdx = (blockIdx_ % totalTailTile) / params_.mTailTile;
@@ -265,7 +279,7 @@ __aicore__ inline void QuantASWBlockSch::ResetAddressOffsets()
     params_.nSplitAddrOffset = 0;
 }
 
-template <bool aTrans, bool bTrans>
+template <bool aTrans, bool bTrans, class scaleType>
 __aicore__ inline void QuantASWBlockSch::CalcGMOffset()
 {
     uint64_t mOffset = params_.mIndex * tilingData_->baseM + params_.mSplitAddrOffset;
@@ -284,18 +298,20 @@ __aicore__ inline void QuantASWBlockSch::CalcGMOffset()
 
     offset_.offsetC = mOffset * params_.n + nOffset;
 
-    // pertoken是optional，不是dynamic，要累加偏移量
-    if constexpr (aTrans) {  // (k, m)
-        offset_.offsetPerTokenScale = mOffset + params_.xScaleGroupAddrOffset;
-    } else {                 // (m, k)
-        offset_.offsetPerTokenScale =
-            mOffset * QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE) + params_.xScaleGroupAddrOffset;
+    if (QuantUtils::IsMxType<scaleType>() && !aTrans) { // mx (m, k)
+        offset_.offsetPerTokenScale = mOffset * QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE);
+    } else { // mx (k, m) or pertoken
+        offset_.offsetPerTokenScale = mOffset;
     }
-    if constexpr (bTrans) {  // (n, k)
+    // pertoken是optional，不是dynamic，要累加分组的偏移量
+    offset_.offsetPerTokenScale += params_.xScaleGroupAddrOffset;
+
+    if constexpr (QuantUtils::IsMxType<scaleType>() && bTrans) { // mx (n, k)
         offset_.offsetScale = nOffset * QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE);
-    } else {                 // (k, n)
+    } else { // mx (k, n) or perchannel
         offset_.offsetScale = nOffset;
     }
+    offset_.offsetBias = nOffset;
 }
 
 // 只有mx MIX需要遍历K

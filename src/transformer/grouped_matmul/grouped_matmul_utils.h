@@ -82,7 +82,7 @@
       const int32_t* (var) = (const int32_t*)((const uint8_t*)&obj);
   #else
     #define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)            \
-      GET_TILING_DATA_MEMBER(GMMTilingData, member, obj, tiling);                   \
+      GET_TILING_DATA_MEMBER(tilingType, member, obj, tiling);                   \
       const int32_t* (var) = (const int32_t*)((const uint8_t*)&obj);
   #endif
 #else

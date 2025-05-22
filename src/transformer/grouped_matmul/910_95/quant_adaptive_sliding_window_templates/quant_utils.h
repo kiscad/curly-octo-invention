@@ -28,6 +28,7 @@ namespace QuantUtils {
 constexpr int32_t MXFP_GROUP_SIZE = 32;
 constexpr uint32_t MAX_REPEAT_TIMES = 255;
 constexpr uint32_t UB_ALIGN_SIZE = 32;
+const uint32_t FP32_OUTPUT_TIMES = 4;
 constexpr uint8_t BUFFER_SWITCH = 2;
 constexpr uint8_t SPLIT_M = 0;
 constexpr uint8_t SPLIT_K = 2;
@@ -40,6 +41,15 @@ constexpr uint16_t FLAG_ID_MAX = 16;
 constexpr uint16_t AIC_SYNC_AIV_FLAG = 4;
 constexpr uint16_t AIV_SYNC_AIC_FLAG = 6;
 constexpr MatmulConfig MM_CFG_NO_PRELOAD_OPEN_UNIT_FLAG = GetMDLConfig(false, false, 0, false, false, false, true);
+
+enum class QuantMode : uint32_t {
+    DEFAULT = 0x0U,
+    PERTENSOR_MODE = 0x1U,
+    PERCHANNEL_MODE = 0x1U << 1,
+    PERTOKEN_MODE = 0x1U << 2,
+    MX_PERGROUP_MODE = 0x1U << 3,
+    PERTILE_MODE = 0x1U << 4,
+};
 
 template <typename T>
 __aicore__ inline T Max(T a, T b) {
@@ -58,10 +68,50 @@ __aicore__ inline uint64_t CeilDiv(uint64_t a, uint64_t b) {
     return (a + b - 1) / b;
 }
 
+__aicore__ inline uint64_t Align(uint64_t a, uint64_t b) {
+    return CeilDiv(a, b) * b;
+}
+
 template <typename T>
 __aicore__ inline constexpr bool IsMxType()
 {
     return AscendC::IsSameType<T, AscendC::float8_e8m0_t>::value;
+}
+
+template <typename aType, typename biasType> 
+__aicore__ inline constexpr bool IsBiasEpilogue()
+{
+    return AscendC::IsSameType<aType, int8_t>::value &&
+           (AscendC::IsSameType<biasType, bfloat16_t>::value || AscendC::IsSameType<biasType, half>::value ||
+            AscendC::IsSameType<biasType, float>::value);
+}
+
+/**
+ * Get the size of vector registers in bytes
+ */
+__aicore__ inline constexpr uint32_t GetVRegSize()
+{
+#if __CCE_AICORE__ == 310
+    return AscendC::VECTOR_REG_WIDTH;
+#else
+    return 256U;
+#endif
+}
+
+__aicore__ inline int32_t GetSplitValueFromGroupList(uint32_t groupIdx, int32_t &preOffset,
+                                                     int32_t groupType, uint32_t groupListType,
+                                                     const AscendC::GlobalTensor<int64_t> &groupListGm) {
+    int32_t splitValue = 0;
+    if (likely(groupType != -1)) {  // -1: no  need to split
+        if (groupListType == 0) {
+            int32_t offset = static_cast<int32_t>(groupListGm.GetValue(groupIdx));
+            splitValue = offset - preOffset;
+            preOffset = offset;
+        } else {
+            splitValue = static_cast<int32_t>(groupListGm.GetValue(groupIdx));
+        }
+    }
+    return splitValue;
 }
 
 }  // namespace QUANT_UTILS

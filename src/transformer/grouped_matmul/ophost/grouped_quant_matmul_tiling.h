@@ -19,7 +19,16 @@
 #include "tiling/tiling_base.h"
 
 namespace optiling {
-struct GmmBasicTiling {
+enum class QuantMode : uint32_t {
+    DEFAULT = 0x0U,
+    PERTENSOR_MODE = 0x1U,
+    PERCHANNEL_MODE = 0x1U << 1,
+    PERTOKEN_MODE = 0x1U << 2,
+    MX_PERGROUP_MODE = 0x1U << 3,
+    PERTILE_MODE = 0x1U << 4,
+};
+
+struct GQmmBasicTiling {
     uint32_t usedCoreNum = 1;
     uint32_t tilingMode = 0;
     uint64_t singleCoreM = 1;
@@ -39,6 +48,37 @@ struct GmmBasicTiling {
     uint32_t calOrder = 0;
     uint32_t scaleFactorA = 1;
     uint32_t scaleFactorB = 1;
+};
+
+struct GQmmInputInfo {
+    uint64_t mSize = 0UL;
+    uint64_t kSize = 0UL;
+    uint64_t nSize = 0UL;
+    uint64_t groupNum = 0UL;
+    int64_t outDtype = 0L;
+    uint64_t kernelType = 0UL;
+    QuantMode aQuantMode = QuantMode::DEFAULT;
+    QuantMode bQuantMode = QuantMode::DEFAULT;
+    int8_t groupType = GroupedMatmul::NO_SPLIT;
+    int8_t groupListType = 0;
+    int8_t splitItem = 0;
+    int8_t actType = 0;
+    const char *opName = nullptr;
+    ge::DataType aDtype = ge::DT_INT8;
+    ge::DataType bDtype = ge::DT_INT8;
+    ge::DataType cDtype = ge::DT_FLOAT16;
+    ge::DataType biasDtype = ge::DT_INT32;
+    ge::DataType scaleDtype = ge::DT_UINT64;
+    ge::DataType perTokenScaleDtype = ge::DT_FLOAT;
+    ge::Format aFormat = ge::FORMAT_ND;
+    ge::Format bFormat = ge::FORMAT_ND;
+    ge::Format cFormat = ge::FORMAT_ND;
+    bool transA = false;
+    bool transB = false;
+    bool hasBias = false;
+    bool isSingleX = false;
+    bool isSingleW = false;
+    bool isSingleY = false;
 };
 
 class GroupedQbmmTiling : public TilingBaseClass {
@@ -82,10 +122,23 @@ private:
     void CalScaleFactors();
     uint64_t GetSizeWithDataType(uint64_t shapeSize, ge::DataType dtype) const;
     uint64_t GetShapeWithDataType(uint64_t shapeSize, ge::DataType dtype) const;
-    GMMTilingData tilingData_;
-    GmmBasicTiling basicTiling_;
-    GmmInputInfo inputParams_;
-    GMMTiling gmmTiling_;
+    bool IsMicroScaling() const;
+    bool SetQuantMode(const gert::Shape &scaleShape, const gert::StorageShape *perTokenShape);
+    bool SetGroupNum();
+    bool SetMKN(const gert::Shape &xShape, const gert::Shape &wShape);
+    bool SetMKNList();
+    bool AnalyzeAttrs();
+    bool AnalyzeDtype();
+    bool AnalyzeInputs();
+    void SetKernelType();
+    void PrintQuantParams();
+
+    GMMQuantTilingData tilingData_;
+    GQmmBasicTiling basicTiling_;
+    GQmmInputInfo inputParams_;
+    int32_t mList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
+    int32_t kList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
+    int32_t nList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
 };
 }  // namespace optiling
 

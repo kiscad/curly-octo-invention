@@ -11,6 +11,7 @@
 
 #include "error/ops_error.h"
 #include "tiling/tiling_templates_registry.h"
+#include "tiling/tiling_type.h"
 
 using namespace GroupedMatmul;
 
@@ -30,8 +31,10 @@ constexpr uint32_t SCALER_FACTOR_MAX = 127;
 constexpr uint32_t SCALER_FACTOR_MIN = 1;
 constexpr uint32_t SCALER_FACTOR_DEFAULT = 1;
 constexpr uint32_t SCALER_FACTOR_B_BIT = 8;
-constexpr uint64_t MTE2_MIN_LOAD_SIZE_V100 = 32 * 1024;
+constexpr uint64_t MTE2_MIN_LOAD_SIZE_V120 = 64 * 1024;
 constexpr uint64_t MAX_REPEAT_TIMES = 255;  // InitOutput接口取值
+constexpr size_t LAST_FIRST_DIM_INDEX = 1;
+constexpr size_t LAST_SECOND_DIM_INDEX = 2;
 }  // namespace
 
 namespace optiling {
@@ -76,33 +79,230 @@ ge::graphStatus GroupedQbmmTiling::GetPlatformInfo()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GroupedQbmmTiling::GetShapeAttrsInfo()
+bool GroupedQbmmTiling::IsMicroScaling() const
 {
-    OPS_ERR_IF(gmmTiling_.Init(context_) != ge::GRAPH_SUCCESS,
-               OPS_REPORT_CUBE_INNER_ERR(context_->GetNodeName(), "GMM tiling init failed"), return ge::GRAPH_FAILED);
-    gmmTiling_.GetInputInfo(inputParams_);
+    return inputParams_.scaleDtype == ge::DT_FLOAT8_E8M0;
+}
 
+bool GroupedQbmmTiling::AnalyzeAttrs()
+{
+    auto attrs = context_->GetAttrs();
+    if (attrs) {
+        OPS_CHECK(attrs->GetAttrNum() < ATTR_INDEX_ACT_TYPE + 1,
+                  OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName,
+                                            "The num of attrs should be greater than %lu, actual is %zu",
+                                            ATTR_INDEX_ACT_TYPE + 1, attrs->GetAttrNum()),
+                  return false);
+        const int64_t *splitItemPtr = attrs->GetAttrPointer<int64_t>(ATTR_INDEX_SPLIT_ITEM);
+        const bool *transposeWeightPtr = attrs->GetAttrPointer<bool>(ATTR_INDEX_TRANS_W);
+        const bool *transposeXPtr = attrs->GetAttrPointer<bool>(ATTR_INDEX_TRANS_X);
+        const int64_t *groupTypePtr = attrs->GetAttrPointer<int64_t>(ATTR_INDEX_GROUPTYPE);
+        const int64_t *groupListTypePtr = attrs->GetAttrPointer<int64_t>(ATTR_INDEX_GROUP_LIST_TYPE); // 通路保证非负数
+        const int64_t *actTypePtr = attrs->GetAttrPointer<int64_t>(ATTR_INDEX_ACT_TYPE);
+
+        inputParams_.transB = transposeWeightPtr != nullptr ? *transposeWeightPtr : false;
+        inputParams_.transA = transposeXPtr != nullptr ? *transposeXPtr : false;
+        inputParams_.groupType = groupTypePtr != nullptr ? *groupTypePtr : inputParams_.groupType;
+        inputParams_.splitItem = splitItemPtr != nullptr ? *splitItemPtr : inputParams_.splitItem;
+        inputParams_.actType = actTypePtr != nullptr ? *actTypePtr : inputParams_.actType;
+        inputParams_.groupListType = groupListTypePtr != nullptr ? *groupListTypePtr : inputParams_.groupListType;
+    }
+    OPS_ERR_IF(inputParams_.groupType != SPLIT_M && inputParams_.groupType != SPLIT_K,
+               OPS_REPORT_CUBE_INNER_ERR(
+                   inputParams_.opName, "Only support groupType is 0 or 2 when the dtype of x is %s, actual is %d",
+                   ge::TypeUtils::DataTypeToSerialString(inputParams_.aDtype).c_str(), inputParams_.groupType),
+               return false);
+    inputParams_.isSingleX = (context_->GetDynamicInputTensor(X_INDEX, 1) == nullptr);
+    inputParams_.isSingleW = (context_->GetDynamicInputTensor(WEIGHT_INDEX, 1) == nullptr);
+    // 2: when x is multi-tensor, y is single-tensor; 3: when x is single-tensor, y is single-tensor
+    inputParams_.isSingleY = (inputParams_.splitItem == 2 || inputParams_.splitItem == 3);
+    return true;
+}
+
+bool GroupedQbmmTiling::AnalyzeDtype()
+{
+    auto xDesc = context_->GetDynamicInputDesc(X_INDEX, 0);
+    OPS_LOG_E_IF_NULL(context_, xDesc, return false);
+    inputParams_.aDtype = xDesc->GetDataType();
+    OPS_ERR_IF(inputParams_.aDtype != ge::DT_INT8 && inputParams_.aDtype != ge::DT_HIFLOAT8 &&
+                   inputParams_.aDtype != ge::DT_FLOAT8_E4M3FN && inputParams_.aDtype != ge::DT_FLOAT8_E5M2,
+               OPS_REPORT_CUBE_INNER_ERR(
+                   inputParams_.opName,
+                   "The dtype of x should be in {INT8, HIFLOAT8, FLOAT8_E4M3, FLOAT8_E5M2}, actual is %s.",
+                   ge::TypeUtils::DataTypeToSerialString(inputParams_.aDtype).c_str()),
+               return false);
+    auto wDesc = context_->GetDynamicInputDesc(WEIGHT_INDEX, 0);
+    OPS_LOG_E_IF_NULL(context_, wDesc, return false);
+    inputParams_.bDtype = wDesc->GetDataType();
+    OPS_ERR_IF(inputParams_.bDtype != ge::DT_INT8 && inputParams_.bDtype != ge::DT_HIFLOAT8 &&
+                   inputParams_.bDtype != ge::DT_FLOAT8_E4M3FN && inputParams_.bDtype != ge::DT_FLOAT8_E5M2,
+               OPS_REPORT_CUBE_INNER_ERR(
+                   inputParams_.opName,
+                   "The dtype of weight should be in {INT8, HIFLOAT8, FLOAT8_E4M3, FLOAT8_E5M2}, actual is %s.",
+                   ge::TypeUtils::DataTypeToSerialString(inputParams_.bDtype).c_str()),
+               return false);
+    inputParams_.bFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(wDesc->GetStorageFormat()));
+    auto biasPtr = context_->GetDynamicInputTensor(BIAS_INDEX, 0);
+    inputParams_.hasBias = !(biasPtr == nullptr || biasPtr->GetStorageShape().GetShapeSize() == 0);
+    auto biasDesc = context_->GetDynamicInputDesc(BIAS_INDEX, 0);
+    OPS_ERR_IF(inputParams_.hasBias && biasDesc == nullptr,
+               OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName,
+                                         "Bias from tensor is not nullptr, but bias from desc is nullptr."),
+               return false);
+    inputParams_.biasDtype = inputParams_.hasBias ? biasDesc->GetDataType() : inputParams_.biasDtype;
+    auto scaleDesc = context_->GetDynamicInputDesc(SCALE_INDEX, 0);
+    inputParams_.scaleDtype = scaleDesc != nullptr ? scaleDesc->GetDataType() : inputParams_.scaleDtype;
     auto pertokenScaleDesc = context_->GetOptionalInputDesc(PER_TOKEN_SCALE_INDEX);
     inputParams_.perTokenScaleDtype =
         pertokenScaleDesc != nullptr ? pertokenScaleDesc->GetDataType() : inputParams_.perTokenScaleDtype;
-    auto biasDesc = context_->GetDynamicInputDesc(BIAS_INDEX, 0);
-    inputParams_.biasDtype = biasDesc != nullptr ? biasDesc->GetDataType() : inputParams_.biasDtype;
-    inputParams_.isMxPerGroup = inputParams_.scaleDtype == ge::DT_FLOAT8_E8M0;
+
+    auto yDesc = context_->GetOutputDesc(Y_INDEX);
+    OPS_LOG_E_IF_NULL(context_, yDesc, return false);
+    inputParams_.cDtype = yDesc->GetDataType();
+    return true;
+}
+
+bool GroupedQbmmTiling::AnalyzeInputs()
+{
+    auto xTensor = context_->GetDynamicInputTensor(X_INDEX, 0);
+    OPS_LOG_E_IF_NULL(context_, xTensor, return false);
+    const gert::Shape &xShape = xTensor->GetOriginShape();
+
+    auto wTensor = context_->GetDynamicInputTensor(WEIGHT_INDEX, 0);
+    OPS_LOG_E_IF_NULL(context_, wTensor, return false);
+    const gert::Shape &wShape = wTensor->GetOriginShape();
+
+    // 全量化scale必须有值，目前无输出int32等不需要scale的场景
+    auto scaleTensor = context_->GetDynamicInputTensor(SCALE_INDEX, 0);
+    OPS_LOG_E_IF_NULL(context_, scaleTensor, return false);
+    const gert::Shape &scaleShape = scaleTensor->GetOriginShape();
+    auto scaleDimNum = scaleShape.GetDimNum();
+    OPS_ERR_IF(scaleDimNum < 1,
+               OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName,
+                                         "The dimension of scale should be positive integer, actual is %zu",
+                                         scaleDimNum),
+               return false);
+    auto perTokenScaleShape = context_->GetOptionalInputShape(PER_TOKEN_SCALE_INDEX);
+    OPS_ERR_IF(!SetGroupNum(), OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "SetGroupNum failed."), return false);
+    OPS_ERR_IF(!SetMKN(xShape, wShape), OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "SetMKN failed."), return false);
+    OPS_ERR_IF(!SetMKNList(), OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "SetMKNList failed."), return false);
+    OPS_ERR_IF(!SetQuantMode(scaleShape, perTokenScaleShape),
+               OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "SetQuantMode failed."), return false);
+    SetKernelType();
+    return true;
+}
+
+bool GroupedQbmmTiling::SetQuantMode(const gert::Shape &scaleShape, const gert::StorageShape *perTokenShape)
+{
+    auto scaleShapeLen = scaleShape.GetDimNum();
+    if (IsMicroScaling()) {
+        inputParams_.bQuantMode = optiling::QuantMode::MX_PERGROUP_MODE;
+        inputParams_.aQuantMode = optiling::QuantMode::MX_PERGROUP_MODE;
+    } else {
+        // scale pertensor: (g,1) 2维或（g,）1维, perchannel:（g, N), 2维
+        if (scaleShapeLen == 2 && static_cast<uint64_t>(scaleShape.GetDim(scaleShapeLen - 1)) == inputParams_.nSize) {
+            inputParams_.bQuantMode = optiling::QuantMode::PERCHANNEL_MODE;
+        } else {
+            inputParams_.bQuantMode = optiling::QuantMode::PERTENSOR_MODE;
+        }
+        if (perTokenShape != nullptr) {
+            // split_m: pertoken (M,), pertensor（g,1) 2维或（g,）1维;
+            // split_k: pertoken (g, M), pertensor（g,1) 2维或（g,) 1维
+            auto &perToken = perTokenShape->GetStorageShape();
+            auto perTokenShapeLen = perToken.GetDimNum();
+            if (inputParams_.aDtype != ge::DT_INT8 &&
+                ((perTokenShapeLen == 2 && perToken[perTokenShapeLen - 1] == 1) || // 2:（g,1) 2维
+                 (perTokenShapeLen == 1 && static_cast<uint64_t>(perToken[0]) == inputParams_.groupNum))) {
+                inputParams_.aQuantMode = optiling::QuantMode::PERTENSOR_MODE;
+            } else {
+                inputParams_.aQuantMode = optiling::QuantMode::PERTOKEN_MODE;
+            }
+        }
+    }
+    return true;
+}
+
+bool GroupedQbmmTiling::SetGroupNum()
+{
+    auto groupListTensor = context_->GetOptionalInputTensor(GROUPLIST_INDEX);
+    OPS_LOG_E_IF_NULL(context_, groupListTensor, return false);
+    const gert::Shape &groupListShape = groupListTensor->GetStorageShape();
+    OPS_ERR_IF(groupListShape.GetDimNum() != 1,
+               OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "The dimension of scale should be 1, actual is %zu",
+                                         groupListShape.GetDimNum()),
+               return false);
+    inputParams_.groupNum = static_cast<int32_t>(groupListShape.GetDim(0));
+    return true;
+}
+
+bool GroupedQbmmTiling::SetMKN(const gert::Shape &xShape, const gert::Shape &wShape)
+{
+    uint32_t wDimNum = static_cast<uint32_t>(wShape.GetDimNum());
+    OPS_ERR_IF(wDimNum < MIN_ND_DIM,
+               OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName,
+                                         "The dimension of weight should be at least 2, actual is %u", wDimNum),
+               return false);
+    uint32_t xDimNum = static_cast<uint32_t>(xShape.GetDimNum());
+    OPS_ERR_IF(xDimNum < MIN_ND_DIM,
+               OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName,
+                                         "Invalid x dimension for format ND, expect at least 2, actual is %u", xDimNum),
+               return false);
+    auto mSize = inputParams_.transA ? xShape.GetDim(xDimNum - LAST_FIRST_DIM_INDEX) :
+                                       xShape.GetDim(xDimNum - LAST_SECOND_DIM_INDEX);
+    auto kSize = inputParams_.transA ? xShape.GetDim(xDimNum - LAST_SECOND_DIM_INDEX) :
+                                       xShape.GetDim(xDimNum - LAST_FIRST_DIM_INDEX);
+    auto nSize = inputParams_.transB ? wShape.GetDim(wDimNum - LAST_SECOND_DIM_INDEX) :
+                                       wShape.GetDim(wDimNum - LAST_FIRST_DIM_INDEX);
+    OPS_ERR_IF(mSize <= 0 || kSize <= 0 || nSize <= 0,
+               OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName,
+                                         "Invalid mSize[%ld] kSize[%ld] or nSize[%ld], expect all greater than 0",
+                                         mSize, kSize, nSize),
+               return false);
+    inputParams_.mSize = mSize;
+    inputParams_.kSize = kSize;
+    inputParams_.nSize = nSize;
+    return true;
+}
+
+bool GroupedQbmmTiling::SetMKNList()
+{
+    if (inputParams_.groupType == SPLIT_M) {
+        mList_[0] = -1;
+        kList_[0] = static_cast<int32_t>(inputParams_.kSize);
+        nList_[0] = static_cast<int32_t>(inputParams_.nSize);
+    } else {
+        mList_[0] = static_cast<int32_t>(inputParams_.mSize);
+        kList_[0] = -1;
+        nList_[0] = static_cast<int32_t>(inputParams_.nSize);
+    }
+    return true;
+}
+
+ge::graphStatus GroupedQbmmTiling::GetShapeAttrsInfo()
+{
+    inputParams_.opName = context_->GetNodeName();
+    OPS_ERR_IF(!AnalyzeDtype() || !AnalyzeAttrs() || !AnalyzeInputs(),
+               OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "Failed to analyze context_ info."),
+               return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus GroupedQbmmTiling::DoOpTiling()
 {
-    tilingData_.gmmBaseParams.set_groupNum(gmmTiling_.tilingData.gmmBaseParams.get_groupNum());
-    tilingData_.gmmBaseParams.set_singleWeight(gmmTiling_.tilingData.gmmBaseParams.get_singleWeight());
-    tilingData_.gmmBaseParams.set_singleX(gmmTiling_.tilingData.gmmBaseParams.get_singleX());
-    tilingData_.gmmBaseParams.set_singleY(gmmTiling_.tilingData.gmmBaseParams.get_singleY());
-    tilingData_.gmmBaseParams.set_groupType(gmmTiling_.tilingData.gmmBaseParams.get_groupType());
-    tilingData_.gmmBaseParams.set_groupListType(gmmTiling_.tilingData.gmmBaseParams.get_groupListType());
-    tilingData_.gmmBaseParams.set_hasBias(gmmTiling_.tilingData.gmmBaseParams.get_hasBias());
-    tilingData_.gmmArray.set_mList(gmmTiling_.tilingData.gmmArray.get_mList());
-    tilingData_.gmmArray.set_kList(gmmTiling_.tilingData.gmmArray.get_kList());
-    tilingData_.gmmArray.set_nList(gmmTiling_.tilingData.gmmArray.get_nList());
+    tilingData_.gmmQuantParams.set_groupNum(inputParams_.groupNum);
+    tilingData_.gmmQuantParams.set_activeType(inputParams_.actType);
+    tilingData_.gmmQuantParams.set_aQuantMode(static_cast<uint32_t>(inputParams_.aQuantMode));
+    tilingData_.gmmQuantParams.set_bQuantMode(static_cast<uint32_t>(inputParams_.bQuantMode));
+    tilingData_.gmmQuantParams.set_singleX(static_cast<uint8_t>(inputParams_.isSingleX));
+    tilingData_.gmmQuantParams.set_singleW(static_cast<uint8_t>(inputParams_.isSingleW));
+    tilingData_.gmmQuantParams.set_singleY(static_cast<uint8_t>(inputParams_.isSingleY));
+    tilingData_.gmmQuantParams.set_groupType(static_cast<int8_t>(inputParams_.groupType));
+    tilingData_.gmmQuantParams.set_groupListType(static_cast<uint8_t>(inputParams_.groupListType));
+    tilingData_.gmmQuantParams.set_hasBias(static_cast<uint8_t>(inputParams_.hasBias));
+    tilingData_.gmmArray.set_mList(mList_);
+    tilingData_.gmmArray.set_kList(kList_);
+    tilingData_.gmmArray.set_nList(nList_);
+    PrintQuantParams();
     return ge::GRAPH_SUCCESS;
 }
 
@@ -133,9 +333,9 @@ ge::graphStatus GroupedQbmmTiling::DoLibApiTiling()
     tilingData_.mmTilingData.set_dbL0A(2);  // db switch, 1: off, 2: on
     tilingData_.mmTilingData.set_dbL0B(2);  // db switch, 1: off, 2: on
     tilingData_.mmTilingData.set_dbL0C(basicTiling_.dbL0c);
-    if (inputParams_.isMxPerGroup) {
-        if (tilingData_.gmmBaseParams.get_groupType() == SPLIT_K) {
-            tilingData_.mmTilingData.set_dbL0C(1);  // mx K轴分组目前不支持L0C开DB，后续新需求
+    if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
+        if (inputParams_.groupType == SPLIT_K) {
+            tilingData_.mmTilingData.set_dbL0C(1); // mx K轴分组目前不支持L0C开DB，后续新需求
         }
         if (basicTiling_.scaleFactorA >= SCALER_FACTOR_MIN && basicTiling_.scaleFactorA <= SCALER_FACTOR_MAX &&
             basicTiling_.scaleFactorB >= SCALER_FACTOR_MIN && basicTiling_.scaleFactorB <= SCALER_FACTOR_MAX) {
@@ -150,9 +350,30 @@ ge::graphStatus GroupedQbmmTiling::DoLibApiTiling()
     return ge::GRAPH_SUCCESS;
 }
 
+void GroupedQbmmTiling::SetKernelType()
+{
+    if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
+        return;
+    }
+    bool isPertensorCube = inputParams_.aQuantMode <= optiling::QuantMode::PERTENSOR_MODE &&
+                           inputParams_.bQuantMode == optiling::QuantMode::PERTENSOR_MODE;
+    bool isBiasEpilogue =
+        inputParams_.aDtype == ge::DT_INT8 && inputParams_.hasBias && inputParams_.biasDtype != ge::DT_INT32;
+    bool isScaleEpilogue =
+        (inputParams_.scaleDtype != ge::DT_UINT64 && inputParams_.scaleDtype != ge::DT_INT64) && !isPertensorCube;
+    if (isBiasEpilogue || isScaleEpilogue || inputParams_.groupType == SPLIT_K) {
+        inputParams_.kernelType = 1UL;
+    } else {
+        inputParams_.kernelType = 0UL;
+    }
+}
+
 uint64_t GroupedQbmmTiling::GetTilingKey() const
 {
-    return (inputParams_.transB << 1) + inputParams_.transA;
+    // 20: 与伪量化保持一致的芯片前缀
+    constexpr uint64_t TILINGKEYOFFSET = uint64_t(20000000000UL);
+    // from low to high： transB, transA, biasMode, kernelType
+    return TILINGKEYOFFSET + RecursiveSum(inputParams_.transB, inputParams_.transA, inputParams_.kernelType);
 }
 
 ge::graphStatus GroupedQbmmTiling::GetWorkspaceSize()
@@ -173,6 +394,22 @@ ge::graphStatus GroupedQbmmTiling::PostTiling()
     tilingData_.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
     context_->GetRawTilingData()->SetDataSize(tilingData_.GetDataSize());
     return ge::GRAPH_SUCCESS;
+}
+
+void GroupedQbmmTiling::PrintQuantParams()
+{
+    int32_t enable = CheckLogLevel(static_cast<int32_t>(OP), DLOG_DEBUG);
+    if (enable != 1) {
+        return;
+    }
+    optiling::GMMQuantParams& params = tilingData_.gmmQuantParams;
+    std::ostringstream oss;
+    oss << "GMMQuantParams: groupNum = " << params.get_groupNum() << ", activeType = " << params.get_activeType()
+        << ", aQuantMode = " << params.get_aQuantMode() << ", bQuantMode = " << params.get_bQuantMode()
+        << ", singleX=" << params.get_singleX() << ", singleW = " << params.get_singleW()
+        << ", singleY = " << params.get_singleY() << ", groupType = " << params.get_groupType()
+        << ", groupListType = " << params.get_groupListType() << ", hasBias = " << params.get_hasBias();
+    OPS_LOG_D_FULL(inputParams_.opName, "%s", oss.str().c_str());
 }
 
 void GroupedQbmmTiling::CalBasicBlock()
@@ -206,7 +443,9 @@ ge::graphStatus GroupedQbmmTiling::CalL1Tiling()
     basicTiling_.dbL0c =
         (basicTiling_.baseM * basicTiling_.baseN * DATA_SIZE_L0C * DB_SIZE <= aicoreParams_.l0cSize) ? DB_SIZE : 1;
     uint64_t singleCoreBiasSize = inputParams_.hasBias ? basicTiling_.baseN * biasDtypeSize : 0;
-    uint64_t singleCoreScaleSize = inputParams_.isPerChannel ? basicTiling_.baseN * scaleDtypeSize : 0;
+    uint64_t singleCoreScaleSize =
+        inputParams_.bQuantMode == optiling::QuantMode::PERCHANNEL_MODE && inputParams_.kernelType == 0 ?
+        basicTiling_.baseN * scaleDtypeSize : 0;
     uint64_t usedSize = singleCoreBiasSize + singleCoreScaleSize;
     OPS_ERR_IF(totalL1Size <= usedSize,
                OPS_REPORT_CUBE_INNER_ERR(context_->GetNodeName(), "L1 space overflow. L1Size: %lu, used space: %lu",
@@ -218,38 +457,35 @@ ge::graphStatus GroupedQbmmTiling::CalL1Tiling()
 
 ge::graphStatus GroupedQbmmTiling::CalL1Depth(uint64_t leftL1Size)
 {
-    if (inputParams_.isMxPerGroup) {
-        uint64_t baseASize = GetSizeWithDataType(basicTiling_.baseM * basicTiling_.baseK, inputParams_.aDtype);
-        uint64_t baseBSize = GetSizeWithDataType(basicTiling_.baseN * basicTiling_.baseK, inputParams_.bDtype);
+    uint64_t baseASize = GetSizeWithDataType(basicTiling_.baseM * basicTiling_.baseK, inputParams_.aDtype);
+    uint64_t baseBSize = GetSizeWithDataType(basicTiling_.baseN * basicTiling_.baseK, inputParams_.bDtype);
 
-        uint64_t baseScaleASize = GetSizeWithDataType(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE) * basicTiling_.baseM,
-                                                      inputParams_.perTokenScaleDtype);
-        uint64_t baseScaleBSize = GetSizeWithDataType(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE) * basicTiling_.baseN,
-                                                      inputParams_.scaleDtype);
-        uint64_t baseL1Size = baseASize + baseBSize + baseScaleASize + baseScaleBSize;
-        OPS_ERR_IF(
-            leftL1Size < baseL1Size,
-            OPS_REPORT_CUBE_INNER_ERR(context_->GetNodeName(), "L1 space overflow. Free L1Size : %lu, used space: %lu",
-                                      leftL1Size, baseL1Size),
-            return ge::GRAPH_FAILED);
-        uint64_t depthInit = GetDepthA1B1(leftL1Size, baseL1Size, 1);
-        uint64_t leftL1SizeByDepthInit = leftL1Size - depthInit * (baseL1Size);
-        uint64_t depthASec = GetDepthA1B1(leftL1SizeByDepthInit, (baseASize + baseScaleASize) * depthInit, depthInit);
-        uint64_t depthBSec = GetDepthA1B1(leftL1SizeByDepthInit, (baseBSize + baseScaleBSize) * depthInit, depthInit);
-        basicTiling_.depthA1 = std::max(depthASec, depthBSec);
-        basicTiling_.depthB1 = basicTiling_.depthA1;
-        if (basicTiling_.depthA1 * baseL1Size > leftL1Size) {
-            basicTiling_.depthA1 = depthASec >= depthBSec ? depthASec : depthInit;
-            basicTiling_.depthB1 = depthASec < depthBSec ? depthBSec : depthInit;
-        }
-    } else {
-        basicTiling_.depthA1 =
-            GetShapeWithDataType(leftL1Size / NUM_HALF / basicTiling_.baseM / basicTiling_.baseK, inputParams_.aDtype);
-        basicTiling_.depthB1 =
-            GetShapeWithDataType(leftL1Size / NUM_HALF / basicTiling_.baseN / basicTiling_.baseK, inputParams_.bDtype);
+    uint64_t baseScaleASize = 0;
+    uint64_t baseScaleBSize = 0;
+    if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
+        baseScaleASize = GetSizeWithDataType(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE) * basicTiling_.baseM,
+                                             inputParams_.perTokenScaleDtype);
+        baseScaleBSize = GetSizeWithDataType(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE) * basicTiling_.baseN,
+                                             inputParams_.scaleDtype);
+    }
+    uint64_t baseL1Size = baseASize + baseBSize + baseScaleASize + baseScaleBSize;
+    OPS_ERR_IF(leftL1Size < baseL1Size,
+               OPS_REPORT_CUBE_INNER_ERR(context_->GetNodeName(),
+                                         "L1 space overflow. Free L1Size : %lu, used space: %lu", leftL1Size,
+                                         baseL1Size),
+               return ge::GRAPH_FAILED);
+    uint64_t depthInit = GetDepthA1B1(leftL1Size, baseL1Size, 1);
+    uint64_t leftL1SizeByDepthInit = leftL1Size - depthInit * (baseL1Size);
+    uint64_t depthASec = GetDepthA1B1(leftL1SizeByDepthInit, (baseASize + baseScaleASize) * depthInit, depthInit);
+    uint64_t depthBSec = GetDepthA1B1(leftL1SizeByDepthInit, (baseBSize + baseScaleBSize) * depthInit, depthInit);
+    basicTiling_.depthA1 = std::max(depthASec, depthBSec);
+    basicTiling_.depthB1 = basicTiling_.depthA1;
+    if (basicTiling_.depthA1 * baseL1Size > leftL1Size) {
+        basicTiling_.depthA1 = depthASec >= depthBSec ? depthASec : depthInit;
+        basicTiling_.depthB1 = depthASec < depthBSec ? depthBSec : depthInit;
     }
     CalStepKs();
-    if (inputParams_.isMxPerGroup) {
+    if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
         CalScaleFactors();
     }
     return ge::GRAPH_SUCCESS;
@@ -257,7 +493,7 @@ ge::graphStatus GroupedQbmmTiling::CalL1Depth(uint64_t leftL1Size)
 
 uint64_t GroupedQbmmTiling::GetDepthA1B1(uint64_t leftSize, uint64_t perDepthSize, uint64_t depthInit)
 {
-    if (depthInit > 1 && perDepthSize > DB_SIZE * MTE2_MIN_LOAD_SIZE_V100) {
+    if (depthInit > 1 && perDepthSize > DB_SIZE * MTE2_MIN_LOAD_SIZE_V120) {
         return depthInit;
     }
     uint64_t depthScale = leftSize / perDepthSize;
@@ -303,7 +539,7 @@ void GroupedQbmmTiling::CalStepKs()
         basicTiling_.stepKb = basicTiling_.stepKb / basicTiling_.stepKa * basicTiling_.stepKa;
     }
     // MX K轴分组要A/B保持一致
-    if (inputParams_.isMxPerGroup && gmmTiling_.tilingData.gmmBaseParams.get_groupType() == SPLIT_K) {
+    if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE && inputParams_.groupType== SPLIT_K) {
         basicTiling_.stepKa = std::min(basicTiling_.stepKa, basicTiling_.stepKb);
         basicTiling_.stepKb = basicTiling_.stepKa;
     }
@@ -329,9 +565,9 @@ void GroupedQbmmTiling::CalScaleFactors()
     // 计算scaleFactorA, scaleFactorB
     // 来自K轴的约束
     uint32_t scaleFactorAMax =
-        std::min(static_cast<uint32_t>(MTE2_MIN_LOAD_SIZE_V100 / baseScaleASize), SCALER_FACTOR_MAX);
+        std::min(static_cast<uint32_t>(MTE2_MIN_LOAD_SIZE_V120 / baseScaleASize), SCALER_FACTOR_MAX);
     uint32_t scaleFactorBMax =
-        std::min(static_cast<uint32_t>(MTE2_MIN_LOAD_SIZE_V100 / baseScaleBSize), SCALER_FACTOR_MAX);
+        std::min(static_cast<uint32_t>(MTE2_MIN_LOAD_SIZE_V120 / baseScaleBSize), SCALER_FACTOR_MAX);
     uint32_t scaleFactorA = static_cast<uint32_t>(inputParams_.kSize / (basicTiling_.stepKa * basicTiling_.baseK));
     uint32_t scaleFactorB = static_cast<uint32_t>(inputParams_.kSize / (basicTiling_.stepKb * basicTiling_.baseK));
     basicTiling_.scaleFactorA = std::max(SCALER_FACTOR_MIN, scaleFactorA);

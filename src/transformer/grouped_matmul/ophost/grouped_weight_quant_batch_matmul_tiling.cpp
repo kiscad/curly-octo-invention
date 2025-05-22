@@ -248,18 +248,18 @@ bool GroupedWeightQuantBatchMatmulTiling::SetShapeListSplitMSingleXSingleWeightS
 
     groupNum_ = static_cast<int32_t>(wShape.GetDim(0));
     uint32_t wDimNum = static_cast<uint32_t>(wShape.GetDimNum());
-    OPS_ERR_IF(weightNzFlag_ && wDimNum < MIN_NZ_DIM,
+    OPS_ERR_IF(weightNzFlag_ && wDimNum < GroupedMatmul::MIN_NZ_DIM,
                OPS_REPORT_VECTOR_INNER_ERR(
                    context->GetNodeName(),
                    "Invalid weight dimension for format FRACTAL_NZ, expect at least 4, actual %u", wDimNum),
                return false);
     OPS_ERR_IF(
-        !weightNzFlag_ && wDimNum < MIN_ND_DIM,
+        !weightNzFlag_ && wDimNum < GroupedMatmul::MIN_ND_DIM,
         OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
                                     "Invalid weight dimension for format ND, expect at least 2, actual %u", wDimNum),
         return false);
     uint32_t xDimNum = static_cast<uint32_t>(xShape.GetDimNum());
-    OPS_ERR_IF(xDimNum < MIN_ND_DIM,
+    OPS_ERR_IF(xDimNum < GroupedMatmul::MIN_ND_DIM,
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
                                            "Invalid x dimension for format ND, expect at least 2, actual %u", xDimNum),
                return false);
