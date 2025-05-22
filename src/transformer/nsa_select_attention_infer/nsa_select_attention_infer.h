@@ -196,7 +196,7 @@ protected:
     static constexpr uint64_t SYNC_V1_C2_FLAG = 8;
     static constexpr uint64_t SYNC_C2_V2_FLAG = 9;
 
-    static constexpr uint32_t BLOCK_ELEMENT_NUM = BYTE_BLOCK / sizeof(T);
+    static constexpr uint32_t BLOCK_ELEMENT_NUM = 16;
     static constexpr uint32_t BASE_BLOCK_MAX_ELEMENT_NUM = BUFFER_SIZE_BYTE_32K / sizeof(T);
     static constexpr T SOFTMAX_MIN_NUM = -2e38;
     uint32_t msdIterNum = 0U;
