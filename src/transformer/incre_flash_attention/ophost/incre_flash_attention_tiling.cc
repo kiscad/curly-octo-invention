@@ -1352,9 +1352,6 @@ ge::graphStatus IFATiling::ProcessMlaRope()
     if (!ropeFlag_) {
         return ge::GRAPH_SUCCESS;
     }
-    OPS_ERR_IF((inputKvLayout_ == IfaLayout::NZ && inputLayout_ != IfaLayout::BSH_BSND),
-        OPS_LOG_E(context_->opName, "When kv is NZ, layout only support {BSH, BSND}. "),
-        return ge::GRAPH_FAILED);
 
     if (CheckMlaQueryRope() != ge::GRAPH_SUCCESS || CheckMlaAttrs() != ge::GRAPH_SUCCESS ||
         CheckMlaKeyRope() != ge::GRAPH_SUCCESS) {

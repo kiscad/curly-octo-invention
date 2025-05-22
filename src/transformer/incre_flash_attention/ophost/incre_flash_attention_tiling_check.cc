@@ -1198,22 +1198,6 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
         OPS_LOG_E(context_->opName, "empty key Tensor is not supported in MLA."),
         return ge::GRAPH_FAILED);
 
-    int64_t minBlockCount = 0;
-    int64_t actualSeqKVPerBatch = 0;
-    int64_t blockNumPerBatch = 0;
-    auto batchOfQuery = context_->query.shape->GetStorageShape().GetDim(0);
-    const int64_t *actualLenData = context_->actualSeqLengths.tensor->GetData<int64_t>();
-    if (actualLenData != nullptr) {
-        for (int32_t i = 0; i < batchOfQuery; i++) {
-            actualSeqKVPerBatch = actualLenDims_ == 1 ? actualLenData[0] : actualLenData[i];
-            blockNumPerBatch = (actualSeqKVPerBatch + blockSize_ - 1) / blockSize_;
-            minBlockCount += blockNumPerBatch;
-        }
-    } else {
-        minBlockCount = keyShape.GetDim(0);
-    }
-    OPS_LOG_D(context_->opName, "minBlockCount:%ld. ", minBlockCount);
-
     OPS_ERR_IF(keyRopeShape.GetDim(0) != keyShape.GetDim(0),
         OPS_LOG_E(context_->opName, "KeyRope(%ld) and Key(%ld) must have same BlockNum", keyRopeShape.GetDim(0),
                   keyShape.GetDim(0)),
@@ -1225,13 +1209,12 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
 
     if (inputKvLayout_ == IfaLayout::BSH_BSND) { // PA Dims=3
         OPS_ERR_IF(
-            keyShape.GetDim(0) < minBlockCount ||
             keyShape.GetDim(1) != blockSize_ ||
             keyShape.GetDim(2) != (numKvHeads_ * headDim_),
             OPS_LOG_E(context_->opName,
-                      "KeyShape [%ld, %ld, %ld] must be [>=%ld, %u, %u] in MLA.",
+                      "KeyShape [%ld, %ld, %ld] must be [%ld, %u, %u] in MLA.",
                       keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2),
-                      minBlockCount, blockSize_, (numKvHeads_ * headDim_)),
+                      keyShape.GetDim(0), blockSize_, (numKvHeads_ * headDim_)),
             return ge::GRAPH_FAILED);
 
         OPS_ERR_IF(
@@ -1248,14 +1231,13 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
 
     if (inputKvLayout_ == IfaLayout::BNSD) { // Dims = 4
         OPS_ERR_IF(
-            keyShape.GetDim(0) < minBlockCount ||
             keyShape.GetDim(1) != numKvHeads_ ||
             keyShape.GetDim(2) != blockSize_ ||
             keyShape.GetDim(3) != headDim_,
             OPS_LOG_E(context_->opName,
-                      "KeyShape [%ld, %ld, %ld, %ld] must be [>=%ld, %u, %u, %u] in MLA.",
+                      "KeyShape [%ld, %ld, %ld, %ld] must be [%ld, %u, %u, %u] in MLA.",
                       keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3),
-                      minBlockCount, numKvHeads_, blockSize_, headDim_),
+                      keyShape.GetDim(0), numKvHeads_, blockSize_, headDim_),
             return ge::GRAPH_FAILED);
 
         OPS_ERR_IF(
@@ -1271,15 +1253,14 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
 
     if (inputKvLayout_ == IfaLayout::NZ) { // Dims = 5   [B， N， headDim / (32 / sizeof(KV)), block_size 32/sizeof(KV)]
         OPS_ERR_IF(
-            keyShape.GetDim(0) < minBlockCount ||
             (size_t)keyShape.GetDim(1) != numKvHeads_ ||
             (size_t)keyShape.GetDim(2) != headDim_ / (32 / kvTypeSize_) ||
             (size_t)keyShape.GetDim(3) != blockSize_ ||
             (size_t)keyShape.GetDim(4) != 32 / kvTypeSize_,
             OPS_LOG_E(context_->opName,
-                      "keyShape [%ld, %ld, %ld, %ld, %ld] must be [>=%ld, %u, %lu, %u, %lu] in MLA.",
+                      "keyShape [%ld, %ld, %ld, %ld, %ld] must be [%ld, %u, %lu, %u, %lu] in MLA.",
                       keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3),
-                      keyShape.GetDim(4), minBlockCount, numKvHeads_, (headDim_ / (32 / kvTypeSize_)),
+                      keyShape.GetDim(4), keyShape.GetDim(0), numKvHeads_, (headDim_ / (32 / kvTypeSize_)),
                       blockSize_, (32 / kvTypeSize_)),
             return ge::GRAPH_FAILED);
 
