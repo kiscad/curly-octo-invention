@@ -39,6 +39,7 @@ static const size_t DIM_ALIGN = 16UL;
 static const size_t UB_BLOCK_BYTES = 32UL;
 static const size_t MAX_CORE_NUM = 50UL;
 static const size_t FP32_NUM_PER_UB_BLOCK = 8UL;
+static const size_t TOKEN_NUM_PER_TILE = 8UL;
 
 static const size_t WEIGHT_INIT_FLAG_DOUBLE_BROADCAST = 0UL;
 static const size_t WEIGHT_INIT_FLAG_TILE_BROADCAST = 1UL;
@@ -210,17 +211,29 @@ protected:
 
     uint32_t GetFullBroadcastByteSize()
     {
-        return compressBlockSize * headDim * headNum * (mInputDtypeBytes + mCalcTypeBytes + mCalcTypeBytes) +
+        uint32_t kvQueSize = TOKEN_NUM_PER_TILE * headDim * headNum;
+        uint32_t weightQueSize = compressBlockSize * headDim;
+        uint32_t inputQueSize = kvQueSize > weightQueSize ? kvQueSize : weightQueSize;
+        return inputQueSize * mInputDtypeBytes + kvQueSize * (mCalcTypeBytes + mCalcTypeBytes) +
+               (compressBlockSize / TOKEN_NUM_PER_TILE) * headDim * headNum * mCalcTypeBytes +
                compressBlockSize * headNum * mCalcTypeBytes + headNum * headDim * mInputDtypeBytes;
     }
 
     uint32_t GetDoubleBroadcastByteSize(uint32_t headNumPerCore)
     {
-        if (headNumPerCore == 0) return ubSize + 1;
-        else return compressBlockSize * headNumPerCore * headDim * (mInputDtypeBytes + mCalcTypeBytes + mCalcTypeBytes) +
-                    compressBlockSize * headNum * mCalcTypeBytes +
-                    compressBlockSize * headNum * (FP32_NUM_PER_UB_BLOCK / headNumPerCore) * mCalcTypeBytes +
-                    compressBlockSize * UB_BLOCK_BYTES + headNumPerCore * headDim * mInputDtypeBytes;
+        if (headNumPerCore == 0) {
+            return ubSize + 1;
+        }
+        else {
+            uint32_t kvQueSize = TOKEN_NUM_PER_TILE * headNumPerCore * headDim;
+            uint32_t weightQueSize = compressBlockSize * headDim;
+            uint32_t inputQueSize = kvQueSize > weightQueSize ? kvQueSize : weightQueSize;
+            return mInputDtypeBytes * inputQueSize + kvQueSize * (mCalcTypeBytes + mCalcTypeBytes) +
+                   (compressBlockSize / TOKEN_NUM_PER_TILE) * headNumPerCore * headDim * mCalcTypeBytes +
+                   compressBlockSize * headNum * mCalcTypeBytes +
+                   compressBlockSize * headNum * (FP32_NUM_PER_UB_BLOCK / headNumPerCore) * mCalcTypeBytes +
+                   TOKEN_NUM_PER_TILE * UB_BLOCK_BYTES + headNumPerCore * headDim * mInputDtypeBytes;
+        }
     }
 
     bool AnalyzeOptionalInput()
@@ -282,29 +295,52 @@ protected:
         return ++num;
     }
 
-    uint32_t getHeadsNumPerCore(){
-        uint32_t headsNumPerCore = 1;
-
+    ge::graphStatus getHeadsNumPerCore()
+    {
+        headsNumPerCore = 0;
         if (GetFullBroadcastByteSize() < ubSize) {
             headsNumPerCore = headNum;
             weightInitFlag = WEIGHT_INIT_FLAG_FULL_BROADCAST;
         } else {
-            OPS_ERR_IF(GetDoubleBroadcastByteSize(headsNumPerCore) > ubSize,
-                       OPS_REPORT_VECTOR_INNER_ERR(opName, "input too large."), return ge::GRAPH_FAILED);
-            OPS_ERR_IF(headNum > headDim, OPS_REPORT_VECTOR_INNER_ERR(opName, "headNum can not larger than headDim"),
-                       return ge::GRAPH_FAILED);
             weightInitFlag = WEIGHT_INIT_FLAG_DOUBLE_BROADCAST;
-            uint32_t headsNumTmp = headNum;
-            while (headsNumTmp % NUM_2 == 0 && GetDoubleBroadcastByteSize(headsNumPerCore * NUM_2) < ubSize) {
-                headsNumTmp = headsNumTmp / NUM_2;
-                headsNumPerCore *= NUM_2;
-            }
-            if (headsNumPerCore >= FP32_NUM_PER_UB_BLOCK) {
+            if (headNum % SAL_BIT_8 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_8) < ubSize) {
                 weightInitFlag = WEIGHT_INIT_FLAG_TILE_BROADCAST;
                 headsNumPerCore = FP32_NUM_PER_UB_BLOCK;
+            } else if (headNum % SAL_BIT_4 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_4) < ubSize) {
+                headsNumPerCore = SAL_BIT_4;
+            } else if (headNum % SAL_BIT_2 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_2) < ubSize) {
+                headsNumPerCore = SAL_BIT_2;
+            } else if (headNum % SAL_BIT_1 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_1) < ubSize) {
+                headsNumPerCore = SAL_BIT_1;
             }
+            OPS_ERR_IF(headsNumPerCore == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "input too large."),
+                       return ge::GRAPH_FAILED);
         }
-        return headsNumPerCore;
+        return ge::GRAPH_SUCCESS;
+    }
+
+    void setTilingData()
+    {
+        tilingData.set_kvCacheSize((uint64_t)batchSize * pageNumPerBatch * pageBlockSize * headNum * headDim);
+        tilingData.set_kvCacheSizePerCore(TOKEN_NUM_PER_TILE * headsNumPerCore * headDim);
+        tilingData.set_weightSize((uint64_t)compressBlockSize * headNum);
+        tilingData.set_weightSizePerCore(TOKEN_NUM_PER_TILE * headsNumPerCore * headDim);
+        tilingData.set_compressKvCacheSize((uint64_t)outTokenNum * headNum * headDim);
+        tilingData.set_compressKvCacheSizePerCore(headsNumPerCore * headDim);
+        tilingData.set_blockTableSize(batchSize * pageNumPerBatch);
+        tilingData.set_headNum(headNum);
+        tilingData.set_headDim(headDim);
+        tilingData.set_batchSize(batchSize);
+        tilingData.set_compressBlockSize(compressBlockSize);
+        tilingData.set_compressStride(compressStride);
+        tilingData.set_pageBlockSize(pageBlockSize);
+        tilingData.set_pageNumPerBatch(pageNumPerBatch);
+        tilingData.set_headsNumPerCore(headsNumPerCore);
+        tilingData.set_coresNumPerCompress(coresNumPerCompress);
+        tilingData.set_isEmpty(isEmpty);
+        tilingData.set_alignReduceSize(alignReduceSize);
+        tilingData.set_tokenNumPerTile(TOKEN_NUM_PER_TILE);
+        tilingData.set_tokenRepeatCount(tokenRepeatCount);
     }
 
     bool IsCapable() override
@@ -344,13 +380,14 @@ protected:
     // 3、计算数据切分TilingData
     ge::graphStatus DoOpTiling() override
     {
-        uint32_t headsNumPerCore = getHeadsNumPerCore();
-        uint32_t coresNumPerCompress = (headsNumPerCore == 0) ? 0 : (headNum / headsNumPerCore);
+        getHeadsNumPerCore();
+        coresNumPerCompress = (headsNumPerCore == 0) ? 0 : (headNum / headsNumPerCore);
         uint32_t totalBlockDim = coresNumPerCompress * compressBatchSize;
         uint32_t headNumPerRealCore = totalBlockDim / aivNum;
         uint32_t tailHeadNum = totalBlockDim - headNumPerRealCore * aivNum;
         uint32_t repeatNumList[MAX_CORE_NUM];
         uint32_t coreStartHeadIdx[MAX_CORE_NUM];
+        tokenRepeatCount = compressBlockSize / TOKEN_NUM_PER_TILE;
         coreStartHeadIdx[0] = 0;
         for (uint32_t i = 0; i < aivNum; i++) {
             repeatNumList[i] = headNumPerRealCore;
@@ -368,27 +405,11 @@ protected:
             blockDim = totalBlockDim;
         else
             blockDim = aivNum;
-        alignReduceSize = getCeilPower2(compressBlockSize) / NUM_2;
-        tilingData.set_kvCacheSize((uint64_t)batchSize * pageNumPerBatch * pageBlockSize * headNum * headDim);
-        tilingData.set_kvCacheSizePerCore(compressBlockSize * headsNumPerCore * headDim);
-        tilingData.set_weightSize((uint64_t)compressBlockSize * headNum);
-        tilingData.set_weightSizePerCore(compressBlockSize * headsNumPerCore * headDim);
-        tilingData.set_compressKvCacheSize((uint64_t)outTokenNum * headNum * headDim);
-        tilingData.set_compressKvCacheSizePerCore(headsNumPerCore * headDim);
-        tilingData.set_blockTableSize(batchSize * pageNumPerBatch);
-        tilingData.set_headNum(headNum);
-        tilingData.set_headDim(headDim);
-        tilingData.set_batchSize(batchSize);
-        tilingData.set_compressBlockSize(compressBlockSize);
-        tilingData.set_compressStride(compressStride);
-        tilingData.set_pageBlockSize(pageBlockSize);
-        tilingData.set_pageNumPerBatch(pageNumPerBatch);
-        tilingData.set_coresNumPerCompress(coresNumPerCompress);
-        tilingData.set_headsNumPerCore(headsNumPerCore);
+        alignReduceSize = getCeilPower2(tokenRepeatCount) / NUM_2;
+
+        setTilingData();
         tilingData.set_repeatNumList(repeatNumList);
         tilingData.set_coreStartHeadIdxList(coreStartHeadIdx);
-        tilingData.set_isEmpty(isEmpty);
-        tilingData.set_alignReduceSize(alignReduceSize);
         return ge::GRAPH_SUCCESS;
     };
     // 4、计算高阶API的TilingData
@@ -454,6 +475,9 @@ protected:
     uint32_t outTokenNum;
     uint32_t isEmpty;
     uint32_t alignReduceSize;
+    uint32_t headsNumPerCore;
+    uint32_t coresNumPerCompress;
+    uint32_t tokenRepeatCount;
     uint8_t actSeqLenExistFlag = 0;
     uint8_t blockTableExistFlag = 0;
     uint8_t inputLayoutExitFlag = 0;

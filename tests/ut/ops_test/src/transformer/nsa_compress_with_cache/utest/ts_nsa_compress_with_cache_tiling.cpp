@@ -49,7 +49,7 @@ const auto Tc_NsaCompressWithCache_Tiling_Case = ::testing::Values(
                                     ExpectInfo(false,                         /* ExpectSuccess */
                                                0,                             /* ExpectTilingKey */
                                                48)),                          /* ExpectTilingBlockDim */
-                             NsaCompressWithCacheParam(4, 64, 512,            /* batchSize, headNum, headDim */
+                             NsaCompressWithCacheParam(4, 256, 512,            /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_BF16, /* Dtype */
                                                        {144, 192, 144, 144},  /* ActualSeqLenList */
                                                        LayoutType::TND,       /* Layout */

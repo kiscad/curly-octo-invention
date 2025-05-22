@@ -40,6 +40,8 @@ TILING_DATA_FIELD_DEF(uint32_t, headsNumPerCore);              // 每个core一�
 TILING_DATA_FIELD_DEF(uint32_t, weightInitFlag);               // weight的init方法
 TILING_DATA_FIELD_DEF(uint32_t, isEmpty);                      // 输入是否为空
 TILING_DATA_FIELD_DEF(uint32_t, alignReduceSize);              // compressBlockSize对齐到2的幂次值
+TILING_DATA_FIELD_DEF(uint32_t, tokenNumPerTile);              // 核内循环一次压缩多少个token
+TILING_DATA_FIELD_DEF(uint32_t, tokenRepeatCount);             // 需要循环多少次才能压缩完compressBlockSize个token
 TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, repeatNumList);        // 每个核需要重复计算的次数数组
 TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreStartHeadIdxList); // 每个核心处理的起始head_idx
 END_TILING_DATA_DEF;
