@@ -302,12 +302,14 @@ protected:
     __aicore__ inline void CopyInMm1AToL1(LocalTensor<KV_T>& aL1Tensor, ExtraInfo& info);
     __aicore__ inline void CopyInMm1BToL1ForPA(LocalTensor<KV_T>& bL1Tensor, uint64_t keyGmBaseOffset,
                                 uint32_t copyTotalRowCnt, uint32_t copyStartRowCnt, uint32_t nActCopyRowCount);
-
-    __aicore__ inline void LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t idx, uint32_t copyColCnt);
-    __aicore__ inline void LoadDataMm1B(LocalTensor<KV_T>& bl0Tensor, LocalTensor<KV_T>& bl1Tensor, uint32_t k, uint32_t copyColCnt, uint32_t i, uint32_t copyRowCnt);
-
-    __aicore__ inline void CopyInMm2AToL1(LocalTensor<KV_T>& aL1Tensor, ExtraInfo& info, uint32_t kCopyIdx, uint32_t kCopyRowCount, uint32_t kActCopyRowCount);
-    __aicore__ inline void CopyInMm2BToL1ForPA(LocalTensor<KV_T>& bL1Tensor, uint64_t valueGmBaseOffset, uint32_t copyTotalRowCnt, uint32_t copyStartRowCnt, uint32_t kActCopyRowCount);
+    __aicore__ inline void LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor, LocalTensor<KV_T>& aL1Tensor, uint32_t idx,
+        uint32_t copyColCnt);
+    __aicore__ inline void LoadDataMm1B(LocalTensor<KV_T>& bl0Tensor, LocalTensor<KV_T>& bl1Tensor, uint32_t k,
+        uint32_t copyColCnt, uint32_t i, uint32_t copyRowCnt);
+    __aicore__ inline void CopyInMm2AToL1(LocalTensor<KV_T>& aL1Tensor, ExtraInfo& info, uint32_t kCopyIdx,
+        uint32_t kCopyRowCount, uint32_t kActCopyRowCountAlign, uint32_t kActCopyRowCount);
+    __aicore__ inline void CopyInMm2BToL1ForPA(LocalTensor<KV_T>& bL1Tensor, uint64_t valueGmBaseOffset,
+        uint32_t copyTotalRowCnt, uint32_t copyStartRowCnt, uint32_t kActCopyRowCount);
     __aicore__ inline void LoadDataMm2A(LocalTensor<KV_T> aL0Tensor, LocalTensor<KV_T> aL1Tensor, uint32_t kSize);
 
     bool curActSeqLenIsZero = false;
@@ -886,7 +888,7 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::CalcParams(uint32_t loop) 
     if (info.s2Idx == info.curSInnerLoopTimes - 1) {
         info.actualSingleProcessSInnerSize = singleProcessSInnerSizeTail;
     }
-    info.actualSingleProcessSInnerSizeAlign = Align((uint32_t)info.actualSingleProcessSInnerSize, (uint32_t)BYTE_BLOCK);
+    info.actualSingleProcessSInnerSizeAlign = Align((uint32_t)info.actualSingleProcessSInnerSize, (uint32_t)BLOCK_ELEMENT_NUM);
     info.needSetOrgShape = (curSingleProcessSInnerSizeAlign != info.actualSingleProcessSInnerSizeAlign);
     if (info.needSetOrgShape) {
         curSingleProcessSInnerSizeAlign = info.actualSingleProcessSInnerSizeAlign;
@@ -1210,10 +1212,10 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm1(uint32_t loop) 
 }
 
 template <typename NSAT>
-__aicore__ inline void NsaSelectAttentionInfer<NSAT>::CopyInMm2AToL1(LocalTensor<KV_T>& aL1Tensor, ExtraInfo& info, uint32_t kCopyIdx, uint32_t kCopyRowCount, uint32_t kActCopyRowCount) {
-    // ND:[msdIterNum * gSize, info.actualSingleProcessSInnerSizeAlign]->NZ:[info.actualSingleProcessSInnerSizeAlign / 32, 16, 32]
+__aicore__ inline void NsaSelectAttentionInfer<NSAT>::CopyInMm2AToL1(LocalTensor<KV_T>& aL1Tensor, ExtraInfo& info, uint32_t kCopyIdx,
+        uint32_t kCopyRowCount, uint32_t kActCopyRowCountAlign, uint32_t kActCopyRowCount) {
     uint32_t mmRowCount = msdIterNum * gSize;
-    uint32_t copyStrideL1 = 16 * kActCopyRowCount;
+    uint32_t copyStrideL1 = 16 * kActCopyRowCountAlign;
     uint32_t copyStrideGm = 16 * info.actualSingleProcessSInnerSizeAlign;
     uint32_t copyIterNum = (mmRowCount + 15) / 16;
     for(int i = 0; i < copyIterNum; i++){
@@ -1349,7 +1351,7 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
         }
         LocalTensor<KV_T> aL1Tensor = kpL1Tensor[(kpL1BufIter % 2) * L1_KP_SIZE / sizeof(KV_T)];
         WaitFlag<HardEvent::MTE1_MTE2>(KP_EVENT0 + (kpL1BufIter % 2));
-        CopyInMm2AToL1(aL1Tensor, info, kCopyIdx, kCopyRowCount, kActCopyRowCountAlign);
+        CopyInMm2AToL1(aL1Tensor, info, kCopyIdx, kCopyRowCount, kActCopyRowCountAlign, kActCopyRowCount);
         SetFlag<HardEvent::MTE2_MTE1>(KP_EVENT0 + kpL1BufIter % 2);
         LocalTensor<KV_T> bL1Tensor = vL1Tensor[(vL1BufIter % 2) * (L1_V_SIZE / sizeof(KV_T))];
         WaitFlag<HardEvent::MTE1_MTE2>(V_EVENT0 + (vL1BufIter % 2));
@@ -1419,8 +1421,8 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
                 uint32_t copyStrideL0 = 16 * actualBaseKAlign;
                 uint32_t copyStrideL1 = 16 * kActCopyRowCountAlign;
                 uint32_t copyIterNum = (mmRowCount + 15) / 16;
-                for(int i = 0; i < copyIterNum; i++){
-                    LoadDataMm2A(aL0Tensor[i * copyStrideL0], curAL1Tensor[i * copyStrideL1], actualBaseKAlign);
+                for(int k = 0; k < copyIterNum; k++){
+                    LoadDataMm2A(aL0Tensor[k * copyStrideL0], curAL1Tensor[k * copyStrideL1], actualBaseKAlign);
                 }
                 SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
                 WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);

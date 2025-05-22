@@ -38,6 +38,7 @@ static const uint64_t DIM_NUM_2 = 2;
 static const uint64_t DIM_NUM_1 = 1;
 static const uint64_t DIM_NUM_0 = 0;
 static const int64_t HEAD_DIM_MAX = 768;
+static const int64_t GROUP_LIMITS = 16;
 
 struct AxesInfo {
     int64_t b;
@@ -250,6 +251,7 @@ aclnnStatus aclnnNsaSelectAttentionInferGetWorkspaceSize(
     shapeInfo.axes.n1 = numHeads;
     shapeInfo.axes.n2 = numKeyValueHeads;
     CHECK_RET(!(numHeads == 0 || numKeyValueHeads == 0 || numHeads % numKeyValueHeads != 0), ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(shapeInfo.axes.n1 / shapeInfo.axes.n2 <= GROUP_LIMITS, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(AnalysisInputNsa(query, key, value, topkIndices, layoutOptional, 
         shapeInfo, actualQSeqLenOptional, actualKvSeqLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
