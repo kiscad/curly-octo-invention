@@ -66,7 +66,7 @@
 
   - value（aclTensor \*，计算输入）：Device侧的aclTensor，attention结构的Value输入，[数据格式](common/数据格式.md)支持ND，数据类型支持FLOAT16、BFLOAT16，支持输入的维度是3维，不支持[非连续的Tensor](common/非连续的Tensor.md)。
   
-  - attenMask（aclTensor \*，计算输入）：Device侧的aclTensor，可选参数，表示attention掩码矩阵，[数据格式](common/数据格式.md)支持ND，如不使用该功能时可传入nullptr。**预留参数，暂未使用**。 
+  - attentionMaskOptional（aclTensor \*，计算输入）：Device侧的aclTensor，可选参数，表示attention掩码矩阵，[数据格式](common/数据格式.md)支持ND，如不使用该功能时可传入nullptr。**预留参数，暂未使用**。 
 
   - blockTableOptional（aclTensor \*，计算输入）：Device侧的aclTensor，可选参数，表示paged attention中KV存储使用的block映射表，数据类型支持INT32，[数据格式](common/数据格式.md)支持ND，不支持[非连续的Tensor](common/非连续的Tensor.md)，当前算子只支持paged attention，该参数必须传入。
   
@@ -77,13 +77,6 @@
   - actualSelKvSeqLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，可选参数，表示压缩前的key和value的S轴实际长度，[数据格式](common/数据格式.md)支持ND，数据类型支持INT64，如不使用该功能时可传入nullptr。**预留参数，暂未使用**。
 
   - topKMaskOptional（aclTensor \*，计算输入）：Device侧的aclTensor，可选参数，表示topK计算中的掩码矩阵，[数据格式](common/数据格式.md)支持ND，如不使用该功能时可传入nullptr。**预留参数，暂未使用**。
-  
-  - inputLayoutOptional（char \*，计算输入）：Host侧的字符指针，用于标识输入query、key、value的数据排布格式，当前支持TND，当不传入该参数时，默认为“TND”。
-
-    **说明：** 
-    query的数据排布格式中，T代表B（Batch）与S（Seq-Length）合轴后的结果、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。key和value的数据排布格式当前（paged attention）支持（blocknum, blocksize, H），H（Head-Size）表示隐藏层的大小，H = N * D。
-  
-  - scaleValue（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。
   
   - numHeads（int64\_t，计算输入 ）：Host侧的int64\_t，代表head个数，数据类型支持INT64。
 
@@ -96,6 +89,15 @@
   - compressBlockSize（int64\_t，计算输入 ）：Host侧的int64\_t，代表压缩时的滑窗大小，数据类型支持INT64。
 
   - compressBlockStride（int64\_t，计算输入 ）：Host侧的int64\_t，代表两次压缩间的滑窗间隔大小，数据类型支持INT64。
+
+  - scaleValue（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。
+
+  - layoutOptional（char \*，计算输入）：Host侧的字符指针，用于标识输入query、key、value的数据排布格式，当前仅支持取值“TND”。
+
+    **说明：** 
+    query的数据排布格式中，T代表B（Batch）与S（Seq-Length）合轴后的结果、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。key和value的数据排布格式当前（paged attention）支持（blocknum, blocksize, H），H（Head-Size）表示隐藏层的大小，H = N * D。
+
+  - pageBlockSize（int64\_t，计算输入 ）：Host侧的int64\_t，代表blockTable中一个block的大小，数据类型支持INT64。
 
   - sparseMode（int64\_t，计算输入）：Host侧的int64\_t，表示sparse的模式，控制有attentionMask输入时的稀疏计算。数据类型支持INT64，**预留参数，暂未使用**。
 
@@ -134,19 +136,23 @@
 
 - 参数query中的N和numHeads值相等，key、value的N和numKeyValueHeads值相等，并且numHeads是numKeyValueHeads的倍数关系。
 - 参数query中的D和key的D(H/numKeyValueHeads)值相等，value的D(H/numKeyValueHeads)和output的D值相等。
+- 参数query中的B、blockTable的B、actualCmpKvSeqLengths的shape值相等。
+- 参数key中的numBlocks和参数value中的numBlocks值相等。
+- 参数key中的blockSize、参数value中的blockSize和pageBlockSize值相等。
 - query，key，value输入，功能使用限制如下：
-  -   支持B轴小于等于65536；
-  -   支持query的N轴与key/value的N轴（H/D）小于等于128；
-  -   支持query的N轴与key/value的N轴（H/D）的比值（即GQA中的group大小）小于等于128，且能够被128整除；
+  -   支持query的N轴必须是key/value的N轴（H/D）的整数倍；
+  -   支持query的N轴与key/value的N轴（H/D）的比值（即GQA中的group大小）小于等于128，且128是group的整数倍；
   -   支持query与Key的D轴小于等于192；
   -   支持value的D轴小于等于128；
   -   支持query与Key的D轴大于等于value的D轴；
-  -   支持query与Key的blockSize小于等于128且被16整除；
+  -   支持key与value的blockSize小于等于128，且是16的整数倍；
   -   仅支持query的S轴等于1。
   -   仅支持paged attention。
   -   仅支持key/value的S轴小于等于8192。
-  -   仅支持compressBlockSize/compressStride/selectBlockSize取值（16,32,64）。
-  -   仅支持compressBlockSize/compressStride/selectBlockSize必须是16的整数倍，且compressBlockSize大于等于compressStride , selectBlockSize大于等于compressBlockSize , selectBlockSize被compressStride整除。
+  -   仅支持compressBlockSize取值16、32、64。
+  -   仅支持compressStride取值16、32、64。
+  -   仅支持selectBlockSize取值16、32、64。
+  -   仅支持compressBlockSize大于等于compressStride , selectBlockSize大于等于compressBlockSize , selectBlockSize是compressStride的整数倍。
   -   压缩前的kvSeqlen的上限可以表示为：NoCmpKvSeqlenCeil =（cmpKvSeqlen - 1）* compressBlockStride + compressBlockSize，需要满足NoCmpKvSeqlenCeil / selectBlockSize <= 4096，且需要满足selectBlockCount <= NoCmpKvSeqlenCeil / selectBlockSize。
 
 ## 算子原型

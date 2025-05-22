@@ -78,17 +78,23 @@ ge::graphStatus NCAITiling::CheckQkvShape()
     OPS_ERR_IF(batchSizeInQ != batchSizeInBlockTable || batchSizeInBlockTable != batchSizeInCmpKvSeqLen,
         OPS_LOG_E(ncaiContext_->opName, "batchSize in q, blockTable, actualCmpKvSeqLengths must be equal"),
         return ge::GRAPH_FAILED);
+    OPS_ERR_IF(batchSizeInQ <= 0U,
+        OPS_LOG_E(ncaiContext_->opName, "batchSize should be greater than 0"), return ge::GRAPH_FAILED);
     
     // query第二维是否等于 attr中的qHeadNum_
     uint32_t headNumInQ = ncaiContext_->query.shape->GetStorageShape().GetDim(DIM_1);
     OPS_ERR_IF(headNumInQ != qHeadNum_,
         OPS_LOG_E(ncaiContext_->opName, "headNum in query, attr must be euqal"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(headNumInQ <= 0,
+        OPS_LOG_E(ncaiContext_->opName, "headNum should be greater than 0"), return ge::GRAPH_FAILED);
     
     // key的第一维 和 value的第一维是否相同
     uint32_t numBlocksInK = ncaiContext_->key.shape->GetStorageShape().GetDim(DIM_0);
     uint32_t numBlocksInV = ncaiContext_->value.shape->GetStorageShape().GetDim(DIM_0);
     OPS_ERR_IF(numBlocksInK != numBlocksInV,
         OPS_LOG_E(ncaiContext_->opName, "numBlocks in k, v must be euqal"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(numBlocksInK <= 0,
+        OPS_LOG_E(ncaiContext_->opName, "numBlocks should be greater than 0"), return ge::GRAPH_FAILED);
     
     // key的第2维 和 value的第2维 和 参数中的pageBlockSize是否相同
     uint32_t blockSizeInK = ncaiContext_->key.shape->GetStorageShape().GetDim(DIM_1);
@@ -137,6 +143,8 @@ ge::graphStatus NCAITiling::CheckAttr()
         OPS_LOG_E(ncaiContext_->opName, "pageBlockSize must be within (0, 128]"), return ge::GRAPH_FAILED);
     OPS_ERR_IF(*ncaiContext_->blockSize % 16U != 0, 
         OPS_LOG_E(ncaiContext_->opName, "pageBlockSize must be a multiple of 16"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(*this->ncaiContext_->numHeads % *this->ncaiContext_->kvHeadNums != 0, 
+        OPS_LOG_E(ncaiContext_->opName, "numHeads must be a multiple of kvHeadNums"), return ge::GRAPH_FAILED);
     if (CheckTopK() != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
