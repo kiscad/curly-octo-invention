@@ -49,6 +49,8 @@ __aicore__ inline void RmsNormDynamicQuant(const GlobalTensor<T1>& inputGm,
     // load input [1, col]
     DataCopyExtParams copyParams{1, static_cast<uint32_t>(col * sizeof(T1)), 0, 0, 0};
     DataCopyPadExtParams<T1> padParams{false, 0, 0, 0};
+    SetFlag<HardEvent::V_MTE2>(EVENT_ID1);
+    WaitFlag<HardEvent::V_MTE2>(EVENT_ID1);
     if constexpr (std::is_same<T1, float>::value) {
         DataCopyPad(xFp32Local, inputGm, copyParams, padParams);
         SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
@@ -84,6 +86,7 @@ __aicore__ inline void RmsNormDynamicQuant(const GlobalTensor<T1>& inputGm,
     Mul(xSquareLocal, xFp32Local, xFp32Local, cnt);
     pipe_barrier(PIPE_V);
 
+    // 64 = fp32 element nums per repeat; calcNum >> 6 = calcNum / 64;
     uint64_t repeatTimesAdd = static_cast<uint64_t>(cnt) >> 6;
     Add(xSquareLocal, xSquareLocal[64], xSquareLocal, 64, repeatTimesAdd - 1, {1, 1, 1, 0, 8, 0});
     pipe_barrier(PIPE_V);
@@ -127,13 +130,14 @@ __aicore__ inline void RmsNormDynamicQuant(const GlobalTensor<T1>& inputGm,
     Mul(xFp32Local, xFp32Local, xSquareLocal, col);
     pipe_barrier(PIPE_V);
 
-    // calc DynamicQuant
+    // calc: DynamicQuant
     // Calc: xFp32Local = xFp32Local * smoothLocal, xFp32Local shape is [1, col]
     WaitFlag<HardEvent::MTE2_V>(EVENT_ID3);
     LocalTensor<C> xScaleLocal = xFp32Local[col];
     Mul(xFp32Local, xFp32Local, smoothLocal, cnt);
     pipe_barrier(PIPE_V);
 
+    // Calc: xScaleLocal = Abs(xFp32Local), xFp32Local shape is [1, col]
     Abs(xScaleLocal, xFp32Local, cnt);
     pipe_barrier(PIPE_V);
 
@@ -180,11 +184,11 @@ __aicore__ inline void RmsNorm(const GlobalTensor<T1>& inputGm, const GlobalTens
     uint32_t gammaLocalOffset = (2 * col + 8) * 2;
     LocalTensor<C> xFp32Local = shareTmpUb.ReinterpretCast<C>();
 
-    SetFlag<HardEvent::V_MTE2>(EVENT_ID1);
-    WaitFlag<HardEvent::V_MTE2>(EVENT_ID1); // wait for vector operations to finish
     // load input [1, col]
     DataCopyExtParams copyParams{1, static_cast<uint32_t>(col * sizeof(T1)), 0, 0, 0};
     DataCopyPadExtParams<T1> padParams{false, 0, 0, 0};
+    SetFlag<HardEvent::V_MTE2>(EVENT_ID1);
+    WaitFlag<HardEvent::V_MTE2>(EVENT_ID1); // wait for vector operations to finish
     if constexpr (std::is_same<T1, float>::value) {
         DataCopyPad(xFp32Local, inputGm, copyParams, padParams);
         SetFlag<HardEvent::MTE2_V>(EVENT_ID0);

@@ -58,7 +58,6 @@ __aicore__ inline void ScatterCache(const LocalTensor<T>& inputLocal, GlobalTens
     if constexpr (!isNz) {
         DataCopy(cacheGm[paTokenIndex * col], inputLocal, col);
     } else {
-        constexpr uint8_t ALIGN_BLOCK_SIZE = 32;
         constexpr uint8_t col0 = ALIGN_BLOCK_SIZE / sizeof(T);
         int64_t cacheOffset = paTokenIndex / blockSize * blockSize * col + paTokenIndex % blockSize * col0;
         DataCopyParams copyParams {static_cast<uint16_t>(col / col0), 1, 0, static_cast<uint16_t>(blockSize - 1)};

@@ -23,7 +23,7 @@ namespace MlaProlog {
 // 只支持对单个batch的处理 row为1
 template <typename T, typename C, typename O>
 __aicore__ inline void RotaryPosEmb(const GlobalTensor<T>& inputGm, const LocalTensor<C>& cosLocal,
-                                    const LocalTensor<C>& sinLocal, int64_t stride, int64_t row, int64_t col, 
+                                    const LocalTensor<C>& sinLocal, int64_t stride, int64_t strideScale, int64_t row, int64_t col, 
                                     LocalTensor<uint8_t>& shareTmpUb, LocalTensor<O>& outputLocal,
                                     GlobalTensor<C> channelDeqScaleGm = GlobalTensor<C>(), float deQuantScale = -1) {
 
@@ -57,7 +57,7 @@ __aicore__ inline void RotaryPosEmb(const GlobalTensor<T>& inputGm, const LocalT
     uint64_t rsvdCnt = 0;
     if constexpr (std::is_same<T, int32_t>::value) { // 反量化
         DataCopyExtParams copyParams1{static_cast<uint16_t>(row), static_cast<uint32_t>(col * sizeof(C)),
-                                      static_cast<uint32_t>((stride - col) * sizeof(C)), 0, 0};
+                                      static_cast<uint32_t>((strideScale - col) * sizeof(C)), 0, 0};
         DataCopyPadExtParams<C> padParams1{false, 0, 0, 0};
         DataCopyPad(kFp32ReArrLocal, channelDeqScaleGm, copyParams1, padParams1); // 复用内存
         SetFlag<HardEvent::MTE2_V>(EVENT_ID1);

@@ -8,6 +8,11 @@
  * See LICENSE in the root of the software repository for the full text of the License. 
  */
 
+/*!
+ * \file mla_prolog_tiling.h
+ * \brief
+ */
+
 #ifndef MLA_PROLOG_TILING_H
 #define MLA_PROLOG_TILING_H
 
@@ -153,6 +158,8 @@ constexpr uint32_t NUM_BYTES_FP32 = 4;
 constexpr uint64_t MLA_PROLOG_TILINGKEY_BASE_OFFSET = uint64_t(10000000000000000UL);          // 10^16
 constexpr uint64_t MLA_PROLOG_TYPE_OFFSET = uint64_t(10UL);
 constexpr uint64_t MLA_PROLOG_QUANT_TYPE_OFFSET = uint64_t(100UL);
+constexpr uint64_t MLA_PROLOG_ENABLE_DEQUANT_OPT_OFFSET = uint64_t(1000UL);
+constexpr uint64_t MLA_PROLOG_ENABLE_GROUP_COMPUTE_OPT_OFFSET = uint64_t(10000UL);
 
 struct MlaPrologContext {
     const char *opName;
@@ -259,6 +266,7 @@ private:
     float reciprocalCkv_ = 0.00001f;
     float epsilonCkv_ = 1.0;
     CACHE_MODE cacheMode_ = CACHE_MODE_BNSD;
+    bool enableDequantOpt_ = false;
 
     ge::DataType mmDateType_ = ge::DT_BF16;
     uint32_t weightDqAxisSize_ = 0;
@@ -269,6 +277,7 @@ private:
     bool kvCacheQuantFlag_ = false;        // KVcache量化标记
     bool qcQrPerTokenQuant_ = false;       // mmQcQr量化标记
     bool cqCkvKrPerTokenQuant_ = false;    // mmCq mmCkvkr量化标记
+    bool enableGroupComputeOpt_ = false;   // 低时延场景算力分组标记
 
     size_t ubSize_ = 0;
     size_t l1Size_ = 0;

@@ -38,6 +38,7 @@ public:
 
 public:
     /* 设置参数 */
+    int64_t T = 0;
     int64_t B = 0;
     int64_t S = 0;
     int64_t He = 0;
@@ -84,7 +85,25 @@ public:
     MlaPrologParam(int64_t pB, int64_t pS, int64_t pHe, int64_t pHcq, int64_t pHckv, int64_t pN, int64_t pD, int64_t pDr, int64_t pSkv, int64_t pNkv, int64_t pBlockSize, int64_t pBlockNum,
         CacheModeType pCacheModeType, float pRmsnormEpsilonCq, float pRmsnormEpsilonCkv);
 
+    // for TND
+    MlaPrologParam(int64_t pT, int64_t pB, int64_t pS, int64_t pHe, int64_t pHcq, int64_t pHckv, int64_t pN, int64_t pD, int64_t pDr, int64_t pSkv, int64_t pNkv, int64_t pBlockSize, int64_t pBlockNum,
+        CacheModeType pCacheModeType, float pRmsnormEpsilonCq, float pRmsnormEpsilonCkv);
+
     MlaPrologParam(int64_t pB, int64_t pS, int64_t pHe, int64_t pHcq, int64_t pHckv, int64_t pN, int64_t pD, int64_t pDr, int64_t pSkv, int64_t pNkv, int64_t pBlockSize, int64_t pBlockNum,
+        CacheModeType pCacheModeType, float pRmsnormEpsilonCq, float pRmsnormEpsilonCkv,
+        std::vector<Tensor> pTokenXData, std::vector<Tensor> pWeightDqData,
+        std::vector<Tensor> pWeightUqQrData, std::vector<Tensor> pWeightUkData,
+        std::vector<Tensor> pWeightDkvKrData, std::vector<Tensor> pRmsnormGammaCqData,
+        std::vector<Tensor> pRmsnormGammaCkvData, std::vector<Tensor> pRopeSinData,
+        std::vector<Tensor> pRopeCosData, std::vector<Tensor> pCacheIndexData,
+        std::vector<Tensor> pKvCacheData, std::vector<Tensor> pKrCacheData,
+        std::vector<Tensor> pDequantScaleXData, std::vector<Tensor> pDequantScaleWDqData,
+        std::vector<Tensor> pDequantScaleWUqQrData, std::vector<Tensor> pDequantScaleWDkvKrData,
+        std::vector<Tensor> pQuantScaleCkvData, std::vector<Tensor> pQuantScaleCkrData,
+        std::vector<Tensor> pSmoothScalesCqData);
+        
+    // for TND
+    MlaPrologParam(int64_t pT, int64_t pB, int64_t pS, int64_t pHe, int64_t pHcq, int64_t pHckv, int64_t pN, int64_t pD, int64_t pDr, int64_t pSkv, int64_t pNkv, int64_t pBlockSize, int64_t pBlockNum,
         CacheModeType pCacheModeType, float pRmsnormEpsilonCq, float pRmsnormEpsilonCkv,
         std::vector<Tensor> pTokenXData, std::vector<Tensor> pWeightDqData,
         std::vector<Tensor> pWeightUqQrData, std::vector<Tensor> pWeightUkData,

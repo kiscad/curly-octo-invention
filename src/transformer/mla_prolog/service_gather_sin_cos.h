@@ -37,16 +37,17 @@ __aicore__ inline void GatherSinCos(const GlobalTensor<T>& cosGm, const GlobalTe
         auto tmpUbBf16 = shareTmpUb.ReinterpretCast<bfloat16_t>();
         DataCopy(tmpUbBf16, cosGm[offset], curDataSize);
         DataCopy(tmpUbBf16[curDataSize], sinGm[offset], curDataSize);
-        event_t event = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
-        SetFlag<HardEvent::MTE2_V>(event);
-        WaitFlag<HardEvent::MTE2_V>(event);
+        SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
+        WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
         Cast(cosLocal, tmpUbBf16, RoundMode::CAST_NONE, curDataSize);
         Cast(sinLocal, tmpUbBf16[curDataSize], RoundMode::CAST_NONE, curDataSize);
+        pipe_barrier(PIPE_V);
     } else {
         DataCopy(cosLocal, cosGm[offset], curDataSize);
         DataCopy(sinLocal, sinGm[offset], curDataSize);
+        SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
+        WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
     }
-    pipe_barrier(PIPE_V);
     uint8_t blockNumPerRow = col / (32 / sizeof(O));
     Muls<O>(sinLocal, sinLocal, -1.0f, col >> 1, curVecToken, {1, 1, blockNumPerRow, blockNumPerRow});
     pipe_barrier(PIPE_V);
