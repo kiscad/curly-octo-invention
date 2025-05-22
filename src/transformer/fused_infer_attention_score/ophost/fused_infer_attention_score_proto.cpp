@@ -138,6 +138,48 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
         (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
         (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM1];
         (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*valueShape)[FIA_LAYOUT_DIM2];
+    } else if (strcmp(inputLayoutPtr, "BNSD_NBSD") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_BNSD_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BNSD_NBSD, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        batchOfQ = (*queryShape)[FIA_LAYOUT_DIM0];
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM2];
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM0];
+        (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*queryShape)[FIA_LAYOUT_DIM2];
+        (*attentionOutShape)[FIA_LAYOUT_DIM3] = (*queryShape)[FIA_LAYOUT_DIM3];
+    } else if (strcmp(inputLayoutPtr, "BSND_NBSD") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_BSND_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BSND_NBSD, queryDims(%zu) must be 4!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        batchOfQ = (*queryShape)[FIA_LAYOUT_DIM0];
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM2];
+        (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM0];
+        (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM3] = (*queryShape)[FIA_LAYOUT_DIM3];
+    } else if (strcmp(inputLayoutPtr, "BSH_NBSD") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_BSH_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout BSH_NBSD, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        attentionOutShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_4);
+        batchOfQ = (*queryShape)[FIA_LAYOUT_DIM0];
+        qSeqSize = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = *numHeadsPtr;
+        (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM0];
+        (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM3] = (*queryShape)[FIA_LAYOUT_DIM2] / (*numHeadsPtr);
+    } else if (strcmp(inputLayoutPtr, "TND_NTD") == 0) {
+        if (queryShape->GetDimNum() != LAYOUT_TND_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout TND_NTD, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM0];
+        (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*queryShape)[FIA_LAYOUT_DIM2];
     } else {
         // not support layout
         OPS_LOG_E(context->GetNodeName(), "Invalid input layout: %s, not support!", inputLayoutPtr);
@@ -147,7 +189,7 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
     const bool *softmaxLsePtr = attrs->GetAttrPointer<bool>(FIA_ATTR_INPUT_SOFTMAX_LSE_FLAG_INDEX);
     bool softmaxLseFlag = (softmaxLsePtr != nullptr) ? *softmaxLsePtr : false;
     if (softmaxLseFlag) {
-        if (strcmp(inputLayoutPtr, "TND") == 0) { // TN1
+        if (strcmp(inputLayoutPtr, "TND") == 0 || strcmp(inputLayoutPtr, "TND_NTD") == 0) { // TN1
             softmaxLseShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_3);
             (*softmaxLseShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
             (*softmaxLseShape)[FIA_LAYOUT_DIM1] = *numHeadsPtr;

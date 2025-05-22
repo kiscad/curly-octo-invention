@@ -566,7 +566,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                             "Layout is BSH_NBSD and Query shape size[%ld, %ld, %ld], numheads[%d] does NOT match "
                                             "Attention Out shape size[%ld, %ld, %ld, %ld]!",
                                             tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1),
-                                            tempQ->GetStorageShape().GetDim(2), tempD,
+                                            tempQ->GetStorageShape().GetDim(2), tempN,
                                             tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1),
                                             tempOut->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(3)),
                 return ge::GRAPH_FAILED);
