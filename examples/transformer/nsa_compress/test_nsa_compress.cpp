@@ -170,9 +170,9 @@ int CreateAclTensor(const std::vector<T> &hostData, const std::vector<int64_t> &
     return ACL_SUCCESS;
 }
 
-void FreeResource(aclTensor *input, aclTensor *weight, aclIntArray *actSeqLenOptional, void *inputDevAddr,
-                  void *weightDevAddr, void *outputDevAddr, uint64_t workspaceSize, void *workspaceAddr,
-                  int32_t deviceId, aclrtStream *stream)
+void FreeResource(aclTensor *input, aclTensor *weight, aclIntArray *actSeqLenOptional, aclTensor *output,
+                  void *inputDevAddr, void *weightDevAddr, void *outputDevAddr, uint64_t workspaceSize,
+                  void *workspaceAddr, int32_t deviceId, aclrtStream *stream)
 {
     // 释放aclTensor和aclScalar，需要根据具体API的接口定义修改
     if (input != nullptr) {
@@ -185,7 +185,7 @@ void FreeResource(aclTensor *input, aclTensor *weight, aclIntArray *actSeqLenOpt
         aclDestroyIntArray(actSeqLenOptional);
     }
     if (output != nullptr) {
-        aclDestroyIntArray(output);
+        aclDestroyTensor(output);
     }
 
     // 8. 释放device资源，需要根据具体API的接口定义修改
@@ -342,8 +342,8 @@ int main(int argc, char **argv)
     WriteFile(currentPath + "output.bin", resultData.data(), outputBySize);
 
     // 7. 释放资源，需要根据具体API的接口定义修改
-    FreeResource(input, weight, actSeqLenOptional, inputDevAddr, weightDevAddr, outputDevAddr, workspaceSize,
-                 workspaceAddr, deviceId, stream);
+    FreeResource(input, weight, actSeqLenOptional, output, inputDevAddr, weightDevAddr, outputDevAddr, workspaceSize,
+                 workspaceAddr, deviceId, &stream);
 
     return 0;
 }
