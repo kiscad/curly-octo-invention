@@ -1033,6 +1033,30 @@ ge::graphStatus IFATiling::ProcessAttenMask()
     // 与pfa保持一致，先判断sparsemode
     sparseMode_ = context_->sparseMode != nullptr ? *context_->sparseMode : 0;
 
+    if (inputLayout_ == IfaLayout::TND) {
+        auto maskShape = context_->attenMask.tensor; // input shape = 4
+        if (sparseMode_ == 0) {  // sparse 0 模式只支持无mask
+            OPS_ERR_IF(maskShape != nullptr,
+                       OPS_LOG_E(context_->opName, "TND/TND_NTD only support noMask when sparse = 0."),
+                       return ge::GRAPH_FAILED);
+            attenMaskFlag_ = false;
+        } else if (sparseMode_ == 3) {  // sparse 3 模式需要attenMask
+            OPS_ERR_IF(maskShape == nullptr,
+                OPS_LOG_E(context_->opName, "TND/TND_NTD need input attenMask when sparse = 3."),
+                return ge::GRAPH_FAILED);
+
+            auto shape = context_->attenMask.tensor->GetStorageShape();
+            OPS_ERR_IF(shape.GetDimNum() != 2U || shape.GetDim(0) != 2048 || shape.GetDim(1) != 2048,  // 2， 只支持2维shape
+                OPS_LOG_E(context_->opName, "TND/TND_NTD when sparse = 3, atten_mask tensor shape must be [2048, 2048]."),
+                return ge::GRAPH_FAILED);
+            attenMaskFlag_ = true;
+        } else {
+            OPS_LOG_E(context_->opName, "TND/TND_NTD only support sparse(%u) = 0 or 3.", sparseMode_);
+            return ge::GRAPH_FAILED;
+        }
+        return ge::GRAPH_SUCCESS;
+    }
+
     OPS_ERR_IF((ropeFlag_ && qSeqSize_ > 1U && static_cast<int32_t>(sparseMode_) != 3),
                OPS_LOG_E(context_->opName, "when queryS > 1, sparseMode(%d) only support 3 in MLA.", static_cast<int32_t>(sparseMode_)),
                return ge::GRAPH_FAILED);
@@ -1068,7 +1092,7 @@ ge::graphStatus IFATiling::ProcessAttenMask()
         return ge::GRAPH_FAILED;
     }
 
-    if (ropeFlag_ && (qSeqSize_ > 1U || inputLayout_ == IfaLayout::TND)) {
+    if (ropeFlag_ && qSeqSize_ > 1U) {
         auto shape = context_->attenMask.tensor->GetStorageShape();
         OPS_ERR_IF(shape.GetDimNum() != 2U || shape.GetDim(0) != 2048 || shape.GetDim(1) != 2048,  // 2， 只支持2维shape
             OPS_LOG_E(context_->opName, "when queryS > 1 and sparse = 3, atten_mask tensor shape must be [2048, 2048] in MLA."),
@@ -1205,7 +1229,7 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
     OPS_ERR_IF(keyRopeShape.GetDimNum() != keyShape.GetDimNum(),
         OPS_LOG_E(context_->opName, "KeyRope(%ld) and Key(%ld) dimensions must be the same.", keyRopeShape.GetDimNum(),
                   keyShape.GetDimNum()),
-        return ge::GRAPH_FAILED); 
+        return ge::GRAPH_FAILED);
 
     if (inputKvLayout_ == IfaLayout::BSH_BSND) { // PA Dims=3
         OPS_ERR_IF(
@@ -1302,7 +1326,7 @@ ge::graphStatus IFATiling::CheckMlaMisc()
     OPS_ERR_IF(softmaxLseFlag_,
         OPS_LOG_E(context_->opName, "softmaxLse output is not supported in MLA."),
         return ge::GRAPH_FAILED);
- 
+
     OPS_ERR_IF(outputType_ == ge::DT_INT8,
         OPS_LOG_E(context_->opName, "postQuant is not supported in MLA."),
         return ge::GRAPH_FAILED);

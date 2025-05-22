@@ -260,13 +260,6 @@ ge::graphStatus IFATiling::QKVPreProcess()
         sOfHeadnum = context_->query.shape->GetStorageShape().GetDim(1); // 2, dim of N
         headDim_ = context_->query.shape->GetStorageShape().GetDim(2); // 3, dim of D
         sOfQuery = context_->query.shape->GetStorageShape().GetDim(0); // 1, dim of T, S == 1, D = T / S = T
-        if (!isWorkspace_) {  // workspace不計算actual seq
-            if (context_->actualSeqLengthsQ.tensor == nullptr) {
-                OPS_LOG_E(context_->opName, "TND actual_seq_lengths_q is null!");
-                return ge::GRAPH_FAILED;
-            }
-            batchSizeQ_ = batchSize_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
-        }
     } else {
         OPS_LOG_E(context_->opName, "Only support input_layout(BSH, BNSD, BSND, TND), actually is %s", layout.c_str());
         return ge::GRAPH_FAILED;
@@ -306,19 +299,81 @@ ge::graphStatus IFATiling::QKVPreProcess()
     }
 
     qSeqSize_ = sOfQuery;
-    if ((layout == "TND" || layout == "TND_NTD") && isWorkspace_) {      // TND+tiling下沉场景，qSeqSize_=T轴长度，来申请workspace大小
-        tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
-        qSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
-    } else if (layout == "TND" || layout == "TND_NTD") {
-        tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
-        if ((context_->actualSeqLengthsQ.tensor != nullptr) &&
-            (context_->actualSeqLengthsQ.tensor->GetShapeSize() > 0)) {  // TND场景，必须传入actualSeqLengthsQ，后面有校验
+
+    if (layout == "TND" || layout == "TND_NTD") {
+        // rope校验
+        OPS_ERR_IF(!ropeFlag_,
+                   OPS_LOG_E(context_->opName, "%s only support q_rope and k_rope input!", layout.c_str()),
+                   return ge::GRAPH_FAILED);
+        uint32_t qTypeSize = NUM_BYTES_FLOAT16;
+        auto qType = context_->query.desc->GetDataType();
+        switch (qType) {
+            case ge::DT_FLOAT:
+                qTypeSize = NUM_BYTES_FLOAT;
+                break;
+            case ge::DT_FLOAT16:
+                qTypeSize = NUM_BYTES_FLOAT16;
+                break;
+            case ge::DT_BF16:
+                qTypeSize = NUM_BYTES_BF16;
+                break;
+            case ge::DT_BOOL:
+                qTypeSize = NUM_BYTES_BOOL;
+                break;
+            case ge::DT_INT8:
+            case ge::DT_UINT8:
+            case ge::DT_INT4:
+                qTypeSize = NUM_BYTES_INT8;
+                break;
+            default:
+                OPS_LOG_E(context_->opName, "Data type %s is not currently supported.",
+                    DataTypeToSerialString(qType).c_str());
+                return ge::GRAPH_FAILED;
+    }
+
+        if (isWorkspace_) {     // TND+tiling下沉场景，不做校验
+            tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
+            OPS_ERR_IF((tSeqSize_ > 1024 * 1024 / qTypeSize),  // T不大于1M
+                       OPS_LOG_E(context_->opName, "%s query T should < 1M", layout.c_str()),
+                       return ge::GRAPH_FAILED);
+            qSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
+        } else {
+            // actualSeqLengths非空校验
+            OPS_ERR_IF((context_->actualSeqLengthsQ.tensor == nullptr) || (context_->actualSeqLengthsQ.tensor->GetData<int64_t>() == nullptr),
+                       OPS_LOG_E(context_->opName, "%s actual_seq_lengths_q is null!", layout.c_str()),
+                       return ge::GRAPH_FAILED);
+            OPS_ERR_IF((context_->actualSeqLengths.tensor == nullptr) || (context_->actualSeqLengths.tensor->GetData<int64_t>() == nullptr),
+                       OPS_LOG_E(context_->opName, "%s actual_seq_lengths_kv is null!", layout.c_str()),
+                       return ge::GRAPH_FAILED);
+
             actualLenQDims_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
+            actualLenDims_ = context_->actualSeqLengths.tensor->GetShapeSize();
+            OPS_ERR_IF((actualLenQDims_ <= 0),
+                       OPS_LOG_E(context_->opName, "%s actual_seq_lengths_q shape size(%u) should > 0", layout.c_str(), actualLenQDims_),
+                       return ge::GRAPH_FAILED);
+            OPS_ERR_IF((actualLenQDims_ != actualLenDims_),
+                       OPS_LOG_E(context_->opName, "%s actual_seq_lengths_q shape size(%u) should equal actual_seq_lengths_kv shape size(%u)", layout.c_str(), actualLenQDims_, actualLenDims_),
+                       return ge::GRAPH_FAILED);
+
+            batchSizeQ_ = batchSize_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
+            tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
+            OPS_ERR_IF((tSeqSize_ > 1024 * 1024 / qTypeSize),  // T不大于1M
+                       OPS_LOG_E(context_->opName, "%s query T should < 1M", layout.c_str()),
+                       return ge::GRAPH_FAILED);
+
             const int64_t *actual_seq_q_tnd = context_->actualSeqLengthsQ.tensor->GetData<int64_t>();
             std::vector<int64_t> actual_seq_q(actualLenQDims_);
             actual_seq_q[0] = actual_seq_q_tnd[0];
+
+            OPS_ERR_IF((actual_seq_q[0] < 0),
+                       OPS_LOG_E(context_->opName, "%s query seq_length(%ld) in batch(%d) should >= 0", layout.c_str(), actual_seq_q[0], 0),
+                       return ge::GRAPH_FAILED);
+
             for (int b = 1; b < (int)actualLenQDims_; b++) {
                 actual_seq_q[b] = actual_seq_q_tnd[b] - actual_seq_q_tnd[b - 1];
+                OPS_ERR_IF((actual_seq_q[b] < 0),
+                           OPS_LOG_E(context_->opName, "%s query seq_length(%ld) in batch(%d) should >= 0", layout.c_str(), actual_seq_q[b], b),
+                           return ge::GRAPH_FAILED);
             }
 
             int64_t tmpQSeqSize = 0;
@@ -1728,7 +1783,7 @@ ge::graphStatus IFATiling::SplitBN_V0()
     }
     // MLA场景，在单核的最大负载不变的情况下，尽可能少的启动核
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
-        coreNum_ = static_cast<uint32_t>(CeilDivision(static_cast<int64_t>(bn), 
+        coreNum_ = static_cast<uint32_t>(CeilDivision(static_cast<int64_t>(bn),
             CeilDivision(static_cast<int64_t>(bn), static_cast<int64_t>(aicNum_))));
     }
     formerCoreNum_ = bn % coreNum_;
@@ -1814,7 +1869,7 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
             } else if (seqSize > 256 && seqSize <= sInnerSize_) {
                 sInnerSize_ = (sInnerSize_ + 1) / 2;
             }
-        }        
+        }
         if (antiQuantFlag_) {
             sInnerSize_ = 1024; // 1024: 伪量化场景下，sInnerSize_设置为1024
         }
@@ -1902,7 +1957,7 @@ bool IFATiling::CalcUbAttenMask()
     // bool/int8/uint8类型的mask，每个占1字节
     attenMaskTypeSize_ = 1; // 1:sizeof(bool)
     if (ropeFlag_) {
-        auto selectWithByteMaskTmpShape = 
+        auto selectWithByteMaskTmpShape =
             Shape({nNumOfQInOneGroup_, Align(sInnerSize_, BYTE_BLOCK / attenMaskTypeSize_)});
         selectWithByteMaskTmpMinSize_ = GetSelectWithBytesMaskMinTmpSize(
             selectWithByteMaskTmpShape, Shape({1, 1}), FP32_BYTES, selectWithByteMaskTmpShape, FP32_BYTES, false);
@@ -1935,7 +1990,7 @@ ge::graphStatus IFATiling::CalcWorkSpace()
         } else {
             mmResElemSize = 4;       // 4:int32
             bmm2ResElemSize = 4;     // 4:int32
-            vec2ResElemSize = 4;     // 4:float 
+            vec2ResElemSize = 4;     // 4:float
         }
         vec1ResElemSize = 1;     // 1:int8
         qPreProcResElemSize = 1; // int8

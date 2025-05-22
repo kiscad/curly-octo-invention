@@ -101,7 +101,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
     contextKeyParams.valueAntiquantScaleShape = context->GetOptionalInputShape(VALUE_ANTIQUANT_SCALE_INDEX);
     contextKeyParams.KeyAntiquantOffsetShape = context->GetOptionalInputShape(KEY_ANTIQUANT_OFFSET_INDEX);
     contextKeyParams.valueAntiquantOffsetShape = context->GetOptionalInputShape(VALUE_ANTIQUANT_OFFSET_INDEX);
- 
+
     contextKeyParams.KeyAntiquantScaleType = (context->GetOptionalInputDesc(KEY_ANTIQUANT_SCALE_INDEX) != nullptr) ?
                                               context->GetOptionalInputDesc(KEY_ANTIQUANT_SCALE_INDEX)->GetDataType() : contextKeyParams.inputDataType;
     contextKeyParams.valueAntiquantScaleType = (context->GetOptionalInputDesc(VALUE_ANTIQUANT_SCALE_INDEX) != nullptr) ?
@@ -110,7 +110,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
                                                 context->GetOptionalInputDesc(KEY_ANTIQUANT_OFFSET_INDEX)->GetDataType() : contextKeyParams.inputDataType;
     contextKeyParams.valueAntiquantOffsetType = (context->GetOptionalInputDesc(VALUE_ANTIQUANT_OFFSET_INDEX) != nullptr) ?
                                                  context->GetOptionalInputDesc(VALUE_ANTIQUANT_OFFSET_INDEX)->GetDataType() : contextKeyParams.inputDataType;
- 
+
     contextKeyParams.hasKeyAntiquantScale = (context->GetOptionalInputTensor(KEY_ANTIQUANT_SCALE_INDEX) == nullptr) ? false : true ;
     contextKeyParams.hasValueAntiquantScale = (context->GetOptionalInputTensor(VALUE_ANTIQUANT_SCALE_INDEX) == nullptr) ? false : true ;
 
@@ -298,7 +298,7 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
         ((contextKeyParams.queryPaddingSize != nullptr || contextKeyParams.kvPaddingSize != nullptr) && layoutStr == "TND"),
         OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "when layout is TND, left padding is not supported!"),
         return ge::GRAPH_FAILED);
-    
+
     OPS_ERR_IF(
         ((contextKeyParams.isKvContinuous == 0) &&
          ((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr))),
@@ -603,10 +603,17 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                 return ge::GRAPH_FAILED);
         }
     } else {
-        OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 4),
-                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 4!"),
-                   return ge::GRAPH_FAILED);
-        tempD = tempQ->GetStorageShape().GetDim(3); // 3: In other cases, the third dimension of Q is D
+        if (inputLayoutStr == "TND" || inputLayoutStr == "TND_NTD") {
+            OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
+                       OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 3!"),
+                       return ge::GRAPH_FAILED);
+            tempD = tempQ->GetStorageShape().GetDim(2);  // 2: In tnd, the third dimension of Q is D
+        } else {
+            OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 4),
+                       OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 4!"),
+                       return ge::GRAPH_FAILED);
+            tempD = tempQ->GetStorageShape().GetDim(3); // 3: In other cases, the third dimension of Q is D
+        }
         if (inputLayoutStr == "BNSD_BSND") {
             OPS_ERR_IF(
                 ((tempQ->GetStorageShape().GetDim(0) != tempOut->GetStorageShape().GetDim(0)) ||
