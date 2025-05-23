@@ -156,9 +156,9 @@ protected:
         std::vector<int64_t>& actualSeqLengthsKV, bool isAttenMaskUsed);
     void InferSplitCoreMode();
     void InferConstantization();
-    bool AdjustCVTilingCVDiff(int64_t ubSize, int64_t l1Size, int64_t l0CSize, uint32_t maskElemSize,
-        uint32_t& sOuterFactor, uint32_t& sInnerFactor, uint32_t& softmaxSOuterFactor,
-        PromptFlashAttentionTilingData& tilingData);
+    bool AdjustCVTilingCVDiff(const ContextParamsForPFATiling& contextKeyParams, uint32_t& sOuterFactor,
+        uint32_t& sInnerFactor, uint32_t& softmaxSOuterFactor, PromptFlashAttentionTilingData& tilingData,
+        const PFAShapeInfo& queryShapeInfo, const PFAShapeInfo& valueShapeInfo);
     void GetMatMulType(matmul_tiling::DataType &mmInputType, matmul_tiling::DataType &mmOutputType);
     bool EnableMTE2BmmPipe(PromptFlashAttentionTilingData& tilingData, matmul_tiling::MatmulApiTiling& bmm,
         TCubeTiling& bmmTilingData, uint32_t sOuterFactor, uint32_t sInnerFactor);
@@ -193,7 +193,8 @@ protected:
     ge::graphStatus CheckCrossoverAttribute(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo, 
         PFAShapeInfo& keyShapeInfo, std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV, 
         PromptFlashAttentionTilingData& tilingData);
-    ge::graphStatus AdjustTilingData(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData);
+    ge::graphStatus AdjustTilingData(ContextParamsForPFATiling& contextKeyParams,
+        PromptFlashAttentionTilingData& tilingData, const PFAShapeInfo& queryShapeInfo, const PFAShapeInfo& valueShapeInfo);
     ge::graphStatus ComputeTilingData(ContextParamsForPFATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths,
         std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData);
     ge::graphStatus ComputeTilingKey(uint64_t& tilingKey, ContextParamsForPFATiling& contextKeyParams,

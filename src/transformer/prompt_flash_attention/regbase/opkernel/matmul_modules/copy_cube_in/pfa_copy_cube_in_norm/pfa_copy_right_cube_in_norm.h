@@ -120,6 +120,11 @@ public:
         }
     }
 
+    __aicore__ inline void Reset()
+    {
+        MATMUL_MODULE(CubeInBuffer)->Reset();
+    }
+
     __aicore__ inline uint64_t GetBufferHeadAddr()
     {
         return MATMUL_MODULE(CubeInBuffer)->GetBufferHeadAddr();

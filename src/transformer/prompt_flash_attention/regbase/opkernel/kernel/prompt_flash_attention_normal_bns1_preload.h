@@ -65,24 +65,25 @@ public:
     constexpr static MatmulConfig mm1cfg = PFAT::GetMM1Config();
     constexpr static auto stcMm1cfg = matmul::GetMatmulApiTiling<a1Type, b1Type, c1Type, bias1Type>(mm1cfg);
     using mm1Type = typename AscendC::Conditional<PFAT::isUseNormMatmul,
-                    Matmul<a1Type, b1Type, c1Type, bias1Type, PFAT::GetMM1Config()>,
-                    Matmul<a1Type, b1Type, c1Type, bias1Type, stcMm1cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                    ConstPolicySelector<PFAT::MM_TYPE>::template Result>>::type;
+        Matmul<a1Type, b1Type, c1Type, bias1Type, PFAT::GetMM1Config()>,
+        Matmul<a1Type, b1Type, c1Type, bias1Type, stcMm1cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+        ConstPolicySelector<PFAT::MM_TYPE>::template Result>>::type;
 
     // define batchmatmul
     // DN场景的a2是[S2,S1]，需要转置
     using a2Type = typename AscendC::Conditional<PFAT::isBmm2Concat,
-                    MatmulType<TPosition::TSCM, CubeFormat::NZ, T, PFAT::useDN, LayoutMode::NONE, true, TPosition::VECOUT>,
-                    MatmulType<TPosition::VECCALC, CubeFormat::NZ, T, false, LayoutMode::NONE, PFAT::isBmm2Concat>>::type;
+        MatmulType<TPosition::TSCM, CubeFormat::NZ, T, PFAT::useDN, LayoutMode::NONE, true, TPosition::VECOUT>,
+        MatmulType<TPosition::VECCALC, CubeFormat::NZ, T, false, LayoutMode::NONE, PFAT::isBmm2Concat>>::type;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, T, false, LayoutMode::NONE, PFAT::isBmm2Concat>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, mmBiasType>;
     using c2Type = MatmulType<TPosition::VECCALC, CubeFormat::ND, mmOutputType>;
     constexpr static MatmulConfig mm2cfg = PFAT::GetMM2Config();
     constexpr static auto stcMm2cfg = matmul::GetMatmulApiTiling<a2Type, b2Type, c2Type, bias2Type>(mm2cfg);
     using mm2Type = typename AscendC::Conditional<PFAT::isUseNormMatmul,
-                    Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::GetMM2Config()>,
-                    Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-                    Bmm2ConstPolicySelector<PFAT::MM_TYPE, PFAT::sInner == SINNER_CONST_256>::template Result>>::type;
+        Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::GetMM2Config()>,
+        Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
+        Bmm2ConstPolicySelector<PFAT::MM_TYPE,
+        ((PFAT::sInner == SINNER_CONST_256) && (PFAT::useDN))>::template Result>>::type;
 
     PromptFlashAttentionNormalMM1<PFAT, mm1Type> mm1;
     PromptFlashAttentionNormalMM2<PFAT, mm2Type> mm2;

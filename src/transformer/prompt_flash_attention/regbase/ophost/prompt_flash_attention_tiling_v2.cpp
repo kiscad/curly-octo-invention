@@ -88,12 +88,10 @@ constexpr uint32_t SPARSE_OPTIMIZE_ATTENTION_SIZE = 2048;
 constexpr int32_t BLOCK_SIZE_BASE = 128;
 constexpr int32_t BLOCK_SIZE_MAX = 512;
 
-constexpr uint32_t CVDIFF_S2_THRESHOLDS = 1;
-constexpr uint32_t CVDIFF_MM1RES_UB_SIZE = 16384;        // 128 * 128
-constexpr uint32_t CVDIFF_SOUTER_FACTOR_DEFAULT = 128;
-constexpr uint32_t CVDIFF_SMALL_KV_THRESHOLDS = 1024;
-constexpr uint32_t CVDIFF_SINNER_FACTOR_SMALL_KVS = 512; // kv_s <= 512 scene sinner slice size
-constexpr uint32_t CVDIFF_SINNER_FACTOR_DEFAULT = 1024;  // CV diff general scene sinner slice size
+constexpr uint32_t SOUTER_FACTOR_SUB = 32;
+constexpr uint32_t SOUTER_FACTOR_DEFAULT = 64;
+constexpr uint32_t SINNER_FACTOR_DEFAULT = 128;
+constexpr uint32_t SINNER_FACTOR_DOUBLE = 256;
 
 constexpr uint32_t SPLIT_DOUBLE_UB = 2;
 constexpr uint32_t UB_ALIGN = 32;
@@ -2258,20 +2256,42 @@ bool PromptFlashAttentionTilingV2::PromptFlashAttentionCheckBmm1(PromptFlashAtte
     return true;
 }
 
-bool PromptFlashAttentionTilingV2::AdjustCVTilingCVDiff(int64_t ubSize, int64_t l1Size, int64_t l0CSize,
-    uint32_t maskElemSize, uint32_t& sOuterFactor, uint32_t& sInnerFactor, uint32_t& softmaxSOuterFactor,
-    PromptFlashAttentionTilingData& tilingData) {
-    uint32_t minFactor = 64; // 64 is the basic block souter size
-    uint32_t rectangleFactor = 128; // 128 is the basic block sinner size
-    softmaxSOuterFactor = 64; // 64 is the basic block softmax size
+bool PromptFlashAttentionTilingV2::AdjustCVTilingCVDiff(const ContextParamsForPFATiling& contextKeyParams,
+    uint32_t& sOuterFactor, uint32_t& sInnerFactor, uint32_t& softmaxSOuterFactor,
+    PromptFlashAttentionTilingData& tilingData, const PFAShapeInfo& queryShapeInfo,
+    const PFAShapeInfo& valueShapeInfo) {
+    uint32_t minFactor = SOUTER_FACTOR_DEFAULT;
+    uint32_t rectangleFactor = SINNER_FACTOR_DEFAULT;
+    softmaxSOuterFactor = SOUTER_FACTOR_DEFAULT;
 
-    bool res = PromptFlashAttentionComputeCVDiffParams(tilingData, l1Size, l0CSize,
+    auto compileInfoPtr = contextKeyParams.compileInfoPtr;
+    bool res = PromptFlashAttentionComputeCVDiffParams(tilingData, compileInfoPtr->l1Size, compileInfoPtr->l0CSize,
         minFactor, rectangleFactor);
     OPS_ERR_IF(res == false, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName,
         "PromptFlashAttentionComputeCVDiffParams failed!"),
         return false);
 
-    if (tilingData.promptAttentionBaseParams.get_vHeadSize() > 128 && !enableIFAMLA) { // 128 : D size
+    if (tilingData.promptAttentionBaseParams.get_vHeadSize() <= 128 && !enablePFAMLA) { // 128 for D size
+        bool checkDtype = contextKeyParams.inputDataType == ge::DT_FLOAT16 || contextKeyParams.inputDataType == ge::DT_BF16;
+        bool checkQueryAndValueS = queryShapeInfo.s <= SOUTER_FACTOR_DEFAULT && valueShapeInfo.s > SINNER_FACTOR_DEFAULT;
+        uint32_t sparseMode = tilingData.promptAttentionBaseParams.get_sparseMode();
+        int32_t preTokens = tilingData.promptAttentionBaseParams.get_preTokens();
+        int32_t nextTokens = tilingData.promptAttentionBaseParams.get_nextTokens();
+        if (sparseMode == SPARSE_MODE_NO_MASK) {
+            preTokens = (preTokens > 0) ? 0 : preTokens;
+        } else if (sparseMode == SPARSE_MODE_BAND) {
+            nextTokens = (nextTokens > 0) ? 0 : nextTokens;
+        }
+        // actual calculation area is smaller than SINNER_FACTOR_DEFAULT in SPARSE_MODE_LEFT_UP mode
+        bool checkSparseMode = ((sparseMode == SPARSE_MODE_ALL_MASK) || (sparseMode == SPARSE_MODE_RIGHT_DOWN) || \
+            (((sparseMode == SPARSE_MODE_NO_MASK) || (sparseMode == SPARSE_MODE_BAND)) && \
+            (preTokens + nextTokens > static_cast<int32_t>(SINNER_FACTOR_DEFAULT))));
+        if (checkDtype && checkQueryAndValueS && checkSparseMode) {
+            minFactor = SOUTER_FACTOR_SUB;
+            rectangleFactor = SINNER_FACTOR_DOUBLE;
+            softmaxSOuterFactor = SOUTER_FACTOR_SUB;
+        }
+    } else if (tilingData.promptAttentionBaseParams.get_vHeadSize() > 128 && !enableIFAMLA) { // 128 : D size
         minFactor = 32; // 32 is the basic block souter size
         rectangleFactor = 64; // 64 is the basic block sinner size
         softmaxSOuterFactor = 32; // 32 is the basic block softmax size
@@ -3074,15 +3094,15 @@ ge::graphStatus PromptFlashAttentionTilingV2::CheckCrossoverAttribute(ContextPar
 }
 
 ge::graphStatus PromptFlashAttentionTilingV2::AdjustTilingData(ContextParamsForPFATiling& contextKeyParams,
-    PromptFlashAttentionTilingData& tilingData) {
+    PromptFlashAttentionTilingData& tilingData, const PFAShapeInfo& queryShapeInfo,
+    const PFAShapeInfo& valueShapeInfo) {
     uint32_t sOuterFactor = 0;
     uint32_t sInnerFactor = 0;
     uint32_t softmaxSInnerFactor = 0;
     uint32_t softmaxSOuterFactor = 0;
     // Currently, there will be no D splitting scenario, and split D = 0 is default when splitting.
-    auto compileInfoPtr = contextKeyParams.compileInfoPtr;
-    auto ret = AdjustCVTilingCVDiff(compileInfoPtr->ubSize, compileInfoPtr->l1Size, compileInfoPtr->l0CSize,
-        maskElemSize, sOuterFactor, sInnerFactor, softmaxSOuterFactor, tilingData);
+    auto ret = AdjustCVTilingCVDiff(contextKeyParams, sOuterFactor, sInnerFactor, softmaxSOuterFactor,
+        tilingData, queryShapeInfo, valueShapeInfo);
     OPS_ERR_IF(!ret, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "adjust tiling cv diff fail"),
         return ge::GRAPH_FAILED);
     softmaxSInnerFactor = sInnerFactor;
@@ -3200,7 +3220,7 @@ ge::graphStatus PromptFlashAttentionTilingV2::RunBigKernelTilingWithParams(Conte
     // Whether to enable constant templates
     InferConstantization();
 
-    if (AdjustTilingData(contextKeyParams, tilingData) != ge::GRAPH_SUCCESS) {
+    if (AdjustTilingData(contextKeyParams, tilingData, queryShapeInfo, valueShapeInfo) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
 
