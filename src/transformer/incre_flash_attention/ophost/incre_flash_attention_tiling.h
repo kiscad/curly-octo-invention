@@ -269,7 +269,7 @@ enum IfaLayout : uint32_t {
 };
 
 enum IfaAmlaMode : uint32_t {
-    NORMAL = 0,
+    DISABLE_AMLA = 0, // 不使能AMLA
     AMLA = 1,
     AMLA_3BUF = 2
 };
@@ -438,7 +438,7 @@ private:
     bool IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode);
     bool DealSameSeqEachBatch();
     bool HasZeroSeqBatch();
-    uint32_t IsEnableAMla();
+    IfaAmlaMode GetAmlaMode();
 
     ge::graphStatus SplitBN_V0();
     ge::graphStatus SplitBNS();
@@ -587,6 +587,7 @@ private:
 
     IfaPerfMode perfMode_ = IfaPerfMode::NORMAL;
     TilingInOutMode inOutMode_ = TilingInOutMode::FP16_FP16;
+    IfaAmlaMode amlaMode_ = IfaAmlaMode::DISABLE_AMLA;
     size_t workspaceSize_ = 0;
 
     uint32_t taskRation_ = 0;

@@ -1562,7 +1562,8 @@ ge::graphStatus IFATiling::Split()
         return ge::GRAPH_SUCCESS;
     }
 
-    if (IsEnableAMla() == IfaAmlaMode::AMLA_3BUF) {
+    amlaMode_ = GetAmlaMode();
+    if (amlaMode_ == IfaAmlaMode::AMLA_3BUF) {
         gMax_ = 512;
     }
     if (ropeFlag_) {
@@ -2425,13 +2426,13 @@ bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmTy
     return false;
 }
  // S1 * G > 128
-uint32_t IFATiling::IsEnableAMla()
+IfaAmlaMode IFATiling::GetAmlaMode()
 {
+    if (inputKvLayout_ != IfaLayout::NZ || antiQuantFlag_) { // 1.只有NZ才应该走进这个函数，提前判断, 2.伪量化不走amla
+        return IfaAmlaMode::DISABLE_AMLA;
+    }
     OPS_LOG_I(context_->opName, "input Key and Value format is NZ and blockSize_[%d], nNumOfQInOneGroup_[%d]",
         blockSize_, nNumOfQInOneGroup_);
-	if (antiQuantFlag_) {
-        return false;
-    }
     // 当前暂时只支持 大于24batch G128 MTP1,3 512对齐 走3buf模板
     if ((blockSize_ == 128) && (nNumOfQInOneGroup_ % 16 == 0)) {
         // if ((batchSize_ >= aicNum_) && (batchSize_ % aicNum_ == 0) && (nNumOfQInOneGroup_ * qSeqSize_ > 128) && (inputLayout_ != IfaLayout::TND)) {
@@ -2440,7 +2441,7 @@ uint32_t IFATiling::IsEnableAMla()
             return IfaAmlaMode::AMLA; // s1 * G <= 128 nz amla
         // }
     }
-    return IfaAmlaMode::NORMAL;
+    return IfaAmlaMode::DISABLE_AMLA;
 }
 
 ge::graphStatus IFATiling::GenTilingKey()
@@ -2451,13 +2452,13 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint8_t antiquantModeVal = antiquantMode_ == PER_TOKEN_MODE ? 1 * 4 : 0;
     uint64_t modeVal = sysPrefixFlag_ ? 2 : 1;
     uint8_t kvLayoutVal = 0;
-    uint8_t isAMla = 0;
+    uint8_t amlaMode = 0;
 
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
         switch (inputKvLayout_) {
             case IfaLayout::NZ:
                 kvLayoutVal = 2;
-                isAMla = IsEnableAMla();
+                amlaMode = static_cast<uint8_t>(amlaMode_);
                 break;
             case IfaLayout::BSH_BSND:
                 kvLayoutVal = 1;
@@ -2539,10 +2540,10 @@ ge::graphStatus IFATiling::GenTilingKey()
         modeVal * IFA_TILINGKEYOFFSET + (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
     if (antiquantMode_ == PER_TOKEN_MODE || antiquantMode_ == PER_CHANNEL_MODE){
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                            (paVal + splitKvVal + antiquantModeVal), 0, kvLayoutVal, isAMla);
+                                                            (paVal + splitKvVal + antiquantModeVal), 0, kvLayoutVal, amlaMode);
     } else {
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                            (paVal + splitKvVal), antiquantMode_, kvLayoutVal, isAMla);
+                                                            (paVal + splitKvVal), antiquantMode_, kvLayoutVal, amlaMode);
     }
 
     OPS_LOG_D(context_->opName, "IFA tilingKey: %llu", context_->tilingKey);
