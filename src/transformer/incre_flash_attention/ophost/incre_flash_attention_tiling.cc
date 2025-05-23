@@ -2434,11 +2434,11 @@ uint32_t IFATiling::IsEnableAMla()
     }
     // 当前暂时只支持 大于24batch G128 MTP1,3 512对齐 走3buf模板
     if ((blockSize_ == 128) && (nNumOfQInOneGroup_ % 16 == 0)) {
-        if ((batchSize_ >= aicNum_) && (batchSize_ % aicNum_ == 0) && (nNumOfQInOneGroup_ * qSeqSize_ > 128) && (inputLayout_ != IfaLayout::TND)) {
-            return IfaAmlaMode::AMLA_3BUF;
-        } else {
+        // if ((batchSize_ >= aicNum_) && (batchSize_ % aicNum_ == 0) && (nNumOfQInOneGroup_ * qSeqSize_ > 128) && (inputLayout_ != IfaLayout::TND)) {
+        //     return IfaAmlaMode::AMLA_3BUF;
+        // } else {
             return IfaAmlaMode::AMLA; // s1 * G <= 128 nz amla
-        }
+        // }
     }
     return IfaAmlaMode::NORMAL;
 }
