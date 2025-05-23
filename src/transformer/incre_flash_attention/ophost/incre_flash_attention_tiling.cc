@@ -1146,20 +1146,18 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
     if (keyAntiquantOffsetTensor != nullptr && valueAntiquantOffsetTensor != nullptr) {
         OPS_ERR_IF(
             (keyAntiquantOffsetDesc == nullptr),
-            OPS_LOG_E(context_->opName, "keyAntiquantScaleTensor isn't nullptr, keyAntiquantOffsetDesc is null"),
+            OPS_LOG_E(context_->opName, "keyAntiquantOffsetTensor isn't nullptr, keyAntiquantOffsetDesc is null"),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF(
             (valueAntiquantOffsetDesc == nullptr),
-            OPS_LOG_E(context_->opName, "valueAntiquantScaleTensor isn't nullptr, valueAntiquantOffsetDesc is null"),
+            OPS_LOG_E(context_->opName, "valueAntiquantOffsetDesc isn't nullptr, valueAntiquantOffsetDesc is null"),
             return ge::GRAPH_FAILED);
         if (keyAntiquantMode_kvSep != 0 || valueAntiquantMode_kvSep != 1) {
             OPS_ERR_IF(
                 (keyAntiquantOffsetDesc->GetDataType() != valueAntiquantOffsetDesc->GetDataType()),
                 OPS_LOG_E(context_->opName,
-                    "valueAntiquantScaleDesc and keyAntiquantScaleDesc should have the same data type"),
+                    "keyAntiquantOffsetDesc and valueAntiquantOffsetDesc should have the same data type"),
                 return ge::GRAPH_FAILED);
-        }
-        if (keyAntiquantMode_kvSep != 0 || valueAntiquantMode_kvSep != 1) {
             if (!ShapeEqual(keyAntiquantOffsetTensor->GetStorageShape(), valueAntiquantOffsetTensor->GetStorageShape())) {
                 OPS_LOG_E(context_->opName,
                     "keyAntiquantOffsetTensor and valueAntiquantOffsetTensor should have the same shape");

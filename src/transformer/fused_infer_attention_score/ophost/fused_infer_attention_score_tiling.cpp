@@ -411,10 +411,6 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.keyRopeAntiquantScale.tensor = context.GetOptionalInputTensor(KEY_ROPE_ANTIQUANT_SCALE_INDEX);
     ifaContext.keyRopeAntiquantScale.desc = context.GetOptionalInputDesc(KEY_ROPE_ANTIQUANT_SCALE_INDEX);
 
-    OPS_ERR_IF(((ifaContext.keyRopeAntiquantScale.tensor != nullptr) || (ifaContext.keyRopeAntiquantScale.desc != nullptr)),
-               OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "keyRopeAntiquantScale is not supported"),
-               return ge::GRAPH_FAILED);
-
     auto attrs = context.GetAttrs();
     OPS_ERR_IF(attrs == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "attrs got from ge is nullptr"),
                return ge::GRAPH_FAILED);

@@ -1311,9 +1311,21 @@ ge::graphStatus IFATiling::CheckMlaMisc()
         OPS_LOG_E(context_->opName, "pseShift is not supported in MLA."),
         return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF (antiQuantFlag_,
-        OPS_LOG_E(context_->opName, "antiQuant is not supported in MLA."),
-        return ge::GRAPH_FAILED);
+    if (antiQuantFlag_) {
+        OPS_ERR_IF(inputQType_ != ge::DT_BF16,
+            OPS_LOG_E(context_->opName, "when antiquant is enabled, input Q dtype must be bf16 in MLA."),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF(inputLayout_ == IfaLayout::BNSD,
+            OPS_LOG_E(context_->opName, 
+                "when antiquant is enabled, BNSD or BNSD_NBSD input layout are not supported in MLA."),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF(!pageAttentionFlag_,
+            OPS_LOG_E(context_->opName, "when antiquant is enabled, Page Attention must be enabled in MLA."),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF(inputKvLayout_ != IfaLayout::NZ,
+            OPS_LOG_E(context_->opName, "when antiquant is enabled, KvCache layout must be NZ in MLA."),
+            return ge::GRAPH_FAILED);
+    }
 
     OPS_ERR_IF(!batchContinuousFlag_,
         OPS_LOG_E(context_->opName, "kvcache must be continues in MLA."),
