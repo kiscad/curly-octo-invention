@@ -799,6 +799,7 @@ struct ExtraInfoMla {
     uint64_t antiqKeyRopeParamOffset;
     uint64_t antiqValueParamOffset;
     static constexpr uint32_t n2Idx = 0;
+    uint64_t actS1Size = 1;
 };
 
 #endif // IFA_PUBLIC_DEFINE_H
