@@ -138,6 +138,14 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
         (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
         (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM1];
         (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*valueShape)[FIA_LAYOUT_DIM2];
+    } else if (strcmp(inputLayoutPtr, "TND") == 0 && isPageAttention) { // IFA TND
+        if (queryShape->GetDimNum() != LAYOUT_TND_DIM_NUMS) {
+            OPS_LOG_E(context->GetNodeName(), "Layout TND, queryDims(%zu) must be 3!", queryShape->GetDimNum());
+            return ge::GRAPH_FAILED;
+        }
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
+        (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*queryShape)[FIA_LAYOUT_DIM2];
     } else if (strcmp(inputLayoutPtr, "BNSD_NBSD") == 0) {
         if (queryShape->GetDimNum() != LAYOUT_BNSD_DIM_NUMS) {
             OPS_LOG_E(context->GetNodeName(), "Layout BNSD_NBSD, queryDims(%zu) must be 4!", queryShape->GetDimNum());
