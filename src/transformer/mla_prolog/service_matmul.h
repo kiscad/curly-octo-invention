@@ -42,7 +42,7 @@ __aicore__ inline void CopyNDGmToL1(LocalTensor<T>& l1Tensor, const GlobalTensor
     nd2nzPara.nValue = srcN; // 行数
     nd2nzPara.dValue = srcD;
     nd2nzPara.srcDValue = srcDstride;
-    nd2nzPara.dstNzC0Stride = CeilDivT(srcN, GetC0Num<T>()) * GetC0Num<T>(); // 对齐到16 单位 block
+    nd2nzPara.dstNzC0Stride = srcN;
     nd2nzPara.dstNzNStride = 1;
     nd2nzPara.srcNdMatrixStride = 0;
     nd2nzPara.dstNzMatrixStride = 0;
@@ -91,7 +91,7 @@ __aicore__ inline void MatmulImplNormal(MMType &mm, const GlobalTensor<T> &tenso
   uint32_t nL1SplitSize = para.baseN;
   uint32_t kL1StepSize = kL1SplitSize * stepK;
   uint32_t kOffesetUnit = kL1StepSize * GetC0Num<T>();
-  uint32_t mSize = Align(mInput, GetC0Num<T>());
+  uint32_t mSize = mInput;
   uint32_t kOuterloops = CeilDivT(kInput, kL1StepSize);
   uint32_t nL1loops = CeilDivT(nInput, nL1SplitSize);
 
@@ -106,7 +106,7 @@ __aicore__ inline void MatmulImplNormal(MMType &mm, const GlobalTensor<T> &tenso
   uint32_t subNL1SplitSize = nL1SplitSize;
   mm.SetOrgShape(para.orgM, para.orgN, kL1StepSize, kL1StepSize, para.orgKc);
 
-  uint32_t kStart = blockIdx % kOuterloops;
+  uint32_t kStart = 0;
   for (int64_t nL1 = 0; nL1 < nL1loops; nL1++) {
     if (nL1 == nL1loops - 1) {
       subNL1SplitSize = nInput - (nL1loops - 1) * nL1SplitSize;
@@ -160,7 +160,7 @@ __aicore__ inline void MatmulImplNormalPreload(MMType &mm, const GlobalTensor<T>
   uint32_t nL1SplitSize = para.baseN;
   uint32_t kL1StepSize = kL1SplitSize * stepK;
   uint32_t kOffesetUnit = kL1StepSize * GetC0Num<T>();
-  uint32_t mSize = Align(mInput, GetC0Num<T>());
+  uint32_t mSize = mInput;
   uint32_t kOuterloops = CeilDivT(kInput, kL1StepSize);
   uint32_t nL1loops = CeilDivT(nInput, nL1SplitSize);
 
@@ -175,7 +175,7 @@ __aicore__ inline void MatmulImplNormalPreload(MMType &mm, const GlobalTensor<T>
   uint32_t subNL1SplitSize = nL1SplitSize;
   mm.SetOrgShape(para.orgM, para.orgN, kL1StepSize, kL1StepSize, para.orgKc);
 
-  uint32_t kStart = blockIdx % kOuterloops;
+  uint32_t kStart = 0;
   for (int64_t nL1 = 0; nL1 < nL1loops; nL1++) {
     if (nL1 == nL1loops - 1) {
       subNL1SplitSize = nInput - (nL1loops - 1) * nL1SplitSize;
@@ -262,7 +262,7 @@ __aicore__ inline void MatmulImplQcQr(MMType &mm, const GlobalTensor<T> &tensorA
   uint32_t nL1SplitSize = para.baseN;
   uint32_t kL1StepSize = kL1SplitSize * stepK;
   uint32_t kOffesetUnit = kL1StepSize * GetC0Num<T>();
-  uint32_t mSize = Align(mInput, GetC0Num<T>());
+  uint32_t mSize = mInput;
   uint32_t kOuterloops = CeilDivT(kInput, kL1StepSize);
   uint32_t nL1loops = CeilDivT(nInput, nL1SplitSize);
 
@@ -333,7 +333,7 @@ __aicore__ inline void MatmulImplAFullLoad(MMType &mm, const GlobalTensor<T> &te
   uint32_t nL1SplitSize = para.baseN;
   uint32_t kL1StepSize = kL1SplitSize * stepK;
   uint32_t kOffesetUnit = kL1StepSize * GetC0Num<T>();
-  uint32_t mSize = Align(mInput, GetC0Num<T>());
+  uint32_t mSize = mInput;
   uint32_t kOuterloops = CeilDivT(kInput, kL1StepSize);
   uint32_t nL1loops = CeilDivT(nInput, nL1SplitSize);
   uint32_t aOffsetUnit = mSize * kL1SplitSize;
@@ -418,7 +418,7 @@ __aicore__ inline void MatmulImplQn(MMType &mm, const GlobalTensor<T> &tensorAGm
   uint32_t mInput = para.m;
   uint32_t nInput = para.n;
   uint32_t kInput = para.k;
-  uint32_t mSize = Align(mInput, GetC0Num<T>());
+  uint32_t mSize = mInput;
 
   LocalTensor<T> aL1Tensor;
   aL1Tensor.SetAddr(bufParam->aL1BufAddr);
@@ -452,7 +452,7 @@ __aicore__ inline void MatmulImplABFullLoad(MMType &mm, const GlobalTensor<T> &t
   uint32_t mInput = para.m;
   uint32_t nInput = para.n;
   uint32_t kInput = para.k;
-  uint32_t mSize = Align(mInput, GetC0Num<T>());
+  uint32_t mSize = mInput;
 
   LocalTensor<T> aL1Tensor;
   aL1Tensor.SetAddr(bufParam->aL1BufAddr);

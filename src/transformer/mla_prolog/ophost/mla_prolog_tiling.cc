@@ -1003,7 +1003,11 @@ ge::graphStatus MlaPrologTiling::CheckShape()
 {
     auto tokenXDim0 = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     auto tokenXDim1 = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
-    if (batchSeqFusedFlag_) {
+    if (batchSeqFusedFlag_) {   // TND
+        constexpr int64_t MAX_T { 1024 * 1024 };
+        OPS_ERR_IF(tokenXDim0 > MAX_T, 
+            OPS_LOG_E(context_->opName, "T should not be greater than %ld, got %ld", MAX_T, tokenXDim0),
+            return ge::GRAPH_FAILED);
         OPS_ERR_IF((tokenXDim0 != tokenSize_) || (tokenXDim1 != headSizeX_), 
             OPS_LOG_E(context_->opName, "shape of tokenX should be [%u, %u], but is [%lu, %lu].",
             tokenSize_, headSizeX_,  tokenXDim0, tokenXDim1), return ge::GRAPH_FAILED);
