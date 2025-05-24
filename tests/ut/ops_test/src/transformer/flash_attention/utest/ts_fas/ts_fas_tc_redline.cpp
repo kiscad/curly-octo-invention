@@ -1090,6 +1090,8 @@ class Ts_Fas_Ascend910B2_Redline_SpecCore : public Ts_Fas_WithParam_Ascend910B2 
 TEST_P(Ts_Fas_Ascend910B2_Redline_SpecCore, Tc_Redline_SpecCore)
 {
     ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(
+        case_->mForwardCtx.SetTilingDataMaxSize(ops::adv::tests::utils::Context::kDefaultTilingDataMaxSize * 2));
     ASSERT_EQ(case_->Run(), case_->mForward.mExp.mSuccess);
 }
 
