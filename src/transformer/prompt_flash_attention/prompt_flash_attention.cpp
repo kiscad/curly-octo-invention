@@ -31,6 +31,8 @@
 #include "prompt_flash_attention_base_mla_high_precision.h"
 #include "prompt_flash_attention_s1s2_bns1_mla.h"
 #include "prompt_flash_attention_var_len_score_sab.h"
+#include "prompt_flash_attention_s1s2_bns1_mla_baseapi.h"
+#include "prompt_flash_attention_var_len_score_sab_baseapi.h"
 #include "prompt_flash_attention_empty_tensor.h"
 #else
 #include "unpad_flash_attention_common.h"
@@ -97,7 +99,15 @@
         INVOKE_PFA_TILING_DATA_MLA(tiling);                                                                             \
         templateClass<__VA_ARGS__> op;                                                                                  \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2, bmm2tiling); \
-        op.UnpackInit(query, key, value, attenMask, actualSeqLengths, actualSeqLengthsKV, attentionOut, softmaxLse, user, tilingData, &tPipe);   \
+        op.UnpackInit(query, key, value, attenMask, actualSeqLengths, actualSeqLengthsKV, queryRope, keyRope, attentionOut, softmaxLse, user, tilingData, &tPipe);   \
+        op.Process();                                                                                                   \
+    } while (0)
+#define INVOKE_PFA_NO_KFC_MLA_OP_IMPL_VAR_LEN(templateClass, ...)                                                          \
+    TPipe tPipe;                                                                                                        \
+    do {                                                                                                                \
+        INVOKE_PFA_NO_KFC_TILING_DATA_MLA(tiling);                                                                             \
+        templateClass<__VA_ARGS__> op;                                                                                  \
+        op.UnpackInit(query, key, value, attenMask, actualSeqLengths, actualSeqLengthsKV, queryRope, keyRope, attentionOut, softmaxLse, user, tilingData, &tPipe);   \
         op.Process();                                                                                                   \
     } while (0)
 #define INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(templateClass, ...)                                                              \
@@ -117,6 +127,11 @@
         op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
                 kvPaddingSize, keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, attentionOut, softmaxLse, user, tiling_data, tiling, nullptr, nullptr); \
     } while (0)
+#define INVOKE_PFA_NO_KFC_TILING_DATA_MLA(tiling)                                                                      \
+    GET_TILING_DATA_WITH_STRUCT(MLAGeneralTilingData, tiling_data_in, tiling);                                         \
+    const MLAGeneralTilingData *__restrict tilingData = &tiling_data_in;                                               \
+    const TCubeTiling *__restrict bmm1tiling = nullptr;                                                                \
+    const TCubeTiling *__restrict bmm2tiling = nullptr
 #ifdef __DAV_C220_CUBE__
 #define INVOKE_PFA_TILING_DATA(tiling)                                                                                 \
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm1TilingDataRect, bmm1TilingData, tiling);                \
@@ -475,6 +490,12 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                                                     LayOutTypeEnum::LAYOUT_TND, true, bfloat16_t, float);
         } else if (TILING_KEY_IS(4000000000000000001)) {
             INVOKE_PFA_GENERAL_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameAB, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
+                                                    LayOutTypeEnum::LAYOUT_TND, false, bfloat16_t, float);
+        } else if (TILING_KEY_IS(4000000000000000002)) {
+            INVOKE_PFA_NO_KFC_MLA_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameABBaseApi, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
+                                                    LayOutTypeEnum::LAYOUT_TND, true, bfloat16_t, float);
+        } else if (TILING_KEY_IS(4000000000000000003)) {
+            INVOKE_PFA_NO_KFC_MLA_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameABBaseApi, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
                                                     LayOutTypeEnum::LAYOUT_TND, false, bfloat16_t, float);
         }
 

@@ -26,47 +26,6 @@
 
 using matmul::MatmulType;
 
-struct SplitSameABExtraInfo {
-    int64_t s2StartIdx;
-    int64_t s2EndIdx;
-    int64_t s2LoopCount;
-    int64_t s1oIdx;
-    int64_t boIdx;
-    int64_t n2oIdx;
-    int64_t goIdx;
-    int64_t taskId;
-    int8_t taskIdMod2;
-    int8_t multiCoreInnerIdxMod2;
-    int8_t needNz2Nd;
-    int32_t s1RealSize;
-    int32_t cubeS1RealSize;
-    int32_t s2RealSize;
-    int32_t s2AlignedSize;
-
-    int32_t s2RealSizeAlign64 = 0;
-    uint64_t duplicateMask = 0;
-    int32_t s2RealSizeFloorAlign8 = 0;
-    bool s2LastLoop = false;
-
-    int32_t vec1S1BaseSize;
-    int32_t vec1S1RealSize;
-    int32_t vec2S1BaseSize;
-    int32_t vec2S1RealSize;
-    int32_t realSplitN;
-    int32_t s2LoopLimit;
-    int64_t multiCoreInnerIdx;
-    int64_t qCoreOffset;
-    int64_t s1SizeDelta;
-    int64_t s1SizeAcc;
-    int64_t s2SizeAcc;
-    int64_t attenB1SSOffset;
-    int64_t attenMaskS2Size;
-    int64_t s1Size;
-    int64_t s2Size;
-    int64_t softmaxLseOffset;
-    int64_t vecCoreOffset;
-};
-
 constexpr int64_t GM_DOUBLE_BUFFER = 2;
 constexpr int64_t INVALID_OFFSET = INT64_MIN;
 constexpr int64_t SPLIT_S2_SIZE_LIMIT = 1024;

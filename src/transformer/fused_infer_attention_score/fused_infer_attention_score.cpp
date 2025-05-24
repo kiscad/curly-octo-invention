@@ -52,7 +52,7 @@ extern "C" __global__ __aicore__ void fused_infer_attention_score(__gm__ uint8_t
                                         antiquantOffset, blocktable, queryPaddingSize, kvPaddingSize, 
                                         keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, 
                                         valueAntiquantOffset, keySharedPrefix, valueSharedPrefix, 
-                                        actualSharedPrefixLen, nullptr, nullptr, attentionOut,
+                                        actualSharedPrefixLen, queryRope, keyRope, attentionOut,
                                         softmaxLse, workspace, tiling);
     #endif
   } else {

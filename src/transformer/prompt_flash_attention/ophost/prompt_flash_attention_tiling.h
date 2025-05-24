@@ -546,7 +546,7 @@ protected:
     bool IsBasicBlockInSoftMax(const ge::Shape &shape);
     void GetBufferNum(BufferNum &bufferNum);
     void SetMultiBatchCoreParams();
-    void MatchTemplate();
+    void MatchTemplate(uint32_t valueD);
     void SetTensorSizeParams();
     bool SetSparseStartIdx(const std::vector<int64_t> &sparseValidArray, PFAMultiCoreParams &multiCoreParams);
 

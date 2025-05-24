@@ -94,6 +94,8 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
     contextKeyParams.antiquantScaleShape = context->GetOptionalInputShape(ANTIQUANT_SCALE_INDEX);
     contextKeyParams.antiquantOffsetShape = context->GetOptionalInputShape(ANTIQUANT_OFFSET_INDEX);
     contextKeyParams.blockTableShape = context->GetOptionalInputShape(BLOCK_TABLE_INDEX);
+    contextKeyParams.queryRope = context->GetOutputShape(QUERY_ROPE_INDEX);
+    contextKeyParams.keyRope = context->GetOutputShape(KEY_ROPE_INDEX);
     contextKeyParams.outputShape = context->GetOutputShape(ATTENTION_OUT_INDEX);
     contextKeyParams.lseoutputShape = context->GetOutputShape(SOFTMAX_LSE_INDEX);
 
@@ -488,16 +490,6 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                        tempQ->GetStorageShape().GetDimNum(), tempK->GetStorageShape().GetDimNum(),
                        tempV->GetStorageShape().GetDimNum()),
                    return ge::GRAPH_FAILED);
-        tempD = tempQ->GetStorageShape().GetDim(2);
-        int64_t tempKD = tempK->GetStorageShape().GetDim(2);
-        int64_t tempVD = tempV->GetStorageShape().GetDim(2);
-        OPS_ERR_IF((tempD != D_SIZE_192) || (tempKD != D_SIZE_192) ||
-                       ((tempVD != D_SIZE_192) && (tempVD != D_SIZE_128)),
-                   OPS_REPORT_VECTOR_INNER_ERR(
-                       context->GetNodeName(),
-                       "When layout is TND, queryD(%u) or keyD(%ld) must be 192, valueD(%ld) must be 192/128!", tempD,
-                       tempKD, tempVD),
-                   return ge::GRAPH_FAILED);
     }
     bool lseFlag = *attrs->GetAttrPointer<bool>(SOFTMAX_LSE_FLAG_INDEX);
     bool usingIFA = false;
@@ -677,7 +669,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                return ge::GRAPH_FAILED);
 
     auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX);
-    bool isMlaMtp = (qRope != nullptr) && (s > 1) && (tempD == 512); // mla mtp mode
+    bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16) && (tempD == 512); // mla mtp mode
     bool isIFALayout = (inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND") ||
                        (inputLayoutStr == "BNSD_NBSD") || (inputLayoutStr == "BSND_NBSD") || (inputLayoutStr == "BSH_NBSD") ||
                        (inputLayoutStr == "TND_NTD") || (inputLayoutStr == "TND");

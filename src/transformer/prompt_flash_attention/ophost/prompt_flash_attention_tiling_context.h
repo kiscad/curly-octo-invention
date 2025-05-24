@@ -84,6 +84,8 @@ struct ContextParamsForPFATiling {
     const gert::StorageShape *valueAntiquantScaleShape = nullptr;
     const gert::StorageShape *KeyAntiquantOffsetShape = nullptr;
     const gert::StorageShape *valueAntiquantOffsetShape = nullptr;
+    const gert::StorageShape *queryRope = nullptr;
+    const gert::StorageShape *keyRope = nullptr;
     ge::DataType KeyAntiquantScaleType = ge::DataType::DT_FLOAT16;
     ge::DataType valueAntiquantScaleType = ge::DataType::DT_FLOAT16;
     ge::DataType KeyAntiquantOffsetType = ge::DataType::DT_FLOAT16;

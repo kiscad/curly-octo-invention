@@ -3007,14 +3007,6 @@ bool PromptFlashAttentionTiling::SetMatMulTiling(int64_t tmpS1BasicBlock, int64_
     return SetMatMulTiling(tmpS1BasicBlock, tmpS2BasicBlock, tmpDBasicBlock, batch, bmm1, bmm2);
 }
 
-void PromptFlashAttentionTiling::CalcS1S2BasicBlock(const BufferNum &bufferNum)
-{
-    s1BasicBlockBest = 256L;
-    s1BasicBlock = std::min(s1BasicBlockBest, alignedS1);
-    s2BasicBlock = std::min(128L, alignedS2);
-    s1VecBasicBlock = s1BasicBlock / AIV_AIC_NUM_RATIO;
-}
-
 int64_t PromptFlashAttentionTiling::CalcMaxS1BasicBlockSize(int64_t actualD, const BufferNum &bufferNum)
 {
     // if S2 basic block is min value 16, s1 basic block can reach max value, then we get:
@@ -3071,7 +3063,7 @@ void PromptFlashAttentionTiling::GetBufferNum(BufferNum &bufferNum)
     bufferNum.bufferS1S2Num = HIGH_PERF_BUFFER_NUM;
 }
 
-void PromptFlashAttentionTiling::MatchTemplate()
+void PromptFlashAttentionTiling::MatchTemplate(uint32_t valueD)
 {
     // UB Size calc logic: s1s2 * X * sizeof(T) + s1d * Y * sizeof(T) + s1 * expNum * 32 + s1 * 64 + apiTmp
     BufferNum bufferNum;
@@ -3079,8 +3071,11 @@ void PromptFlashAttentionTiling::MatchTemplate()
 
     s1BasicBlock = std::numeric_limits<int64_t>::max();
     s2BasicBlock = std::numeric_limits<int64_t>::max();
-    CalcS1S2BasicBlock(bufferNum);
-    nRatio = 8L;
+    s1BasicBlockBest = ((inputLayout == InputLayout::TND) && (valueD == 128)) ? 512L : 256L; // TND基本块设为(512, 512)
+    s1BasicBlock = std::min(s1BasicBlockBest, alignedS1);
+    s2BasicBlock = std::min(128L, alignedS2);
+    s1VecBasicBlock = s1BasicBlock / AIV_AIC_NUM_RATIO;
+    nRatio = ((inputLayout == InputLayout::TND) && (valueD == 128)) ? 4L : 8L; // TND基本块设为(512, 128*4)
     dBasicBlock = std::min(128L, alignedD);
     (void)CalcUBSize();
 }
@@ -3142,10 +3137,9 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     uint32_t queryD = queryShape->GetStorageShape().GetDim(THIRD_DIM);
     uint32_t keyD = keyShape->GetStorageShape().GetDim(THIRD_DIM);
     uint32_t valueD = valueShape->GetStorageShape().GetDim(THIRD_DIM);
-    OPS_ERR_IF((queryD != D_SIZE_192) || (keyD != D_SIZE_192) || ((valueD != D_SIZE_192) && (valueD != D_SIZE_128)),
-               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, queryD(%u) or keyD(%u) must be 192, valueD(%u) must be 192/128!", queryD, keyD, valueD),
+    OPS_ERR_IF((queryD != D_SIZE_192 && queryD != D_SIZE_128) || (keyD != D_SIZE_192 && keyD != D_SIZE_128) || ((valueD != D_SIZE_192) && (valueD != D_SIZE_128)),
+               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, queryD(%u) or keyD(%u) must be 192/128, valueD(%u) must be 192/128!", queryD, keyD, valueD),
                return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(contextKeyParams.inputDataType != ge::DT_BF16,
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, inputDataType should be bf16"),
                return ge::GRAPH_FAILED);
@@ -4144,7 +4138,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         alignedS1 = AlignUp((uint32_t)s1Size, 16u);
         alignedS2 = AlignUp((uint32_t)s2Size, 16u);
         alignedD = AlignUp((uint32_t)dSize, 16u);
-        MatchTemplate();
+        MatchTemplate(valueD);
 
         auto &inputParams = mlaTilingData.PFAinputParams;
         inputParams.set_bSize(bSize);
@@ -4257,10 +4251,18 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                                              4 * coreParams.get_s1BaseSize() * alignedD * softmaxDataTypeSize) *
                                              aicNum) + WORK_SPACE_RESERVE_SIZE;
         mlaRunFlag_ = true;
-        if (attenMaskShape == nullptr) {
-            tilingKey = 3000000000000000001;
-        } else {
-            tilingKey = 3000000000000000000;
+        if (valueD == 128) { // valueD = 128 && base api
+            if (attenMaskShape == nullptr) {
+                tilingKey = 3000000000000000003;
+            } else {
+                tilingKey = 3000000000000000002;
+            }
+        } else { // valueD = 192
+            if (attenMaskShape == nullptr) {
+                tilingKey = 3000000000000000001;
+            } else {
+                tilingKey = 3000000000000000000;
+            }
         }
         blockDimToBeSet = CalcTschBlockDim(mlaTilingData.PFAmultiCoreParams.get_coreNum(), aicNum, aivNum);
         return ge::GRAPH_SUCCESS;
