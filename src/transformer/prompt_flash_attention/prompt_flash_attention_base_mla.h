@@ -132,7 +132,7 @@ __aicore__ inline void unpad_flashattention_mla(
     uint32_t isMLA = 1;
     using HardwareParams = HardwareInfo<ArchType::ASCEND_V220>;
     static constexpr uint32_t BLOCK_SIZE_COPY = HardwareParams::l1l0BlockSize / sizeof(half);
-    for (uint32_t process = block_idx; process < processNum; process = nextProcess) {
+    for (uint32_t process = GetBlockIdx(); process < processNum; process = nextProcess) {
         while (process >= curTotalQBlkNum * qHeads) {
             curBatch++;
             preTotalQBlkNum = curTotalQBlkNum;
@@ -148,10 +148,10 @@ __aicore__ inline void unpad_flashattention_mla(
             ppNScalar = PP_NN[mnIbd.nIbd];
             curTotalQBlkNum += (qSeqlen != 0) ? ((qSeqlen + ppMScalar - 1) / ppMScalar) : 0;
         }
-        nextProcess = process + block_num;
+        nextProcess = process + GetBlockNum();
         if (isTriuMask) {
-            uint32_t currIter = process / block_num;
-            nextProcess = currIter % 2 == 1 ? (currIter + 1) * block_num + block_idx : (currIter + 2) * block_num - 1 - block_idx;
+            uint32_t currIter = process / GetBlockNum();
+            nextProcess = currIter % 2 == 1 ? (currIter + 1) * GetBlockNum() + GetBlockIdx() : (currIter + 2) * GetBlockNum() - 1 - GetBlockIdx();
         }
         if (qSeqlen == 0 || kvSeqlen == 0) {
             continue;
@@ -352,7 +352,7 @@ __aicore__ inline void unpad_flashattention_mla(
                                                             svRoundN,   // dstStride
                                                             false);      // enRelu
                 intriParams.quantPre = QuantMode_t::F322F16;
-                AscendC::Fixpipe<half, float, AscendC::CFG_ROW_MAJOR>(sGmTensor[(uint64_t)block_idx * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod], l0cBufTensor, intriParams);
+                AscendC::Fixpipe<half, float, AscendC::CFG_ROW_MAJOR>(sGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod], l0cBufTensor, intriParams);
                 AscendC::SetFlag<AscendC::HardEvent::FIX_M>((EVENT_ID0));
                 AscendC::SetFlag<AscendC::HardEvent::FIX_M>((EVENT_ID1));
                 AscendC::CrossCoreSetFlag<2, PIPE_FIX>(QK_READY);
@@ -419,7 +419,7 @@ __aicore__ inline void unpad_flashattention_mla(
                         AscendC::WaitFlag<AscendC::HardEvent::MTE1_MTE2>((EVENT_ID3));
                         if (qkM == 1) {
                             AscendC::DataCopy(l1pBufAddrTensor,
-                                            pGmTensor[(uint64_t)block_idx * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod],
+                                            pGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod],
                                             AscendC::DataCopyParams(1,                                    // nBurst
                                                                     CeilDiv<BLOCK_SIZE_COPY>(1 * svRoundN),  // lenBurst
                                                                     0,                                    // srcGap
@@ -428,7 +428,7 @@ __aicore__ inline void unpad_flashattention_mla(
                         } else {
                             if (svRoundN < STRIDE_LIMIT) {
                                 AscendC::DataCopy(l1pBufAddrTensor,
-                                                pGmTensor[(uint64_t)block_idx * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod],
+                                                pGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod],
                                                 AscendC::Nd2NzParams(1,           // ndNum
                                                                     qkM, // nValue
                                                                     svN, // dValue
@@ -440,7 +440,7 @@ __aicore__ inline void unpad_flashattention_mla(
                             } else {
                                 for (uint32_t i = 0; i < qkM; ++i) {
                                     AscendC::DataCopy(l1pBufAddrTensor[i * BLOCK_SIZE_COPY],
-                                                    pGmTensor[(uint64_t)block_idx * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod][i * strideQo],
+                                                    pGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod][i * strideQo],
                                                     AscendC::Nd2NzParams(1,           // ndNum
                                                                         1,           // nValue
                                                                         qkM, // dValue
@@ -505,7 +505,7 @@ __aicore__ inline void unpad_flashattention_mla(
                                                                 qkRoundK,   // dstStride
                                                                 false);      // enRelu
                     intriParams.quantPre = QuantMode_t::NoQuant;
-                    AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(oTmpGmTensor[(uint64_t)block_idx * TMP_SIZE * LOCAL_SIZE + kIdx * TMP_SIZET + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod * loopV], l0cBufTensor[l0cOffset], intriParams);
+                    AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(oTmpGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE * LOCAL_SIZE + kIdx * TMP_SIZET + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod * loopV], l0cBufTensor[l0cOffset], intriParams);
                     AscendC::SetFlag<AscendC::HardEvent::FIX_M>((l0cPingpongFlag));
                 }
                 AscendC::CrossCoreSetFlag<2, PIPE_FIX>(UPDATE_READY);
@@ -668,7 +668,7 @@ __aicore__ inline void unpad_flashattention_mla(
     uint32_t processNum = totalQBlkNum * qHeads;
     uint32_t nextProcess = 0;
     uint32_t isMLA = 1;
-    for (uint32_t process = block_idx; process < processNum; process = nextProcess) {
+    for (uint32_t process = GetBlockIdx(); process < processNum; process = nextProcess) {
         while (process >= curTotalQBlkNum * qHeads) {
             curBatch++;
             preTotalQBlkNum = curTotalQBlkNum;
@@ -682,10 +682,10 @@ __aicore__ inline void unpad_flashattention_mla(
             ppNScalar = PP_NN[mnIbd.nIbd];
             curTotalQBlkNum += (qSeqlen != 0) ? ((qSeqlen + ppMScalar - 1) / ppMScalar) : 0;
         }
-        nextProcess = process + block_num;
+        nextProcess = process + GetBlockNum();
         if (isTriuMask) {
-            uint32_t currIter = process / block_num;
-            nextProcess = currIter % 2 == 1 ? (currIter + 1) * block_num + block_idx : (currIter + 2) * block_num - 1 - block_idx;
+            uint32_t currIter = process / GetBlockNum();
+            nextProcess = currIter % 2 == 1 ? (currIter + 1) * GetBlockNum() + GetBlockIdx() : (currIter + 2) * GetBlockNum() - 1 - GetBlockIdx();
         }
         if (qSeqlen == 0 || kvSeqlen == 0) {
             continue;
@@ -779,7 +779,7 @@ __aicore__ inline void unpad_flashattention_mla(
                         }
                         // input QK
                         AscendC::DataCopy(lsUbufTensor[offset],
-                                        sGmTensor[(uint64_t)block_idx * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
+                                        sGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
                                                     (uint64_t)subblockIdx * qkM / 2 * qkRoundN],
                                         AscendC::DataCopyParams(subM,
                                                                 qkRoundN / BLOCK_SIZE,
@@ -1141,7 +1141,7 @@ __aicore__ inline void unpad_flashattention_mla(
                         }
                         AscendC::PipeBarrier<PIPE_V>();
                         AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>((EVENT_ID0));
-                        AscendC::DataCopy(pGmTensor[(uint64_t)block_idx * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
+                        AscendC::DataCopy(pGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
                                                     (uint64_t)subblockIdx * qkM / 2 * qkRoundN],
                                         lpUbufTensor[offset],
                                         AscendC::DataCopyParams(1,
@@ -1160,7 +1160,7 @@ __aicore__ inline void unpad_flashattention_mla(
                         AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>((EVENT_ID0));
                         // input QK
                         AscendC::DataCopy(lsUbufTensor,
-                                        sGmTensor[(uint64_t)block_idx * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
+                                        sGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
                                             (uint64_t)subblockIdx * qkM / 2 * qkRoundN],
                                         AscendC::DataCopyParams(mSlice,
                                                                 qkRoundN / BLOCK_SIZE,
@@ -1172,7 +1172,7 @@ __aicore__ inline void unpad_flashattention_mla(
                                 AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>((EVENT_ID1));
                             }
                             AscendC::DataCopy(lsUbufTensor[mSlice * qkRoundN],
-                                            sGmTensor[(uint64_t)block_idx * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
+                                            sGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
                                                         (uint64_t)subblockIdx * qkM / 2 * qkRoundN + mSlice * qkRoundN],
                                             AscendC::DataCopyParams(subM - mSlice,
                                                                     qkRoundN / BLOCK_SIZE,
@@ -1452,7 +1452,7 @@ __aicore__ inline void unpad_flashattention_mla(
                             );
                             AscendC::PipeBarrier<PIPE_V>();
                             AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>((EVENT_ID0));
-                            AscendC::DataCopy(pGmTensor[(uint64_t)block_idx * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
+                            AscendC::DataCopy(pGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
                                                 ((uint64_t)subblockIdx * qkM / 2 + splitIdx * mSlice) * qkRoundN],
                                             lpUbufTensor[splitIdx * mSlice * qkRoundN],
                                             AscendC::DataCopyParams(mSplit,
@@ -1535,7 +1535,7 @@ __aicore__ inline void unpad_flashattention_mla(
                         if(nIdx == launchDelay){
                             AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>((EVENT_ID2));
                             AscendC::DataCopy(goUbufTensor,
-                                            oTmpGmTensor[(uint64_t)block_idx * TMP_SIZE * LOCAL_SIZE + kIdx * TMP_SIZET  + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod * loopV+
+                                            oTmpGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE * LOCAL_SIZE + kIdx * TMP_SIZET  + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod * loopV+
                                                             (uint64_t)subblockIdx * qkM / 2 * qkRoundK],
                                             AscendC::DataCopyParams(1,
                                                                     subM * qkRoundK / FLOAT_BLOCK_SIZE,
@@ -1548,7 +1548,7 @@ __aicore__ inline void unpad_flashattention_mla(
                         else{
                             AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>((EVENT_ID2));
                             AscendC::DataCopy(goUbufTensor,
-                                            upoGmTensor[(uint64_t)block_idx * TMP_SIZE + kIdx * TMP_SIZET +
+                                            upoGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + kIdx * TMP_SIZET +
                                                         (uint64_t)subblockIdx * qkM / 2 * qkRoundK],
                                             AscendC::DataCopyParams(1,
                                                                     subM * qkRoundK / FLOAT_BLOCK_SIZE,
@@ -1560,7 +1560,7 @@ __aicore__ inline void unpad_flashattention_mla(
                             AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>((EVENT_ID4));
 
                             AscendC::DataCopy(loUbufTensor,
-                                            oTmpGmTensor[(uint64_t)block_idx * TMP_SIZE * LOCAL_SIZE + kIdx * TMP_SIZET  + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod * loopV +
+                                            oTmpGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE * LOCAL_SIZE + kIdx * TMP_SIZET  + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod * loopV +
                                                             (uint64_t)subblockIdx * qkM / 2 * qkRoundK],
                                             AscendC::DataCopyParams(1,
                                                                     subM * qkRoundK / FLOAT_BLOCK_SIZE,
@@ -1707,7 +1707,7 @@ __aicore__ inline void unpad_flashattention_mla(
                             AscendC::PipeBarrier<PIPE_V>();
                             AscendC::SetFlag<AscendC::HardEvent::V_MTE3>((EVENT_ID2));
                             AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>((EVENT_ID2));
-                                AscendC::DataCopy(upoGmTensor[(uint64_t)block_idx * TMP_SIZE +  kIdx * TMP_SIZET +
+                                AscendC::DataCopy(upoGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE +  kIdx * TMP_SIZET +
                                                 (uint64_t)subblockIdx * qkM / 2 * qkRoundK],
                                                 goUbufTensor,
                                                 AscendC::DataCopyParams(1,

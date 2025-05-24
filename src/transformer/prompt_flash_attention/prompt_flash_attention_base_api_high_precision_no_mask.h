@@ -166,7 +166,7 @@ public:
         uint32_t isMLA = 0;
         using HardwareParams = HardwareInfo<ArchType::ASCEND_V220>;
         static constexpr uint32_t BLOCK_SIZE_COPY = HardwareParams::l1l0BlockSize / sizeof(QKV_DT);
-        for (uint32_t process = block_idx; process < processNum; process = nextProcess) {
+        for (uint32_t process = GetBlockIdx(); process < processNum; process = nextProcess) {
             while (process >= curTotalQBlkNum * qHeads) {
                 curBatch++;
                 preTotalQBlkNum = curTotalQBlkNum;
@@ -180,10 +180,10 @@ public:
                 ppNScalar = PP_NN[mnIbd.nIbd];
                 curTotalQBlkNum += (qSeqlen != 0) ? ((qSeqlen + ppMScalar - 1) / ppMScalar) : 0;
             }
-            nextProcess = process + block_num;
+            nextProcess = process + GetBlockNum();
             if (isTriuMask) {
-                uint32_t currIter = process / block_num;
-                nextProcess = currIter % 2 == 1 ? (currIter + 1) * block_num + block_idx : (currIter + 2) * block_num - 1 - block_idx;
+                uint32_t currIter = process / GetBlockNum();
+                nextProcess = currIter % 2 == 1 ? (currIter + 1) * GetBlockNum() + GetBlockIdx() : (currIter + 2) * GetBlockNum() - 1 - GetBlockIdx();
             }
             if (qSeqlen == 0 || kvSeqlen == 0) {
                 continue;
@@ -348,7 +348,7 @@ public:
                                                                         svRoundN,   // dstStride
                                                                         false);      // enRelu
                         intriParams.quantPre = QuantMode_t::NoQuant;
-                        AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(sGmTensor[(uint64_t)block_idx * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod + splitIdx * ppNScalar], l0cBufTensor[pingpongFlag * L0AB_HALF_BUF_SIZE], intriParams);
+                        AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(sGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod + splitIdx * ppNScalar], l0cBufTensor[pingpongFlag * L0AB_HALF_BUF_SIZE], intriParams);
                         AscendC::SetFlag<AscendC::HardEvent::FIX_M>(pingpongFlag);
                     }
                     AscendC::CrossCoreSetFlag<2, PIPE_FIX>(QK_READY);
@@ -405,7 +405,7 @@ public:
                         AscendC::WaitFlag<AscendC::HardEvent::MTE1_MTE2>(l1PingpongFlag + 4);
                         if (qkM == 1) {
                         AscendC::DataCopy(l1pBufAddrTensor[l1Offset],
-                                        pGmTensor[((uint64_t)block_idx * TMP_SIZE +
+                                        pGmTensor[((uint64_t)GetBlockIdx() * TMP_SIZE +
                                                     (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod) *
                                                     2 / sizeof(QKV_DT) + l1KSplitIdx * nSlice],
                                         AscendC::DataCopyParams(1,                                              // nBurst
@@ -415,7 +415,7 @@ public:
                         } else {
                             if (svRoundN * 2 / sizeof(QKV_DT) < STRIDE_LIMIT) {
                                 AscendC::DataCopy(l1pBufAddrTensor[l1Offset],
-                                                pGmTensor[((uint64_t)block_idx * TMP_SIZE +
+                                                pGmTensor[((uint64_t)GetBlockIdx() * TMP_SIZE +
                                                             (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod) *
                                                             2 / sizeof(QKV_DT) + l1KSplitIdx * nSlice],
                                                 AscendC::Nd2NzParams(1,           // ndNum
@@ -429,7 +429,7 @@ public:
                             } else {
                                 for (uint32_t i = 0; i < qkM; ++i) {
                                     AscendC::DataCopy(l1pBufAddrTensor[l1Offset],
-                                                    pGmTensor[((uint64_t)block_idx * TMP_SIZE +
+                                                    pGmTensor[((uint64_t)GetBlockIdx() * TMP_SIZE +
                                                                 (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod) *
                                                                 2 / sizeof(QKV_DT) + l1KSplitIdx * nSlice],
                                                     AscendC::Nd2NzParams(1,           // ndNum
@@ -507,7 +507,7 @@ public:
                                                                     roundK,   // dstStride
                                                                     false);      // enRelu
                     intriParams.quantPre = QuantMode_t::NoQuant;
-                    AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(oTmpGmTensor[(uint64_t)block_idx * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod], l0cBufTensor[l0cOffset], intriParams);
+                    AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(oTmpGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod], l0cBufTensor[l0cOffset], intriParams);
                     AscendC::SetFlag<AscendC::HardEvent::FIX_M>(l0cPingpongFlag);
                     AscendC::CrossCoreSetFlag<2, PIPE_FIX>(UPDATE_READY);
                     kvPingpongFlag = 1 - kvPingpongFlag;
@@ -657,7 +657,7 @@ public:
         uint32_t processNum = totalQBlkNum * qHeads;
         uint32_t nextProcess = 0;
         uint32_t isMLA = 0;
-        for (uint32_t process = block_idx; process < processNum; process = nextProcess) {
+        for (uint32_t process = GetBlockIdx(); process < processNum; process = nextProcess) {
             while (process >= curTotalQBlkNum * qHeads) {
                 curBatch++;
                 preTotalQBlkNum = curTotalQBlkNum;
@@ -669,7 +669,7 @@ public:
                 ppNScalar = PP_NN[mnIbd.nIbd];
                 curTotalQBlkNum += (qSeqlen != 0) ? ((qSeqlen + ppMScalar - 1) / ppMScalar) : 0;
             }
-            nextProcess = process + block_num;
+            nextProcess = process + GetBlockNum();
             if (qSeqlen == 0 || kvSeqlen == 0) {
                 continue;
             }
@@ -713,7 +713,7 @@ public:
                         uint32_t rowOffset = mInd * mSlice;
                         uint32_t currM = mInd == mEnd - 1 ? subM - rowOffset : mSlice;
                         uint32_t sUbOffset = pingpongFlag * S_DB_SIZE;
-                        uint64_t spGmOffset = (uint64_t)block_idx * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
+                        uint64_t spGmOffset = (uint64_t)GetBlockIdx() * TMP_SIZE + nIdx % vectMod * TMP_SIZE / vectMod +
                                     (uint64_t)subBlockIdx * qkM / 2 * qkRoundN + rowOffset * qkRoundN;
                         if (mInd == 0) {
                             AscendC::WaitEvent(QK_READY);
@@ -752,7 +752,7 @@ public:
                     if (nIdx != launchDelay) {
                         AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(EVENT_ID2);
                         AscendC::DataCopy(loUbufTensor,
-                                            oTmpGmTensor[(uint64_t)block_idx * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod +
+                                            oTmpGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod +
                                                             (uint64_t)subBlockIdx * qkM / 2 * roundK],
                                             AscendC::DataCopyParams(
                                                 1,
@@ -808,7 +808,7 @@ public:
                     } else {
 			            AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(EVENT_ID2);
                         AscendC::DataCopy(goUbufTensor,
-                                            oTmpGmTensor[(uint64_t)block_idx * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod +
+                                            oTmpGmTensor[(uint64_t)GetBlockIdx() * TMP_SIZE + (nIdx - launchDelay) % vectMod * TMP_SIZE / vectMod +
                                                             (uint64_t)subBlockIdx * qkM / 2 * roundK],
                                             AscendC::DataCopyParams(
                                                 1,
