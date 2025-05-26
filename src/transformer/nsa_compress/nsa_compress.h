@@ -50,6 +50,7 @@ public:
             } else {
                 coreInfo.coreSeqIdx = actseqlensGm.GetValue(coreInfo.coreBatchIdx);
                 coreInfo.coreBatchIdx++;
+                subTiling.subSeqLen = tiling.maxSeqLen;
                 ResetOverlapContext();
             }
         }
@@ -68,6 +69,7 @@ public:
             tiling.compressStride = tilingData.CompressStride;
             tiling.compressKvSize = tilingData.HeadNum * tilingData.HeadDim;
             tiling.maxOverlapNum = tilingData.MaxOverlap;
+            tiling.maxSeqLen = tilingData.BlocksNums;
         }
 
         int32_t blockId = AscendC::GetBlockIdx();
@@ -121,7 +123,8 @@ public:
             sampleLenth -= actseqlensGm.GetValue(this->coreInfo.coreBatchIdx - 1);
             coreInSampleOffset -= actseqlensGm.GetValue(this->coreInfo.coreBatchIdx - 1);
         }
-        subKvSampleOffset = coreInSampleOffset;
+        this->subTiling.subKvSampleOffset = coreInSampleOffset;
+        overlapMgt.overlapIdx = 0;
         // 每个context指向当前core压缩的前overlap个compress_token sample offset
         for (int idx = 0; idx < overlapMgt.overlapNum; idx++) {
             // 设置每个overlap 的sample offset
@@ -223,6 +226,8 @@ public:
             // Reduce后已更新，此处不需要再更新；需要更新（token_processing_lenth|compress_token_in_sample_pos|token_state)
             overlapMgt.seqContext[dstOverlapIdx].UpdateCompletedCompressTokenMetadata(
                 &curCompressMeta, remainingSubKvLen - remainingLenth, overlapMgt.overlapNum, &(this->tiling));
+
+            overlapMgt.UpdateOverlapIdx(1);
         }
     }
 
@@ -308,7 +313,6 @@ private:
 
     using OverlapMgt = struct OverlapBufferManager_st;
     OverlapMgt overlapMgt;
-    int32_t subKvSampleOffset = 0;
 };
 
 
@@ -352,16 +356,15 @@ template <typename T> __aicore__ inline void KernelNASCompress<T>::CopyIn()
     int32_t copySeqLenth;
     int32_t sampleRemainSeqLenth = overlapMgt.seqContext[0].sampleContext.GetSampleRemainCopyLenth();
     if (sampleRemainSeqLenth < subTiling.subSeqLen) {
-        copySeqLenth = sampleRemainSeqLenth;
+        subTiling.subSeqLen = sampleRemainSeqLenth;
         overlapMgt.seqContext[0].sampleContext.UpdateSampleRemainCopyLenth(0);
     } else {
-        copySeqLenth = subTiling.subSeqLen;
         overlapMgt.seqContext[0].sampleContext.UpdateSampleRemainCopyLenth(sampleRemainSeqLenth - subTiling.subSeqLen);
     }
 
     AscendC::DataCopy(
         kvCacheLocal, kvGm[block_start],
-        AscendC::DataCopyParams(copySeqLenth, coreInfo.coreHeadNums * tiling.headDim * sizeof(T) / 32,
+        AscendC::DataCopyParams(subTiling.subSeqLen, coreInfo.coreHeadNums * tiling.headDim * sizeof(T) / 32,
                                 (tiling.headNum - coreInfo.coreHeadNums) * tiling.headDim * sizeof(T) / 32, 0));
 
     inQueueKvFp16.EnQue(kvCacheLocal);
@@ -430,67 +433,75 @@ template <typename T> __aicore__ inline void KernelNASCompress<T>::Compute()
     inQueueKvFp16.FreeTensor(kvCacheLocal);
 
     // 1. 依次遍历每个overlap区域
-    for (int i = overlapMgt.overlapIdx; i < overlapMgt.overlapNum; i++) {
-        int32_t result =
-            overlapMgt.CheckSubTilingOverlap(i, this->coreInfo.coreBatchIdx, subKvSampleOffset,
-                                             this->subTiling.subSeqLen, &(this->subTiling), &(this->coreInfo));
+    uint32_t curOverlapIdx = overlapMgt.overlapIdx;
+    for (int i = 0; i < overlapMgt.overlapNum; i++) {
+        uint32_t dstOverlapIdx = (curOverlapIdx + i) % overlapMgt.overlapNum;
+        int32_t result = overlapMgt.CheckSubTilingOverlap(dstOverlapIdx, this->coreInfo.coreBatchIdx,
+                                                          this->subTiling.subKvSampleOffset, this->subTiling.subSeqLen,
+                                                          &(this->subTiling), &(this->coreInfo));
         if (HAS_OVERLAP == result) {
             uint32_t subKvOffset = 0;
             // 确定overlap 和 sub_kv 交集, subKvOffset
             uint32_t remainingSubKvLen = this->subTiling.subSeqLen;
-            uint32_t compressTokenRemainingOffset = overlapMgt.seqContext[i].GetPreserveSamplePosDuringOverlap() +
-                                                    overlapMgt.seqContext[i].GetProcessingLenth();
-            if (subKvSampleOffset >= compressTokenRemainingOffset) {
+            uint32_t compressTokenRemainingOffset =
+                overlapMgt.seqContext[dstOverlapIdx].GetPreserveSamplePosDuringOverlap() +
+                overlapMgt.seqContext[dstOverlapIdx].GetProcessingLenth();
+            if (this->subTiling.subKvSampleOffset >= compressTokenRemainingOffset) {
                 subKvOffset = 0;
             } else {
-                subKvOffset = (compressTokenRemainingOffset - subKvSampleOffset) * this->subTiling.GetSubTilingKvDim();
-                remainingSubKvLen = this->subTiling.subSeqLen - (compressTokenRemainingOffset - subKvSampleOffset);
+                subKvOffset = (compressTokenRemainingOffset - this->subTiling.subKvSampleOffset) *
+                              this->subTiling.GetSubTilingKvDim();
+                remainingSubKvLen =
+                    this->subTiling.subSeqLen - (compressTokenRemainingOffset - this->subTiling.subKvSampleOffset);
             }
 
             // 确定overlap 和 sub_kv 交集, 用于mul && reduce.
-            uint32_t remainingLenth = overlapMgt.seqContext[i].GetRemainingLenth();
+            uint32_t remainingLenth = overlapMgt.seqContext[dstOverlapIdx].GetRemainingLenth();
             uint32_t reduceToken = Min(remainingSubKvLen, remainingLenth);
 
             // 依次处理每一行
-            VecMulBlkMats(i, subKvOffset, reduceToken);
+            VecMulBlkMats(dstOverlapIdx, subKvOffset, reduceToken);
 
             if (reduceToken > 1) {
                 ReduceBlock(this->subResultLocal, reduceToken);
                 pipe_barrier(PIPE_V);
             }
 
-            CompressState beforeState = overlapMgt.seqContext[i].GetCompressState();
+            CompressState beforeState = overlapMgt.seqContext[dstOverlapIdx].GetCompressState();
             // 确定overlap最新compress token metadata
-            int32_t ret =
-                overlapMgt.seqContext[i].UpdateCompressTokenMetadata(&(this->tiling), &(this->subTiling), reduceToken);
+            int32_t ret = overlapMgt.seqContext[dstOverlapIdx].UpdateCompressTokenMetadata(
+                &(this->tiling), &(this->subTiling), reduceToken);
             if (ret == NSAFAILED) {
                 return;
             }
-            overlapMgt.seqContext[i].UpdateSampleContext(&(this->subTiling), &(this->tiling), reduceToken);
+            overlapMgt.seqContext[dstOverlapIdx].UpdateSampleContext(&(this->subTiling), &(this->tiling), reduceToken);
 
             // 根据状态决定是缓存中间结果还是更新最终结果
-            UpdateResult(i, remainingLenth, beforeState, remainingSubKvLen);
+            UpdateResult(dstOverlapIdx, remainingLenth, beforeState, remainingSubKvLen);
         }
     }
-    subKvSampleOffset += this->subTiling.subSeqLen;
+    this->subTiling.subKvSampleOffset += this->subTiling.subSeqLen;
     return;
 }
 
 template <typename T> __aicore__ inline void KernelNASCompress<T>::CopyOut()
 {
-    if (!outQueCompressKv.HasTensorInQue() || coreInfo.coreCompressIdx == coreInfo.coreCompressNum) {
+    if (!outQueCompressKv.HasTensorInQue()) {
         // 未压缩成功，直接返回
         return;
     }
 
     // 成功压缩一个compress token. 数据UB->GM
     AscendC::LocalTensor<T> compressKvCacheLocal = outQueCompressKv.DeQue<T>();
-    uint32_t compress_offset = coreInfo.coreCompressOffset + coreInfo.coreCompressIdx * tiling.headNum * tiling.headDim;
-    pipe_barrier(PIPE_ALL);
-    AscendC::DataCopy(compressKvGm[compress_offset], compressKvCacheLocal, coreInfo.coreCompressSize);
-    pipe_barrier(PIPE_ALL);
+    if (coreInfo.coreCompressIdx < coreInfo.coreCompressNum) {
+        uint32_t compressOffset =
+            coreInfo.coreCompressOffset + coreInfo.coreCompressIdx * tiling.headNum * tiling.headDim;
+        pipe_barrier(PIPE_ALL);
+        AscendC::DataCopy(compressKvGm[compressOffset], compressKvCacheLocal, coreInfo.coreCompressSize);
+        pipe_barrier(PIPE_ALL);
+        coreInfo.coreCompressIdx += 1;
+    }
     outQueCompressKv.FreeTensor(compressKvCacheLocal);
-    coreInfo.coreCompressIdx += 1;
 }
 
 } // namespace NASCompress

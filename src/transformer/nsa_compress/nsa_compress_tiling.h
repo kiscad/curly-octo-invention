@@ -33,6 +33,7 @@ struct NSACompressTiling_st {
 
     uint32_t totalCompressSize = 0;
     uint32_t maxOverlapNum;
+    uint32_t maxSeqLen = 0; // tiling计算的最大可搬运seqLen
 };
 
 struct CompSingleCoreInfo {
@@ -52,6 +53,7 @@ struct SubTilingInfo_st {
     uint32_t subHeadNum = 0;
     uint32_t subHeadDim = 0;
     uint32_t subCompressKvSize = 0;
+    uint32_t subKvSampleOffset = 0;
 
     __aicore__ inline uint32_t GetSubTokenLen()
     {

@@ -83,7 +83,7 @@ protected:
         actSeqLenType = *actSeqLenTypePtr;
 
         weightSize = compressBlockSize * headNum;
-        maxOverlap = compressBlockSize / compressStride + 1u;
+        maxOverlap = 2u * (compressBlockSize + compressStride - 1u) / compressStride - 1u;
         return true;
     }
 
