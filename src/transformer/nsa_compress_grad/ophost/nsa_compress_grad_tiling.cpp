@@ -100,7 +100,7 @@ ge::graphStatus NsaCompressGradTiling::DoOpTiling()
     auto batchSize = 1;
     const auto& actSeqLenShape = context_->GetOptionalInputShape(INDEXTHREE);
     if (actSeqLenShape != nullptr) {
-        batchSize = static_cast<uint32_t>(actSeqLenShape->GetStorageShape().GetDim(INDEXZERO)) - 1;
+        batchSize = static_cast<uint32_t>(actSeqLenShape->GetStorageShape().GetDim(INDEXZERO));
     }
 
     auto attrs = context_->GetAttrs();
