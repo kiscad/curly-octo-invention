@@ -29,6 +29,7 @@ static const int64_t DN_S1_128 = 128L;
 static const uint32_t NUM_10 = 10;
 static const uint32_t DIM_NUM_2 = 2;
 static const uint32_t DIM_NUM_3 = 3;
+static const int64_t ALIGNED_NUM_8 = 8L;
 static const int64_t NUM_64 = 64L;
 static const int64_t NUM_128 = 128L;
 static const int64_t NUM_192 = 192L;
@@ -466,6 +467,7 @@ protected:
     bool hasPse = false;
     bool hasAttenMask = false;
     bool hasDropOut = false;
+    bool dropMaskOuter = false;
     bool splitS2 = true;
     bool regbase = false;
 
@@ -473,6 +475,7 @@ protected:
     FlashAttentionScoreSimplifiedTilingData *tilingData = context_->GetTilingData<FlashAttentionScoreSimplifiedTilingData>();
     InputParamsRegbase *inputParamsRegbase_ = &tilingData->inputParamsRegbase;
     MultiCoreParamsRegbase *multiCoreParamsRegbase_ = &tilingData->multiCoreParamsRegbase;
+    DropmaskParamsRegbase *dropmaskParamsRegbase_ = &tilingData->dropmaskParamsRegbase;
 };
 
 ge::graphStatus FlashAttentionScoreConstTiling::CheckContext()
@@ -1129,6 +1132,10 @@ bool FlashAttentionScoreConstTiling::AnalyzeDropOptionalInput()
     auto dropMaskShape = context_->GetOptionalInputShape(DROP_MASK_INPUT_INDEX);
     auto dropMaskInput = context_->GetOptionalInputDesc(DROP_MASK_INPUT_INDEX);
     if (dropMaskInput != nullptr && dropMaskShape != nullptr && dropMaskShape->GetStorageShape().GetDimNum() != 0) {
+        if (!hasDropOut) {
+            OPS_LOG_E(context_, "Dropmask parameter is invalid, please check keepProb.");
+            return false;
+        }
         auto dropMaskDtype = dropMaskInput->GetDataType();
         OPS_ERR_IF(dropMaskDtype != ge::DT_UINT8,
                    OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid dropMask dtype[%s], only support uint8.",
@@ -1156,13 +1163,14 @@ bool FlashAttentionScoreConstTiling::AnalyzeDropOptionalInput()
                       shapeSize, dropMaskShapeSize);
             return false;
         }
-        hasDropOut = true;
+        dropMaskOuter = true;
     }
 
     // if s2Size algined to 8, then no need dropMaskOp to transfer dropMask from bit to byte format
-    inputParamsRegbase_->set_needDropMaskOp(static_cast<uint8_t>(hasDropOut && s2Size % 8 != 0));
+    inputParamsRegbase_->set_dropMaskOuter(static_cast<uint8_t>(dropMaskOuter));
+    inputParamsRegbase_->set_needDropMaskOp(static_cast<uint8_t>(dropMaskOuter && s2Size % ALIGNED_NUM_8 != 0));
     if (tilingKeyLayout == LayoutType::LAYOUT_TND) {
-        auto needDropMaskOp = (hasDropOut) && (s2Size % 8 != 0 || bSize > 1);
+        auto needDropMaskOp = (dropMaskOuter) && (s2Size % ALIGNED_NUM_8 != 0 || bSize > 1);
         inputParamsRegbase_->set_needDropMaskOp(static_cast<uint8_t>(needDropMaskOp));
     }
     return true;
@@ -1246,8 +1254,8 @@ bool FlashAttentionScoreConstTiling::AnalyzeOptionalInput()
     OPS_ERR_IF(!AnalyzePseOptionalInput() || !AnalyzeAttenOptionalInput() || !AnalyzeDropOptionalInput() ||
                !AnalyzeFp8OptionalInput(),
                OPS_REPORT_VECTOR_INNER_ERR(opName, "Analyze Optional Input error."), return false);
-    OPS_LOG_D(context_, "hasPse: %d, hasAttenMask: %d, hasDropOut: %d.", hasPse,
-              hasAttenMask, hasDropOut);
+    OPS_LOG_D(context_, "hasPse: %d, hasAttenMask: %d, hasDropOut: %d, dropMaskouter %d.",
+              hasPse, hasAttenMask, hasDropOut, dropMaskOuter);
     return true;
 }
 
@@ -2828,7 +2836,72 @@ protected:
     }
 };
 
+class FlashAttentionScoreTilingDropMaskRegbase : public FlashAttentionScoreConstTiling {
+public:
+    explicit FlashAttentionScoreTilingDropMaskRegbase(gert::TilingContext *context) :
+        FlashAttentionScoreConstTiling(context)
+    {
+        // manually initialize tiling data in hostapi scenario
+        OPS_ERR_IF(memset_s(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity(), 0,
+                            context_->GetRawTilingData()->GetCapacity()) != EOK,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to memset tiling data"), return;);
+    }
+    ~FlashAttentionScoreTilingDropMaskRegbase() override = default;
 
+protected:
+    ge::graphStatus DoOpTiling() override
+    {
+        if (inputParamsRegbase_->get_needDropMaskOp() == 0) {
+            return ge::GRAPH_PARAM_INVALID;
+        }
+
+        int64_t shapeTotalSize = inputParamsRegbase_->get_bSize() * inputParamsRegbase_->get_n2Size() *
+                                 inputParamsRegbase_->get_gSize() * inputParamsRegbase_->get_s1Size() *
+                                 inputParamsRegbase_->get_s2Size();
+        auto layoutType = inputParamsRegbase_->get_layoutType();
+        if (layoutType == static_cast<uint8_t>(LayoutType::LAYOUT_TND)) {
+            for (auto i = 0; i < bSize; i++) {
+                dropTotalSize += (actualSeqLenData[i] * actualSeqLenKvData[i]);
+            }
+            shapeTotalSize = inputParamsRegbase_->get_n2Size() * inputParamsRegbase_->get_gSize() * dropTotalSize;
+            OPS_LOG_D(context_, "shapeTotalSize %ld dropTotalSize %ld.", shapeTotalSize, dropTotalSize);
+        }
+        // 保证每核计算数据量256倍数，2048表示bit位，256 * 8
+        const int64_t ubCalFactor = 2048;
+        int64_t shapeSplitCoreSize = CeilDivision(shapeTotalSize, ubCalFactor);
+        int64_t shapeSingleCoreSize = CeilDivision(shapeSplitCoreSize, static_cast<int64_t>(aivNum));
+
+        // ub能计算的最大元素数, 向下对齐
+        // 单次ub计算量为x个元素,空间占用：x/8 * 1 [1个 uint8]+ 2x * 2[2个fp16,select的src和res] + x * 1 [1个uint8]共6份
+        int64_t baseUbCalSize = AlignDown(CeilDivision(static_cast<int64_t>(aicoreParams_.ubSize), 6L), ubCalFactor);
+        baseUbCalSize = std::min(baseUbCalSize, shapeSingleCoreSize * ubCalFactor);
+        // ub 的外层循环次数
+        int64_t multiCoreFactorSize = CeilDivision(shapeSingleCoreSize * ubCalFactor, baseUbCalSize);
+        shapeTotalSize = AlignUp(shapeTotalSize, GM_ALIGN);
+
+        dropmaskParamsRegbase_->set_shapeTotalSize(shapeTotalSize);
+        dropmaskParamsRegbase_->set_multiCoreFactorSize(static_cast<int32_t>(multiCoreFactorSize));
+        dropmaskParamsRegbase_->set_multiCoreTotalSize(CeilDivision(shapeSplitCoreSize * ubCalFactor, baseUbCalSize));
+        dropmaskParamsRegbase_->set_baseUbCalSize(static_cast<int32_t>(baseUbCalSize));
+        return ge::GRAPH_PARAM_INVALID;
+    }
+
+    uint64_t GetTilingKey() const override
+    {
+        return 0UL;
+    }
+
+    ge::graphStatus GetWorkspaceSize() override
+    {
+        return ge::GRAPH_SUCCESS;
+    }
+
+    void CalcS1S2BasicBlock() override {}
+
+    void CalcDBasicBlock() override {}
+};
+
+REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingDropMaskRegbase, 81);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingVarLenConst, 82);
 REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1S2Const, 83);
 } // namespace FA

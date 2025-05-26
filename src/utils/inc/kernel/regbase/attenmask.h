@@ -19,7 +19,6 @@
 #include "util_regbase.h"
 
 namespace regbaseutil {
-constexpr static uint16_t regBytes = 256;
 enum class AttenMaskCompressMode {
     NO_COMPRESS_MODE = 0,
     LEFT_UP_CAUSAL_MODE = 1,

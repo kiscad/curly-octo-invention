@@ -34,12 +34,16 @@ constexpr static uint32_t PHILOX_CONST_MUL_0 = 0xD2511F53;
 constexpr static uint32_t PHILOX_CONST_MUL_1 = 0xCD9E8D57;
 constexpr static uint32_t PHILOX_CONST_KEY_ADD_0 = 0x9E3779B9;
 constexpr static uint32_t PHILOX_CONST_KEY_ADD_1 = 0xBB67AE85;
+constexpr static uint32_t OFFSET_64 = 64;
+constexpr static uint32_t OFFSET_32 = 32;
 
 struct DropMaskInfo {
     int64_t seed;
     int64_t offset;
     float keepProb;
     uint8_t keepProbUint8;
+    uint8_t dropMaskOuter;
+    bool boolMode;
 };
 #ifndef __CCE_KT_TEST__
 template <bool hasDrop>
@@ -244,6 +248,152 @@ __aicore__ inline void GenDropMask(TBuf<> &dropMaskBuf, TBuf<> &maskIndexBuf, Ru
     if constexpr (hasDrop == true) {
         int64_t dropMaskOffset = ComputeDropOffset<hasDrop>(runInfo, constInfo, dropMaskInfo);
         GenDropMask(dropMaskBuf, maskIndexBuf, dropMaskOffset, runInfo, constInfo, dropMaskInfo);
+        return;
+    }
+}
+
+__aicore__ inline void BoolCopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTensor<uint8_t> &srcTensor,
+    int64_t srcOffset, uint32_t s1Size, uint32_t s2Size, int64_t totalS2Size, int64_t s2BaseSize)
+{
+    if (s1Size == 0 || s2Size == 0) {
+        return;
+    }
+    uint32_t alignedS2Size = CeilDiv(s2Size, blockBytes) * blockBytes;
+    DataCopyParams dataCopyParams;
+    dataCopyParams.blockCount = s1Size;
+    dataCopyParams.blockLen = CeilDiv(s2Size, blockBytes);
+    dataCopyParams.dstStride = CeilDiv(s2BaseSize, blockBytes) - dataCopyParams.blockLen;
+    if (totalS2Size % blockBytes == 0) {
+        dataCopyParams.srcStride = (totalS2Size - s2Size) / blockBytes;
+        DataCopy(dstTensor, srcTensor[srcOffset], dataCopyParams);
+    } else {
+        dataCopyParams.blockLen = s2Size;
+        dataCopyParams.srcStride = totalS2Size - s2Size;
+        DataCopyPadParams dataCopyPadParams;
+        DataCopyPad(dstTensor, srcTensor[srcOffset], dataCopyParams, dataCopyPadParams);
+    }
+}
+
+__aicore__ inline void Bit2Int8CopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTensor<uint8_t> &srcTensor,
+    int64_t srcOffset, uint32_t s1Size, uint32_t s2Size, int64_t totalS2Size, int64_t s2BaseSize)
+{
+    if (s1Size == 0 || s2Size == 0) {
+        return;
+    }
+    DataCopyParams dataCopyParams;
+    dataCopyParams.blockCount = s1Size;
+    dataCopyParams.blockLen = CeilDiv(s2Size / byteBitRatio, blockBytes);
+    dataCopyParams.dstStride = CeilDiv(s2BaseSize / byteBitRatio, blockBytes) - dataCopyParams.blockLen;
+    if (totalS2Size / byteBitRatio % blockBytes == 0) {
+        dataCopyParams.srcStride =
+            (totalS2Size / byteBitRatio - dataCopyParams.blockLen * blockBytes) / blockBytes;
+        DataCopy(dstTensor, srcTensor[srcOffset / byteBitRatio], dataCopyParams);
+    } else {
+        dataCopyParams.blockLen = CeilDiv(s2Size, byteBitRatio);
+        dataCopyParams.srcStride = (totalS2Size - s2Size) / byteBitRatio;
+        DataCopyPadParams dataCopyPadParams;
+        dataCopyPadParams.isPad = true;
+        dataCopyPadParams.rightPadding = 0;
+        dataCopyPadParams.paddingValue = 0;
+        DataCopyPad(dstTensor, srcTensor[srcOffset / byteBitRatio], dataCopyParams, dataCopyPadParams);
+    }
+}
+
+template <bool hasDrop>
+__aicore__ inline int64_t ComputeOuterDropOffset(RunInfo &runInfo, ConstInfo &constInfo, DropMaskInfo &dropMaskInfo)
+{
+    if constexpr (hasDrop == true) {
+        // boidx * n2 * g* s1 * s2
+        int64_t bOffset = runInfo.b1SSOffset * constInfo.n2G;
+        // n2oIdx * g * s1 *s2
+        int64_t n2Offset = runInfo.n2oIdx * constInfo.gSize * runInfo.s1SizeThisBatch * runInfo.s2SizeThisBatch;
+        // goIdx * s1 * s2
+        int64_t gOffset = runInfo.goIdx * runInfo.s1SizeThisBatch * runInfo.s2SizeThisBatch;
+        // s1oIdx * s1BaseSize * s2Size
+        int64_t s1Offset = (runInfo.s1oIdx * constInfo.s1BaseSize + runInfo.vecCoreOffset) * runInfo.s2SizeThisBatch;
+        // s2StartIdx + s2index * s2BaseNratioSize
+        int64_t s2Offset = runInfo.s2StartIdx + runInfo.s2LoopCount * constInfo.s2BaseSize;
+        return bOffset + n2Offset + gOffset + s1Offset + s2Offset;
+    } else {
+        return 0;
+    }
+}
+
+__aicore__ inline void DropMaskBool2Bit(LocalTensor<uint8_t> &dstTensor, LocalTensor<uint8_t> &srcTensor,
+                                        int32_t halfS1RealSize, int64_t s2BaseSize)
+{
+    uint64_t srcUb = srcTensor.GetPhyAddr();
+    uint64_t dstUb = dstTensor.GetPhyAddr();
+    uint16_t rowNumEachLoop = regBytes / static_cast<uint16_t>(s2BaseSize);
+    uint16_t halfS1RealSizeLoop = static_cast<uint16_t>(halfS1RealSize) + 1;
+    uint16_t loopCount = halfS1RealSizeLoop / rowNumEachLoop;
+
+    __VEC_SCOPE__
+    {
+        RegTensor<uint32_t> vreg_drop;
+        MaskReg vreg_cmp;
+        MaskReg preg_all = CreateMask<uint8_t, MaskPattern::ALL>();
+
+        for (uint16_t i = 0; i < loopCount; ++i) {
+            DataCopy<uint32_t, MicroAPI::PostLiteral::POST_MODE_UPDATE>(
+                    vreg_drop, (__ubuf__ uint32_t *&)srcUb, OFFSET_64);
+            RegTensor<uint8_t> vreg_tmp = (RegTensor<uint8_t> &)vreg_drop;
+            CompareScalar<uint8_t, CMPMODE::EQ>(vreg_cmp, vreg_tmp, 1, preg_all);
+            DataCopy<uint32_t, MicroAPI::PostLiteral::POST_MODE_UPDATE>(
+                    (__ubuf__ uint32_t *&)dstUb, vreg_cmp, OFFSET_32);
+        }
+    }
+}
+
+__aicore__ inline void DropMaskPadDel(LocalTensor<uint8_t> &dstTensor, LocalTensor<uint8_t> &srcTensor,
+                                      int32_t halfS1RealSize, int64_t s2BaseSize)
+{
+    uint64_t srcUb = srcTensor.GetPhyAddr();
+    uint64_t dstUb = dstTensor.GetPhyAddr();
+    uint16_t loopCount = (static_cast<uint16_t>(halfS1RealSize) + 1) / 2;
+
+    __VEC_SCOPE__
+    {
+        MaskReg preg1;
+        MaskReg preg2;
+        MaskReg preg3;
+        MaskReg preg4;
+
+        for (uint16_t i = 0; i < loopCount; ++i) {
+            DataCopy<uint32_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::MaskDist::DIST_US>(
+                    preg1, (__ubuf__ uint32_t *&)srcUb, OFFSET_32);
+            DataCopy<uint32_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::MaskDist::DIST_US>(
+                    preg2, (__ubuf__ uint32_t *&)srcUb, OFFSET_32);
+            MaskDeInterleave<uint8_t>(preg3, preg4, preg1, preg2);
+            DataCopy<uint32_t, MicroAPI::PostLiteral::POST_MODE_UPDATE>(
+                    (__ubuf__ uint32_t *&)dstUb, preg3, OFFSET_32);
+        }
+    }
+}
+
+template <bool hasDrop>
+__aicore__ inline void CopyInDropOuter(TBuf<> &dropMaskBuf, TQue<QuePosition::VECIN, 1> &dropMaskInQue,
+    GlobalTensor<uint8_t>& srcTensor, RunInfo &runInfo, ConstInfo &constInfo, DropMaskInfo &dropMaskInfo)
+{
+    if constexpr (hasDrop == true) {
+        int64_t dropMaskOffset = ComputeOuterDropOffset<hasDrop>(runInfo, constInfo, dropMaskInfo);
+        LocalTensor<uint8_t> dropTensor = dropMaskBuf.template Get<uint8_t>();
+        LocalTensor<uint8_t> dropMaskUb = dropMaskInQue.template AllocTensor<uint8_t>();
+        if (unlikely(dropMaskInfo.boolMode)) {
+            BoolCopyIn(dropMaskUb, srcTensor, dropMaskOffset, runInfo.halfS1RealSize, runInfo.s2RealSize,
+                       runInfo.s2SizeThisBatch, constInfo.s2BaseSize);
+            dropMaskInQue.template EnQue(dropMaskUb);
+            dropMaskInQue.template DeQue<uint8_t>();
+            // uint8 to uint1
+            DropMaskBool2Bit(dropTensor, dropMaskUb, runInfo.halfS1RealSize, constInfo.s2BaseSize);
+        } else {
+            Bit2Int8CopyIn(dropMaskUb, srcTensor, dropMaskOffset, runInfo.halfS1RealSize, runInfo.s2RealSize,
+                           runInfo.s2SizeThisBatch, constInfo.s2BaseSize);
+            dropMaskInQue.template EnQue(dropMaskUb);
+            dropMaskInQue.template DeQue<uint8_t>();
+            DropMaskPadDel(dropTensor, dropMaskUb, runInfo.halfS1RealSize, constInfo.s2BaseSize);
+        }
+        dropMaskInQue.template FreeTensor(dropMaskUb);
         return;
     }
 }

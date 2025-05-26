@@ -16,6 +16,7 @@
 #ifndef FLASH_ATTENTION_SCORE_ENTRY_310_H_
 #define FLASH_ATTENTION_SCORE_ENTRY_310_H_
 #include "flash_attention_score_s1s2_const.h"
+#include "flash_attention_score_drop_mask_adapter_regbase.h"
 #include "matmul_modules/fa_flag_data.h"
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -44,21 +45,27 @@
     } while (0)
 #else // VECTOR 实现
 
-#define REGBASE_COPY_TILING_DATA(tiling)                                                                               \
+#define REGBASE_COPY_TILING_DATA(tiling)                                                                       \
     GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreSimplifiedTilingData, tilingDataIn, tiling);                \
     const FlashAttentionScoreSimplifiedTilingData *__restrict tilingData = &tilingDataIn;                      \
 
 #define INVOKE_FA_OP_IMPL(templateClass, vec1ResultSize, qkvSize, ...)                                         \
     do {                                                                                                       \
-        REGBASE_COPY_TILING_DATA(tiling);                                                                              \
+        __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                    \
+        REGBASE_COPY_TILING_DATA(tiling);                                                                      \
         TPipe tPipe;                                                                                           \
+        if (tilingData->inputParamsRegbase.needDropMaskOp) {                                                   \
+            FlashAttentionScoreDropMaskAdapterRegbase dropMaskAdapter;                                         \
+            dropMaskAdapter.Init(dropMask, user, tilingData, &tPipe);                                          \
+            dropMaskAdapter.Process();                                                                         \
+            tPipe.Reset();                                                                                     \
+        }                                                                                                      \
         templateClass<__VA_ARGS__> op;                                                                         \
         TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing;                                                          \
         TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong;                                                          \
         tPipe.InitBuffer(vec1ScmPing, 1, vec1ResultSize);                                                      \
         tPipe.InitBuffer(vec1ScmPong, 1, vec1ResultSize);                                                      \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);             \
-        __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                    \
         op.Init(query, key, value, pse, dropMask, paddingMask, attenMask, prefix, actualSeqLengths,            \
                 actualSeqLengthsKv, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut, user, vec1ScmPing,       \
                 vec1ScmPong, tilingData, &tPipe);                                                              \

@@ -22,6 +22,7 @@ using AscendC::TQue;
 using AscendC::QuePosition;
 
 namespace regbaseutil {
+constexpr static uint16_t regBytes = 256;
 enum class VselrIndexEnum {GT_64_AND_LTE_128_INDEX = 0, GT_0_AND_LTE_64_INDEX = 1};
 enum class DTemplateType {
     Aligned16 = 16,

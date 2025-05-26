@@ -86,8 +86,8 @@ public:
     uint8_t implMode;  // 0: high precise, 1: high performance, 2: invalid line high precise
     uint8_t sparseType;
     uint8_t needDropMaskOp;
+    uint8_t dropMaskOuter;
     uint8_t pseEncodeType;
-    uint8_t rsv;
     uint16_t remain;
     uint32_t attenMaskS2Size;
     uint32_t pseType;
@@ -198,13 +198,13 @@ public:
 
     void set_needDropMaskOp(uint8_t needDropMaskOp) {this->needDropMaskOp = needDropMaskOp;}
 
+    uint8_t get_dropMaskOuter() const {return dropMaskOuter;}
+
+    void set_dropMaskOuter(uint8_t dropMaskOuter) {this->dropMaskOuter = dropMaskOuter;}
+
     uint8_t get_pseEncodeType() const {return pseEncodeType;}
 
     void set_pseEncodeType(uint8_t pseEncodeType) {this->pseEncodeType = pseEncodeType;}
-
-    uint8_t get_rsv() const {return rsv;}
-
-    void set_rsv(uint8_t rsv) {this->rsv = rsv;}
 
     uint16_t get_remain() const {return remain;}
 

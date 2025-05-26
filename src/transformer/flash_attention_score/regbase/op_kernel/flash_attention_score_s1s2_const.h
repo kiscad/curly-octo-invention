@@ -377,6 +377,7 @@ protected:
     /* =====================UB变量==================== */
     TBuf<> dropMaskBuf;
     TBuf<> dropMaskIndexBuf;
+    TQue<QuePosition::VECIN, 1> dropMaskInQue;
 
     TBuf<> commonTBuf; // common的复用空间
 
@@ -469,6 +470,8 @@ protected:
     uint64_t b1SSOffset;
     uint64_t b1SSOffsetAlign16;
     int64_t dBasicBlock;
+    // dropmask outer
+    bool dropMaskUnAligned = false;
 };
 
 S1S2_TEMPLATE
@@ -545,6 +548,14 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitInp
     this->deScaleKGm.SetGlobalBuffer((__gm__ float *)deqScaleK);
     this->deScaleVGm.SetGlobalBuffer((__gm__ float *)deqScaleV);
     this->pseSlope = pse;
+
+    this->dropMaskUnAligned = this->tilingData->inputParamsRegbase.needDropMaskOp == 1;
+    if (this->dropMaskUnAligned) {
+        this->dropMaskGm.SetGlobalBuffer(workspace);
+        workspace += this->tilingData->dropmaskParamsRegbase.shapeTotalSize;
+    } else {
+        this->dropMaskGm.SetGlobalBuffer((__gm__ uint8_t *)dropMask);
+    }
 
     this->attenMaskGmInt.SetGlobalBuffer((__gm__ uint8_t *)attenMask);
     this->softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmaxMax);
@@ -638,6 +649,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitBuf
             }
 
             if constexpr (hasDrop) {
+                if constexpr (!IsSameType<INPUT_T, float>::value || !containAllOptionalInput) {
+                    this->pipe->InitBuffer(this->dropMaskInQue, 1, 8192);
+                }
                 this->pipe->InitBuffer(this->dropMaskIndexBuf, 2048);
                 this->pipe->InitBuffer(this->dropMaskBuf, 1024);
             }
@@ -801,15 +815,15 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
     }
 
     if constexpr (hasPse == true) {
-        this->pseInfo.pseLayoutType = this->tilingData->inputParamsRegbase.pseShapeType;
-        this->pseInfo.pseType = this->tilingData->inputParamsRegbase.pseType;
-        this->pseInfo.pseBSize = this->tilingData->inputParamsRegbase.pseBSize;
-        this->pseInfo.pseS1Size = this->tilingData->inputParamsRegbase.pseS1Size;
-        this->pseInfo.pseS2Size = this->tilingData->inputParamsRegbase.pseS2Size;
-        this->pseInfo.pseEncodeType = (uint32_t)this->tilingData->inputParamsRegbase.pseEncodeType;
+        this->pseInfo.pseLayoutType = inputParamsRegbase.pseShapeType;
+        this->pseInfo.pseType = inputParamsRegbase.pseType;
+        this->pseInfo.pseBSize = inputParamsRegbase.pseBSize;
+        this->pseInfo.pseS1Size = inputParamsRegbase.pseS1Size;
+        this->pseInfo.pseS2Size = inputParamsRegbase.pseS2Size;
+        this->pseInfo.pseEncodeType = (uint32_t)inputParamsRegbase.pseEncodeType;
         this->pseInfo.pseStride = pseInfo.pseLayoutType == pse1S2 ? 0 : s2BaseSize;
-        this->pseInfo.qStartIdx = this->tilingData->inputParamsRegbase.qStartIdx;
-        this->pseInfo.kvStartIdx = this->tilingData->inputParamsRegbase.kvStartIdx;
+        this->pseInfo.qStartIdx = inputParamsRegbase.qStartIdx;
+        this->pseInfo.kvStartIdx = inputParamsRegbase.kvStartIdx;
         if (inputParamsRegbase.pseShapeType == pse1S2) {
             constInfo.gS2 = constInfo.gSize * constInfo.s2Size;
         }
@@ -828,10 +842,12 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
     }
 
     if constexpr (hasDrop == true) {
-        this->dropMaskInfo.seed = this->tilingData->inputParamsRegbase.seed;
-        this->dropMaskInfo.offset = this->tilingData->inputParamsRegbase.offset;
-        this->dropMaskInfo.keepProb = this->tilingData->inputParamsRegbase.keepProb;
-        this->dropMaskInfo.keepProbUint8 = static_cast<uint8_t>(this->tilingData->inputParamsRegbase.keepProbUint8);
+        this->dropMaskInfo.seed = inputParamsRegbase.seed;
+        this->dropMaskInfo.offset = inputParamsRegbase.offset;
+        this->dropMaskInfo.keepProb = inputParamsRegbase.keepProb;
+        this->dropMaskInfo.keepProbUint8 = static_cast<uint8_t>(inputParamsRegbase.keepProbUint8);
+        this->dropMaskInfo.dropMaskOuter = inputParamsRegbase.dropMaskOuter;
+        this->dropMaskInfo.boolMode = this->dropMaskUnAligned;
     }
 
     if constexpr (!useDn) {
@@ -1779,7 +1795,19 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
     } else {
         attenMaskUb = dummyAttenMaskTensor;
     }
-    GenDropMask<hasDrop>(dropMaskBuf, dropMaskIndexBuf, runInfo, constInfo, dropMaskInfo);
+    if constexpr (hasDrop) {
+        if (dropMaskInfo.dropMaskOuter == 1) {
+            if constexpr (!IsSameType<INPUT_T, float>::value || !containAllOptionalInput) {
+                CopyInDropOuter<hasDrop>(dropMaskBuf, dropMaskInQue, this->dropMaskGm, runInfo,
+                                         constInfo, dropMaskInfo);
+            } else {
+                CopyInDropOuter<hasDrop>(dropMaskBuf, this->attenMaskInQue[1 - runInfo.taskIdMod2],
+                                         this->dropMaskGm, runInfo, constInfo, dropMaskInfo);
+            }
+        } else {
+            GenDropMask<hasDrop>(dropMaskBuf, dropMaskIndexBuf, runInfo, constInfo, dropMaskInfo);
+        }
+    }
 
     LocalTensor<float> sumUb = this->softmaxSumBuf[runInfo.multiCoreIdxMod3].template Get<float>();
     LocalTensor<float> maxUb = this->softmaxMaxBuf[runInfo.multiCoreIdxMod3].template Get<float>();
