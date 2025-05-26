@@ -2037,8 +2037,8 @@ ge::graphStatus IFATiling::CalcWorkSpace()
         uint32_t accumOutSize = 0;
         uint32_t logSumExpSize = 0;
         if (inputLayout_ == IfaLayout::TND) {
-            accumOutSize = tSeqSize_ * numHeads_ * kvSplitPart_ * headDimAlign_;
-            logSumExpSize = 2 * batchSizeQ_ * qSeqSize_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);  // 2份
+            accumOutSize = actCoreNum * 2 * numKvHeads_ * FIA_TND_SG_BASIC_SIZE * headDimAlign_;  // 每个核可能有头规约和尾规约，一共两份规约信息
+            logSumExpSize = 2 * actCoreNum * 2 * numKvHeads_ * FIA_TND_SG_BASIC_SIZE * (BYTE_BLOCK / blockTypeSize_);  // log和sum的存储空间一致，共需要2份内存
         } else {
             accumOutSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_;
             logSumExpSize = 2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);
@@ -2371,9 +2371,9 @@ void IFATiling::FillTilingSplitKVMla()
     }
     tilingDataMla_.splitKVParams.set_sInnerLoopSize(sInnerLoopSize_);
     if (inputLayout_ == IfaLayout::TND) {
-        tilingDataMla_.splitKVParams.set_accumOutSize(tSeqSize_ * numHeads_ * kvSplitPart_ * headDimAlign_);
-        tilingDataMla_.splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * qSeqSize_ *   // 2份
-                                                    (BYTE_BLOCK / blockTypeSize_)); // 2: sum + max
+        tilingDataMla_.splitKVParams.set_accumOutSize(aicNum_ * 2 * numKvHeads_ * FIA_TND_SG_BASIC_SIZE * headDimAlign_);   // 每个核可能有头规约和尾规约，一共两份规约信息
+        tilingDataMla_.splitKVParams.set_logSumExpSize(2 * aicNum_ * 2 * numKvHeads_ * FIA_TND_SG_BASIC_SIZE *  // 每个核可能有头规约和尾规约，一共两份规约信息;sum + max
+                                                    (BYTE_BLOCK / blockTypeSize_));
     } else {
         tilingDataMla_.splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_);
         tilingDataMla_.splitKVParams.set_logSumExpSize(2 * batchSizeQ_ * numHeads_ * kvSplitPart_ *

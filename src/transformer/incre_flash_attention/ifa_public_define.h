@@ -194,6 +194,7 @@ struct TNDFDSplitInfo {
     uint32_t n2Idx;
     uint32_t s1Idx;
     uint32_t kvSplitNum;  // [B, N2, S1]确定后，kv被切分的份数
+    uint64_t combineTaskPrefixSum = 0;
 };
 
 
