@@ -419,7 +419,7 @@ ge::graphStatus GMMTiling::DivideUbAndSetWorkspace(gert::TilingContext* context,
     OPS_ERR_IF(GetPerGroupNum(context) != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(
                context->GetNodeName(), "GetPerGroupNum failed."), return ge::GRAPH_FAILED);
   } else if (xDType_ == ge::DT_INT8) {
-    // if tuningConfig_ in [1,256], recompute coreNum 
+    // if tuningConfig_ in [1,256], recompute coreNum
     constexpr int32_t tuningConfigLowerLimit = 1;
     constexpr int32_t tuningConfigUpperLimit = 256;
     if (tuningConfig_ >= tuningConfigLowerLimit && tuningConfig_ <= tuningConfigUpperLimit) {

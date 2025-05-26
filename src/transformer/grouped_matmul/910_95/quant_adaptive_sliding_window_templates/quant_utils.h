@@ -78,7 +78,7 @@ __aicore__ inline constexpr bool IsMxType()
     return AscendC::IsSameType<T, AscendC::float8_e8m0_t>::value;
 }
 
-template <typename aType, typename biasType> 
+template <typename aType, typename biasType>
 __aicore__ inline constexpr bool IsBiasEpilogue()
 {
     return AscendC::IsSameType<aType, int8_t>::value &&

@@ -15,7 +15,8 @@
 #include "grouped_matmul_utils.h"
 #include "grouped_matmul_vector.h"
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
-#if defined(V310_GMM_QUANT_MX)
+#if defined(V310_GMM_QUANT_MX) || defined(V310_GMM_QUANT_MIX) || \
+    defined(V310_GMM_QUANT_CUBE) || defined(V310_GMM_QUANT_PERTENSOR_CUBE)
 #include "910_95/quant_adaptive_sliding_window_templates/gqmm_cube_on_the_fly.h"
 #include "910_95/quant_adaptive_sliding_window_templates/gqmm_mix_mx_scale_trans.h"
 #elif defined(V310_GMM_ANTI_QUANT)
@@ -219,6 +220,22 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
     } else if (TILING_KEY_IS(20000000010)) { // transX = true, transW = false, groupType = 2
         KERNEL_TASK_TYPE(20000000010, KERNEL_TYPE_MIX_AIC_1_2);
         GMM_QUANT_IMPL_CLASS(true, false, GmmMixMxScaleTransASWKernel);
+    }
+#elif defined(V310_GMM_QUANT_CUBE) // perChannel/perTensor
+    if (TILING_KEY_IS(20000000000)) { // transX = false, transW = false, groupType = 0
+        KERNEL_TASK_TYPE(20000000000, KERNEL_TYPE_AIC_ONLY);
+        GMM_QUANT_IMPL_CLASS(false, false, GmmASWKernel);
+    } else if (TILING_KEY_IS(20000000001)) { // transX = false, transW = true, groupType = 0
+        KERNEL_TASK_TYPE(220000000001, KERNEL_TYPE_AIC_ONLY);
+        GMM_QUANT_IMPL_CLASS(false, true, GmmASWKernel);
+    }
+#elif defined(V310_GMM_QUANT_MIX) || defined(V310_GMM_QUANT_PERTENSOR_CUBE)
+    if (TILING_KEY_IS(20000000000)) { // transX = false, transW = false, groupType = 0
+        KERNEL_TASK_TYPE(20000000000, KERNEL_TYPE_AIC_ONLY);
+        GMM_QUANT_IMPL_CLASS(false, false, GmmASWKernel);
+    } else if (TILING_KEY_IS(20000000001)) { // transX = false, transW = true, groupType = 0
+        KERNEL_TASK_TYPE(220000000001, KERNEL_TYPE_AIC_ONLY);
+        GMM_QUANT_IMPL_CLASS(false, true, GmmASWKernel);
     }
 #elif defined(V310_GMM_ANTI_QUANT)
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);

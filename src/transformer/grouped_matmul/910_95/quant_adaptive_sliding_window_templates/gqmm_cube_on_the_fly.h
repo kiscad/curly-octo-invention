@@ -21,6 +21,8 @@
 
 namespace AscendC {
 
+constexpr uint64_t DEQ_SCALE_MUL = 0xFFFFE000;
+
 LOCAL_TEMPLATE_CLASS_PARAMS
 class GmmASWKernel {
 public:
@@ -34,7 +36,7 @@ public:
 protected:
     __aicore__ inline void InitAddrAndParams(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR scale, GM_ADDR groupList,
                                              GM_ADDR perTokenScale, GM_ADDR y, TILING_TYPE *gmmArrayAddrIn);
-    __aicore__ inline void UpdateMMGlobalAddr();
+    __aicore__ inline void UpdateMMGlobalAddr(uint32_t groupIdx);
     __aicore__ inline void SetMNK(uint32_t groupIdx, int32_t &mSize, int32_t &nSize, int32_t &kSize);
     __aicore__ inline void CalcTailTile(uint64_t mTail, uint64_t nTail);
     __aicore__ inline void SetMMParaAndCompute();
@@ -46,6 +48,7 @@ protected:
     int8_t groupType_;
     uint8_t groupListType_;
     int32_t preOffset_;
+    uint64_t scaleScalar_;
     const TCubeTiling* __restrict mmTilingData_;
     const GMMQuantParams* __restrict gmmQuantParams_;
 
@@ -56,10 +59,11 @@ protected:
     GlobalTensor<xType> xGlobal_;
     GlobalTensor<wType> wGlobal_;
     GlobalTensor<yType> yGlobal_;
-    GlobalTensor<int64_t> biasGlobal_;
+    GlobalTensor<biasType> biasGlobal_;
     GlobalTensor<int64_t> groupListGlobal_;
     GlobalTensor<float8_e8m0_t> scaleAGlobal_;
-    GlobalTensor<scaleType> scaleBGlobal_;
+    GlobalTensor<float8_e8m0_t> mxScaleBGlobal_;
+    GlobalTensor<uint64_t> scaleBGlobal_;
 
     // dynamic输入输出需要地址，再按照group依次读取二级指针
     GM_ADDR xTensorPtr_;
@@ -67,18 +71,27 @@ protected:
     GM_ADDR biasTensorPtr_;
     GM_ADDR scaleTensorPtr_;
     GM_ADDR groupListPtr_;
+    GM_ADDR perTokenScalePtr_;
     GM_ADDR yTensorPtr_;
     GroupedMatmul::QuantASWBlockSch block_;
 
     // mxType定义
-    using aType =
-        matmul::MatmulTypeWithScale<AscendC::TPosition::GM, AscendC::TPosition::GM, CubeFormat::ND, xType, aTrans>;
-    using bType = matmul::MatmulTypeWithScale<AscendC::TPosition::GM, AscendC::TPosition::GM, wFormat, wType, bTrans>;
+    using aType = typename AscendC::Conditional<
+        QuantUtils::IsMxType<scaleType>(),
+        matmul::MatmulTypeWithScale<AscendC::TPosition::GM, AscendC::TPosition::GM, CubeFormat::ND, xType, aTrans>,
+        matmul::MatmulType<AscendC::TPosition::GM, CubeFormat::ND, xType, aTrans>>::type;
+    using bType = typename AscendC::Conditional<
+        QuantUtils::IsMxType<scaleType>(),
+        matmul::MatmulTypeWithScale<AscendC::TPosition::GM, AscendC::TPosition::GM, CubeFormat::ND, wType, bTrans>,
+        matmul::MatmulType<AscendC::TPosition::GM, CubeFormat::ND, wType, bTrans>>::type;
     using cType = matmul::MatmulType<AscendC::TPosition::GM, CubeFormat::ND, yType>;
     using biasMatmulType = matmul::MatmulType<AscendC::TPosition::GM, CubeFormat::ND, biasType>;
-    matmul::MatmulImpl<aType, bType, cType, biasMatmulType, QuantUtils::MM_CFG_NO_PRELOAD_OPEN_UNIT_FLAG,
-                       MatmulCallBackFunc<nullptr, nullptr, nullptr>, AscendC::Impl::Detail::MatmulWithScalePolicy>
-        mm_;
+    using MmType = typename AscendC::Conditional<
+        QuantUtils::IsMxType<scaleType>(),
+        matmul::MatmulImpl<aType, bType, cType, biasMatmulType, QuantUtils::MM_CFG_NO_PRELOAD_OPEN_UNIT_FLAG,
+                           MatmulCallBackFunc<nullptr, nullptr, nullptr>, AscendC::Impl::Detail::MatmulWithScalePolicy>,
+        matmul::MatmulImpl<aType, bType, cType, biasMatmulType, QuantUtils::MM_CFG_NO_PRELOAD_OPEN_UNIT_FLAG>>::type;
+    MmType mm_;
 };
 
 LOCAL_TEMPLATE_CLASS_PARAMS
@@ -117,6 +130,7 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::InitAddrAndPara
     biasTensorPtr_ = bias;
     scaleTensorPtr_ = scale;
     groupListPtr_ = groupList;
+    perTokenScalePtr_ = perTokenScale;
     yTensorPtr_ = y;
     if constexpr (QuantUtils::IsMxType<scaleType>()) {
         scaleAGlobal_.SetGlobalBuffer((__gm__ float8_e8m0_t*)perTokenScale);
@@ -131,17 +145,48 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::InitAddrAndPara
 
 // 更新每个group的global地址
 LOCAL_TEMPLATE_CLASS_PARAMS
-__aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::UpdateMMGlobalAddr()
+__aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::UpdateMMGlobalAddr(uint32_t groupIdx)
 {
     if constexpr (QuantUtils::IsMxType<scaleType>()) {
-        scaleBGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<float8_e8m0_t>(0, scaleTensorPtr_) +
+        mxScaleBGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<float8_e8m0_t>(0, scaleTensorPtr_) +
                                           block_.params_.wScaleGroupAddrOffset);
+    } else {
+        __gm__ scaleType* scaleB = GROUPED_MATMUL::GetTensorAddr<scaleType>(0, scaleTensorPtr_) + groupIdx;
+        if (gmmQuantParams_->aQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE) &&
+            gmmQuantParams_->bQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE)) {  // doubleScale, M_SPLIT
+            float scaleBValue = *((__gm__ float *)scaleB);
+            float scaleAValue = *((__gm__ float *)perTokenScalePtr_ + groupIdx);
+            float deqScale = scaleBValue * scaleAValue;
+            uint32_t uint32Scale = *(reinterpret_cast<uint32_t *>(&deqScale));
+            scaleScalar_ = uint32Scale & DEQ_SCALE_MUL;             // fixpipe只能取高19位
+        } else if (gmmQuantParams_->aQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::DEFAULT) &&
+                   gmmQuantParams_->bQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE)) {  // pertensor, M_SPLIT
+            if constexpr (!IsSameType<scaleType, uint64_t>::value && !IsSameType<scaleType, int64_t>::value) {
+                uint32_t uint32Scale = 0;
+                if constexpr (IsSameType<scaleType, bfloat16_t>::value) {
+                    uint16_t uint16Scale = *((__gm__ uint16_t *)scaleB);
+                    // 16为将uint16的数据前移16位，依据硬件逻辑，将scale变为uint32类型
+                    uint32Scale = uint16Scale << 16;
+                } else {
+                    uint32Scale = *((__gm__ uint32_t *)scaleB);
+                }
+                scaleScalar_ = uint32Scale & DEQ_SCALE_MUL;
+            } else {
+                scaleScalar_ = *((__gm__ uint64_t*)scaleB);
+            }
+        } else if (gmmQuantParams_->bQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERCHANNEL_MODE)) { // perChannel, M_SPLIT
+            scaleBGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<uint64_t>(0, scaleTensorPtr_) +
+                                             block_.params_.wScaleGroupAddrOffset);
+        }
     }
-
     xGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<xType>(0, xTensorPtr_) + block_.params_.aGroupAddrOffset);
     wGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<wType>(0, weightTensorPtr_) +
                                 block_.params_.bGroupAddrOffset);
     yGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<yType>(0, yTensorPtr_) + block_.params_.cGroupAddrOffset);
+    if (gmmQuantParams_->hasBias) {
+        biasGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<biasType>(0, biasTensorPtr_) +
+                                        block_.params_.biasGroupAddrOffset);
+    }
 }
 
 LOCAL_TEMPLATE_CLASS_PARAMS
@@ -254,7 +299,7 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::Process()
             block_.UpdateTailTile();
         }
 
-        UpdateMMGlobalAddr();
+        UpdateMMGlobalAddr(groupIdx);
         for (uint64_t roundIdx = 0; roundIdx < block_.params_.round; ++roundIdx) {
             bool isLastGroupRound = IsLastGroupAndRound(groupIdx, roundIdx);
             block_.template UpdateBasicIndex<true>(roundIdx, isLastGroupRound);
@@ -280,7 +325,16 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::SetMMParaAndCom
     mm_.SetSingleShape(block_.params_.singleCoreM, block_.params_.singleCoreN, mmTilingData_->Ka);
     if constexpr (QuantUtils::IsMxType<scaleType>()) {
         mm_.SetTensorScaleA(scaleAGlobal_[block_.offset_.offsetPerTokenScale]);
-        mm_.SetTensorScaleB(scaleBGlobal_[block_.offset_.offsetScale]);
+        mm_.SetTensorScaleB(mxScaleBGlobal_[block_.offset_.offsetScale]);
+    } else {
+        if (gmmQuantParams_->bQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE)) { // perTensor && doubleScale
+            mm_.SetQuantScalar(scaleScalar_);
+        } else {
+            mm_.SetQuantVector(scaleBGlobal_[block_.offset_.offsetScale]);
+        }
+    }
+    if (gmmQuantParams_->hasBias) {
+        mm_.SetBias(biasGlobal_[block_.offset_.offsetBias]);
     }
     mm_.SetTensorA(xGlobal_[block_.offset_.offsetA], aTrans);
     mm_.SetTensorB(wGlobal_[block_.offset_.offsetB], bTrans);

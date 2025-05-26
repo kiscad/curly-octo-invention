@@ -20,8 +20,21 @@
 #include "lib/matmul_intf.h"
 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
-  #if defined(ORIG_DTYPE_SCALE) && defined(DT_FLOAT8_E8M0) && ORIG_DTYPE_SCALE == DT_FLOAT8_E8M0
-    #define V310_GMM_QUANT_MX
+  #if defined(ORIG_DTYPE_X) && defined(DT_FLOAT8_E5M2) && defined(DT_FLOAT8_E4M3FN) && defined(DT_HIFLOAT8) && \
+      defined(DT_INT8) && (ORIG_DTYPE_X == DT_FLOAT8_E5M2 || ORIG_DTYPE_X == DT_FLOAT8_E4M3FN || \
+                           ORIG_DTYPE_X == DT_HIFLOAT8 || ORIG_DTYPE_X == DT_INT8) && \
+      (ORIG_DTYPE_WEIGHT == DT_FLOAT8_E5M2 || ORIG_DTYPE_WEIGHT == DT_FLOAT8_E4M3FN || \
+       ORIG_DTYPE_WEIGHT == DT_HIFLOAT8 || ORIG_DTYPE_WEIGHT == DT_INT8)
+    #define V310_GMM_QUANT
+    #if defined(ORIG_DTYPE_SCALE) && defined(DT_FLOAT8_E8M0) && ORIG_DTYPE_SCALE == DT_FLOAT8_E8M0
+      #define V310_GMM_QUANT_MX
+    #elif defined(ORIG_DTYPE_SCALE) && defined(DT_UINT64) && defined(DT_INT64) && \
+        (ORIG_DTYPE_SCALE != DT_UINT64 && ORIG_DTYPE_SCALE != DT_INT64)
+      #define V310_GMM_QUANT_MIX
+      #define V310_GMM_QUANT_PERTENSOR_CUBE
+    #else
+      #define V310_GMM_QUANT_CUBE
+    #endif
   #endif
 
   #if defined(ORIG_DTYPE_X) && defined(ORIG_DTYPE_WEIGHT) && ORIG_DTYPE_X != ORIG_DTYPE_WEIGHT

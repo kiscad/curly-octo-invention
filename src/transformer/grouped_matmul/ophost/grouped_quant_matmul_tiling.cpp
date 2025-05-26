@@ -352,6 +352,7 @@ ge::graphStatus GroupedQbmmTiling::DoLibApiTiling()
 
 void GroupedQbmmTiling::SetKernelType()
 {
+    inputParams_.kernelType = 0UL;
     if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
         return;
     }
@@ -363,8 +364,6 @@ void GroupedQbmmTiling::SetKernelType()
         (inputParams_.scaleDtype != ge::DT_UINT64 && inputParams_.scaleDtype != ge::DT_INT64) && !isPertensorCube;
     if (isBiasEpilogue || isScaleEpilogue || inputParams_.groupType == SPLIT_K) {
         inputParams_.kernelType = 1UL;
-    } else {
-        inputParams_.kernelType = 0UL;
     }
 }
 

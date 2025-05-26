@@ -612,7 +612,7 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
               0),                                                                          // actType
         0),
     GroupedMatmulCase(
-        "GroupedQuantMM_Case0", true, "", /* CaseName, Enable, DebugInfo */
+        "GroupedQuantMM_mxfp8_Case0", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
                ExpectInfo(true, 20000000001, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
         Param({GenTensorList("x", {{256, 512}}, ge::DataType::DT_FLOAT8_E5M2),
@@ -627,7 +627,7 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
               GenTensor("group_list", {4}, ge::DataType::DT_INT64), {64, 64, 64, 64}, 2, -1, true, false, 0, 1, 0),
         0),
     GroupedMatmulCase(
-        "GroupedQuantMM_Case1", true, "", /* CaseName, Enable, DebugInfo */
+        "GroupedQuantMM_mxfp8_Case1", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
                ExpectInfo(true, 20000000010, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
         Param({GenTensorList("x", {{960, 2068}}, ge::DataType::DT_FLOAT8_E5M2),
@@ -642,7 +642,7 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
               GenTensor("group_list", {4}, ge::DataType::DT_INT64), {0,}, 2, -1, false, true, 2, 1, 0),
         0),
     GroupedMatmulCase(
-        "GroupedQuantMM_Case2", true, "", /* CaseName, Enable, DebugInfo */
+        "GroupedQuantMM_mxfp8_Case2", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, false),
                ExpectInfo(true, 20000000010, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
         Param({GenTensorList("x", {{8192, 7168}}, ge::DataType::DT_FLOAT8_E5M2),
@@ -655,6 +655,102 @@ const auto Tc_Gmm_Tiling_Case_David = ::testing::Values(
                GenTensorList("y", {{4, 7168, 2048}}, ge::DataType::DT_BF16)},
               GenTensor("per_token_scale", {256, 7168}, ge::DataType::DT_FLOAT8_E8M0),
               GenTensor("group_list", {4}, ge::DataType::DT_INT64), {64, 0, 7168, 64}, 2, -1, false, true, 2, 1, 0),
+        0),
+    GroupedMatmulCase(
+        "GroupedQuantMM_fp8_perTensor_scale_uint64", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 20000000001, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{2, 448}}, ge::DataType::DT_FLOAT8_E5M2),
+               GenTensorList("weight", {{2, 2043, 448}}, ge::DataType::DT_FLOAT8_E5M2),
+               GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{2, 1}}, ge::DataType::DT_UINT64),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{2, 2043}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {}, ge::DataType::DT_FLOAT8_E8M0),
+              GenTensor("group_list", {2}, ge::DataType::DT_INT64), {1, 2}, 2, -1, true, false, 0, 0, 0),
+              /* GroupListData, SplitItem, Dtype, TransposeWeight, TransposeX, GroupType, GroupListType, ActType*/
+        0),
+    GroupedMatmulCase(
+        "GroupedQuantMM_int8_perTensor_scale_fp32", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 20000000001, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{2, 448}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{2, 2043, 448}}, ge::DataType::DT_INT8),
+               GenTensorList("bias", {{}}, ge::DataType::DT_INT32),
+               GenTensorList("scale", {{2, 1}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{2, 2043}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {}, ge::DataType::DT_FLOAT8_E8M0),
+              GenTensor("group_list", {2}, ge::DataType::DT_INT64), {1, 2}, 2, -1, true, false, 0, 0, 0),
+              /* GroupListData, SplitItem, Dtype, TransposeWeight, TransposeX, GroupType, GroupListType, ActType*/
+        0),
+    GroupedMatmulCase(
+        "GroupedQuantMM_int8_perTensor_scale_bf16", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 20000000001, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{2, 448}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{2, 2043, 448}}, ge::DataType::DT_INT8),
+               GenTensorList("bias", {{}}, ge::DataType::DT_INT32),
+               GenTensorList("scale", {{2, 1}}, ge::DataType::DT_BF16),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{2, 2043}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {}, ge::DataType::DT_FLOAT8_E8M0),
+              GenTensor("group_list", {2}, ge::DataType::DT_INT64), {1, 2}, 2, -1, true, false, 0, 0, 0),
+              /* GroupListData, SplitItem, Dtype, TransposeWeight, TransposeX, GroupType, GroupListType, ActType*/
+        0),
+    GroupedMatmulCase(
+        "GroupedQuantMM_int8_perChannel_scale_int64", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 20000000001, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{2, 448}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{2, 2043, 448}}, ge::DataType::DT_INT8),
+               GenTensorList("bias", {{}}, ge::DataType::DT_INT32),
+               GenTensorList("scale", {{2, 2043}}, ge::DataType::DT_INT64),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{2, 2043}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {}, ge::DataType::DT_FLOAT8_E8M0),
+              GenTensor("group_list", {2}, ge::DataType::DT_INT64), {1, 2}, 2, -1, true, false, 0, 0, 0),
+              /* GroupListData, SplitItem, Dtype, TransposeWeight, TransposeX, GroupType, GroupListType, ActType*/
+        0),
+    GroupedMatmulCase(
+        "GroupedQuantMM_fp8_doubleScale", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 20000000001, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{2, 448}}, ge::DataType::DT_FLOAT8_E5M2),
+               GenTensorList("weight", {{2, 2043, 448}}, ge::DataType::DT_FLOAT8_E5M2),
+               GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{2, 1}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{2, 2043}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {2, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("group_list", {2}, ge::DataType::DT_INT64), {1, 2}, 2, -1, true, false, 0, 0, 0),
+              /* GroupListData, SplitItem, Dtype, TransposeWeight, TransposeX, GroupType, GroupListType, ActType*/
+        0),
+    GroupedMatmulCase(
+        "GroupedQuantMM_hif8_doubleScale_groupListType_1", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, false),
+               ExpectInfo(true, 20000000000, 32)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{2, 448}}, ge::DataType::DT_HIFLOAT8),
+               GenTensorList("weight", {{3, 448, 2043}}, ge::DataType::DT_HIFLOAT8),
+               GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("scale", {{3, 1}}, ge::DataType::DT_FLOAT),
+               GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{2, 2043}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {3, 1}, ge::DataType::DT_FLOAT),
+              GenTensor("group_list", {3}, ge::DataType::DT_INT64), {0, 1, 1}, 2, -1, false, false, 0, 1, 0),
+              /* GroupListData, SplitItem, Dtype, TransposeWeight, TransposeX, GroupType, GroupListType, ActType*/
         0));
 
 INSTANTIATE_TEST_SUITE_P(GroupedMatmul_David, Ts_GroupedMatmul_WithParam_Ascend910_9591, Tc_Gmm_Tiling_Case_David);
