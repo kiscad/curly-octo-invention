@@ -2857,6 +2857,7 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .antiquantScale = {nullptr, nullptr},
                                           .antiquantOffset = {nullptr, nullptr},
                                           .blockTable = {nullptr, nullptr},
+                                          .queryPaddingSize = {nullptr, nullptr},
                                           .kvPaddingSize = {nullptr, nullptr},
                                           .keyAntiquantScale = {nullptr, nullptr},
                                           .keyAntiquantOffset = {nullptr, nullptr},

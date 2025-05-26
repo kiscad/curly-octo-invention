@@ -57,8 +57,8 @@ extern "C" __global__ __aicore__ void fused_infer_attention_score(__gm__ uint8_t
     #endif
   } else {
     incre_flash_attention_FIAS(query, key, value, pse_shift, attenMask, actualSeqLengths,
-                          actualSeqLengthsKV, deq_scale1, quant_scale1, deq_scale2,
-                          quant_scale2, quant_offset2, antiquantScale, antiquantOffset, blocktable, kvPaddingSize,
+                          actualSeqLengthsKV, deq_scale1, quant_scale1, deq_scale2, quant_scale2,
+                          quant_offset2, antiquantScale, antiquantOffset, blocktable, queryPaddingSize, kvPaddingSize,
                           keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset,
                           keySharedPrefix, valueSharedPrefix, actualSharedPrefixLen, queryRope, keyRope, keyRopeAntiquantScale,
                           attentionOut, softmaxLse, workspace, tiling);

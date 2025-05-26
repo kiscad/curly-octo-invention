@@ -86,7 +86,7 @@ public:
         const IncreFlashAttentionTilingData& __restrict tilingData);
     __aicore__ inline void Init(__gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
                                 __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengthsQ, __gm__ uint8_t* actualSeqLengths,
-                                __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
+                                __gm__ uint8_t* blockTable, __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
                                 __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace, const IncreFlashAttentionTilingData* __restrict tiling,
                                 TPipe* tPipe);
     __aicore__ inline void InitQuant(__gm__ uint8_t* deqScale1, __gm__ uint8_t* quantScale1, __gm__ uint8_t* deqScale2,
@@ -368,8 +368,8 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Init(
     __gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
     __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengthsQ, __gm__ uint8_t* actualSeqLengths,
-    __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
-    __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
+    __gm__ uint8_t* blockTable, __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+    __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
     const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe)
 {
     tmpBlockIdx = GetBlockIdx();
@@ -903,7 +903,7 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Vector1(ui
     taskParam.bIdx = info.bIdx;
     taskParam.n2Idx = info.n2Idx;
     taskParam.gIdx = info.gIdx;
-    taskParam.kvHeadNum = kvHeadNum;
+    taskParam.qHeadNum = qHeadNum;
     taskParam.splitKVNum = splitKVNum;
     taskParam.gSize = gSize;
     taskParam.pseShiftS = pseShiftS;
@@ -912,6 +912,8 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Vector1(ui
     taskParam.pseShiftOffset = info.pseShiftOffset;
     taskParam.scaleValue = tilingData->baseParams.scaleValue;
     taskParam.softmaxLseFlag = softmaxLseFlag;
+    taskParam.qSeqSize = 1;
+    taskParam.qPaddingBeginOffset = 0;
 
     vec1Processor.Process(softmaxResOutputQue, mm2AScm[loop % PRE_LOAD_NUM], softmaxMaxUb[outTensorIdx],
                           softmaxSumUb[outTensorIdx], softmaxExpUb[outTensorIdx], mmResBuffArray[loop % PRE_LOAD_NUM],

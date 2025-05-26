@@ -30,19 +30,22 @@ struct Vec1TaskParam {
     uint32_t dealRowCount;
     uint32_t columnCount;
     uint32_t actualColumnCount;
-    bool isFirstSInnerLoop;
-    bool isLastSInnerLoop;
+    uint32_t qSeqSize;
+    uint64_t softmaxLseOffset;
     uint64_t bIdx;
     uint64_t n2Idx;
     uint64_t gIdx;
-    uint32_t kvHeadNum;
+    uint32_t qHeadNum;
     uint32_t splitKVNum;
     uint32_t gSize;
     uint32_t flashDecodeS2Idx;
     uint64_t attenMaskOffset;
     uint64_t pseShiftS;
     uint64_t pseShiftOffset;
+    uint64_t qPaddingBeginOffset;
     float scaleValue;
+    bool isFirstSInnerLoop;
+    bool isLastSInnerLoop;
     bool softmaxLseFlag;
 };
 
@@ -116,8 +119,8 @@ __aicore__ inline void Vec1Processor<IFAT>::SoftmaxLseCopyOut(
     intriParams1.blockCount = taskParam.dealRowCount;
     intriParams1.srcStride = 0;
     intriParams1.dstStride = 0;
-    DataCopyPad(softmaxLseGm[(taskParam.bIdx * taskParam.kvHeadNum + taskParam.n2Idx) *
-                taskParam.gSize + taskParam.gIdx * PROFILE.G], lseUb, intriParams1);
+    DataCopyPad(softmaxLseGm[(taskParam.bIdx * taskParam.qHeadNum + taskParam.n2Idx * taskParam.gSize) *
+                taskParam.qSeqSize + taskParam.gIdx * PROFILE.G + taskParam.qPaddingBeginOffset], lseUb, intriParams1);
     softmaxLseOutputQue.FreeTensor(lseUb);
 }
 
@@ -128,7 +131,7 @@ __aicore__ inline void Vec1Processor<IFAT>::ComputeLogSumExpAndCopyToGm(
 {
     size_t size = taskParam.dealRowCount * FP32_ONE_BLOCK_SIZE;
     size_t offset =
-        taskParam.bIdx * taskParam.kvHeadNum * taskParam.splitKVNum * taskParam.gSize * FP32_ONE_BLOCK_SIZE +
+        taskParam.bIdx * taskParam.qHeadNum * taskParam.splitKVNum * FP32_ONE_BLOCK_SIZE +
         taskParam.n2Idx * taskParam.splitKVNum * taskParam.gSize * FP32_ONE_BLOCK_SIZE +
         taskParam.gIdx * PROFILE.G * FP32_ONE_BLOCK_SIZE +
         taskParam.flashDecodeS2Idx * taskParam.gSize *

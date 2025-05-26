@@ -391,6 +391,7 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.antiquantOffset.tensor = context.GetOptionalInputTensor(ANTIQUANT_OFFSET_INDEX);
     ifaContext.antiquantOffset.desc = context.GetOptionalInputDesc(ANTIQUANT_OFFSET_INDEX);
     ifaContext.blockTable.tensor = context.GetOptionalInputTensor(BLOCK_TABLE_INDEX);
+    ifaContext.queryPaddingSize.tensor = context.GetOptionalInputTensor(QUERY_PADDING_SIZE_INDEX);
     ifaContext.kvPaddingSize.tensor = context.GetOptionalInputTensor(KV_PADDING_SIZE_INDEX);
     ifaContext.keyAntiquantScale.tensor = context.GetOptionalInputTensor(KEY_ANTIQUANT_SCALE_INDEX);
     ifaContext.keyAntiquantScale.desc = context.GetOptionalInputDesc(KEY_ANTIQUANT_SCALE_INDEX);
@@ -698,6 +699,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .antiquantScale = {nullptr, nullptr},
                                               .antiquantOffset = {nullptr, nullptr},
                                               .blockTable = {nullptr, nullptr}, // Initialize ifa context
+                                              .queryPaddingSize = {nullptr, nullptr},
                                               .kvPaddingSize = {nullptr, nullptr},
                                               .keyAntiquantScale = {nullptr, nullptr},
                                               .keyAntiquantOffset = {nullptr, nullptr},

@@ -47,7 +47,8 @@ using AscendC::Nd2NzParams;
 #define KV_INPUT_QUEUE_SIZE  BUFFER_SIZE_BYTE_16K
 struct ExtraInfo {
     uint64_t bIdx = 0;
-    uint64_t nIdx = 0; // PFA指n1, IFA指n2
+    uint64_t n1Idx = 0;
+    uint64_t n2Idx = 0;
     uint64_t s2Idx = 0;
     uint64_t s1Idx = 0; // PFA sOuterIdx or IFA gIdx
     uint32_t bnIdxInCurCore = 0;
@@ -69,6 +70,7 @@ struct ExtraInfo {
     uint32_t flashDecodeS2Idx;
     uint32_t sInnerLoopTimes;
     uint64_t kvPaddingBeginOffset;
+    uint64_t qPaddingBeginOffset;
 };
 
 struct TaskContext {
@@ -86,8 +88,8 @@ public:
         const IncreFlashAttentionTilingData& __restrict tilingData);
     __aicore__ inline void Init(__gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
                                 __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengthsQ, __gm__ uint8_t* actualSeqLengths,
-                                __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
-                                __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
+                                __gm__ uint8_t* blockTable, __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+                                __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                 const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe);
     __aicore__ inline void InitQuant(__gm__ uint8_t* deqScale1, __gm__ uint8_t* quantScale1, __gm__ uint8_t* deqScale2,
                                      __gm__ uint8_t* quantScale2, __gm__ uint8_t* quantOffset2,
@@ -205,6 +207,7 @@ protected:
 
     GlobalTensor<uint64_t> actualSeqLengthsGm;
     GlobalTensor<uint64_t> actualSeqLengthsQGm;
+    GlobalTensor<int64_t> queryPaddingSizeGm;
     GlobalTensor<int64_t> kvPaddingSizeGm;
 
     // tilingData
@@ -212,6 +215,7 @@ protected:
     const uint32_t& kvHeadNum;
     const uint32_t& qHeadNum;
     const uint32_t& gSize;
+    const uint32_t& headNumRatio;
     const uint32_t& headDim;
     const uint32_t& kvSeqSize;
     const uint32_t& qSeqSize;
@@ -223,8 +227,10 @@ protected:
     uint32_t curS1Idx = 0;
     uint64_t curActualSeqLen;
     uint64_t curQueryActualSeqLen;
+    int64_t remainQSeqLen;
     int64_t remainSeqLen;
     uint64_t kvPaddingBeginOffset = 0;
+    uint64_t qPaddingBeginOffset = 0;
     bool isPFABSH = false; // PFA的Q需要区分BSH与BNSD
     uint32_t headNum;
 
@@ -254,6 +260,7 @@ protected:
     const uint32_t& pseShiftS;
     const uint32_t& pseShiftS0;
 
+    const uint32_t& qPaddingFlag;
     const uint32_t& kvPaddingFlag;
     const uint32_t& isPerChnU8Out;
     const uint32_t& isOutQuantTypeBf16;
@@ -348,12 +355,15 @@ protected:
     __aicore__ inline void InitValueGm(uint32_t bIdx);
     __aicore__ inline void SetLoopTimes();
     __aicore__ inline void UpdateSOuterLoopEnd(uint32_t bnIdx);
-    __aicore__ inline void UpdateZeroActualSeqLen(uint32_t bIdx, uint32_t& loopTimes, uint64_t& actualSeqLen);
+    __aicore__ inline void UpdateZeroActualSeqLen(uint32_t bIdx, uint64_t& paddingBeginOffset,
+                                                  uint32_t& loopTimes, uint64_t& actualSeqLen);
     __aicore__ inline void DealActualSeqLenIsZero(uint32_t bnIdx);
     __aicore__ inline void InitAllZeroOutput(uint32_t bnIdx);
     __aicore__ inline void GetQueryActualSeqLen(uint32_t bIdx, uint64_t& qActualSeqLen);
     __aicore__ inline void GetActualSeqLen(uint32_t bIdx, uint64_t& actualSeqLen);
-    __aicore__ inline bool ComputeKVPaddingBeginOffset(uint64_t actualSeqLen);
+    __aicore__ inline bool ComputePaddingBeginOffset(uint64_t actualSeqLen, uint64_t& paddingBeginOffset,
+                                                     bool paddingFlag, int64_t seqLen);
+    __aicore__ inline void InitQueryLeftPaddingData();
     __aicore__ inline void InitLeftPaddingData();
     __aicore__ inline void InitOutputSingleCore();
     __aicore__ inline void InitLseOutputSingleCore();
@@ -402,6 +412,7 @@ __aicore__ inline IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::IncreFlashAttent
       batchSize(tilingData.baseParams.batchSize),
       kvHeadNum(tilingData.baseParams.kvHeadNum),
       qHeadNum(tilingData.baseParams.qHeadNum),
+      headNumRatio(tilingData.baseParams.headNumRatio),
       gSize(tilingData.baseParams.nNumOfQInOneGroup),
       qSeqSize(tilingData.baseParams.qSeqSize),
       kvSeqSize(tilingData.baseParams.seqSize),
@@ -419,6 +430,7 @@ __aicore__ inline IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::IncreFlashAttent
       pseShiftB(tilingData.baseParams.pseShiftB),
       pseShiftS0(tilingData.baseParams.pseShiftS0),
       pseShiftS(tilingData.baseParams.pseShiftS),
+      qPaddingFlag(tilingData.baseParams.qPaddingFlag),
       kvPaddingFlag(tilingData.baseParams.kvPaddingFlag),
       isPerChnU8Out(tilingData.outputParams.isPerChnOut),
       isOutQuantTypeBf16(tilingData.outputParams.isOutQuantTypeBf16),
@@ -439,8 +451,8 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Init(
     __gm__ uint8_t* query, __gm__ uint8_t* key, __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
     __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengthsQ, __gm__ uint8_t* actualSeqLengths,
-    __gm__ uint8_t* blockTable, __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* attentionOut,
-    __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
+    __gm__ uint8_t* blockTable, __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
+    __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
     const IncreFlashAttentionTilingData* __restrict tiling, TPipe* tPipe)
 {
     tmpBlockIdx = GetBlockIdx();
@@ -507,6 +519,10 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Init(
             InitLseOutputSingleCore();
            }
         }
+        if (qPaddingFlag == 1) {
+            queryPaddingSizeGm.SetGlobalBuffer((__gm__ int64_t*) queryPaddingSize);
+            InitQueryLeftPaddingData();
+        }
     }
     if (actualLenDims != 0) {
         actualSeqLengthsGm.SetGlobalBuffer((__gm__ uint64_t*)actualSeqLengths, actualLenDims);
@@ -569,13 +585,23 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitTilingD
 }
 
 template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitQueryLeftPaddingData()
+{
+    int64_t paddingSize = queryPaddingSizeGm.GetValue(0);
+    if (paddingSize < 0) {
+        paddingSize = 0;
+    }
+    remainQSeqLen = static_cast<int64_t>(qSeqSize) - paddingSize;
+}
+
+template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitLeftPaddingData()
 {
     int64_t paddingSize = kvPaddingSizeGm.GetValue(0);
     if (paddingSize < 0) {
         paddingSize = 0;
     }
-    remainSeqLen = kvSeqSize - paddingSize;
+    remainSeqLen = static_cast<int64_t>(kvSeqSize) - paddingSize;
 }
 
 template <typename IFAT>
@@ -746,19 +772,22 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::GetActualSe
 }
 
 template <typename IFAT>
-__aicore__ inline bool IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::ComputeKVPaddingBeginOffset(uint64_t actualSeqLen)
+__aicore__ inline bool IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::ComputePaddingBeginOffset(uint64_t actualSeqLen,
+                                                                                                uint64_t& paddingBeginOffset,
+                                                                                                bool paddingFlag,
+                                                                                                int64_t seqLen)
 {
-    if (kvPaddingFlag != 1) {
+    if (paddingFlag != 1) {
         return true;
     }
 
-    int64_t startPosition = remainSeqLen - actualSeqLen;
+    int64_t startPosition = seqLen - static_cast<int64_t>(actualSeqLen);
     
     if (startPosition < 0) {
         return false;
     }
 
-    kvPaddingBeginOffset = static_cast<uint64_t>(startPosition);
+    paddingBeginOffset = static_cast<uint64_t>(startPosition);
     return true;
 }
 
@@ -798,11 +827,12 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::SetLoopTime
         }
         sInnerLoopTimes = (actualSInnerLoopSize + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
         bnLoopTimes = 1;
-        ComputeKVPaddingBeginOffset(curActualSeqLen);
+        ComputePaddingBeginOffset(curActualSeqLen, kvPaddingBeginOffset, kvPaddingFlag, remainSeqLen);
     } else {
         for (uint32_t bnIdx = beforeBlockSplitBnNums; bnIdx < beforeBlockSplitBnNums + bnNums; bnIdx++) {
             GetActualSeqLen(bnIdx / headNum, curActualSeqLen);
-            if (curActualSeqLen == 0 || !ComputeKVPaddingBeginOffset(curActualSeqLen)) {
+            if (curActualSeqLen == 0 ||
+                !ComputePaddingBeginOffset(curActualSeqLen, kvPaddingBeginOffset, kvPaddingFlag, remainSeqLen)) {
                 DealActualSeqLenIsZero(bnIdx);
                 continue;
             }
@@ -831,10 +861,14 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateSOute
 {
     if (qSeqSize > 1) { // qSeqSize = 1时为gSize,不需要更新
         GetQueryActualSeqLen(curBIdx, curQueryActualSeqLen);
-        if (coreStartIdx[tmpBlockIdx + 1] / qHeadNum != curBIdx || coreStartIdx[tmpBlockIdx + 1] % qHeadNum != curNIdx) {
-            sOuterLoopEnd = (curQueryActualSeqLen + PROFILE.G -1) / PROFILE.G;
+        if (!ComputePaddingBeginOffset(curQueryActualSeqLen, qPaddingBeginOffset, qPaddingFlag, remainQSeqLen)) {
+            sOuterLoopEnd = curS1Idx; // q_s - actulen - queryPaddingSize < 0时不做处理，输出全0
         } else {
-            sOuterLoopEnd = coreSposStartIdx[tmpBlockIdx + 1];
+            if (coreStartIdx[tmpBlockIdx + 1] / qHeadNum != curBIdx || coreStartIdx[tmpBlockIdx + 1] % qHeadNum != curNIdx) {
+                sOuterLoopEnd = (curQueryActualSeqLen + PROFILE.G -1) / PROFILE.G;
+            } else {
+                sOuterLoopEnd = coreSposStartIdx[tmpBlockIdx + 1];
+            }
         }
         if (bnIdx > 0) {
             curS1Idx = 0;
@@ -843,11 +877,11 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateSOute
 }
 
 template <typename IFAT>
-__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateZeroActualSeqLen(uint32_t bIdx,
+__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateZeroActualSeqLen(uint32_t bIdx, uint64_t& paddingBeginOffset,
                                                                                             uint32_t& loopTimes, uint64_t& actualSeqLen)
 {
     GetActualSeqLen(bIdx, actualSeqLen);
-    if (!ComputeKVPaddingBeginOffset(actualSeqLen)) {
+    if (!ComputePaddingBeginOffset(actualSeqLen, paddingBeginOffset, kvPaddingFlag, remainSeqLen)) {
         actualSeqLen = 0;
     }
     loopTimes = (actualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
@@ -874,21 +908,27 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     uint64_t qActualSeqLen = curQueryActualSeqLen;
     uint64_t kvActualSeqLen = curActualSeqLen;
     info.bIdx = task.bIdx;
-    info.nIdx = task.nIdx;
+    info.n1Idx = task.nIdx;
+    info.n2Idx = task.nIdx;
     info.s1Idx = task.s1Idx;
     info.s2Idx = task.s2Idx;
     info.sInnerLoopTimes = sInnerLoopTimes;
+    info.kvPaddingBeginOffset = kvPaddingBeginOffset;
     if constexpr (FLASH_DECODE) {
         info.flashDecodeS2Idx = tmpBlockIdx % splitKVNum;  // 用于偏移
     } else {
-        if (info.bIdx != curBIdx) {
+        if (qSeqSize > 1) {
+            info.qPaddingBeginOffset = qPaddingBeginOffset;
+            info.n2Idx = task.nIdx / headNumRatio;
+        }
+        if (info.bIdx != curBIdx) { // 此loop相关参数是前面缓存的，因此与Batch相关数据可能发生改变需要重新获取
             if (qSeqSize > 1) {
                 GetQueryActualSeqLen(info.bIdx, qActualSeqLen);
+                ComputePaddingBeginOffset(qActualSeqLen, info.qPaddingBeginOffset, qPaddingFlag, remainQSeqLen);
             }
-            UpdateZeroActualSeqLen(info.bIdx, info.sInnerLoopTimes, kvActualSeqLen);
+            UpdateZeroActualSeqLen(info.bIdx, info.kvPaddingBeginOffset, info.sInnerLoopTimes, kvActualSeqLen);
         }
     }
-    info.kvPaddingBeginOffset = kvPaddingBeginOffset;
 
     info.isFirstSInnerLoop = (info.s2Idx == 0);
     if (info.isFirstSInnerLoop) {
@@ -900,22 +940,23 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     if (info.isFirstSInnerLoop) {
         if constexpr (LAYOUT_T == LAYOUT::BNSD) {
             tensorACoreOffset = info.bIdx * qHeadNum * headDim * qSeqSize +
-                                info.nIdx * gSize * qSeqSize * headDim; // PFAGQA场景需要对gSize处理
-            tensorBCoreOffset = info.bIdx * kvHeadNum * kvSeqSize * headDim + info.nIdx * kvSeqSize * headDim +
+                                (info.n1Idx * gSize * qSeqSize + info.qPaddingBeginOffset) * headDim;
+            tensorBCoreOffset = info.bIdx * kvHeadNum * kvSeqSize * headDim + info.n2Idx * kvSeqSize * headDim +
                                 info.kvPaddingBeginOffset * headDim;
             if (!batchContinuous) {
                 uint64_t seqSize = SeqLenFromTensorList(info.bIdx);
-                tensorBCoreOffset = info.nIdx * seqSize * headDim;
+                tensorBCoreOffset = info.n2Idx * seqSize * headDim;
             }
             if constexpr (FLASH_DECODE) {
                 tensorBCoreOffset += info.flashDecodeS2Idx * sInnerLoopSize * headDim;
             }
         } else {
-            tensorACoreOffset = info.bIdx * qHeadNum * qSeqSize * headDim + info.nIdx * gSize * headDim;
-            tensorBCoreOffset = info.bIdx * kvSeqSize * kvHeadNum * headDim + info.nIdx * headDim +
+            tensorACoreOffset = (info.bIdx * qSeqSize + info.qPaddingBeginOffset) * qHeadNum * headDim
+                                + info.n1Idx * gSize * headDim;
+            tensorBCoreOffset = info.bIdx * kvSeqSize * kvHeadNum * headDim + info.n2Idx * headDim +
                                 info.kvPaddingBeginOffset * kvHeadNum * headDim;
             if (!batchContinuous) {
-                tensorBCoreOffset = info.nIdx * headDim;
+                tensorBCoreOffset = info.n2Idx * headDim;
             }
             if constexpr (FLASH_DECODE) {
                 tensorBCoreOffset += info.flashDecodeS2Idx * sInnerLoopSize * kvHeadNum * headDim;
@@ -927,8 +968,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     info.tensorBOffset = tensorBCoreOffset + info.s2Idx * singleProcessSInnerSize * tensorBStride;
     info.attenOutOffset = tensorACoreOffset;
     info.actualSingleProcessSInnerSize = singleProcessSInnerSize;
-    info.antiqKeyParamOffset = info.nIdx * headDim;
-    info.antiqValueParamOffset = info.nIdx * headDim;
+    info.antiqKeyParamOffset = info.n2Idx * headDim;
+    info.antiqValueParamOffset = info.n2Idx * headDim;
     info.attenMaskCoreOffset = info.bIdx * attentMaskSize + info.kvPaddingBeginOffset;
     info.s2BatchOffset = singleProcessSInnerSize * info.s2Idx + info.kvPaddingBeginOffset;
     if constexpr (FLASH_DECODE) {
@@ -940,8 +981,9 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     if constexpr (PSE_SHIFT) {
         info.pseShiftCoreOffset =
             (pseShiftB == 1)
-                ? (info.nIdx * gSize * pseShiftS0 * pseShiftS + info.kvPaddingBeginOffset)
-                : (info.bIdx * qHeadNum * pseShiftS0 * pseShiftS + info.nIdx * gSize * pseShiftS0 * pseShiftS + info.kvPaddingBeginOffset);
+                ? (info.n1Idx * gSize * pseShiftS0 * pseShiftS + info.kvPaddingBeginOffset + info.qPaddingBeginOffset * pseShiftS)
+                : (info.bIdx * qHeadNum * pseShiftS0 * pseShiftS + info.n1Idx * gSize * pseShiftS0 * pseShiftS +
+                   info.kvPaddingBeginOffset + info.qPaddingBeginOffset * pseShiftS);
         if constexpr (FLASH_DECODE) {
             info.pseShiftCoreOffset += info.flashDecodeS2Idx * sInnerLoopSize;
         }
@@ -971,7 +1013,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantKe
     uint32_t copySplitS = KV_INPUT_QUEUE_SIZE / sizeof(KV_T) / headDimAlign;
     uint32_t curSequence = info.s2BatchOffset;
 
-    if (!batchContinuous && (loop == 0 || info.nIdx == 0)) {
+    if (!batchContinuous && (loop == 0 || info.n2Idx == 0)) {
         InitKeyGm(info.bIdx);
     }
 
@@ -1016,7 +1058,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantKe
     taskParam.antiqParamOffset = info.antiqKeyParamOffset;
 
     taskParam.bIdx = info.bIdx;
-    taskParam.n2Idx = info.nIdx;
+    taskParam.n2Idx = info.n2Idx;
     taskParam.s2Idx = info.s2Idx;
     taskParam.singleSInnerSize = singleProcessSInnerSize;
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
@@ -1036,7 +1078,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantVa
     uint32_t curSequence = info.s2BatchOffset;
 
     // tensorlist场景下跨batch时需要更新value的gm地址
-    if (!batchContinuous && (loop == 0 || info.nIdx == 0)) {
+    if (!batchContinuous && (loop == 0 || info.n2Idx == 0)) {
         InitValueGm(info.bIdx);
     }
 
@@ -1079,7 +1121,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantVa
     taskParam.antiqParamOffset = info.antiqValueParamOffset;
 
     taskParam.bIdx = info.bIdx;
-    taskParam.n2Idx = info.nIdx;
+    taskParam.n2Idx = info.n2Idx;
     taskParam.s2Idx = info.s2Idx;
     taskParam.singleSInnerSize = singleProcessSInnerSize;
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
@@ -1144,9 +1186,9 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Vector1(uin
     taskParam.isFirstSInnerLoop = info.isFirstSInnerLoop;
     taskParam.isLastSInnerLoop = info.s2Idx == info.sInnerLoopTimes - 1 ? true : false;
     taskParam.bIdx = info.bIdx;
-    taskParam.n2Idx = info.nIdx; // 名称先延用
+    taskParam.n2Idx = info.n1Idx; // 名称先延用
     taskParam.gIdx = info.s1Idx;
-    taskParam.kvHeadNum = kvHeadNum;
+    taskParam.qHeadNum = qHeadNum;
     taskParam.splitKVNum = splitKVNum;
     taskParam.gSize = gSize;
     taskParam.pseShiftS = pseShiftS;
@@ -1155,6 +1197,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Vector1(uin
     taskParam.pseShiftOffset = info.pseShiftOffset;
     taskParam.scaleValue = tilingData->baseParams.scaleValue;
     taskParam.softmaxLseFlag = softmaxLseFlag;
+    taskParam.qPaddingBeginOffset = info.qPaddingBeginOffset;
+    taskParam.qSeqSize = qSeqSize;
 
     vec1Processor.Process(softmaxResOutputQue, mm2AScm[loop % BUFFER_NUM], softmaxMaxUb[outTensorIdx],
                           softmaxSumUb[outTensorIdx], softmaxExpUb[outTensorIdx], mmResultBufferArray[loop % BUFFER_NUM],
@@ -1437,7 +1481,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::FlashDecode
         return;
     }
     GetActualSeqLen(bIdx, curActualSeqLen);
-    if (curActualSeqLen == 0 || !ComputeKVPaddingBeginOffset(curActualSeqLen)) {
+    if (curActualSeqLen == 0 ||
+        !ComputePaddingBeginOffset(curActualSeqLen, kvPaddingBeginOffset, kvPaddingFlag, remainSeqLen)) {
         DealActualSeqLenIsZero(bIdx * kvHeadNum + n2Idx);
         return;
     }
@@ -1463,7 +1508,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Process()
             GetBNId(bnIdx);
             if constexpr (!FLASH_DECODE) {
                 UpdateSOuterLoopEnd(bnIdx);
-                UpdateZeroActualSeqLen(curBIdx, sInnerLoopTimes, curActualSeqLen);
+                UpdateZeroActualSeqLen(curBIdx, kvPaddingBeginOffset, sInnerLoopTimes, curActualSeqLen);
             }
             for (uint32_t sOuterLoopIdx = curS1Idx; sOuterLoopIdx < sOuterLoopEnd; sOuterLoopIdx++) {
                 for (uint32_t sInnerLoopIdx = 0; sInnerLoopIdx < sInnerLoopTimes; sInnerLoopIdx++) {

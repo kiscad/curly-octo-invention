@@ -60,6 +60,7 @@ TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerBatch)
 TILING_DATA_FIELD_DEF(uint32_t, maxBlockNumPerSeq)
 TILING_DATA_FIELD_DEF(float, scaleValue)
 TILING_DATA_FIELD_DEF(uint32_t, kvHeadNum)
+TILING_DATA_FIELD_DEF(uint32_t, headNumRatio)
 TILING_DATA_FIELD_DEF(uint32_t, qHeadNum)
 TILING_DATA_FIELD_DEF(uint32_t, nNumOfQInOneGroup)
 TILING_DATA_FIELD_DEF(uint32_t, batchContinuousFlag)
@@ -70,6 +71,7 @@ TILING_DATA_FIELD_DEF(uint32_t, pseShiftS0)
 TILING_DATA_FIELD_DEF(uint32_t, selectWithByteMaskTmpMinSize)
 TILING_DATA_FIELD_DEF(uint32_t, actualLenQDims)
 TILING_DATA_FIELD_DEF(uint32_t, actualLenDims)
+TILING_DATA_FIELD_DEF(uint32_t, qPaddingFlag)
 TILING_DATA_FIELD_DEF(uint32_t, kvPaddingFlag)
 TILING_DATA_FIELD_DEF(uint32_t, msdIterNum)
 TILING_DATA_FIELD_DEF(uint32_t, l2CacheOffFlag)
@@ -192,6 +194,7 @@ struct IncreFlashAttentionContext {
     OptionalParaInfo antiquantScale;
     OptionalParaInfo antiquantOffset;
     OptionalParaInfo blockTable;
+    OptionalParaInfo queryPaddingSize;
     OptionalParaInfo kvPaddingSize;
     OptionalParaInfo keyAntiquantScale;
     OptionalParaInfo keyAntiquantOffset;

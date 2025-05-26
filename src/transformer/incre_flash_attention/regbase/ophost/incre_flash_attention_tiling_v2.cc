@@ -858,10 +858,10 @@ ge::graphStatus IFATilingV2::InitInOutMode() {
 ge::graphStatus IFATilingV2::ProcessOptionalTensors() {
   if ((ProcessActualSeqLen() != ge::GRAPH_SUCCESS) ||
       (ProcessPseShift() != ge::GRAPH_SUCCESS) || (ProcessAttenMask() != ge::GRAPH_SUCCESS) ||
-      (ProcessQuant1() != ge::GRAPH_SUCCESS) ||
-      (ProcessQuant2() != ge::GRAPH_SUCCESS) || (ProcessDequant1() != ge::GRAPH_SUCCESS) ||
-      (ProcessDequant2() != ge::GRAPH_SUCCESS) || (ProcessAntiQuant() != ge::GRAPH_SUCCESS) ||
-      (ProcessBlockTable() != ge::GRAPH_SUCCESS) || (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS)) {
+      (ProcessQuant1() != ge::GRAPH_SUCCESS) || (ProcessQuant2() != ge::GRAPH_SUCCESS) ||
+      (ProcessDequant1() != ge::GRAPH_SUCCESS) || (ProcessDequant2() != ge::GRAPH_SUCCESS) ||
+      (ProcessAntiQuant() != ge::GRAPH_SUCCESS) || (ProcessBlockTable() != ge::GRAPH_SUCCESS) ||
+      (ProcessQPaddingSize() != ge::GRAPH_SUCCESS) || (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS)) {
     return ge::GRAPH_FAILED;
   }
   return ge::GRAPH_SUCCESS;
@@ -1684,6 +1684,42 @@ ge::graphStatus IFATilingV2::ProcessBlockTable() {
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus IFATilingV2::ProcessQPaddingSize() {
+  if (sOfQuery_ == 1) {
+    return ge::GRAPH_SUCCESS;
+  }
+  auto qPaddingSize = context_->queryPaddingSize.tensor;
+  if (qPaddingSize == nullptr) {
+    OPS_LOG_D(context_->opName, "QLeftPadding illegal condition: QPaddingSize.tensor is nullptr: %d.",
+      context_->queryPaddingSize.tensor == nullptr);
+    return ge::GRAPH_SUCCESS;
+  }
+
+  if (qPaddingSize->GetStorageShape().GetShapeSize() == 0) {
+    OPS_LOG_D(context_->opName, "QueryLeftPadding illegal condition: QueryPaddingSize.tensor shape is empty: %d.",
+      qPaddingSize->GetStorageShape().GetShapeSize() == 0);
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus ret = CheckSupportQLeftPadding();
+
+  return ret;
+}
+
+ge::graphStatus IFATilingV2::CheckSupportQLeftPadding() {
+  if (!batchContinuousFlag_ || !actualSeqLenQFlag_ || pageAttentionFlag_) {
+    OPS_LOG_D(context_->opName,
+      "QueryLeftPadding illegal condition:  \
+      paged attention scene: %d, not isBatchContinues: %d, actualSeqLen not exist: %d.",
+      pageAttentionFlag_, !batchContinuousFlag_, !actualSeqLenQFlag_);
+    return ge::GRAPH_SUCCESS;
+  }
+  qPaddingSizeFlag_ = true;
+  needInit_ = true;
+  OPS_LOG_D(context_->opName, "QLeftPadding starts to be used.");
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus IFATilingV2::ProcessKVPaddingSize() {
   auto kvPaddingSize = context_->kvPaddingSize.tensor;
   if (kvPaddingSize == nullptr) {
@@ -2235,7 +2271,13 @@ void IFATilingV2::FillTilingBaseParams() {
   tilingData_->baseParams.set_scaleValue(scaleValue_);
   tilingData_->baseParams.set_kvHeadNum(numKvHeads_);
   tilingData_->baseParams.set_qHeadNum(numHeads_);
-  tilingData_->baseParams.set_nNumOfQInOneGroup(numHeads_ / numKvHeads_);
+  if (sOfQuery_ == 1) {
+    tilingData_->baseParams.set_headNumRatio(1);
+    tilingData_->baseParams.set_nNumOfQInOneGroup(numHeads_ / numKvHeads_);
+  } else {
+    tilingData_->baseParams.set_headNumRatio(numHeads_ / numKvHeads_);
+    tilingData_->baseParams.set_nNumOfQInOneGroup(1);
+  }
   tilingData_->baseParams.set_batchContinuousFlag(batchContinuousFlag_);
   tilingData_->baseParams.set_pseShiftB(pseShiftBatch_);
   tilingData_->baseParams.set_pseShiftS0(pseShiftS0_);
@@ -2245,6 +2287,7 @@ void IFATilingV2::FillTilingBaseParams() {
   tilingData_->baseParams.set_actualLenDims(actualLenDims_);
   tilingData_->baseParams.set_actualLenQDims(actualLenQDims_);
   tilingData_->baseParams.set_msdIterNum(msdIterNum_);
+  tilingData_->baseParams.set_qPaddingFlag(qPaddingSizeFlag_ ? 1 : 0);
   tilingData_->baseParams.set_kvPaddingFlag(kvPaddingSizeFlag_ ? 1 : 0);
   tilingData_->baseParams.set_antiquantPerTensorFlag(antiquantPerTensorFlag_);
   tilingData_->baseParams.set_antiquantPerHeadFlag(antiquantPerHeadFlag_);

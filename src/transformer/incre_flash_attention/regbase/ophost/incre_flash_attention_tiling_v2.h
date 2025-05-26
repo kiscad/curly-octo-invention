@@ -75,6 +75,7 @@ class IFATilingV2 {
   ge::graphStatus ProcessDequant2();
   ge::graphStatus ProcessAntiQuant();
   ge::graphStatus ProcessBlockTable();
+  ge::graphStatus ProcessQPaddingSize();
   ge::graphStatus ProcessKVPaddingSize();
   bool EnableC1V1();
   void UpdatePerfMode();
@@ -101,6 +102,7 @@ class IFATilingV2 {
   ge::graphStatus CheckKVAntiQuantParaShapeLegal(const int64_t antiquantMode, const gert::Shape &inputParaShape);
   ge::graphStatus CheckAntiQuantParam(const int64_t antiquantMode, const gert::Tensor* antiquantScaleTensor, const gert::Tensor* antiquantOffsetTensor,
                                       const gert::CompileTimeTensorDesc* antiquantScaleDesc, const gert::CompileTimeTensorDesc* antiquantOffsetDesc);
+  ge::graphStatus CheckSupportQLeftPadding();
   ge::graphStatus CheckSupportKVLeftPadding();
   ge::graphStatus CheckInputFormatAndLimits();
   ge::graphStatus KeyAndValueAntiQuantParamConsistencyCheck(const gert::Tensor* keyAntiquantTensor,
@@ -242,6 +244,7 @@ class IFATilingV2 {
 
   bool actualSeqLenFlag_ = false;
   bool actualSeqLenQFlag_ = false;
+  bool qPaddingSizeFlag_ = false;
   bool kvPaddingSizeFlag_ = false;
 
   bool quantFlag_ = false;
