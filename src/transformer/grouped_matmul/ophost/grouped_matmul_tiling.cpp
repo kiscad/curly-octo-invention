@@ -670,7 +670,6 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   splitItem_ = splitItemPtr != nullptr ? *splitItemPtr : 0;  // 0: 默认split_item
   actType_ = actTypePtr != nullptr ? *actTypePtr : 0;
   groupListType_ = groupListTypePtr != nullptr ? *groupListTypePtr : 0;
-  tuningConfig_ = tuningConfigPtr != nullptr ? tuningConfigPtr->GetData()[0] : 0;
 
   auto xDesc = context->GetDynamicInputDesc(X_INDEX, 0);
   OPS_LOG_E_IF_NULL(context, xDesc, return ge::GRAPH_FAILED);  // check xDesc is not null
@@ -694,6 +693,8 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   }
   auto wFormat0 = static_cast<ge::Format>(ge::GetPrimaryFormat(w0Desc->GetStorageFormat()));
   wFormat_ = wFormat0 == ge::FORMAT_FRACTAL_NZ ? matmul_tiling::CubeFormat::NZ : matmul_tiling::CubeFormat::ND;
+  tuningConfig_ = ((tuningConfigPtr != nullptr) && (wFormat0 == ge::FORMAT_FRACTAL_NZ)) ? 
+                    tuningConfigPtr->GetData()[0] : 0;
   return ge::GRAPH_SUCCESS;
 }
 
@@ -898,14 +899,14 @@ ge::graphStatus GMMTiling::GMMSetMMTiling(const gert::TilingContext* context, co
 
 ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr) {
   // if tuningConfig_ in (128, 256], recompute tiling.
-  // or y:int32 and tuningConfig_ in (0, 128], k,n:(7168, 2048), which got by actual measurement)
+  // or y:int32 and tuningConfig_ in (0, 128], k,n:(7168, 2048) or k,n:(7680, 2048), which got by actual measurement)
   constexpr int32_t tuningConfigBaseLowerLimit = 128;
   constexpr int32_t tuningConfigBaseUpperLimit = 256;
   constexpr int32_t maxKLimit = 7168;
+  constexpr int32_t altKLimit = 7680;
   constexpr int32_t maxNLimit = 2048;
   bool tungingConfigFlag = (tuningConfig_ > tuningConfigBaseLowerLimit && tuningConfig_ <= tuningConfigBaseUpperLimit)
-    || (yDtype_ == ge::DT_INT32 && tuningConfig_ > 0 && tuningConfig_ <= tuningConfigBaseLowerLimit
-        && maxK_ == maxKLimit && maxN_ == maxNLimit);
+    || (yDtype_ == ge::DT_INT32 && tuningConfig_ > 0 && tuningConfig_ <= tuningConfigBaseLowerLimit && (maxK_ == maxKLimit || maxK_ == altKLimit) && maxN_ == maxNLimit);
 
   // 2048: min n for a16w8 msd to set baseN 512
   if (isA16W8Msd_ && maxN_ >= 2048 && !transposeWeight_) {
