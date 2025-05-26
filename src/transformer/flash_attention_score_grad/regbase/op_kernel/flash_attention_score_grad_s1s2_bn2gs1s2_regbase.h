@@ -245,12 +245,13 @@ protected:
     const FlashAttentionScoreGradTilingDataUs1s2Bbn2gs1s2Regbase *__restrict tilingData;
     // input
     GlobalTensor<T1> keyGm, valueGm, dxGm, queryGm, yGm, pseGm;
-    GlobalTensor<uint8_t> attenMaskU8Gm;
+    GlobalTensor<uint8_t> dropMaskGm, attenMaskU8Gm;
     GlobalTensor<float> softmaxMaxGm, softmaxSumGm, pseFloatGm;
     GlobalTensor<float> deqScaleQGm, deqScaleKGm, deqScaleVGm, deqScaleDyGm, deqScaleOGm;
     __gm__ uint8_t *pseSlope;
     // output
     GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm;
+    GlobalTensor<uint8_t> dropMaskWorkspaceGm;
     GlobalTensor<float> deterGm;
     GlobalTensor<int64_t> deterOffsetGm;
     TSCM<QuePosition::VECIN, 1, GROUP_TSCM_MASK> dsScm;
@@ -289,6 +290,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     yGm.SetGlobalBuffer((__gm__ T1 *)y);
     pseGm.SetGlobalBuffer((__gm__ T1 *)pseShift);
     pseFloatGm.SetGlobalBuffer((__gm__ float *)pseShift);
+    dropMaskGm.SetGlobalBuffer((__gm__ uint8_t *)dropMask);
     attenMaskU8Gm.SetGlobalBuffer((__gm__ uint8_t *)attenMask);
     softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmaxMax);
     softmaxSumGm.SetGlobalBuffer((__gm__ float *)softmaxSum);
@@ -362,6 +364,11 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
             deterGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->postTilingData.deterGmOffset / sizeof(T2));
             deterOffsetGm.SetGlobalBuffer((__gm__ int64_t *)workspace + tilingData->postTilingData.deterWorkSpaceOffset / sizeof(int64_t));
         }  
+    }
+    if constexpr (IS_DROP) {
+        if (tilingData->preTilingData.dropoutIsDivisibleBy8 == 0) {
+            dropMaskWorkspaceGm.SetGlobalBuffer((__gm__ uint8_t *)workspace + tilingData->postTilingData.dropMaskGmOffset);
+        }
     }
 }
 
@@ -635,6 +642,8 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         dropInfo.offset = tilingData->s1s2BNGS1S2BaseParams.offset;
         dropInfo.keepProb = tilingData->s1s2BNGS1S2BaseParams.keepProb;
         dropInfo.keepProbUint8 = static_cast<uint8_t>(tilingData->s1s2BNGS1S2BaseParams.keepProbUint8);
+        dropInfo.dropMaskOuter = tilingData->s1s2BNGS1S2BaseParams.dropMaskOuter;
+        dropInfo.boolMode = tilingData->preTilingData.dropoutIsDivisibleBy8 == 0 ? true : false;
     }
 }
 
@@ -1350,7 +1359,17 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     CalculatePseMulsSelSimpleSoftMax<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DETER, VECTOR_BASEM, VECTOR_BASEN>(
         constInfo, runInfo, pseInfo, attenMaskInfo, maxSumQue[runInfo.commonRunInfo.taskIdMod2], attenMaskOrYInQue,
         pseOrDyInQue, mm2ResQueInTensor, mm2ResQueInTensor, pseSlope);
-    GenDropMask<IS_DROP>(dropMaskBuf, dropmaskIndexVecBuf, runInfo.commonRunInfo, constInfo.commonConstInfo, dropInfo);
+    if (dropInfo.dropMaskOuter) {
+        if (dropInfo.boolMode) {
+            CopyInDropOuter<IS_DROP>(dropMaskBuf, attenMaskOrYInQue, dropMaskWorkspaceGm, runInfo.commonRunInfo, constInfo.commonConstInfo, 
+                dropInfo);
+        } else {
+            CopyInDropOuter<IS_DROP>(dropMaskBuf, attenMaskOrYInQue, dropMaskGm, runInfo.commonRunInfo, constInfo.commonConstInfo, 
+                dropInfo);
+        }
+    } else {
+        GenDropMask<IS_DROP>(dropMaskBuf, dropmaskIndexVecBuf, runInfo.commonRunInfo, constInfo.commonConstInfo, dropInfo);
+    }
     CalculateDropout<T2, IS_DROP, VECTOR_BASEN>(constInfo, runInfo, dropInfo, mm1ResQueInTensor, mm1ResQueInTensor,
                                                 dropMaskBuf);
 }

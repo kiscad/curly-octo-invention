@@ -159,7 +159,7 @@
      uint64_t qSize;
      uint64_t kSize;
      uint64_t vSize;
-     uint64_t dropMaskSize;
+     int64_t dropMaskSize;
  
      int64_t blockStarts[CORE_LIST_NUM];
      int64_t blockEnds[CORE_LIST_NUM];
@@ -243,6 +243,7 @@
      void ProcessDropoutIsDivisibleBy8();
      ge::graphStatus ProcessOptionalInput();
      ge::graphStatus ProcessDropoutInfo();
+     ge::graphStatus ProcessQuantInfo();
      bool CheckSparseLeftAndRight(int64_t s1oDimIdx,
          int64_t s2IdxLeft, int64_t s2IdxRight, int64_t bIdx = 0, int64_t blockIdx = 0);
      bool CheckUnpadSparseLeftAndRight(int64_t s1oDimIdx,

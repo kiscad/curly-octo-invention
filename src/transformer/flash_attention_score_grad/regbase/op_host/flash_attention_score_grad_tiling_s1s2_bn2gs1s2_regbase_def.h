@@ -37,6 +37,7 @@ TILING_DATA_FIELD_DEF(int64_t, d1);
 TILING_DATA_FIELD_DEF(float, scaleValue);
 TILING_DATA_FIELD_DEF(float, keepProb);
 TILING_DATA_FIELD_DEF(int64_t, keepProbUint8);
+TILING_DATA_FIELD_DEF(uint8_t, dropMaskOuter);
 TILING_DATA_FIELD_DEF(uint32_t, layout);
 TILING_DATA_FIELD_DEF(uint32_t, pseOptional);
 TILING_DATA_FIELD_DEF(uint32_t, pseType);

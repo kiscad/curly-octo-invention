@@ -53,6 +53,7 @@ constexpr uint32_t CORE_INIT_NUM = 40;
 constexpr uint32_t QUERY_IDX = 0;
 constexpr uint32_t KEY_IDX = 1;
 constexpr uint32_t VALUE_IDX = 2;
+constexpr uint32_t DROP_MASK_IDX = 5;
 constexpr uint32_t PRE_TOKEN_ATTR_IDX = 2;
 constexpr uint32_t NEXT_TOKEN_ATTR_IDX = 3;
 constexpr uint32_t HEAD_ATTR_IDX = 4;
@@ -199,27 +200,19 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessDropoutIsDivisibleBy8(
     if (strcmp(inputLayout, "TND") == 0) {
         for (int64_t i = 0; i < fBaseParams.b; i++)
             if (fBaseParams.actualSeqKvlen[i] % BIT_NUMS != 0) {
-                fBaseParams.dropoutIsDivisibleBy8 = 1;
+                fBaseParams.dropoutIsDivisibleBy8 = 0;
                 break;
             }
     } else {
         if (fBaseParams.s2 % BIT_NUMS != 0) {
-            fBaseParams.dropoutIsDivisibleBy8 = 1;
+            fBaseParams.dropoutIsDivisibleBy8 = 0;
         }
     }
     return;
 }
 
-ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessDropoutInfo()
+ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessQuantInfo()
 {
-    // dropout mask
-    fBaseParams.keepProbUint8 = static_cast<int64_t>(fBaseParams.keepProb * UINT8_MAX);
-    if (context_->GetAttrs()->GetAttrNum() > SEED_ATTR_IDX) {
-        fBaseParams.seed = *(context_->GetAttrs()->GetAttrPointer<int>(SEED_ATTR_IDX));
-    }
-    if (context_->GetAttrs()->GetAttrNum() > OFFSET_ATTR_IDX) {
-        fBaseParams.offset = *(context_->GetAttrs()->GetAttrPointer<int>(OFFSET_ATTR_IDX));
-    }
     DetermineMode();
     fBaseParams.outDtype = fBaseParams.inputDtype;
     if (context_->GetAttrs()->GetAttrNum() > OUTDTYPE_ATTR_IDX &&
@@ -235,11 +228,6 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessDropoutInfo
             return ge::GRAPH_FAILED;
         }
     }
-    return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInput()
-{
     auto quantScaleShapeCheckRet = QuantScaleShapeValidCheck();
     if (quantScaleShapeCheckRet != ge::GRAPH_SUCCESS) {
         return quantScaleShapeCheckRet;
@@ -248,7 +236,50 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInp
     if (quantScaleDtypeCheckRet != ge::GRAPH_SUCCESS) {
         return quantScaleDtypeCheckRet;
     }
-    
+}
+
+ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessDropoutInfo()
+{
+    bool hasDrop = fBaseParams.keepProb < 1;
+    // dropout mask
+    fBaseParams.keepProbUint8 = static_cast<int64_t>(fBaseParams.keepProb * UINT8_MAX);
+    if (context_->GetAttrs()->GetAttrNum() > SEED_ATTR_IDX) {
+        fBaseParams.seed = *(context_->GetAttrs()->GetAttrPointer<int>(SEED_ATTR_IDX));
+    }
+    if (context_->GetAttrs()->GetAttrNum() > OFFSET_ATTR_IDX) {
+        fBaseParams.offset = *(context_->GetAttrs()->GetAttrPointer<int>(OFFSET_ATTR_IDX));
+    }
+    auto dropMask = context_->GetOptionalInputDesc(DROP_MASK_IDX);
+    auto dropMaskShape = context_->GetOptionalInputShape(DROP_MASK_IDX);
+    if (dropMask != nullptr && dropMaskShape != nullptr && dropMaskShape->GetStorageShape().GetDimNum() != 0) {
+        if (!hasDrop) {
+            OPS_LOG_E(context_, "DropMask parameter is invalid, please check keepProb value.");
+            return ge::GRAPH_FAILED;
+        }
+        auto dropMaskDType = dropMask->GetDataType();
+        OPS_ERR_IF(dropMaskDType != ge::DT_UINT8,
+                OPS_REPORT_VECTOR_INNER_ERR(context_, "FAG invalid dropMask dtype[%s], only support uint8.",
+                ge::TypeUtils::DataTypeToSerialString(dropMaskDType).c_str()),
+            return ge::GRAPH_FAILED);
+        int64_t dropMaskDim = dropMaskShape->GetStorageShape().GetDimNum();
+        int64_t dropMaskShapeSize = 1;
+        for (int64_t i = 0; i < dropMaskDim; ++i) {
+            int64_t dimValue = dropMaskShape->GetStorageShape().GetDim(i);
+            dropMaskShapeSize *= dimValue;
+        }
+        auto shapeSize = AlignUp(fBaseParams.dropMaskSize, static_cast<int64_t>(BIT_NUMS)) / BIT_NUMS;
+        if (dropMaskShapeSize < shapeSize) {
+            OPS_LOG_E(context_, "FAG input dropMask shapeSize is invalid, it should not be less than %ld, but got %ld.",
+                shapeSize, dropMaskShapeSize);
+            return ge::GRAPH_FAILED;
+        }
+        tilingData.s1s2BNGS1S2BaseParams.set_dropMaskOuter(static_cast<uint8_t>(true));
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInput()
+{    
     const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(LAYOUT_ATTR_IDX);
     if (strcmp(inputLayout, "TND") == 0) {
         fBaseParams.qSize = static_cast<uint64_t>(fBaseParams.t1) * fBaseParams.n2 * fBaseParams.g * fBaseParams.d;
@@ -272,11 +303,18 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInp
     fBaseParams.scaleValue = *(context_->GetAttrs()->GetAttrPointer<float>(0));
     fBaseParams.keepProb = *(context_->GetAttrs()->GetAttrPointer<float>(1));
 
+    fBaseParams.dropoutIsDivisibleBy8 = 1;
     if (fBaseParams.keepProb < 1) {
         ProcessDropoutIsDivisibleBy8();
     }
 
     auto ret = ProcessDropoutInfo();
+    if (ret != ge::GRAPH_SUCCESS) {
+        PrintShapeInfo();
+        return ret;
+    }
+
+    ret = ProcessQuantInfo();
     if (ret != ge::GRAPH_SUCCESS) {
         PrintShapeInfo();
         return ret;
@@ -984,21 +1022,22 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetIsDeterArr()
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoPreTiling()
 {
     uint32_t inputBufferLen = PRE_BUFFER_SIZE; // x / 8 + 2 * x + 32 = fBaseParams.ubSize
-    uint64_t singleUBProcessNum = static_cast<uint64_t>(CAST_BUFFER_LEN) / 2;
+    int64_t singleUBProcessNum = static_cast<int64_t>(CAST_BUFFER_LEN) / 2;
 
-    uint64_t maskSize = AlignTo(fBaseParams.dropMaskSize, static_cast<uint64_t>(BOOL_BLOCK_NUMS));
-    uint64_t singleCoreNum = AlignTo(CeilDivideBy(maskSize, static_cast<uint64_t>(fBaseParams.blockOuter)),
-                                     static_cast<uint64_t>(BOOL_BLOCK_NUMS));
-    uint32_t maskUsedCoreNum = fBaseParams.blockOuter * AICV_RATIO_DEFAULT;
+    int64_t maskSize = AlignTo(fBaseParams.dropMaskSize, static_cast<int64_t>(BOOL_BLOCK_NUMS));
+    int64_t singleCoreNum = AlignTo(CeilDivideBy(maskSize, static_cast<int64_t>(fBaseParams.blockOuter)),
+                                     static_cast<int64_t>(BOOL_BLOCK_NUMS));
+    int64_t maskUsedCoreNum = static_cast<int64_t>(CeilDivideBy(maskSize, singleCoreNum));
 
-    uint64_t tailCoreNum = maskSize - (static_cast<uint64_t>(maskUsedCoreNum) - static_cast<uint64_t>(1)) * singleCoreNum;
+    int64_t tailCoreNum = maskSize - (maskUsedCoreNum - 1) * singleCoreNum;
+    tailCoreNum = AlignTo(tailCoreNum, static_cast<int64_t>(BOOL_BLOCK_NUMS));
 
-    uint32_t singleCoreUBLoop = static_cast<uint32_t>(CeilDivideBy(singleCoreNum, singleUBProcessNum));
-    uint32_t tailCoreUBLoop = static_cast<uint32_t>(CeilDivideBy(tailCoreNum, singleUBProcessNum));
+    int64_t singleCoreUBLoop = static_cast<int64_t>(CeilDivideBy(singleCoreNum, singleUBProcessNum));
+    int64_t tailCoreUBLoop = static_cast<int64_t>(CeilDivideBy(tailCoreNum, singleUBProcessNum));
 
-    uint32_t singleCoreUBLastLoopNum =
-        static_cast<uint32_t>(singleCoreNum) - (singleCoreUBLoop - static_cast<uint32_t>(1)) * static_cast<uint32_t>(singleUBProcessNum);
-    uint32_t tailCoreUBLastLoopNum = static_cast<uint32_t>(tailCoreNum) - (tailCoreUBLoop - static_cast<uint32_t>(1)) * static_cast<uint32_t>(singleUBProcessNum);
+    int64_t singleCoreUBLastLoopNum =
+        static_cast<int64_t>(singleCoreNum - (singleCoreUBLoop - 1) * singleUBProcessNum);
+    int64_t tailCoreUBLastLoopNum = static_cast<int64_t>(tailCoreNum - (tailCoreUBLoop - 1) * singleUBProcessNum);
 
     tilingData.preTilingData.set_maskCoreNum(maskUsedCoreNum);
     tilingData.preTilingData.set_castBufferLen(CAST_BUFFER_LEN);
@@ -1132,7 +1171,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetWorkspaceSize()
         }
     }
     // mask bool workspace size
-    if (fBaseParams.dropoutIsDivisibleBy8 == 1) {
+    if (fBaseParams.dropoutIsDivisibleBy8 == 0) {
         tilingData.postTilingData.set_dropMaskGmOffset(workspaceSize);
         workspaceSize =
             (workspaceSize + static_cast<size_t>(fBaseParams.dropMaskSize) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
@@ -1654,7 +1693,9 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetParseS1S2OuterInfo(int64_t
                   parseInfo[i][1], tmpSize, parseInfo[i][LENGTH_IDX]);
     }
     if (parseInfo[fBaseParams.s2Outer - 1][LENGTH_IDX] <= 1 && fBaseParams.d <= BN2_MAX_D &&
-        fBaseParams.n1 == fBaseParams.n2 && (fBaseParams.queryType != ge::DT_FLOAT) && (fBaseParams.d == fBaseParams.d1)) {
+        fBaseParams.n1 == fBaseParams.n2 && (fBaseParams.queryType != ge::DT_FLOAT) && 
+        fBaseParams.queryType != ge::DT_FLOAT8_E5M2 && fBaseParams.queryType != ge::DT_FLOAT8_E4M3FN &&
+        fBaseParams.d == fBaseParams.d1) {
         fBaseParams.isBn2 = true;
         fBaseParams.isDeterministic = false;
     }

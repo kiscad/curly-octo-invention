@@ -126,7 +126,7 @@ __aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_T
     dvOffset = ((uint64_t)cBlockIdx) * vPreBlockFactor;
 
     // dropMask params init
-    isDropBoolMode = false;
+    isDropBoolMode = TilingData->preTilingData.dropoutIsDivisibleBy8 == 0;
     if constexpr (IS_TND) {
         if (!isDropBoolMode && TilingData->s1s2BNGS1S2BaseParams.keepProb < 1) {
             isDropBoolMode = (((__gm__ int64_t *)actual_seq_kvlen)[0] % 8 != 0);
