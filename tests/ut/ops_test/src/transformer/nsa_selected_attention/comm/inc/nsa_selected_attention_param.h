@@ -42,6 +42,7 @@ public:
     int64_t selectedBlockCount = 16;
     std::vector<int64_t> actualSeqQLenList = {}; // 每个 batch Seq 实际长度, 内部累加计算 actualSeqQLenTensorData 值
     std::vector<int64_t> actualSeqKVLenList = {};
+    bool needAttenMask = true;
 
     /* 内部计算 */
     int64_t n1 = 0; // g * n2
@@ -59,6 +60,9 @@ public:
     Param(int64_t pB, int64_t pN2, int64_t pG, int64_t pD, int64_t pD2, ge::DataType pDtype, std::string pLayout,
           float pScale, int64_t pSparseMode, int64_t pSelectedBlockSize, int64_t pSelectedBlockCount,
           std::vector<int64_t> pActualSeqQLenList, std::vector<int64_t> pActualSeqKVLenList);
+    Param(int64_t pB, int64_t pN2, int64_t pG, int64_t pD, int64_t pD2, ge::DataType pDtype, std::string pLayout,
+          float pScale, int64_t pSparseMode, int64_t pSelectedBlockSize, int64_t pSelectedBlockCount,
+          std::vector<int64_t> pActualSeqQLenList, std::vector<int64_t> pActualSeqKVLenList, bool needAttenMask);
 
     virtual ~Param() = default;
 

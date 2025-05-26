@@ -56,16 +56,6 @@ enum SparseMode : uint8_t {
     BAND_LEFT_UP_CAUSAL
 };
 
-enum AttenMaskCompressMode : uint8_t {
-    NO_COMPRESS_MODE = 0,
-    LEFT_UP_CAUSAL_MODE,
-    RIGHT_DOWN_CAUSAL_MODE,
-    BAND_MODE,
-    PREFIX_MODE,
-    RIGHT_DOWN_CAUSAL_BAND_MODE = 5,
-    BAND_LEFT_UP_CAUSAL_MODE
-};
-
 enum ImplMode : uint8_t {
     AA_HIGH_PRECISION = 0,
     AA_HIGH_PERFORMANCE = 1,
@@ -172,7 +162,6 @@ protected:
     std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> actualSeqLenData;
     std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> actualSeqLenKvData;
     float scaleValue;
-    uint8_t attenMaskCompressMode;
 
     int64_t alignedS1;
     int64_t alignedS2;
@@ -274,10 +263,6 @@ ge::graphStatus NsaSelectedAttentionTiling::GetShapeAttrsInfo()
     alignedD = AlignUp(dSize, FRACTAL_NUM); //192
     alignedD2 = AlignUp(d2Size, FRACTAL_NUM); // 128
 
-    // OPS_ERR_IF(alignedS1 <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedS1 %ld.", alignedS1),
-    //     return ge::GRAPH_FAILED);
-    // OPS_ERR_IF(alignedS2 <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedS2 %ld.", alignedS2),
-    //     return ge::GRAPH_FAILED);
     OPS_ERR_IF(alignedD <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedD %ld.", alignedD),
         return ge::GRAPH_FAILED);
 
@@ -352,10 +337,12 @@ bool NsaSelectedAttentionTiling::AnalyzeAttrs()
     isHighPercision = true; // use default value
 
     // 当前场景只支持下三角 nexttokens和pretokens忽略
-    OPS_ERR_IF(sparseMode != LEFT_UP_CAUSAL, OPS_REPORT_VECTOR_INNER_ERR(opName, "Sparse Mode is just support RIGHT DOWN CAUSAL."), return false);
-    attenMaskCompressMode = LEFT_UP_CAUSAL_MODE;
+    bool supportedSparseMode = (sparseMode == static_cast<int64_t>(LEFT_UP_CAUSAL)) ||
+                                 (sparseMode == static_cast<int64_t>(NO_MASK));
+    OPS_ERR_IF(!supportedSparseMode,
+                OPS_REPORT_VECTOR_INNER_ERR(opName, "Sparse Mode is just support LEFT UP CAUSAL and NO MASK."),
+                return false);
     
-    OPS_LOG_D(context_, "The current value of attenMaskCompressMode is %u.", attenMaskCompressMode);
     OPS_LOG_D(context_, "attrs: scale_value[%f] input_layout[%s] inner_precise[%d] sparse_mode[%ld].",
             scaleValue, inputLayout, implMode, sparseMode);
     return true;
@@ -483,6 +470,9 @@ bool NsaSelectedAttentionTiling::AnalyzeOptionalInput()
         }
 
         tilingData.inputParams.set_attenMaskS2Size(attenMaskStorageShape.GetDim(attenMaskDimNum - 1));
+    } else {
+        sparseMode = NO_MASK;
+        OPS_LOG_D(context_, "AttenMask is nullptr, set sparseMode: %ld.", sparseMode);
     }
     return true;
 }
@@ -558,6 +548,9 @@ uint64_t NsaSelectedAttentionTiling::GetTilingKey() const
         tilingKey = BFLOAT16_BASE_TILING_KEY;
     } else if (inputDtype == ge::DT_FLOAT16) {
         tilingKey = FLOAT16_BASE_TILING_KEY;
+    }
+    if (sparseMode != NO_MASK) {
+        tilingKey += 1U;
     }
     return tilingKey;
 }

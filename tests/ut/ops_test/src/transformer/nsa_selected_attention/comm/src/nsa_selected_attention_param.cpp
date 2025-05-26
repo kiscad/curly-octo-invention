@@ -29,6 +29,15 @@ Param::Param(int64_t pB, int64_t pN2, int64_t pG, int64_t pD, int64_t pD2, ge::D
 {
 }
 
+Param::Param(int64_t pB, int64_t pN2, int64_t pG, int64_t pD, int64_t pD2, ge::DataType pDtype, std::string pLayout,
+             float pScale, int64_t pSparseMode, int64_t pSelectedBlockSize, int64_t pSelectedBlockCount,
+             std::vector<int64_t> pActualSeqQLenList, std::vector<int64_t> pActualSeqKVLenList, bool pNeedAttenMask)
+    : b(pB), n2(pN2), g(pG), d(pD), d2(pD2), dtype(pDtype), layout(pLayout), scale(pScale), sparseMode(pSparseMode),
+      selectedBlockSize(pSelectedBlockSize), selectedBlockCount(pSelectedBlockCount),
+      actualSeqQLenList(std::move(pActualSeqQLenList)), actualSeqKVLenList(std::move(pActualSeqKVLenList)), needAttenMask(pNeedAttenMask)
+{
+}
+
 bool Param::Init()
 {
     n1 = g * n2;
@@ -62,7 +71,7 @@ bool Param::Init()
     attentionOut = Tensor("attention_out", {t1, n1, d2}, layout.c_str(), ge::DT_FLOAT, ge::FORMAT_ND,
                           Tensor::TensorType::REQUIRED_OUTPUT);
 
-    attenMask =
+    attenMask = !needAttenMask ? Tensor("atten_mask", {}, "S1_S2", ge::DT_BOOL, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT) :
         Tensor("atten_mask", {2048, 2048}, "S1_S2", ge::DT_BOOL, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT);
 
     if (!actualSeqQLenTensorData.empty()) {

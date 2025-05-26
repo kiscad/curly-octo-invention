@@ -47,15 +47,15 @@
   - key（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的key，数据类型支持BFLOAT16、FLOAT16，数据类型与`query/value`的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - value（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的value，数据类型支持BFLOAT16、FLOAT16，数据类型与`query/key`的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - topkIndices（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的topk\_indices，shape需为[T, N_kv, selected_block_count], 表示所选数据的索引，数据类型支持INT32，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
-  - attenMaskOptional（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的atten\_mask，，数据类型支持BOOL、UINT8取值为`true/1`代表该位不参与计算（不生效），为`false/0`代表该位参与计算，[数据格式](common/数据格式.md)支持ND，输入shape类型需为[S1, S2]；综合约束请见[约束说明](#约束说明)。该参数功能暂不支持，需传入空指针。
-  - actualSeqQLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的`query` S大小。在TND排布`query`各batch的sequence长度不相等时需要输入，其余场景下输入nullptr。
-  - actualSeqKvLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的`key/value` S大小。在TND排布`key/value`各batch的sequence长度不相等的场景下需要输入，其余场景下输入nullptr。
-  - scaleValue（double，计算输入）：Host侧的double，公式中的scale，代表缩放系数，数据类型支持DOUBLE，一般设置为`D^-0.5`，其中D为输入`query`的head维度。用户不特意指定时可传入默认值1.0。
+  - attenMaskOptional（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的atten\_mask，，数据类型支持BOOL、UINT8取值为`true/1`代表该位不参与计算（不生效），为`false/0`代表该位参与计算，[数据格式](common/数据格式.md)支持ND，输入shape类型需为[S1, S2]；综合约束请见[约束说明](#约束说明)。
+  - actualSeqQLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的`query` S大小，假设输入真实的S长度为\[2,2,3,2\]，则传入的actualSeqQLenOptional为\[2,4,7,9\]。在TND排布时需要输入，其余场景下输入nullptr。
+  - actualSeqKvLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的`key/value` S大小，假设输入真实的S长度为\[1024,1024,1024,1024\]，则传入的actualSeqKvLenOptional为\[1024,2048,3072,4096\]。在TND排布时需要输入，其余场景下输入nullptr。
+  - scaleValue（double，计算输入）：Host侧的double，公式中的scale，代表缩放系数，数据类型支持DOUBLE，一般设置为`D^-0.5`，其中D为输入`query`的head维度。
   - headNum（int64\_t，计算输入）：Host侧的int64_t，代表head个数，即输入`query`的N轴长度，数据类型支持INT64；综合约束请见[约束说明](#约束说明)。
   - inputLayout（string \*，计算输入）：Host侧的string，数据类型支持String，代表输入`query`、`key`、`value`的数据排布格式，当前仅支持TND。
   - selectedBlockSize（int64\_t，计算输入）：Host侧的int64_t，表示select的每个block长度。
   - selectedBlockCount（int64\_t，计算输入）：Host侧的int64_t，公式中的selected\_block\_count，表示select block的数量。
-  - sparseMode（int64\_t，计算输入）：Host侧的int64_t，表示sparse的模式，数据类型支持INT64，目前仅支持2，即下三角模式。
+  - sparseMode（int64\_t，计算输入）：Host侧的int64_t，表示sparse的模式。数据类型支持INT32。目前支持sparseMode=0或者2。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
   - softmaxMaxOut（aclTensor \*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T, N_q, 8]，[数据格式](common/数据格式.md)支持ND。
   - softmaxSumOut（aclTensor \*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T, N_q, 8]，[数据格式](common/数据格式.md)支持ND。
   - attentionOut（aclTensor \*，计算输出）：Device侧的aclTensor，计算公式的最终输出。数据类型支持BFLOAT16、FLOAT16，输出数据类型与`query`保持一致, shape类型为[T, N_q, D_v]，[数据格式](common/数据格式.md)支持ND。
@@ -91,10 +91,18 @@
 - 输入query、key、value的D：Head-Dim必须满足（D_q == D_k && D_k >= D_v）。
 - 输入query、key、value的数据类型必须一致。
 - 输入query、key、value的input_layout必须一致。
-- sparseMode目前仅支持2，下三角模式。
+- sparseMode目前支持0和2。
 - selectedBlockSize目前仅支持64，与此对应的selectedBlockCount为16。
 - inputLayout目前仅支持TND。
 - 支持输入query的N和key/value的N不相等，但必须成比例关系，即N_q / N_kv必须是非0整数，称为G（group），且需满足G <= 32。
+- 当attenMaskOptional输入为nullptr时，sparseMode参数不生效，固定为全计算。
+- 关于数据shape的约束，以inputLayout的TND举例，注：T=B*S。其中：
+  
+  - B：取值范围为1\~65536。
+  - N：取值范围为1\~128。
+  - G：取值范围为1\~32。
+  - S：取值范围为1\~128K。且对于KV的S >= selectedBlockSize * selectedBlockCount。
+  - D：D_qk=192，D_v=128。
 
 ## 算子原型
 
@@ -123,7 +131,7 @@ REG_OP(NsaSelectedAttention)
 
 ## 调用示例
 
-通过aclnn单算子调用示例代码如下（以Atlas A2 训练系列产品），仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
+通过aclnn单算子调用示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
 
 ```c++
 #include <iostream>

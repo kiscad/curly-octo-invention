@@ -123,21 +123,6 @@ aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, const acl
     return ACLNN_SUCCESS;
 }
 
-
-// static int64_t getSeqLenQSum(const aclIntArray *actualSeqQLenOptional) {
-//     if (actualSeqQLenOptional->Size() < 1) {
-//         return 0;
-//     }
-//     int64_t sQLenSum = 0;
-//     for (int64_t i = actualSeqQLenOptional->Size() - 1; i >= 0; --i) {
-//         sQLenSum = static_cast<int64_t>((*actualSeqQLenOptional)[i]);
-//         if (sQLenSum > 0) {
-//             break;
-//         }
-//     }
-//     return sQLenSum;
-// }
-
 aclnnStatus InputDtypeCheck(const aclTensor *query, const aclTensor *key, const aclTensor *value)
 {
     auto vDtype = value->GetDataType();
