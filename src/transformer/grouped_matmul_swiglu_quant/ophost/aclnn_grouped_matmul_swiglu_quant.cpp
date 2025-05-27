@@ -24,6 +24,7 @@
 #include "opdev/tensor_view_utils.h"
 #include "opdev/make_op_executor.h"
 #include "grouped_matmul_swiglu_quant.h"
+#include "aclnn_grouped_matmul_swiglu_quant_weight_nz.h"
 #include "aclnn_grouped_matmul_swiglu_quant.h"
 
 using namespace op;
@@ -222,26 +223,16 @@ static aclnnStatus CheckParams(const aclTensor* x, const aclTensor* weight, cons
   return ACLNN_SUCCESS;
 }
 
-aclnnStatus aclnnGroupedMatmulSwigluQuantGetWorkspaceSize(const aclTensor *x, 
-                                                          const aclTensor *weight,
-                                                          const aclTensor *bias,
-                                                          const aclTensor *offset,
-                                                          const aclTensor *weightScale,
-                                                          const aclTensor *xScale, 
-                                                          const aclTensor *groupList,  
-                                                          aclTensor *output, 
-                                                          aclTensor *outputScale,
-                                                          aclTensor *outputOffset, 
-                                                          uint64_t *workspaceSize,
-                                                          aclOpExecutor **executor) {
-  OP_CHECK_COMM_INPUT(workspaceSize, executor);
-  L2_DFX_PHASE_1(aclnnGroupedMatmulSwigluQuant,
-                 DFX_IN(x, weight, bias, offset, weightScale, xScale, groupList),
-                 DFX_OUT(output, outputScale, outputOffset));
+static aclnnStatus aclnnGroupedMatmulSwigluQuantGetWorkspaceSizeCommon(const aclTensor *x, const aclTensor *weight,
+                                                                       const aclTensor *bias, const aclTensor *offset,
+                                                                       const aclTensor *weightScale, const aclTensor *xScale, 
+                                                                       const aclTensor *groupList,  
+                                                                       aclTensor *output, aclTensor *outputScale,
+                                                                       aclTensor *outputOffset, uint64_t *workspaceSize,
+                                                                       aclOpExecutor **executor){
   // 固定写法，创建OpExecutor
   auto uniqueExecutor = CREATE_EXECUTOR();
   CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
-
   // 固定写法，参数检查
   auto ret = CheckParams(x, weight, bias, offset, weightScale, xScale, 
                          groupList, output, outputScale, outputOffset);
@@ -277,13 +268,74 @@ aclnnStatus aclnnGroupedMatmulSwigluQuantGetWorkspaceSize(const aclTensor *x,
   return ACLNN_SUCCESS;
 }
 
+aclnnStatus aclnnGroupedMatmulSwigluQuantGetWorkspaceSize(const aclTensor *x, const aclTensor *weight,
+                                                          const aclTensor *bias, const aclTensor *offset,
+                                                          const aclTensor *weightScale, const aclTensor *xScale, 
+                                                          const aclTensor *groupList,  
+                                                          aclTensor *output, aclTensor *outputScale,
+                                                          aclTensor *outputOffset, uint64_t *workspaceSize,
+                                                          aclOpExecutor **executor) {
+  OP_CHECK_COMM_INPUT(workspaceSize, executor);
+  L2_DFX_PHASE_1(aclnnGroupedMatmulSwigluQuant,
+                 DFX_IN(x, weight, bias, offset, weightScale, xScale, groupList),
+                 DFX_OUT(output, outputScale, outputOffset));
+  // 固定写法，创建OpExecutor
+  return aclnnGroupedMatmulSwigluQuantGetWorkspaceSizeCommon(x, weight, bias, offset, weightScale, xScale, 
+    groupList, output, outputScale, outputOffset, workspaceSize, executor);
+}
+
+aclnnStatus aclnnGroupedMatmulSwigluQuantWeightNZGetWorkspaceSize(const aclTensor *x, const aclTensor *weight,
+                                                                  const aclTensor *bias, const aclTensor *offset,
+                                                                  const aclTensor *weightScale, const aclTensor *xScale, 
+                                                                  const aclTensor *groupList,  
+                                                                  aclTensor *output, aclTensor *outputScale,
+                                                                  aclTensor *outputOffset, uint64_t *workspaceSize,
+                                                                  aclOpExecutor **executor) {
+  OP_CHECK_COMM_INPUT(workspaceSize, executor);
+  L2_DFX_PHASE_1(aclnnGroupedMatmulSwigluQuantWeightNZ,
+                 DFX_IN(x, weight, bias, offset, weightScale, xScale, groupList),
+                 DFX_OUT(output, outputScale, outputOffset));
+  // weight在该场景下强制绑定StorageFormat 和 ViewFormat 为NZ
+  CHECK_RET(weight != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+  auto storgeShape = weight->GetStorageShape();
+  auto viewShape = weight->GetViewShape();
+  aclTensor* weightNZ = const_cast<aclTensor*>(weight);
+  CHECK_COND((storgeShape.GetDimNum() == WEIGHT_NZ_DIM_LIMIT), 
+             ACLNN_ERR_PARAM_INVALID,
+             "aclnnGroupedMatmulSwigluQuantWeightNZ, The dimnum of storageShape for second input (weight) \
+             must be 5. \n But StorageShape got %s , and dimNum is %lu.",
+             op::ToString(storgeShape).GetString(), storgeShape.GetDimNum());
+  // weight的StorageFormat无条件视为NZ
+  weightNZ->SetStorageFormat(op::Format::FORMAT_FRACTAL_NZ);
+  if (viewShape.GetDimNum() == WEIGHT_NZ_DIM_LIMIT){
+    // 若weight的viewShape为5维则视为NZ
+    weightNZ->SetViewFormat(op::Format::FORMAT_FRACTAL_NZ);
+  } else if (viewShape.GetDimNum() == WEIGHT_ND_DIM_LIMIT){
+    // 若weight的viewShape为3维则视为ND
+    weightNZ->SetViewFormat(op::Format::FORMAT_ND);
+  }
+  // 调用公共接口
+  return aclnnGroupedMatmulSwigluQuantGetWorkspaceSizeCommon(x, weight, bias, offset, weightScale, xScale, groupList, 
+    output, outputScale, outputOffset, workspaceSize, executor);
+}
+
 aclnnStatus aclnnGroupedMatmulSwigluQuant(void *workspace, 
                                           uint64_t workspaceSize, 
                                           aclOpExecutor *executor,
                                           aclrtStream stream) {
   L2_DFX_PHASE_2(aclnnGroupedMatmulSwigluQuant);
   CHECK_COND(CommonOpExecutorRun(workspace, workspaceSize, executor, stream) == ACLNN_SUCCESS, ACLNN_ERR_INNER,
-             "This is an error in GMM launch aicore");
+             "This is an error in GroupedMatmulSwigluQuant launch aicore");
+  return ACLNN_SUCCESS;
+}
+
+aclnnStatus aclnnGroupedMatmulSwigluQuantWeightNZ(void *workspace, 
+                                          uint64_t workspaceSize, 
+                                          aclOpExecutor *executor,
+                                          aclrtStream stream) {
+  L2_DFX_PHASE_2(aclnnGroupedMatmulSwigluQuantWeightNZ);
+  CHECK_COND(CommonOpExecutorRun(workspace, workspaceSize, executor, stream) == ACLNN_SUCCESS, ACLNN_ERR_INNER,
+             "This is an error in GroupedMatmulSwigluQuantWeightNZ launch aicore");
   return ACLNN_SUCCESS;
 }
 

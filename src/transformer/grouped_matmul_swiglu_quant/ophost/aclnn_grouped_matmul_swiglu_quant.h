@@ -26,7 +26,7 @@ extern "C" {
  * 表示per Channel参数，数据类型支持FLOAT16，BFLOAT16数据类型，数据格式支持ND。
  * @param [in] xScale:
  * 表示per Token量化参数，数据类型支持FLOAT32数据类型，数据格式支持ND。
- * @param [in] groupList: 可选参数，代表输入和输出分组轴上的索引情况，数据类型支持INT64。
+ * @param [in] groupList: 必选参数，代表输入和输出分组轴上的索引情况，数据类型支持INT64。
  * @param [out] quantOutput: 表示公式中的out，数据类型支持INT8数据类型，数据格式支持ND。
  * @param [out] quantScaleOutput: 表示公式中的outQuantScale，数据类型支持Float32数据类型。
  * @param [out] workspaceSize: 返回用户需要在npu device侧申请的workspace大小。

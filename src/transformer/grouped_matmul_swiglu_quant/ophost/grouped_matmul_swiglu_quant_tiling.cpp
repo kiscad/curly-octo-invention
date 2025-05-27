@@ -35,6 +35,7 @@ namespace optiling {
 constexpr uint32_t X_INDEX = 0;
 constexpr uint32_t WEIGHT_INDEX = 1;
 constexpr uint32_t GROUPLIST_INDEX = 4;
+constexpr uint32_t BATCH_MODE_SCHEDULE = 1;
 constexpr uint32_t SYS_WORKSPACE_SIZE = 16 * 1024 * 1024;
 constexpr int64_t USER_WORKSPACE_LIMIT = 256 * 1024 * 1024;
 constexpr int64_t DOUBLE_WORKSPACE_SPLIT = 2;
@@ -77,8 +78,10 @@ static uint64_t CalRows(const uint64_t ubSize, const uint64_t n) {
 static void SetTilingKey(gert::TilingContext* context, bool isSplitWorkSpace) {
   if(isSplitWorkSpace){
     context->SetTilingKey(1);
+    context->SetScheduleMode(BATCH_MODE_SCHEDULE);
   } else {
     context->SetTilingKey(0);
+    context->SetScheduleMode(BATCH_MODE_SCHEDULE);
   }
 }
 
