@@ -64,6 +64,12 @@
 |   ├── nsa_compress_generate_data.py           # 样例数据的生成脚本，通过numpy生成随机数据，并保存到二进制文件中
 |   |—— test_nsa_compress.cpp                   # NsaCompress接口测试用例代码
 |   |—— run_nsa_compress_case.sh                # 执行CMakeLists.txt中配置的测试用例：在主目录下运行 bash build.sh -e -p xxx(装包路径到latest) --disable-check-compatible(版本不对时可以加)
+|—— nsa_select_attention_infer                        # NsaSelectAttentionInfer算子样例目录
+|   |—— CMakeLists.txt                                # 样例编译和添加测试用例的配置文件，由上级CMakeLists.txt调用
+|   |—— nsa_select_attention_infer_generate_data.py   # 样例数据的生成脚本，通过numpy生成随机数据，并保存到二进制文件中
+|   |—— nsa_select_attention_infer_print_result.py    # 样例结果输出脚本，用于展示输出数据结果，对于float16格式的数据，避免引入复杂的c++依赖
+|   |—— test_nsa_select_attention_infer.cpp           # NsaSelectAttentionInfer接口测试用例代码
+|   |—— run_nsa_select_attention_infer_case.sh        # 执行CMakeLists.txt中配置的测试用例：在主目录下运行 bash build.sh -e -p xxx(装包路径到latest) --disable-check-compatible(版本不对时可以加)
 |
 |—— moe_init_routing_v2                 # MoeInitRoutingV2算子样例目录
 |   |—— CMakeLists.txt                  # 样例编译和添加测试用例的配置文件，由上级CMakeLists.txt调用
