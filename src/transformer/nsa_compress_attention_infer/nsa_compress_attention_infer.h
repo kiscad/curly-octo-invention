@@ -1120,7 +1120,7 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessImpScoreS2
 
 template <typename NCAIType>
 __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ComputeImpScoreValue(uint32_t loopCnt, uint32_t loopOutS2, uint32_t taskId, uint32_t baseS2Id, uint32_t startRowIdx, uint32_t endRowIdx, uint32_t startJ) {
-    uint32_t offsetS2Split = (startJ + 1) * strideOut - maxM - maxN;
+    int32_t offsetS2Split = (startJ + 1) * strideOut - maxM - maxN;
     offsetS2Split = offsetS2Split < 0 ? 0 : offsetS2Split;
     int64_t inputOffsetGm = impScoreInputGmOffset + offsetS2Split;
     uint16_t rowCount = endRowIdx - startRowIdx;
