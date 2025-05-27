@@ -57,14 +57,14 @@ __aicore__ inline void FlashUpdateBasic(const LocalTensor<T>& dstTensor, const L
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_BRC_B32>(vRegMax, expMaxUb + i * reduceSize); // [m,8]
 
             for (uint16_t j = 0; j < dLoops; ++j) {
-                MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vRegPre, preUb + i * d + j * floatRepSize);
-                MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vRegCur, curUb + i * d + j * floatRepSize);
+                MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vRegPre, preUb + i * srcD + j * floatRepSize);
+                MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vRegCur, curUb + i * srcD + j * floatRepSize);
 
                 MicroAPI::Mul<T, MicroAPI::MaskMergeMode::ZEROING>(vRegMul, vRegMax, vRegPre, maskRegAll);
                 MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vRegAdd, vRegMul, vRegCur, maskRegAll);
 
                 MicroAPI::DataCopy<OUTPUT_T, MicroAPI::StoreDist::DIST_NORM_B32>(
-                    dstUb + i * d + j * floatRepSize, vRegAdd, maskRegAll); // output0
+                    dstUb + i * srcD + j * floatRepSize, vRegAdd, maskRegAll); // output0
             }
         }
     }
@@ -148,7 +148,7 @@ __aicore__ inline void FlashUpdate(const LocalTensor<T>& dstTensor, const LocalT
     static_assert(IsSameType<T, float>::value, "VF FlashUpdate, T must be float");
 
     const uint16_t floatRepSize = 64;
-    if (srcD % floatRepSize == 0) {
+    if (d % floatRepSize == 0) {
         FlashUpdateBasic<T, OUTPUT_T>(dstTensor, curTensor, preTensor, expMaxTensor, m, d, srcD);
     } else {
         FlashUpdateGeneral<T, OUTPUT_T>(dstTensor, curTensor, preTensor, expMaxTensor, m, d, srcD);

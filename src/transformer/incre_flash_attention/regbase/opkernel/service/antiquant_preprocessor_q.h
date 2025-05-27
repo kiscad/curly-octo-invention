@@ -27,7 +27,6 @@ struct AntiquantQPreprocessorTaskParam {
     uint32_t queryInputQueBufferSize;
     uint32_t dealRowCount;
     uint32_t columnCount;
-    uint32_t columnCountAlign;
     uint32_t tensorAOffset;
     uint32_t tensorAStride;
     uint32_t qHeadNum;
@@ -54,16 +53,24 @@ __aicore__ inline void AntiQuantQPreprocessor<IFAT>::CopyAntiqQuery(LocalTensor<
                                                                    uint64_t qOffset, uint32_t dealRowCount,
                                                                    const AntiquantQPreprocessorTaskParam& taskParam, uint16_t elementTypeSize)
 {
+    DataCopyExtParams copyInParams;
+    DataCopyPadExtParams<Q_T> copyInPadParams;
+    copyInParams.blockCount = dealRowCount;
+    copyInParams.blockLen = taskParam.columnCount * sizeof(Q_T);
+    copyInParams.dstStride = (PROFILE.D - taskParam.columnCount) / elementTypeSize;
+
     if (taskParam.isPFABSH) {
-        DataCopyParams intriParams;
-        intriParams.blockCount = dealRowCount;
-        intriParams.blockLen = taskParam.columnCount / elementTypeSize;
-        intriParams.srcStride = (taskParam.qHeadNum - 1) * taskParam.columnCount / static_cast<uint32_t>(elementTypeSize);
-        intriParams.dstStride = 0;
-        DataCopy(queryUb, queryGm[qOffset], intriParams);
+        copyInParams.srcStride = (taskParam.qHeadNum - 1) * taskParam.columnCount * sizeof(Q_T);
     } else {
-        DataCopy(queryUb, queryGm[qOffset], dealRowCount * taskParam.columnCount);
+        copyInParams.srcStride = 0;
     }
+
+    copyInPadParams.isPad = false;
+    copyInPadParams.leftPadding = 0;
+    copyInPadParams.rightPadding = 0;
+    copyInPadParams.paddingValue = 0;
+
+    DataCopyPad(queryUb, queryGm[qOffset], copyInParams, copyInPadParams);
 }
 
 template <typename IFAT>
@@ -97,7 +104,7 @@ __aicore__ inline void AntiQuantQPreprocessor<IFAT>::Process(TSCM<TPosition::VEC
             intriParams.dstStride = gSplitSize - 1;
 
             for (uint32_t j = 0; j < gSplitSize; j++) {
-                DataCopy(queryUb[j * elementTypeSize], querytmpUb[j * taskParam.columnCountAlign], intriParams);
+                DataCopy(queryUb[j * elementTypeSize], querytmpUb[j * PROFILE.D], intriParams);
             }
             queryInputQue.FreeTensor(querytmpUb);
 

@@ -29,7 +29,7 @@ struct AntiquantTaskParam {
     uint32_t seqSize;
     uint32_t kvHeadNum;
     uint32_t headDim;
-    uint32_t headDimAlign;
+    uint32_t headDimAlignBlock;
     uint64_t kvStep;
 
     uint64_t kvGmOffset;
@@ -117,7 +117,7 @@ public:
                                      GlobalTensor<KV_T> kvGm, GlobalTensor<int32_t>& blockTableGm,
                                      uint32_t dealRowCount, const AntiquantTaskParam& taskParam);
     __aicore__ inline void CopyKV(LocalTensor<KV_T> dstLocal, GlobalTensor<KV_T>& srcGm, uint64_t offset,
-                                  uint32_t rowCnt, uint32_t headDimAlign, uint32_t headDim, uint32_t kvHeadNum,
+                                  uint32_t rowCnt, uint32_t headDim, uint32_t kvHeadNum,
                                   uint32_t paKvShapeType);
     __aicore__ inline void CopyKVPageAttention(LocalTensor<KV_T> dstLocal, GlobalTensor<KV_T> srcGm,
                                                GlobalTensor<int32_t>& blockTableGm, const AntiquantTaskParam& taskParam,
@@ -266,13 +266,23 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyAntiqP
                                           uint32_t rowCnt, const AntiquantTaskParam& taskParam)
 {
     if (taskParam.isPertensor) {
-        Duplicate(dstLocal, srcGm.GetValue(0), rowCnt * taskParam.headDimAlign);
+        Duplicate(dstLocal, srcGm.GetValue(0), rowCnt * PROFILE.D);
     } else if (taskParam.isPerHead) {
-        Duplicate(dstLocal, srcGm.GetValue(taskParam.n2Idx), rowCnt * taskParam.headDimAlign);
+        Duplicate(dstLocal, srcGm.GetValue(taskParam.n2Idx), rowCnt * PROFILE.D);
     } else {
-        for (uint32_t i = 0; i < rowCnt; i++) {
-            DataCopy(dstLocal[i * taskParam.headDimAlign], srcGm[taskParam.antiqParamOffset], taskParam.headDimAlign);
-        }
+        DataCopyExtParams copyInParams;
+        DataCopyPadExtParams<ANTIQ_PARAMS_T> copyInPadParams;
+        copyInParams.blockCount = rowCnt;
+        copyInParams.blockLen = taskParam.headDim * sizeof(ANTIQ_PARAMS_T);
+        copyInParams.srcStride = static_cast<int64_t>(copyInParams.blockLen) * (-1); // 原来位置复制一份
+        copyInParams.dstStride = (PROFILE.D - taskParam.headDim) * sizeof(ANTIQ_PARAMS_T) / BYTE_BLOCK;
+
+        copyInPadParams.isPad = false;
+        copyInPadParams.leftPadding = 0;
+        copyInPadParams.rightPadding = 0;
+        copyInPadParams.paddingValue = 0;
+    
+        DataCopyPad(dstLocal, srcGm[taskParam.antiqParamOffset], copyInParams, copyInPadParams);
     }
 }
 template <typename IFAT, const bool ANTIQUANT_PER_TOKEN>
@@ -282,7 +292,7 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::LoadAntiqu
     const AntiquantTaskParam& taskParam)
 {
     uint32_t qElementCntPerReg = 256 / sizeof(ANTIQ_PARAMS_T);         // 单个寄存器256B
-    uint32_t loopCount = qElementCntPerReg / taskParam.headDimAlign;  // D=64时合并伪量化计算，需要复制2份伪量化参数
+    uint32_t loopCount = qElementCntPerReg / taskParam.headDimAlignBlock;  // D=64时合并伪量化计算，需要复制2份伪量化参数
     if( loopCount == 0){
         loopCount =1;// D=256、512时至少要拷一次
     }
@@ -321,7 +331,7 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::Antiquant(
     LocalTensor<KV_T> tmpUb = kvInputQue.template AllocTensor<KV_T>();
     if constexpr (!PAGE_ATTENTION) {
         uint64_t kvOffset = taskParam.kvGmOffset + copyLoopIdx * taskParam.copySplitS * taskParam.kvStep;
-        CopyKV(tmpUb, kvGm, kvOffset, dealRowCount, taskParam.headDimAlign, taskParam.headDim, taskParam.kvHeadNum,
+        CopyKV(tmpUb, kvGm, kvOffset, dealRowCount, taskParam.headDim, taskParam.kvHeadNum,
                taskParam.paKvShapeType);
     } else {
         uint64_t curSeqence = taskParam.s2BatchOffset + copyLoopIdx * taskParam.copySplitS;
@@ -378,33 +388,47 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyAntiqu
 }
 
 template <typename IFAT, const bool ANTIQUANT_PER_TOKEN>
-__aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyKV(LocalTensor<KV_T> dstLocal, GlobalTensor<KV_T>& srcGm,
-                                                        uint64_t offset, uint32_t rowCnt, uint32_t headDimAlign,
-                                                        uint32_t headDim, uint32_t kvHeadNum, uint32_t paKvShapeType)
+__aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyKV(LocalTensor<KV_T> dstLocal,
+                                                                             GlobalTensor<KV_T> &srcGm, uint64_t offset,
+                                                                             uint32_t rowCnt, uint32_t headDim,
+                                                                             uint32_t kvHeadNum, uint32_t paKvShapeType)
 {
     uint32_t typeElementSize = ONE_BLK_SIZE / sizeof(KV_T);
+
+    DataCopyExtParams copyInParams;
+    DataCopyPadExtParams<KV_T> copyInPadParams;
+
     if constexpr (KVINT4 || KVFP4) {
         typeElementSize = ONE_BLK_SIZE * 2;
+        copyInParams.blockCount = rowCnt * 2;
+        copyInParams.blockLen = headDim * sizeof(KV_T) / 2; 
+    } else {
+        copyInParams.blockCount = rowCnt;
+        copyInParams.blockLen = headDim * sizeof(KV_T);
     }
-    DataCopyParams intriParams;
-    intriParams.blockCount = rowCnt;
-    intriParams.dstStride = (headDimAlign - headDim) / typeElementSize;
-    intriParams.blockLen = headDim / typeElementSize;
+
+    copyInParams.dstStride = (PROFILE.D - headDim) / typeElementSize;
 
     if constexpr (PAGE_ATTENTION) {
         if (paKvShapeType == 0) {  // BBH
-            intriParams.srcStride = intriParams.blockLen * (kvHeadNum - 1);
+            copyInParams.srcStride = copyInParams.blockLen * (kvHeadNum - 1);
         } else {  // BNBD
-            intriParams.srcStride = 0;
+            copyInParams.srcStride = 0;
         }
     } else {
         if constexpr (LAYOUT_T == LAYOUT::BNSD) {
-            intriParams.srcStride = 0;
+            copyInParams.srcStride = 0;
         } else {
-            intriParams.srcStride = intriParams.blockLen * (kvHeadNum - 1);
+            copyInParams.srcStride = copyInParams.blockLen * (kvHeadNum - 1);
         }
     }
-    DataCopy(dstLocal, srcGm[offset], intriParams);
+
+    copyInPadParams.isPad = false;
+    copyInPadParams.leftPadding = 0;
+    copyInPadParams.rightPadding = 0;
+    copyInPadParams.paddingValue = 0;
+
+    DataCopyPad(dstLocal, srcGm[offset], copyInParams, copyInPadParams);
 }
 
 template <typename IFAT, const bool ANTIQUANT_PER_TOKEN>
@@ -437,8 +461,8 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyKVPage
                         reaminRowCnt * taskParam.headDim;
         }
 
-        CopyKV(dstLocal[copyFinishRowCnt * taskParam.headDimAlign], srcGm, curOffset, copyRowCnt,
-               taskParam.headDimAlign, taskParam.headDim, taskParam.kvHeadNum, taskParam.paKvShapeType);
+        CopyKV(dstLocal[copyFinishRowCnt * PROFILE.D], srcGm, curOffset, copyRowCnt, taskParam.headDim,
+               taskParam.kvHeadNum, taskParam.paKvShapeType);
 
         // 更新循环变量
         copyFinishRowCnt += copyRowCnt;
@@ -456,25 +480,25 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::AntiquantV
         uint32_t perTokenScaleOffset = copyLoopIdx * taskParam.copySplitS * grpNum * 2;
         LocalTensor<ANTIQ_PARAMS_T> antiqScaleWithOffset = antiqScale[perTokenScaleOffset];
         AntiquantVF<Q_T, KV_T, ANTIQ_PARAMS_T, PROFILE.D, false>(antiqInUb, antiqResUb, antiqOffset,
-                                                                 antiqScaleWithOffset, dealRowCount);
+                                                                 antiqScaleWithOffset, dealRowCount, taskParam.headDim);
     } else if constexpr (ANTIQUANT_PER_TOKEN) {
         uint32_t perTokenScaleOffset = copyLoopIdx * taskParam.copySplitS;
         LocalTensor<ANTIQ_PARAMS_T> antiqScaleWithOffset = antiqScale[perTokenScaleOffset];
         if (taskParam.isExistOffset) {
             LocalTensor<ANTIQ_PARAMS_T> antiqOffsetWithOffset = antiqOffset[perTokenScaleOffset];
             AntiquantVF<Q_T, KV_T, ANTIQ_PARAMS_T, PROFILE.D, true, true>(antiqInUb, antiqResUb, antiqOffsetWithOffset,
-                                                                          antiqScaleWithOffset, dealRowCount);
+                                                                          antiqScaleWithOffset, dealRowCount, taskParam.headDim);
         } else {
             AntiquantVF<Q_T, KV_T, ANTIQ_PARAMS_T, PROFILE.D, false, true>(antiqInUb, antiqResUb, antiqOffset,
-                                                                           antiqScaleWithOffset, dealRowCount);
+                                                                           antiqScaleWithOffset, dealRowCount, taskParam.headDim);
         }
     } else {
         if (taskParam.isExistOffset) {
             AntiquantVF<Q_T, KV_T, ANTIQ_PARAMS_T, PROFILE.D, true>(antiqInUb, antiqResUb, antiqOffset, antiqScale,
-                                                                    dealRowCount);
+                                                                    dealRowCount, taskParam.headDim);
         } else {
             AntiquantVF<Q_T, KV_T, ANTIQ_PARAMS_T, PROFILE.D, false>(antiqInUb, antiqResUb, antiqOffset, antiqScale,
-                                                                     dealRowCount);
+                                                                     dealRowCount, taskParam.headDim);
         }
     }
 }
@@ -490,7 +514,7 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyAntiqu
     uint64_t outOffset = copyLoopIdx * taskParam.copySplitS * 16;
 
     struct DataCopyParams dataCopyParams;
-    dataCopyParams.blockCount = taskParam.headDimAlign / elementTypeSize;
+    dataCopyParams.blockCount = taskParam.headDimAlignBlock / elementTypeSize;
     dataCopyParams.blockLen = dealRowCount;
     dataCopyParams.srcStride = 1;
     dataCopyParams.dstStride = dstStep - dealRowCount;

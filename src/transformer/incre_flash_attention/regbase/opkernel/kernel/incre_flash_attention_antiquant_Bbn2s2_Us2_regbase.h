@@ -162,7 +162,7 @@ public:
     using mm2BType =
         MatmulType<TPosition::TSCM, CubeFormat::NZ, MM_IN_T, false, LayoutMode::NONE, false, TPosition::VECOUT>;
     using mm2BiasType = MatmulType<TPosition::GM, CubeFormat::ND, float>;
-    using mm2CType = MatmulType<TPosition::VECCALC, CubeFormat::ND, MM_OUT_T>;
+    using mm2CType = MatmulType<TPosition::VECCALC, CubeFormat::ND_ALIGN, MM_OUT_T>;
     using PSE_SHIFT_T = typename AscendC::Conditional<AscendC::IsSameType<Q_T, int8_t>::value, half, Q_T>::type;
 
     static constexpr auto mm2Tiling =
@@ -288,6 +288,7 @@ protected:
 
     uint64_t headDimAlign;
     uint64_t headDimAlignFp32;
+    uint64_t headDimAlignBlock;
     // flash decode
     uint32_t actualCombineLoopSize;
     uint64_t combineLseOffset;
@@ -577,8 +578,8 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitTilingData()
 {
     isPFABSH = LAYOUT_T == LAYOUT::BSH && qSeqSize > 1;
-    headDimAlign = ALIGN((uint64_t)headDim, BYTE_BLOCK);                  // 32个数字对齐
     headDimAlignFp32 = ALIGN((uint64_t)headDim, BYTE_BLOCK / sizeof(T));  // 32B对齐
+    headDimAlignBlock = ALIGN((uint64_t)headDim, BYTE_BLOCK / sizeof(Q_T));
     tensorAStride = isPFABSH? qHeadNum * headDim : headDim; // IFAqs=1时Q不区分BSH与BNSD
     tensorBStride = (LAYOUT_T == LAYOUT::BNSD) ? headDim : kvHeadNum * headDim;
     headNum = qSeqSize > 1 ? qHeadNum : kvHeadNum;
@@ -662,9 +663,9 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitL1Buffers()
 {
     uint32_t kvAntiquantResBytes =
-        ALIGN((uint32_t)singleProcessSInnerSize, 16U) * headDimAlign * sizeof(Q_T);  // 正常64K
+        ALIGN((uint32_t)singleProcessSInnerSize, 16U) * PROFILE.D * sizeof(Q_T);  // 正常64K
     // 当前伪量化模板，左矩阵类型Q_T为fp16或bf16，L1需要16元素对齐（注：D=64且使能pse，PROFILE.G为8）
-    uint32_t queryBytes = FP16_ONE_BLOCK_SIZE * headDim * sizeof(Q_T);
+    uint32_t queryBytes = FP16_ONE_BLOCK_SIZE * PROFILE.D * sizeof(Q_T);
      // 当前伪量化模板，左矩阵类型Q_T为fp16或bf16，L1需要16元素对齐，每行大小是PROFILE.S
     uint32_t mm2ABytes = FP16_ONE_BLOCK_SIZE * PROFILE.S * sizeof(Q_T);
 
@@ -1010,7 +1011,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantKe
 {
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
     uint8_t keyAntiquantResScmIdx = info.keyAntiquantResScmIdx;
-    uint32_t copySplitS = KV_INPUT_QUEUE_SIZE / sizeof(KV_T) / headDimAlign;
+    uint32_t copySplitS = KV_INPUT_QUEUE_SIZE / sizeof(KV_T) / PROFILE.D;
     uint32_t curSequence = info.s2BatchOffset;
 
     if (!batchContinuous && (loop == 0 || info.n2Idx == 0)) {
@@ -1023,7 +1024,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantKe
     taskParam.seqSize = kvSeqSize;
     taskParam.kvHeadNum = kvHeadNum;
     taskParam.headDim = headDim;
-    taskParam.headDimAlign = headDimAlign;
+    taskParam.headDimAlignBlock = headDimAlignBlock;
     taskParam.kvStep = tensorBStride;
 
     taskParam.kvGmOffset = info.tensorBOffset;
@@ -1074,7 +1075,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantVa
 {
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
     uint8_t valueAntiquantResScmIdx = info.valueAntiquantResScmIdx;
-    uint32_t copySplitS = KV_INPUT_QUEUE_SIZE / sizeof(KV_T) / headDimAlign;
+    uint32_t copySplitS = KV_INPUT_QUEUE_SIZE / sizeof(KV_T) / PROFILE.D;
     uint32_t curSequence = info.s2BatchOffset;
 
     // tensorlist场景下跨batch时需要更新value的gm地址
@@ -1088,7 +1089,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::AntiquantVa
     taskParam.seqSize = kvSeqSize;
     taskParam.kvHeadNum = kvHeadNum;
     taskParam.headDim = headDim;
-    taskParam.headDimAlign = headDimAlign;
+    taskParam.headDimAlignBlock = headDimAlignBlock;
     taskParam.kvStep = tensorBStride;
 
     taskParam.kvGmOffset = info.tensorBOffset;
@@ -1142,7 +1143,6 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CopyQueryTo
     taskParam.queryInputQueBufferSize = QUERY_QUEUE_SIZE;
     taskParam.dealRowCount = info.gDealSize;
     taskParam.columnCount = headDim;
-    taskParam.columnCountAlign = headDimAlign;
     taskParam.tensorAOffset = info.tensorAOffset;
     taskParam.tensorAStride = tensorAStride;
     taskParam.qHeadNum = qHeadNum;
@@ -1218,9 +1218,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::SendSV(uint
     taskParam.sigN = headDim;
     taskParam.sigK = info.actualSingleProcessSInnerSize;
     mm2Processor.Send(mmResultBufferArray[loop % BUFFER_NUM], mm2AScm[loop % BUFFER_NUM],
-                      kvAntiquantResScm[valueAntiquantResScmIdx], taskParam
-
-    );
+                      kvAntiquantResScm[valueAntiquantResScmIdx], taskParam);
 }
 
 template <typename IFAT>
@@ -1312,11 +1310,11 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CopyFinalRe
         LocalTensor<OUT_T> tmpBmm2ResCastTensor = updateResOutputQue.AllocTensor<OUT_T>();  // 复用内存
         uint32_t shapeArray[] = {(uint32_t)dealRowCount, (uint32_t)headDim};
         tmpBmm2ResCastTensor.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
-        Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_ROUND, dealRowCount * headDimAlignFp32);
+        Cast(tmpBmm2ResCastTensor, accumOutLocal, AscendC::RoundMode::CAST_ROUND, dealRowCount * PROFILE.D);
 
         updateResOutputQue.EnQue(tmpBmm2ResCastTensor);
         updateResOutputQue.DeQue<OUT_T>();
-        Bmm2DataCopyOut(attenOutOffset, tmpBmm2ResCastTensor, startRow, dealRowCount, headDimAlignFp32, headDim);
+        Bmm2DataCopyOut(attenOutOffset, tmpBmm2ResCastTensor, startRow, dealRowCount, PROFILE.D, headDim);
         updateResOutputQue.FreeTensor(tmpBmm2ResCastTensor);
     } else {
         // LocalTensor<OUT_T> bmm2ResUbInt8 = outputQue1.AllocTensor<OUT_T>();
@@ -1343,11 +1341,11 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CopyAccumOu
     copyInParams.blockCount = dealRowCount;
     copyInParams.blockLen = headDim * sizeof(T);
     copyInParams.srcStride = 0;
-    copyInParams.dstStride = (headDimAlignFp32 - headDim) / BLOCK_ELEMENT_NUM;
+    copyInParams.dstStride = (PROFILE.D - headDim) / BLOCK_ELEMENT_NUM;
 
     copyInPadParams.isPad = true;
     copyInPadParams.leftPadding = 0;
-    copyInPadParams.rightPadding = (headDimAlignFp32 - headDim) % BLOCK_ELEMENT_NUM;
+    copyInPadParams.rightPadding = (PROFILE.D - headDim) % BLOCK_ELEMENT_NUM;
     copyInPadParams.paddingValue = 0;
 
     combineAccumOutOffset =
@@ -1367,11 +1365,11 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::ReduceFinal
     BinaryRepeatParams repeatParams;
     repeatParams.src0RepStride = 1;
     repeatParams.src0BlkStride = 0;
-    repeatParams.src1RepStride = headDimAlignFp32 / FP32_ONE_BLOCK_SIZE;
-    repeatParams.dstRepStride = headDimAlignFp32 / FP32_ONE_BLOCK_SIZE;
+    repeatParams.src1RepStride = PROFILE.D / FP32_ONE_BLOCK_SIZE;
+    repeatParams.dstRepStride = PROFILE.D / FP32_ONE_BLOCK_SIZE;
     int32_t dtype_mask = 256 / sizeof(float);
-    int32_t mul_loop = headDimAlignFp32 / dtype_mask;
-    int32_t mul_remain = headDimAlignFp32 % dtype_mask;
+    int32_t mul_loop = PROFILE.D / dtype_mask;
+    int32_t mul_remain = PROFILE.D % dtype_mask;
 
     // 第一次，mul结果直接放到dst里
     CopyAccumOutIn(bIdx, n2Idx, 0, startRow, dealRowCount);
@@ -1419,7 +1417,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CombineSpli
                                                                                        uint32_t bIdx, uint32_t n2Idx)
 {
     uint32_t gSplitSizeLse = BUFFER_SIZE_BYTE_32K / (BYTE_BLOCK * splitKVNum);  // 8k / (splitKVNum * 32B)
-    uint32_t gSplitSizeAccumOut = BUFFER_SIZE_BYTE_32K / sizeof(float) / headDimAlign;
+    uint32_t gSplitSizeAccumOut = BUFFER_SIZE_BYTE_32K / sizeof(float) / PROFILE.D;
     // 取两者较小的，用来切g，保证ub够用
     uint32_t gSplitSize = (gSplitSizeLse < gSplitSizeAccumOut) ? gSplitSizeLse : gSplitSizeAccumOut;
     if (gSize > PROFILE.G) {

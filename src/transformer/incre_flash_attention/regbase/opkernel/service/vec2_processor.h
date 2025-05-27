@@ -56,6 +56,7 @@ public:
     using T = float;
     using OUT_T = typename IFAT::outputType;
     using MM_OUT_T = T;
+    static constexpr IFAProfile PROFILE = IFAT::profile; 
     static constexpr bool FLASH_DECODE = IFAT::flashDecode;
     static constexpr bool POST_QUANT = IsSameType<OUT_T, int8_t>::value;
     static constexpr uint32_t BLOCK_ELEMENT_NUM = BYTE_BLOCK / sizeof(T);
@@ -91,10 +92,10 @@ __aicore__ inline void Vec2Processor<IFAT>::Process(LocalTensor<MM_OUT_T>& bmm2R
 {
     if (taskParam.s2Idx == 0) {
         bmm2PreResUb = updateResOutputQue.AllocTensor<T>();
-        DataCopy(bmm2PreResUb, bmm2ResUb, taskParam.dealRowCount * taskParam.columnCount);
+        DataCopy(bmm2PreResUb, bmm2ResUb, taskParam.dealRowCount * PROFILE.D);
     } else {
         FlashUpdate<MM_OUT_T, MM_OUT_T>(bmm2PreResUb, bmm2ResUb, bmm2PreResUb, softmaxExpUb, taskParam.dealRowCount,
-                                        taskParam.actualColumnCount, taskParam.columnCount);
+                                        taskParam.actualColumnCount, PROFILE.D);
     }
 
     if (taskParam.s2Idx + 1 == taskParam.sInnerLoopTimes) {
@@ -112,23 +113,18 @@ __aicore__ inline void Vec2Processor<IFAT>::RowDivs(LocalTensor<T> dstUb, LocalT
                                                     const Vec2TaskParam& taskParam)
 {
     uint32_t dtypeMask = REPEAT_ELEMENT_NUM;
-    uint32_t dLoop = taskParam.actualColumnCount / dtypeMask;
-    uint32_t dRemain = taskParam.actualColumnCount % dtypeMask;
+    uint32_t dLoop = PROFILE.D / dtypeMask;
 
     BinaryRepeatParams repeatParamsDiv;
     repeatParamsDiv.src0BlkStride = 1;
     repeatParamsDiv.src1BlkStride = 0;
     repeatParamsDiv.dstBlkStride = 1;
-    repeatParamsDiv.src0RepStride = taskParam.columnCount / BLOCK_ELEMENT_NUM;
+    repeatParamsDiv.src0RepStride = PROFILE.D / BLOCK_ELEMENT_NUM;
     repeatParamsDiv.src1RepStride = 1;
-    repeatParamsDiv.dstRepStride = taskParam.columnCount / BLOCK_ELEMENT_NUM;
+    repeatParamsDiv.dstRepStride = PROFILE.D / BLOCK_ELEMENT_NUM;
 
     for (uint32_t i = 0; i < dLoop; i++) {
         Div(dstUb[i * dtypeMask], src0Ub[i * dtypeMask], src1Ub, dtypeMask, taskParam.dealRowCount, repeatParamsDiv);
-    }
-
-    if (dRemain > 0) {
-        Div(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub, dRemain, taskParam.dealRowCount, repeatParamsDiv);
     }
 }
 
@@ -140,9 +136,9 @@ __aicore__ inline void Vec2Processor<IFAT>::Bmm2DataCopyOut(GlobalTensor<OUT_T> 
     DataCopyExtParams dataCopyParams;
     dataCopyParams.blockCount = taskParam.dealRowCount;
     dataCopyParams.blockLen = taskParam.actualColumnCount * sizeof(OUT_T);
-    dataCopyParams.srcStride = (taskParam.columnCount - taskParam.actualColumnCount) / (BYTE_BLOCK / sizeof(OUT_T));
+    dataCopyParams.srcStride = (PROFILE.D - taskParam.actualColumnCount) / (BYTE_BLOCK / sizeof(OUT_T));
     if (taskParam.isPFABSH) {
-        dataCopyParams.dstStride = (taskParam.attenOutHeadNum - 1) * taskParam.columnCount * sizeof(OUT_T);
+        dataCopyParams.dstStride = (taskParam.attenOutHeadNum - 1) * taskParam.actualColumnCount * sizeof(OUT_T);
     } else {
         dataCopyParams.dstStride = 0;
     }
@@ -158,7 +154,7 @@ __aicore__ inline void Vec2Processor<IFAT>::Bmm2FDDataCopyOut(GlobalTensor<T> ac
     DataCopyExtParams dataCopyParams;
     dataCopyParams.blockCount = taskParam.dealRowCount;
     dataCopyParams.blockLen = taskParam.actualColumnCount * sizeof(T);
-    dataCopyParams.srcStride = (taskParam.columnCount - taskParam.actualColumnCount) / (BYTE_BLOCK / sizeof(T));
+    dataCopyParams.srcStride = (PROFILE.D - taskParam.actualColumnCount) / (BYTE_BLOCK / sizeof(T));
     dataCopyParams.dstStride = 0;
     DataCopyPad(accumOutGm[taskParam.attenOutOffset * taskParam.splitKVNum +
                            taskParam.flashDecodeS2Idx * taskParam.gSize * taskParam.actualColumnCount +
@@ -175,7 +171,7 @@ __aicore__ inline void Vec2Processor<IFAT>::Bmm2Out(GlobalTensor<OUT_T> attentio
     if constexpr (!POST_QUANT) {
         tmpBmm2ResCastTensor = bmm2PreResUb.template ReinterpretCast<OUT_T>();
         Cast(tmpBmm2ResCastTensor, bmm2PreResUb, AscendC::RoundMode::CAST_ROUND,
-             taskParam.dealRowCount * taskParam.columnCount);
+             taskParam.dealRowCount * PROFILE.D);
     } else {
         PostQuant();
     }

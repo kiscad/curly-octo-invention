@@ -599,32 +599,103 @@ __VEC_SCOPE__{
   }                                         
 }
 
+template <typename Q_T, typename KV_T, uint32_t baseSize, bool hasOffset = false>
+__aicore__ inline void AntiquantVFImplFP4_unalign(LocalTensor<KV_T>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
+                                         LocalTensor<Q_T>& antiqOffsetUb, LocalTensor<Q_T>& antiqScaleUb,
+                                         uint32_t dealRowCount, uint32_t headDim) {
+__VEC_SCOPE__{
+    __ubuf__ uint8_t *ubSrcAddr = (__ubuf__ uint8_t *)(antiqInUb.GetPhyAddr());
+    __ubuf__ Q_T *ubDstAddr = (__ubuf__ Q_T *)(antiqResUb.GetPhyAddr());
+    __ubuf__ Q_T *ubScalerSrcAddr = (__ubuf__ Q_T *)antiqScaleUb.GetPhyAddr();
+    MicroAPI::RegTensor<float4_e2m1_t> w_nd_f4;
+    MicroAPI::RegTensor<bfloat16_t> w_nd_bf16;
+    MicroAPI::RegTensor<half> w_nd_f16;
+    MicroAPI::RegTensor<bfloat16_t> v_mul_res;
+    MicroAPI::RegTensor<bfloat16_t> scale;
+    MicroAPI::RegTensor<uint16_t> mask_tmp;
+    MicroAPI::RegTensor<uint16_t> prefixSum;
+    MicroAPI::UnalignReg u0;
+
+    MicroAPI::MaskReg preg_0;
+    MicroAPI::MaskReg preg_1;
+    preg_0 = MicroAPI::CreateMask<Q_T, MicroAPI::MaskPattern::ALL>();
+    MicroAPI::Duplicate(mask_tmp, 0x8000); // 后续填充MaskReg为c0000000
+    MicroAPI::MaskGenWithRegTensor<uint16_t, 0>(preg_1, mask_tmp); // 0为mask_tmp的偏移
+    MicroAPI::PrefixSum(prefixSum, preg_1);
+
+
+    uint32_t blockStride = dealRowCount + 1;
+    uint32_t repeatStride = 1;
+    const uint16_t colLoopCnt = static_cast<uint16_t>(baseSize / 128);
+    const uint16_t scaleStride = static_cast<uint16_t>(headDim / 16); // scale 复制了一份，每16个数对应一个scale
+
+    for (uint16_t colLoopIdx = 0; colLoopIdx < colLoopCnt; colLoopIdx++) {
+      __ubuf__ Q_T* ubDstAddrTmp = ubDstAddr + blockStride * 128 * colLoopIdx;
+      __ubuf__ uint8_t* ubSrcTemp = ubSrcAddr + colLoopIdx * 64;
+      __ubuf__ Q_T *ubScalerSrcAddrTemp = ubScalerSrcAddr + colLoopIdx * 8; // 每次内层循环开始的ub
+      for (uint16_t i = 0; i < static_cast<uint16_t>(dealRowCount); i++) { 
+          MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::LoadDist::DIST_UNPACK4_B8>
+            ((MicroAPI::RegTensor<uint8_t>&)w_nd_f4, ubSrcTemp, baseSize / 2); // 每次ub往后偏移baseSize / 2
+
+          // cast操作
+          MicroAPI::Cast<bfloat16_t, KV_T, castTraitW4>(w_nd_bf16, (MicroAPI::RegTensor<KV_T>&)w_nd_f4, preg_0);
+          // 加载 scale
+          MicroAPI::DataCopyUnAlignPre(u0, (__ubuf__ bfloat16_t *&)ubScalerSrcAddrTemp);
+          MicroAPI::DataCopyUnAlign<bfloat16_t, MicroAPI::PostLiteral::POST_MODE_UPDATE>(
+              scale, u0, (__ubuf__ bfloat16_t *&)ubScalerSrcAddrTemp, scaleStride);
+          MicroAPI::Gather(scale, scale, prefixSum);
+          // mul操作
+          MicroAPI::Mul<bfloat16_t, MicroAPI::MaskMergeMode::ZEROING>(v_mul_res, w_nd_bf16, scale, preg_0);
+          
+          if constexpr (std::is_same<Q_T, bfloat16_t>::value) {
+            // 将输出结果copy到UB
+            MicroAPI::DataCopy<Q_T, MicroAPI::DataCopyMode::DATA_BLOCK_COPY, 
+                MicroAPI::PostLiteral::POST_MODE_UPDATE>(ubDstAddrTmp, v_mul_res, blockStride, repeatStride, preg_0);
+          } else {
+            MicroAPI::Cast<half, bfloat16_t, castTraitW4_1>(w_nd_f16, v_mul_res, preg_0);
+            // 将输出结果copy到UB
+            MicroAPI::DataCopy<half, MicroAPI::DataCopyMode::DATA_BLOCK_COPY, 
+                MicroAPI::PostLiteral::POST_MODE_UPDATE>(ubDstAddrTmp, w_nd_f16, blockStride, repeatStride, preg_0);
+          }
+      }
+    }
+  }                                         
+}
+
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
 __aicore__ inline void AntiquantVFImpl(LocalTensor<float4_e2m1_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<Q_T>& antiqOffsetUb, LocalTensor<Q_T>& antiqScaleUb,
-                                       uint32_t dealRowCount) {
+                                       uint32_t dealRowCount, uint32_t headDim) {
   if constexpr (baseSize == 64) {
     AntiquantVFImplFP4_d64<Q_T, float4_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
   } else {
-    AntiquantVFImplFP4_norm<Q_T, float4_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+    if (baseSize != headDim) {
+      AntiquantVFImplFP4_unalign<Q_T, float4_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount, headDim);
+    } else {
+      AntiquantVFImplFP4_norm<Q_T, float4_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+    }
   }
 }
 
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
 __aicore__ inline void AntiquantVFImpl(LocalTensor<float4_e1m2_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<Q_T>& antiqOffsetUb, LocalTensor<Q_T>& antiqScaleUb,
-                                       uint32_t dealRowCount) {
+                                       uint32_t dealRowCount, uint32_t headDim) {
   if constexpr (baseSize == 64) {
     AntiquantVFImplFP4_d64<Q_T, float4_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
   } else {
-    AntiquantVFImplFP4_norm<Q_T, float4_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+    if (baseSize != headDim) {
+      AntiquantVFImplFP4_unalign<Q_T, float4_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount, headDim);
+    } else {
+      AntiquantVFImplFP4_norm<Q_T, float4_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+    }
   }
 }
 
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
 __aicore__ inline void AntiquantVFImpl(LocalTensor<int4b_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<ANTIQ_PARAMS_T>& antiqOffsetUb, LocalTensor<ANTIQ_PARAMS_T>& antiqScaleUb,
-                                       uint32_t dealRowCount) {
+                                       uint32_t dealRowCount, uint32_t headDim) {
   
   if constexpr (isPerToken) {
     if constexpr (baseSize == 64) {

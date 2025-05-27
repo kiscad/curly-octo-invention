@@ -524,7 +524,7 @@ __aicore__ inline void AntiquantVFImplW8PerTokenD512(LocalTensor<KV_T>& antiqInU
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
 __aicore__ inline void AntiquantVFImpl(LocalTensor<int8_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<ANTIQ_PARAMS_T>& antiqOffsetUb, LocalTensor<ANTIQ_PARAMS_T>& antiqScaleUb,
-                                       uint32_t dealRowCount) {
+                                       uint32_t dealRowCount, uint32_t headDim) {
   if constexpr (isPerToken) {
     if constexpr (baseSize == 64) {
       AntiquantVFImplW8PerTokenD64<Q_T, int8_t, ANTIQ_PARAMS_T, baseSize, hasOffset>
@@ -553,7 +553,7 @@ __aicore__ inline void AntiquantVFImpl(LocalTensor<int8_t>& antiqInUb, LocalTens
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
 __aicore__ inline void AntiquantVFImpl(LocalTensor<hifloat8_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<Q_T>& antiqOffsetUb, LocalTensor<Q_T>& antiqScaleUb,
-                                       uint32_t dealRowCount) {
+                                       uint32_t dealRowCount, uint32_t headDim) {
   if constexpr (baseSize == 64) {
     AntiquantVFImplW8D64<Q_T, hifloat8_t, ANTIQ_PARAMS_T, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb,
                                                             dealRowCount);
@@ -694,7 +694,7 @@ __aicore__ inline void AntiquantVFImplFp8Norm(LocalTensor<KV_T>& antiqInUb, Loca
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
 __aicore__ inline void AntiquantVFImpl(LocalTensor<float8_e5m2_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<ANTIQ_PARAMS_T>& antiqOffsetUb, LocalTensor<ANTIQ_PARAMS_T>& antiqScaleUb,
-                                       uint32_t dealRowCount) {
+                                       uint32_t dealRowCount, uint32_t headDim) {
   if constexpr (baseSize == 64) {
     AntiquantVFImplFp8D64<Q_T, float8_e5m2_t, baseSize>(antiqInUb, antiqResUb, antiqScaleUb, dealRowCount);
   } else {
@@ -705,7 +705,7 @@ __aicore__ inline void AntiquantVFImpl(LocalTensor<float8_e5m2_t>& antiqInUb, Lo
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
 __aicore__ inline void AntiquantVFImpl(LocalTensor<float8_e4m3_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<ANTIQ_PARAMS_T>& antiqOffsetUb, LocalTensor<ANTIQ_PARAMS_T>& antiqScaleUb,
-                                       uint32_t dealRowCount) {
+                                       uint32_t dealRowCount, uint32_t headDim) {
   if constexpr (baseSize == 64) {
     AntiquantVFImplFp8D64<Q_T, float8_e4m3_t, baseSize>(antiqInUb, antiqResUb, antiqScaleUb, dealRowCount);
   } else {
@@ -717,9 +717,9 @@ template <typename Q_T, typename KV_T, typename ANTIQ_PARAMS_T,
   uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
 __aicore__ inline void AntiquantVF(LocalTensor<KV_T>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                    LocalTensor<ANTIQ_PARAMS_T>& antiqOffsetUb, LocalTensor<ANTIQ_PARAMS_T>& antiqScaleUb,
-                                   uint32_t dealRowCount) {
+                                   uint32_t dealRowCount, uint32_t headDim) {
   AntiquantVFImpl<Q_T, ANTIQ_PARAMS_T, baseSize, hasOffset, isPerToken>
-    (antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+    (antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount, headDim);
 }
 
 };  // namespace AscendC
