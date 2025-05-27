@@ -497,7 +497,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
     if (inputLayoutStr == "SH") {
         OPS_LOG_E(context->GetNodeName(), "SH layout is not supported!");
         return ge::GRAPH_FAILED;
-    } else if (inputLayoutStr == "BNSD" || inputLayoutStr == "BNSD_BSND") {
+    } else if (inputLayoutStr == "BNSD" || inputLayoutStr == "BNSD_BSND" || inputLayoutStr == "BNSD_NBSD") {
         s = tempQ->GetStorageShape().GetDim(2); // 2: When inputLayoutStr is BNSD or BNSD_BSND, the second dimension of Q is s
     } else if (inputLayoutStr == "TND") {
         auto t = tempQ->GetStorageShape().GetDim(0);
