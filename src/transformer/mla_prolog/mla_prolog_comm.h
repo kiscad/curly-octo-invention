@@ -50,6 +50,7 @@ enum CACHE_MODE {
 };
 
 constexpr uint8_t ALIGN_BLOCK_SIZE = 32; // 32B对齐
+constexpr uint32_t BLOCK_CUBE_SIZE = 16; // L1上m轴16对齐
 
 #ifdef ENABLE_DUMP_DATA
 #define DO_DUMP_DATA(srcTensor, id, len) AscendC::DumpTensor(srcTensor, id, len)
