@@ -214,26 +214,27 @@ int main() {
     std::vector<aclFloat16> inputHostData(inputShape[0] * inputShape[1] * inputShape[2] * inputShape[3],
                                           aclFloatToFloat16(1.0));
     std::vector<aclFloat16> weightHostData(weightShape[0] * weightShape[1], aclFloatToFloat16(1.0));
-    std::vector<int32_t> slotMappingHostData(slotMappingShape[0]);
+    std::vector<int32_t> slotMappingHostData(slotMappingShape[0], 0);
     std::vector<aclFloat16> outputCacheRefHostData(outputCacheRefShape[0] * outputCacheRefShape[1] *
-                                                   outputCacheRefShape[2]);
-    std::vector<int64_t> actSeqLenHostData(actSeqLenShape[0]);
+                                                   outputCacheRefShape[2], aclFloatToFloat16(1.0));
+    std::vector<int64_t> actSeqLenHostData(actSeqLenShape[0], 0);
     std::vector<int32_t> blockTableHostData(blockTableShape[0] * blockTableShape[1]);
+    actSeqLenHostData[0]=32;
     // 创建self aclTensor
     ret = CreateAclTensor(inputHostData, inputShape, &inputDeviceAddr, aclDataType::ACL_FLOAT16, &input);
-    CHECK_RET(ret == ACL_SUCCESS, return FAILED);
+    CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(weightHostData, weightShape, &weightDeviceAddr, aclDataType::ACL_FLOAT16, &weight);
-    CHECK_RET(ret == ACL_SUCCESS, return FAILED);
+    CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(slotMappingHostData, slotMappingShape, &slotMappingDeviceAddr, aclDataType::ACL_INT32,
                           &slotMapping);
-    CHECK_RET(ret == ACL_SUCCESS, return FAILED);
+    CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(outputCacheRefHostData, outputCacheRefShape, &outputCacheRefDeviceAddr,
                           aclDataType::ACL_FLOAT16, &outputCacheRef);
-    CHECK_RET(ret == ACL_SUCCESS, return FAILED);
+    CHECK_RET(ret == ACL_SUCCESS, return ret);
     actSeqLen = aclCreateIntArray(actSeqLenHostData.data(), actSeqLenHostData.size());
     ret = CreateAclTensor(blockTableHostData, blockTableShape, &blockTableDeviceAddr, aclDataType::ACL_INT32,
                           &blockTable);
-    CHECK_RET(ret == ACL_SUCCESS, return FAILED);
+    CHECK_RET(ret == ACL_SUCCESS, return ret);
     char layout[4] = "TND";
     int64_t actSeqLenType = 1;
     // 3. 调用CANN算子库API，需要修改为具体的API
@@ -244,7 +245,7 @@ int main() {
                                                     compress_block_size, compress_stride, actSeqLenType,
                                                     page_block_size, outputCacheRef, &workspaceSize, &executor);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaCompressWithCacheGetWorkspaceSize failed. ERROR: %d\n", ret);
-              return FAILED);
+              return ret);
     // 根据第一段接口计算出的workspaceSize申请device内存
     void* workspaceAddr = nullptr;
     if (workspaceSize > 0) {
@@ -262,7 +263,10 @@ int main() {
     std::vector<aclFloat16> resultData(size, 0);
     ret = aclrtMemcpy(resultData.data(), resultData.size() * sizeof(aclFloat16), outputCacheRefDeviceAddr,
                       size * sizeof(aclFloat16), ACL_MEMCPY_DEVICE_TO_HOST);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("copy result from device to host failed. ERROR: %d\n", ret); return FAILED);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("copy result from device to host failed. ERROR: %d\n", ret); return ret);
+    for (int64_t i = heads_dim * heads_num - 16; i < heads_dim * heads_num + 16; i++) {
+        printf("outputCache[%d]:%f\n", i, aclFloat16ToFloat(resultData[i]));
+    }
     // 6. 释放aclTensor，需要根据具体API的接口定义修改
     aclDestroyTensor(input);
     aclDestroyTensor(weight);

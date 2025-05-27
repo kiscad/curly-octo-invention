@@ -46,6 +46,8 @@ struct CompressWithCacheShapeInfo {
     int64_t pageBlockSize;
 };
 
+static const std::initializer_list<op::DataType> DTYPE_SUPPORT_LIST = {DataType::DT_FLOAT16, DataType::DT_BF16};
+
 static aclnnStatus CheckNsaCompressWithCacheParam(const aclTensor *input, const aclTensor *weight,
                                                   const aclTensor *slotMapping, aclTensor *outputCacheRef,
                                                   uint64_t *workspaceSize, aclOpExecutor **executor)
@@ -74,11 +76,26 @@ static aclnnStatus Contiguous(const aclTensor *&input, const aclTensor *&weight,
     return ACLNN_SUCCESS;
 }
 
-static aclnnStatus InputDtypeCheck(const aclTensor *input, const aclTensor *weight, aclTensor *outputCacheRef)
+static aclnnStatus InputDtypeCheck(const aclTensor *input, const aclTensor *weight, const aclTensor *slotMapping,
+                                   const aclTensor *blockTableOptional, aclTensor *outputCache)
 {
+    OP_CHECK_DTYPE_NOT_SUPPORT(input, DTYPE_SUPPORT_LIST, return ACLNN_ERR_PARAM_INVALID);
+    OP_CHECK_DTYPE_NOT_SUPPORT(weight, DTYPE_SUPPORT_LIST, return ACLNN_ERR_PARAM_INVALID);
+    OP_CHECK_DTYPE_NOT_SUPPORT(outputCache, DTYPE_SUPPORT_LIST, return ACLNN_ERR_PARAM_INVALID);
+
+    CHECK_COND(slotMapping->GetDataType() == DataType::DT_INT32, false,
+               "slotMapping only support dtype int32, but got %s.",
+               op::ToString(slotMapping->GetDataType()).GetString());
+
+    if (blockTableOptional != nullptr) {
+        CHECK_COND(blockTableOptional->GetDataType() == DataType::DT_INT32, false,
+                   "blockTableOptional only support dtype int32, but got %s.",
+                   op::ToString(blockTableOptional->GetDataType()).GetString());
+    }
+
     auto inputDtype = input->GetDataType();
     auto weightDtype = weight->GetDataType();
-    auto outputCacheDtype = outputCacheRef->GetDataType();
+    auto outputCacheDtype = outputCache->GetDataType();
     if (inputDtype != weightDtype || inputDtype != outputCacheDtype) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "The data type of input[%s], weight[%s], outputCache[%s] are not equal.",
                 op::ToString(DataType(inputDtype)).GetString(), op::ToString(DataType(weightDtype)).GetString(),
@@ -104,7 +121,8 @@ aclnnNsaCompressWithCacheGetWorkspaceSize(const aclTensor *input, const aclTenso
                    DFX_IN(input, weight, slotMapping, outputCache, actSeqLenOptional, blockTableOptional,
                           layoutOptional, compressBlockSize, compressStride, actSeqLenType, pageBlockSize),
                    DFX_OUT(outputCache));
-    CHECK_RET(InputDtypeCheck(input, weight, outputCache) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(InputDtypeCheck(input, weight, slotMapping, blockTableOptional, outputCache) == ACLNN_SUCCESS,
+              ACLNN_ERR_PARAM_INVALID);
     // 获取executor
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
