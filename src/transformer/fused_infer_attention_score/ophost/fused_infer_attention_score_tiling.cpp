@@ -566,6 +566,9 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                    tempOut->GetStorageShape().GetDimNum()),
                    return ge::GRAPH_FAILED);
         tempD = tempQ->GetStorageShape().GetDim(THIRD_DIM);
+        OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
+                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 3!"),
+                    return ge::GRAPH_FAILED);
         if (!isPageAttention && inputLayoutStr == "TND") {
             bool isOutputShapeInvalid = (tempQ->GetStorageShape().GetDim(FIRST_DIM) != tempOut->GetStorageShape().GetDim(FIRST_DIM)) ||
                                         (tempQ->GetStorageShape().GetDim(SECOND_DIM) != tempOut->GetStorageShape().GetDim(SECOND_DIM)) ||
@@ -592,17 +595,11 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                 return ge::GRAPH_FAILED);
         }
     } else {
-        if (inputLayoutStr == "TND" || inputLayoutStr == "TND_NTD") {
-            OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
-                       OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 3!"),
-                       return ge::GRAPH_FAILED);
-            tempD = tempQ->GetStorageShape().GetDim(2);  // 2: In tnd, the third dimension of Q is D
-        } else {
-            OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 4),
-                       OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 4!"),
-                       return ge::GRAPH_FAILED);
-            tempD = tempQ->GetStorageShape().GetDim(3); // 3: In other cases, the third dimension of Q is D
-        }
+        OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 4),
+                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "input shape dim should be 4!"),
+                    return ge::GRAPH_FAILED);
+        tempD = tempQ->GetStorageShape().GetDim(3); // 3: In other cases, the third dimension of Q is D
+
         if (inputLayoutStr == "BNSD_BSND") {
             OPS_ERR_IF(
                 ((tempQ->GetStorageShape().GetDim(0) != tempOut->GetStorageShape().GetDim(0)) ||
@@ -670,15 +667,30 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                return ge::GRAPH_FAILED);
 
     auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX);
-    bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16) && (tempD == 512); // mla mtp mode
-    bool isIFALayout = (inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND") ||
-                       (inputLayoutStr == "BNSD_NBSD") || (inputLayoutStr == "BSND_NBSD") || (inputLayoutStr == "BSH_NBSD") ||
-                       (inputLayoutStr == "TND_NTD") || (inputLayoutStr == "TND");
-
-    if (((s == 1 || isMlaMtp ) && isIFALayout)) {
-        usingIFA = true;
+    if ((inputLayoutStr == "TND_NTD") || (inputLayoutStr == "TND")) {
+        if (tempD == 512) {
+            usingIFA = true;
+        } else if (!isPageAttention) {
+            int64_t tempKD = tempK->GetStorageShape().GetDim(2);
+            int64_t tempVD = tempV->GetStorageShape().GetDim(2);
+            bool isPFADSize = (tempD == 192 && tempKD == 192 && tempVD == 192) || (tempD == 192 && tempKD == 192 && tempVD == 128) || 
+                (tempD == 128 && tempKD == 128 && tempVD == 128);
+            if (isPFADSize) {
+                usingIFA = false;
+            }
+        }
+    } else {
+        bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16) && (tempD == 512); // mla mtp mode
+        bool isIFALayout = (inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND") ||
+                        (inputLayoutStr == "BNSD_NBSD") || (inputLayoutStr == "BSND_NBSD") || (inputLayoutStr == "BSH_NBSD");
+        if (((s == 1 || isMlaMtp) && isIFALayout)) {
+            usingIFA = true;
+        }
+        OPS_LOG_I(context->GetNodeName(),
+                "usingFIA is %d with inputLayoutStr[%s], Qblocksize[%d], (qRope != nullptr)[%d]",
+                usingIFA, inputLayoutStr.c_str(), s, qRope != nullptr);
     }
-
+    
     if (usingIFA) {
         // IFA tiling path
         IncreFlashAttentionTilingDataV2 ifaTilingData;

@@ -127,7 +127,7 @@ constexpr uint32_t BLIMIT = 65536;
 constexpr uint32_t NLIMIT = 256;  // n <= 256
 constexpr uint32_t SLIMIT = 20971520;  // s、kvs <= 20M
 constexpr uint32_t DLIMIT = 512; // D <= 512
-constexpr uint32_t TLIMIT = 65536; // T <= 64K
+constexpr uint32_t TLIMIT = 1048576; // T <= 1M
 
 constexpr uint32_t MSD_UB_BASE_WIDTH = 16;
 constexpr uint32_t MSD_UB_HEGHT = 256;
@@ -3131,8 +3131,8 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     OPS_ERR_IF((queryN != keyN) || (keyN != valueN),
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, the values of queryN(%u), keyN(%u), valueN(%u) must be equal", queryN, keyN, valueN),
                return ge::GRAPH_FAILED);
-    OPS_ERR_IF((queryN != N_SIZE_8) && (queryN != N_SIZE_16) && (queryN != N_SIZE_32) && (queryN != N_SIZE_64) && (queryN != N_SIZE_128),
-               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, the value of N(%u) must be 8/16/32/64/128", queryN),
+    OPS_ERR_IF((queryN != N_SIZE_2) && (queryN != N_SIZE_4) && (queryN != N_SIZE_8) && (queryN != N_SIZE_16) && (queryN != N_SIZE_32) && (queryN != N_SIZE_64) && (queryN != N_SIZE_128),
+               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, the value of N(%u) must be 2/4/8/16/32/64/128", queryN),
                return ge::GRAPH_FAILED);
     uint32_t queryD = queryShape->GetStorageShape().GetDim(THIRD_DIM);
     uint32_t keyD = keyShape->GetStorageShape().GetDim(THIRD_DIM);
