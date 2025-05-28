@@ -42,6 +42,28 @@ struct PAFlagData {
     uint32_t reverse : 26;
 };
 
+struct FaPaPolicyData {
+    int32_t bIdx;
+    uint32_t nIdx;
+    uint32_t s2SingleOffset;
+    uint64_t tensorBAddr;
+    uint64_t blockTableAddr;
+    int32_t blockTableDim2;
+    int32_t blockSize;
+    uint32_t isLayoutBSH;
+    uint32_t kvHeadNum;
+    uint32_t kvD;
+    int32_t paBlockNumSum;
+    uint32_t splitD : 1;        // 是否切分D轴
+    uint32_t reuseLeft : 1;     // 是否复用左矩阵
+    uint32_t leftBufIdx : 3;    // 左矩阵的buf index
+    uint32_t rightBufIdx : 3;   // 右矩阵的buf index
+    // m方向是否有additional数据，sameAB模式下TailM只能为偶数
+    // 所以当实际M为奇数的时候（TailM=实际M+1），我们要通过这个字段来还原实际的M的值
+    uint32_t mOrNAdditionalSize : 1;    
+    uint32_t reverse : 23;
+};
+
 struct PFAMatmulPolicyData {
     uint64_t reuseLeft : 1;  // 是否复用左矩阵
     uint64_t leftBufIdx : 3;  // 左矩阵的buf index

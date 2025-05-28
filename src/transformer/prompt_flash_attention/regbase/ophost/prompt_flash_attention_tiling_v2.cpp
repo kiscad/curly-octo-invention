@@ -86,10 +86,12 @@ constexpr int64_t SPARSE_MODE_INT_MAX = 2147483647;
 constexpr uint32_t SPARSE_OPTIMIZE_ATTENTION_SIZE = 2048;
 // The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128.
 constexpr int32_t BLOCK_SIZE_BASE = 128;
+constexpr int32_t IFA_BLOCK_SIZE_BASE = 16; // IFA PA BASE BLOCK
 constexpr int32_t BLOCK_SIZE_MAX = 512;
 
 constexpr uint32_t SOUTER_FACTOR_SUB = 32;
 constexpr uint32_t SOUTER_FACTOR_DEFAULT = 64;
+constexpr uint32_t SINNER_FACTOR_SUB = 64;
 constexpr uint32_t SINNER_FACTOR_DEFAULT = 128;
 constexpr uint32_t SINNER_FACTOR_DOUBLE = 256;
 
@@ -948,7 +950,7 @@ bool PromptFlashAttentionTilingV2::CheckBlockTableShape(ContextParamsForPFATilin
     const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
     const size_t keyDim = keyShape->GetStorageShape().GetDimNum();
     int64_t keyDim1 = keyShape->GetStorageShape().GetDim(KV_CACHE_DIM_0);   
-    int32_t headNumRatio = enableIFAMLA ?  gSize :
+    int32_t headNumRatio = (enableIFAMLA || enableIFA) ?  gSize :
         static_cast<int32_t>(tilingData.promptAttentionBaseParams.get_headNumRatio());
     if (!CheckPAKeyValueShape(contextKeyParams, keyDim1, queryShapeInfo, keyShape, valueShape, keyDim, blockSize,
         blockNumValid, headNumRatio)) {
@@ -1008,9 +1010,16 @@ bool PromptFlashAttentionTilingV2::CheckMaskShape(ContextParamsForPFATiling& con
     size_t attenMaskDim = attenMaskShape->GetStorageShape().GetDimNum();
     int64_t attenMaskN = 1U;
     if (attenMaskDim == MASKDIM_2) {
-        attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(0);
-        attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(1);
-        strMaskShape = std::to_string(attenMaskS1) + ", " + std::to_string(attenMaskS2);
+        if (enableIFA) {
+            attenMaskBatch = attenMaskShape->GetStorageShape().GetDim(0);
+            attenMaskS1 = 1;
+            attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(1);
+            strMaskShape = std::to_string(attenMaskBatch) + ", " + std::to_string(attenMaskS2);
+        } else {
+            attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(0);
+            attenMaskS2 = attenMaskShape->GetStorageShape().GetDim(1);
+            strMaskShape = std::to_string(attenMaskS1) + ", " + std::to_string(attenMaskS2);
+        }
     } else if (attenMaskDim == MASKDIM_3) {
         attenMaskBatch = attenMaskShape->GetStorageShape().GetDim(0);
         attenMaskS1 = attenMaskShape->GetStorageShape().GetDim(1);
@@ -1029,7 +1038,9 @@ bool PromptFlashAttentionTilingV2::CheckMaskShape(ContextParamsForPFATiling& con
         return false;
     }
 
-    if (isDefaultSparseMode || (sparseMode != nullptr && *sparseMode == SPARSE_MODE_ALL_MASK)) {
+    if (enableIFA) {
+        checkMask = (attenMaskBatch == batchSize) && (attenMaskS1 == 1) && (attenMaskS2 >= S2);
+    } else if (isDefaultSparseMode || (sparseMode != nullptr && *sparseMode == SPARSE_MODE_ALL_MASK)) {
         checkMask = (attenMaskS1 >= sQ) && (attenMaskS2 >= sK) && (attenMaskBatch == 1 || attenMaskBatch == batchSize);
     } else if ((sparseMode != nullptr) && ((*sparseMode == SPARSE_MODE_LEFT_UP) ||
         (*sparseMode == SPARSE_MODE_RIGHT_DOWN) || (*sparseMode == SPARSE_MODE_BAND))) {
@@ -1046,6 +1057,9 @@ void PromptFlashAttentionTilingV2::SetSparseModeData(ContextParamsForPFATiling& 
     if ((attenMaskShape != nullptr) && (attenMaskShape->GetStorageShape().GetDimNum() != MASKDIM_2)) {
         // 2: target dimension of attenMask
         attenMaskBatch = attenMaskShape->GetStorageShape().GetDim(0);
+    }
+    if ((attenMaskShape != nullptr) && enableIFA && (attenMaskShape->GetStorageShape().GetDimNum() == MASKDIM_2)) {
+        attenMaskBatch = attenMaskShape->GetStorageShape().GetDim(0); // IFA mask shape (B,S2)
     }
     tilingData.promptAttentionSingleCoreParams.set_attenMaskBatch(attenMaskBatch);
 
@@ -1109,19 +1123,27 @@ bool PromptFlashAttentionTilingV2::CheckMaskShapeCrossSparse(ContextParamsForPFA
     if (!CheckMaskShape(contextKeyParams, sparseMode, attenMaskBatch, attenMaskS1, attenMaskS2, checkMask, sQ, sK, batchSize, strMaskShape)) {
         return false;
     }
-    if (isDefaultSparseMode || ((sparseMode != nullptr) && (*sparseMode == SPARSE_MODE_ALL_MASK))) {
+    if (enableIFA) {
         OPS_ERR_IF(!checkMask, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-            "attenMask batch(%ld) must be 1 or %u, attenMask Q_S(%ld) must be larger than or equal to sQ(%u),"
-            "attenMask KV_S(%ld) must be larger than or equal to sK(%u), please check",
-            attenMaskBatch, batchSize, attenMaskS1, sQ, attenMaskS2, sK),
-            return false);
-    }
-    if ((sparseMode != nullptr) && ((*sparseMode == SPARSE_MODE_LEFT_UP) ||
-        (*sparseMode == SPARSE_MODE_RIGHT_DOWN) || (*sparseMode == SPARSE_MODE_BAND)) && !checkMask) {
-        OPS_LOG_E(contextKeyParams.opName,
-            "attenMask shape must be (2048, 2048) or (1, 2048, 2048) or (1, 1, 2048, 2048) when sparse mode = %d.", *sparseMode);
-        OPS_LOG_E(contextKeyParams.opName, "attenMask shape is (%s).", strMaskShape.c_str());
-        return false;
+                "attenMask batch(%ld) must be %u, attenMask Q_S(%ld) must be 1,"
+                "attenMask KV_S(%ld) must be larger than or equal to sK(%u), please check",
+                attenMaskBatch, batchSize, attenMaskS1, attenMaskS2, sK),
+                return false);
+    } else {
+        if (isDefaultSparseMode || ((sparseMode != nullptr) && (*sparseMode == SPARSE_MODE_ALL_MASK))) {
+            OPS_ERR_IF(!checkMask, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                "attenMask batch(%ld) must be 1 or %u, attenMask Q_S(%ld) must be larger than or equal to sQ(%u),"
+                "attenMask KV_S(%ld) must be larger than or equal to sK(%u), please check",
+                attenMaskBatch, batchSize, attenMaskS1, sQ, attenMaskS2, sK),
+                return false);
+        }
+        if ((sparseMode != nullptr) && ((*sparseMode == SPARSE_MODE_LEFT_UP) ||
+            (*sparseMode == SPARSE_MODE_RIGHT_DOWN) || (*sparseMode == SPARSE_MODE_BAND)) && !checkMask) {
+            OPS_LOG_E(contextKeyParams.opName,
+                "attenMask shape must be (2048, 2048) or (1, 2048, 2048) or (1, 1, 2048, 2048) when sparse mode = %d.", *sparseMode);
+            OPS_LOG_E(contextKeyParams.opName, "attenMask shape is (%s).", strMaskShape.c_str());
+            return false;
+        }
     }
     return true;
 }
@@ -1509,13 +1531,15 @@ bool PromptFlashAttentionTilingV2::CheckPATypeAndShape(ContextParamsForPFATiling
     const int32_t* blockSize = contextKeyParams.blockSize;
     // Tiling sinking scene, workspace needs to be calculated, at this time, blockTableDim2 * blockSize is used as S2.
     blockTableDim2 = static_cast<int32_t>(blockTableShape->GetStorageShape().GetDim(1));
-    OPS_ERR_IF((!enableIFAMLA && (*blockSize % BLOCK_SIZE_BASE != 0 || *blockSize < BLOCK_SIZE_BASE || *blockSize > BLOCK_SIZE_MAX)),
+    // PFA PA blockSize % 128 == 0
+    OPS_ERR_IF((!enableIFAMLA && !enableIFA && (*blockSize % BLOCK_SIZE_BASE != 0 || *blockSize < BLOCK_SIZE_BASE || *blockSize > BLOCK_SIZE_MAX)),
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "block size(%d) should be a multiple of %d, and can't be greater than %d when PA enable",
             *blockSize, BLOCK_SIZE_BASE, BLOCK_SIZE_MAX),
         return false);
+    // IFA PA blockSize % 16 == 0
     ifaBlockSizeBase /= static_cast<int32_t>(dataTypeSize);
-    OPS_ERR_IF((enableIFAMLA && (*blockSize % ifaBlockSizeBase != 0 || *blockSize < ifaBlockSizeBase || *blockSize > BLOCK_SIZE_MAX)),
+    OPS_ERR_IF(((enableIFAMLA || enableIFA) && (*blockSize % ifaBlockSizeBase != 0 || *blockSize < ifaBlockSizeBase || *blockSize > BLOCK_SIZE_MAX)),
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "block size(%d) should be a multiple of %d, and can't be greater than %d when PA enable",
             *blockSize, ifaBlockSizeBase, BLOCK_SIZE_MAX),
@@ -1647,6 +1671,10 @@ bool PromptFlashAttentionTilingV2::CheckMaskTypeAndShape(ContextParamsForPFATili
     // 1: last frist dim, 2: last second dim
     maskKVsSize = attenMaskShape->GetStorageShape().GetDim(attenMaskShape->GetStorageShape().GetDimNum() - 1);
     maskQsSize = attenMaskShape->GetStorageShape().GetDim(attenMaskShape->GetStorageShape().GetDimNum() - 2); // 2 for Q dim index
+    
+    if (enableIFA) {
+        maskQsSize = 1;
+    }
 
     tilingData.promptAttentionBaseParams.set_maskKVsSize(maskKVsSize);
     tilingData.promptAttentionBaseParams.set_maskQsSize(maskQsSize);
@@ -2029,6 +2057,8 @@ void PromptFlashAttentionTilingV2::SetTilingData(ContextParamsForPFATiling& cont
     tilingData.promptAttentionBaseParams.set_isQuant2Perchannel(0);
     tilingData.promptAttentionBaseParams.set_isQuant2BF16(0);
     tilingData.promptAttentionBaseParams.set_isQuant2FP16(0);
+    // IFA flag
+    tilingData.promptAttentionBaseParams.set_isIFA(enableIFA);
     if (outputType == ge::DT_INT8) {
         if (contextKeyParams.scale2Shape->GetStorageShape().GetShapeSize() > 1) {
             tilingData.promptAttentionBaseParams.set_isQuant2Perchannel(1);
@@ -2175,7 +2205,7 @@ bool PromptFlashAttentionTilingV2::PromptFlashAttentionCheckBmm1(PromptFlashAtte
             bmm1.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(),
                 tilingData.promptAttentionBaseParams.get_seqInnerSize(),
                 strideQ, tilingData.promptAttentionBaseParams.get_qkHeadSize());
-        } else if (enableIFAMLA) {
+        } else if (enableIFAMLA || enableIFA) {
             bmm1.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(),
             tilingData.promptAttentionBaseParams.get_seqInnerSize(),
             tilingData.promptAttentionBaseParams.get_qkHeadSize(), strideK);
@@ -2291,14 +2321,14 @@ bool PromptFlashAttentionTilingV2::AdjustCVTilingCVDiff(const ContextParamsForPF
             rectangleFactor = SINNER_FACTOR_DOUBLE;
             softmaxSOuterFactor = SOUTER_FACTOR_SUB;
         }
-    } else if (tilingData.promptAttentionBaseParams.get_vHeadSize() > 128 && !enableIFAMLA) { // 128 : D size
-        minFactor = 32; // 32 is the basic block souter size
-        rectangleFactor = 64; // 64 is the basic block sinner size
-        softmaxSOuterFactor = 32; // 32 is the basic block softmax size
-    } else if (enableIFAMLA) {
-        rectangleFactor = 128; // 128 is the basic block sinner size
-        minFactor = 32; // 32 is the basic block souter size
-        softmaxSOuterFactor = 32; // 32 is the basic block softmax size
+    } else if (tilingData.promptAttentionBaseParams.get_vHeadSize() > 128 && !enableIFAMLA && !enableIFA) { // 128 : D size
+        minFactor = SOUTER_FACTOR_SUB;
+        rectangleFactor = SINNER_FACTOR_SUB;
+        softmaxSOuterFactor = SOUTER_FACTOR_SUB;
+    } else if (enableIFAMLA || (enableIFA && tilingData.promptAttentionBaseParams.get_vHeadSize() > 128)) { // IFA VD > 128
+        minFactor = SOUTER_FACTOR_SUB;
+        rectangleFactor = SINNER_FACTOR_DEFAULT;
+        softmaxSOuterFactor = SOUTER_FACTOR_SUB;
     }
     sOuterFactor = minFactor;
     sInnerFactor = rectangleFactor;

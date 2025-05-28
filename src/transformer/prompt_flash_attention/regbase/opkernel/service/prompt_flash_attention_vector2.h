@@ -236,7 +236,7 @@ __aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::DataCopyTranspos
     dataCopyParams.blockLen = constParam.vHeadSize * sizeof(O);
     dataCopyParams.blockCount = taskParam.singleProcessSOuterSize;
     int64_t startAddr = taskParam.attentionOutOffset;
-    if (PFAT::layout == PFALayout::BSH || constParam.isBSNDOut == 1 || PFAT::layout == PFALayout::TND) {
+    if ((!constParam.isIFA && PFAT::layout == PFALayout::BSH) || constParam.isBSNDOut == 1 || PFAT::layout == PFALayout::TND) {
         dataCopyParams.dstStride = (constParam.headNumSize - 1) * constParam.vHeadSize * sizeof(O);
     } else {
         dataCopyParams.dstStride = 0;

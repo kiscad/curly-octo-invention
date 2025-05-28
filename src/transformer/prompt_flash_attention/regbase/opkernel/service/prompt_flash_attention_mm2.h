@@ -76,8 +76,24 @@ __aicore__ inline void PromptFlashAttentionNormalMM2<PFAT, mmType>::IterateAll(
         pData.rightBufIdx = 4 + taskParam.taskPingPong; // 4,5:value pingpong buf idx
         mm.SetSelfDefineData(pData);
     }
-    if constexpr (PFAT::MM_TYPE == PFAMatMulType::MM_PA || PFAT::MM_TYPE == PFAMatMulType::MM_PA_D512 ||
-                  PFAT::MM_TYPE == PFAMatMulType::MM_IFA_MLA_PA) {
+    if constexpr (PFAT::MM_TYPE == PFAMatMulType::MM_PA || PFAT::MM_TYPE == PFAMatMulType::MM_PA_D512) {
+        FaPaPolicyData flag = {0};
+        flag.bIdx = taskParam.taskBatch;
+        flag.nIdx = taskParam.batchNOffset / constParam.headNumRatio;
+        flag.s2SingleOffset = taskParam.sInnerOffsetDataSize;
+        flag.tensorBAddr = reinterpret_cast<uint64_t>(valueGm.GetPhyAddr()); // currentValue
+        flag.blockTableAddr = reinterpret_cast<uint64_t>(blocktablePtr);
+        flag.blockTableDim2 = constParam.blockTableDim2;
+        flag.blockSize = constParam.blockSize;
+        flag.isLayoutBSH = constParam.paLayoutType;
+        flag.kvHeadNum = constParam.headNumSize / constParam.headNumRatio;
+        flag.kvD = constParam.vHeadSize;
+        flag.paBlockNumSum = constParam.paBlockNumSum;
+        flag.splitD = (PFAT::vDSize == DSIZE_CONST_512) ? 1 : 0;
+        flag.rightBufIdx = 4 + taskParam.taskPingPong; // 4,5:value pingpong buf idx
+        mm.SetSelfDefineData(flag);
+    }
+    if constexpr (PFAT::MM_TYPE == PFAMatMulType::MM_IFA_MLA_PA) {
         PAFlagData flag = {0};
         flag.bIdx = taskParam.taskBatch;
         flag.nIdx = taskParam.batchNOffset / constParam.headNumRatio;

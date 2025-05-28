@@ -218,6 +218,62 @@ constexpr MatmulConfig CFG_SAMEB_S1_128_S2_128_D128 = GetPFACustomConfig(
     true   // isA2B2Shared, L0ab double buffer
 );
 
+// IFA PA mm1 D = 256 s2 = 128
+constexpr MatmulConfig CFG_SAMEAB_S1_64_S2_128_D256 = GetPFACustomConfig(
+    true,           // isCO1Shared
+    (64 * 1024),    // sharedCO1BufferSize
+    true,           // doNorm
+    64,             // singleM
+    128,            // singleN
+    256,            // singleK
+    64,             // baseM
+    128,            // baseN
+    256,            // baseK
+    false           // isA2B2Shared, L0ab double buffer
+);
+
+// IFA PA mm2 D = 256 s2 = 128
+constexpr MatmulConfig CFG_SAMEB_S1_64_S2_128_D256 = GetPFACustomConfig(
+    true,           // isCO1Shared
+    (64 * 1024),    // sharedCO1BufferSize
+    true,           // doNorm
+    64,             // singleM
+    256,            // singleN
+    128,            // singleK
+    64,             // baseM
+    256,            // baseN
+    128,            // baseK
+    false           // isA2B2Shared, L0ab double buffer
+);
+
+// IFA PA mm1 D = 512 s2 = 128 splitD
+constexpr MatmulConfig CFG_SAMEAB_S1_64_S2_128_D512 = GetPFACustomConfig(
+    true,           // isCO1Shared
+    (64 * 1024),    // sharedCO1BufferSize
+    true,           // doNorm
+    64,             // singleM
+    128,            // singleN
+    512,            // singleK
+    64,             // baseM
+    128,            // baseN
+    256,            // baseK
+    false           // isA2B2Shared, L0ab double buffer
+);
+
+// IFA PA mm2 D = 512 s2 = 128 splitD
+constexpr MatmulConfig CFG_SAMEB_S1_64_S2_128_D512 = GetPFACustomConfig(
+    true,           // isCO1Shared
+    (64 * 1024),    // sharedCO1BufferSize
+    true,           // doNorm
+    64,             // singleM
+    512,            // singleN
+    128,            // singleK
+    64,             // baseM
+    256,            // baseN
+    128,            // baseK
+    false           // isA2B2Shared, L0ab double buffer
+);
+
 constexpr MatmulConfig CFG_SAMEAB_S1_128_S2_128_D256 = GetPFACustomConfig(
     true,  // isCO1Shared
     (64 * 1024), // sharedCO1BufferSize
@@ -438,6 +494,9 @@ struct ConstParam {
     // lse输出
     bool isSoftmaxLseEnable;
     int64_t totalSoftmaxLseOutputSize;
+
+    // IFA PA
+    bool isIFA;
 };
 
 struct RunParam {  // 分核与切块需要使用到参数
@@ -793,25 +852,25 @@ struct Bmm2ConstPolicySelector<PFAMatMulType::MM_IFA_MLA, false> {
 template<>
 struct ConstPolicySelector<PFAMatMulType::MM_PA> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
-    struct Result : AscendC::Impl::Detail::MatmulPolicyPa<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+    struct Result : AscendC::Impl::Detail::FAPaBmm1Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
 struct Bmm2ConstPolicySelector<PFAMatMulType::MM_PA, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
-    struct Result : AscendC::Impl::Detail::MatmulPolicyPa<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+    struct Result : AscendC::Impl::Detail::FAPaBmm2Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
 struct ConstPolicySelector<PFAMatMulType::MM_PA_D512> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
-    struct Result : AscendC::Impl::Detail::MatmulPolicyPaD512<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+    struct Result : AscendC::Impl::Detail::FAPaBmm1Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
 struct Bmm2ConstPolicySelector<PFAMatMulType::MM_PA_D512, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
-    struct Result : AscendC::Impl::Detail::MatmulPolicyPaD512<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+    struct Result : AscendC::Impl::Detail::FAPaBmm2Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
@@ -887,12 +946,16 @@ struct PFAType {
             return CFG_SAMEAB_S1_64_S2_256_D128;
         } else if constexpr (QKDSIZE == DSIZE_CONST_128) {
             return CFG_SAMEAB_S1_128_S2_128_D128;
-        } else if constexpr ((QKDSIZE != VDSIZE) && QKDSIZE == DSIZE_CONST_256) {
+        } else if constexpr ((QKDSIZE != VDSIZE) && QKDSIZE == DSIZE_CONST_256) { // PFA MLA QKD=192,VD=128
             return CFG_SAMEAB_S1_128_S2_128_D256;
-        } else if constexpr ((QKDSIZE == VDSIZE) && QKDSIZE == DSIZE_CONST_256) {
+        } else if constexpr ((QKDSIZE == VDSIZE) && QKDSIZE == DSIZE_CONST_256 && SINNER == SINNER_CONST_64) { // PFA D=256,s2=64
             return CFG_SAMEAB_S1_64_S2_64_D256;
-        } else if constexpr (QKDSIZE == DSIZE_CONST_512) {
+        } else if constexpr ((QKDSIZE == VDSIZE) && QKDSIZE == DSIZE_CONST_256 && SINNER == SINNER_CONST_128) { // IFA D=256,s2=128
+            return CFG_SAMEAB_S1_64_S2_128_D256;
+        } else if constexpr (QKDSIZE == DSIZE_CONST_512 && SINNER == SINNER_CONST_64) { // PFA D=512,s2=64
             return CFG_SAMEAB_S1_64_S2_64_D512;
+        } else if constexpr (QKDSIZE == DSIZE_CONST_512 && SINNER == SINNER_CONST_128) { // IFA D=512,s2=128
+            return CFG_SAMEAB_S1_64_S2_128_D512;
         } else if constexpr (QKDSIZE == DSIZE_CONST_576) {
             return CFG_SAMEAB_G_64_S2_128_D576;
         } else {
@@ -916,10 +979,14 @@ struct PFAType {
             return CFG_SAMEB_S1_128_S2_128_D128;
         } else if constexpr ((QKDSIZE != VDSIZE) && (VDSIZE == DSIZE_CONST_128)) {
             return CFG_SAMEB_S1_128_S2_128_D128_PFAMLA;
-        } else if constexpr (VDSIZE == DSIZE_CONST_256) {
+        } else if constexpr ((VDSIZE == DSIZE_CONST_256) && (SINNER == SINNER_CONST_64)) { // PFA VD=256,S2=64
             return CFG_SAMEB_S1_64_S2_64_D256;
-        } else if constexpr ((QKDSIZE == VDSIZE) && (VDSIZE == DSIZE_CONST_512)) {
+        }  else if constexpr ((VDSIZE == DSIZE_CONST_256) && (SINNER == SINNER_CONST_128)) { // IFA VD=256,S2=128
+            return CFG_SAMEB_S1_64_S2_128_D256;
+        } else if constexpr ((QKDSIZE == VDSIZE) && (VDSIZE == DSIZE_CONST_512) && (SINNER == SINNER_CONST_64)) { // PFA VD=512,S2=64
             return CFG_SAMEB_S1_64_S2_64_D512;
+        } else if constexpr ((QKDSIZE == VDSIZE) && (VDSIZE == DSIZE_CONST_512) && (SINNER == SINNER_CONST_128)) { // IFA VD=512,S2=128
+            return CFG_SAMEB_S1_64_S2_128_D512;
         } else if constexpr ((QKDSIZE != VDSIZE) && (VDSIZE == DSIZE_CONST_512)) {
             return CFG_SAMEB_G_64_S2_128_D512;
         } else {

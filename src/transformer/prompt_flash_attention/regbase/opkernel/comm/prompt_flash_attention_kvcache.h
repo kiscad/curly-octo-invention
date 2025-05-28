@@ -40,6 +40,8 @@ __aicore__ inline void InitConstParam(ConstParam &constParam,
 
     constParam.isRowInvalid = tilingData->promptAttentionBaseParams.isRowInvalid;
 
+    constParam.isIFA = tilingData->promptAttentionBaseParams.isIFA;
+
     constParam.seqSize = tilingData->promptAttentionBaseParams.seqSize;
     constParam.seqInnerSize = tilingData->promptAttentionBaseParams.seqInnerSize;
 
@@ -524,12 +526,17 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam &runParam, const ConstParam
                 constParam.seqSize + runParam.cubeSOuterOffset * constParam.ropeHeadSize;
         }
     } else {
-        if constexpr (PFAT::layout == PFALayout::BSH || PFAT::layout == PFALayout::TND) {
-            runParam.tensorAOffset = runParam.multiSeqOffset + runParam.cubeSOuterOffset * constParam.multiHeadQ +
-            runParam.batchNOffset * constParam.qkHeadSize;
-        } else {
+        if (constParam.isIFA) {
             runParam.tensorAOffset = runParam.multiSeqOffset + runParam.batchNOffset * constParam.qkHeadSize *
-            constParam.seqSize + runParam.cubeSOuterOffset * constParam.qkHeadSize;
+                constParam.seqSize + runParam.cubeSOuterOffset * constParam.qkHeadSize;
+        } else {
+            if constexpr (PFAT::layout == PFALayout::BSH || PFAT::layout == PFALayout::TND) {
+                runParam.tensorAOffset = runParam.multiSeqOffset + runParam.cubeSOuterOffset * constParam.multiHeadQ +
+                    runParam.batchNOffset * constParam.qkHeadSize;
+            } else {
+                runParam.tensorAOffset = runParam.multiSeqOffset + runParam.batchNOffset * constParam.qkHeadSize *
+                    constParam.seqSize + runParam.cubeSOuterOffset * constParam.qkHeadSize;
+            }
         }
     }
 
@@ -554,14 +561,19 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam &runParam, const ConstParam
                 constParam.seqSize + runParam.sOuterOffset * constParam.vHeadSize;
         }
     } else {
-        if (constParam.isBSNDOut == 1 || PFAT::layout == PFALayout::BSH || PFAT::layout == PFALayout::TND) {
-            int64_t multiSeqOffsetBeforeCopyout = attentionOutSeqOffset + runParam.queryLeftPaddingSize * constParam.multiHeadOut;
-            runParam.attentionOutOffset = multiSeqOffsetBeforeCopyout + runParam.sOuterOffset * constParam.multiHeadOut +
-                runParam.batchNOffset * constParam.vHeadSize;
-        } else {
+        if (constParam.isIFA) {
             runParam.attentionOutOffset = attentionOutSeqOffset + runParam.batchNOffset * constParam.vHeadSize *
-                constParam.seqSize + runParam.sOuterOffset * constParam.vHeadSize +
-                runParam.queryLeftPaddingSize * constParam.vHeadSize;
+                constParam.seqSize + runParam.sOuterOffset * constParam.vHeadSize;
+        } else {
+            if (constParam.isBSNDOut == 1 || PFAT::layout == PFALayout::BSH || PFAT::layout == PFALayout::TND) {
+                int64_t multiSeqOffsetBeforeCopyout = attentionOutSeqOffset + runParam.queryLeftPaddingSize * constParam.multiHeadOut;
+                runParam.attentionOutOffset = multiSeqOffsetBeforeCopyout + runParam.sOuterOffset * constParam.multiHeadOut +
+                    runParam.batchNOffset * constParam.vHeadSize;
+            } else {
+                runParam.attentionOutOffset = attentionOutSeqOffset + runParam.batchNOffset * constParam.vHeadSize *
+                    constParam.seqSize + runParam.sOuterOffset * constParam.vHeadSize +
+                    runParam.queryLeftPaddingSize * constParam.vHeadSize;
+            }
         }
     }
 

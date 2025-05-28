@@ -84,7 +84,7 @@ __aicore__ inline void PromptFlashAttentionNormalMM1<PFAT, mmType>::IterateAll(
         mm.SetSelfDefineData(iData);
     }
     if constexpr (PFAT::MM_TYPE == PFAMatMulType::MM_PA || PFAT::MM_TYPE == PFAMatMulType::MM_PA_D512) {
-        PAFlagData flag = {0};
+        FaPaPolicyData flag = {0};
         flag.bIdx = taskParam.taskBatch;
         flag.nIdx = taskParam.batchNOffset / constParam.headNumRatio;
         flag.s2SingleOffset = taskParam.sInnerOffsetDataSize;
@@ -96,7 +96,10 @@ __aicore__ inline void PromptFlashAttentionNormalMM1<PFAT, mmType>::IterateAll(
         flag.kvHeadNum = constParam.headNumSize / constParam.headNumRatio;
         flag.kvD = constParam.qkHeadSize;
         flag.paBlockNumSum = constParam.paBlockNumSum;
-        flag.isbmm1 = true;
+        flag.splitD = (PFAT::qkDSize == DSIZE_CONST_512) ? 1 : 0;
+        flag.reuseLeft = taskParam.isFirstInnerIter ? 0 : 1;    // inner循环第一次不复用左矩阵
+        flag.leftBufIdx = taskParam.splitPingPong;              // 0,1:query pingpong buf idx
+        flag.rightBufIdx = 2 + taskParam.taskPingPong;          // 2,3:key pingpong buf idx
         flag.mOrNAdditionalSize = cubeSOuterSizeAlign2 - taskParam.cubeSOuterSize; // 配合自管理，只搬运实际长度
         mm.SetSelfDefineData(flag);
     }

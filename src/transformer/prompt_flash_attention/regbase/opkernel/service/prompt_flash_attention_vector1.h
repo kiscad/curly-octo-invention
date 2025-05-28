@@ -155,7 +155,10 @@ __aicore__ inline void PromptFlashAttentionNormalVector1<PFAT>::MaskCopyIn(TQue<
     } else {
         padParams.rightPadding = 0;
     }
-    if constexpr (!PFAT::IFA_MLA) {
+    if (constParam.isIFA) {
+        intriParams.blockCount = 1;
+        DataCopyPad(this->attenMaskUb, attenMaskGm[attenMaskOffsetNext], intriParams, padParams);
+    } else if constexpr (!PFAT::IFA_MLA) {
         DataCopyPad(this->attenMaskUb, attenMaskGm[attenMaskOffsetNext], intriParams, padParams);
     } else if constexpr (!(PFAT::layout == PFALayout::BNSD)) {
         intriParams.blockCount = 1;
@@ -363,30 +366,58 @@ __aicore__ inline void PromptFlashAttentionNormalVector1<PFAT>::SoftmaxBasicFirs
         minScalar = *((half*)&tmp);
     }
     uint32_t srcMAlign = (softmaxShapeInfo.srcM + constParam.typeByteNum - 1) / constParam.typeByteNum * constParam.typeByteNum;
-    if (softmaxShapeInfo.oriSrcK <= 64) {
-        // mode 2: 0 < oriSrcK <= 64
-        SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 2, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
-            PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
-            tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
-            sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
-    } else if (softmaxShapeInfo.oriSrcK == 128) {
-        // mode 1: oriSrcK = 128
-        SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 1, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
-            PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
-            tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
-            sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
-    } else if (softmaxShapeInfo.oriSrcK > 64 && softmaxShapeInfo.oriSrcK < 128) {
-        // mode 0: 64 < oriSrcK < 128
-        SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 0, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
-            PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
-            tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
-            sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+    if (constParam.isIFA) {
+        if (softmaxShapeInfo.oriSrcK <= 64) {
+            // mode 2: 0 < oriSrcK <= 64
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 2, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                true, PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else if (softmaxShapeInfo.oriSrcK == 128) {
+            // mode 1: oriSrcK = 128
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 1, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                true, PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else if (softmaxShapeInfo.oriSrcK > 64 && softmaxShapeInfo.oriSrcK < 128) {
+            // mode 0: 64 < oriSrcK < 128
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 0, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                true, PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else {
+            // mode 3: 128 < oriSrcK <= 256
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 3, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                true, PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        }
     } else {
-        // mode 3: 128 < oriSrcK <= 256
-        SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 3, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
-            PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
-            tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
-            sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        if (softmaxShapeInfo.oriSrcK <= 64) {
+            // mode 2: 0 < oriSrcK <= 64
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 2, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else if (softmaxShapeInfo.oriSrcK == 128) {
+            // mode 1: oriSrcK = 128
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 1, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else if (softmaxShapeInfo.oriSrcK > 64 && softmaxShapeInfo.oriSrcK < 128) {
+            // mode 0: 64 < oriSrcK < 128
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 0, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else {
+            // mode 3: 128 < oriSrcK <= 256
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, false, 3, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, null, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        }
     }
 }
 
@@ -408,30 +439,58 @@ __aicore__ inline void PromptFlashAttentionNormalVector1<PFAT>::SoftmaxBasicUpda
         minScalar = *((half*)&tmp);
     }
     uint32_t srcMAlign = (softmaxShapeInfo.srcM + constParam.typeByteNum - 1) / constParam.typeByteNum * constParam.typeByteNum;
-    if (softmaxShapeInfo.oriSrcK <= 64) {
-        // mode 2: 0 < oriSrcK <= 64
-        SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 2, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
-            PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
-            tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
-            sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
-    } else if (softmaxShapeInfo.oriSrcK == 128) {
-        // mode 1: oriSrcK = 128
-        SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 1, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
-            PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
-            tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
-            pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
-    } else if (softmaxShapeInfo.oriSrcK > 64 && softmaxShapeInfo.oriSrcK < 128) {
-        // mode 0: 64 < oriSrcK < 128
-        SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 0, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
-            PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
-            tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
-            pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+    if (constParam.isIFA) { 
+        if (softmaxShapeInfo.oriSrcK <= 64) {
+            // mode 2: 0 < oriSrcK <= 64
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 2, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                true, PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else if (softmaxShapeInfo.oriSrcK == 128) {
+            // mode 1: oriSrcK = 128
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 1, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                true, PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
+                pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else if (softmaxShapeInfo.oriSrcK > 64 && softmaxShapeInfo.oriSrcK < 128) {
+            // mode 0: 64 < oriSrcK < 128
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 0, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                true, PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
+                pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else {
+            // mode 3: 128 < oriSrcK <= 256
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 3, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                true, PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
+                pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        }
     } else {
-        // mode 3: 128 < oriSrcK <= 256
-        SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 3, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
-            PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
-            tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
-            pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        if (softmaxShapeInfo.oriSrcK <= 64) {
+            // mode 2: 0 < oriSrcK <= 64
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 2, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask, pse,
+                sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else if (softmaxShapeInfo.oriSrcK == 128) {
+            // mode 1: oriSrcK = 128
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 1, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
+                pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else if (softmaxShapeInfo.oriSrcK > 64 && softmaxShapeInfo.oriSrcK < 128) {
+            // mode 0: 64 < oriSrcK < 128
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 0, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
+                pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        } else {
+            // mode 3: 128 < oriSrcK <= 256
+            SoftmaxFlashV3_VF<computeType, T, pseShiftType, true, 3, PFAT::isHasAtten, PFAT::isHasPse, PFAT::isBand,
+                PFAT::IFA_MLA && !(PFAT::layout == PFALayout::BNSD), PFAT::isBmm2Concat, PFAT::vsOuter, PFAT::sInner, mmOutputType>(
+                tmpSoftmaxResUb, softmaxSumUb, softmaxMaxUb, softmaxExpUb, mmResUb, softmaxSumUb, softmaxMaxUb, mask,
+                pse, sfmaxTmpUb, srcMAlign, softmaxShapeInfo.oriSrcK, scale, minScalar, dequantScale1, quantScale1);
+        }
     }
 }
 

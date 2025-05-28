@@ -86,6 +86,7 @@ BEGIN_TILING_DATA_DEF(PromptAttentionBaseParams)
     TILING_DATA_FIELD_DEF(uint32_t, isKvContinuous);
     TILING_DATA_FIELD_DEF(uint32_t, fromFused);
     TILING_DATA_FIELD_DEF(uint32_t, isBSNDOut);
+    TILING_DATA_FIELD_DEF(uint32_t, isIFA);
     TILING_DATA_FIELD_DEF(uint32_t, isSoftMaxLseEnable);
     TILING_DATA_FIELD_DEF(uint32_t, isActualSharedPrefixLenNull);
     TILING_DATA_FIELD_DEF(uint32_t, isQHasLeftPadding);

@@ -33,6 +33,9 @@
 #include "copy_cube_in/pfa_copy_cube_in_dn/pfa_copy_left_cube_in_dn.h"
 #include "copy_cube_in/pfa_copy_cube_in_dn/pfa_copy_right_cube1_in_dn.h"
 #include "copy_cube_in/pfa_copy_cube_in_dn/pfa_copy_right_cube2_in_dn.h"
+#include "copy_cube_in/fa_pa_copy_cube_in/fa_pa_mm1_copy_left.h"
+#include "copy_cube_in/fa_pa_copy_cube_in/fa_pa_mm1_copy_right.h"
+#include "copy_cube_in/fa_pa_copy_cube_in/fa_pa_mm2_copy_right.h"
 #include "cube_in_buffer/pfa_cube_in_buffer.h"
 #include "pfa_policy_data.h"
 
@@ -128,8 +131,27 @@ public:
     using CopyCubeInB = AscendC::Impl::Detail::PACopyRightCubeInNorm<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
 };
 
-}
-}
-}
+// IFA(PFA) PA
+template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FAPaBmm1Policy : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {
+public:
+    using UserDefDataType = FaPaPolicyData;
+    using CopyCubeInA = AscendC::Impl::Detail::FaPaMm1CopyLeft<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferA = AscendC::Impl::Detail::PFACubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = AscendC::Impl::Detail::FaPaMm1CopyRight<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
+    using CubeInBufferB = AscendC::Impl::Detail::PFACubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
+};
+
+template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FAPaBmm2Policy : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {
+public:
+    using UserDefDataType = FaPaPolicyData;
+    using CopyCubeInB = AscendC::Impl::Detail::FaPaMm2CopyRight<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
+    using CubeInBufferB = AscendC::Impl::Detail::PFACubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
+};
+
+} // namespace Detail
+} // namespace Impl
+} // namespace AscendC
 
 #endif // PFA_MATMUL_POLICY_H

@@ -288,6 +288,9 @@ src/transformer/prompt_flash_attention/regbase/opkernel/matmul_modules/copy_cube
 src/transformer/prompt_flash_attention/regbase/opkernel/matmul_modules/copy_cube_in/pfa_copy_cube_in_norm/mla_copy_right_cube_in_split_n.h
 src/transformer/prompt_flash_attention/regbase/opkernel/matmul_modules/copy_cube_in/pfa_copy_cube_in_norm/pfa_copy_left_cube_in_norm.h
 src/transformer/prompt_flash_attention/regbase/opkernel/matmul_modules/copy_cube_in/pfa_copy_cube_in_norm/pfa_copy_right_cube_in_norm.h
+src/transformer/prompt_flash_attention/regbase/opkernel/matmul_modules/copy_cube_in/fa_pa_copy_cube_in/fa_pa_mm1_copy_left.h
+src/transformer/prompt_flash_attention/regbase/opkernel/matmul_modules/copy_cube_in/fa_pa_copy_cube_in/fa_pa_mm1_copy_right.h
+src/transformer/prompt_flash_attention/regbase/opkernel/matmul_modules/copy_cube_in/fa_pa_copy_cube_in/fa_pa_mm2_copy_right.h
 src/utils/inc/kernel/common_func.h
 src/utils/inc/kernel/mem.h
 src/utils/inc/kernel/hardware.h

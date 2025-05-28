@@ -414,6 +414,22 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1002313001121201612);
     TILING_KEY_IS(1002313000221201612);
     TILING_KEY_IS(1002313001221201612);
+    TILING_KEY_IS(1003113000021001612);
+    TILING_KEY_IS(1004114000021001612);
+    TILING_KEY_IS(1003113001021001612);
+    TILING_KEY_IS(1004114001021001612);
+    TILING_KEY_IS(1003113000121001612);
+    TILING_KEY_IS(1004114000121001612);
+    TILING_KEY_IS(1003113001121001612);
+    TILING_KEY_IS(1004114001121001612);
+    TILING_KEY_IS(1003113000021101612);
+    TILING_KEY_IS(1004114000021101612);
+    TILING_KEY_IS(1003113001021101612);
+    TILING_KEY_IS(1004114001021101612);
+    TILING_KEY_IS(1003113000121101612);
+    TILING_KEY_IS(1004114000121101612);
+    TILING_KEY_IS(1003113001121101612);
+    TILING_KEY_IS(1004114001121101612);
     #if TILING_KEY_VAR == 1000000000000001612
         // BNSD layout HighPrecision, No mask, No pse, vector split
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -798,12 +814,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113000021001612
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104000021001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114000021001612
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002312001021001612
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -822,12 +850,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113001021001612
+        // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
+                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104001021001612
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114001021001612
+        // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
+                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000121001612
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -870,12 +910,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+     #elif TILING_KEY_VAR == 1003113000121001612
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104000121001612
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114000121001612
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002312001121001612
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -894,12 +946,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113001121001612
+        // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104001121001612
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114001121001612
+        // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000021101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
@@ -942,12 +1006,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113000021101612
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104000021101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114000021101612
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002312001021101612
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
@@ -966,12 +1042,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+     #elif TILING_KEY_VAR == 1003113001021101612
+        // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
+                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104001021101612
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114001021101612
+        // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
+                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000121101612
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
@@ -1014,12 +1102,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113000121101612
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104000121101612
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114000121101612
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002312001121101612
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
@@ -1038,12 +1138,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113001121101612
+        // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104001121101612
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114001121101612
+        // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, Page Attention IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000201001612
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -2354,6 +2466,22 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1002313001121211112);
     TILING_KEY_IS(1002313000221211112);
     TILING_KEY_IS(1002313001221211112);
+    TILING_KEY_IS(1003113000021011112);
+    TILING_KEY_IS(1004114000021011112);
+    TILING_KEY_IS(1003113001021011112);
+    TILING_KEY_IS(1004114001021011112);
+    TILING_KEY_IS(1003113000121011112);
+    TILING_KEY_IS(1004114000121011112);
+    TILING_KEY_IS(1003113001121011112);
+    TILING_KEY_IS(1004114001121011112);
+    TILING_KEY_IS(1003113000021111112);
+    TILING_KEY_IS(1004114000021111112);
+    TILING_KEY_IS(1003113001021111112);
+    TILING_KEY_IS(1004114001021111112);
+    TILING_KEY_IS(1003113000121111112);
+    TILING_KEY_IS(1004114000121111112);
+    TILING_KEY_IS(1003113001121111112);
+    TILING_KEY_IS(1004114001121111112);
     #if TILING_KEY_VAR == 1001311000001011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -2732,12 +2860,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113000021011112
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104000021011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114000021011112
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002312001021011112
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -2756,12 +2896,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113001021011112
+        // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104001021011112
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114001021011112
+        // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000121011112
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -2804,12 +2956,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113000121011112
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104000121011112
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114000121011112
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002312001121011112
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -2828,12 +2992,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113001121011112
+        // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104001121011112
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114001121011112
+        // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000021111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -2876,12 +3052,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113000021111112
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104000021111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114000021111112
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002312001021111112
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -2900,12 +3088,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113001021111112
+        // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104001021111112
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114001021111112
+        // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000121111112
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -2948,12 +3148,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113000121111112
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104000121111112
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114000121111112
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002312001121111112
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -2972,12 +3184,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+    #elif TILING_KEY_VAR == 1003113001121111112
+        // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1004104001121111112
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004114001121111112
+        // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, Page Attention, bf16 IFA PA
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000201011112
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,

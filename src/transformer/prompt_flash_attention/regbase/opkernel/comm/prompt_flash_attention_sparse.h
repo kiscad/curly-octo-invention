@@ -54,11 +54,16 @@ int32_t sIdx, int64_t sOuterOffset)
 {
     uint64_t attenMaskBatchOffset = 0;
     // 是否为多batch
-    if (constParam.attenMaskBatch != 1) {
+    if (constParam.isIFA) {
         attenMaskBatchOffset = (uint64_t)sIdx * (uint64_t)constParam.attentionMaskStride * (uint64_t)constParam.maskQsSize;
+        runParam.attenMaskCoreOffset = (uint64_t)runParam.kvLeftPaddingSize + attenMaskBatchOffset;
+    } else {
+        if (constParam.attenMaskBatch != 1) {
+            attenMaskBatchOffset = (uint64_t)sIdx * (uint64_t)constParam.attentionMaskStride * (uint64_t)constParam.maskQsSize;
+        }
+        runParam.attenMaskCoreOffset = (uint64_t)(sOuterOffset + runParam.queryLeftPaddingSize) * \
+            (uint64_t)constParam.attentionMaskStride + (uint64_t)runParam.kvLeftPaddingSize + attenMaskBatchOffset;
     }
-    runParam.attenMaskCoreOffset = (uint64_t)(sOuterOffset + runParam.queryLeftPaddingSize) * \
-        (uint64_t)constParam.attentionMaskStride + (uint64_t)runParam.kvLeftPaddingSize + attenMaskBatchOffset;
 }
 
 template<typename PFAT>
@@ -117,16 +122,29 @@ __aicore__ inline void CalPseShiftCoreOffset(RunParam &runParam, const ConstPara
 int32_t sIdx, int64_t sOuterOffset)
 {
     uint64_t pseShiftBatchOffset = 0;
-    // 是否为多batch
-    if (constParam.pseShiftBatch != 1) {
-        pseShiftBatchOffset = (uint64_t)sIdx * (uint64_t)constParam.headNumSize *
-            (uint64_t)constParam.pseShiftS1Size * (uint64_t)constParam.pseShiftS2Size;
+    if (constParam.isIFA) {
+        // 是否为多batch
+        if (constParam.pseShiftBatch != 1) {
+            pseShiftBatchOffset = (uint64_t)sIdx * (uint64_t)constParam.headNumSize * (uint64_t)constParam.gOfMla *
+                (uint64_t)constParam.pseShiftS1Size * (uint64_t)constParam.pseShiftS2Size;
+        }
+        // 多个N
+        runParam.pseShiftCoreOffset = pseShiftBatchOffset + (uint64_t)runParam.batchNOffset * (uint64_t)constParam.gOfMla *
+            (uint64_t)constParam.pseShiftS1Size * (uint64_t)constParam.pseShiftS2Size +
+            (uint64_t)(sOuterOffset + runParam.queryLeftPaddingSize) * (uint64_t)constParam.pseShiftS2Size +
+            (uint64_t)runParam.kvLeftPaddingSize;
+    } else {
+        // 是否为多batch
+        if (constParam.pseShiftBatch != 1) {
+            pseShiftBatchOffset = (uint64_t)sIdx * (uint64_t)constParam.headNumSize *
+                (uint64_t)constParam.pseShiftS1Size * (uint64_t)constParam.pseShiftS2Size;
+        }
+        // 多个N
+        runParam.pseShiftCoreOffset = pseShiftBatchOffset + (uint64_t)runParam.batchNOffset *
+            (uint64_t)constParam.pseShiftS1Size * (uint64_t)constParam.pseShiftS2Size +
+            (uint64_t)(sOuterOffset + runParam.queryLeftPaddingSize) * (uint64_t)constParam.pseShiftS2Size +
+            (uint64_t)runParam.kvLeftPaddingSize;
     }
-    // 多个N
-    runParam.pseShiftCoreOffset = pseShiftBatchOffset + (uint64_t)runParam.batchNOffset *
-        (uint64_t)constParam.pseShiftS1Size * (uint64_t)constParam.pseShiftS2Size +
-        (uint64_t)(sOuterOffset + runParam.queryLeftPaddingSize) * (uint64_t)constParam.pseShiftS2Size +
-        (uint64_t)runParam.kvLeftPaddingSize;
 }
 
 template<typename PFAT>
