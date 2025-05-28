@@ -44,7 +44,7 @@
   - outputGrad（aclTensor \*，计算输入）：Device侧的aclTensor, 正向算子输出的反向梯度。shape支持[T, N, D]，数据类型支持BFLOAT16、FLOAT16，[数据格式](common/数据格式.md)支持ND，支持[非连续的Tensor](common/非连续的Tensor.md)，不支持空Tensor。
   - input（aclTensor \*，计算输入）：Device侧的aclTensor, 表示待压缩张量。shape支持[T, N, D]，数据类型支持BFLOAT16、FLOAT16，[数据格式](common/数据格式.md)支持ND，支持[非连续的Tensor](common/非连续的Tensor.md)，不支持空Tensor。
   - weight（aclTensor \*，计算输入）：Device侧的aclTensor，压缩的权重。shape为[compressBlockSize, N]，weight与input的shape满足broadcast关系，数据类型与inpu保持一致，[数据格式](common/数据格式.md)支持ND。支持[非连续的Tensor](common/非连续的Tensor.md)，不支持空Tensor。
-  - actSeqLenOptional（aclTensor \*，计算输入）：可选参数，Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的S大小，各batch的sequence长度不相等时需要输入，其余场景下输入nullptr。
+  - actSeqLenOptional（aclIntArray \*，计算输入）：可选参数，Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的S大小，各batch的sequence长度不相等时需要输入，其余场景下输入nullptr。
   - compressBlockSize（int64_t，计算输入）：Host侧的int64_t，压缩滑窗大小。
   - compressStride（int64_t，计算输入）：Host侧的int64_t，两次压缩滑窗间隔大小。
   - actSeqLenType（int64_t，计算输入）：Host侧的int64_t，可取值0或1，0代表actSeqLenOptional中数值为前继batch的系列大小的cumsum结果（累积和），1代表actSeqLenOptional中数值为每个batch中序列大小，当前仅支持0。
