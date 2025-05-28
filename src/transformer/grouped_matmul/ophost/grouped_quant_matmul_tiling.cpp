@@ -352,16 +352,21 @@ ge::graphStatus GroupedQbmmTiling::DoLibApiTiling()
 
 void GroupedQbmmTiling::SetKernelType()
 {
+    // 以选择主模板设置kernelType, 0: dequant fixp随路（包含K轴分组）； 1：dequant vector计算；2：pertile
     inputParams_.kernelType = 0UL;
+    // mx K轴分组当前是独立的模板，后续归一
     if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
         return;
     }
     bool isPertensorCube = inputParams_.aQuantMode <= optiling::QuantMode::PERTENSOR_MODE &&
                            inputParams_.bQuantMode == optiling::QuantMode::PERTENSOR_MODE;
+    if (isPertensorCube) {
+        return;
+    }
     bool isBiasEpilogue =
         inputParams_.aDtype == ge::DT_INT8 && inputParams_.hasBias && inputParams_.biasDtype != ge::DT_INT32;
     bool isScaleEpilogue =
-        (inputParams_.scaleDtype != ge::DT_UINT64 && inputParams_.scaleDtype != ge::DT_INT64) && !isPertensorCube;
+        (inputParams_.scaleDtype != ge::DT_UINT64 && inputParams_.scaleDtype != ge::DT_INT64);
     if (isBiasEpilogue || isScaleEpilogue || inputParams_.groupType == SPLIT_K) {
         inputParams_.kernelType = 1UL;
     }

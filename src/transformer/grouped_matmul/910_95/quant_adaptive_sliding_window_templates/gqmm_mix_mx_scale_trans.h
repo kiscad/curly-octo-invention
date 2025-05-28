@@ -42,7 +42,6 @@ protected:
     __aicore__ inline void SetMMParaAndCompute(bool scaleL1DBSwitch, bool enPartialSum, LocalTensor<uint8_t> &aL1Local,
                                                LocalTensor<uint8_t> &bL1Local);
     __aicore__ inline void InitLocalBuffer(TPipe *que);
-    __aicore__ inline void InitOutputWithZero(int32_t mSize, int32_t nSize, bool &isKZeroInit);
     __aicore__ inline void ComputeFullK(bool &scaleL1DBSwitch, uint64_t kSize, uint64_t kLoops, uint64_t eachK,
                                         uint64_t mainSingleK);
     __aicore__ inline void TransScale(bool scaleL1DBSwitch, uint32_t singleK, LocalTensor<uint8_t> &aL1Local,
@@ -324,7 +323,11 @@ __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
             continue;
         }
         if (kSize <= 0) {
-            InitOutputWithZero(mSize, nSize, isKZeroInit);
+            GlobalTensor<yType> yInitGlobal;
+            yInitGlobal.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<yType>(0, yTensorPtr_) +
+                                        block_.params_.cGroupAddrOffset);
+            QuantUtils::InitOutputWithZero(yInitGlobal, initLocal_, static_cast<uint64_t>(mSize) * nSize,
+                                           mmTilingData_->usedCoreNum, isKZeroInit);
             continue;
         }
         uint64_t kLoops = QuantUtils::CeilDiv(kSize, eachK);
@@ -348,52 +351,6 @@ __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
         }
     }
     End();
-}
-
-LOCAL_TEMPLATE_CLASS_PARAMS
-__aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::InitOutputWithZero(int32_t mSize,
-                                                                                                   int32_t nSize,
-                                                                                                   bool &isKZeroInit)
-{
-    if ASCEND_IS_AIC {
-        return;
-    }
-    if (subBlockIdx_ == 1) { // 搬运共享带宽，只需要把aiv0的0搬到GM即可，也兼容aic:aiv=1:1的场景
-        return;
-    }
-    // 仿照InitOutput接口取值
-    uint64_t initSize = (QuantUtils::MAX_REPEAT_TIMES * ONE_BLK_SIZE) / sizeof(yType); // 能存放输出dtype的多少个元素
-    uint64_t ySize = static_cast<uint64_t>(mSize) * nSize;
-    uint64_t perCoreSize = QuantUtils::CeilDiv(ySize, mmTilingData_->usedCoreNum);
-    perCoreSize = GROUPED_MATMUL::AlignUp<QuantUtils::UB_ALIGN_SIZE>(perCoreSize * sizeof(yType)) / sizeof(yType);
-    initSize = QuantUtils::Min(initSize, perCoreSize);
-    uint64_t realCoreNum =
-        QuantUtils::Min(QuantUtils::CeilDiv(ySize, initSize), static_cast<uint64_t>(mmTilingData_->usedCoreNum));
-    if (blockIdx_ >= realCoreNum) { // 多余核数返回，每个核上最少32B
-        return;
-    }
-    if (!isKZeroInit) { // 第一次k==0时，需要初始化ub中buffer全0
-        Duplicate<yType>(initLocal_, 0, initSize);
-        event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
-        SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-        WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
-        isKZeroInit = true;
-    }
-    uint64_t yOffset = perCoreSize * blockIdx_;
-    uint64_t outCurSize = (blockIdx_ == realCoreNum - 1) ? (ySize - yOffset) : perCoreSize;
-    uint64_t movRound = outCurSize / initSize;
-    uint64_t movTail = outCurSize - movRound * initSize;
-    GlobalTensor<yType> yInitGlobal;
-    yInitGlobal.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<yType>(0, yTensorPtr_) + block_.params_.cGroupAddrOffset);
-    DataCopyExtParams ub2GmParams{1, static_cast<uint32_t>(initSize * sizeof(yType)), 0, 0, 0};
-    for (uint64_t i = 0; i < movRound; ++i) {
-        DataCopyPad(yInitGlobal[yOffset], initLocal_, ub2GmParams);
-        yOffset += initSize;
-    }
-    if (movTail != 0) { // mov tail zero data
-        ub2GmParams.blockLen = static_cast<uint32_t>(movTail * sizeof(yType));
-        DataCopyPad(yInitGlobal[yOffset], initLocal_, ub2GmParams);
-    }
 }
 
 LOCAL_TEMPLATE_CLASS_PARAMS

@@ -322,7 +322,7 @@ __aicore__ inline void GmmASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::SetMMParaAndCom
     if ASCEND_IS_AIV {
         return;
     }
-    mm_.SetSingleShape(block_.params_.singleCoreM, block_.params_.singleCoreN, mmTilingData_->Ka);
+    mm_.SetSingleShape(block_.params_.singleCoreM, block_.params_.singleCoreN, block_.params_.k);
     if constexpr (QuantUtils::IsMxType<scaleType>()) {
         mm_.SetTensorScaleA(scaleAGlobal_[block_.offset_.offsetPerTokenScale]);
         mm_.SetTensorScaleB(mxScaleBGlobal_[block_.offset_.offsetScale]);

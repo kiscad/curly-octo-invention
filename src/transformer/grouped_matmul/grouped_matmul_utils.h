@@ -20,6 +20,11 @@
 #include "lib/matmul_intf.h"
 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
+  #if defined(ORIG_DTYPE_X) && defined(DT_INT8) && ORIG_DTYPE_X == DT_INT8
+      #define DTYPE_L0C_LOCAL int32_t
+  #else
+      #define DTYPE_L0C_LOCAL float
+  #endif
   #if defined(ORIG_DTYPE_X) && defined(DT_FLOAT8_E5M2) && defined(DT_FLOAT8_E4M3FN) && defined(DT_HIFLOAT8) && \
       defined(DT_INT8) && (ORIG_DTYPE_X == DT_FLOAT8_E5M2 || ORIG_DTYPE_X == DT_FLOAT8_E4M3FN || \
                            ORIG_DTYPE_X == DT_HIFLOAT8 || ORIG_DTYPE_X == DT_INT8) && \
@@ -95,7 +100,7 @@
       const int32_t* (var) = (const int32_t*)((const uint8_t*)&obj);
   #else
     #define GET_TILING_DATA_MEMBER_ADDR(tilingType, member, var, tiling)            \
-      GET_TILING_DATA_MEMBER(tilingType, member, obj, tiling);                   \
+      GET_TILING_DATA_MEMBER(tilingType, member, obj, tiling);                      \
       const int32_t* (var) = (const int32_t*)((const uint8_t*)&obj);
   #endif
 #else

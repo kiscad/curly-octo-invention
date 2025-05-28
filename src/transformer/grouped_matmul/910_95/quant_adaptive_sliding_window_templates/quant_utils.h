@@ -114,6 +114,51 @@ __aicore__ inline int32_t GetSplitValueFromGroupList(uint32_t groupIdx, int32_t 
     return splitValue;
 }
 
+#if defined(__CCE_AICORE__) && __CCE_AICORE__ >= 310
+template <typename T>
+__aicore__ inline void InitOutputWithZero(AscendC::GlobalTensor<T> yInitGlobal, AscendC::LocalTensor<T> &initLocal,
+                                          uint64_t ySize, int32_t usedCoreNum, bool &isKZeroInit)
+{
+    if ASCEND_IS_AIC {
+        return;
+    }
+    if (AscendC::GetSubBlockIdx() >= 1) { // 搬运共享带宽，只需要把aiv0的0搬到GM即可，也兼容aic:aiv=1:1的场景
+        return;
+    }
+    uint32_t blockIdx = AscendC::GetBlockIdx() / AscendC::GetTaskRation();
+    // 仿照InitOutput接口取值
+    uint64_t initSize = (QuantUtils::MAX_REPEAT_TIMES * AscendC::ONE_BLK_SIZE) / sizeof(T); // 能存放输出dtype的多少个元素
+    uint64_t perCoreSize = QuantUtils::CeilDiv(ySize, usedCoreNum);
+    perCoreSize = GROUPED_MATMUL::AlignUp<QuantUtils::UB_ALIGN_SIZE>(perCoreSize * sizeof(T)) / sizeof(T);
+    initSize = QuantUtils::Min(initSize, perCoreSize);
+    uint64_t realCoreNum =
+        QuantUtils::Min(QuantUtils::CeilDiv(ySize, initSize), static_cast<uint64_t>(usedCoreNum));
+    if (blockIdx >= realCoreNum) { // 多余核数返回，每个核上最少32B
+        return;
+    }
+    if (!isKZeroInit) { // 第一次k==0时，需要初始化ub中buffer全0
+        AscendC::Duplicate<T>(initLocal, 0, initSize);
+        event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE3));
+        AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(eventIdVToMte3);
+        AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(eventIdVToMte3);
+        isKZeroInit = true;
+    }
+    uint64_t yOffset = perCoreSize * blockIdx;
+    uint64_t outCurSize = (blockIdx == realCoreNum - 1) ? (ySize - yOffset) : perCoreSize;
+    uint64_t movRound = outCurSize / initSize;
+    uint64_t movTail = outCurSize - movRound * initSize;
+
+    AscendC::DataCopyExtParams ub2GmParams{1, static_cast<uint32_t>(initSize * sizeof(T)), 0, 0, 0};
+    for (uint64_t i = 0; i < movRound; ++i) {
+        AscendC::DataCopyPad(yInitGlobal[yOffset], initLocal, ub2GmParams);
+        yOffset += initSize;
+    }
+    if (movTail != 0) { // mov tail zero data
+        ub2GmParams.blockLen = static_cast<uint32_t>(movTail * sizeof(T));
+        AscendC::DataCopyPad(yInitGlobal[yOffset], initLocal, ub2GmParams);
+    }
+}
+#endif
 }  // namespace QUANT_UTILS
 
 #endif  // ASCENDC_QUANT_UTILS_H
