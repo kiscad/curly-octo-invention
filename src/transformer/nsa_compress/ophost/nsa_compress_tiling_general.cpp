@@ -238,7 +238,7 @@ protected:
             while (NeedUBMemory + maxCopyKVTokensNums * maxHeadPerCore * (unitKVTokenMemory + unitSubResultMemory) >
                        static_cast<uint32_t>(ubSize) &&
                    maxCopyKVTokensNums > 1) {
-                maxCopyKVTokensNums /= Two;
+                maxCopyKVTokensNums--;
             }
             NeedUBMemory += maxCopyKVTokensNums * maxHeadPerCore * (unitKVTokenMemory + unitSubResultMemory);
 

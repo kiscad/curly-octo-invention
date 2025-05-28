@@ -214,7 +214,7 @@ public:
             }
             AscendC::LocalTensor<T> compressKvCacheLocal = outQueCompressKv.AllocTensor<T>();
             AscendC::Cast(compressKvCacheLocal, overlapMgt.overlapLocal[dstOverlapIdx * subTiling.GetSubTilingKvDim()],
-                          AscendC::RoundMode::CAST_RINT, this->subTiling.subHeadNum * this->subTiling.subHeadDim);
+                          AscendC::RoundMode::CAST_ROUND, this->subTiling.subHeadNum * this->subTiling.subHeadDim);
             pipe_barrier(PIPE_V);
 
             outQueCompressKv.EnQue<T>(compressKvCacheLocal);
