@@ -30,6 +30,7 @@ static const uint32_t NUM_10 = 10;
 static const uint32_t DIM_NUM_2 = 2;
 static const uint32_t DIM_NUM_3 = 3;
 static const int64_t ALIGNED_NUM_8 = 8L;
+static const int64_t DROP_MASK_CAL_SIZE = 6L;
 static const int64_t NUM_64 = 64L;
 static const int64_t NUM_128 = 128L;
 static const int64_t NUM_192 = 192L;
@@ -2844,14 +2845,14 @@ public:
         // manually initialize tiling data in hostapi scenario
         OPS_ERR_IF(memset_s(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity(), 0,
                             context_->GetRawTilingData()->GetCapacity()) != EOK,
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to memset tiling data"), return;);
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "Fail to memset tiling data"), return;);
     }
     ~FlashAttentionScoreTilingDropMaskRegbase() override = default;
 
 protected:
     ge::graphStatus DoOpTiling() override
     {
-        if (inputParamsRegbase_->get_needDropMaskOp() == 0) {
+        if (!inputParamsRegbase_->get_needDropMaskOp()) {
             return ge::GRAPH_PARAM_INVALID;
         }
 
@@ -2873,7 +2874,8 @@ protected:
 
         // ub能计算的最大元素数, 向下对齐
         // 单次ub计算量为x个元素,空间占用：x/8 * 1 [1个 uint8]+ 2x * 2[2个fp16,select的src和res] + x * 1 [1个uint8]共6份
-        int64_t baseUbCalSize = AlignDown(CeilDivision(static_cast<int64_t>(aicoreParams_.ubSize), 6L), ubCalFactor);
+        int64_t baseUbCalSize = AlignDown(CeilDivision(static_cast<int64_t>(aicoreParams_.ubSize),
+                                          DROP_MASK_CAL_SIZE), ubCalFactor);
         baseUbCalSize = std::min(baseUbCalSize, shapeSingleCoreSize * ubCalFactor);
         // ub 的外层循环次数
         int64_t multiCoreFactorSize = CeilDivision(shapeSingleCoreSize * ubCalFactor, baseUbCalSize);

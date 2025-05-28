@@ -360,10 +360,13 @@ __aicore__ inline void DropMaskPadDel(LocalTensor<uint8_t> &dstTensor, LocalTens
         MaskReg preg4;
 
         for (uint16_t i = 0; i < loopCount; ++i) {
+            // srcUb: 12340000 srcUb: 56780000
+            // preg1: 11223344 preg2: 55667788
             DataCopy<uint32_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::MaskDist::DIST_US>(
                     preg1, (__ubuf__ uint32_t *&)srcUb, OFFSET_32);
             DataCopy<uint32_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::MaskDist::DIST_US>(
                     preg2, (__ubuf__ uint32_t *&)srcUb, OFFSET_32);
+            // preg3: 12345678
             MaskDeInterleave<uint8_t>(preg3, preg4, preg1, preg2);
             DataCopy<uint32_t, MicroAPI::PostLiteral::POST_MODE_UPDATE>(
                     (__ubuf__ uint32_t *&)dstUb, preg3, OFFSET_32);

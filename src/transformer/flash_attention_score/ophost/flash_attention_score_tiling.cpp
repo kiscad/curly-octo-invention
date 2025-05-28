@@ -298,7 +298,7 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
                    return false);
 
         EmptyArgs emptyArgs;
-        if (!GetEmptyArgs(emptyArgs, context, compileInfoPtr->aicNum, attentionOutShapeSize, softmaxSumShapeSize)){
+        if (!GetEmptyArgs(emptyArgs, context, compileInfoPtr->aivNum, attentionOutShapeSize, softmaxSumShapeSize)){
             return false;
         }
         regbaseEmptyInputTiling->set_coreNum(emptyArgs.coreNum);

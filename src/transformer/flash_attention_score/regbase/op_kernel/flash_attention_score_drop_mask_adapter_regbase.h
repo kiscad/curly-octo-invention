@@ -137,7 +137,7 @@ __aicore__ inline void FlashAttentionScoreDropMaskAdapterRegbase::CopyIn(int64_t
 
 __aicore__ inline void
 FlashAttentionScoreDropMaskAdapterRegbase::Compute(int32_t calSize, AscendC::LocalTensor<half> &dropMaskSelSrc,
-                                            const AscendC::BinaryRepeatParams &binaryRepeatParams)
+                                                   const AscendC::BinaryRepeatParams &binaryRepeatParams)
 {
     AscendC::LocalTensor<half> dropMaskSelRes = dropMaskSelResTBuf.template Get<half>();
     AscendC::LocalTensor<uint8_t> dropMaskUb = dropMaskInputQueue.template DeQue<uint8_t>();
