@@ -362,7 +362,8 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInp
                         && !(queryType == ge::DT_FLOAT8_E5M2 || queryType == ge::DT_FLOAT8_E4M3FN);
     if (fBaseParams.isBn2) {
         fBaseParams.isDeterministic = false;
-        if (fBaseParams.layoutType == INPUT_FROAMT_TND && fBaseParams.d > ALIGN128) {
+        if ((fBaseParams.layoutType == INPUT_FROAMT_TND && fBaseParams.d > ALIGN128)
+            || fBaseParams.dropoutIsDivisibleBy8 == 0) {
             fBaseParams.isBn2 = false;
         }
     }
