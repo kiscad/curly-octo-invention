@@ -94,33 +94,9 @@ ge::graphStatus NsaSelectTiling::CheckBaseInputsNull() {
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus NsaSelectTiling::CheckInputParameterFormat()
-{
-    auto qFormat = context_->query.desc->GetOriginFormat();
-    auto kFormat = context_->key.desc->GetOriginFormat();
-    auto vFormat = context_->value.desc->GetOriginFormat();
-
-    OPS_ERR_IF((qFormat != ge::FORMAT_ND && qFormat != ge::FORMAT_NCHW && qFormat != ge::FORMAT_NHWC),
-            OPS_LOG_E(context_->opName, "Query format %u should be ND/NCHW/NHWC", qFormat), return ge::GRAPH_FAILED);
-    OPS_ERR_IF((kFormat != ge::FORMAT_ND && kFormat != ge::FORMAT_NCHW && kFormat != ge::FORMAT_NHWC),
-            OPS_LOG_E(context_->opName, "Key format %u should be ND/NCHW/NHWC", kFormat), return ge::GRAPH_FAILED);
-    OPS_ERR_IF((vFormat != ge::FORMAT_ND && vFormat != ge::FORMAT_NCHW && vFormat != ge::FORMAT_NHWC),
-            OPS_LOG_E(context_->opName, "Value format %u should be ND/NCHW/NHWC", vFormat), return ge::GRAPH_FAILED);
-    if(context_->attenMask.desc != nullptr){
-        auto mFormat = context_->attenMask.desc->GetOriginFormat();
-        OPS_ERR_IF((mFormat != ge::FORMAT_ND && mFormat != ge::FORMAT_NCHW && mFormat != ge::FORMAT_NHWC),
-                OPS_LOG_E(context_->opName, "atten_mask format should be ND/NCHW/NHWC"),
-                return ge::GRAPH_FAILED);
-    }
-return ge::GRAPH_SUCCESS;
-}
 
 ge::graphStatus NsaSelectTiling::CheckInputFormatAndLimits()
 {
-    if (CheckInputParameterFormat() != ge::GRAPH_SUCCESS) {
-        return ge::GRAPH_FAILED;
-    }
-
     OPS_ERR_IF(
         ((inputQType_ != inputKvType_)),
         OPS_LOG_E(context_->opName, "when input Q type %d is not equal to input KV type %d", inputQType_, inputKvType_),

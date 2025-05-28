@@ -26,7 +26,7 @@
 #include "aclnn_nsa_select_attention_infer.h"
 
 using namespace op;
-
+using namespace ge;
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -117,15 +117,24 @@ aclnnStatus AnalysisAxisShape(const aclTensor *query, const aclTensor *key, cons
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus DtypeCheck(const aclTensor *query, const aclTensor *key, const aclTensor *value)
+aclnnStatus DtypeCheck(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *topkIndices)
 {
     auto vDtype = value->GetDataType();
     auto kDtype = key->GetDataType();
     auto qDtype = query->GetDataType();
+    auto topkDtype = topkIndices->GetDataType();
     if (qDtype != kDtype || kDtype != vDtype) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "The data type of query[%s], key[%s], value[%s] are not equal.",
                 op::ToString(DataType(qDtype)).GetString(), op::ToString(DataType(kDtype)).GetString(),
                 op::ToString(DataType(vDtype)).GetString());
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    if (qDtype != ge::DT_FLOAT16 && qDtype != ge::DT_BF16) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "The data type does not meet requirements.");
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    if (topkDtype != ge::DT_INT32) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "topk dtype does not match with required dtype int32.");
         return ACLNN_ERR_PARAM_INVALID;
     }
     return ACLNN_SUCCESS;
@@ -135,7 +144,7 @@ aclnnStatus AnalysisInputNsa(const aclTensor *query, const aclTensor *key, const
     const aclTensor *topkIndices, char *inputLayout, NSAShapeInfo &shapeInfo, 
     const aclIntArray *actualQSeqLenOptional = nullptr, const aclIntArray *actualSeqKvLenOptional = nullptr)
 {
-    CHECK_RET(DtypeCheck(query, key, value)  == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(DtypeCheck(query, key, value, topkIndices)  == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(
         AnalysisAxisShape(query, key, value, topkIndices, inputLayout, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 

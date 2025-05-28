@@ -112,7 +112,7 @@
 - query，key，value输入，功能使用限制如下：
   -   支持B轴小于等于3072；
   -   支持query的N轴与key/value的N轴（H/D）小于等于128；
-  -   支持query的N轴与key/value的N轴（H/D）的比值（即GQA中的group大小）小于等于128，且能够被128整除；
+  -   支持query的N轴与key/value的N轴（H/D）的比值（即GQA中的group大小）小于等于16；
   -   支持query与Key的D轴小于等于192；
   -   支持value的D轴小于等于128；
   -   支持query与Key的D轴大于等于value的D轴；
@@ -131,11 +131,9 @@ REG_OP(NsaSelectAttentionInfer)
     .INPUT(key, TensorType({DT_FLOAT16, DT_BF16}))
     .INPUT(value, TensorType({DT_FLOAT16, DT_BF16}))
     .INPUT(topk_indices, TensorType({DT_INT32}))
-    .OPTIONAL_INPUT(attentionMaskOptional, TensorType({DT_BOOL, DT_UINT8}))  
+    .OPTIONAL_INPUT(attentionMaskOptional, TensorType({DT_BOOL, DT_UINT8}))
     .OPTIONAL_INPUT(blockTableOptional, TensorType({DT_INT32}))
-    .OPTIONAL_INPUT(actualQSeqLenOptional, TensorType({DT_INT64}))  
-    .OPTIONAL_INPUT(actualKvSeqLenOptional, TensorType({DT_INT64}))  
-    .OPTIONAL_INPUT(topkMaskOptional, TensorType({DT_BOOL}))  
+    .OPTIONAL_INPUT(actualQSeqLenOptional, TensorType({DT_INT64}))
     .OPTIONAL_INPUT(actualKvSeqLenOptional, TensorType({DT_INT64}))
     .OUTPUT(output, TensorType({DT_FLOAT16, DT_BF16})) 
     .ATTR(layoutOptional, Str)   
@@ -393,7 +391,7 @@ int main(int argc, char **argv)
     std::vector<int64_t> attentionOutShape = {batch, s1, n2 * g, d2};
 
     
-    double scaleValue = 1.0;
+    double scaleValue = 0.072168784;
     int64_t sparseMod = 0;
     char layOut[] = "BSND";
 
