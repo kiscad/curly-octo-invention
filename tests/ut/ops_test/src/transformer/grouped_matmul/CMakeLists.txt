@@ -27,6 +27,8 @@ set(_GMM_KernelTilingDataDefH
 
 set(_GMM_OpApiSourcesExt
         ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/grouped_matmul.cpp
+        ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul_util.cpp
+        ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul_910_95_checker.cpp
         ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/aclnn_grouped_matmul.cpp
 )
 

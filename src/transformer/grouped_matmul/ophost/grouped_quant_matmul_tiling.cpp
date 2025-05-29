@@ -406,13 +406,16 @@ void GroupedQbmmTiling::PrintQuantParams()
     if (enable != 1) {
         return;
     }
-    optiling::GMMQuantParams& params = tilingData_.gmmQuantParams;
+    optiling::GMMQuantParams &params = tilingData_.gmmQuantParams;
     std::ostringstream oss;
     oss << "GMMQuantParams: groupNum = " << params.get_groupNum() << ", activeType = " << params.get_activeType()
         << ", aQuantMode = " << params.get_aQuantMode() << ", bQuantMode = " << params.get_bQuantMode()
-        << ", singleX=" << params.get_singleX() << ", singleW = " << params.get_singleW()
-        << ", singleY = " << params.get_singleY() << ", groupType = " << params.get_groupType()
-        << ", groupListType = " << params.get_groupListType() << ", hasBias = " << params.get_hasBias();
+        << ", singleX=" << static_cast<int32_t>(params.get_singleX())
+        << ", singleW = " << static_cast<int32_t>(params.get_singleW())
+        << ", singleY = " << static_cast<int32_t>(params.get_singleY())
+        << ", groupType = " << static_cast<int32_t>(params.get_groupType())
+        << ", groupListType = " << static_cast<uint32_t>(params.get_groupListType())
+        << ", hasBias = " << static_cast<int32_t>(params.get_hasBias());
     OPS_LOG_D_FULL(inputParams_.opName, "%s", oss.str().c_str());
 }
 

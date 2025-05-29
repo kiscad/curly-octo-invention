@@ -34,6 +34,9 @@
 #include "opdev/tensor_view_utils.h"
 #include "opdev/make_op_executor.h"
 
+#include "aclnn_grouped_matmul_util.h"
+#include "aclnn_grouped_matmul_910_95_checker.h"
+
 using namespace op;
 
 #ifdef __cplusplus
@@ -47,17 +50,9 @@ namespace {
   static constexpr int64_t NO_SEPARATED = 3;  // x,y split
   static constexpr int64_t MAX_GROUP_LIST_SIZE_ARRAY = 128;
   static constexpr int64_t MAX_GROUP_LIST_SIZE_TENSOR = 1024;
-  static constexpr int64_t NO_SPLIT = -1;
-  static constexpr int64_t SPLIT_M = 0;
-  static constexpr int64_t SPLIT_K = 2;
-  static constexpr int64_t SPLIT_N = 1;
   static constexpr int64_t MAX_INNER_AXIS = 65535;
 
-  static constexpr size_t MAX_FM_DIM = 6;
-  static constexpr size_t MIN_FM_DIM = 2;
   static constexpr size_t SEPARATED_WEIGHT_DIM = 2;
-  static constexpr size_t SPLIT_M_SINGLE_WEIGHT_DIM = 3;
-  static constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
   static constexpr int64_t END_ACT_TYPE_ENUM = 6;
   static constexpr size_t ALIGN_INT4 = 64;
   static constexpr uint64_t INT4_PER_INT32 = 8;
@@ -75,86 +70,22 @@ namespace {
     }
     OP_LOGD("Unpack int32 to int4 finished.");
   }
-  
-  static const std::initializer_list<op::DataType> DTYPE_SUPPORT_LIST = {DataType::DT_FLOAT, DataType::DT_FLOAT16,
-                                                                       DataType::DT_BF16};
-}
 
-namespace {
-constexpr int64_t MX_GROUP_SIZE = 32;
-constexpr int64_t EVEN_FACTOR = 2;
-}
-
-enum class GMMApiVersion {
-    V1,
-    V2,
-    V3,
-    V4,
-    V5
-};
-
-const std::map<DataType, aclDataType> BIAS_DTYPE {
-  {DataType::DT_FLOAT16, aclDataType::ACL_FLOAT16},
-  {DataType::DT_BF16, aclDataType::ACL_FLOAT},
-  {DataType::DT_INT8, aclDataType::ACL_INT32},
-  {DataType::DT_FLOAT, aclDataType::ACL_FLOAT},
-  {DataType::DT_FLOAT8_E4M3FN, aclDataType::ACL_FLOAT},
-  {DataType::DT_FLOAT8_E5M2, aclDataType::ACL_FLOAT}
-};
-
-struct GroupedMatmulParams {
-  const aclTensorList *x = nullptr;
-  const aclTensorList *weight = nullptr;
-  const aclTensorList *biasOptional = nullptr;
-  const aclIntArray *groupListOptional = nullptr;
-  const aclTensor *groupTensorOptional = nullptr;
-  const aclTensorList *scaleOptional = nullptr;
-  const aclTensorList *offsetOptional = nullptr;
-  const aclTensorList *antiquantScaleOptional = nullptr;
-  const aclTensorList *antiquantOffsetOptional = nullptr;
-  const aclTensorList *perTokenScaleOptional = nullptr;
-  const aclTensorList *activationInputOptional = nullptr;
-  const aclTensorList *activationQuantScaleOptional = nullptr;
-  const aclTensorList *activationQuantOffsetOptional = nullptr;
-  int64_t splitItem = 0;
-  int64_t groupListType = 0;
-  int64_t activeType = 0;
-  bool transposeWeight = false;
-  bool transposeX = false;
-  bool isSingleWeight = false;
-  GMMApiVersion apiVersion = GMMApiVersion::V1;
-  int64_t groupType = -1;
-  aclIntArray *tuningConfigOptional = nullptr;
-  const aclTensorList *y = nullptr;
-  const aclTensorList *activationFeatureOutOptional = nullptr;
-  const aclTensorList *dynQuantScaleOutOptional = nullptr;
-  DataType xDtype = DataType::DT_FLOAT16;
-};
-
-static bool IsTransposeLastTwoDims(const aclTensor *tensor) {
-  auto shape = tensor->GetViewShape();
-  int64_t dim1 = shape.GetDimNum() - 1;
-  int64_t dim2 = shape.GetDimNum() - 2;
-  auto strides = tensor->GetViewStrides();
-  if (strides[dim2] == 1 && strides[dim1] == shape.GetDim(dim2)) {
-    int64_t tmpNxD = shape.GetDim(dim1) * shape.GetDim(dim2);
-    for (int64_t batchDim = shape.GetDimNum() - 3; batchDim >= 0;batchDim--) {
-      if(strides[batchDim] != tmpNxD) {
-        return false;
-      }
-      tmpNxD *= shape.GetDim(batchDim);
+  bool isQuant(const DataType &xDtype, const DataType &weightDtype)
+  {
+    if (xDtype == DataType::DT_FLOAT4_E1M2 || xDtype == DataType::DT_FLOAT4_E2M1 || xDtype == DataType::DT_INT4) {
+      return true;
     }
-    return true;
+    return ge::GetSizeByDataType(xDtype) == 1 && ge::GetSizeByDataType(weightDtype) == 1;
   }
-  return false;
 }
 
 namespace {
 static bool CheckSpecialTranspose(const aclTensorList *tensorList) {
-  // if last two axis shape is (1, 1), IsTransposeLastTwoDims() api always return true,
+  // if last two axis shape is (1, 1), gmm::IsTransposeLastTwoDims() api always return true,
   // when group type is 0 or -1, x is required to not be transposed. To ensure this case can execute normally,
   // transposeX is setted to false manually.
-  // when groupType = 2, IsTransposeLastTwoDims() returns true, and weight requires to not be transposed,
+  // when groupType = 2, gmm::IsTransposeLastTwoDims() returns true, and weight requires to not be transposed,
   // transposeWeight need to set false
   int64_t loopNum = tensorList->Size();
   int64_t dimNum = 0;
@@ -162,7 +93,7 @@ static bool CheckSpecialTranspose(const aclTensorList *tensorList) {
   int64_t lastAxisSize = 1;
   bool transpose = false;
   for (int64_t i = 0; i < loopNum; ++i) {
-    transpose = IsTransposeLastTwoDims((*tensorList)[i]);
+    transpose = gmm::IsTransposeLastTwoDims((*tensorList)[i]);
     auto shape = (*tensorList)[i]->GetViewShape();
     dimNum = shape.GetDimNum();
     checkedAxisNum = dimNum > 1 ? 2 : 1;  // 2:need to check last two axis' shape
@@ -178,6 +109,7 @@ static bool CheckSpecialTranspose(const aclTensorList *tensorList) {
 }
 }
 
+namespace {
 static aclnnStatus CheckShapeSameLengthTensorList(const aclTensorList *tensorList1, const aclTensorList *tensorList2,
                                                   const std::vector<size_t>& dimIds, const int64_t innerAxisDimId,
                                                   const std::vector<std::string>& tensorType) {
@@ -266,7 +198,7 @@ static aclnnStatus CheckShapeDiffLengthTensorListSplitAxis(const aclTensorList *
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckDimNumAndFormat(const GroupedMatmulParams &gmmParams, const aclTensorList *tensorList,
+static aclnnStatus CheckDimNumAndFormat(const gmm::GroupedMatmulParams &gmmParams, const aclTensorList *tensorList,
                                         const size_t expectedDimNum, const std::string& tensorType) {
   uint64_t tensorListLength = tensorList->Size();
   for (size_t i = 0; i < tensorListLength; ++i) {
@@ -279,7 +211,7 @@ static aclnnStatus CheckDimNumAndFormat(const GroupedMatmulParams &gmmParams, co
                "%s[%lu] dim num should be %lu in this case, but now is %lu.",
                tensorType.c_str(), i, expectedDimNum, dimNum);
     if (tensorType == "weight") {
-      bool transpose = gmmParams.groupType == SPLIT_K ? CheckSpecialTranspose(tensorList) : IsTransposeLastTwoDims((*gmmParams.weight)[i]);
+      bool transpose = gmmParams.groupType == gmm::SPLIT_K ? CheckSpecialTranspose(tensorList) : gmm::IsTransposeLastTwoDims((*gmmParams.weight)[i]);
       CHECK_COND(transpose == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
                  "The transpose state must be the same for each tensor in weight.");
     }
@@ -287,9 +219,9 @@ static aclnnStatus CheckDimNumAndFormat(const GroupedMatmulParams &gmmParams, co
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckDimNumAndGroupListNoSplitAndFormat(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckDimNumAndGroupListNoSplitAndFormat(const gmm::GroupedMatmulParams &gmmParams) {
   // When groupType is -1 and not V1 interface, grouplist be empty.
-  if (gmmParams.apiVersion != GMMApiVersion::V1) {
+  if (gmmParams.apiVersion != gmm::GMMApiVersion::V1) {
     CHECK_COND(gmmParams.groupListOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
                "groupListOptional should be nullptr when groupType is -1.");
   }
@@ -310,7 +242,7 @@ static aclnnStatus CheckDimNumAndGroupListNoSplitAndFormat(const GroupedMatmulPa
     // Check dims
     CHECK_COND((*gmmParams.x)[i] != nullptr, ACLNN_ERR_PARAM_INVALID, "x[%lu] is null, which is not supported.", i);
     CHECK_COND((*gmmParams.weight)[i] != nullptr, ACLNN_ERR_PARAM_INVALID, "weight[%lu] is null, which is not supported.", i);
-    CHECK_COND(IsTransposeLastTwoDims((*gmmParams.weight)[i]) == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
+    CHECK_COND(gmm::IsTransposeLastTwoDims((*gmmParams.weight)[i]) == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
                "The transpose state must be the same for each tensor in weight.");
     CHECK_COND((*gmmParams.y)[i] != nullptr, ACLNN_ERR_PARAM_INVALID, "y[%lu] is null, which is not supported.", i);
     CHECK_COND(CheckFormat((*gmmParams.x)[i], "x", i) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "Invalid format.");
@@ -319,18 +251,18 @@ static aclnnStatus CheckDimNumAndGroupListNoSplitAndFormat(const GroupedMatmulPa
     size_t xDimNum = (*gmmParams.x)[i]->GetViewShape().GetDimNum();
     size_t weightDimNum = (*gmmParams.weight)[i]->GetViewShape().GetDimNum();
     size_t yDimNum = (*gmmParams.y)[i]->GetViewShape().GetDimNum();
-    CHECK_COND(xDimNum <= MAX_FM_DIM && xDimNum >= MIN_FM_DIM, ACLNN_ERR_PARAM_INVALID,
+    CHECK_COND(xDimNum <= gmm::MAX_FM_DIM && xDimNum >= gmm::MIN_FM_DIM, ACLNN_ERR_PARAM_INVALID,
                "x[%lu] dimNum is %lu , but only support 2-6.", i, xDimNum);
     CHECK_COND(weightDimNum == SEPARATED_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
                "weight[%lu] dimNum is %lu , but only support 2 when weight separated.", i, weightDimNum);
     CHECK_COND(xDimNum == yDimNum, ACLNN_ERR_PARAM_INVALID,
                "y[%lu] dimNum %lu should be equal with x[%lu] DimNum %lu.", i, yDimNum, i, xDimNum);
     // If not V1 interface and x dim > 2, grouplist be empty.
-    if (xDimNum > MIN_FM_DIM) {
+    if (xDimNum > gmm::MIN_FM_DIM) {
       CHECK_COND(gmmParams.groupListOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
                  "groupListOptional should be nullptr when x, y both separated and dim num larger than 2.");
     }
-    if (xDimNum == MIN_FM_DIM && gmmParams.groupListOptional != nullptr) {
+    if (xDimNum == gmm::MIN_FM_DIM && gmmParams.groupListOptional != nullptr) {
       int64_t xMDimValue = (*gmmParams.x)[i]->GetViewShape().GetDim(0);
       std::string errorMessage = i == 0 ? "groupListOptional[0]" :
         "groupListOptional[" + std::to_string(i) + "] - groupListOptional[" + std::to_string(i - 1) + "]";
@@ -350,7 +282,7 @@ static aclnnStatus CheckNotNull(const aclTensorList *x, const aclTensorList *wei
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckGroupListCommonIntArray(const GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
+static aclnnStatus CheckGroupListCommonIntArray(const gmm::GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
                                                 const size_t groupNum, int64_t &groupListLastValue) {
   // Must pass groupList scenario, check groupList is not empty.
   CHECK_COND(gmmParams.groupListOptional != nullptr || !isRequiredGroupList, ACLNN_ERR_PARAM_NULLPTR,
@@ -376,7 +308,7 @@ static aclnnStatus CheckGroupListCommonIntArray(const GroupedMatmulParams &gmmPa
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckGroupListCommonTensor(const GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
+static aclnnStatus CheckGroupListCommonTensor(const gmm::GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
                                               const size_t groupNum) {
   CHECK_COND(!(gmmParams.groupTensorOptional == nullptr && isRequiredGroupList), ACLNN_ERR_PARAM_INVALID,
              "groupListOptional(tensor) is required in this case, but get nullptr.");
@@ -387,7 +319,7 @@ static aclnnStatus CheckGroupListCommonTensor(const GroupedMatmulParams &gmmPara
                groupListSize, MAX_GROUP_LIST_SIZE_TENSOR);
     CHECK_COND((groupListSize == static_cast<int64_t>(groupNum) && groupNum > 1) || groupNum == 1, ACLNN_ERR_PARAM_INVALID,
                "When groupList is not null, size of groupList(tensor) %ld should be equal to %s %lu with groupType %ld.",
-               groupListSize, gmmParams.groupType == SPLIT_M ? "weight dim 0" : "y dim 0", groupNum,
+               groupListSize, gmmParams.groupType == gmm::SPLIT_M ? "weight dim 0" : "y dim 0", groupNum,
                gmmParams.groupType);
     CHECK_COND(gmmParams.groupTensorOptional->GetDataType() == DataType::DT_INT64, ACLNN_ERR_PARAM_INVALID,
                "Invalid dtype: Only int64 is supported for groupList.");
@@ -395,11 +327,11 @@ static aclnnStatus CheckGroupListCommonTensor(const GroupedMatmulParams &gmmPara
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckGroupListSplitK(const GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
+static aclnnStatus CheckGroupListSplitK(const gmm::GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
                                         const bool xSeparated, const bool weightSeparated, const size_t groupNum) {
   int64_t groupListLastValue = 0;
-  if (gmmParams.apiVersion == GMMApiVersion::V5 || gmmParams.apiVersion == GMMApiVersion::V4 || 
-      gmmParams.apiVersion == GMMApiVersion::V3) {
+  if (gmmParams.apiVersion == gmm::GMMApiVersion::V5 || gmmParams.apiVersion == gmm::GMMApiVersion::V4 ||
+      gmmParams.apiVersion == gmm::GMMApiVersion::V3) {
     CHECK_COND(CheckGroupListCommonTensor(gmmParams, isRequiredGroupList, groupNum) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "CheckGroupListCommonTensor failed in groupType 2.");
     return ACLNN_SUCCESS;
@@ -441,11 +373,11 @@ static aclnnStatus CheckGroupListSplitK(const GroupedMatmulParams &gmmParams, co
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckGroupListSplitM(const GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
+static aclnnStatus CheckGroupListSplitM(const gmm::GroupedMatmulParams &gmmParams, const bool isRequiredGroupList,
                                         const bool xSeparated, const bool ySeparated, const size_t groupNum) {
   int64_t groupListLastValue = 0;
-  if (gmmParams.apiVersion == GMMApiVersion::V5 || gmmParams.apiVersion == GMMApiVersion::V4 || 
-      gmmParams.apiVersion == GMMApiVersion::V3) {
+  if (gmmParams.apiVersion == gmm::GMMApiVersion::V5 || gmmParams.apiVersion == gmm::GMMApiVersion::V4 ||
+      gmmParams.apiVersion == gmm::GMMApiVersion::V3) {
     CHECK_COND(CheckGroupListCommonTensor(gmmParams, isRequiredGroupList, groupNum) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "CheckGroupListCommonTensor failed in groupType 0.");
     return ACLNN_SUCCESS;
@@ -487,7 +419,7 @@ static aclnnStatus CheckGroupListSplitM(const GroupedMatmulParams &gmmParams, co
   return ACLNN_SUCCESS;
 }
 
-static uint64_t GetGroupSize(const GroupedMatmulParams &gmmParams) {
+static uint64_t GetGroupSize(const gmm::GroupedMatmulParams &gmmParams) {
   // When X is already split, or in scenarios where splititem is 0 or 2, X input is pre-grouped,
   // and group size can be obtained from X.
   if (gmmParams.x->Size() > 1) {
@@ -532,7 +464,7 @@ static aclnnStatus CheckDimNumAndPerGroupNum(bool isAntiquantInt4, std::tuple<si
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckOptionalTensorList(const GroupedMatmulParams &gmmParams, const aclTensorList *tensorList,
+static aclnnStatus CheckOptionalTensorList(const gmm::GroupedMatmulParams &gmmParams, const aclTensorList *tensorList,
                                            const std::string& tensorType) {
   // Check bias, scale, antiquant scale, antiquant offset length, tensor's dims and shape.
   uint64_t numTotal = GetGroupSize(gmmParams);
@@ -588,7 +520,7 @@ static aclnnStatus CheckOptionalTensorList(const GroupedMatmulParams &gmmParams,
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckPerTokenScale(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckPerTokenScale(const gmm::GroupedMatmulParams &gmmParams) {
   // check pertoken scale lengh, tensor's dim and shape.
   uint64_t perTokenScaleSize = gmmParams.perTokenScaleOptional->Size();
   uint64_t xGroupedSize = gmmParams.x->Size();
@@ -631,7 +563,7 @@ static aclnnStatus CheckTensorListDataType(const aclTensorList *tensorList, cons
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckMatmulDataType(const GroupedMatmulParams &gmmParams, const DataType xDtype,
+static aclnnStatus CheckMatmulDataType(const gmm::GroupedMatmulParams &gmmParams, const DataType xDtype,
                                        const DataType weightDtype, const DataType yDtype, const DataType biasDtype) {
   CHECK_COND(CheckTensorListDataType(gmmParams.x, xDtype) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "GMM: x dtype does not match with required dtype[%s].", op::ToString(xDtype).GetString());
@@ -646,14 +578,14 @@ static aclnnStatus CheckMatmulDataType(const GroupedMatmulParams &gmmParams, con
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckNonQuantMatmulDataType(const GroupedMatmulParams &gmmParams, const DataType weightDtype) {
+static aclnnStatus CheckNonQuantMatmulDataType(const gmm::GroupedMatmulParams &gmmParams, const DataType weightDtype) {
   DataType biasDtype = gmmParams.xDtype == DataType::DT_BF16 ? DataType::DT_FLOAT : gmmParams.xDtype;
   // 910_95支持bf16的bias
   if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95) {
     CHECK_COND(gmmParams.xDtype != DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID, "float32 do not supported on Ascend910_95");
     if (gmmParams.biasOptional != nullptr) {
       biasDtype = (*gmmParams.biasOptional)[0]->GetDataType();
-      CHECK_COND(std::find(DTYPE_SUPPORT_LIST.begin(), DTYPE_SUPPORT_LIST.end(), biasDtype) != DTYPE_SUPPORT_LIST.end(), ACLNN_ERR_PARAM_INVALID,
+      CHECK_COND(std::find(gmm::DTYPE_SUPPORT_LIST.begin(), gmm::DTYPE_SUPPORT_LIST.end(), biasDtype) != gmm::DTYPE_SUPPORT_LIST.end(), ACLNN_ERR_PARAM_INVALID,
                 "non quant case bias only support dtype float16, bfloat16 and float32");
     }
   }
@@ -662,20 +594,20 @@ static aclnnStatus CheckNonQuantMatmulDataType(const GroupedMatmulParams &gmmPar
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus IsGmmQuantEmpty(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus IsGmmQuantEmpty(const gmm::GroupedMatmulParams &gmmParams) {
   CHECK_RET(gmmParams.scaleOptional == nullptr, ACLNN_ERR_PARAM_INVALID);
   CHECK_RET(gmmParams.offsetOptional == nullptr, ACLNN_ERR_PARAM_INVALID);
   CHECK_RET(gmmParams.perTokenScaleOptional == nullptr, ACLNN_ERR_PARAM_INVALID);
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus IsGmmAntiQuantEmpty(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus IsGmmAntiQuantEmpty(const gmm::GroupedMatmulParams &gmmParams) {
   CHECK_RET(gmmParams.antiquantScaleOptional == nullptr, ACLNN_ERR_PARAM_INVALID);
   CHECK_RET(gmmParams.antiquantOffsetOptional == nullptr, ACLNN_ERR_PARAM_INVALID);
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckNonQuant(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckNonQuant(const gmm::GroupedMatmulParams &gmmParams) {
   CHECK_COND(IsGmmQuantEmpty(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Detected nonquant, but quant inputs is not empty!");
   CHECK_COND(IsGmmAntiQuantEmpty(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
@@ -683,7 +615,7 @@ static aclnnStatus CheckNonQuant(const GroupedMatmulParams &gmmParams) {
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckQuantParamsDtype(const GroupedMatmulParams &gmmParams, bool isPerTokenQuant) {
+static aclnnStatus CheckQuantParamsDtype(const gmm::GroupedMatmulParams &gmmParams, bool isPerTokenQuant) {
   DataType yDtype = (*gmmParams.y)[0]->GetDataType();
   for (size_t i = 0; i < gmmParams.scaleOptional->Size(); i++) {
     DataType scaleDtype = (*gmmParams.scaleOptional)[i]->GetDataType();
@@ -719,11 +651,11 @@ static aclnnStatus CheckQuantParamsDtype(const GroupedMatmulParams &gmmParams, b
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckGroupedMatmulQuant(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckGroupedMatmulQuant(const gmm::GroupedMatmulParams &gmmParams) {
   bool is310P = GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P;
   CHECK_COND(!is310P, ACLNN_ERR_PARAM_INVALID,
              "GMM: quant cases do not support on Ascend310P.");
-  CHECK_COND(gmmParams.groupType != SPLIT_K, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(gmmParams.groupType != gmm::SPLIT_K, ACLNN_ERR_PARAM_INVALID,
              "GMM: quant cases do not support splited axis is K.");
   CHECK_COND(gmmParams.offsetOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
              "GMM: offset must be nullptr in quant, but now is not nullptr.");
@@ -743,7 +675,7 @@ static aclnnStatus CheckGroupedMatmulQuant(const GroupedMatmulParams &gmmParams)
   return ACLNN_SUCCESS;
 }
 
-static int64_t GetPergroupSize(const GroupedMatmulParams &gmmParams, size_t w0DimNum, const gert::Shape& wShape, const gert::Shape& shape) {
+static int64_t GetPergroupSize(const gmm::GroupedMatmulParams &gmmParams, size_t w0DimNum, const gert::Shape& wShape, const gert::Shape& shape) {
   int64_t pergroupSize = 0;
   size_t shapeDimNum = shape.GetDimNum();
   if (gmmParams.isSingleWeight && w0DimNum > SEPARATED_WEIGHT_DIM) {  // antiquant param shape (E, N), (E, G, N)
@@ -760,10 +692,10 @@ static int64_t GetPergroupSize(const GroupedMatmulParams &gmmParams, size_t w0Di
   return pergroupSize;
 }
 
-static aclnnStatus CheckGroupedMatmulAntiQuant(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckGroupedMatmulAntiQuant(const gmm::GroupedMatmulParams &gmmParams) {
   CHECK_COND(GetCurrentPlatformInfo().GetSocVersion() != SocVersion::ASCEND310P, ACLNN_ERR_PARAM_INVALID,
              "GMM: antiquant cases do not support on Ascend310P.");
-  CHECK_COND(gmmParams.groupType != SPLIT_K, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(gmmParams.groupType != gmm::SPLIT_K, ACLNN_ERR_PARAM_INVALID,
              "GMM: antiquant cases do not support splited axis is K.");
   CHECK_COND(gmmParams.antiquantScaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
              "GMM: antiquantScale must not be nullptr in antiquant, but now is nullptr.");
@@ -813,7 +745,7 @@ static aclnnStatus CheckGroupedMatmulAntiQuant(const GroupedMatmulParams &gmmPar
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckFunctionQuantParams(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckFunctionQuantParams(const gmm::GroupedMatmulParams &gmmParams) {
   DataType yDtypeOrg = (*gmmParams.y)[0]->GetDataType();
   for (size_t i = 0; i < gmmParams.y->Size(); i++) {
     const aclTensor* yTensor = (*gmmParams.y)[i];
@@ -840,149 +772,7 @@ static aclnnStatus CheckFunctionQuantParams(const GroupedMatmulParams &gmmParams
   return ACLNN_SUCCESS;
 }
 
-namespace {
-aclnnStatus CheckGroupedMatmulMxfp8Dtype(const GroupedMatmulParams &gmmParams)
-{
-  DataType scaleDtype = (*gmmParams.scaleOptional)[0]->GetDataType();
-  DataType perTokenDtype = (*gmmParams.perTokenScaleOptional)[0]->GetDataType();
-  DataType yDtype = (*gmmParams.y)[0]->GetDataType();
-  CHECK_COND(scaleDtype == DataType::DT_FLOAT8_E8M0, ACLNN_ERR_PARAM_INVALID,
-             "The scale dtype in mxfp8 should be FLOAT8_E8M0, but actual dtype is %s.",
-              op::ToString(scaleDtype).GetString());
-  CHECK_COND(perTokenDtype == DataType::DT_FLOAT8_E8M0, ACLNN_ERR_PARAM_INVALID,
-             "The perTokenScale dtype in mxfp8 should be FLOAT8_E8M0, but actual dtype is %s.",
-             op::ToString(perTokenDtype).GetString());
-  CHECK_COND(yDtype== DataType::DT_FLOAT16 || yDtype == DataType::DT_BF16 || yDtype == DataType::DT_FLOAT,
-             ACLNN_ERR_PARAM_INVALID,
-             "The output dtype should be float16, bfloat16 or float32 in mx quant case, but now y dtype is %s",
-             op::ToString(yDtype).GetString());
-  return ACLNN_SUCCESS;
-}
-
-aclnnStatus CheckGroupedMatmulMxfp8Dim(const GroupedMatmulParams &gmmParams)
-{
-  for (size_t i = 0; i < gmmParams.x->Size(); i++) {
-    auto xDimNum = (*gmmParams.x)[i]->GetViewShape().GetDimNum();
-    auto weightDimNum = (*gmmParams.weight)[i]->GetViewShape().GetDimNum();
-    auto scaleDimNum = (*gmmParams.scaleOptional)[i]->GetViewShape().GetDimNum();
-    auto perTokenDimNum = (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDimNum();
-    CHECK_COND(xDimNum == MIN_FM_DIM, ACLNN_ERR_PARAM_INVALID,
-               "The dim num of x should be 2, but actual dim num is %zu.", xDimNum);
-    if (gmmParams.groupType == SPLIT_M) {
-      CHECK_COND(weightDimNum == SPLIT_M_SINGLE_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
-                 "The dim num of weight should be 3 when groupType is 0 (split M), but actual dim num is %zu.",
-                 weightDimNum);
-    } else if (gmmParams.groupType == SPLIT_K) {
-      CHECK_COND(weightDimNum == SPLIT_K_SINGLE_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
-                 "The dim num of weight should be 2 when groupType is 2 (split K), but actual dim num is %zu.",
-                 weightDimNum);
-    }
-    CHECK_COND(scaleDimNum == weightDimNum, ACLNN_ERR_PARAM_INVALID,
-               "The dim num of scale[%zu] should be equal to that of weight[%zu] when groupType is %ld.", scaleDimNum,
-               weightDimNum, gmmParams.groupType);
-    CHECK_COND(perTokenDimNum == xDimNum, ACLNN_ERR_PARAM_INVALID,
-               "The dim num of perTokenScale[%zu] should be equal to that of x[%zu].", perTokenDimNum, xDimNum);
-  }
-  return ACLNN_SUCCESS;
-}
-
-aclnnStatus CheckGroupedMatmulMxfp8Shape(const GroupedMatmulParams &gmmParams)
-{
-  for (size_t i = 0; i < gmmParams.x->Size(); i++) {
-    auto xMIdx = 0;
-    auto weightNIdx = (*gmmParams.weight)[i]->GetViewShape().GetDimNum() - 1;
-    auto xKIdx = 1;
-    auto weightKIdx = gmmParams.groupType == SPLIT_M ? 1 : 0;
-    auto xKDim = (*gmmParams.x)[i]->GetViewShape().GetDim(xKIdx);
-    auto weightKDim = (*gmmParams.weight)[i]->GetViewShape().GetDim(weightKIdx);
-    auto scaleKDim = (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightKIdx);
-    auto perTokenKDim = (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xKIdx);
-    CHECK_COND((*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx) ==
-               (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIdx),
-               ACLNN_ERR_PARAM_INVALID, "The M value in X[%ld] and perTokenScale[%ld] should be consistent.",
-               (*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx),
-               (*gmmParams.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIdx));
-    CHECK_COND((*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx) ==
-               (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightNIdx),
-               ACLNN_ERR_PARAM_INVALID, "The N value in weight[%ld] and scale[%ld] should be consistent.",
-               (*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx),
-               (*gmmParams.scaleOptional)[i]->GetViewShape().GetDim(weightNIdx));
-    CHECK_COND((*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx) > 0, ACLNN_ERR_PARAM_INVALID,
-               "The N value[%ld] should be positive.", (*gmmParams.weight)[i]->GetViewShape().GetDim(weightNIdx));
-    CHECK_COND(perTokenKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
-               "The K dim of perTokenScaleOptional[%ld] should be even", perTokenKDim);
-    CHECK_COND(scaleKDim % EVEN_FACTOR == 0, ACLNN_ERR_PARAM_INVALID,
-               "The K dim of scaleOptional[%ld] should be even", scaleKDim);
-    if (gmmParams.groupType == SPLIT_M) {
-      CHECK_COND(xKDim > 0, ACLNN_ERR_PARAM_INVALID,
-                 "When groupType is 0 (split M), the K value[%ld] in x should be positive.", xKDim);
-      CHECK_COND(weightKDim > 0, ACLNN_ERR_PARAM_INVALID,
-                 "When groupType is 0 (split M), the K value[%ld] in weight should be positive.", weightKDim);
-      CHECK_COND(perTokenKDim == (xKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE, ACLNN_ERR_PARAM_INVALID,
-                 "When groupType is 0 (split M), the K dim of perTokenScaleOptional[%ld] should be that of x[%ld] \
-divided by 32, rounded up to the next integer.", perTokenKDim, xKDim);
-      CHECK_COND(scaleKDim == (weightKDim + MX_GROUP_SIZE - 1) / MX_GROUP_SIZE, ACLNN_ERR_PARAM_INVALID,
-                 "When groupType is 0 (split M), the K dim of scaleOptional[%ld] should be that of weight[%ld] \
-divided by 32, rounded up to the next integer.", scaleKDim, weightKDim);
-    } else if (gmmParams.groupType == SPLIT_K) {
-      CHECK_COND((*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx) > 0, ACLNN_ERR_PARAM_INVALID,
-                 "When groupType is 2 (split K), the M value[%ld] should be positive.",
-                 (*gmmParams.x)[i]->GetViewShape().GetDim(xMIdx));
-      CHECK_COND((*gmmParams.y)[i]->GetViewShape().GetDim(0) == gmmParams.groupTensorOptional->GetViewShape().GetDim(0),
-                 ACLNN_ERR_PARAM_INVALID,
-                 "When groupType is 2 (split K), the first dim of y[%ld] should be equal to that of groupTensorOptional[%ld]",
-                 (*gmmParams.y)[i]->GetViewShape().GetDim(0), gmmParams.groupTensorOptional->GetViewShape().GetDim(0));
-    }
-  }
-  return ACLNN_SUCCESS;
-}
-
-aclnnStatus CheckGroupedMatmulMxfp8(const GroupedMatmulParams &gmmParams)
-{
-  CHECK_COND(GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95, ACLNN_ERR_PARAM_INVALID,
-             "Only ASCEND910_95 platform supports mxfp8 case.");
-  CHECK_COND(gmmParams.biasOptional == nullptr, ACLNN_ERR_PARAM_INVALID, "mxfp8 does not support bias.");
-  CHECK_COND(gmmParams.groupTensorOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
-             "groupListOptional should not be nullptr in mxfp8 case.");
-  CHECK_COND(gmmParams.scaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID, "scale should not be nullptr in mxfp8 case.");
-  CHECK_COND(gmmParams.perTokenScaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
-             "perTokenScale should not be nullptr in mxfp8 case.");
-  CHECK_COND(gmmParams.groupType == SPLIT_M || gmmParams.groupType == SPLIT_K, ACLNN_ERR_PARAM_INVALID,
-             "Currently mx quant mode only supports split M and split K.");
-  CHECK_COND(CheckGroupedMatmulMxfp8Dtype(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "CheckGroupedMatmulMxfp8Dtype failed");
-  if (gmmParams.groupType == SPLIT_M) {
-    CHECK_COND(gmmParams.transposeWeight && !gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
-               "When groupType is 0 (split m), the transposition of X/weight only support false/true, but actual \
-tranpositions are %d/%d.", gmmParams.transposeX, gmmParams.transposeWeight);
-  } else if (gmmParams.groupType == SPLIT_K) {
-    CHECK_COND(!gmmParams.transposeWeight && gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
-               "When groupType is 2 (split K), the transposition of X/weight only support true/false, but actual \
-transpositions are %d/%d.", gmmParams.transposeX, gmmParams.transposeWeight);
-  }
-  bool transposeScale = IsTransposeLastTwoDims((*gmmParams.scaleOptional)[0]);
-  bool transposePerTokenScale = IsTransposeLastTwoDims((*gmmParams.perTokenScaleOptional)[0]);
-  CHECK_COND(transposeScale == gmmParams.transposeWeight, ACLNN_ERR_PARAM_INVALID,
-             "The transposition of scale/weight should be equal, but actual transpositions are %d/%d.",
-             transposeScale, gmmParams.transposeWeight);
-  CHECK_COND(transposePerTokenScale == gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
-             "The transposition of perTokenScale/X should be equal, but actual transpositions are %d/%d.",
-             transposePerTokenScale, gmmParams.transposeX);
-  CHECK_COND(gmmParams.x->Size() == 1, ACLNN_ERR_PARAM_INVALID,
-             "The size of x should be 1, but actual size is %zu.", gmmParams.x->Size());
-  CHECK_COND(gmmParams.weight->Size() == 1, ACLNN_ERR_PARAM_INVALID,
-             "The size of weight should be 1, but actual size is %zu.", gmmParams.weight->Size());
-  CHECK_COND(gmmParams.y->Size() == 1, ACLNN_ERR_PARAM_INVALID,
-             "The size of y should be 1, but actual size is %zu.", gmmParams.y->Size());
-  CHECK_COND(CheckGroupedMatmulMxfp8Dim(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "CheckGroupedMatmulMxfp8Dim failed");
-  CHECK_COND(CheckGroupedMatmulMxfp8Shape(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-             "CheckGroupedMatmulMxfp8Shape failed");
-  return ACLNN_SUCCESS;
-}
-}
-
-static aclnnStatus CheckFunctionParams(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckFunctionParams(const gmm::GroupedMatmulParams &gmmParams) {
   DataType weightDtype = (*gmmParams.weight)[0]->GetDataType();
   bool isNoActivation = gmmParams.activeType == GMMActType::GMM_ACT_TYPE_NONE;
 
@@ -993,12 +783,18 @@ static aclnnStatus CheckFunctionParams(const GroupedMatmulParams &gmmParams) {
     }
     CHECK_COND(isAllInputFP16, ACLNN_ERR_PARAM_INVALID, "Only float16 is supported on Ascend310P platforms.");
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend310P platforms.");
+  } else if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95) {
+    if (isQuant(gmmParams.xDtype, weightDtype)) {
+      CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend910_95 platforms.");
+      gmm::AclnnGroupedMatmul91095Checker checker(gmmParams);
+      return checker.CheckGroupedMatmul91095();
+    }
   }
 
   if (gmmParams.xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) return ACLNN_SUCCESS;
   if ((gmmParams.xDtype == DataType::DT_BF16 || gmmParams.xDtype == DataType::DT_FLOAT16 ||
        gmmParams.xDtype == DataType::DT_FLOAT) && gmmParams.xDtype == weightDtype) {
-    if (gmmParams.apiVersion == GMMApiVersion::V1) {
+    if (gmmParams.apiVersion == gmm::GMMApiVersion::V1) {
       CHECK_COND(gmmParams.xDtype != DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
                  "aclnnGroupedMatmul does not support x or weight dtype float32.");
     }
@@ -1025,11 +821,6 @@ static aclnnStatus CheckFunctionParams(const GroupedMatmulParams &gmmParams) {
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "antiquant case dose not support activation.");
     return CheckGroupedMatmulAntiQuant(gmmParams);
   }
-  if ((gmmParams.xDtype == DataType::DT_FLOAT8_E4M3FN || gmmParams.xDtype == DataType::DT_FLOAT8_E5M2) &&
-      (weightDtype == DataType::DT_FLOAT8_E4M3FN || weightDtype == DataType::DT_FLOAT8_E5M2)) {
-    CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "mxfp8 does not support activation.");
-    return CheckGroupedMatmulMxfp8(gmmParams);
-  }
   OP_LOGE(ACLNN_ERR_PARAM_INVALID, "GMM: there is no matching xDtype and weightDtype pattern. "
           "case with x dtype %s and weight dtype %s is not supported.",
           op::ToString(gmmParams.xDtype).GetString(), op::ToString(weightDtype).GetString());
@@ -1048,18 +839,18 @@ static aclnnStatus CheckWeightShapeInnerAxisEven(const aclTensorList *tensorList
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus SplitMSingleXSingleWeightSingleY(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus SplitMSingleXSingleWeightSingleY(const gmm::GroupedMatmulParams &gmmParams) {
   static const std::vector<std::string> TENSOR_X_WEIGHT{"x", "weight", "true"};
   static const std::vector<std::string> TENSOR_X_Y{"x", "y", "false"};
   static const std::vector<std::string> TENSOR_WEIGHT_Y{"weight", "y", "true"};
   CHECK_COND(gmmParams.splitItem == X_SEPARATED || gmmParams.splitItem == NO_SEPARATED, ACLNN_ERR_PARAM_INVALID,
              "When y is not separated, splitItem should be 2/3, but current splitItem is %ld.", gmmParams.splitItem);
   // check dim
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, gmm::MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list x is invalid.");
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SPLIT_M_SINGLE_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, gmm::SPLIT_M_SINGLE_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, gmm::MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
   // check shape, x(m,k), weight(b,k,n),  y(m,n)
   int64_t innerAxisDimId = 1;  // x always is not transposed, check K axis
@@ -1081,20 +872,20 @@ static aclnnStatus SplitMSingleXSingleWeightSingleY(const GroupedMatmulParams &g
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus SplitMSingleXSeparatedWeightSingleY(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus SplitMSingleXSeparatedWeightSingleY(const gmm::GroupedMatmulParams &gmmParams) {
   size_t weightSize = gmmParams.weight->Size();
   static const std::vector<std::string> TENSOR_WEIGHT_X{"Weight", "x", "true"};
   static const std::vector<std::string> TENSOR_X_Y{"x", "y", "false"};
   static const std::vector<std::string> TENSOR_WEIGHT_Y{"Weight", "y", "true"};
-  std::string errorMessage = gmmParams.apiVersion != GMMApiVersion::V2 ? "When splited axis is M" : "When groupType is 0";
+  std::string errorMessage = gmmParams.apiVersion != gmm::GMMApiVersion::V2 ? "When splited axis is M" : "When groupType is 0";
   CHECK_COND(gmmParams.splitItem == X_SEPARATED || gmmParams.splitItem == NO_SEPARATED, ACLNN_ERR_PARAM_INVALID,
              "When y is not separated, splitItem should be 2/3, but current splitItem is %ld.", gmmParams.splitItem);
   // check dim
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, gmm::MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list x is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SEPARATED_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, gmm::MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
   // check shape, x(m,k), weight(k,n), y(m,n)
   int64_t innerAxisDimId = 1;  // x always is not transposed, check K axis
@@ -1113,24 +904,24 @@ static aclnnStatus SplitMSingleXSeparatedWeightSingleY(const GroupedMatmulParams
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus SplitMSingleXSeparatedWeightSeparatedY(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus SplitMSingleXSeparatedWeightSeparatedY(const gmm::GroupedMatmulParams &gmmParams) {
   size_t ySize = gmmParams.y->Size();
   size_t weightSize = gmmParams.weight->Size();
   static const std::vector<std::string> TENSOR_WEIGHT_X{"Weight", "x", "true"};
   static const std::vector<std::string> TENSOR_Y_X{"y", "x", "false"};
   static const std::vector<std::string> TENSOR_WEIGHT_Y{"Weight", "y", "true"};
-  std::string errorMessage = gmmParams.apiVersion == GMMApiVersion::V1 ? "When splited axis is M" : "When groupType is 0";
+  std::string errorMessage = gmmParams.apiVersion == gmm::GMMApiVersion::V1 ? "When splited axis is M" : "When groupType is 0";
   CHECK_COND(gmmParams.splitItem == X_Y_SEPARATED || gmmParams.splitItem == Y_SEPARATED, ACLNN_ERR_PARAM_INVALID,
              "When y is separated, splitItem should be 0/1, but current splitItem is %ld.", gmmParams.splitItem);
   CHECK_COND(ySize == weightSize, ACLNN_ERR_PARAM_INVALID,
              "When y and weight are separated, size of y %lu should equal to size of weight %lu.",
              ySize, weightSize);
   // check dim
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, gmm::MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list x is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SEPARATED_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, gmm::MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
   // check shape, x(m,k), weight(k,n), y(m,n)
   int64_t innerAxisDimId = 1;  // x always is not transposed, check K axis
@@ -1149,24 +940,24 @@ static aclnnStatus SplitMSingleXSeparatedWeightSeparatedY(const GroupedMatmulPar
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus SplitMSeparatedXSeparatedWeightSingleY(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus SplitMSeparatedXSeparatedWeightSingleY(const gmm::GroupedMatmulParams &gmmParams) {
   size_t xSize = gmmParams.x->Size();
   size_t weightSize = gmmParams.weight->Size();
   static const std::vector<std::string> TENSOR_WEIGHT_X{"Weight", "x", "true"};
   static const std::vector<std::string> TENSOR_X_Y{"x", "y", "false"};
   static const std::vector<std::string> TENSOR_WEIGHT_Y{"Weight", "y", "true"};
-  std::string errorMessage = gmmParams.apiVersion != GMMApiVersion::V2 ? "When splited axis is M" : "When groupType is 0";
+  std::string errorMessage = gmmParams.apiVersion != gmm::GMMApiVersion::V2 ? "When splited axis is M" : "When groupType is 0";
   CHECK_COND(gmmParams.splitItem == X_SEPARATED || gmmParams.splitItem == NO_SEPARATED, ACLNN_ERR_PARAM_INVALID,
              "When y is not separated, splitItem should be 2/3, but current splitItem is %ld.", gmmParams.splitItem);
   CHECK_COND(xSize == weightSize, ACLNN_ERR_PARAM_INVALID,
              "When x and weight are separated, size of x %lu should equal to size of weight %lu.",
              xSize, weightSize);
   // check dim
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, gmm::MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list x is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SEPARATED_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
-  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, gmm::MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
   // check shape, x(m,k), weight(k,n), y(m,n)
   int64_t innerAxisDimId = 0;  // 0: the index of weight's K axis. x always is not transposed, check K axis
@@ -1185,12 +976,12 @@ static aclnnStatus SplitMSeparatedXSeparatedWeightSingleY(const GroupedMatmulPar
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckCaseSplitM(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckCaseSplitM(const gmm::GroupedMatmulParams &gmmParams) {
   size_t xSize = gmmParams.x->Size();
   size_t ySize = gmmParams.y->Size();
   size_t weightSize = gmmParams.weight->Size();
-  bool apiVersionFlag = gmmParams.apiVersion == GMMApiVersion::V5
-    || gmmParams.apiVersion == GMMApiVersion::V4 || gmmParams.apiVersion == GMMApiVersion::V3;
+  bool apiVersionFlag = gmmParams.apiVersion == gmm::GMMApiVersion::V5
+    || gmmParams.apiVersion == gmm::GMMApiVersion::V4 || gmmParams.apiVersion == gmm::GMMApiVersion::V3;
   if (xSize == 1 && weightSize == 1 && ySize == 1) {
     CHECK_COND(SplitMSingleXSingleWeightSingleY(gmmParams) == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID, "Split m, single x, single weight, single y case failed.");
@@ -1214,7 +1005,7 @@ static aclnnStatus CheckCaseSplitM(const GroupedMatmulParams &gmmParams) {
                ACLNN_ERR_PARAM_INVALID, "Split m, separated x, separated weight, single y case failed.");
     return ACLNN_SUCCESS;
   }
-  std::string errorMessage = gmmParams.apiVersion != GMMApiVersion::V2 ? "When splited axis is M" : "When groupType is 0";
+  std::string errorMessage = gmmParams.apiVersion != gmm::GMMApiVersion::V2 ? "When splited axis is M" : "When groupType is 0";
   if ((apiVersionFlag) && gmmParams.isSingleWeight) {
     errorMessage = "When groupType is 0";
   }
@@ -1226,7 +1017,7 @@ static aclnnStatus CheckCaseSplitM(const GroupedMatmulParams &gmmParams) {
   return ACLNN_ERR_PARAM_INVALID;
 }
 
-static aclnnStatus CheckCaseSplitK(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckCaseSplitK(const gmm::GroupedMatmulParams &gmmParams) {
   static const std::vector<std::string> TENSOR_X_WEIGHT{"x", "weight", "true"};
   static const std::vector<std::string> TENSOR_X_Y{"x", "y", "false"};
   static const std::vector<std::string> TENSOR_WEIGHT_Y{"Weight", "y", "true"};
@@ -1238,9 +1029,9 @@ static aclnnStatus CheckCaseSplitK(const GroupedMatmulParams &gmmParams) {
     CHECK_COND(gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
                "When groupType is 2 and x is not separated, tensor in x should be transposed.");
     // check dim
-    CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+    CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.x, gmm::MIN_FM_DIM, "x") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "Dim num or format of tensor in tensor list x is invalid.");
-    CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, SPLIT_K_SINGLE_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
+    CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, gmm::SPLIT_K_SINGLE_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
                ACLNN_ERR_PARAM_INVALID,
                "Dim num or format of tensor in tensor list weight is invalid.");
     // 3:y is 3 Dims in single-tensor case when split K.
@@ -1270,7 +1061,7 @@ static aclnnStatus CheckCaseSplitK(const GroupedMatmulParams &gmmParams) {
   return ACLNN_ERR_PARAM_INVALID;
 }
 
-static aclnnStatus CheckCaseNoSplit(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckCaseNoSplit(const gmm::GroupedMatmulParams &gmmParams) {
   // When groupType is -1, splitItem mast be 0/1.
   CHECK_COND(gmmParams.splitItem == X_Y_SEPARATED || gmmParams.splitItem == Y_SEPARATED, ACLNN_ERR_PARAM_INVALID,
              "When y is separated, splitItem should be 0/1, but current splitItem is %ld.", gmmParams.splitItem);
@@ -1323,7 +1114,7 @@ static aclnnStatus CheckCaseNoSplit(const GroupedMatmulParams &gmmParams) {
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckParamDifferentGroupType(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckParamDifferentGroupType(const gmm::GroupedMatmulParams &gmmParams) {
   CHECK_COND(!(gmmParams.transposeX && gmmParams.transposeWeight), ACLNN_ERR_PARAM_INVALID,
              "x and weight can not be transposed at the same time.");
   CHECK_COND((gmmParams.groupListOptional == nullptr || gmmParams.groupListOptional->Size() >= 1) &&
@@ -1331,25 +1122,25 @@ static aclnnStatus CheckParamDifferentGroupType(const GroupedMatmulParams &gmmPa
              ACLNN_ERR_PARAM_INVALID, "size of groupList can not be 0."
              "If expected group num is 1, groupList should be nullptr.");
   if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P && gmmParams.transposeWeight) {
-    CHECK_COND(gmmParams.groupType == SPLIT_M && gmmParams.x->Size() == 1 && gmmParams.weight->Size() == 1
+    CHECK_COND(gmmParams.groupType == gmm::SPLIT_M && gmmParams.x->Size() == 1 && gmmParams.weight->Size() == 1
                && gmmParams.y->Size() == 1, ACLNN_ERR_PARAM_INVALID,
                "When transpose weight, ASCEND310P only support split m, single x, single weight, single y.");
   }
-  if (gmmParams.groupType == NO_SPLIT) {
+  if (gmmParams.groupType == gmm::NO_SPLIT) {
     CHECK_COND(!gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
                "When x, weight and y are all separated, x can not be transposed.");
-    CHECK_COND(!(gmmParams.apiVersion == GMMApiVersion::V1 && gmmParams.transposeWeight), ACLNN_ERR_PARAM_INVALID,
+    CHECK_COND(!(gmmParams.apiVersion == gmm::GMMApiVersion::V1 && gmmParams.transposeWeight), ACLNN_ERR_PARAM_INVALID,
                "in this version, when x, weight and y are all separated, weight can not be transposed.");
     CHECK_COND(CheckCaseNoSplit(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "Invalid inputs!");
-  } else if (gmmParams.groupType == SPLIT_M) {
-    std::string errorMessage = gmmParams.apiVersion != GMMApiVersion::V2 && !gmmParams.isSingleWeight
+  } else if (gmmParams.groupType == gmm::SPLIT_M) {
+    std::string errorMessage = gmmParams.apiVersion != gmm::GMMApiVersion::V2 && !gmmParams.isSingleWeight
                                ? "When splited axis is M" : "When groupType is 0";
     CHECK_COND(!gmmParams.transposeX, ACLNN_ERR_PARAM_INVALID,
                "%s, x can not be transposed.", errorMessage.c_str());
     CHECK_COND(CheckCaseSplitM(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "Invalid inputs!");
-  } else if (gmmParams.groupType == SPLIT_K) {
+  } else if (gmmParams.groupType == gmm::SPLIT_K) {
     CHECK_COND(gmmParams.biasOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
                "When groupType is 2, bias must be empty.");
     CHECK_COND(CheckCaseSplitK(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
@@ -1362,7 +1153,7 @@ static aclnnStatus CheckParamDifferentGroupType(const GroupedMatmulParams &gmmPa
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckTuningConfig(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckTuningConfig(const gmm::GroupedMatmulParams &gmmParams) {
   size_t tensorLength = gmmParams.x->Size();
   int64_t maxM = 0;
   for (size_t i = 0; i < tensorLength; ++i) {
@@ -1388,7 +1179,7 @@ static aclnnStatus CheckTensorListLength(const aclTensorList *tensorList) {
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckGroupSize(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckGroupSize(const gmm::GroupedMatmulParams &gmmParams) {
   // Only groupSizes of necessary inputs will be checked here.
   // The groupSizes of optional inputs and output will be checked in subsequent steps.
   CHECK_COND(CheckTensorListLength(gmmParams.x) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
@@ -1399,7 +1190,7 @@ static aclnnStatus CheckGroupSize(const GroupedMatmulParams &gmmParams) {
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckUnusedParams(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckUnusedParams(const gmm::GroupedMatmulParams &gmmParams) {
   // Check currently disabled parameters, delete accordingly when parameter functionality is supported.
   CHECK_COND(gmmParams.activationInputOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
              "activationInputOptional must be nullptr.");
@@ -1414,7 +1205,7 @@ static aclnnStatus CheckUnusedParams(const GroupedMatmulParams &gmmParams) {
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckParam(const GroupedMatmulParams &gmmParams) {
+static aclnnStatus CheckParam(const gmm::GroupedMatmulParams &gmmParams) {
   CHECK_COND(CheckUnusedParams(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "Invalid unused params.");
   CHECK_RET(CheckFunctionParams(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
   CHECK_RET(CheckParamDifferentGroupType(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
@@ -1460,7 +1251,7 @@ static void CheckOptionalTensorListEmpty(const aclTensorList *&tensorList) {
   }
 }
 
-static void ResetEmptyTensor(GroupedMatmulParams &gmmParams) {
+static void ResetEmptyTensor(gmm::GroupedMatmulParams &gmmParams) {
   // set the empty tensor list to nullptr
   if (gmmParams.groupListOptional != nullptr && gmmParams.groupListOptional->Size() == 0) {
     gmmParams.groupListOptional = nullptr;
@@ -1520,7 +1311,7 @@ static aclnnStatus DataContiguousAndTransFormat(const aclTensor *tensor, const a
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus TransWeightToNz(GroupedMatmulParams &gmmParams, aclOpExecutor *executor) {
+static aclnnStatus TransWeightToNz(gmm::GroupedMatmulParams &gmmParams, aclOpExecutor *executor) {
   bool is310p = GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P;
   if (is310p) {
     const aclTensorList *&weights = gmmParams.weight;
@@ -1568,7 +1359,7 @@ static aclnnStatus TransWeightToNz(GroupedMatmulParams &gmmParams, aclOpExecutor
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus CheckZeroShape(GroupedMatmulParams &params, uint64_t *workspaceSize) {
+static aclnnStatus CheckZeroShape(gmm::GroupedMatmulParams &params, uint64_t *workspaceSize) {
     bool isEmpty = true;
     for (size_t i = 0; i < params.x->Size(); ++i) {
         if (!((*params.x)[i]->IsEmpty())) {
@@ -1583,13 +1374,13 @@ static aclnnStatus CheckZeroShape(GroupedMatmulParams &params, uint64_t *workspa
     return ACLNN_SUCCESS;
 }
 
-static void SetParamsTensorEmpty(GroupedMatmulParams &params, aclOpExecutor *executor) {
+static void SetParamsTensorEmpty(gmm::GroupedMatmulParams &params, aclOpExecutor *executor) {
   aclTensorList *emptyBiasList = nullptr;
   DataType weightDtype = (*(params.weight))[0]->GetDataType();
   if(params.xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) {  // A8W4 MSD
     CreateEmptyTensor(aclDataType::ACL_FLOAT, params.biasOptional, emptyBiasList, executor);
   }
-  else { CreateEmptyTensor(BIAS_DTYPE.at(params.xDtype), params.biasOptional, emptyBiasList, executor); }
+  else { CreateEmptyTensor(gmm::BIAS_DTYPE.at(params.xDtype), params.biasOptional, emptyBiasList, executor); }
   aclTensorList *emptyScaleList = nullptr;
   CreateEmptyTensor(aclDataType::ACL_UINT64, params.scaleOptional, emptyScaleList, executor);
 
@@ -1637,8 +1428,7 @@ static aclnnStatus CheckOutputShape(const aclTensorList* l0Res, const aclTensorL
   return ACLNN_SUCCESS;
 }
 
-namespace {
-void SetTransposedTensorListContiguous(GroupedMatmulParams &params, aclOpExecutor *executorPtr)
+void SetTransposedTensorListContiguous(gmm::GroupedMatmulParams &params, aclOpExecutor *executorPtr)
 {
   if (params.transposeX) {
     std::vector<aclTensor*> xTensorList;
@@ -1661,9 +1451,9 @@ void SetTransposedTensorListContiguous(GroupedMatmulParams &params, aclOpExecuto
     }
   }
 }
-}
 
-static aclnnStatus ParamsDataContiguous(GroupedMatmulParams &params, aclOpExecutor *executorPtr) {
+
+static aclnnStatus ParamsDataContiguous(gmm::GroupedMatmulParams &params, aclOpExecutor *executorPtr) {
   CHECK_COND(DataContiguous(params.x, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Contiguous x failed.");  // make x contiguous
   CHECK_COND(DataContiguous(params.weight, executorPtr) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
@@ -1688,11 +1478,11 @@ static aclnnStatus ParamsDataContiguous(GroupedMatmulParams &params, aclOpExecut
   return ACLNN_SUCCESS;
 }
 
-static aclnnStatus GetGMMResultByL0Api(GroupedMatmulParams &params, uint64_t *workspaceSize, aclOpExecutor **executor) {
+static aclnnStatus GetGMMResultByL0Api(gmm::GroupedMatmulParams &params, uint64_t *workspaceSize, aclOpExecutor **executor) {
   auto uniqueExecutor = CREATE_EXECUTOR();  // fixed writen style, create OpExecutor
   aclOpExecutor *executorPtr = uniqueExecutor.get();
   CHECK_RET(executorPtr != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
-  CHECK_COND(BIAS_DTYPE.find(params.xDtype) != BIAS_DTYPE.cend(), ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(gmm::BIAS_DTYPE.find(params.xDtype) != gmm::BIAS_DTYPE.cend(), ACLNN_ERR_PARAM_INVALID,
              "GMM: Cannot find bias dtype match with xDtype[%s]", op::ToString(params.xDtype).GetString());
 
   SetParamsTensorEmpty(params, executorPtr);  // create empty tensorLists
@@ -1735,11 +1525,11 @@ static aclnnStatus GetGMMResultByL0Api(GroupedMatmulParams &params, uint64_t *wo
 
 static aclnnStatus PreCheckGroupType(int64_t splitItem, int64_t groupType) {
   // Intercept currently unsupported groupType
-  CHECK_COND(groupType != SPLIT_N, ACLNN_ERR_PARAM_INVALID, "Not support split n dim now, groupType can not be 1.");
-  CHECK_COND(groupType == SPLIT_M || groupType == SPLIT_K || groupType == NO_SPLIT, ACLNN_ERR_PARAM_INVALID,
+  CHECK_COND(groupType != gmm::SPLIT_N, ACLNN_ERR_PARAM_INVALID, "Not support split n dim now, groupType can not be 1.");
+  CHECK_COND(groupType == gmm::SPLIT_M || groupType == gmm::SPLIT_K || groupType == gmm::NO_SPLIT, ACLNN_ERR_PARAM_INVALID,
              "groupType only support -1/0/2 now, but given groupType is %ld", groupType);
   if (splitItem == X_SEPARATED || splitItem == NO_SEPARATED) {
-    CHECK_COND(groupType != NO_SPLIT, ACLNN_ERR_PARAM_INVALID, "When splitItem is 2/3, groupType can not be -1.");
+    CHECK_COND(groupType != gmm::NO_SPLIT, ACLNN_ERR_PARAM_INVALID, "When splitItem is 2/3, groupType can not be -1.");
   }
   return ACLNN_SUCCESS;
 }
@@ -1761,12 +1551,12 @@ static aclnnStatus CheckTransposeStatus(const aclTensorList *x, const aclTensorL
                                         bool &transposeWeight, int64_t groupType) {
   CHECK_COND((*x)[0] != nullptr, ACLNN_ERR_PARAM_INVALID, "x[0] is nullptr!");
   CHECK_COND((*weight)[0] != nullptr, ACLNN_ERR_PARAM_INVALID, "weight[0] is nullptr!");
-  if (groupType == SPLIT_K) {
-    transposeX = IsTransposeLastTwoDims((*x)[0]);  // check is transpose x
+  if (groupType == gmm::SPLIT_K) {
+    transposeX = gmm::IsTransposeLastTwoDims((*x)[0]);  // check is transpose x
     transposeWeight = CheckSpecialTranspose(weight);
-  } else if (groupType == SPLIT_M || groupType == NO_SPLIT) {
+  } else if (groupType == gmm::SPLIT_M || groupType == gmm::NO_SPLIT) {
     transposeX = CheckSpecialTranspose(x);
-    transposeWeight = IsTransposeLastTwoDims((*weight)[0]); // check is transpose w
+    transposeWeight = gmm::IsTransposeLastTwoDims((*weight)[0]); // check is transpose w
   }
   return ACLNN_SUCCESS;
 }
@@ -1777,7 +1567,7 @@ static aclnnStatus aclnnGroupedMatmulGetWorkspaceSizeCommon(const aclTensorList 
   const aclTensorList *perTokenScaleOptional, const aclIntArray *groupListOptional,
   const aclTensor *groupTensorOptional, const aclTensorList *activationInputOptional,
   const aclTensorList *activationQuantScaleOptional, const aclTensorList *activationQuantOffsetOptional,
-  int64_t splitItem, int64_t groupType, int64_t groupListType, int64_t actType, aclIntArray *tuningConfigOptional, GMMApiVersion apiVersion,
+  int64_t splitItem, int64_t groupType, int64_t groupListType, int64_t actType, aclIntArray *tuningConfigOptional, gmm::GMMApiVersion apiVersion,
   const aclTensorList *y, const aclTensorList *activationFeatureOutOptional,
   const aclTensorList *dynQuantScaleOutOptional, uint64_t *workspaceSize, aclOpExecutor **executor) {
   DataType xDtype = DataType::DT_UNDEFINED;
@@ -1787,12 +1577,12 @@ static aclnnStatus aclnnGroupedMatmulGetWorkspaceSizeCommon(const aclTensorList 
       break;
     }
   }
-  bool isSingleWeight = (weight->Size() == 1 && groupType != NO_SPLIT);
+  bool isSingleWeight = (weight->Size() == 1 && groupType != gmm::NO_SPLIT);
   bool transposeX;
   bool transposeWeight;
   CHECK_COND(CheckTransposeStatus(x, weight, transposeX, transposeWeight, groupType) == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "CheckTransposeStatus failed!");
-  GroupedMatmulParams gmmParams{x, weight, biasOptional, groupListOptional, groupTensorOptional, scaleOptional,
+  gmm::GroupedMatmulParams gmmParams{x, weight, biasOptional, groupListOptional, groupTensorOptional, scaleOptional,
                                 offsetOptional, antiquantScaleOptional, antiquantOffsetOptional, perTokenScaleOptional,
                                 activationInputOptional, activationQuantScaleOptional, activationQuantOffsetOptional,
                                 splitItem, groupListType, actType, transposeWeight, transposeX, isSingleWeight,
@@ -1812,6 +1602,7 @@ static aclnnStatus aclnnGroupedMatmulGetWorkspaceSizeCommon(const aclTensorList 
   aclnnStatus ret = GetGMMResultByL0Api(gmmParams, workspaceSize, executor);
 
   return ret;
+}
 }
 
 aclnnStatus CheckCommonParam(const aclTensorList *x , const aclTensorList *weight,
@@ -1861,7 +1652,7 @@ aclnnStatus aclnnGroupedMatmulV5GetWorkspaceSize(const aclTensorList *x, const a
                                                   perTokenScaleOptional, nullptr, groupListOptional,
                                                   activationInputOptional, activationQuantScaleOptional,
                                                   activationQuantOffsetOptional, splitItem, groupType, groupListType,
-                                                  actType, tuningConfigOptional, GMMApiVersion::V5, out, activationFeatureOutOptional,
+                                                  actType, tuningConfigOptional, gmm::GMMApiVersion::V5, out, activationFeatureOutOptional,
                                                   dynQuantScaleOutOptional, workspaceSize, executor);
 }
 
@@ -1894,8 +1685,9 @@ aclnnStatus aclnnGroupedMatmulV4GetWorkspaceSize(const aclTensorList *x, const a
                                                   perTokenScaleOptional, nullptr, groupListOptional,
                                                   activationInputOptional, activationQuantScaleOptional,
                                                   activationQuantOffsetOptional, splitItem, groupType, groupListType,
-                                                  actType, nullptr, GMMApiVersion::V4, out, activationFeatureOutOptional,
-                                                  dynQuantScaleOutOptional, workspaceSize, executor);
+                                                  actType, nullptr, gmm::GMMApiVersion::V4, out,
+                                                  activationFeatureOutOptional, dynQuantScaleOutOptional, workspaceSize,
+                                                  executor);
 }
 
 aclnnStatus aclnnGroupedMatmulV3GetWorkspaceSize(const aclTensorList *x, const aclTensorList *weight,
@@ -1923,8 +1715,8 @@ aclnnStatus aclnnGroupedMatmulV3GetWorkspaceSize(const aclTensorList *x, const a
   return aclnnGroupedMatmulGetWorkspaceSizeCommon(x, weight, biasOptional, scaleOptional, offsetOptional,
                                                   antiquantScaleOptional, antiquantOffsetOptional, nullptr, nullptr,
                                                   groupListOptional, nullptr, nullptr, nullptr, splitItem, groupType,
-                                                  0, 0, nullptr, GMMApiVersion::V3, y, nullptr, nullptr, workspaceSize,
-                                                  executor);
+                                                  0, 0, nullptr, gmm::GMMApiVersion::V3, y, nullptr, nullptr,
+                                                  workspaceSize, executor);
 }
 
 aclnnStatus aclnnGroupedMatmulV2GetWorkspaceSize(const aclTensorList *x, const aclTensorList *weight,
@@ -1948,7 +1740,7 @@ aclnnStatus aclnnGroupedMatmulV2GetWorkspaceSize(const aclTensorList *x, const a
   return aclnnGroupedMatmulGetWorkspaceSizeCommon(x, weight, biasOptional, scaleOptional, offsetOptional,
                                                   antiquantScaleOptional, antiquantOffsetOptional, nullptr,
                                                   groupListOptional, nullptr, nullptr, nullptr, nullptr, splitItem,
-                                                  groupType, 0, 0, nullptr, GMMApiVersion::V2, y, nullptr, nullptr,
+                                                  groupType, 0, 0, nullptr, gmm::GMMApiVersion::V2, y, nullptr, nullptr,
                                                   workspaceSize, executor);
 }
 
@@ -1988,7 +1780,7 @@ aclnnStatus aclnnGroupedMatmulGetWorkspaceSize(const aclTensorList *x, const acl
   return aclnnGroupedMatmulGetWorkspaceSizeCommon(x, weight, biasOptional, scaleOptional, offsetOptional,
                                                   antiquantScaleOptional, antiquantOffsetOptional, nullptr,
                                                   groupListOptional, nullptr, nullptr, nullptr, nullptr, splitItem,
-                                                  groupType, 0, 0, nullptr, GMMApiVersion::V1, y, nullptr, nullptr,
+                                                  groupType, 0, 0, nullptr, gmm::GMMApiVersion::V1, y, nullptr, nullptr,
                                                   workspaceSize, executor);
 }
 

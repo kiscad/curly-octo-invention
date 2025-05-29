@@ -29,11 +29,11 @@ typedef enum {
  * @domain aclnn_ops_infer
  *
  * @param [in] x:
- * 表示公式中的x，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、FLOAT8_E4M3、FLOAT8_E5M2数据类型，数据格式支持ND，支持的最大长度为128个。
+ * 表示公式中的x，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、FLOAT8_E4M3、FLOAT8_E5M2、HIFLOAT8数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] weight:
- * 表示公式中的weight，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4、FLOAT8_E4M3、FLOAT8_E5M2数据类型，数据格式支持ND，支持的最大长度为128个。
+ * 表示公式中的weight，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4、FLOAT8_E4M3、FLOAT8_E5M2、HIFLOAT8数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] biasOptional:
- * 表示公式中的bias，数据类型支持FLOAT16、FLOAT32、INT32数据类型，数据格式支持ND，支持的最大长度为128个。
+ * 表示公式中的bias，数据类型支持FLOAT16、FLOAT32、INT32、BFLOAT16数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] scaleOptional:
  * 表示量化参数，数据类型支持UINT64、BFLOAT16、FLOAT32、FLOAT8_E8M0数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] offsetOptional: 表示量化参数，数据类型支持FLOAT32数据类型，数据格式支持ND，支持的最大长度为128个。

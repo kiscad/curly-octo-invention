@@ -20,17 +20,23 @@ target_sources(op_host_aclnnExc PRIVATE
 
 target_sources(opapi PRIVATE
         grouped_matmul.cpp
+        aclnn_grouped_matmul_util.cpp
+        aclnn_grouped_matmul_910_95_checker.cpp
         aclnn_grouped_matmul.cpp
 )
 
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(aclnn_ops_train PRIVATE
         grouped_matmul.cpp
+        aclnn_grouped_matmul_util.cpp
+        aclnn_grouped_matmul_910_95_checker.cpp
         aclnn_grouped_matmul.cpp
     )
 
     target_sources(aclnn_ops_infer PRIVATE
         grouped_matmul.cpp
+        aclnn_grouped_matmul_util.cpp
+        aclnn_grouped_matmul_910_95_checker.cpp
         aclnn_grouped_matmul.cpp
     )
 endif ()
@@ -51,7 +57,10 @@ target_sources(opsproto PRIVATE
         grouped_matmul_proto.cpp
 )
 
-file(GLOB _GMM_Aclnn_header "${CMAKE_CURRENT_SOURCE_DIR}/aclnn_grouped_matmul*.h")
+file(GLOB _GMM_Aclnn_header
+        ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_grouped_matmul_util.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_grouped_matmul_910_95_checker.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_grouped_matmul*.h)
 
 install(FILES ${_GMM_Aclnn_header}
         DESTINATION ${ACLNN_INC_INSTALL_DIR} OPTIONAL
