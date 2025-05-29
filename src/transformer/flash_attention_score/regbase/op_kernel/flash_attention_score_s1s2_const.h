@@ -276,7 +276,7 @@ public:
                                                      pseMode, hasAtten, hasDrop, s2NonSplit);
     constexpr static auto stcMm1Cfg = matmul::GetMatmulApiTiling<a1Type, b1Type, c1Type, bias1Type>(mm1Cfg);
     matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, stcMm1Cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-        ConstPolicySelector<IsSameType<INPUT_T, float>::value, dTemplateType, s2TemplateType, s1TemplateType,
+        Bmm1ConstPolicySelector<IsSameType<INPUT_T, float>::value, dTemplateType, s2TemplateType, s1TemplateType,
             ContainOptionalInput(pseMode, hasAtten, hasDrop) || IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
             IsSameType<INPUT_T, hifloat8_t>::value, s2NonSplit>::template Result> bmm1;
 
@@ -969,7 +969,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetS2Lo
             } else if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
                 this->s2StartIdx = 0;
                 this->s2EndIdx = Max(s1BaseSize * (this->s1oIdx + 1) - constInfo.s1Size + constInfo.s2Size,
-                                    ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
+                                     ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
                 if (this->s2EndIdx <= this->s2StartIdx) {
                     // 无效行场景至少要算一个基本块
                     this->s2EndIdx = s2BaseSize;
@@ -1332,10 +1332,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetTndP
                 } else {
                     if (multiCoreInnerIdxNext >= actualS1Outersize) {
                         s2EndIdxNext = Max((s1oIdxNext + 1) * this->s1BaseSize - actualS1Len + actualS2Len,
-                                       ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx + 1]);
+                                           ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx + 1]);
                     } else {
                         s2EndIdxNext = Max((s1oIdxNext + 1) * this->s1BaseSize - actualS1Len + actualS2Len,
-                                       ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
+                                           ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
                     }
                     s2EndIdxNext = Min(s2EndIdxNext, actualS2Len);
                 }
@@ -1388,7 +1388,7 @@ __aicore__ inline uint64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Com
             s2NextEndIdx = 0;
         } else {
             s2NextEndIdx = Max(s1BaseSize - constInfo.s1Size + constInfo.s2Size,
-                                ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx + 1]);
+                               ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx + 1]);
             s2NextEndIdx = CeilDiv(s2NextEndIdx, s2BaseSize) * s2BaseSize;
             s2NextEndIdx = Min(s2NextEndIdx, s2BaseSize);
         }
@@ -1457,13 +1457,12 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
     RunInfo &runInfo, FAFlagData &flag, bool isLast)
 {
     if constexpr (useDn) {
+        // 硬件限制，splitN场景需要32对齐
         this->bmm1.SetTail(runInfo.s2RealSize, runInfo.s1RealSizeAlign32, constInfo.dSize);
         flag.mOrNAdditionalSize = runInfo.s1RealSizeAlign32 - runInfo.s1RealSize;
     } else {
-        // tailM只能为偶数，所以这要做2对齐处理，但是实际M是奇数，所以需要将补出来的额外大小通过mAddionalSize传递给搬运模块
-        int32_t s1RealSizeAlign2 = ((runInfo.s1RealSize + 1) >> 1 << 1);
-        this->bmm1.SetTail(s1RealSizeAlign2, runInfo.s2RealSize, constInfo.dSize);
-        flag.mOrNAdditionalSize = s1RealSizeAlign2 - runInfo.s1RealSize;
+        // splitM场景mm内部2对齐
+        this->bmm1.SetTail(runInfo.s1RealSize, runInfo.s2RealSize, constInfo.dSize);
     }
 
     this->Bmm1SetTensorA(runInfo);

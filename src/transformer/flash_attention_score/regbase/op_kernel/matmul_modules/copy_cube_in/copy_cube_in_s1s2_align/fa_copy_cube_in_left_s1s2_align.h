@@ -63,7 +63,7 @@ public:
                 aGlobal.SetGlobalBuffer(srcGlobalAddr_);
                 Nd2NzParams nd2nzParams;
                 nd2nzParams.ndNum = 1;
-                nd2nzParams.nValue = tileHeight - flag.mOrNAdditionalSize;
+                nd2nzParams.nValue = tileHeight;
                 nd2nzParams.dValue = tileWidth;
                 nd2nzParams.srcNdMatrixStride = 0;
                 nd2nzParams.srcDValue = MATMUL_MODULE(CopyCubeInParams)->GetOrgWidth();

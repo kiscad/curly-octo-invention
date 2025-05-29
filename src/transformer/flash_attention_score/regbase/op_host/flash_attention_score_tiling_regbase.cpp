@@ -2394,7 +2394,7 @@ protected:
             }
         }
         if (preTokens >= s2Size && nextTokens == 0) {
-            preTokens = s1Size;
+            preTokens = s2Size;
             nextTokens = 0;
             sparseType = SparseEnum::RIGHT_DOWN_CAUSAL;
         } else {
