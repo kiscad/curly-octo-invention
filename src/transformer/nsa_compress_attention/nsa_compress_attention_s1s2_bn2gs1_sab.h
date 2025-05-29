@@ -489,7 +489,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
                 selectShapeInfo.firstAxis = (uint32_t)extraInfo.vec1S1RealSize;
                 selectShapeInfo.srcLastAxis = (uint32_t)extraInfo.s2RealSizeAlign64;
                 selectShapeInfo.maskLastAxis = (uint32_t)this->tilingData->inputParams.alignedS2;
-                AscendC::SelectWithBytesMask(mm1ResultLocal, mm1ResultLocal, (T)-10000.0, attenMaskLocal, softmaxTmpLocal, selectShapeInfo);
+                AscendC::SelectWithBytesMask(mm1ResultLocal, mm1ResultLocal, this->negativeFloatScalar, attenMaskLocal, softmaxTmpLocal, selectShapeInfo);
                 AscendC::PipeBarrier<PIPE_V>();
             }
 
