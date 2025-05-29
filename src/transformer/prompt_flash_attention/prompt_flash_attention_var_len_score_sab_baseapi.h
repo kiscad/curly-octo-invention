@@ -80,7 +80,7 @@ __aicore__ inline void PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE,
     __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope, __gm__ uint8_t *attentionOut, 
     __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace, const TILING_TYPE *__restrict tiling, TPipe *tPipe)
 {
-    this->InitInput(query, key, value, queryRope, keyRope, attenMask, attentionOut, workspace, tiling, tPipe); // gm设置
+    this->InitInput(query, key, value, queryRope, keyRope, attenMask, attentionOut, softmaxLse, workspace, tiling, tPipe); // gm设置
     this->ComputeConstexpr();
     qListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengths);
     kvListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengthsKv);
@@ -100,6 +100,23 @@ __aicore__ inline void PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE,
                 }
                 AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD2],
                                             actualS1Len * this->n2GD2, static_cast<INPUT_T>(0.0));
+            }
+        }
+
+        if (this->tilingData->PFAinputParams.isSoftMaxLseEnable) {
+            SyncAll(); // synchronize for attentionOutGm
+            int64_t tmpBlockIdx = GetBlockIdx();
+            const int64_t totalSoftMaxLseOutputSize = ((__gm__ int64_t *)actualSeqQlenAddr)[this->tilingData->PFAinputParams.bSize - 1] * this->n2G;
+            int64_t coreNum = this->tilingData->PFAmultiCoreParams.coreNum;
+            if (coreNum != 0 && tmpBlockIdx < coreNum) {
+                int64_t singleCoreLseSize = totalSoftMaxLseOutputSize / coreNum;
+                if (tmpBlockIdx == coreNum - 1) {
+                    singleCoreLseSize += totalSoftMaxLseOutputSize % coreNum;
+                }
+                const int64_t singleCoreLseSizeFinal = singleCoreLseSize;
+                AscendC::InitOutput<float>(this->softmaxLseGm[tmpBlockIdx * (totalSoftMaxLseOutputSize / coreNum)],
+                                            singleCoreLseSizeFinal, static_cast<float>(3e+99)); // 3e+99:set the value of invalid batch to inf
+                SyncAll(); // synchronize for softmaxLseGm
             }
         }
     }
@@ -162,7 +179,7 @@ __aicore__ inline void PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE,
     this->mm1RopeKb = this->n2RopeD;
     this->mm2Kb = this->n2D2;
 
-    if (this->cubeS1BaseSize > 256) {
+    if (this->cubeS1BaseSize > 256 || this->tilingData->PFAinputParams.isSoftMaxLseEnable) {
         this->softmaxReduceSize = 1;
     }
 

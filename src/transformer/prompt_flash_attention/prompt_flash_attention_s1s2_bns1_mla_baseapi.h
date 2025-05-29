@@ -9,7 +9,7 @@
  */
 
 /*!
-* \file prompt_flash_attention_s1s2_bns1_mla.h
+* \file prompt_flash_attention_s1s2_bns1_mla_baseapi.h
 * \brief
 */
 
@@ -35,8 +35,8 @@ public:
     __aicore__ inline MlaS1s2Bn2gs1SameABBaseApi(){};
 
     __aicore__ inline void Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
-                                __gm__ uint8_t *attenMask,
-                                __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
+                                __gm__ uint8_t *attenMask, __gm__ uint8_t *attentionOut, 
+                                __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace,
                                 const TILING_TYPE *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void Process();
 
@@ -58,7 +58,7 @@ protected:
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
                                      __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope,
                                      __gm__ uint8_t *attenMask, __gm__ uint8_t *attentionOut,
-                                     __gm__ uint8_t *workspace,
+                                     __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace,
                                     const TILING_TYPE *__restrict tiling, TPipe *tPipe);
     __aicore__ inline uint64_t CalcBmm2TensorBGmOffset(const SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void NdToNz(SplitSameABExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
@@ -133,6 +133,7 @@ protected:
     TBuf<> softmaxSumBuf[2];
     TBuf<> softmaxExpBuf[2];
     TBuf<> softmaxMaxBuf;
+    TBuf<> softmaxLseBuf;
     TBuf<> commonTBuf; // common的复用空间
     TBuf<> softmaxTempBuf;
 
@@ -249,6 +250,7 @@ protected:
     GlobalTensor<INPUT_T> kRopeGm;
     GlobalTensor<INPUT_T> valueGm;
     GlobalTensor<INPUT_T> attentionOutGm;
+    GlobalTensor<float> softmaxLseGm;
     GlobalTensor<uint8_t> attenMaskGmInt;
 
     int64_t attenMaskOffsetPre = 0;
@@ -259,12 +261,12 @@ template <typename TILING_TYPE, ImplModeEnum implMode, LayOutTypeEnum layOutType
 __aicore__ inline void
 MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
                                 bmm1Format, mmPolicyType>::Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
-                                                __gm__ uint8_t *attenMask,
-                                                __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
+                                                __gm__ uint8_t *attenMask, __gm__ uint8_t *attentionOut, 
+                                                __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace,
                                                 const TILING_TYPE *__restrict tiling,
                                                 TPipe *tPipe)
 {
-    this->InitInput(query, key, value, nullptr, nullptr, attenMask, attentionOut, workspace, tiling, tPipe); // gm设置
+    this->InitInput(query, key, value, nullptr, nullptr, attenMask, attentionOut, softmaxLse, workspace, tiling, tPipe); // gm设置
 
     this->ComputeConstexpr();
     this->InitBuffer();
@@ -279,6 +281,7 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
                                                         __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope,
                                                         __gm__ uint8_t *attenMask,
                                                         __gm__ uint8_t *attentionOut,
+                                                        __gm__ uint8_t *softmaxLse,
                                                         __gm__ uint8_t *workspace,
                                                         const TILING_TYPE *__restrict tiling,
                                                         TPipe *tPipe)
@@ -319,6 +322,9 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
     this->kRopeGm.SetGlobalBuffer((__gm__ INPUT_T *)keyRope);
     this->attenMaskGmInt.SetGlobalBuffer((__gm__ uint8_t *)attenMask);
     this->attentionOutGm.SetGlobalBuffer((__gm__ INPUT_T *)attentionOut);
+    if (this->tilingData->PFAinputParams.isSoftMaxLseEnable) {
+        this->softmaxLseGm.SetGlobalBuffer((__gm__ float *)softmaxLse);
+    }
 
     // 补齐到512， 统一按T处理
     int64_t mm1ResultSize = cubeS1BaseSize * s2BaseSize;
@@ -409,7 +415,9 @@ __aicore__ inline void MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutT
         this->pipe->InitBuffer(this->softmaxSumBuf[0], vecS1BaseSize * 4 * this->softmaxReduceSize);  // 2k
         this->pipe->InitBuffer(this->softmaxSumBuf[1], vecS1BaseSize * 4 * this->softmaxReduceSize);  // 2k
         this->pipe->InitBuffer(this->softmaxMaxBuf, vecS1BaseSize * 4 * this->softmaxReduceSize);     // 2k
-
+        if (this->tilingData->PFAinputParams.isSoftMaxLseEnable) {
+            this->pipe->InitBuffer(this->softmaxLseBuf, vecS1BaseSize * 4 * this->softmaxReduceSize); // 2k
+        }
         this->pipe->InitBuffer(this->softmaxExpBuf[0], vecS1BaseSize * 4 * this->softmaxReduceSize);  // 2k
         this->pipe->InitBuffer(this->softmaxExpBuf[1], vecS1BaseSize * 4 * this->softmaxReduceSize);  // 2k
         if (this->softmaxReduceSize == 1) {
@@ -1482,6 +1490,33 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
                 }
             }
         }
+    }
+    if (this->tilingData->PFAinputParams.isSoftMaxLseEnable &&
+        loopIdx == extraInfo.realSplitN - 1 && extraInfo.s2LoopCount == extraInfo.s2LoopLimit) {
+        extraInfo.softmaxLseOffset =
+            (extraInfo.s1SizeAcc * this->n2G +
+             extraInfo.n2oIdx * this->tilingData->PFAinputParams.gSize +
+             extraInfo.goIdx + extraInfo.s1oIdx * this->cubeS1BaseSize *
+             this->n2G + extraInfo.vecCoreOffset * this->n2G) * static_cast<int64_t>(1);
+        LocalTensor<T> lseTensor = this->softmaxLseBuf.template Get<T>();
+        LocalTensor<T> maxTensor = this->softmaxMaxBuf.template Get<T>();
+        LocalTensor<T> sumTensor = this->softmaxSumBuf[extraInfo.multiCoreInnerIdxMod2].template Get<T>();
+        pipe_barrier(PIPE_V);
+        Log(lseTensor, sumTensor, extraInfo.s1RealSize);
+        pipe_barrier(PIPE_V);
+        Add(lseTensor, lseTensor, maxTensor, extraInfo.s1RealSize);
+        LocalTensor<T> softmaxTemp = this->softmaxTempBuf.template Get<T>();
+        pipe_barrier(PIPE_V);
+        Brcb(softmaxTemp, lseTensor, (extraInfo.s1RealSize + 7) / 8, {1, 8});
+        event_t eventIdVToMte3 = static_cast<event_t>(GetTPipePtr() -> FetchEventID(HardEvent::V_MTE3));
+        SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+        WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
+        DataCopyParams dataCopyParams;
+        dataCopyParams.blockCount = extraInfo.s1RealSize;
+        dataCopyParams.blockLen = sizeof(T);
+        dataCopyParams.srcStride = 0;
+        dataCopyParams.dstStride = (this->n2G - 1) * sizeof(T);
+        DataCopyPad(this->softmaxLseGm[extraInfo.softmaxLseOffset], softmaxTemp, dataCopyParams);
     }
 }
 
