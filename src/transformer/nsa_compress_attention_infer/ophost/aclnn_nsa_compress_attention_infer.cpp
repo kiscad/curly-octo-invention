@@ -102,7 +102,6 @@ aclnnStatus aclnnNsaCompressAttentionInferGetWorkspaceSize(
     uint64_t *workspaceSize,
     aclOpExecutor **executor)
 {
-    std::cout << "start GetWorkspaceSize ..." << std::endl;
     CHECK_RET(nsaCompressAttentionInferCheckNsaParam(query, key, value, blockTableOptional,
         actualCmpKvSeqLenOptional, layoutOptional, output, topKOutput, 
     workspaceSize) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
@@ -133,7 +132,6 @@ aclnnStatus aclnnNsaCompressAttentionInferGetWorkspaceSize(
 
     CHECK_RET(nsaCompressAttentionInferContiguous(query, key, value, attentionMaskOptional, blockTableOptional, topKMaskOptional, l0Executor) == ACLNN_SUCCESS,
               ACLNN_ERR_INNER_NULLPTR);
-    std::cout << "start l0op::NsaCompressAttentionInfer..." << std::endl;
     string inputLayoutStr = op::ToString(layoutOptional).GetString();
     auto l0NsaCompressAttentionInferOuts = l0op::NsaCompressAttentionInfer(
         query, key, value, attentionMaskOptional, blockTableOptional,
