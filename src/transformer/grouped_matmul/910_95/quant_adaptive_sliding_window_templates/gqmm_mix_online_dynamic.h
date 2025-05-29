@@ -77,11 +77,13 @@ protected:
     __aicore__ inline void MMCompute();
     __aicore__ inline void DequantCompute();
     __aicore__ inline void End();
-    __aicore__ inline void VFDoDequantWithPertoken(__ubuf__ yType *dequantOutInUbAddr, __ubuf__ l0cType *l0cOutUbAddr,
-                                                   uint64_t offsetPtScale, uint16_t mSize);
-    __aicore__ inline void VFDoDequantWithoutPertoken(__ubuf__ yType *dequantOutInUbAddr,
-                                                      __ubuf__ l0cType *l0cOutUbAddr, uint16_t mSize);
-    template <bool isPertensor, bool isPertoken, bool isBiasEpilogue>
+    __aicore__ inline void VFDoDequantWithAPertoken(__ubuf__ yType *dequantOutInUbAddr, __ubuf__ l0cType *l0cOutUbAddr,
+                                                    uint64_t offsetPtScale, uint16_t mSize);
+    __aicore__ inline void VFDoDequantWithAPertensor(__ubuf__ yType *dequantOutInUbAddr, __ubuf__ l0cType *l0cOutUbAddr,
+                                                     uint16_t mSize);
+    __aicore__ inline void VFDoDequantWithoutAScale(__ubuf__ yType *dequantOutInUbAddr, __ubuf__ l0cType *l0cOutUbAddr,
+                                                    uint16_t mSize);
+    template <bool isPertensor, QuantUtils::QuantMode aQuantMode, bool isBiasEpilogue>
     __aicore__ inline void VFDoDequant(__ubuf__ yType *dst, __ubuf__ l0cType *l0cOut, __ubuf__ scaleType *scale,
                                        __ubuf__ ptScaleType *perTokenScale, __ubuf__ biasType *bias, uint16_t mSize,
                                        uint16_t nSize);
@@ -117,6 +119,7 @@ protected:
     uint32_t subBlockIdx_;
     int32_t preOffset_;
     float scaleScalar_;
+    float perTokenScaleScalar_;
     uint32_t groupNum_;
     int8_t groupType_;
     uint8_t groupListType_;
@@ -255,6 +258,9 @@ __aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::Upd
     } else {
         scaleBGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<scaleType>(0, scaleTensorPtr_) +
                                       block_.params_.wScaleGroupAddrOffset);
+    }
+    if (gmmQuantParams_->aQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE)) {
+        perTokenScaleScalar_ = *((__gm__ ptScaleType *)perTokenScalePtr_ + groupIdx);
     }
     yGlobal_.SetGlobalBuffer(GROUPED_MATMUL::GetTensorAddr<yType>(0, yTensorPtr_) + block_.params_.cGroupAddrOffset);
 }
@@ -455,11 +461,22 @@ __aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::Deq
         __ubuf__ l0cType *l0cOutUbAddr = (__ubuf__ l0cType *)l0cOutUb_.GetPhyAddr();
         l0cOutUbAddr = l0cOutUbAddr + offsetL0c;
 
-        if (gmmQuantParams_->aQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTOKEN_MODE)) {
-            uint64_t offsetPtScale = i * mSizeForOnce;
-            VFDoDequantWithPertoken(dequantOutInUbAddr, l0cOutUbAddr, offsetPtScale, mSize);
-        } else {
-            VFDoDequantWithoutPertoken(dequantOutInUbAddr, l0cOutUbAddr, mSize);
+        switch (gmmQuantParams_->aQuantMode) {
+            case (static_cast<uint32_t>(QuantUtils::QuantMode::PERTOKEN_MODE)):
+                {
+                    uint64_t offsetPtScale = i * mSizeForOnce;
+                    VFDoDequantWithAPertoken(dequantOutInUbAddr, l0cOutUbAddr, offsetPtScale, mSize);
+                    break;
+                }
+            case (static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE)):
+                {
+                    VFDoDequantWithAPertensor(dequantOutInUbAddr, l0cOutUbAddr, mSize);
+                    break;
+                }
+            default:
+                {
+                    VFDoDequantWithoutAScale(dequantOutInUbAddr, l0cOutUbAddr, mSize);
+                }
         }
         vecQueOut_.EnQue<yType>(dequantOutInUB);
         // mmDequant result: UB -> GM
@@ -560,26 +577,27 @@ __aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::Fre
 }
 
 LOCAL_TEMPLATE_CLASS_MIX_PARAMS
-__aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFDoDequantWithPertoken(
+__aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFDoDequantWithAPertoken(
     __ubuf__ yType *dequantOutInUbAddr, __ubuf__ l0cType *l0cOutUbAddr, uint64_t offsetPtScale, uint16_t mSize)
 {
     __ubuf__ ptScaleType *ptScaleUbAddr = (__ubuf__ ptScaleType *)ptScaleUb_.GetPhyAddr();
     ptScaleUbAddr = ptScaleUbAddr + offsetPtScale;
     if (!isBiasEpilogue_) {
         if (gmmQuantParams_->bQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE)) {
-            VFDoDequant<true, true, false>(dequantOutInUbAddr, l0cOutUbAddr, nullptr, ptScaleUbAddr, nullptr, mSize,
-                                           block_.params_.singleCoreN);
+            VFDoDequant<true, QuantUtils::QuantMode::PERTOKEN_MODE, false>(
+                dequantOutInUbAddr, l0cOutUbAddr, nullptr, ptScaleUbAddr, nullptr, mSize, block_.params_.singleCoreN);
         } else {
-            VFDoDequant<false, true, false>(dequantOutInUbAddr, l0cOutUbAddr,
-                                            (__ubuf__ scaleType *)scaleUb_.GetPhyAddr(), ptScaleUbAddr, nullptr, mSize,
-                                            block_.params_.singleCoreN);
+            VFDoDequant<false, QuantUtils::QuantMode::PERTOKEN_MODE, false>(
+                dequantOutInUbAddr, l0cOutUbAddr, (__ubuf__ scaleType *)scaleUb_.GetPhyAddr(), ptScaleUbAddr, nullptr,
+                mSize, block_.params_.singleCoreN);
         }
     } else {
         if (gmmQuantParams_->bQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE)) {
-            VFDoDequant<true, true, true>(dequantOutInUbAddr, l0cOutUbAddr, nullptr, ptScaleUbAddr,
-                                          (__ubuf__ biasType *)biasUb_.GetPhyAddr(), mSize, block_.params_.singleCoreN);
+            VFDoDequant<true, QuantUtils::QuantMode::PERTOKEN_MODE, true>(
+                dequantOutInUbAddr, l0cOutUbAddr, nullptr, ptScaleUbAddr, (__ubuf__ biasType *)biasUb_.GetPhyAddr(),
+                mSize, block_.params_.singleCoreN);
         } else {
-            VFDoDequant<false, true, true>(
+            VFDoDequant<false, QuantUtils::QuantMode::PERTOKEN_MODE, true>(
                 dequantOutInUbAddr, l0cOutUbAddr, (__ubuf__ scaleType *)scaleUb_.GetPhyAddr(), ptScaleUbAddr,
                 (__ubuf__ biasType *)biasUb_.GetPhyAddr(), mSize, block_.params_.singleCoreN);
         }
@@ -587,19 +605,29 @@ __aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFD
 }
 
 LOCAL_TEMPLATE_CLASS_MIX_PARAMS
-__aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFDoDequantWithoutPertoken(
+__aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFDoDequantWithAPertensor(
+    __ubuf__ yType *dequantOutInUbAddr, __ubuf__ l0cType *l0cOutUbAddr, uint16_t mSize)
+{
+    VFDoDequant<false, QuantUtils::QuantMode::PERTENSOR_MODE, false>(
+        dequantOutInUbAddr, l0cOutUbAddr, (__ubuf__ scaleType *)scaleUb_.GetPhyAddr(), nullptr, nullptr, mSize,
+        block_.params_.singleCoreN);
+}
+
+LOCAL_TEMPLATE_CLASS_MIX_PARAMS
+__aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFDoDequantWithoutAScale(
     __ubuf__ yType *dequantOutInUbAddr, __ubuf__ l0cType *l0cOutUbAddr, uint16_t mSize)
 {
     if (!isBiasEpilogue_) {
-        VFDoDequant<false, false, false>(dequantOutInUbAddr, l0cOutUbAddr, (__ubuf__ scaleType *)scaleUb_.GetPhyAddr(),
-                                         nullptr, nullptr, mSize, block_.params_.singleCoreN);
+        VFDoDequant<false, QuantUtils::QuantMode::DEFAULT, false>(dequantOutInUbAddr, l0cOutUbAddr,
+                                                                  (__ubuf__ scaleType *)scaleUb_.GetPhyAddr(), nullptr,
+                                                                  nullptr, mSize, block_.params_.singleCoreN);
     } else {
         if (gmmQuantParams_->bQuantMode == static_cast<uint32_t>(QuantUtils::QuantMode::PERTENSOR_MODE)) {
-            VFDoDequant<true, false, true>(dequantOutInUbAddr, l0cOutUbAddr, nullptr, nullptr,
-                                           (__ubuf__ biasType *)biasUb_.GetPhyAddr(), mSize,
-                                           block_.params_.singleCoreN);
+            VFDoDequant<true, QuantUtils::QuantMode::DEFAULT, true>(dequantOutInUbAddr, l0cOutUbAddr, nullptr, nullptr,
+                                                                    (__ubuf__ biasType *)biasUb_.GetPhyAddr(), mSize,
+                                                                    block_.params_.singleCoreN);
         } else {
-            VFDoDequant<false, false, true>(
+            VFDoDequant<false, QuantUtils::QuantMode::DEFAULT, true>(
                 dequantOutInUbAddr, l0cOutUbAddr, (__ubuf__ scaleType *)scaleUb_.GetPhyAddr(), nullptr,
                 (__ubuf__ biasType *)biasUb_.GetPhyAddr(), mSize, block_.params_.singleCoreN);
         }
@@ -607,7 +635,7 @@ __aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFD
 }
 
 LOCAL_TEMPLATE_CLASS_MIX_PARAMS
-template <bool isPertensor, bool isPertoken, bool isBiasEpilogue>
+template <bool isPertensor, QuantUtils::QuantMode aQuantMode, bool isBiasEpilogue>
 __aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFDoDequant(
     __ubuf__ yType *dst, __ubuf__ l0cType *l0cOut, __ubuf__ scaleType *scale, __ubuf__ ptScaleType *perTokenScale,
     __ubuf__ biasType *bias, uint16_t mSize, uint16_t nSize)
@@ -655,7 +683,9 @@ __aicore__ inline void GQmmMixRegbaseKernel<LOCAL_TEMPLATE_FUNC_MIX_PARAMS>::VFD
                     MicroAPI::Mul(mulScaleOutReg, castSrcOutReg, castScaleReg, maskN);
                 }
                 // out * perTokenScale
-                if constexpr (isPertoken) {
+                if constexpr (aQuantMode == QuantUtils::QuantMode::PERTENSOR_MODE) {
+                    AscendC::MicroAPI::Muls(mulPtScaleOutReg, mulScaleOutReg, perTokenScaleScalar_, maskN);
+                } else if constexpr (aQuantMode == QuantUtils::QuantMode::PERTOKEN_MODE) {
                     MicroAPI::DataCopy<ptScaleType, MicroAPI::LoadDist::DIST_BRC_B32>(perTokenScaleReg,
                                                                                       perTokenScale + mIdx);
                     MicroAPI::Mul(mulPtScaleOutReg, mulScaleOutReg, perTokenScaleReg, maskN);
