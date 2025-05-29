@@ -4,13 +4,14 @@
 
 ## 支持的产品型号
 
-Atlas A2 训练系列产品
+  -   Atlas A2 训练系列产品
+  -   Atlas A3 训练系列产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
 ## 功能说明
 
-- 算子功能：训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。**跟[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)的区别是该接口支持query/key多输入，即query、queryRope、key和keyRope作为输入。非多输入场景使用[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)或其他接口。**。
+- 算子功能：训练场景下，使用FlashAttention算法实现self-attention（自注意力）的计算。跟[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)的区别是该接口支持query/key多输入，即query、queryRope、key和keyRope作为输入。非多输入场景使用[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)或其他接口。
 - 计算公式：
 
    注意力的正向计算公式如下：
@@ -38,15 +39,15 @@ Atlas A2 训练系列产品
 
 - **参数说明：**
   
-  - query（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BFLOAT16，数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
-  - queryRope（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BFLOAT16，数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
-  - key（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
-  - keyRope（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
+  - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入query，数据类型支持BFLOAT16，数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
+  - queryRope（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入queryRope，数据类型支持BFLOAT16，数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
+  - key（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入key，数据类型支持BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
+  - keyRope（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入keyRope，数据类型支持BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - value（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BFLOAT16，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - realShiftOptional（aclTensor\*，计算输入）：必须为nullptr。
   
   - dropMaskOptional（aclTensor\*，计算输入）：必须为nullptr。
-  - paddingMaskOptional（aclTensor\*，计算输入）：**预留参数，暂未使用**。
+  - paddingMaskOptional（aclTensor\*，计算输入）：预留参数，暂未使用。
   - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的mask，数据类型支持BOOL、UINT8，[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[maxSq,maxSkv\]。不能为nullptr。
   - prefixOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表prefix稀疏计算场景每个Batch的N值，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
   - actualSeqQLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的query S大小。
@@ -67,7 +68,7 @@ Atlas A2 训练系列产品
   
     **说明：**
     当前0、1为保留配置值，当计算过程中存在整行mask进而导致精度有损失时，可以尝试将该参数配置为2以提升精度，但是该配置会导致性能下降。
-  - sparseMode（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。用户不特意指定时建议传入0，支持配置值为0、1、2、3、4、6、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量；sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
+  - sparseMode（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。用户不特意指定时建议传入0，支持配置值为0、1、2、3、4、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量；sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
   
   - pseType（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，可选参数，用户不特意指定时可传入1，跟当前[FlashAttentionVarLenScore](./FlashAttentionVarLenScore.md)实现一致，支持配置值为0、1、2、3。
     | pseType     | 含义                              |      备注   |
@@ -79,7 +80,7 @@ Atlas A2 训练系列产品
   
   - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]，注：T=B*S。[数据格式](common/数据格式.md)支持ND。
   - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]，注：T=B*S。[数据格式](common/数据格式.md)支持ND。
-  - softmaxOutOut（aclTensor\*，计算输出）：**预留参数，暂未使用**。
+  - softmaxOutOut（aclTensor\*，计算输出）：预留参数，暂未使用。
   - attentionOutOut（aclTensor\*，计算输出）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型和shape类型与query保持一致，[数据格式](common/数据格式.md)支持ND。
   - workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
@@ -110,9 +111,9 @@ Atlas A2 训练系列产品
 
 - 该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配
 - 输入query、queryRope、key、keyRope、value的B：batchsize必须相等。
-- 输入query、key、value的D：Head-Dim必须满足(qD == kD && kD >= vD), D必须是8的整数倍。
-- 输入queryRope、keyRope的D：Head-Dim必须满足(qRopeD == kRopeD), D必须是8的整数倍。
-- 输入query、key、value的input_layout必须一致。
+- 输入query、key、value的D：Head-Dim必须满足(qD == kD && kD >= vD)，D必须是8的整数倍。
+- 输入queryRope、keyRope的D：Head-Dim必须满足(qRopeD == kRopeD)，D必须是8的整数倍。
+- 输入query、key、value的input_layout必须为TND。
 - 关于数据shape的约束，其中：
     -   T(B*S)：取值范围为1\~1M。
     -   B：取值范围为1\~2K。带prefixOptional的时候B最大支持1K。
