@@ -863,7 +863,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateSOute
     if (qSeqSize > 1) { // qSeqSize = 1时为gSize,不需要更新
         GetQueryActualSeqLen(curBIdx, curQueryActualSeqLen);
         if (!ComputePaddingBeginOffset(curQueryActualSeqLen, qPaddingBeginOffset, qPaddingFlag, remainQSeqLen)) {
-            sOuterLoopEnd = curS1Idx; // q_s - actulen - queryPaddingSize < 0时不做处理，输出全0
+            sOuterLoopEnd = 0; // q_s - actulen - queryPaddingSize < 0时不做处理，输出全0
         } else {
             if (coreStartIdx[tmpBlockIdx + 1] / qHeadNum != curBIdx || coreStartIdx[tmpBlockIdx + 1] % qHeadNum != curNIdx) {
                 sOuterLoopEnd = (curQueryActualSeqLen + PROFILE.G -1) / PROFILE.G;

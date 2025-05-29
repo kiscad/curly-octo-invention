@@ -1224,11 +1224,11 @@ ge::graphStatus IFATilingV2::ProcessDequant2() {
 
 ge::graphStatus IFATilingV2::CheckKVAntiQuantPerChannel(const gert::Shape& inputParaShape) {
   std::string layOutStr = context_->layOut;
+  gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
+  gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
+  gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
+  gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
   if (!kvAntiParamSplitFlag_ || sOfQuery_ == 1) {
-    gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
-    gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
-    gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
-    gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
     bool validOffsetShape = true;
     if (isPFAFlag_) {
       validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
@@ -1266,22 +1266,31 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantPerChannel(const gert::Shape& input
       gert::Shape expectParamShapeND = gert::Shape({numKvHeads_, headDim_});
       gert::Shape expectParamShapeH = gert::Shape({numKvHeads_ * headDim_});
       bool validOffsetShape = (inputParaShape == expectParamShapeN1D) || (inputParaShape == expectParamShapeND) ||
-                              (inputParaShape == expectParamShapeH);
-
+                              (inputParaShape == expectParamShapeH) || (inputParaShape == expectParamShapeBNSD) ||
+                              (inputParaShape == expectParamShapeBSNDType2) || (inputParaShape == expectParamShapeBH);
+      OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD), // 1N1D
+        OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. "
+          "Expect [1, %u, 1, %u] or [1, %u, %u] or [1, %u] or [%u, 1, %u] or [%u, %u] or [%u] when per_channel mode.",
+          inputParaShape.GetDim(BNSD_B_IDX), inputParaShape.GetDim(BNSD_N_IDX), inputParaShape.GetDim(BNSD_S_IDX),
+          inputParaShape.GetDim(BNSD_D_IDX), numKvHeads_, headDim_, numKvHeads_, headDim_, numKvHeads_ * headDim_,
+          numKvHeads_, headDim_, numKvHeads_, headDim_, numKvHeads_ * headDim_),
+          return ge::GRAPH_FAILED);
       OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND), // N1D
         OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld] is not expected. "
-          "Expect [%u, 1, %u] or [%u, %u] or [%u] when per_channel mode.", inputParaShape.GetDim(BND_B_IDX),
-          inputParaShape.GetDim(BND_N_IDX), inputParaShape.GetDim(BND_D_IDX), numKvHeads_, headDim_,
-          numKvHeads_, headDim_, numKvHeads_ * headDim_),
+          "Expect [1, %u, 1, %u] or [1, %u, %u] or [1, %u] or [%u, 1, %u] or [%u, %u] or [%u] when per_channel mode.",
+          inputParaShape.GetDim(BND_B_IDX), inputParaShape.GetDim(BND_N_IDX), inputParaShape.GetDim(BND_D_IDX),
+          numKvHeads_, headDim_, numKvHeads_, headDim_, numKvHeads_ * headDim_, numKvHeads_, headDim_, numKvHeads_,
+          headDim_, numKvHeads_ * headDim_),
           return ge::GRAPH_FAILED);
-      OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_BH), // ND
+      OPS_ERR_IF((!validOffsetShape && inputParaShape.GetDimNum() == DIM_BH), // ND or 1H
         OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld] is not expected. "
-          "Expect [%u, 1, %u] or [%u, %u] or [%u] when per_channel mode.", inputParaShape.GetDim(BH_B_IDX),
-          inputParaShape.GetDim(BH_H_IDX), numKvHeads_, headDim_, numKvHeads_, headDim_,
-          numKvHeads_ * headDim_),
+          "Expect [1, %u, 1, %u] or [1, %u, %u] or [1, %u] or [%u, 1, %u] or [%u, %u] or [%u] when per_channel mode.",
+          inputParaShape.GetDim(BH_B_IDX), inputParaShape.GetDim(BH_H_IDX),
+          numKvHeads_, headDim_, numKvHeads_, headDim_, numKvHeads_ * headDim_, numKvHeads_, headDim_, numKvHeads_,
+          headDim_, numKvHeads_ * headDim_),
           return ge::GRAPH_FAILED);
       OPS_ERR_IF(!validOffsetShape,
-        OPS_LOG_E(context_->opName, "The layout[%lu] does not match the dimension of antiquant when per_channel mode, it should be 1, 2 or 3.",
+        OPS_LOG_E(context_->opName, "The layout[%lu] does not match the dimension of antiquant when per_channel mode, it should be 1, 2, 3 or 4.",
                   inputParaShape.GetDimNum()),
                   return ge::GRAPH_FAILED);
     }
@@ -1352,15 +1361,22 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantParaShapeLegal(const int64_t antiqu
       return CheckKVAntiQuantPerChannel(inputParaShape);
     }
   } else if (antiquantMode == PER_TOKEN_GROUP_MODE) {
+    OPS_ERR_IF(((inputParaShape.GetDimNum() != 5)),
+      OPS_LOG_E(context_->opName, "The dimension[%lu] of antiquant is illegal, it should be 5 when per_token_group mode.",
+                inputParaShape.GetDimNum()),
+                return ge::GRAPH_FAILED);
     gert::Shape expectParamShape = gert::Shape({antiquantNum_, batchSize_, numKvHeads_, seqSize_, headDim_/32});
     OPS_ERR_IF(inputParaShape != expectParamShape,
-      OPS_LOG_E(context_->opName, "The shape of antiquant parameter expect [%u, %u, %u, %u, %u] when per_token_group mode.",
-      antiquantNum_, batchSize_, numKvHeads_, seqSize_, headDim_/32),
+      OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld, %ld, %ld] is not expect. "
+                "Expect [%u, %u, %u, %u, %u] when per_token_group mode.", inputParaShape.GetDim(0),
+                inputParaShape.GetDim(1), inputParaShape.GetDim(2), inputParaShape.GetDim(3),
+                inputParaShape.GetDim(4), antiquantNum_, batchSize_, numKvHeads_, seqSize_, headDim_/32),
       return ge::GRAPH_FAILED);
   } else if (antiquantMode == PER_TOKEN_MODE) {
     //pertoken kv分离允许1BS/BS
     OPS_ERR_IF(((inputParaShape.GetDimNum() != 3) && !(kvAntiParamSplitFlag_ && inputParaShape.GetDimNum() == 2)),
-      OPS_LOG_E(context_->opName, "The dimension[%lu] of antiquant is illegal, When per_token mode.",
+      OPS_LOG_E(context_->opName, "The dimension[%lu] of antiquant is illegal, it should be 2 or 3 "
+                "when split mode of per_token mode, or should be 2 when not split mode of per_token mode.",
                 inputParaShape.GetDimNum()),
                 return ge::GRAPH_FAILED);
     // [2/1, B, S]
@@ -2678,7 +2694,7 @@ ge::graphStatus IFATilingV2::CalcBlockDim() {
   if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
     aivNum = aicNum;
   } else {
-    if (!splitKVFlag_) {
+    if (!splitKVFlag_ && !isPFAFlag_) {
       if (perfMode_ == IfaPerfMode::C1_V1) {  // 2:bn数不超过vector core一半时，CV开启CV 1:1
         if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D) {
           aicNum = usedCoreNum_;
