@@ -15,12 +15,12 @@
   - **该接口相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)接口，新增支持数据类型FLOAT8_E5M2、FLOAT8_E4M3FN，调整Dropout功能**：
     -   昇腾910_95 AI处理器：
         -   针对计算输入query、key、value，支持的数据类型相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)，新增支持数据类型FLOAT8_E5M2、FLOAT8_E4M3FN
-        -   在keepProb小于1.0时，相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)，不使用外部传入的DropoutMask，而是使用新增参数生成的DropoutMask
+        -   在keepProb小于1.0时，相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)，若没有外部传入的DropoutMask，则使用新增参数生成DropoutMask；若有外部传入的DropoutMask，则使用外部传入的DropoutMask
     -   Atlas A2 训练系列产品：
         -   针对计算输入query、key、value，支持的数据类型与[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)相同
         -   在keepProb小于1.0时，默认使用外部传入的DropoutMask，与[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)实现相同
   - **该接口相较于[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)接口，调整Dropout功能**：
-    -   昇腾910_95 AI处理器：在keepProb小于1.0时，相较于[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)，不使用外部传入的DropoutMask，而是使用新增参数生成的DropoutMask
+    -   昇腾910_95 AI处理器：在keepProb小于1.0时，相较于[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)，若没有外部传入的DropoutMask，则使用新增参数生成DropoutMask；若有外部传入的DropoutMask，则使用外部传入的DropoutMask
     -   Atlas A2 训练系列产品：在keepProb小于1.0时，默认使用外部传入的DropoutMask，与[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)实现相同
 
 - 计算公式：
@@ -73,7 +73,7 @@
   - key（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - value（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - realShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse。数据类型支持FLOAT16、BFLOAT16、FLOAT32，数据类型与query的数据类型一致。[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[B,N,S,S\]、\[B,N,1,S\]、\[1,N,S,S\]。如果Sq大于1024的每个batch的Sq与Skv等长且是sparseMode为0、2、3的下三角掩码场景，可使能alibi位置编码压缩，此时只需要输入原始PSE最后1024行，实现内存优化，即alibi_compress = ori_pse\[:, :, -1024:, :\]，参数每个batch不相同时，输入BNHSkv(H=1024)，每个batch相同时，输入1NHSkv(H=1024)。后续章节如无特殊说明，S表示query或key、value的sequence length，Sq表示query的sequence length，Skv表示key、value的sequence length，SS表示Sq*Skv。如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N]或\[N]。如不使用该参数可传入nullptr。
-  - dropMaskOptional（aclTensor\*，计算输入）：**预留参数，暂未使用**。
+  - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的dropout，数据类型支持UINT8（标识8个1bit BOOL），[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
   - paddingMaskOptional（aclTensor\*，计算输入）：**预留参数，暂未使用**。
   - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的atten_mask，数据类型支持BOOL、UINT8，[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[B,N,S,S\]、\[B,1,S,S\]、\[1,1,S,S\]、\[S,S\]，varlen场景只支持SS格式，SS分别是maxSq和maxSkv；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
   - dScaleQOptional （aclTensor\*，计算输入）：Device侧的aclTensor ，量化参数，图片中第一个MUL的结果按128分块乘以该系数，可选参数，数据类型支持FLOAT32， [数据格式](common/数据格式.md)支持ND；输入shape为\[B, N1, S1/128, 1\]。只在量化场景下生效。
@@ -168,33 +168,37 @@
 - 支持actualSeqQLenOptional中某个Batch上的S长度为0；如果存在S为0的情况，不支持pse输入，
   假设真实的S长度为\[2,2,0,2,2\]，则传入的actualSeqQLenOptional为\[2,4,4,6,8\]。
 - pseType为2或3的时候，当前只支持Sq和Skv等长。
-- 昇腾910_95 AI处理器：seed和offset只在keepProb小于1.0时生效，否则不生效
+- 昇腾910_95 AI处理器：
+    -   seed和offset只在keepProb小于1.0时生效，否则不生效。
+    -   keepProb小于1.0时，若dropMaskOptional非nullptr，则使用输入的dropMask；否则使用seed和offset生成的dropMask。
 
 ## 算子原型
 
 ```c++
 REG_OP(FlashAttentionScore)
-    .INPUT(query, ge::TensorType::ALL())
-    .INPUT(key, ge::TensorType::ALL())
-    .INPUT(value, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(real_shift, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(drop_mask, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(padding_mask, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(atten_mask, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(prefix, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(actual_seq_qlen, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(actual_seq_kvlen, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(q_start_idx, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(kv_start_idx, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(d_scale_q, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(d_scale_k, ge::TensorType::ALL())
-    .OPTIONAL_INPUT(d_scale_v, ge::TensorType::ALL())
-    .OUTPUT(softmax_max, ge::TensorType::ALL())
-    .OUTPUT(softmax_sum, ge::TensorType::ALL())
-    .OUTPUT(softmax_out, ge::TensorType::ALL())
-    .OUTPUT(attention_out, ge::TensorType::ALL())
-    .ATTR(scale_value, Float, 1)
-    .ATTR(keep_prob, Float, 1)
+    .INPUT(query, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .INPUT(key, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .INPUT(value, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(real_shift, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(drop_mask, TensorType({DT_UINT8}))
+    .OPTIONAL_INPUT(padding_mask, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(atten_mask, TensorType({DT_BOOL, DT_UINT8}))
+    .OPTIONAL_INPUT(prefix, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(actual_seq_qlen, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(actual_seq_kvlen, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(q_start_idx, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(kv_start_idx, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(d_scale_q, TensorType({DT_FLOAT32}))
+    .OPTIONAL_INPUT(d_scale_k, TensorType({DT_FLOAT32}))
+    .OPTIONAL_INPUT(d_scale_v, TensorType({DT_FLOAT32}))
+    .OPTIONAL_INPUT(query_rope, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(key_rope, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OUTPUT(softmax_max, TensorType({DT_FLOAT32}))
+    .OUTPUT(softmax_sum, TensorType({DT_FLOAT32}))
+    .OUTPUT(softmax_out, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OUTPUT(attention_out, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .ATTR(scale_value, Float, 1.0)
+    .ATTR(keep_prob, Float, 1.0)
     .ATTR(pre_tockens, Int, 2147483647)
     .ATTR(next_tockens, Int, 2147483647)
     .REQUIRED_ATTR(head_num, Int)
@@ -205,7 +209,7 @@ REG_OP(FlashAttentionScore)
     .ATTR(seed, Int, 0)
     .ATTR(offset, Int, 0)
     .ATTR(out_dtype, Int, 0)
-    .OP_END_FACTORY_REG(FlashAttentionScore);
+    .OP_END_FACTORY_REG(FlashAttentionScore)
 ```
 
 参数解释请参见**算子执行接口**。

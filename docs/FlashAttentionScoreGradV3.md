@@ -12,7 +12,7 @@
 
 - 算子功能：训练场景下计算注意力的反向输出，即[FlashAttentionScoreV3](./FlashAttentionScoreV3.md)的反向计算。**该接口query、key、value参数支持多个长度相等或者长度不相等的sequence**
   - **该接口合并了[FlashAttentionScoreGradV2](./FlashAttentionScoreGradV2.md)接口和[FlashAttentionUnpaddingScoreGradV2](./FlashAttentionUnpaddingScoreGradV2.md)接口，并调整了Dropout功能**：
-    -   昇腾910_95 AI处理器：keepProb小于1.0时，不使用外部传入的DropoutMask，而是根据新增seed和offset参数生成DropoutMask
+    -   昇腾910_95 AI处理器：keepProb小于1.0时，若没有外部传入的DropoutMask，则使用新增参数生成DropoutMask；若有外部传入的DropoutMask，则使用外部传入的DropoutMask
     -   Atlas A2 训练系列产品：keepProb小于1.0时，默认使用外部传入的DropoutMask，忽略seed和offset
   
 - 计算公式：
@@ -92,7 +92,11 @@
 
   - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，表示位置编码，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024；alibi位置编码场景，preTokens和nextTokens必须配置下三角；如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N],\[N]。
 
-  - dropMaskOptional（aclTensor\*，计算输入）：**预留参数暂未使用，调用时该参数需传空**。
+  - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持UINT8，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。如不使用该参数，可传入nullptr。其shape和数据排布可表示为：
+
+    $$
+    (\sum_{b=0}^{B-1} (\sum_{n=0}^{N-1}(Sq*Skv)))/8
+    $$
 
   - paddingMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，**预留参数暂未使用，调用时该参数需传空**。
 
@@ -251,16 +255,19 @@
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入pseShiftOptional。
 - 关于softmaxMax与softmaxSum参数的约束：输入格式固定为\[B, N, S, 8\],TND的输入格式除外，此时为\[T, N, 8\]，注：T=B*S。
 - headNum的取值必须和传入的Query中的N值保持一致。
-- 昇腾910_95 AI处理器：seedOptional和offsetOptional只在keepProbOptional小于1.0时生效，否则不生效。
+- 昇腾910_95 AI处理器：
+
+    -   seedOptional和offsetOptional只在keepProbOptional小于1.0时生效，否则不生效。
+    -   keepProbOptional小于1.0时，若dropMaskOptional非nullptr，则使用输入的dropMask；否则使用seed和offset生成的dropMask。
 
 ## 算子原型
 
 ```c++
 REG_OP(FlashAttentionScoreGrad)
-    .INPUT(query, TensorType({FLOAT8_E5M2, FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
-    .INPUT(key, TensorType({FLOAT8_E5M2, FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
-    .INPUT(value, TensorType({FLOAT8_E5M2, FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
-    .INPUT(dy, TensorType({FLOAT8_E5M2, FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .INPUT(query, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .INPUT(key, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .INPUT(value, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .INPUT(dy, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OPTIONAL_INPUT(pse_shift, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OPTIONAL_INPUT(drop_mask, TensorType({DT_UINT8}))
     .OPTIONAL_INPUT(padding_mask, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
@@ -268,23 +275,29 @@ REG_OP(FlashAttentionScoreGrad)
     .OPTIONAL_INPUT(softmax_max, TensorType({DT_FLOAT32}))
     .OPTIONAL_INPUT(softmax_sum, TensorType({DT_FLOAT32}))
     .OPTIONAL_INPUT(softmax_in, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
-    .OPTIONAL_INPUT(attention_in, TensorType({FLOAT8_E5M2, FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(attention_in, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(prefix, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(actual_seq_qlen, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(actual_seq_kvlen, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(q_start_idx, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(kv_start_idx, TensorType({DT_INT64}))
     .OPTIONAL_INPUT(d_scale_q, TensorType({DT_FLOAT32}))
     .OPTIONAL_INPUT(d_scale_k, TensorType({DT_FLOAT32}))
     .OPTIONAL_INPUT(d_scale_v, TensorType({DT_FLOAT32}))
     .OPTIONAL_INPUT(d_scale_dy, TensorType({DT_FLOAT32}))
     .OPTIONAL_INPUT(d_scale_o, TensorType({DT_FLOAT32}))
-    .OPTIONAL_INPUT(prefix, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(actual_seq_qlen, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(actual_seq_kvlen, TensorType({DT_INT64}))
+    .OPTIONAL_INPUT(query_rope, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OPTIONAL_INPUT(key_rope, TensorType({DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OUTPUT(dq, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OUTPUT(dk, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OUTPUT(dv, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .OUTPUT(dpse, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OUTPUT(dq_rope, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
+    .OUTPUT(dk_rope, TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT32}))
     .ATTR(scale_value, Float, 1.0)
     .ATTR(keep_prob, Float, 1.0)
-    .ATTR(pre_tockens, Int, 65536)
-    .ATTR(next_tockens, Int, 65536)
+    .ATTR(pre_tockens, Int, 2147483647)
+    .ATTR(next_tockens, Int, 2147483647)
     .REQUIRED_ATTR(head_num, Int)
     .REQUIRED_ATTR(input_layout, String)
     .ATTR(inner_precise, Int, 0)
