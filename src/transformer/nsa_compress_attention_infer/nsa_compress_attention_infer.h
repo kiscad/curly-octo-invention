@@ -1136,6 +1136,7 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ComputeImpScoreVa
         PipeBarrier<PIPE_V>();
         int64_t outputOffsetTail = impScoreOutputGmOffset + startJ;
         blockLength = 1 * 4;
+        AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(1); // score搬入等score搬出结束，由于ub上使用了同一块地址
         ImpScoreDataCopyOut(taskId, baseS2Id, outputOffsetTail, groupNum, blockLength, 0);
         return;
     }
