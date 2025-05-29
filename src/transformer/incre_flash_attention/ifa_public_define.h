@@ -766,6 +766,8 @@ private:
 };
 
 #define PRE_LOAD_NUM_MLA 2
+#define IFA_PRELOAD_TASK_CACHE_SIZE 3
+
 struct ExtraInfoMla {
     uint32_t loop;
     uint32_t bIdx;
@@ -795,6 +797,7 @@ struct ExtraInfoMla {
     uint32_t tndIsS2SplitCore;
     uint32_t tndCoreStartKVSplitPos;
     bool isBmm2Output;
+    bool isValid = false;
 
     uint64_t antiqKeyParamOffset;
     uint64_t antiqKeyRopeParamOffset;

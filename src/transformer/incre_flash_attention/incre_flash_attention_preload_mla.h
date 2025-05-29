@@ -51,6 +51,7 @@ struct TaskContext {
     uint32_t isFirstLoop;
     static constexpr uint32_t nidx = 0;
     uint64_t actS1Size = 1;
+    bool isValid = false;
 };
 
 struct TransposeInfo {
@@ -94,6 +95,7 @@ public:
 
     __aicore__ inline void Process();
     __aicore__ inline void ProcessTND();
+    __aicore__ inline void ProcessBXXD();
 
 
     // 中间计算数据类型为float，高精度模式
@@ -359,6 +361,10 @@ protected:
     __aicore__ inline void InitValueGm(uint32_t bIdx);
     __aicore__ inline void InitKeyGm(uint32_t bIdx);
     __aicore__ inline void CalcParams(uint32_t loop, ExtraInfoMla &info, TaskContext &task);
+
+    __aicore__ inline void NBufferPipeline(uint32_t sInnerLoopIdx, uint32_t sInnerLoopTimes, uint32_t tasks,
+        uint32_t gloop, ExtraInfoMla extraInfo[PRE_LOAD_NUM_MLA], TaskContext taskContext[PRE_LOAD_NUM_MLA]);
+    __aicore__ inline void PreloadPipeline(uint32_t loop, ExtraInfoMla extraInfo[IFA_PRELOAD_TASK_CACHE_SIZE], TaskContext &ctx);
 
     __aicore__ inline void ComputeMm1(const ExtraInfoMla &info);
     __aicore__ inline void ProcessVec1L(const ExtraInfoMla &info);
@@ -2887,6 +2893,7 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CalcParams(uint
     info.tndCoreStartKVSplitPos = task.tndCoreStartKVSplitPos;
     info.isBmm2Output = false;
     info.actS1Size = task.actS1Size;
+    info.isValid = task.isValid;
 
     // if constexpr (!FLASH_DECODE && (outputLayout == LAYOUT_T)) {
     //     info.isBmm2Output = (info.curSInnerLoopTimes == 1);
@@ -3093,10 +3100,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
 {
-    if constexpr (LAYOUT_T == LAYOUT::TND) {
-        ProcessTND();
-        return;
-    }
     //usedCoreNum: 使用的总核数
     if (aiCoreIdx < usedCoreNum) {
         if ASCEND_IS_AIV {
@@ -3111,110 +3114,10 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
             matmulService.AllocEventID();
         }
 
-        // 0,1 拥有不同的ExtraInfoMla 和TaskContext
-        ExtraInfoMla extraInfo[PRE_LOAD_NUM_MLA];
-        TaskContext taskContext[PRE_LOAD_NUM_MLA];
-
-        uint32_t gloop = 0;  // gloop 记录全局已处理了多少个Task
-        uint32_t tasks = 0;  // 记录每组Task数量（预加载task的数量）
-        if constexpr (!FLASH_DECODE) {
-            for (uint32_t bn2gIdx = bn2LoopTimes; bn2gIdx > 0; bn2gIdx--) {
-                GetBN2Gid(bn2gIdx - 1);
-                GetActualSeqLen(bIdx, s1Idx);
-                if (curActualSeqLen == 0) {
-                    DealActSeqLenIsZero(bIdx, n2Idx);
-                }
-                if (curActualSeqLen != 0) {
-                    break;
-                }
-                bn2LoopTimes--;
-            }
-        }
-
-        for (uint32_t bn2gIdx = 0; bn2gIdx < bn2LoopTimes; bn2gIdx++) {
-            GetBN2Gid(bn2gIdx);
-            GetActualSeqLen(bIdx, s1Idx);
-            UpdateInnerLoopCond();
-            if (curActSeqLenIsZero) {
-                DealActSeqLenIsZero(bIdx, n2Idx);
-                continue;
-            }
-
-            // 遍历当前S2，当前有Task预加载能力，每PRE_LOAD_NUM_MLA（2）个sInner组成一组Task并发
-            for (uint32_t sInnerLoopIdx = 0; sInnerLoopIdx < sInnerLoopTimes; sInnerLoopIdx++) {
-                TaskContext &ctx = taskContext[tasks++];
-                ctx.bidx = bIdx;
-                // ctx.nidx = n2Idx;
-                ctx.s2idx = sInnerLoopIdx;
-                ctx.s2loops = sInnerLoopTimes;
-                ctx.gidx = gIdx;
-                ctx.s2SizeTail = singleProcessSInnerSizeTail;
-                ctx.s1Size = actS1Size;
-                ctx.s2Size = curActualSeqLen;
-                ctx.s1idx = s1Idx;
-
-                bool isLast = (bn2gIdx == bn2LoopTimes - 1) && (sInnerLoopIdx == sInnerLoopTimes - 1);
-                if (tasks < PRE_LOAD_NUM_MLA && !isLast) {
-                    continue;
-                }
-
-                // 遍历Task任务
-                for (uint32_t i = 0; i < tasks; i++) {
-                    uint32_t loop = gloop + i;
-                    if (loop >= PRE_LOAD_NUM_MLA) {
-                        if ASCEND_IS_AIV {
-                            // 当处理到每组最后一个Task时，提前让Vec2处于等待状态，
-                            CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
-                            // 处理MM2的输出数据A1，A2复原成A，并与SoftMax输出值的操作，并输出结果
-                            ProcessVec2L(extraInfo[(loop - PRE_LOAD_NUM_MLA) % PRE_LOAD_NUM_MLA]);
-                        }
-                    }
-
-                    CalcParams(loop, extraInfo[loop % PRE_LOAD_NUM_MLA], taskContext[loop % PRE_LOAD_NUM_MLA]);
-
-                    if ASCEND_IS_AIV {
-                        if constexpr (ANTIQUANT) {
-                            QueryPreProcessL(extraInfo[loop % PRE_LOAD_NUM_MLA]);
-                            CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V0_C1_FLAG);
-                        }
-                    }
-                    if ASCEND_IS_AIC {
-                        if constexpr (ANTIQUANT) {
-                            CrossCoreWaitFlag(SYNC_V0_C1_FLAG);
-                        }
-
-                        ComputeMm1(extraInfo[loop % PRE_LOAD_NUM_MLA]);
-                        CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG);
-                    }
-                }
-
-                for (uint32_t i = 0; i < tasks; i++) {
-                    uint32_t loop = gloop + i;
-                    if ASCEND_IS_AIV {
-                        CrossCoreWaitFlag(SYNC_C1_V1_FLAG);
-                        ProcessVec1L(extraInfo[loop % PRE_LOAD_NUM_MLA]);
-                        CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG);
-                    }
-                    if ASCEND_IS_AIC {
-                        CrossCoreWaitFlag(SYNC_V1_C2_FLAG);
-                        ComputeMm2(extraInfo[loop % PRE_LOAD_NUM_MLA]);
-                        CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG);
-                    }
-                }
-
-                gloop += tasks;
-                tasks = 0;
-            }
-        }
-
-        for (uint32_t j = 0; j < PRE_LOAD_NUM_MLA; j++) {
-            uint32_t loop = gloop + j;
-            if (loop >= PRE_LOAD_NUM_MLA) {
-                if ASCEND_IS_AIV {
-                    CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
-                    ProcessVec2L(extraInfo[(loop - PRE_LOAD_NUM_MLA) % PRE_LOAD_NUM_MLA]);
-                }
-            }
+        if constexpr (LAYOUT_T == LAYOUT::TND) {
+            ProcessTND();
+        } else {
+            ProcessBXXD();
         }
 
         if ASCEND_IS_AIC {
@@ -3234,135 +3137,171 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Process()
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ProcessTND()
 {
-    if (aiCoreIdx < usedCoreNum) {
-        if ASCEND_IS_AIV {
-            Duplicate(softmaxMaxDefaultUb, SOFTMAX_MIN_NUM, gSize * 32 / sizeof(T));
-            Duplicate(softmaxSumDefaultUb, FLOAT_ZERO, gSize * 32 / sizeof(T));
+    ExtraInfoMla extraInfo[IFA_PRELOAD_TASK_CACHE_SIZE];
+    TaskContext taskContext[PRE_LOAD_NUM_MLA];
+
+    uint32_t gloop = 0;
+    uint32_t tasks = 0;
+
+    int tmpN2LoopEnd, tmpS1IdxLoopEnd, tmpS2LoopEnd;
+
+    bool globalLoopStart = true;
+
+    for (int bIdx = bStart; bIdx <= bEnd; bIdx++) {
+        GetActualSeqLen(bIdx);
+        UpdateInnerLoopCond();
+        if (bIdx == bEnd) {
+            tmpN2LoopEnd = n2End;
         } else {
-            matmulService.AllocEventID();
+            tmpN2LoopEnd = kvHeadNum - 1;
         }
 
-        ExtraInfoMla extraInfo[PRE_LOAD_NUM_MLA];
-        TaskContext taskContext[PRE_LOAD_NUM_MLA];
-
-        uint32_t gloop = 0;
-        uint32_t tasks = 0;
-
-        int tmpN2LoopEnd, tmpS1IdxLoopEnd, tmpS2LoopEnd;
-
-        bool globalLoopStart = true;
-
-        for (int bIdx = bStart; bIdx <= bEnd; bIdx++) {
-            GetActualSeqLen(bIdx);
-            UpdateInnerLoopCond();
-            if (bIdx == bEnd) {
-                tmpN2LoopEnd = n2End;
-            } else {
-                tmpN2LoopEnd = kvHeadNum - 1;
+        for (int n2Idx = n2Start; n2Idx <= tmpN2LoopEnd; n2Idx++) {
+            if (curActSeqLenIsZero) {
+                DealActSeqLenIsZero(bIdx, n2Idx);
+                continue;
             }
+            if ((bIdx == bEnd) && (n2Idx == n2End)) {
+                tmpS1IdxLoopEnd = s1OuterIdxEnd;
+            } else {
+                tmpS1IdxLoopEnd = (actS1Size + s1SizeSub - 1) / s1SizeSub;      // 切分个数
+                tmpS1IdxLoopEnd = tmpS1IdxLoopEnd - 1;                              // 循环上界是<=，这里-1
+            }
+            for (int sOuterLoopIdx = s1OuterIdxStart; sOuterLoopIdx <= tmpS1IdxLoopEnd; sOuterLoopIdx++) {
+                int s2SplitNum = (curActualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;      // S2切分份数
+                bool isEnd = (bIdx == bEnd) && (n2Idx == n2End) && (sOuterLoopIdx == s1OuterIdxEnd);
+                if (isEnd) {
+                    tmpS2LoopEnd = s2End;
+                } else {
+                    tmpS2LoopEnd = s2SplitNum - 1;                                       // 循环上界是<=，这里-1
+                }
+                // 当前s2是否被切，决定了输出是否要写到attenOut上
+                bool tndIsS2SplitCore = ((s2Start == 0) && (tmpS2LoopEnd == s2SplitNum - 1)) ? false : true;
 
-            for (int n2Idx = n2Start; n2Idx <= tmpN2LoopEnd; n2Idx++) {
-                if (curActSeqLenIsZero) {
-                    DealActSeqLenIsZero(bIdx, n2Idx);
+                uint32_t extraLoop = 0;
+                bool isOuterLoopLast = (bIdx == bEnd) && (n2Idx == n2End) && (sOuterLoopIdx == s1OuterIdxEnd);
+                if (isOuterLoopLast) {
+                    extraLoop = 2;
+                }
+
+                for (int s2Idx = s2Start; s2Idx <= (tmpS2LoopEnd + extraLoop); s2Idx++) {
+                    TaskContext &ctx = taskContext[tasks++];
+                    ctx.bidx = bIdx;
+                    // ctx.nidx = n2Idx;
+                    ctx.s1idx = sOuterLoopIdx;
+                    ctx.s2idx = s2Idx;
+                    ctx.s2loops = tmpS2LoopEnd + 1;
+                    ctx.gidx = gIdx;
+                    ctx.s2SizeTail = singleProcessSInnerSize;       // 当前任务要处理的S2长度，复用s2SizeTail
+                    int s2SplitNum = (curActualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;     // S2切分份数
+                    if (s2Idx == s2SplitNum - 1) {
+                        ctx.s2SizeTail = singleProcessSInnerSizeTail;
+                    }
+                    ctx.tndIsS2SplitCore = tndIsS2SplitCore;
+                    ctx.tndCoreStartKVSplitPos = globalLoopStart ? coreStartKVSplitPos : 0;
+                    ctx.isFirstLoop = s2Idx == s2Start;
+                    int sOuterLoopTailIdx = ((actS1Size + s1SizeSub - 1) / s1SizeSub) - 1;      // 尾块idx=切分份数 - 1
+                    if (sOuterLoopIdx == sOuterLoopTailIdx) {           // 尾块场景
+                        ctx.s1Size = (actS1Size % s1SizeSub == 0) ? s1SizeSub : (actS1Size % s1SizeSub);
+                    } else {
+                        ctx.s1Size = s1SizeSub;
+                    }
+                    ctx.s2Size = curActualSeqLen;
+                    ctx.actS1Size = actS1Size;
+                    ctx.isValid = (s2Idx <= tmpS2LoopEnd);
+                    bool isLast = isOuterLoopLast && (s2Idx == s2End);
+
+                    // PreloadPipeline loop初始值要求为PRE_LOAD_NUM_MLA
+                    PreloadPipeline(gloop + PRE_LOAD_NUM_MLA, extraInfo, ctx);
+
+                    gloop += tasks;
+                    tasks = 0;
+                }
+                globalLoopStart = false;
+                s2Start = 0;
+            }
+            s1OuterIdxStart = 0;
+        }
+        n2Start = 0;
+    }
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ProcessBXXD()
+{
+    // 0,1 拥有不同的ExtraInfoMla 和TaskContext
+    ExtraInfoMla extraInfo[IFA_PRELOAD_TASK_CACHE_SIZE];
+    TaskContext taskContext[PRE_LOAD_NUM_MLA];
+    uint32_t gloop = 0;  // gloop 记录全局已处理了多少个Task
+    uint32_t tasks = 0;  // 记录每组Task数量（预加载task的数量）
+
+    if constexpr (!FLASH_DECODE) {
+        for (uint32_t bn2gIdx = bn2LoopTimes; bn2gIdx > 0; bn2gIdx--) {
+            GetBN2Gid(bn2gIdx - 1);
+            GetActualSeqLen(bIdx, s1Idx);
+            if (curActualSeqLen == 0) {
+                DealActSeqLenIsZero(bIdx, n2Idx);
+            }
+            if (curActualSeqLen != 0) {
+                break;
+            }
+            bn2LoopTimes--;
+        }
+    }
+
+    for (uint32_t bn2gIdx = 0; bn2gIdx < bn2LoopTimes; bn2gIdx++) {
+        GetBN2Gid(bn2gIdx);
+        GetActualSeqLen(bIdx, s1Idx);
+        UpdateInnerLoopCond();
+        if (curActSeqLenIsZero) {
+            DealActSeqLenIsZero(bIdx, n2Idx);
+            continue;
+        }
+
+        uint32_t extraLoop = 0;
+        bool isOuterLoopLast = (bn2gIdx == bn2LoopTimes - 1);
+        if (isOuterLoopLast) {
+            extraLoop = PRE_LOAD_NUM_MLA;
+        }
+
+        // 遍历当前S2，当前有Task预加载能力，每PRE_LOAD_NUM_MLA（2）个sInner组成一组Task并发
+        for (uint32_t sInnerLoopIdx = 0; sInnerLoopIdx < (sInnerLoopTimes + extraLoop); sInnerLoopIdx++) {
+            TaskContext &ctx = taskContext[tasks++];
+            ctx.bidx = bIdx;
+            // ctx.nidx = n2Idx;
+            ctx.s2idx = sInnerLoopIdx;
+            ctx.s2loops = sInnerLoopTimes;
+            ctx.gidx = gIdx;
+            ctx.s2SizeTail = singleProcessSInnerSizeTail;
+            ctx.s1Size = actS1Size;
+            ctx.s2Size = curActualSeqLen;
+            ctx.s1idx = s1Idx;
+            ctx.isValid = (sInnerLoopIdx < sInnerLoopTimes);
+
+            bool isLast = isOuterLoopLast && (sInnerLoopIdx == sInnerLoopTimes - 1);
+
+            if constexpr (ANTIQUANT) {
+                // PreloadPipeline loop初始值要求为PRE_LOAD_NUM_MLA
+                PreloadPipeline(gloop + PRE_LOAD_NUM_MLA, extraInfo, ctx);
+            } else {
+                // NBufferPipeline每PRE_LOAD_NUM_MLA轮发一次任务
+                if (tasks < PRE_LOAD_NUM_MLA && !isLast) {
                     continue;
                 }
-                if ((bIdx == bEnd) && (n2Idx == n2End)) {
-                    tmpS1IdxLoopEnd = s1OuterIdxEnd;
-                } else {
-                    tmpS1IdxLoopEnd = (actS1Size + s1SizeSub - 1) / s1SizeSub;      // 切分个数
-                    tmpS1IdxLoopEnd = tmpS1IdxLoopEnd - 1;                              // 循环上界是<=，这里-1
-                }
-                for (int sOuterLoopIdx = s1OuterIdxStart; sOuterLoopIdx <= tmpS1IdxLoopEnd; sOuterLoopIdx++) {
-                    int s2SplitNum = (curActualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;      // S2切分份数
-                    bool isEnd = (bIdx == bEnd) && (n2Idx == n2End) && (sOuterLoopIdx == s1OuterIdxEnd);
-                    if (isEnd) {
-                        tmpS2LoopEnd = s2End;
-                    } else {
-                        tmpS2LoopEnd = s2SplitNum - 1;                                       // 循环上界是<=，这里-1
-                    }
-                    // 当前s2是否被切，决定了输出是否要写到attenOut上
-                    bool tndIsS2SplitCore = ((s2Start == 0) && (tmpS2LoopEnd == s2SplitNum - 1)) ? false : true;
-                    for (int s2Idx = s2Start; s2Idx <= tmpS2LoopEnd; s2Idx++) {
-                        TaskContext &ctx = taskContext[tasks++];
-                        ctx.bidx = bIdx;
-                        // ctx.nidx = n2Idx;
-                        ctx.s1idx = sOuterLoopIdx;
-                        ctx.s2idx = s2Idx;
-                        ctx.s2loops = tmpS2LoopEnd + 1;
-                        ctx.gidx = gIdx;
-                        ctx.s2SizeTail = singleProcessSInnerSize;       // 当前任务要处理的S2长度，复用s2SizeTail
-                        int s2SplitNum = (curActualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;     // S2切分份数
-                        if (s2Idx == s2SplitNum - 1) {
-                            ctx.s2SizeTail = singleProcessSInnerSizeTail;
-                        }
-                        ctx.tndIsS2SplitCore = tndIsS2SplitCore;
-                        ctx.tndCoreStartKVSplitPos = globalLoopStart ? coreStartKVSplitPos : 0;
-                        ctx.isFirstLoop = s2Idx == s2Start;
-                        int sOuterLoopTailIdx = ((actS1Size + s1SizeSub - 1) / s1SizeSub) - 1;      // 尾块idx=切分份数 - 1
-                        if (sOuterLoopIdx == sOuterLoopTailIdx) {           // 尾块场景
-                            ctx.s1Size = (actS1Size % s1SizeSub == 0) ? s1SizeSub : (actS1Size % s1SizeSub);
-                        } else {
-                            ctx.s1Size = s1SizeSub;
-                        }
-                        ctx.s2Size = curActualSeqLen;
-                        ctx.actS1Size = actS1Size;
-                        bool isLast = (bIdx == bEnd) && (n2Idx == n2End) &&
-                                      (sOuterLoopIdx == s1OuterIdxEnd) && (s2Idx == s2End);
-                        if (tasks < PRE_LOAD_NUM_MLA && !isLast) {
-                            continue;
-                        }
-                        for (uint32_t i = 0; i < tasks; i++) {
-                            uint32_t loop = gloop + i;
-                            if (loop >= PRE_LOAD_NUM_MLA) {
-                                if ASCEND_IS_AIV {
-                                    CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
-                                    ProcessVec2L(extraInfo[(loop - PRE_LOAD_NUM_MLA) % PRE_LOAD_NUM_MLA]);
-                                }
-                            }
-
-                            CalcParams(loop, extraInfo[loop % PRE_LOAD_NUM_MLA], taskContext[loop % PRE_LOAD_NUM_MLA]);
-
-                            if ASCEND_IS_AIV {
-                                if constexpr (ANTIQUANT) {
-                                    QueryPreProcessL(extraInfo[loop % PRE_LOAD_NUM_MLA]);
-                                    CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V0_C1_FLAG);
-                                }
-                            }
-                            if ASCEND_IS_AIC {
-                                if constexpr (ANTIQUANT) {
-                                    CrossCoreWaitFlag(SYNC_V0_C1_FLAG);
-                                }
-
-                                ComputeMm1(extraInfo[loop % PRE_LOAD_NUM_MLA]);
-                                CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG);
-                            }
-                        }
-
-                        for (uint32_t i = 0; i < tasks; i++) {
-                            uint32_t loop = gloop + i;
-                            if ASCEND_IS_AIV {
-                                CrossCoreWaitFlag(SYNC_C1_V1_FLAG);
-                                ProcessVec1L(extraInfo[loop % PRE_LOAD_NUM_MLA]);
-                                CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG);
-                            }
-                            if ASCEND_IS_AIC {
-                                CrossCoreWaitFlag(SYNC_V1_C2_FLAG);
-                                ComputeMm2(extraInfo[loop % PRE_LOAD_NUM_MLA]);
-                                CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG);
-                            }
-                        }
-
-                        gloop += tasks;
-                        tasks = 0;
-                    }
-                    globalLoopStart = false;
-                    s2Start = 0;
-                }
-                s1OuterIdxStart = 0;
+                NBufferPipeline(sInnerLoopIdx, sInnerLoopTimes, tasks, gloop, extraInfo, taskContext);
             }
-            n2Start = 0;
-        }
 
+            gloop += tasks;
+            tasks = 0;
+        }
+    }
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::NBufferPipeline(uint32_t sInnerLoopIdx, uint32_t sInnerLoopTimes,
+    uint32_t tasks, uint32_t gloop, ExtraInfoMla extraInfo[PRE_LOAD_NUM_MLA], TaskContext taskContext[PRE_LOAD_NUM_MLA])
+{
+    if (sInnerLoopIdx >= sInnerLoopTimes) {
         for (uint32_t j = 0; j < PRE_LOAD_NUM_MLA; j++) {
             uint32_t loop = gloop + j;
             if (loop >= PRE_LOAD_NUM_MLA) {
@@ -3372,19 +3311,98 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ProcessTND()
                 }
             }
         }
+        return;
+    }
 
+    // 遍历Task任务
+    for (uint32_t i = 0; i < tasks; i++) {
+        uint32_t loop = gloop + i;
+        if (loop >= PRE_LOAD_NUM_MLA) {
+            if ASCEND_IS_AIV {
+                // 当处理到每组最后一个Task时，提前让Vec2处于等待状态，
+                CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
+                // 处理MM2的输出数据A1，A2复原成A，并与SoftMax输出值的操作，并输出结果
+                ProcessVec2L(extraInfo[(loop - PRE_LOAD_NUM_MLA) % PRE_LOAD_NUM_MLA]);
+            }
+        }
+
+        CalcParams(loop, extraInfo[loop % PRE_LOAD_NUM_MLA], taskContext[loop % PRE_LOAD_NUM_MLA]);
+
+        if ASCEND_IS_AIV {
+            if constexpr (ANTIQUANT) {
+                QueryPreProcessL(extraInfo[loop % PRE_LOAD_NUM_MLA]);
+                CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V0_C1_FLAG);
+            }
+        }
         if ASCEND_IS_AIC {
-            matmulService.FreeEventID();
+            if constexpr (ANTIQUANT) {
+                CrossCoreWaitFlag(SYNC_V0_C1_FLAG);
+            }
+
+            ComputeMm1(extraInfo[loop % PRE_LOAD_NUM_MLA]);
+            CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG);
         }
     }
 
-    if constexpr (FLASH_DECODE) {
-        SyncAll();
+    for (uint32_t i = 0; i < tasks; i++) {
+        uint32_t loop = gloop + i;
         if ASCEND_IS_AIV {
-            // 多核同步
-            // SyncAll();
-            FlashDecodeCompute();
+            CrossCoreWaitFlag(SYNC_C1_V1_FLAG);
+            ProcessVec1L(extraInfo[loop % PRE_LOAD_NUM_MLA]);
+            CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG);
         }
+        if ASCEND_IS_AIC {
+            CrossCoreWaitFlag(SYNC_V1_C2_FLAG);
+            ComputeMm2(extraInfo[loop % PRE_LOAD_NUM_MLA]);
+            CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG);
+        }
+    }
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::PreloadPipeline(uint32_t loop,
+    ExtraInfoMla extraInfo[IFA_PRELOAD_TASK_CACHE_SIZE], TaskContext &ctx)
+{
+    ExtraInfoMla &extraInfo2 = extraInfo[loop % IFA_PRELOAD_TASK_CACHE_SIZE];           // 本轮任务
+    ExtraInfoMla &extraInfo1 = extraInfo[(loop - 1) % IFA_PRELOAD_TASK_CACHE_SIZE];     // 上一轮任务
+    ExtraInfoMla &extraInfo0 = extraInfo[(loop - 2) % IFA_PRELOAD_TASK_CACHE_SIZE];     // 上两轮任务
+
+    CalcParams(loop, extraInfo2, ctx);
+
+    if (extraInfo2.isValid) {
+        if ASCEND_IS_AIV {
+            if constexpr (ANTIQUANT) {
+                QueryPreProcessL(extraInfo2);
+                CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V0_C1_FLAG);
+            }
+        }
+
+        if ASCEND_IS_AIC {
+            if constexpr (ANTIQUANT) {
+                CrossCoreWaitFlag(SYNC_V0_C1_FLAG);
+            }
+            ComputeMm1(extraInfo2);
+            CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG);
+        }
+    }
+    if (extraInfo1.isValid) {
+        if ASCEND_IS_AIV {
+            CrossCoreWaitFlag(SYNC_C1_V1_FLAG);
+            ProcessVec1L(extraInfo1);
+            CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG);
+        }
+        if ASCEND_IS_AIC {
+            CrossCoreWaitFlag(SYNC_V1_C2_FLAG);
+            ComputeMm2(extraInfo1);
+            CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG);
+        }
+    }
+    if (extraInfo0.isValid) {
+        if ASCEND_IS_AIV {
+            CrossCoreWaitFlag(SYNC_C2_V2_FLAG);
+            ProcessVec2L(extraInfo0);
+        }
+        extraInfo0.isValid = false;
     }
 }
 
