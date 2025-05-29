@@ -465,6 +465,10 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext& context,
                   return ge::GRAPH_FAILED);
 
   ifaContext.numHeads = attrs->GetAttrPointer<uint32_t>(ATTR_N_INDEX);
+  ifaContext.sparseMode = attrs->GetAttrPointer<uint32_t>(ATTR_SPARSE_MODE_INDEX);
+  ifaContext.preToken = attrs->GetAttrPointer<int64_t>(ATTR_PRE_TOKEN_INDEX);
+  ifaContext.nextToken = attrs->GetAttrPointer<int64_t>(ATTR_NEXT_TOKEN_INDEX);
+  ifaContext.innerPrecise = attrs->GetAttrPointer<uint32_t>(ATTR_INNER_PRECISE_INDEX);
   ifaContext.scaleValue = attrs->GetAttrPointer<float>(ATTR_SCALE_INDEX);
   ifaContext.layOut = attrs->GetStr(ATTR_INPUT_LAYOUT_INDEX);
   ifaContext.kvHeadNums = attrs->GetAttrPointer<uint32_t>(ATTR_NUM_KV_HEADS_INDEX);

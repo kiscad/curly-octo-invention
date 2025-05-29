@@ -193,7 +193,7 @@ bool IfaCase::InitOpInfo()
                                 {"block_size", mParam.blockSize},
                                 {"inner_precise", mParam.innerPrecise}});
     rst = rst && mCtx.SetKernelRunCbf(RunIncreFlashAttention);
-    rst = rst && mCtx.SetTilingDataMaxSize(2940); // 2940 : max tilingDataLen
+    rst = rst && mCtx.SetTilingDataMaxSize(2984); // 2984 : max tilingDataLen
     rst = rst && mCtx.SetKernelMainFunc(ifaKernelFunc);
     rst = rst && mOpInfo.SetContext(&mCtx);
 

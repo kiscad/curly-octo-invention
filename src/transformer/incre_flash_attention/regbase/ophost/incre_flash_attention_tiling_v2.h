@@ -45,6 +45,18 @@ constexpr uint32_t PER_TOKEN_HEAD_PA_MODE = 5;
 constexpr uint32_t DIM_BB = 2;
 constexpr uint32_t DIM_BNB = 3;
 constexpr uint32_t DIM_PER_CHANNEL_H = 1;
+constexpr uint32_t HIGH_PRECISION_ROW_INVALID = 2;
+constexpr uint32_t HIGH_PERFORMANCE_ROW_INVALID = 3;
+constexpr uint32_t SPARSE_MODE_NO_MASK = 0;
+constexpr uint32_t SPARSE_MODE_ALL_MASK = 1;
+constexpr uint32_t SPARSE_MODE_LEFT_UP = 2;
+constexpr uint32_t SPARSE_MODE_RIGHT_DOWN = 3;
+constexpr uint32_t SPARSE_MODE_BAND = 4;
+constexpr int64_t SPARSE_MODE_INT_MAX = 2147483647;
+constexpr uint32_t MASKDIM_SS = 2;
+constexpr uint32_t MASKDIM_BSS = 3;
+constexpr uint32_t MASKDIM_B1SS = 4;
+constexpr uint32_t SPARSE_OPTIMIZE_ATTENTION_SIZE = 2048;
 
 class IFATilingV2 {
  public:
@@ -68,6 +80,7 @@ class IFATilingV2 {
   ge::graphStatus ProcessOptionalTensors();
   ge::graphStatus ProcessPseShift();
   ge::graphStatus ProcessAttenMask();
+  ge::graphStatus ProcessAttenMaskSparsePFA();
   ge::graphStatus ProcessActualSeqLen();
   ge::graphStatus ProcessQuant1();
   ge::graphStatus ProcessQuant2();
@@ -119,6 +132,12 @@ class IFATilingV2 {
   bool CalcUbPageAttention();
   bool CalcUbKvSplit();
 
+  bool CheckMaskTypeAndShape(const gert::Tensor* maskShape, ge::DataType attenMaskType);
+  bool CheckSparseMode(bool isDefaultSparseMode, bool enableMask);
+  void SetSparseModeData(bool& isBandMode, bool enableMask, bool isDefaultSparseMode);
+  bool CheckMaskCrossover(const gert::Tensor* maskShape, ge::DataType attenMaskType, bool enableMask, bool isDefaultSparseMode);
+  bool CheckMaskShapeCrossSparse(const gert::Tensor* maskShape, bool isDefaultSparseMode);
+
   bool CheckIfRollBack();
   bool CanChangeToNew();
   bool ShapeEqual(const gert::Shape &aShape, const gert::Shape &bShape);
@@ -140,8 +159,17 @@ class IFATilingV2 {
   bool IsFlashDecode() const;
   void PromptFlashAttentionInitOutputSplit();
   void GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualSeqLengthsKV, uint32_t bIdx);
-  void ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes,
-                                    std::vector<int64_t> sInnerLoopTimes, double coreWightTarget);
+  void GetPreNextTokensLeftUp(int64_t actualSeqLength, int64_t actualSeqLengthKV,
+                              int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp);
+  void FixParamWithRowInvalid(int64_t& actualSeqLength, int64_t actualSeqLengthKV,
+                              int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp);
+  int64_t GetCutBlockNums(int64_t blockSeqLengthKV, int64_t blockSeqLength,
+                            int64_t sInner, int64_t sOuter, int64_t token);
+  int64_t GetCalcBlockNumsOneHead(int64_t outerBlockNums, int64_t innerBlockNums, int64_t actualSeqLength,
+                                  int64_t actualSeqLengthKV, int64_t preTokensLeftUp, int64_t nextTokensLeftUp);
+  int64_t GetActualInnerBlockNums(int64_t sInnerIndexStart, int64_t sInnerIndexEnd, int64_t innerBlockNums);
+  void ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes, std::vector<int64_t> sInnerLoopTimes,
+    double coreWightTarget);
   ge::graphStatus PromptFlashAttentionSplitBNSeq();
   ge::graphStatus SplitBN_V0();
   ge::graphStatus SplitBNS();
@@ -173,10 +201,14 @@ class IFATilingV2 {
   bool isPFAFlag_ = false;
   bool needInit_ = false;
   uint32_t numHeads_ = 0;
+  uint32_t sparseMode_ = 0;
+  int64_t preToken_ = 0;
+  int64_t nextToken_ = 0;
   float scaleValue_ = 0;
   uint32_t numKvHeads_ = 0;
   uint32_t blockSize_ = 0;
   uint32_t innerPrecise_ = 0;
+  uint32_t isRowInvalid_ = 0;
   uint32_t nNumOfQInOneGroup_ = 1;
   uint32_t msdIterNum_ = 1;
   int64_t antiquantMode_ = 0;
@@ -224,6 +256,8 @@ class IFATilingV2 {
   uint32_t pseShiftS1_ = 0U;
 
   bool attenMaskFlag_ = false;
+  uint32_t attenMaskBatch_ = 0;
+  uint32_t attenMaskQSize_ = 0;
   uint32_t attenMaskSize_ = 0;
   uint32_t attenMaskTypeSize_ = 0;
 
@@ -258,6 +292,7 @@ class IFATilingV2 {
   // flash config
   uint32_t sInnerLoopTimes_ = 0;
   uint32_t sInnerSize_ = 0;  // flash attention
+  uint32_t sOuterSize_ = 0;
   uint32_t sInnerSizeTail_ = 0;
   uint32_t sInnerSizeAlign_ = 0;
   uint32_t headDimAlign_ = 0;

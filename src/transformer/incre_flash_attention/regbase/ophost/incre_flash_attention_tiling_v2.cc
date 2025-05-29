@@ -23,6 +23,7 @@
 #include "incre_flash_attention_tiling_base.h"
 #include <numeric>
 #include <algorithm>
+#include <unordered_map>
 #include <graph/utils/type_utils.h>
 #include "error/ops_error.h"
 #include "register/op_def_registry.h"
@@ -50,6 +51,45 @@ uint32_t increGcd(uint32_t a, uint32_t b)
     return b;
   }
   return increGcd(b, a % b);
+}
+
+static const std::unordered_map<ge::DataType, string> g_strDataTypePfa = {
+  {ge::DT_FLOAT, "DT_FLOAT"},
+  {ge::DT_FLOAT16, "DT_FLOAT16"},
+  {ge::DT_INT8, "DT_INT8"},
+  {ge::DT_INT16, "DT_INT16"},
+  {ge::DT_UINT16, "DT_UINT16"},
+  {ge::DT_UINT8, "DT_UINT8"},
+  {ge::DT_INT32, "DT_INT32"},
+  {ge::DT_INT64, "DT_INT64"},
+  {ge::DT_UINT32, "DT_UINT32"},
+  {ge::DT_UINT64, "DT_UINT64"},
+  {ge::DT_BOOL, "DT_BOOL"},
+  {ge::DT_DOUBLE, "DT_DOUBLE"},
+  {ge::DT_STRING, "DT_STRING"},
+  {ge::DT_DUAL_SUB_INT8, "DT_DUAL_SUB_INT8"},
+  {ge::DT_DUAL_SUB_UINT8, "DT_DUAL_SUB_UINT8V"},
+  {ge::DT_COMPLEX64, "DT_COMPLEX64"},
+  {ge::DT_COMPLEX128, "DT_COMPLEX128"},
+  {ge::DT_QINT8, "DT_QINT8"},
+  {ge::DT_QINT16, "DT_QINT16"},
+  {ge::DT_QINT32, "DT_QINT32"},
+  {ge::DT_QUINT8, "DT_QUINT8"},
+  {ge::DT_QUINT16, "DT_QUINT16"},
+  {ge::DT_RESOURCE, "DT_RESOURCE"},
+  {ge::DT_STRING_REF, "DT_STRING_REF"},
+  {ge::DT_DUAL, "DT_DUAL"},
+  {ge::DT_VARIANT, "DT_VARIANT"},
+  {ge::DT_BF16, "DT_BF16"},
+  {ge::DT_HIFLOAT8, "DT_HIFLOAT8"},
+  {ge::DT_FLOAT8_E5M2, "DT_FLOAT8_E5M2"},
+  {ge::DT_FLOAT8_E4M3FN, "DT_FLOAT8_E4M3FN"},
+  {ge::DT_UNDEFINED, "DT_UNDEFINED"},
+};
+
+static std::string GetPfaDataTypeStr(ge::DataType type) {
+  ge::DataType findDype = (g_strDataTypePfa.find(type) == g_strDataTypePfa.end()) ? ge::DT_UNDEFINED : type;
+  return g_strDataTypePfa.at(findDype);
 }
 
 constexpr uint64_t RecursiveSum() {
@@ -297,18 +337,15 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   OPS_ERR_IF(context_->blockSize == nullptr,
              OPS_LOG_E(context_->opName, "Attribute blockSize is null."), return ge::GRAPH_FAILED);
 
-  const uint32_t *innerPrecisePtr = context_->innerPrecise;
-  innerPrecise_ = innerPrecisePtr ? *innerPrecisePtr : IFA_HIGH_PERFORMANCE; // 910B默认高性能
-  OPS_ERR_IF(((innerPrecise_ != IFA_HIGH_PERFORMANCE) && (innerPrecise_ != IFA_HIGH_PRECISION)),
-              OPS_LOG_E(context_->opName, "Precision mode[%u] should be 0 or 1.", innerPrecise_),
-              return ge::GRAPH_FAILED); // 当前只支持高精度0和高性能1
-  OPS_LOG_D(context_->opName, "InnerPrecise is %u", innerPrecise_);
-
   numHeads_ = *context_->numHeads;
   numKvHeads_ = *context_->kvHeadNums;
   blockSize_ = *context_->blockSize;
   scaleValue_ = *context_->scaleValue;
   batchSize_ = context_->query.shape->GetStorageShape().GetDim(0);
+
+  sparseMode_ = context_->sparseMode == nullptr ? 0 : *context_->sparseMode;
+  preToken_ = context_->preToken == nullptr ? 0 : *context_->preToken;
+  nextToken_ = context_->nextToken == nullptr ? 0 : *context_->nextToken;
 
   OPS_ERR_IF(numHeads_ == 0, OPS_LOG_E(context_->opName, "NumHeads is zero."), return ge::GRAPH_FAILED);
   numKvHeads_ = (numKvHeads_ == 0) ? numHeads_ : numKvHeads_;
@@ -387,6 +424,23 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   OPS_ERR_IF(sOfQuery_ != 1 && !isPFAFlag_,
     OPS_LOG_E(context_->opName, "S of query[%u] is invalid, it should be 1.", sOfQuery_),
     return ge::GRAPH_FAILED);
+
+  const uint32_t *innerPrecisePtr = context_->innerPrecise;
+  innerPrecise_ = innerPrecisePtr ? *innerPrecisePtr : IFA_HIGH_PERFORMANCE; // 910B默认高性能
+  if (isPFAFlag_) {
+    OPS_ERR_IF(((innerPrecise_ != IFA_HIGH_PERFORMANCE) && (innerPrecise_ != IFA_HIGH_PRECISION) &&
+                (innerPrecise_ != HIGH_PERFORMANCE_ROW_INVALID) && (innerPrecise_ != HIGH_PRECISION_ROW_INVALID)),
+                OPS_LOG_E(context_->opName, "Precision mode[%u] should be 0 or 1 or 2 or 3.", innerPrecise_),
+                return ge::GRAPH_FAILED); // pfa支持0-3，第0位：0-高精度，1-高性能；第1位：0-不开启行无效修正，1-开启行无效修正
+    isRowInvalid_ = (innerPrecise_ >> 1) & 1;
+    innerPrecise_ &= 1;
+  } else {
+    OPS_ERR_IF(((innerPrecise_ != IFA_HIGH_PERFORMANCE) && (innerPrecise_ != IFA_HIGH_PRECISION)),
+                OPS_LOG_E(context_->opName, "Precision mode[%u] should be 0 or 1.", innerPrecise_),
+                return ge::GRAPH_FAILED); // 当前只支持高精度0和高性能1
+  }
+  OPS_LOG_D(context_->opName, "InnerPrecise is %u", innerPrecise_);
+
   if (!pageAttentionFlag_ && CheckQKOutShape() != ge::GRAPH_SUCCESS) {
     return ge::GRAPH_FAILED; // page_attention don't check this place
   }
@@ -857,7 +911,8 @@ ge::graphStatus IFATilingV2::InitInOutMode() {
 
 ge::graphStatus IFATilingV2::ProcessOptionalTensors() {
   if ((ProcessActualSeqLen() != ge::GRAPH_SUCCESS) ||
-      (ProcessPseShift() != ge::GRAPH_SUCCESS) || (ProcessAttenMask() != ge::GRAPH_SUCCESS) ||
+      (ProcessPseShift() != ge::GRAPH_SUCCESS) ||
+      (ProcessAttenMask() != ge::GRAPH_SUCCESS) || (ProcessAttenMaskSparsePFA() != ge::GRAPH_SUCCESS) ||
       (ProcessQuant1() != ge::GRAPH_SUCCESS) || (ProcessQuant2() != ge::GRAPH_SUCCESS) ||
       (ProcessDequant1() != ge::GRAPH_SUCCESS) || (ProcessDequant2() != ge::GRAPH_SUCCESS) ||
       (ProcessAntiQuant() != ge::GRAPH_SUCCESS) || (ProcessBlockTable() != ge::GRAPH_SUCCESS) ||
@@ -933,7 +988,252 @@ ge::graphStatus IFATilingV2::ProcessPseShift() {
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus IFATilingV2::ProcessAttenMaskSparsePFA() {
+  if (!isPFAFlag_) {
+    return ge::GRAPH_SUCCESS;
+  }
+  
+  const gert::Tensor* maskShape = context_->attenMask.tensor;
+  ge::DataType attenMaskType = context_->attenMask.desc ? context_->attenMask.desc->GetDataType() : ge::DT_UNDEFINED;
+
+  bool enableMask = (maskShape != nullptr) && (maskShape->GetStorageShape().GetShapeSize() != 0);
+  bool isDefaultSparseMode = (context_->sparseMode == nullptr) || ((context_->sparseMode != nullptr) && 
+    (sparseMode_ == SPARSE_MODE_NO_MASK));
+
+  if (enableMask) {
+    if (!CheckMaskTypeAndShape(maskShape, attenMaskType)) {
+      return ge::GRAPH_FAILED;
+    }
+    attenMaskFlag_ = true;
+  } else {
+    attenMaskFlag_ =false;
+  }
+
+  if (!CheckSparseMode(isDefaultSparseMode, enableMask)) {
+    return ge::GRAPH_FAILED;
+  }
+
+  if (!CheckMaskCrossover(maskShape, attenMaskType, enableMask, isDefaultSparseMode)) {
+    return ge::GRAPH_FAILED;
+  }
+
+  return ge::GRAPH_SUCCESS;
+}
+
+bool IFATilingV2::CheckMaskTypeAndShape(const gert::Tensor* maskShape, ge::DataType attenMaskType) {
+  OPS_ERR_IF((maskShape->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
+    OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "Get the shape size of attenMask failed."),
+    return false);
+
+  std::vector<ge::DataType> allowedMaskDtypes = {ge::DT_FLOAT16, ge::DT_BOOL, ge::DT_INT8, ge::DT_UINT8};
+  auto maskTypeCheck = std::find(allowedMaskDtypes.begin(), allowedMaskDtypes.end(), attenMaskType);
+
+  OPS_ERR_IF((maskTypeCheck == allowedMaskDtypes.end()), OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+    "maskType(%s) should be DT_FLOAT16, DT_BOOL, DT_INT8 and DT_UINT8",
+    GetPfaDataTypeStr(attenMaskType).c_str()), return false);
+
+  // When in fp16 high-precision mode, the mask type only supports bool or int8.
+  OPS_ERR_IF(((inputQType_ == ge::DT_FLOAT16) && (innerPrecise_ == IFA_HIGH_PRECISION)) &&
+    (attenMaskType != ge::DT_BOOL) && (attenMaskType != ge::DT_INT8) && (attenMaskType != ge::DT_UINT8),
+    OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+      "maskType[%s] should be bool, int8 or uint8 when innerprecise_ = %d and input type is fp16.",
+      GetPfaDataTypeStr(attenMaskType).c_str(), innerPrecise_),
+    return false);
+  // When bf16, the mask type only supports bool or int8.
+  OPS_ERR_IF((inputQType_ == ge::DT_BF16) && (attenMaskType != ge::DT_BOOL) &&
+    (attenMaskType != ge::DT_INT8) && (attenMaskType != ge::DT_UINT8),
+    OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+      "maskType[%s] should be bool, int8 or uint8 when input type is bfloat16", GetPfaDataTypeStr(attenMaskType).c_str()),
+    return false);
+
+  return true;
+}
+
+bool IFATilingV2::CheckSparseMode(bool isDefaultSparseMode, bool enableMask) {
+  bool sparseCheck = false;
+  if (context_->sparseMode != nullptr) {
+    sparseCheck = ((sparseMode_ != SPARSE_MODE_NO_MASK) && (sparseMode_ != SPARSE_MODE_LEFT_UP) &&
+      (sparseMode_ != SPARSE_MODE_RIGHT_DOWN) && (sparseMode_ != SPARSE_MODE_ALL_MASK) &&
+      (sparseMode_ != SPARSE_MODE_BAND));
+    OPS_ERR_IF(sparseCheck, OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+        "sparse_mode = %d is out of range. Currently only 0,1,2,3,4 are supported.", sparseMode_),
+      return false);
+  }
+  bool isBandMode = false;
+  SetSparseModeData(isBandMode, enableMask, isDefaultSparseMode);
+
+  OPS_ERR_IF((enableMask && (context_->sparseMode != nullptr) && (sparseMode_ == SPARSE_MODE_BAND) &&
+    (preToken_ < 0 && nextToken_ < 0)), OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+      "preTokens and nextTokens must not be negative in band mode, preTokens = %ld, nextTokens = %ld.",
+      preToken_, nextToken_),
+    return false); 
+
+  OPS_ERR_IF((preToken_ < 0) && (nextToken_ < 0),
+    OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+      "preTokens and nextTokens cannot neither be negative number, preTokens = %ld, nextTokens = %ld.",
+      preToken_, nextToken_),
+    return false);
+
+  OPS_ERR_IF((nextToken_ * (-1)) > preToken_, OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+    "nexttoken line should be higher than pretoken line, preTokens = %ld, nextTokens = %ld.",
+    preToken_, nextToken_),
+  return false);
+
+  OPS_ERR_IF(isDefaultSparseMode && (nextToken_ < 0) && (nextToken_ * (-1)) >= static_cast<int32_t>(sOfQuery_),
+    OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+      "nextTokens absolute value should be smaller than length of q, nextTokens = %ld, length of q = %u.",
+      nextToken_, sOfQuery_),
+    return false);
+
+  OPS_ERR_IF(isDefaultSparseMode && (preToken_ < 0) && (preToken_ * (-1) >= static_cast<int32_t>(seqSize_)),
+    OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+      "preToken absolute value should be smaller than length of k and v "
+      "(length of k and v + length of prefix when enable prefix), "
+      "preTokens = %ld, seqLengthKV = %u, actualSharedPrefixLen = 0", preToken_, seqSize_), // 预留prefix
+    return false);
+  OPS_ERR_IF((outputType_ == ge::DT_INT8 && isBandMode && ((preToken_ < 0) || nextToken_ < 0)),
+    OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+      "When output type is int8, sparse mode = 4, preTokens (%ld) or nextTokens (%ld) cannot be negative.",
+      preToken_, nextToken_),
+    return false);
+
+  return true;
+}
+
+void IFATilingV2::SetSparseModeData(bool& isBandMode, bool enableMask, bool isDefaultSparseMode) {
+  if (preToken_ > SPARSE_MODE_INT_MAX) {
+    preToken_ = SPARSE_MODE_INT_MAX;
+  } else if (preToken_ < -(SPARSE_MODE_INT_MAX)) {
+    preToken_ = -(SPARSE_MODE_INT_MAX);
+  }
+
+  if (nextToken_ > SPARSE_MODE_INT_MAX) {
+    nextToken_ = SPARSE_MODE_INT_MAX;
+  } else if (nextToken_ < -(SPARSE_MODE_INT_MAX)) {
+    nextToken_ = -(SPARSE_MODE_INT_MAX);
+  }
+
+  if (enableMask && (context_->sparseMode != nullptr)) {
+    if (sparseMode_ == SPARSE_MODE_LEFT_UP) {
+      preToken_ = SPARSE_MODE_INT_MAX;
+      nextToken_ = 0;
+      // Right down tokens are calculated on the kernel side.
+    } else if (sparseMode_ == SPARSE_MODE_RIGHT_DOWN) {
+      preToken_ = SPARSE_MODE_INT_MAX;
+    } else if (sparseMode_ == SPARSE_MODE_ALL_MASK) {
+      preToken_ = SPARSE_MODE_INT_MAX;
+      nextToken_ = SPARSE_MODE_INT_MAX;
+    } else if (sparseMode_ == SPARSE_MODE_BAND) {
+      isBandMode = true;
+    } 
+    OPS_LOG_I(context_->opName, "sparseMode is %d.", sparseMode_);
+  }
+  if ((context_->sparseMode != nullptr) && (sparseMode_ == SPARSE_MODE_NO_MASK)) {
+    // sparse mode need process attention mask when empty tensor scenes as same.
+    if (!enableMask) {
+      preToken_ = SPARSE_MODE_INT_MAX;
+      nextToken_ = SPARSE_MODE_INT_MAX;
+    }
+  }
+  if (isDefaultSparseMode && qPaddingSizeFlag_) {
+    // For scenes with sparse mode=0 and left padding, the attention mask part is fully calculated
+    preToken_ = SPARSE_MODE_INT_MAX;
+    nextToken_ = SPARSE_MODE_INT_MAX;
+  }
+}
+
+bool IFATilingV2::CheckMaskCrossover(const gert::Tensor* maskShape, ge::DataType attenMaskType,
+  bool enableMask, bool isDefaultSparseMode) {
+  if ((context_->sparseMode != nullptr) && (sparseMode_ == SPARSE_MODE_LEFT_UP || sparseMode_ == SPARSE_MODE_RIGHT_DOWN ||
+    sparseMode_ == SPARSE_MODE_ALL_MASK || sparseMode_ == SPARSE_MODE_BAND)) {
+    OPS_ERR_IF(!enableMask, OPS_REPORT_VECTOR_INNER_ERR(context_->opName, 
+        "attenMask should not be null when sparse_mode is %d.", sparseMode_),
+      return false);
+
+    // When sparse=2, 3, 4, the mask type only supports bool, int8, uint8
+    OPS_ERR_IF((sparseMode_ != SPARSE_MODE_ALL_MASK) && (attenMaskType != ge::DT_BOOL) &&
+      (attenMaskType != ge::DT_INT8) && (attenMaskType != ge::DT_UINT8),
+      OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+        "maskType[%s] should be bool, int8 or uint8 when sparse mode is %d.",
+        GetPfaDataTypeStr(attenMaskType).c_str(), sparseMode_),
+      return false);
+  } else if (!enableMask) {
+    return true;
+  }
+
+  // FP16 mask type does not support invalid line correction.
+  OPS_ERR_IF((attenMaskType == ge::DT_FLOAT16 && isRowInvalid_),
+    OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+      "maskType[%s] should not be float16 when innerPrecise = 2 or 3",
+      GetPfaDataTypeStr(attenMaskType).c_str()),
+    return false);
+  if (!CheckMaskShapeCrossSparse(maskShape, isDefaultSparseMode)) {
+    return false;
+  }
+  return true;
+}
+
+bool IFATilingV2::CheckMaskShapeCrossSparse(const gert::Tensor* maskShape, bool isDefaultSparseMode) {
+  size_t attenMaskDim = maskShape->GetStorageShape().GetDimNum();
+  int64_t attenMaskBatch = 1;
+  int64_t attenMaskN = 1U;
+  attenMaskQSize_ = 0;
+  attenMaskSize_ = 0;
+  bool checkMask = false;
+  std::string strMaskShape;
+
+  if (attenMaskDim == MASKDIM_SS) {
+    attenMaskQSize_ = maskShape->GetStorageShape().GetDim(0);
+    attenMaskSize_ = maskShape->GetStorageShape().GetDim(1);
+    strMaskShape = std::to_string(attenMaskQSize_) + ", " + std::to_string(attenMaskSize_);
+  } else if (attenMaskDim == MASKDIM_BSS) {
+    attenMaskBatch = maskShape->GetStorageShape().GetDim(0);
+    attenMaskQSize_ = maskShape->GetStorageShape().GetDim(1);
+    attenMaskSize_ = maskShape->GetStorageShape().GetDim(2); // 2: When the dim is 3, the second dimension is S2.
+    strMaskShape = std::to_string(attenMaskBatch) + ", " + std::to_string(attenMaskQSize_) + ", " + 
+      std::to_string(attenMaskSize_);
+  } else if (attenMaskDim == MASKDIM_B1SS) {
+    attenMaskBatch = maskShape->GetStorageShape().GetDim(0);
+    attenMaskN = maskShape->GetStorageShape().GetDim(1);
+    attenMaskQSize_ = maskShape->GetStorageShape().GetDim(2); // 2: When the dim is 4, the second dimension is S1.
+    attenMaskSize_ = maskShape->GetStorageShape().GetDim(3); // 3: When the dim is 4, the third dimension is S2.
+    strMaskShape = std::to_string(attenMaskBatch) + ", " + std::to_string(attenMaskN) + ", " + 
+      std::to_string(attenMaskQSize_) + ", " + std::to_string(attenMaskSize_);
+  } else {
+    OPS_LOG_E(context_->opName, "attenMask dim(%zu) must be 2 or 3 or 4!", attenMaskDim);
+    return false;
+  }
+
+  if (isDefaultSparseMode || (context_->sparseMode != nullptr && sparseMode_ == SPARSE_MODE_ALL_MASK)) {
+    checkMask = (attenMaskQSize_ >= sOfQuery_) && (attenMaskSize_ >= seqSize_) && 
+      (attenMaskBatch == 1 || attenMaskBatch == batchSize_) && (attenMaskN == 1);
+  } else if ((context_->sparseMode != nullptr) && ((sparseMode_ == SPARSE_MODE_LEFT_UP) ||
+    (sparseMode_ == SPARSE_MODE_RIGHT_DOWN) || (sparseMode_ == SPARSE_MODE_BAND))) {
+    checkMask = (attenMaskBatch == 1) && (attenMaskN == 1) &&
+      (attenMaskQSize_ == SPARSE_OPTIMIZE_ATTENTION_SIZE) && (attenMaskSize_ == SPARSE_OPTIMIZE_ATTENTION_SIZE);
+  }
+
+  if (isDefaultSparseMode || ((context_->sparseMode != nullptr) && (sparseMode_ == SPARSE_MODE_ALL_MASK))) {
+    OPS_ERR_IF(!checkMask, OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
+        "attenMask batch(%ld) must be 1 or %u, attenMask Q_S(%u) must be larger than or equal to sQ(%u),"
+        "attenMask KV_S(%u) must be larger than or equal to sK(%u), please check",
+        attenMaskBatch, batchSize_, attenMaskQSize_, sOfQuery_, attenMaskSize_, seqSize_),
+      return false);
+  }
+  if ((context_->sparseMode != nullptr) && ((sparseMode_ == SPARSE_MODE_LEFT_UP) ||
+    (sparseMode_ == SPARSE_MODE_RIGHT_DOWN) || (sparseMode_ == SPARSE_MODE_BAND)) && !checkMask) {
+    OPS_LOG_E(context_->opName,
+      "attenMask shape must be (2048, 2048) or (1, 2048, 2048) or (1, 1, 2048, 2048) when sparse mode = %d.", sparseMode_);
+    OPS_LOG_E(context_->opName, "attenMask shape is (%s).", strMaskShape.c_str());
+    return false;
+  }
+  return true;
+}
+
 ge::graphStatus IFATilingV2::ProcessAttenMask() {
+  if (isPFAFlag_) {
+    return ge::GRAPH_SUCCESS;
+  }
   auto maskShape = context_->attenMask.tensor;  // input shape = 4
   if (maskShape == nullptr || maskShape->GetStorageShape().GetShapeSize() == 0) {
     attenMaskFlag_ = false;
@@ -1764,6 +2064,9 @@ ge::graphStatus IFATilingV2::CheckSupportKVLeftPadding() {
     return ge::GRAPH_SUCCESS;
   }
   kvPaddingSizeFlag_ = true;
+  if (isPFAFlag_) {
+    needInit_ = true;
+  }
   OPS_LOG_D(context_->opName, "KVLeftPadding starts to be used.");
   return ge::GRAPH_SUCCESS;
 }
@@ -1799,14 +2102,11 @@ ge::graphStatus IFATilingV2::Split() {
     }
   }
   
-    CalcInnerSize(seqSize_);
-    if (isPFAFlag_) {
-      if (needInit_) {
-        PromptFlashAttentionInitOutputSplit();
-      }
-      return PromptFlashAttentionSplitBNSeq();
-    }
-    return SplitBN();
+  CalcInnerSize(seqSize_);
+  if (isPFAFlag_) {
+    return PromptFlashAttentionSplitBNSeq();
+  }
+  return SplitBN();
 }
 
 ge::graphStatus IFATilingV2::SplitBN() {
@@ -1993,6 +2293,9 @@ void IFATilingV2::GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualS
   } else {
     actualSeqLengthsKV = kvListSeqLens_.size() == 1 ? kvListSeqLens_[0] : kvListSeqLens_[bIdx];
   }
+  if (actualSeqLengthsKV < seqSize_) {
+    needInit_ = true;
+  }
   if (actualSeqLenQFlag_) { // qLengths
     actualSeqLengths = actualLenQDims_ == 1 ? context_->actualSeqLengthsQ.tensor->GetData<int64_t>()[0] :
       context_->actualSeqLengthsQ.tensor->GetData<int64_t>()[bIdx];
@@ -2001,25 +2304,133 @@ void IFATilingV2::GetActualSeqLength(int64_t &actualSeqLengths, int64_t &actualS
   }
 }
 
-void IFATilingV2::ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes, std::vector<int64_t> sInnerLoopTimes, double coreWightTarget) {
+void IFATilingV2::GetPreNextTokensLeftUp(int64_t actualSeqLength, int64_t actualSeqLengthKV,
+  int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp) {
+  preTokensLeftUp = preToken_;
+  nextTokensLeftUp = nextToken_;
+  if (sparseMode_ == SPARSE_MODE_RIGHT_DOWN) {
+    nextTokensLeftUp = actualSeqLengthKV - actualSeqLength;
+  } else if (sparseMode_ == SPARSE_MODE_BAND) {
+    preTokensLeftUp = preToken_ - actualSeqLengthKV + actualSeqLength;
+    nextTokensLeftUp = nextToken_ + actualSeqLengthKV - actualSeqLength;
+  }
+}
+
+void IFATilingV2::FixParamWithRowInvalid(int64_t& actualSeqLength, int64_t actualSeqLengthKV,
+  int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp) {
+  // 若出现行无效，需要重新计算nexttokens，pretokens，actualseqlen，以便正确计算分核核数
+  int64_t nextTokensError = (nextTokensLeftUp < 0) ? -nextTokensLeftUp : 0;
+  int64_t preTokensError = (actualSeqLength > actualSeqLengthKV + preTokensLeftUp) ?
+    (actualSeqLength - actualSeqLengthKV - preTokensLeftUp) : 0;
+
+  // 若出现上方行无效，需要重新计算nexttokens，pretokens，actualseqlen
+  nextTokensLeftUp += nextTokensError;
+  preTokensLeftUp -= nextTokensError;
+  actualSeqLength -= nextTokensError;
+
+  // 若出现下方行无效，需要重新计算actualseqlen
+  actualSeqLength -= preTokensError;
+  if (nextTokensError != 0 || preTokensError != 0) {
+    needInit_ = true;
+  }
+}
+
+int64_t IFATilingV2::GetCutBlockNums(int64_t blockSeqLengthKV, int64_t blockSeqLength,
+  int64_t sInner, int64_t sOuter, int64_t token) {
+  int64_t blockNums = 0;
+  int64_t blockToken = token > 0 ? ((token + sInner - 1) / sInner * sInner) : (token / sInner * sInner);
+  int64_t outDivIn = sOuter > sInner ? sOuter / sInner : 1;
+  int64_t InDivOut = sInner > sOuter ? sInner / sOuter : 1;
+  int64_t tolerance = 0;
+  int64_t smallSize = 0;
+  if (outDivIn >= 1) {
+    tolerance = outDivIn;
+    smallSize = sInner;
+  } else {
+    tolerance = InDivOut;
+    smallSize = sOuter;
+  }
+  int64_t innerCutBlockNums = (blockSeqLengthKV - blockToken) / smallSize - tolerance;
+  int64_t innerCutBlockLeftNums = -blockToken / smallSize - tolerance;
+  int64_t innerCutBlockDownNums = (blockSeqLengthKV - blockSeqLength- blockToken) / smallSize - tolerance;
+  blockNums += (innerCutBlockNums > 0) ? (innerCutBlockNums % tolerance + innerCutBlockNums) *
+    (innerCutBlockNums / tolerance + 1) / 2 : 0; // 2: The denominator of the arithmetic sequence summation formula
+  blockNums -= (innerCutBlockLeftNums > 0) ? (innerCutBlockLeftNums % tolerance + innerCutBlockLeftNums) *
+    (innerCutBlockLeftNums / tolerance + 1) / 2 : 0; // 2: The denominator of the arithmetic sequence summation formula
+  blockNums -= (innerCutBlockDownNums > 0) ? (innerCutBlockDownNums % tolerance + innerCutBlockDownNums) *
+    (innerCutBlockDownNums / tolerance + 1) / 2 : 0; // 2: The denominator of the arithmetic sequence summation formula
+  return blockNums;
+}
+
+int64_t IFATilingV2::GetCalcBlockNumsOneHead(int64_t outerBlockNums, int64_t innerBlockNums,
+  int64_t actualSeqLength, int64_t actualSeqLengthKV, int64_t preTokensLeftUp,
+  int64_t nextTokensLeftUp) {
+    if (!attenMaskFlag_) {
+      return innerBlockNums * outerBlockNums;
+    } else {
+      int64_t blockSeqLength = outerBlockNums * static_cast<int64_t>(sOuterSize_);
+      int64_t blockSeqLengthKV = innerBlockNums * static_cast<int64_t>(sInnerSize_);
+      int64_t toCalcBlockNums = innerBlockNums * outerBlockNums;
+      // Must meet this condition : pretoken + nexttoken > 0
+      toCalcBlockNums -= GetCutBlockNums(blockSeqLengthKV, blockSeqLength, static_cast<int64_t>(sInnerSize_),
+        static_cast<int64_t>(sOuterSize_), nextTokensLeftUp);
+      toCalcBlockNums -= GetCutBlockNums(blockSeqLengthKV, blockSeqLength, static_cast<int64_t>(sInnerSize_),
+        static_cast<int64_t>(sOuterSize_), blockSeqLengthKV - blockSeqLength + preTokensLeftUp);
+      return toCalcBlockNums;
+    }
+}
+
+int64_t IFATilingV2::GetActualInnerBlockNums(int64_t sInnerIndexStart, int64_t sInnerIndexEnd,
+  int64_t innerBlockNums) {
+  int64_t sInnerBlockNums = 0;
+
+  if (sInnerIndexEnd < 0) {
+    sInnerBlockNums = 0;
+  } else if (sInnerIndexEnd < innerBlockNums) {
+    sInnerBlockNums = (sInnerIndexStart < 0) ? (sInnerIndexEnd + 1) : (sInnerIndexEnd - sInnerIndexStart + 1);
+  } else {
+    sInnerBlockNums = (sInnerIndexStart < 0) ? innerBlockNums :
+      (sInnerIndexStart < innerBlockNums ? innerBlockNums - sInnerIndexStart : 0);
+  }
+
+  return sInnerBlockNums;
+}
+
+void IFATilingV2::ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes, std::vector<int64_t> sInnerLoopTimes,
+  double coreWightTarget) {
   int64_t curWight = 0;
   uint32_t curCore = 0;
   for (uint32_t bIdx = 0; bIdx < batchSize_; bIdx++) {
+    int64_t actualSeqLengths = 0;
+    int64_t actualSeqLengthsKV = 0;
+    GetActualSeqLength(actualSeqLengths, actualSeqLengthsKV, bIdx);
+
+    int64_t preTokensLeftUp = 0;
+    int64_t nextTokensLeftUp = 0;
+    GetPreNextTokensLeftUp(actualSeqLengths, actualSeqLengthsKV, preTokensLeftUp, nextTokensLeftUp);
+    FixParamWithRowInvalid(actualSeqLengths, actualSeqLengthsKV, preTokensLeftUp, nextTokensLeftUp);
+
     int64_t outerBlockNums = sOuterLoopTimes[bIdx];
     int64_t innerBlockNums = sInnerLoopTimes[bIdx];
-    int64_t sInnerIndexStart = 0; // 暂时不考虑sparse, 否则Start，End需要修改
-    int64_t sInnerIndexEnd = innerBlockNums;
-    // The number of innerBlock blocks in each outBlock row represents the calculation amount of each outBlock row.
-    int64_t sInnerBlockNums = sInnerIndexEnd - sInnerIndexStart;
     for (uint32_t headNum = 0; headNum < numHeads_; headNum++) {
+      int64_t preTokensLeftUpTmp = preTokensLeftUp;
+      int64_t nextTokensLeftUpTmp = nextTokensLeftUp;
       for (uint32_t sOuterIndex = 0; sOuterIndex < outerBlockNums; sOuterIndex++) {
         int64_t dif = static_cast<int64_t>(coreWightTarget * double(curCore + 1)) - curWight;
-        if (sInnerBlockNums - dif > dif) {
+        int64_t sInnerIndexStart = -(preTokensLeftUpTmp > 0 ? (preTokensLeftUpTmp + static_cast<int64_t>(sInnerSize_) - 1) /
+          static_cast<int64_t>(sInnerSize_) : preTokensLeftUpTmp / static_cast<int64_t>(sInnerSize_));
+        int64_t sInnerIndexEnd = nextTokensLeftUpTmp > 0 ? (nextTokensLeftUpTmp + static_cast<int64_t>(sInnerSize_) - 1) /
+          static_cast<int64_t>(sInnerSize_) : nextTokensLeftUpTmp / static_cast<int64_t>(sInnerSize_);
+        // The number of innerBlock blocks in each outBlock row represents the calculation amount of each outBlock row.
+        int64_t actualInnerBlockNums = GetActualInnerBlockNums(sInnerIndexStart, sInnerIndexEnd, innerBlockNums);
+        if (actualInnerBlockNums - dif > dif) {
           curCore += 1;
           startIdxEachCore_[curCore] = bIdx * numHeads_ + headNum;
           coreSposStart_[curCore] = sOuterIndex;
         }
-        curWight += sInnerBlockNums;
+        curWight += actualInnerBlockNums;
+        preTokensLeftUpTmp -= sOuterSize_;
+        nextTokensLeftUpTmp += sOuterSize_;
       }
     }
   }
@@ -2029,7 +2440,6 @@ void IFATilingV2::ComputeSplitBNSeq(std::vector<int64_t> sOuterLoopTimes, std::v
 }
 
 ge::graphStatus IFATilingV2::PromptFlashAttentionSplitBNSeq() {
-  uint32_t sOuterSize = 16; // 16 : sOuterSize of PFA
   int64_t totalBlockNumsOneHead = 0; // The calculation amount of all sequences for a single head
   std::vector<int64_t> sOuterLoopTimes(batchSize_, 0U);
   std::vector<int64_t> sInnerLoopTimes(batchSize_, 0U);
@@ -2038,14 +2448,23 @@ ge::graphStatus IFATilingV2::PromptFlashAttentionSplitBNSeq() {
     int64_t actualSeqLengthsKV = 0;
     GetActualSeqLength(actualSeqLengths, actualSeqLengthsKV, bIdx);
 
-    sOuterLoopTimes[bIdx] = (actualSeqLengths + static_cast<int64_t>(sOuterSize) - 1) / static_cast<int64_t>(sOuterSize);
+    int64_t preTokensLeftUp = 0;
+    int64_t nextTokensLeftUp = 0;
+    GetPreNextTokensLeftUp(actualSeqLengths, actualSeqLengthsKV, preTokensLeftUp, nextTokensLeftUp);
+    FixParamWithRowInvalid(actualSeqLengths, actualSeqLengthsKV, preTokensLeftUp, nextTokensLeftUp);
+
+    sOuterLoopTimes[bIdx] = (actualSeqLengths + static_cast<int64_t>(sOuterSize_) - 1) / static_cast<int64_t>(sOuterSize_);
     sInnerLoopTimes[bIdx] = (actualSeqLengthsKV + static_cast<int64_t>(sInnerSize_) - 1) / static_cast<int64_t>(sInnerSize_);
 
-    totalBlockNumsOneHead += sOuterLoopTimes[bIdx] * sInnerLoopTimes[bIdx];
+    totalBlockNumsOneHead += GetCalcBlockNumsOneHead(sOuterLoopTimes[bIdx], sInnerLoopTimes[bIdx],
+      actualSeqLengths, actualSeqLengthsKV, preTokensLeftUp, nextTokensLeftUp);
   }
 
   // Amount of computation per core
   double coreWightTarget = (double(totalBlockNumsOneHead * numHeads_) / double(coreNum_));
+  if (needInit_) {
+    PromptFlashAttentionInitOutputSplit();
+  }
   ComputeSplitBNSeq(sOuterLoopTimes, sInnerLoopTimes, coreWightTarget);
   return ge::GRAPH_SUCCESS;
 }
@@ -2111,8 +2530,12 @@ ge::graphStatus IFATilingV2::CalcInnerSize(uint32_t seqSize) {
    */
   if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D || socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
     sInnerSize_ = 256;
+    sOuterSize_ = 16;
     if (headDim_ <= 64) {
       sInnerSize_ = 512;
+      if (pseShiftFlag_) {
+        sOuterSize_ = 8;
+      }
     } else if (headDim_ <= 128) {
       sInnerSize_ = 256;
     } else if (headDim_ <= 256) {
@@ -2307,7 +2730,12 @@ void IFATilingV2::FillTilingBaseParams() {
   tilingData_->baseParams.set_kvPaddingFlag(kvPaddingSizeFlag_ ? 1 : 0);
   tilingData_->baseParams.set_antiquantPerTensorFlag(antiquantPerTensorFlag_);
   tilingData_->baseParams.set_antiquantPerHeadFlag(antiquantPerHeadFlag_);
+  tilingData_->baseParams.set_attenMaskQSize(attenMaskQSize_);
   tilingData_->baseParams.set_attenMaskSize(attenMaskSize_);
+  tilingData_->baseParams.set_sparseMode(sparseMode_);
+  tilingData_->baseParams.set_preToken(preToken_);
+  tilingData_->baseParams.set_nextToken(nextToken_);
+  tilingData_->baseParams.set_isRowInvalid(isRowInvalid_);
   tilingData_->baseParams.set_l2CacheOffFlag(l2CacheOffFlag_);
   tilingData_->baseParams.set_softmaxLseFlag(softmaxLseFlag_); // whether return lse
   tilingData_->baseParams.set_totalBlockNum(totalBlockNum_);
@@ -2405,7 +2833,7 @@ bool IFATilingV2::FillTilingBmm() {
   uint32_t bmm1OrgKa;
   uint32_t singleM;
   if (isPFAFlag_) {
-    singleM = 16; // 16 : sOuterSize of PFA
+    singleM = sOuterSize_; // 16 : sOuterSize of PFA
   } else {
     singleM = msdIterNum_ * nNumOfQInOneGroup_;
   }

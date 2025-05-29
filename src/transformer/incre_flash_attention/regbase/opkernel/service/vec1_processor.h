@@ -40,9 +40,12 @@ struct Vec1TaskParam {
     uint32_t gSize;
     uint32_t flashDecodeS2Idx;
     uint64_t attenMaskOffset;
+    uint64_t attenMaskOffsetPre;
     uint64_t pseShiftS;
     uint64_t pseShiftOffset;
     uint64_t qPaddingBeginOffset;
+    uint32_t attenMaskKVSize;
+    uint32_t sparseMode;
     float scaleValue;
     bool isFirstSInnerLoop;
     bool isLastSInnerLoop;
@@ -84,6 +87,8 @@ private:
                               TQue<QuePosition::VECIN, 1>& pseInputQue, const Vec1TaskParam& taskParam);
     __aicore__ inline void AttenMaskCopyIn(GlobalTensor<uint8_t>& attenMaskGm,
                                            TQue<QuePosition::VECIN, 1>& maskInputQue, const Vec1TaskParam& taskParam);
+    __aicore__ inline void AttenMaskCopyInPFA(GlobalTensor<uint8_t>& attenMaskGm,
+                                              TQue<QuePosition::VECIN, 1>& maskInputQue, const Vec1TaskParam& taskParam);
     __aicore__ inline void PseShiftCopyIn(GlobalTensor<PSE_SHIFT_T>& pseShiftGm,
                                           TQue<QuePosition::VECIN, 1>& pseInputQue, const Vec1TaskParam& taskParam);
     __aicore__ inline void Vec1CopyIn(GlobalTensor<uint8_t>& attenMaskGm, TQue<QuePosition::VECIN, 1>& maskInputQue,
@@ -162,9 +167,44 @@ __aicore__ inline void Vec1Processor<IFAT>::AttenMaskCopyIn(GlobalTensor<uint8_t
                                                             const Vec1TaskParam& taskParam)
 {
     LocalTensor<uint8_t> maskUb = maskInputQue.AllocTensor<uint8_t>(); // david datacopy暂不支持bool，改为uint8_t
-    uint32_t attenMaskSizeAlign = ALIGN(taskParam.actualColumnCount, 32U);
-    maskUb.SetSize(attenMaskSizeAlign);
-    DataCopy(maskUb, attenMaskGm[taskParam.attenMaskOffset], attenMaskSizeAlign);
+    maskUb.SetSize(taskParam.columnCount);
+    DataCopy(maskUb, attenMaskGm[taskParam.attenMaskOffset], taskParam.columnCount);
+    maskInputQue.template EnQue(maskUb);
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec1Processor<IFAT>::AttenMaskCopyInPFA(GlobalTensor<uint8_t>& attenMaskGm,
+                                                              TQue<QuePosition::VECIN, 1>& maskInputQue,
+                                                              const Vec1TaskParam& taskParam)
+{
+    LocalTensor<uint8_t> maskUb = maskInputQue.AllocTensor<uint8_t>();
+    if (taskParam.sparseMode == 4) { // 4:sparse band模式
+        maskUb.SetSize(taskParam.columnCount * taskParam.dealRowCount * 2); // 2: band模式需要两块mask ub
+    } else {
+        maskUb.SetSize(taskParam.columnCount * taskParam.dealRowCount);
+    }
+
+    size_t lenOfType = sizeof(uint8_t); // 每个数据的长度
+    DataCopyExtParams intriParams;
+    intriParams.blockCount = taskParam.dealRowCount;
+    intriParams.blockLen = taskParam.columnCount * lenOfType;
+    intriParams.srcStride = (static_cast<int64_t>(taskParam.attenMaskKVSize) - taskParam.columnCount) * lenOfType;
+    if (taskParam.actualColumnCount < taskParam.columnCount) {
+        intriParams.blockLen = taskParam.actualColumnCount * lenOfType;
+        intriParams.srcStride = (static_cast<int64_t>(taskParam.attenMaskKVSize) - taskParam.actualColumnCount) * lenOfType;
+    }
+    intriParams.dstStride = 0;
+
+    DataCopyPadExtParams<uint8_t> padParams;
+    padParams.isPad = true;
+    padParams.leftPadding = 0;
+    padParams.paddingValue = 1;
+    padParams.rightPadding = 0; // 伪量化场景仅支持bool/int8/uint8, KV方向尾块按mask类型对齐后长度不变
+    DataCopyPad(maskUb, attenMaskGm[taskParam.attenMaskOffset], intriParams, padParams);
+    if (taskParam.sparseMode == 4) { // 4:sparse band模式
+        DataCopyPad(maskUb[taskParam.columnCount * taskParam.dealRowCount],
+                    attenMaskGm[taskParam.attenMaskOffsetPre], intriParams, padParams);
+    }
     maskInputQue.template EnQue(maskUb);
 }
 
@@ -201,7 +241,11 @@ __aicore__ inline void Vec1Processor<IFAT>::Vec1CopyIn(GlobalTensor<uint8_t>& at
                                                        const Vec1TaskParam& taskParam)
 {
     if constexpr (ATTEN_MASK) {
-        AttenMaskCopyIn(attenMaskGm, maskInputQue, taskParam);
+        if (taskParam.qSeqSize > 1) {
+            AttenMaskCopyInPFA(attenMaskGm, maskInputQue, taskParam);
+        } else {
+            AttenMaskCopyIn(attenMaskGm, maskInputQue, taskParam);
+        }
     }
     if constexpr (PSE_SHIFT) {
         PseShiftCopyIn(pseShiftGm, pseInputQue, taskParam);
@@ -225,10 +269,29 @@ __aicore__ inline void Vec1Processor<IFAT>::Vec1Compute(
     }
     SoftMaxShapeInfo srcShape = {taskParam.dealRowCount, taskParam.columnCount, taskParam.dealRowCount,
                                  taskParam.actualColumnCount};
-    SoftmaxFlashV2_VF<T, MM_IN_T, PSE_SHIFT_T, PSE_SHIFT, ATTEN_MASK, PROFILE.S>(
-        bmm2InResUb, softmaxSumOutUb, softmaxMaxOutUb, mm1ResUb, softmaxExpUb,
-        softmaxSumInUb, softmaxMaxInUb, softmaxTmpUb, taskParam.scaleValue, attenMaskUb,
-        pseUb, PROFILE.G, srcShape);
+    if constexpr (FLASH_DECODE) {
+        SoftmaxFlashV2_VF<T, MM_IN_T, PSE_SHIFT_T, PSE_SHIFT, ATTEN_MASK, PROFILE.S, false, false>(
+            bmm2InResUb, softmaxSumOutUb, softmaxMaxOutUb, mm1ResUb, softmaxExpUb,
+            softmaxSumInUb, softmaxMaxInUb, softmaxTmpUb, taskParam.scaleValue, attenMaskUb,
+            pseUb, PROFILE.G, srcShape);
+    } else {
+        if (taskParam.qSeqSize == 1) {
+            SoftmaxFlashV2_VF<T, MM_IN_T, PSE_SHIFT_T, PSE_SHIFT, ATTEN_MASK, PROFILE.S, false, false>(
+                bmm2InResUb, softmaxSumOutUb, softmaxMaxOutUb, mm1ResUb, softmaxExpUb,
+                softmaxSumInUb, softmaxMaxInUb, softmaxTmpUb, taskParam.scaleValue, attenMaskUb,
+                pseUb, PROFILE.G, srcShape);
+        } else if (taskParam.sparseMode == 4) { // 4:sparse band模式
+            SoftmaxFlashV2_VF<T, MM_IN_T, PSE_SHIFT_T, PSE_SHIFT, ATTEN_MASK, PROFILE.S, true, true>(
+                bmm2InResUb, softmaxSumOutUb, softmaxMaxOutUb, mm1ResUb, softmaxExpUb,
+                softmaxSumInUb, softmaxMaxInUb, softmaxTmpUb, taskParam.scaleValue, attenMaskUb,
+                pseUb, PROFILE.G, srcShape);
+        } else {
+            SoftmaxFlashV2_VF<T, MM_IN_T, PSE_SHIFT_T, PSE_SHIFT, ATTEN_MASK, PROFILE.S, false, true>(
+                bmm2InResUb, softmaxSumOutUb, softmaxMaxOutUb, mm1ResUb, softmaxExpUb,
+                softmaxSumInUb, softmaxMaxInUb, softmaxTmpUb, taskParam.scaleValue, attenMaskUb,
+                pseUb, PROFILE.G, srcShape);
+        }
+    }
     if constexpr (ATTEN_MASK) {
         maskInputQue.FreeTensor(attenMaskUb);
     }

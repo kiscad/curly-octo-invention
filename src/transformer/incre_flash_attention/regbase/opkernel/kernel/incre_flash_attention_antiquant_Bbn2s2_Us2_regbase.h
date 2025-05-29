@@ -60,6 +60,7 @@ struct ExtraInfo {
     uint32_t gDealSize = 0;
     uint32_t actualSingleProcessSInnerSize = 0;
     uint64_t attenMaskOffset = 0;
+    uint64_t attenMaskOffsetPre = 0;
     uint64_t attenMaskCoreOffset = 0;
     uint64_t pseShiftOffset;
     uint64_t pseShiftCoreOffset;
@@ -71,6 +72,7 @@ struct ExtraInfo {
     uint32_t sInnerLoopTimes;
     uint64_t kvPaddingBeginOffset;
     uint64_t qPaddingBeginOffset;
+    uint32_t sInnerStartIndex = 0;
 };
 
 struct TaskContext {
@@ -142,6 +144,13 @@ public:
     static constexpr uint8_t KV_INPUT_BUFFER_NUM = (PROFILE.D == 512) ? 3 : 4;
     static constexpr uint32_t QUERY_QUEUE_SIZE = (PROFILE.D == 64) ? BUFFER_SIZE_BYTE_2K : BUFFER_SIZE_BYTE_4K;
     static constexpr uint32_t ANTIQ_PARAM_QUEUE_SIZE = (PROFILE.D == 64) ? BUFFER_SIZE_BYTE_2K : BUFFER_SIZE_BYTE_1K;
+
+    static constexpr uint32_t SPARSE_MODE_NO_MASK = 0;
+    static constexpr uint32_t SPARSE_MODE_ALL_MASK = 1;
+    static constexpr uint32_t SPARSE_MODE_LEFT_UP = 2;
+    static constexpr uint32_t SPARSE_MODE_RIGHT_DOWN = 3;
+    static constexpr uint32_t SPARSE_MODE_BAND = 4;
+    static constexpr int64_t SPARSE_MODE_INT_MAX = 2147483647;
 
     using MM_OUT_T = T;
     using MM_IN_T = Q_T;
@@ -233,12 +242,14 @@ protected:
     uint64_t qPaddingBeginOffset = 0;
     bool isPFABSH = false; // PFA的Q需要区分BSH与BNSD
     uint32_t headNum;
+    uint32_t sInnerStartIndex = 0;
 
     const uint32_t& batchContinuous;
     const uint32_t& singleProcessSInnerSize;
 
     uint32_t sInnerLoopTimes;
     uint32_t sOuterLoopEnd;
+    uint32_t sOuterLoopIdx;
     uint32_t sInnerLoopSize;
     uint32_t actualSInnerLoopSize;
     uint32_t singleProcessSInnerSizeTail;
@@ -253,8 +264,18 @@ protected:
     const uint32_t& antiquantPerTensorFlag;
     const uint32_t& antiquantPerHeadFlag;
 
-    const uint32_t& attentMaskSize;
+    const uint32_t& attenMaskBatch;
+    const uint32_t& attenMaskQSize;
+    const uint32_t& attenMaskKVSize;
+    const uint32_t& sparseMode;
+    const int32_t& preToken;
+    const int32_t& nextToken;
+    const uint32_t& isRowInvalid;
     const uint32_t& selectWithByteMaskTmpMinSize;
+
+    int64_t preTokenPerBatch = 0;
+    int64_t nextTokenPerBatch = 0;
+    int64_t nextTokenInvalidOffset = 0;
 
     const uint32_t& pseShiftB;
     const uint32_t& pseShiftS;
@@ -358,6 +379,10 @@ protected:
     __aicore__ inline void UpdateSOuterLoopEnd(uint32_t bnIdx);
     __aicore__ inline void UpdateZeroActualSeqLen(uint32_t bIdx, uint64_t& paddingBeginOffset,
                                                   uint32_t& loopTimes, uint64_t& actualSeqLen);
+    __aicore__ inline void UpdateZeroActualSeqLenPFA(uint32_t bIdx, uint64_t& paddingBeginOffset,
+                                                     uint32_t& loopTimes, uint64_t& actualSeqLen,
+                                                     uint64_t s1Idx, int64_t preTokenPerBatch,
+                                                     int64_t nextTokenPerBatch, uint32_t& sInnerStartIndex);
     __aicore__ inline void DealActualSeqLenIsZero(uint32_t bnIdx);
     __aicore__ inline void InitAllZeroOutput(uint32_t bnIdx);
     __aicore__ inline void GetQueryActualSeqLen(uint32_t bIdx, uint64_t& qActualSeqLen);
@@ -371,6 +396,18 @@ protected:
 
     __aicore__ inline void GetBNId(uint32_t bnIdx);
     __aicore__ inline void CalcParams(uint32_t loop, TaskContext& task);
+
+    __aicore__ inline void CalcPreNextTokenPerBatch(int64_t& preTokenPerBatch,
+        int64_t& nextTokenPerBatch, uint64_t curQueryActualSeqLen, uint64_t curActualSeqLen);
+    __aicore__ inline void FixParamWithRowInvalid(int64_t& preTokenPerBatch, int64_t& nextTokenPerBatch,
+        int64_t& nextTokenInvalidOffset, uint64_t& curQueryActualSeqLen, uint64_t curActualSeqLen);
+    __aicore__ inline int64_t ClipSInnerToken(int64_t sInnerToken, int64_t minValue, int64_t maxValue);
+    __aicore__ inline uint64_t CalcAttenMaskCoreOffset(uint64_t bIdx, uint64_t s1Idx,
+        uint64_t qPaddingBeginOffset, uint64_t kvPaddingBeginOffset);
+    __aicore__ inline uint64_t CalcAttenMaskOffset(uint64_t attenMaskCoreOffset, uint64_t s2Idx, uint64_t s1Idx,
+        int64_t nextTokenPerBatch, int64_t nextTokenInvalidOffset);
+    __aicore__ inline uint64_t CalcAttenMaskOffsetPre(uint64_t attenMaskCoreOffset, uint64_t s2Idx, uint64_t s1Idx,
+        int64_t preTokenPerBatch);
 
     __aicore__ inline void AntiquantKey(uint32_t loop);
     __aicore__ inline void AntiquantValue(uint32_t loop);
@@ -426,7 +463,13 @@ __aicore__ inline IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::IncreFlashAttent
       // msdIterNum(tilingData.baseParams.msdIterNum),
       antiquantPerTensorFlag(tilingData.baseParams.antiquantPerTensorFlag),
       antiquantPerHeadFlag(tilingData.baseParams.antiquantPerHeadFlag),
-      attentMaskSize(tilingData.baseParams.attenMaskSize),
+      attenMaskBatch(tilingData.baseParams.attenMaskBatch),
+      attenMaskQSize(tilingData.baseParams.attenMaskQSize),
+      attenMaskKVSize(tilingData.baseParams.attenMaskSize),
+      sparseMode(tilingData.baseParams.sparseMode),
+      preToken(tilingData.baseParams.preToken),
+      nextToken(tilingData.baseParams.nextToken),
+      isRowInvalid(tilingData.baseParams.isRowInvalid),
       selectWithByteMaskTmpMinSize(tilingData.baseParams.selectWithByteMaskTmpMinSize),
       pseShiftB(tilingData.baseParams.pseShiftB),
       pseShiftS0(tilingData.baseParams.pseShiftS0),
@@ -623,7 +666,23 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitBuffers
         pipe->InitBuffer(kvAntiqMxScaleRes, BUFFER_SIZE_BYTE_4K);
     }
     if constexpr (ATTEN_MASK) {
-        pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_1K); // ATTEN_MASK与G无关，仅需申请 S2*sizeof(uint8_t)即可
+        if (qSeqSize > 1) {
+            if constexpr (!PSE_SHIFT && PROFILE.D == 64) {
+                if (sparseMode == SPARSE_MODE_BAND) {
+                    pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_16K);
+                } else {
+                    pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_8K);
+                }
+            } else {
+                if (sparseMode == SPARSE_MODE_BAND) {
+                    pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_8K); // band模式需要2块mask ub
+                } else {
+                    pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_4K); // pfa基本块大小4k * bool/int8/uint8类型字节数1
+                }
+            }
+        } else {
+            pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_1K); // ATTEN_MASK与G无关，仅需申请 S2*sizeof(uint8_t)即可
+        }
     }
     if constexpr (PSE_SHIFT) {
         pipe->InitBuffer(pseInputQue, 1, BUFFER_SIZE_BYTE_8K);
@@ -710,7 +769,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitAllZero
         matmul::InitOutput<OUT_T>(attentionOutGm[bnIdx * copySize], copySize, 0);
     }
 
-    if (softmaxLseFlag) {
+    if (softmaxLseFlag && qSeqSize == 1) {
         LocalTensor<T> lseUb = softmaxLseOutputQue.template AllocTensor<T>();
         Duplicate(lseUb, FLOAT_MIN_INF, gSize);
         softmaxLseOutputQue.template EnQue(lseUb);
@@ -857,11 +916,47 @@ __aicore__ inline uint64_t IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::SeqLenF
     }
 }
 
+template<typename IFAT>
+__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcPreNextTokenPerBatch(int64_t& preTokenPerBatch,
+    int64_t& nextTokenPerBatch, uint64_t curQueryActualSeqLen, uint64_t curActualSeqLen)
+{
+    preTokenPerBatch = preToken;
+    nextTokenPerBatch = nextToken;
+    if (sparseMode == SPARSE_MODE_RIGHT_DOWN) {
+        preTokenPerBatch = SPARSE_MODE_INT_MAX;
+        nextTokenPerBatch = static_cast<int64_t>(curActualSeqLen) - static_cast<int64_t>(curQueryActualSeqLen);
+    }
+    if (sparseMode == SPARSE_MODE_BAND) {
+        preTokenPerBatch = preToken - static_cast<int64_t>(curActualSeqLen) + static_cast<int64_t>(curQueryActualSeqLen);
+        nextTokenPerBatch = nextToken + static_cast<int64_t>(curActualSeqLen) - static_cast<int64_t>(curQueryActualSeqLen);
+    }
+}
+
+template<typename IFAT>
+__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::FixParamWithRowInvalid(int64_t& preTokenPerBatch,
+    int64_t& nextTokenPerBatch, int64_t& nextTokenInvalidOffset, uint64_t& curQueryActualSeqLen, uint64_t curActualSeqLen)
+{
+    int64_t nextTokensError = (nextTokenPerBatch < 0) ? -nextTokenPerBatch : 0;
+    int64_t preTokensError = (static_cast<int64_t>(curQueryActualSeqLen) > static_cast<int64_t>(curActualSeqLen) + preTokenPerBatch) ?
+        (static_cast<int64_t>(curQueryActualSeqLen) - static_cast<int64_t>(curActualSeqLen) - preTokenPerBatch) : 0;
+
+    nextTokenPerBatch += nextTokensError;
+    preTokenPerBatch -= nextTokensError;
+    curQueryActualSeqLen -= nextTokensError;
+    nextTokenInvalidOffset = nextTokensError;
+
+    curQueryActualSeqLen -= preTokensError;
+}
+
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateSOuterLoopEnd(uint32_t bnIdx)
 {
     if (qSeqSize > 1) { // qSeqSize = 1时为gSize,不需要更新
         GetQueryActualSeqLen(curBIdx, curQueryActualSeqLen);
+        GetActualSeqLen(curBIdx, curActualSeqLen);
+        CalcPreNextTokenPerBatch(preTokenPerBatch, nextTokenPerBatch, curQueryActualSeqLen, curActualSeqLen);
+        FixParamWithRowInvalid(preTokenPerBatch, nextTokenPerBatch, nextTokenInvalidOffset, curQueryActualSeqLen,
+            curActualSeqLen); // 修正preTokenPerBatch、nextTokenPerBatch、curQueryActualSeqLen
         if (!ComputePaddingBeginOffset(curQueryActualSeqLen, qPaddingBeginOffset, qPaddingFlag, remainQSeqLen)) {
             sOuterLoopEnd = 0; // q_s - actulen - queryPaddingSize < 0时不做处理，输出全0
         } else {
@@ -875,6 +970,34 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateSOute
             curS1Idx = 0;
         }
     }
+}
+
+template<typename IFAT>
+__aicore__ inline int64_t IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::ClipSInnerToken(int64_t sInnerToken,
+    int64_t minValue, int64_t maxValue)
+{
+    sInnerToken = sInnerToken > minValue ? sInnerToken : minValue;
+    sInnerToken = sInnerToken < maxValue ? sInnerToken : maxValue;
+    return sInnerToken;
+}
+
+template <typename IFAT>
+__aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateZeroActualSeqLenPFA(uint32_t bIdx, uint64_t& paddingBeginOffset,
+                                                                                               uint32_t& loopTimes, uint64_t& actualSeqLen,
+                                                                                               uint64_t s1Idx, int64_t preTokenPerBatch,
+                                                                                               int64_t nextTokenPerBatch, uint32_t& sInnerStartIndex)
+{
+    GetActualSeqLen(bIdx, actualSeqLen);
+    if (!ComputePaddingBeginOffset(actualSeqLen, paddingBeginOffset, kvPaddingFlag, remainSeqLen)) {
+        actualSeqLen = 0;
+    }
+    int64_t sInnerFirstToken = ClipSInnerToken(static_cast<int64_t>(s1Idx * PROFILE.G) -
+        preTokenPerBatch, 0, actualSeqLen);
+    int64_t sInnerLastToken = ClipSInnerToken(static_cast<int64_t>(s1Idx * PROFILE.G) +
+        nextTokenPerBatch + PROFILE.G, 0, actualSeqLen);
+
+    sInnerStartIndex = (uint32_t)sInnerFirstToken / singleProcessSInnerSize;
+    loopTimes = ((uint32_t)sInnerLastToken + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
 }
 
 template <typename IFAT>
@@ -902,12 +1025,84 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::GetBNId(uin
     }
 }
 
+template<typename IFAT> 
+__aicore__ inline uint64_t IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcAttenMaskCoreOffset(uint64_t bIdx,
+    uint64_t s1Idx, uint64_t qPaddingBeginOffset, uint64_t kvPaddingBeginOffset)
+{
+    if (qSeqSize > 1) {
+        uint64_t attenMaskBatchOffset = 0;
+        // 是否为多batch
+        if (attenMaskBatch != 1) {
+            attenMaskBatchOffset = bIdx * (uint64_t)attenMaskKVSize * (uint64_t)attenMaskQSize;
+        }
+        return (s1Idx * (uint64_t)PROFILE.G + 0) *
+            (uint64_t)attenMaskKVSize + kvPaddingBeginOffset + attenMaskBatchOffset;
+    } else {
+        return bIdx * (uint64_t)attenMaskKVSize + kvPaddingBeginOffset;
+    }
+}
+
+template<typename IFAT>
+__aicore__ inline uint64_t IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcAttenMaskOffset(uint64_t attenMaskCoreOffset,
+    uint64_t s2Idx, uint64_t s1Idx, int64_t nextTokenPerBatch, int64_t nextTokenInvalidOffset)
+{
+    if (qSeqSize > 1) {
+        uint64_t attenMaskOffset = 0;
+        // 2:leftUp mode of sparseMode, 3:rightdown mode of sparseMode, 4:band mode of sparseMode
+        if (sparseMode == SPARSE_MODE_LEFT_UP || sparseMode == SPARSE_MODE_RIGHT_DOWN || sparseMode == SPARSE_MODE_BAND) {
+            int64_t delta = 0;
+            if (sparseMode == SPARSE_MODE_LEFT_UP) {
+                delta = static_cast<int64_t>(s1Idx * PROFILE.G) -
+                    static_cast<int64_t>(s2Idx * singleProcessSInnerSize) + nextToken;
+            } else {
+                delta = static_cast<int64_t>(s1Idx * PROFILE.G) -
+                    static_cast<int64_t>(s2Idx * singleProcessSInnerSize) + nextTokenPerBatch;
+            }
+
+            if (delta < 0) {
+                attenMaskOffset = (static_cast<int64_t>(PROFILE.G) + delta) > 0 ? (-delta) : PROFILE.G;
+            } else {
+                attenMaskOffset = ((static_cast<int64_t>(singleProcessSInnerSize) - delta) > 0 ?
+                    delta : static_cast<int64_t>(singleProcessSInnerSize)) * attenMaskKVSize;
+            }
+        } else {
+            attenMaskOffset = attenMaskCoreOffset + nextTokenInvalidOffset * attenMaskKVSize + s2Idx * singleProcessSInnerSize;
+        }
+        return attenMaskOffset;
+    } else {
+        return attenMaskCoreOffset + s2Idx * singleProcessSInnerSize;
+    }
+}
+
+template<typename IFAT>
+__aicore__ inline uint64_t IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcAttenMaskOffsetPre(uint64_t attenMaskCoreOffset,
+    uint64_t s2Idx, uint64_t s1Idx, int64_t preTokenPerBatch)
+{
+    if (sparseMode != SPARSE_MODE_BAND) {
+        return 0;
+    }
+    uint64_t attenMaskOffsetPre = 0;  
+    int64_t delta = static_cast<int64_t>(s1Idx * PROFILE.G) -
+        static_cast<int64_t>(s2Idx * singleProcessSInnerSize) - preTokenPerBatch - 1;
+    if (delta < 0) {
+        attenMaskOffsetPre = (static_cast<int64_t>(PROFILE.G) + delta) > 0 ?
+            (-delta) : PROFILE.G;
+    } else {
+        attenMaskOffsetPre = ((static_cast<int64_t>(singleProcessSInnerSize) - delta) > 0 ?
+            delta : singleProcessSInnerSize) * attenMaskKVSize;
+    }
+    return attenMaskOffsetPre;
+}
+
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(uint32_t loop, TaskContext& task)
 {
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
     uint64_t qActualSeqLen = curQueryActualSeqLen;
     uint64_t kvActualSeqLen = curActualSeqLen;
+    int64_t preTokenThisBatch = preTokenPerBatch;
+    int64_t nextTokenThisBatch = nextTokenPerBatch;
+    int64_t nextTokenInvalidOffsetThisBatch = nextTokenInvalidOffset;
     info.bIdx = task.bIdx;
     info.n1Idx = task.nIdx;
     info.n2Idx = task.nIdx;
@@ -915,23 +1110,31 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     info.s2Idx = task.s2Idx;
     info.sInnerLoopTimes = sInnerLoopTimes;
     info.kvPaddingBeginOffset = kvPaddingBeginOffset;
+    info.sInnerStartIndex = sInnerStartIndex;
     if constexpr (FLASH_DECODE) {
         info.flashDecodeS2Idx = tmpBlockIdx % splitKVNum;  // 用于偏移
     } else {
         if (qSeqSize > 1) {
             info.qPaddingBeginOffset = qPaddingBeginOffset;
             info.n2Idx = task.nIdx / headNumRatio;
-        }
-        if (info.bIdx != curBIdx) { // 此loop相关参数是前面缓存的，因此与Batch相关数据可能发生改变需要重新获取
-            if (qSeqSize > 1) {
+            if (info.bIdx != curBIdx) { // 此loop相关参数是前面缓存的，因此与Batch相关数据可能发生改变需要重新获取
                 GetQueryActualSeqLen(info.bIdx, qActualSeqLen);
+                GetActualSeqLen(info.bIdx, kvActualSeqLen);
+                CalcPreNextTokenPerBatch(preTokenThisBatch, nextTokenThisBatch, qActualSeqLen, kvActualSeqLen);
+                FixParamWithRowInvalid(preTokenThisBatch, nextTokenThisBatch, nextTokenInvalidOffsetThisBatch,
+                    qActualSeqLen, kvActualSeqLen);
                 ComputePaddingBeginOffset(qActualSeqLen, info.qPaddingBeginOffset, qPaddingFlag, remainQSeqLen);
             }
+            if (info.bIdx != curBIdx || info.n1Idx != curNIdx || info.s1Idx != sOuterLoopIdx) {
+                UpdateZeroActualSeqLenPFA(info.bIdx, info.kvPaddingBeginOffset, info.sInnerLoopTimes, kvActualSeqLen,
+                    info.s1Idx, preTokenThisBatch, nextTokenThisBatch, info.sInnerStartIndex);
+            }
+        } else if (info.bIdx != curBIdx) {
             UpdateZeroActualSeqLen(info.bIdx, info.kvPaddingBeginOffset, info.sInnerLoopTimes, kvActualSeqLen);
         }
     }
 
-    info.isFirstSInnerLoop = (info.s2Idx == 0);
+    info.isFirstSInnerLoop = (info.s2Idx == info.sInnerStartIndex);
     if (info.isFirstSInnerLoop) {
         bnIdxInCurCore++;
     }
@@ -941,7 +1144,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     if (info.isFirstSInnerLoop) {
         if constexpr (LAYOUT_T == LAYOUT::BNSD) {
             tensorACoreOffset = info.bIdx * qHeadNum * headDim * qSeqSize +
-                                (info.n1Idx * gSize * qSeqSize + info.qPaddingBeginOffset) * headDim;
+                                (info.n1Idx * gSize * qSeqSize + info.qPaddingBeginOffset) * headDim +
+                                nextTokenInvalidOffsetThisBatch * headDim;
             tensorBCoreOffset = info.bIdx * kvHeadNum * kvSeqSize * headDim + info.n2Idx * kvSeqSize * headDim +
                                 info.kvPaddingBeginOffset * headDim;
             if (!batchContinuous) {
@@ -953,7 +1157,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
             }
         } else {
             tensorACoreOffset = (info.bIdx * qSeqSize + info.qPaddingBeginOffset) * qHeadNum * headDim
-                                + info.n1Idx * gSize * headDim;
+                                + info.n1Idx * gSize * headDim + nextTokenInvalidOffsetThisBatch * qHeadNum * headDim;
             tensorBCoreOffset = info.bIdx * kvSeqSize * kvHeadNum * headDim + info.n2Idx * headDim +
                                 info.kvPaddingBeginOffset * kvHeadNum * headDim;
             if (!batchContinuous) {
@@ -971,15 +1175,20 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     info.actualSingleProcessSInnerSize = singleProcessSInnerSize;
     info.antiqKeyParamOffset = info.n2Idx * headDim;
     info.antiqValueParamOffset = info.n2Idx * headDim;
-    info.attenMaskCoreOffset = info.bIdx * attentMaskSize + info.kvPaddingBeginOffset;
+    if constexpr (ATTEN_MASK) {
+        info.attenMaskCoreOffset = CalcAttenMaskCoreOffset(info.bIdx, info.s1Idx, info.qPaddingBeginOffset, info.kvPaddingBeginOffset);
+    }
     info.s2BatchOffset = singleProcessSInnerSize * info.s2Idx + info.kvPaddingBeginOffset;
     if constexpr (FLASH_DECODE) {
         info.attenMaskCoreOffset += info.flashDecodeS2Idx * sInnerLoopSize;
         info.s2BatchOffset +=
             info.flashDecodeS2Idx * sInnerLoopSize;  // FD场景 计算KV当前Sequence位置，需要加上FD切KV后的偏移量
     }
-    info.attenMaskOffset = info.attenMaskCoreOffset + info.s2Idx * singleProcessSInnerSize;
-    if constexpr (PSE_SHIFT) {
+    if constexpr (ATTEN_MASK) {
+        info.attenMaskOffset = CalcAttenMaskOffset(info.attenMaskCoreOffset, info.s2Idx, info.s1Idx, nextTokenThisBatch, nextTokenInvalidOffsetThisBatch);
+        info.attenMaskOffsetPre = CalcAttenMaskOffsetPre(info.attenMaskCoreOffset, info.s2Idx, info.s1Idx, preTokenThisBatch);
+    }
+        if constexpr (PSE_SHIFT) {
         info.pseShiftCoreOffset =
             (pseShiftB == 1)
                 ? (info.n1Idx * gSize * pseShiftS0 * pseShiftS + info.kvPaddingBeginOffset + info.qPaddingBeginOffset * pseShiftS)
@@ -988,12 +1197,19 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
         if constexpr (FLASH_DECODE) {
             info.pseShiftCoreOffset += info.flashDecodeS2Idx * sInnerLoopSize;
         }
-        info.pseShiftOffset = info.pseShiftCoreOffset + info.s2Idx * singleProcessSInnerSize;
+        info.pseShiftOffset = info.pseShiftCoreOffset + info.s2Idx * singleProcessSInnerSize +
+            nextTokenInvalidOffsetThisBatch * pseShiftS;
     }
     // s不对齐场景需按实际 tail 刷新 singleProcessSInnerSizeTail;
-    if (info.s2Idx == info.sInnerLoopTimes - 1) {  // 尾块
+    uint32_t sInnerLoopTimesNoSparse = info.sInnerLoopTimes;
+    if constexpr (ATTEN_MASK) {
+        if (qSeqSize > 1) {
+            sInnerLoopTimesNoSparse = (kvActualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
+        }
+    }
+    if (info.s2Idx == sInnerLoopTimesNoSparse - 1) {  // 尾块
         info.actualSingleProcessSInnerSize =
-            FLASH_DECODE ? actualSInnerLoopSize - (info.sInnerLoopTimes - 1) * PROFILE.S : kvActualSeqLen - (info.sInnerLoopTimes - 1) * PROFILE.S;
+            FLASH_DECODE ? actualSInnerLoopSize - (sInnerLoopTimesNoSparse - 1) * PROFILE.S : kvActualSeqLen - (sInnerLoopTimesNoSparse - 1) * PROFILE.S;
     }
     uint32_t loopCount = (qActualSeqLen + PROFILE.G - 1) / PROFILE.G;
     if (info.s1Idx == (loopCount - 1)) {
@@ -1194,11 +1410,14 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Vector1(uin
     taskParam.pseShiftS = pseShiftS;
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
     taskParam.attenMaskOffset = info.attenMaskOffset;
+    taskParam.attenMaskOffsetPre = info.attenMaskOffsetPre;
     taskParam.pseShiftOffset = info.pseShiftOffset;
     taskParam.scaleValue = tilingData->baseParams.scaleValue;
     taskParam.softmaxLseFlag = softmaxLseFlag;
     taskParam.qPaddingBeginOffset = info.qPaddingBeginOffset;
     taskParam.qSeqSize = qSeqSize;
+    taskParam.attenMaskKVSize = attenMaskKVSize;
+    taskParam.sparseMode = sparseMode;
 
     vec1Processor.Process(softmaxResOutputQue, mm2AScm[loop % BUFFER_NUM], softmaxMaxUb[outTensorIdx],
                           softmaxSumUb[outTensorIdx], softmaxExpUb[outTensorIdx], mmResultBufferArray[loop % BUFFER_NUM],
@@ -1246,8 +1465,8 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Update(uint
     ExtraInfo& info = extraInfo[loop % BUFFER_NUM];
 
     Vec2TaskParam taskParam;
-    taskParam.sInnerLoopTimes = info.sInnerLoopTimes;
-    taskParam.s2Idx = info.s2Idx;
+    taskParam.isFirstSInnerLoop = info.isFirstSInnerLoop;
+    taskParam.isLastSInnerLoop = info.s2Idx == info.sInnerLoopTimes - 1 ? true : false;
 
     taskParam.startRow = info.s1Idx * PROFILE.G;
     taskParam.dealRowCount = info.gDealSize;
@@ -1261,9 +1480,10 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Update(uint
     taskParam.attenOutHeadNum = qHeadNum;
     taskParam.isPFABSH = isPFABSH;
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
+    taskParam.isRowInvalid = isRowInvalid == 1 ? true : false;
 
     vec2Processor.Process(mmResultBufferArray[loop % BUFFER_NUM], updateResOutputQue, softmaxSumUb[loop % BUFFER_NUM],
-                          softmaxExpUb[loop % BUFFER_NUM], attentionOutGm, accumOutGm, taskParam);
+                          softmaxExpUb[loop % BUFFER_NUM], softmaxMaxUb[loop % BUFFER_NUM], attentionOutGm, accumOutGm, taskParam);
 }
 
 template <typename IFAT>
@@ -1508,8 +1728,14 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Process()
                 UpdateSOuterLoopEnd(bnIdx);
                 UpdateZeroActualSeqLen(curBIdx, kvPaddingBeginOffset, sInnerLoopTimes, curActualSeqLen);
             }
-            for (uint32_t sOuterLoopIdx = curS1Idx; sOuterLoopIdx < sOuterLoopEnd; sOuterLoopIdx++) {
-                for (uint32_t sInnerLoopIdx = 0; sInnerLoopIdx < sInnerLoopTimes; sInnerLoopIdx++) {
+            for (sOuterLoopIdx = curS1Idx; sOuterLoopIdx < sOuterLoopEnd; sOuterLoopIdx++) {
+                if constexpr (!FLASH_DECODE) {
+                    if (qSeqSize > 1) {
+                        UpdateZeroActualSeqLenPFA(curBIdx, kvPaddingBeginOffset, sInnerLoopTimes, curActualSeqLen,
+                            sOuterLoopIdx, preTokenPerBatch, nextTokenPerBatch, sInnerStartIndex);
+                    }
+                }
+                for (uint32_t sInnerLoopIdx = sInnerStartIndex; sInnerLoopIdx < sInnerLoopTimes; sInnerLoopIdx++) {
                     TaskContext& task = taskContext[taskIdx++];
                     task.bIdx = curBIdx;
                     task.nIdx = curNIdx;

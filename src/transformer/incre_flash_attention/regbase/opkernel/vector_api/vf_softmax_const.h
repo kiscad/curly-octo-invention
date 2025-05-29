@@ -99,12 +99,12 @@ const float maskMinValue2 = -3e38;
 
 // 本函数IFA S方向泛化长度为(0, 64]
 template <typename T, typename T1, typename PSE_SHIFT_T, bool withPseShift = false, bool isUpdate = false,
-          bool withAttenMask = false, bool isBasicBlock = false, bool isDataFormatNZ = false>
+          bool withAttenMask = false, bool isBasicBlock = false, bool isBand = false, bool isDataFormatNZ = false>
 __aicore__ inline void SoftmaxFlashV2_base64_update(
     const LocalTensor<T1>& dstTensor, const LocalTensor<T>& expSumTensor, const LocalTensor<T>& maxTensor,
     const LocalTensor<T>& srcTensor, const LocalTensor<T>& expMaxTensor, const LocalTensor<T>& inExpSumTensor,
     const LocalTensor<T>& inMaxTensor, const LocalTensor<uint8_t>& sharedTmpBuffer, const T scale,
-    const LocalTensor<uint8_t>& maskTensor, const LocalTensor<PSE_SHIFT_T>& pseTensor,
+    const uint32_t maskSizeAlignPFA, const LocalTensor<uint8_t>& maskTensor, const LocalTensor<PSE_SHIFT_T>& pseTensor,
     const SoftMaxShapeInfo& softmaxShapeInfo = {})
 {
     const uint32_t originN = softmaxShapeInfo.oriSrcK;  // N轴实际数据长度，为SInnerLoop切块的 S/act_seq_len
@@ -127,6 +127,10 @@ __aicore__ inline void SoftmaxFlashV2_base64_update(
         __ubuf__ float* tmpExpSumUb2 = tmpExpSumUb;
         __ubuf__ float* tmpMaxUb2 = tmpMaxUb;
         __ubuf__ uint8_t* maskUb = (__ubuf__ uint8_t*)maskTensor.GetPhyAddr();
+        __ubuf__ uint8_t* maskBandUb;
+        if constexpr (isBand) {
+            maskBandUb = (__ubuf__ uint8_t*)maskTensor[rows * maskSizeAlignPFA].GetPhyAddr();
+        }
         __ubuf__ PSE_SHIFT_T* pseUb = (__ubuf__ PSE_SHIFT_T*)pseTensor.GetPhyAddr();
 
         uint16_t blockStride = 16 + 1;  // 加1是为了解写写ub bank冲突
@@ -162,8 +166,14 @@ __aicore__ inline void SoftmaxFlashV2_base64_update(
                 MicroAPI::RegTensor<T> vregMin;
                 MicroAPI::MaskReg pregMask0;
                 MicroAPI::Duplicate<float, float>(vregMin, maskMinValue);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask0, maskUb);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask0, maskUb + i * maskSizeAlignPFA);
                 MicroAPI::Select<T>(vregX0, vregMin, vregX0, pregMask0);
+
+                if constexpr (isBand) {
+                    MicroAPI::MaskReg pregBandMask0;
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask0, maskUb + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::Select<T>(vregX0, vregX0, vregMin, pregBandMask0);
+                }
             }
 
             {  // x_max
@@ -206,12 +216,12 @@ __aicore__ inline void SoftmaxFlashV2_base64_update(
 
 // 本函数N方向泛化长度为(64, 128]
 template <typename T, typename T1, typename PSE_SHIFT_T, bool withPseShift = false, bool isUpdate = false,
-          bool withAttenMask = false, bool isBasicBlock = false, bool isDataFormatNZ = false>
+          bool withAttenMask = false, bool isBasicBlock = false, bool isBand = false, bool isDataFormatNZ = false>
 __aicore__ inline void SoftmaxFlashV2_base128_update(
     const LocalTensor<T1>& dstTensor, const LocalTensor<T>& expSumTensor, const LocalTensor<T>& maxTensor,
     const LocalTensor<T>& srcTensor, const LocalTensor<T>& expMaxTensor, const LocalTensor<T>& inExpSumTensor,
     const LocalTensor<T>& inMaxTensor, const LocalTensor<uint8_t>& sharedTmpBuffer, const T scale,
-    const LocalTensor<uint8_t>& maskTensor, const LocalTensor<PSE_SHIFT_T>& pseTensor,
+    const uint32_t maskSizeAlignPFA, const LocalTensor<uint8_t>& maskTensor, const LocalTensor<PSE_SHIFT_T>& pseTensor,
     const SoftMaxShapeInfo& softmaxShapeInfo = {})
 {
     const uint32_t originN = softmaxShapeInfo.oriSrcK;  // N轴实际数据长度，为SInnerLoop切块的 S/act_seq_len
@@ -234,6 +244,10 @@ __aicore__ inline void SoftmaxFlashV2_base128_update(
         __ubuf__ float* tmpExpSumUb2 = tmpExpSumUb;
         __ubuf__ float* tmpMaxUb2 = tmpMaxUb;
         __ubuf__ uint8_t* maskUb = (__ubuf__ uint8_t*)maskTensor.GetPhyAddr();
+        __ubuf__ uint8_t* maskBandUb;
+        if constexpr (isBand) {
+            maskBandUb = (__ubuf__ uint8_t*)maskTensor[rows * maskSizeAlignPFA].GetPhyAddr();
+        }
         __ubuf__ PSE_SHIFT_T* pseUb = (__ubuf__ PSE_SHIFT_T*)pseTensor.GetPhyAddr();
 
         uint16_t blockStride = 16 + 1;  // 加1是为了解写写ub bank冲突
@@ -281,11 +295,19 @@ __aicore__ inline void SoftmaxFlashV2_base128_update(
             if constexpr (withAttenMask) { // mask
                 MicroAPI::MaskReg pregMask0;
                 MicroAPI::MaskReg pregMask1;
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask0, maskUb);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask1, maskUb + 64);
-
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask0, maskUb + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask1, maskUb + 64 + i * maskSizeAlignPFA);
                 MicroAPI::Select<T>(vregX0, vregMin, vregX0, pregMask0);
                 MicroAPI::Select<T>(vregX1, vregMin, vregX1, pregMask1);
+
+                if constexpr (isBand) {
+                    MicroAPI::MaskReg pregBandMask0;
+                    MicroAPI::MaskReg pregBandMask1;
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask0, maskUb + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask1, maskUb + 64 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::Select<T>(vregX0, vregX0, vregMin, pregBandMask0);
+                    MicroAPI::Select<T>(vregX1, vregX1, vregMin, pregBandMask1);
+                }
             }
 
             // select之后，当作256个数处理，不再有尾块的概念
@@ -346,12 +368,12 @@ __aicore__ inline void SoftmaxFlashV2_base128_update(
 
 // 本函数N方向泛化长度为(128, 256]
 template <typename T, typename T1, typename PSE_SHIFT_T, bool withPseShift = false, bool isUpdate = false,
-          bool withAttenMask = false, bool isBasicBlock = false, bool isDataFormatNZ = false>
+          bool withAttenMask = false, bool isBasicBlock = false, bool isBand = false, bool isDataFormatNZ = false>
 __aicore__ inline void SoftmaxFlashV2_base256_update(
     const LocalTensor<T1>& dstTensor, const LocalTensor<T>& expSumTensor, const LocalTensor<T>& maxTensor,
     const LocalTensor<T>& srcTensor, const LocalTensor<T>& expMaxTensor, const LocalTensor<T>& inExpSumTensor,
     const LocalTensor<T>& inMaxTensor, const LocalTensor<uint8_t>& sharedTmpBuffer, const T scale,
-    const LocalTensor<uint8_t>& maskTensor, const LocalTensor<PSE_SHIFT_T>& pseTensor,
+    const uint32_t maskSizeAlignPFA, const LocalTensor<uint8_t>& maskTensor, const LocalTensor<PSE_SHIFT_T>& pseTensor,
     const SoftMaxShapeInfo& softmaxShapeInfo = {})
 {
     const uint32_t originN = softmaxShapeInfo.oriSrcK;  // N轴实际数据长度，为SInnerLoop切块的 S/act_seq_len
@@ -376,6 +398,10 @@ __aicore__ inline void SoftmaxFlashV2_base256_update(
         __ubuf__ T1* expUb1 = expUb + (16 + 1) * 128; // 第二大块NZ的偏移是(16 + 1) * 128
 
         __ubuf__ uint8_t* maskUb = (__ubuf__ uint8_t*)maskTensor.GetPhyAddr();
+        __ubuf__ uint8_t* maskBandUb;
+        if constexpr (isBand) {
+            maskBandUb = (__ubuf__ uint8_t*)maskTensor[rows * maskSizeAlignPFA].GetPhyAddr();
+        }
         __ubuf__ PSE_SHIFT_T* pseUb = (__ubuf__ PSE_SHIFT_T*)pseTensor.GetPhyAddr();
 
         uint16_t blockStride = 16 + 1;  // 加1是为了解写写ub bank冲突
@@ -444,16 +470,29 @@ __aicore__ inline void SoftmaxFlashV2_base256_update(
                 MicroAPI::MaskReg pregMask1;
                 MicroAPI::MaskReg pregMask2;
                 MicroAPI::MaskReg pregMask3;
-
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask0, maskUb);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask1, maskUb + 64);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask2, maskUb + 128);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask3, maskUb + 192);
-
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask0, maskUb + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask1, maskUb + 64 + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask2, maskUb + 128 + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask3, maskUb + 192 + i * maskSizeAlignPFA);
                 MicroAPI::Select<T>(vregX0, vregMin, vregX0, pregMask0);
                 MicroAPI::Select<T>(vregX1, vregMin, vregX1, pregMask1);
                 MicroAPI::Select<T>(vregX2, vregMin, vregX2, pregMask2);
                 MicroAPI::Select<T>(vregX3, vregMin, vregX3, pregMask3);
+
+                if constexpr (isBand) {
+                    MicroAPI::MaskReg pregBandMask0;
+                    MicroAPI::MaskReg pregBandMask1;
+                    MicroAPI::MaskReg pregBandMask2;
+                    MicroAPI::MaskReg pregBandMask3;
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask0, maskUb + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask1, maskUb + 64 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask2, maskUb + 128 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask3, maskUb + 192 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::Select<T>(vregX0, vregX0, vregMin, pregBandMask0);
+                    MicroAPI::Select<T>(vregX1, vregX1, vregMin, pregBandMask1);
+                    MicroAPI::Select<T>(vregX2, vregX2, vregMin, pregBandMask2);
+                    MicroAPI::Select<T>(vregX3, vregX3, vregMin, pregBandMask3);
+                }
             }
 
             // select之后，当作256个数处理，不再有尾块的概念
@@ -537,13 +576,13 @@ __aicore__ inline void SoftmaxFlashV2_base256_update(
 
 // 本函数N方向泛化长度为(256, 512]
 template <typename T, typename T1, typename PSE_SHIFT_T, bool withPseShift = false, bool isUpdate = false,
-          bool withAttenMask = false, bool isBasicBlock = false, bool isDataFormatNZ = false>
+          bool withAttenMask = false, bool isBasicBlock = false, bool isBand = false, bool isDataFormatNZ = false>
 __aicore__ inline void SoftmaxFlashV2_base512_update(
     const LocalTensor<T1>& dstTensor, const LocalTensor<T>& expSumTensor, const LocalTensor<T>& maxTensor,
     const LocalTensor<T>& srcTensor, const LocalTensor<T>& expMaxTensor, const LocalTensor<T>& inExpSumTensor,
     const LocalTensor<T>& inMaxTensor, const LocalTensor<uint8_t>& sharedTmpBuffer, const T scale,
-    const LocalTensor<uint8_t>& maskTensor, const LocalTensor<PSE_SHIFT_T>& pseTensor, const uint32_t& profileG,
-    const SoftMaxShapeInfo& softmaxShapeInfo = {})
+    const uint32_t maskSizeAlignPFA, const LocalTensor<uint8_t>& maskTensor, const LocalTensor<PSE_SHIFT_T>& pseTensor,
+    const uint32_t& profileG, const SoftMaxShapeInfo& softmaxShapeInfo = {})
 {
     const uint32_t originN = softmaxShapeInfo.oriSrcK;  // N轴实际数据长度，为SInnerLoop切块的 S/act_seq_len
     const uint32_t fixSrcN = 512;
@@ -565,6 +604,10 @@ __aicore__ inline void SoftmaxFlashV2_base512_update(
         __ubuf__ float* tmpExpSumUb2 = tmpExpSumUb;
         __ubuf__ float* tmpMaxUb2 = tmpMaxUb;
         __ubuf__ uint8_t* maskUb = (__ubuf__ uint8_t*)maskTensor.GetPhyAddr();
+        __ubuf__ uint8_t* maskBandUb;
+        if constexpr (isBand) {
+            maskBandUb = (__ubuf__ uint8_t*)maskTensor[rows * maskSizeAlignPFA].GetPhyAddr();
+        }
         __ubuf__ PSE_SHIFT_T* pseUb = (__ubuf__ PSE_SHIFT_T*)pseTensor.GetPhyAddr();
 
         __ubuf__ T1* expUb = (__ubuf__ T1*)dstTensor.GetPhyAddr();
@@ -678,16 +721,14 @@ __aicore__ inline void SoftmaxFlashV2_base512_update(
                 MicroAPI::MaskReg pregMask5;
                 MicroAPI::MaskReg pregMask6;
                 MicroAPI::MaskReg pregMask7;
-
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask0, maskUb);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask1, maskUb + 64);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask2, maskUb + 128);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask3, maskUb + 192);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask4, maskUb + 256);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask5, maskUb + 320);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask6, maskUb + 384);
-                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask7, maskUb + 448);
-
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask0, maskUb + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask1, maskUb + 64 + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask2, maskUb + 128 + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask3, maskUb + 192 + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask4, maskUb + 256 + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask5, maskUb + 320 + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask6, maskUb + 384 + i * maskSizeAlignPFA);
+                MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregMask7, maskUb + 448 + i * maskSizeAlignPFA);
                 MicroAPI::Select<T>(vregX0, vregMin, vregX0, pregMask0);
                 MicroAPI::Select<T>(vregX1, vregMin, vregX1, pregMask1);
                 MicroAPI::Select<T>(vregX2, vregMin, vregX2, pregMask2);
@@ -696,6 +737,33 @@ __aicore__ inline void SoftmaxFlashV2_base512_update(
                 MicroAPI::Select<T>(vregX5, vregMin, vregX5, pregMask5);
                 MicroAPI::Select<T>(vregX6, vregMin, vregX6, pregMask6);
                 MicroAPI::Select<T>(vregX7, vregMin, vregX7, pregMask7);
+
+                if constexpr (isBand) {
+                    MicroAPI::MaskReg pregBandMask0;
+                    MicroAPI::MaskReg pregBandMask1;
+                    MicroAPI::MaskReg pregBandMask2;
+                    MicroAPI::MaskReg pregBandMask3;
+                    MicroAPI::MaskReg pregBandMask4;
+                    MicroAPI::MaskReg pregBandMask5;
+                    MicroAPI::MaskReg pregBandMask6;
+                    MicroAPI::MaskReg pregBandMask7;
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask0, maskUb + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask1, maskUb + 64 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask2, maskUb + 128 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask3, maskUb + 192 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask4, maskUb + 256 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask5, maskUb + 320 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask6, maskUb + 384 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::DataCopy<uint8_t, MaskDist::DIST_DS>(pregBandMask7, maskUb + 448 + i * maskSizeAlignPFA + rows * maskSizeAlignPFA);
+                    MicroAPI::Select<T>(vregX0, vregX0, vregMin, pregBandMask0);
+                    MicroAPI::Select<T>(vregX1, vregX1, vregMin, pregBandMask1);
+                    MicroAPI::Select<T>(vregX2, vregX2, vregMin, pregBandMask2);
+                    MicroAPI::Select<T>(vregX3, vregX3, vregMin, pregBandMask3);
+                    MicroAPI::Select<T>(vregX4, vregX4, vregMin, pregBandMask4);
+                    MicroAPI::Select<T>(vregX5, vregX5, vregMin, pregBandMask5);
+                    MicroAPI::Select<T>(vregX6, vregX6, vregMin, pregBandMask6);
+                    MicroAPI::Select<T>(vregX7, vregX7, vregMin, pregBandMask7);
+                }
             }
             // select之后，当作256个数处理，不再有尾块的概念
             MicroAPI::Select<T>(vregX0, vregX0, vregMin2, pregTail0);
@@ -819,25 +887,33 @@ __aicore__ inline void SoftmaxFlashV2_base512_update(
 }
 
 template <typename T, typename T1, typename PSE_SHIFT_T, bool withPseShift = false, bool withAttenMask = false,
-          uint32_t originN = 0>
+          uint32_t originN = 0, bool isBand = false, bool isPFA = false>
 __aicore__ inline void SoftmaxFlashV2_VF(const LocalTensor<T1>& dstTensor, const LocalTensor<T>& expSumTensor,
     const LocalTensor<T>& maxTensor, const LocalTensor<T>& srcTensor, const LocalTensor<T>& expMaxTensor,
     const LocalTensor<T>& inExpSumTensor, const LocalTensor<T>& inMaxTensor,
     const LocalTensor<uint8_t>& sharedTmpBuffer, const T scale, const LocalTensor<uint8_t>& maskTensor,
     const LocalTensor<PSE_SHIFT_T>& pseTensor, const uint32_t& profileG, const SoftMaxShapeInfo& softmaxShapeInfo = {})
 {
+    uint32_t maskSizeAlignPFA = 0; // 非pfa场景无需偏移
+    if constexpr (isPFA) {
+        maskSizeAlignPFA = softmaxShapeInfo.srcK;
+    }
     if constexpr (originN == 64) {
-        SoftmaxFlashV2_base64_update<T, T1, PSE_SHIFT_T, withPseShift, true, withAttenMask, true> (dstTensor, expSumTensor, maxTensor, srcTensor, expMaxTensor,
-            inExpSumTensor, inMaxTensor, sharedTmpBuffer, scale, maskTensor, pseTensor, softmaxShapeInfo);
+        SoftmaxFlashV2_base64_update<T, T1, PSE_SHIFT_T, withPseShift, true, withAttenMask, true, isBand> (dstTensor,
+            expSumTensor, maxTensor, srcTensor, expMaxTensor, inExpSumTensor, inMaxTensor, sharedTmpBuffer,
+            scale, maskSizeAlignPFA, maskTensor, pseTensor, softmaxShapeInfo);
     } else if constexpr (originN == 128) {
-        SoftmaxFlashV2_base128_update<T, T1, PSE_SHIFT_T, withPseShift, true, withAttenMask, true> (dstTensor, expSumTensor, maxTensor, srcTensor, expMaxTensor,
-            inExpSumTensor, inMaxTensor, sharedTmpBuffer, scale, maskTensor, pseTensor, softmaxShapeInfo);
+        SoftmaxFlashV2_base128_update<T, T1, PSE_SHIFT_T, withPseShift, true, withAttenMask, true, isBand> (dstTensor,
+            expSumTensor, maxTensor, srcTensor, expMaxTensor, inExpSumTensor, inMaxTensor, sharedTmpBuffer,
+            scale, maskSizeAlignPFA, maskTensor, pseTensor, softmaxShapeInfo);
     } else if constexpr (originN == 256) {
-        SoftmaxFlashV2_base256_update<T, T1, PSE_SHIFT_T, withPseShift, true, withAttenMask, true> (dstTensor, expSumTensor, maxTensor, srcTensor, expMaxTensor,
-            inExpSumTensor, inMaxTensor, sharedTmpBuffer, scale, maskTensor, pseTensor, softmaxShapeInfo);
+        SoftmaxFlashV2_base256_update<T, T1, PSE_SHIFT_T, withPseShift, true, withAttenMask, true, isBand> (dstTensor,
+            expSumTensor, maxTensor, srcTensor, expMaxTensor, inExpSumTensor, inMaxTensor, sharedTmpBuffer,
+            scale, maskSizeAlignPFA, maskTensor, pseTensor, softmaxShapeInfo);
     } else if constexpr (originN == 512) {
-        SoftmaxFlashV2_base512_update<T, T1, PSE_SHIFT_T, withPseShift, true, withAttenMask, true> (dstTensor, expSumTensor, maxTensor, srcTensor, expMaxTensor,
-            inExpSumTensor, inMaxTensor, sharedTmpBuffer, scale, maskTensor, pseTensor, profileG, softmaxShapeInfo);
+        SoftmaxFlashV2_base512_update<T, T1, PSE_SHIFT_T, withPseShift, true, withAttenMask, true, isBand> (dstTensor,
+            expSumTensor, maxTensor, srcTensor, expMaxTensor, inExpSumTensor, inMaxTensor, sharedTmpBuffer,
+            scale, maskSizeAlignPFA, maskTensor, pseTensor, profileG, softmaxShapeInfo);
     }
 }
 

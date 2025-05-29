@@ -726,6 +726,8 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .attenOut = {nullptr, nullptr},
                                               .lseOut = {nullptr, nullptr},
                                               .numHeads = nullptr,
+                                              .preToken = nullptr,
+                                              .nextToken = nullptr,
                                               .scaleValue = nullptr,
                                               .kvHeadNums = nullptr,
                                               .layOut = nullptr,

@@ -30,11 +30,9 @@
 #include "../incre_flash_attention_pub.h"
 #include "../matmul_modules/ifa_matmul_policy.h"
 #include "../vector_api/vf_flashupdate.h"
+#include "../vector_api/vf_row_invalid.h"
 
 struct Vec2TaskParam {
-    uint32_t sInnerLoopTimes;
-    uint32_t s2Idx;
-    
     uint32_t startRow;
     uint32_t dealRowCount;
     uint32_t columnCount;
@@ -47,6 +45,9 @@ struct Vec2TaskParam {
     uint32_t attenOutStride;
     uint32_t attenOutHeadNum;
     bool isPFABSH;
+    bool isRowInvalid;
+    bool isFirstSInnerLoop;
+    bool isLastSInnerLoop;
 };
 
 template <typename IFAT>
@@ -58,13 +59,14 @@ public:
     using MM_OUT_T = T;
     static constexpr IFAProfile PROFILE = IFAT::profile; 
     static constexpr bool FLASH_DECODE = IFAT::flashDecode;
+    static constexpr bool ATTEN_MASK = IFAT::attenMask;
     static constexpr bool POST_QUANT = IsSameType<OUT_T, int8_t>::value;
     static constexpr uint32_t BLOCK_ELEMENT_NUM = BYTE_BLOCK / sizeof(T);
     static constexpr uint32_t REPEAT_ELEMENT_NUM = REPEAT_BLOCK_BYTE / sizeof(T);
 
     __aicore__ inline Vec2Processor(){};
     __aicore__ inline void Process(LocalTensor<MM_OUT_T>& bmm2ResUb, TQue<QuePosition::VECOUT, 1>& updateResOutputQue,
-                              LocalTensor<T>& softmaxSumUb, LocalTensor<T>& softmaxExpUb,
+                              LocalTensor<T>& softmaxSumUb, LocalTensor<T>& softmaxExpUb, LocalTensor<T>& softmaxMaxUb,
                               GlobalTensor<OUT_T> attentionOutGm, GlobalTensor<T> accumOutGm,
                               const Vec2TaskParam& taskParam);
     __aicore__ inline void Bmm2Out(GlobalTensor<OUT_T> attentionOutGm, LocalTensor<MM_OUT_T>& bmm2PreResUb,
@@ -73,6 +75,8 @@ public:
 private:
     __aicore__ inline void RowDivs(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
                                    const Vec2TaskParam& taskParam);
+    __aicore__ inline void RowInvalid(LocalTensor<MM_OUT_T>& bmm2PreResUb, LocalTensor<T>& softmaxMaxUb,
+                                      const Vec2TaskParam& taskParam);
     __aicore__ inline void PostQuant();
     __aicore__ inline void Bmm2FDOut(GlobalTensor<T> accumOutGm, LocalTensor<MM_OUT_T>& bmm2PreResUb,
                                      TQue<QuePosition::VECOUT, 1>& updateResOutputQue, const Vec2TaskParam& taskParam);
@@ -87,10 +91,10 @@ template <typename IFAT>
 __aicore__ inline void Vec2Processor<IFAT>::Process(LocalTensor<MM_OUT_T>& bmm2ResUb,
                                                     TQue<QuePosition::VECOUT, 1>& updateResOutputQue,
                                                     LocalTensor<T>& softmaxSumUb, LocalTensor<T>& softmaxExpUb,
-                                                    GlobalTensor<OUT_T> attentionOutGm, GlobalTensor<T> accumOutGm,
-                                                    const Vec2TaskParam& taskParam)
+                                                    LocalTensor<T>& softmaxMaxUb, GlobalTensor<OUT_T> attentionOutGm,
+                                                    GlobalTensor<T> accumOutGm, const Vec2TaskParam& taskParam)
 {
-    if (taskParam.s2Idx == 0) {
+    if (taskParam.isFirstSInnerLoop) {
         bmm2PreResUb = updateResOutputQue.AllocTensor<T>();
         DataCopy(bmm2PreResUb, bmm2ResUb, taskParam.dealRowCount * PROFILE.D);
     } else {
@@ -98,8 +102,11 @@ __aicore__ inline void Vec2Processor<IFAT>::Process(LocalTensor<MM_OUT_T>& bmm2R
                                         taskParam.actualColumnCount, PROFILE.D);
     }
 
-    if (taskParam.s2Idx + 1 == taskParam.sInnerLoopTimes) {
+    if (taskParam.isLastSInnerLoop) {
         RowDivs(bmm2PreResUb, bmm2PreResUb, softmaxSumUb, taskParam);
+        if constexpr (ATTEN_MASK) {
+            RowInvalid(bmm2PreResUb, softmaxMaxUb, taskParam);
+        }
         if constexpr (FLASH_DECODE) {
             Bmm2FDOut(accumOutGm, bmm2PreResUb, updateResOutputQue, taskParam);
         } else {
@@ -125,6 +132,31 @@ __aicore__ inline void Vec2Processor<IFAT>::RowDivs(LocalTensor<T> dstUb, LocalT
 
     for (uint32_t i = 0; i < dLoop; i++) {
         Div(dstUb[i * dtypeMask], src0Ub[i * dtypeMask], src1Ub, dtypeMask, taskParam.dealRowCount, repeatParamsDiv);
+    }
+}
+
+template <typename IFAT>
+__aicore__ inline void Vec2Processor<IFAT>::RowInvalid(LocalTensor<MM_OUT_T>& bmm2PreResUb, 
+    LocalTensor<T>& softmaxMaxUb, const Vec2TaskParam& taskParam)
+{
+    if (!taskParam.isRowInvalid) {
+        return;
+    }
+    event_t eventIdVToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
+    SetFlag<HardEvent::V_S>(eventIdVToS);
+    WaitFlag<HardEvent::V_S>(eventIdVToS);
+    bool isRowInvalidNeedUpdate = false;
+    uint16_t reduceSize = 8; // 8: maxUb每8个位置储存相同的值
+    for (uint32_t i = 0; i < taskParam.dealRowCount; i++) {
+        float maxValue = softmaxMaxUb.GetValue(i * reduceSize);
+        if (maxValue == SOFTMAX_MIN_NUM) {
+            isRowInvalidNeedUpdate = true;
+            break;
+        }
+    }
+    if (isRowInvalidNeedUpdate) {
+        RowInvalidUpdate<T>(bmm2PreResUb, softmaxMaxUb, taskParam.dealRowCount, taskParam.columnCount,
+            taskParam.actualColumnCount, reduceSize);
     }
 }
 

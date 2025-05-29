@@ -79,11 +79,16 @@ TILING_DATA_FIELD_DEF(uint32_t, antiquantPerTensorFlag)
 TILING_DATA_FIELD_DEF(uint32_t, antiquantPerHeadFlag)
 TILING_DATA_FIELD_DEF(uint32_t, antiquantParamsInPagedAttentionFlag)
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskFlag)
+TILING_DATA_FIELD_DEF(uint32_t, attenMaskBatch)
+TILING_DATA_FIELD_DEF(uint32_t, attenMaskQSize)
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskSize)
 TILING_DATA_FIELD_DEF(uint32_t, softmaxLseFlag)
 TILING_DATA_FIELD_DEF(uint32_t, totalBlockNum)
 TILING_DATA_FIELD_DEF(uint32_t, paKvShapeType)
 TILING_DATA_FIELD_DEF(uint32_t, antiqSeqSize)
+TILING_DATA_FIELD_DEF(int32_t, preToken)
+TILING_DATA_FIELD_DEF(int32_t, nextToken)
+TILING_DATA_FIELD_DEF(uint32_t, isRowInvalid)
 TILING_DATA_FIELD_DEF(uint32_t, sparseMode)
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionBaseParamsOp, IncreFlashAttentionBaseParams)
@@ -210,6 +215,8 @@ struct IncreFlashAttentionContext {
     RequiredParaInfo attenOut;
     RequiredParaInfo lseOut;
     const uint32_t *numHeads;
+    const int64_t *preToken;
+    const int64_t *nextToken;
     const float *scaleValue;
     const uint32_t *kvHeadNums;
     const char *layOut;

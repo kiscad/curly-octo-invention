@@ -914,6 +914,9 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Vector1(ui
     taskParam.softmaxLseFlag = softmaxLseFlag;
     taskParam.qSeqSize = 1;
     taskParam.qPaddingBeginOffset = 0;
+    taskParam.sparseMode = 0;
+    taskParam.attenMaskKVSize = 0;
+    taskParam.attenMaskOffsetPre = 0;
 
     vec1Processor.Process(softmaxResOutputQue, mm2AScm[loop % PRE_LOAD_NUM], softmaxMaxUb[outTensorIdx],
                           softmaxSumUb[outTensorIdx], softmaxExpUb[outTensorIdx], mmResBuffArray[loop % PRE_LOAD_NUM],
@@ -973,8 +976,8 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Update(uin
     auto& info = extraInfo[loop % PRE_LOAD_NUM];
 
     Vec2TaskParam taskParam;
-    taskParam.sInnerLoopTimes = info.sInnerLoopTimes;
-    taskParam.s2Idx = info.s2Idx;
+    taskParam.isFirstSInnerLoop = info.isFirstSInnerLoop;
+    taskParam.isLastSInnerLoop = info.s2Idx == info.sInnerLoopTimes - 1 ? true : false;
 
     taskParam.startRow = info.gIdx * PROFILE.G;
     taskParam.dealRowCount = info.gDealSize;
@@ -987,9 +990,10 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::Update(uin
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
     taskParam.attenOutStride = headDim;
     taskParam.isPFABSH = false;
+    taskParam.isRowInvalid = false;
 
     vec2Processor.Process(mmResBuffArray[loop % PRE_LOAD_NUM], updateResOutputQue, softmaxSumUb[loop % PRE_LOAD_NUM],
-                          softmaxExpUb[loop % PRE_LOAD_NUM], attentionOutGm, accumOutGm, taskParam);
+                          softmaxExpUb[loop % PRE_LOAD_NUM], softmaxMaxUb[loop % PRE_LOAD_NUM], attentionOutGm, accumOutGm, taskParam);
 }
 
 template <typename IFAT>

@@ -182,6 +182,7 @@ src/transformer/incre_flash_attention/regbase/opkernel/vector_api/vf_flash_decod
 src/transformer/incre_flash_attention/regbase/opkernel/vector_api/vf_softmax_const.h
 src/transformer/incre_flash_attention/regbase/opkernel/vector_api/vf_antiquant_w8.h
 src/transformer/incre_flash_attention/regbase/opkernel/vector_api/vf_flashupdate.h
+src/transformer/incre_flash_attention/regbase/opkernel/vector_api/vf_row_invalid.h
 src/transformer/incre_flash_attention/regbase/opkernel/vector_api/vf_antiquant_w4.h
 src/transformer/incre_flash_attention/regbase/opkernel/incre_flash_attention_pub.h
 src/transformer/incre_flash_attention/regbase/opkernel/incre_flash_attention_entry_regbase.h
