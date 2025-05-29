@@ -209,6 +209,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
     scaleValue_ = *context_->scaleValue;
     blockSize_ = *context_->blockSize;
 
+    OPS_LOG_I(context_->opName, "scaleValue_ is %f.", scaleValue_);
     OPS_ERR_IF(numHeads_ == 0, OPS_LOG_E(context_->opName, "numHeads is zero"), return ge::GRAPH_FAILED);
     if (numKvHeads_ == 0) {
         numKvHeads_ = numHeads_;
@@ -406,6 +407,9 @@ ge::graphStatus IFATiling::InputAttrsPreProcess()
         uint32_t kvBatch = context_->key.shape->GetStorageShape().GetDim(0);
         batchContinuousFlag_ = (batchSize_ == kvBatch);
     } else {
+        uint32_t blockTableDim0 = context_->blockTable.tensor->GetStorageShape().GetDim(0);
+        uint32_t blockTableDim1 = context_->blockTable.tensor->GetStorageShape().GetDim(1);
+        OPS_LOG_I(context_->opName, "pageAttentionFlag_ is true. The shape of blockTable is [%u, %u].", blockTableDim0, blockTableDim1);
         OPS_ERR_IF(
             inputKvType_ == ge::DT_INT4,
             OPS_LOG_E(context_->opName,
@@ -737,6 +741,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
                           "the value of actual_seq_lengths[%u] must be greater than or equal to 0, but it is %ld", i,
                           actLen),
                 return ge::GRAPH_FAILED);
+            OPS_LOG_I(context_->opName, "The vlaue of KV's actual_seq_lengths[%u] is %ld.", i, actLen);
             if (!pageAttentionFlag_) {
                 uint32_t seqSize = (kvListSeqLens_.size() == 1) ? kvListSeqLens_[0] : kvListSeqLens_[i];
                 OPS_ERR_IF(static_cast<uint32_t>(actLen) > seqSize,
@@ -1583,6 +1588,7 @@ ge::graphStatus IFATiling::Split()
     }
 
     if (IsFlashDecode(coreNum_, perfMode_)) {
+        OPS_LOG_I(context_->opName, "Enable flashdecode.");
         splitKVFlag_ = true;
         kvSplit_++;
         return SplitBNS();
@@ -2544,7 +2550,7 @@ ge::graphStatus IFATiling::GenTilingKey()
                                                             (paVal + splitKvVal), antiquantMode_, kvLayoutVal, amlaMode);
     }
 
-    OPS_LOG_D(context_->opName, "IFA tilingKey: %llu", context_->tilingKey);
+    OPS_LOG_I(context_->opName, "IFA tilingKey: %llu.", context_->tilingKey);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -2573,7 +2579,7 @@ ge::graphStatus IFATiling::CalcBlockDim()
         }
     }
     context_->blockDim = ascendcPlatform.CalcTschBlockDim(aivNum, aicNum, aivNum); // 暂时与当前代码一致
-    OPS_LOG_D(context_->opName, "IFA block dim: %u aiv Num: %u aic Num: %u", context_->blockDim, aivNum, aicNum);
+    OPS_LOG_I(context_->opName, "IFA block dim: %u aiv Num: %u aic Num: %u.", context_->blockDim, aivNum, aicNum);
     return ge::GRAPH_SUCCESS;
 }
 
