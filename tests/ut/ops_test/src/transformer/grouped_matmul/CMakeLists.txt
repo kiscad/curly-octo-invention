@@ -14,6 +14,7 @@ set(_GMM_TilingSourcesExt
         ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/grouped_matmul_tiling.cpp
         ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/grouped_weight_quant_batch_matmul_tiling.cpp
         ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/grouped_quant_matmul_tiling.cpp
+        ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/grouped_no_quant_matmul_tiling.cpp
 )
 
 set(_GMM_TilingPrivateIncludesExt

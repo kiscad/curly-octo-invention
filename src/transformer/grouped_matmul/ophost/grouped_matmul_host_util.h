@@ -122,6 +122,14 @@ auto CeilAlign(T a, T b) -> T
     }
     return (a + b - 1) / b * b;
 }
+
+/**
+ * if align is 0, return 0
+ */
+template <typename T>
+typename std::enable_if <std::is_integral<T>::value, T>::type FloorAlign(T x, T align) {
+  return align == 0 ? 0 : x / align * align;
+}
 }  // namespace GroupedMatmul
 
 #endif  // GROUPED_MATMUL_HOST_UTIL_H

@@ -13,7 +13,6 @@
  * \brief
  */
 #include "grouped_matmul_utils.h"
-#include "grouped_matmul_vector.h"
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 310
 #if defined(V310_GMM_QUANT)
 #if defined(V310_GMM_QUANT_MX)
@@ -44,6 +43,7 @@ static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_4 = {3, 512};
 #endif
 #else
 #include "grouped_matmul_antiquant.h"
+#include "grouped_matmul_vector.h"
 #include "grouped_matmul.h"
 #endif
 
@@ -310,17 +310,16 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
         }
     #endif
 #else
-    if (TILING_KEY_IS(0)) {
+    if (TILING_KEY_IS(10000900009000090000UL)) {
         if constexpr (wFormat == CubeFormat::NZ) {
             GmmNoQuantAswt<layout::RowMajor, layout::Nz>(x, weight, bias, groupList, y, tiling);
         } else {
             GmmNoQuantAswt<layout::RowMajor, layout::RowMajor>(x, weight, bias, groupList, y, tiling);
         }
-    } else if (TILING_KEY_IS(1)) {    // x transposed
-        KERNEL_TASK_TYPE(1, KERNEL_TYPE_MIX_AIC_1_1);
+    } else if (TILING_KEY_IS(10000900009000090001UL)) {    // x transposed
+        KERNEL_TASK_TYPE(10000900009000090001UL, KERNEL_TYPE_MIX_AIC_1_1);
         if ASCEND_IS_AIV {
-            GET_TILING_DATA(tilingData, tiling);
-            EmptyTensorCompute<DTYPE_Y>(groupList, y, &tilingData);
+            EmptyTensor<DTYPE_Y>(groupList, y, tiling);
         }
         if ASCEND_IS_AIC {
             if constexpr (wFormat == CubeFormat::NZ) {
@@ -329,7 +328,7 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
                 GmmNoQuantAswt<layout::ColumnMajor, layout::RowMajor>(x, weight, bias, groupList, y, tiling);
             }
         }
-    } else if (TILING_KEY_IS(2)) {    // weight transposed
+    } else if (TILING_KEY_IS(10000900009000090002UL)) {    // weight transposed
         if constexpr (wFormat == CubeFormat::NZ) {
             GmmNoQuantAswt<layout::RowMajor, layout::Zn>(x, weight, bias, groupList, y, tiling);
         } else {

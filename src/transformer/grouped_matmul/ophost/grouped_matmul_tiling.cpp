@@ -19,6 +19,7 @@
 #include "log/ops_log.h"
 #include "error/ops_error.h"
 #include "grouped_weight_quant_batch_matmul_tiling.h"
+#include "grouped_no_quant_matmul_tiling.h"
 #include "tiling/tiling_templates_registry.h"
 
 using namespace ge;
@@ -966,6 +967,13 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
           OPS_ERR_IF(!groupedWeightQuantTiling.SetTiling(context),
                      OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetTiling failed."), return ge::GRAPH_FAILED);
           return ge::GRAPH_SUCCESS;
+      }
+      bool isUnQuant = (xDType == ge::DT_FLOAT16 || xDType == ge::DT_BF16) && (xDType == weightDtype);
+      if (isUnQuant) {
+        GroupedNoQuantMatmulTiling groupedNoQuantMatmulTiling;
+        OPS_ERR_IF(!groupedNoQuantMatmulTiling.SetTiling(context),
+                     OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetTiling failed."), return ge::GRAPH_FAILED);
+        return ge::GRAPH_SUCCESS;
       }
   }
   if(xDType == ge::DT_INT8 && weightDtype == ge::DT_INT4) {     // A8W4 MSD
