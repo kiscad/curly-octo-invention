@@ -2142,16 +2142,27 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::Bmm2DataCopyOutNBSDGTiling(LocalTensor
         attenOutUbOffset += (transInfo.s1Size - transInfo.s1StartIdx) * headDim;
     }
     // 中间块DataCopy指令
-    DataCopyParams dataCopyParams;
-    dataCopyParams.blockCount = transInfo.gCount - static_cast<uint32_t>(hasHeadBlock) - static_cast<uint32_t>(hasTailBlock); // 处理多少个G
-    dataCopyParams.blockLen = transInfo.s1Size * headDim * sizeof(OUT_T) / 32U; // 一个S1*D的大小
-    dataCopyParams.srcStride = 0;                                                                         // 连读
-    dataCopyParams.dstStride = (batchSize * qSeqSize - transInfo.s1Size) * headDim * sizeof(OUT_T) / 32U; // 跳写
     uint64_t  attenOutOffset = transInfo.n2Idx * gSize * batchSize * qSeqSize * headDim +                                     // N2轴的偏移
                                (transInfo.gStartIdx + static_cast<uint32_t>(hasHeadBlock)) * batchSize * qSeqSize * headDim + // G轴的偏移
                                transInfo.bIdx * qSeqSize * headDim;                                                           // B轴的偏移
-    DataCopy(attentionOutGm[attenOutOffset], attenOutUb[attenOutUbOffset], dataCopyParams);
-    attenOutUbOffset += dataCopyParams.blockCount * (transInfo.s1Size * headDim);
+    bool dstStrideFlag = ((batchSize * qSeqSize - transInfo.s1Size) * headDim * sizeof(OUT_T) / 32U) > UINT16_MAX ? 1 : 0;
+    if (dstStrideFlag) {
+        DataCopyExtParams dataCopyParams;
+        dataCopyParams.blockCount = transInfo.gCount - static_cast<uint32_t>(hasHeadBlock) - static_cast<uint32_t>(hasTailBlock); // 处理多少个G
+        dataCopyParams.blockLen = transInfo.s1Size * headDim * sizeof(OUT_T); // 一个S1*D的大小
+        dataCopyParams.srcStride = 0;                                                                         // 连读
+        dataCopyParams.dstStride = (batchSize * qSeqSize - transInfo.s1Size) * headDim * sizeof(OUT_T); // 跳写
+        DataCopyPad(attentionOutGm[attenOutOffset], attenOutUb[attenOutUbOffset], dataCopyParams);
+        attenOutUbOffset += dataCopyParams.blockCount * (transInfo.s1Size * headDim);
+    } else {
+        DataCopyParams dataCopyParams;
+        dataCopyParams.blockCount = transInfo.gCount - static_cast<uint32_t>(hasHeadBlock) - static_cast<uint32_t>(hasTailBlock); // 处理多少个G
+        dataCopyParams.blockLen = transInfo.s1Size * headDim * sizeof(OUT_T) / 32U; // 一个S1*D的大小
+        dataCopyParams.srcStride = 0;                                                                         // 连读
+        dataCopyParams.dstStride = (batchSize * qSeqSize - transInfo.s1Size) * headDim * sizeof(OUT_T) / 32U; // 跳写
+        DataCopy(attentionOutGm[attenOutOffset], attenOutUb[attenOutUbOffset], dataCopyParams);
+        attenOutUbOffset += dataCopyParams.blockCount * (transInfo.s1Size * headDim);
+    }
     if (hasTailBlock) { // 尾块单独一条DataCopy指令
         DataCopyParams dataCopyParamsTail;
         dataCopyParamsTail.blockCount = 1;
@@ -2199,16 +2210,26 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::Bmm2DataCopyOutNBSDMTiling(LocalTensor
             gIdx = 0;
             gCountOneS1 = transInfo.gEndIdx + 1;
         }
-        DataCopyParams dataCopyParams;
-        dataCopyParams.blockCount = gCountOneS1;
-        dataCopyParams.blockLen = headDim * sizeof(OUT_T) / 32U; // 一个D的大小
-        dataCopyParams.srcStride = 0;                                           // 连读
-        dataCopyParams.dstStride = (tSize - 1) * headDim * sizeof(OUT_T) / 32U; // 跳写
         uint64_t  attenOutOffset = transInfo.n2Idx * gSize * tSize * headDim +  // N2轴的偏移
                                    gIdx * tSize * headDim +                     // G轴的偏移
                                    tBase * headDim +                            // B轴的偏移
                                    s1Idx * headDim;                             // S1轴的偏移
-        DataCopy(attentionOutGm[attenOutOffset], attenOutUb[attenOutUbOffset], dataCopyParams);
+        bool dstStrideFlag = ((batchSize * qSeqSize - transInfo.s1Size) * headDim * sizeof(OUT_T) / 32U) > UINT16_MAX ? 1 : 0;
+        if (dstStrideFlag) {
+            DataCopyExtParams dataCopyParams;
+            dataCopyParams.blockCount = gCountOneS1;
+            dataCopyParams.blockLen = headDim * sizeof(OUT_T); // 一个D的大小
+            dataCopyParams.srcStride = 0;                                           // 连读
+            dataCopyParams.dstStride = (tSize - 1) * headDim * sizeof(OUT_T); // 跳写
+            DataCopyPad(attentionOutGm[attenOutOffset], attenOutUb[attenOutUbOffset], dataCopyParams);
+        } else {
+            DataCopyParams dataCopyParams;
+            dataCopyParams.blockCount = gCountOneS1;
+            dataCopyParams.blockLen = headDim * sizeof(OUT_T) / 32U; // 一个D的大小
+            dataCopyParams.srcStride = 0;                                           // 连读
+            dataCopyParams.dstStride = (tSize - 1) * headDim * sizeof(OUT_T) / 32U; // 跳写
+            DataCopy(attentionOutGm[attenOutOffset], attenOutUb[attenOutUbOffset], dataCopyParams);
+        }
         s1Idx++;
         attenOutUbOffset += gCountOneS1 * headDim;
     }
