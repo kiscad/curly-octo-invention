@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -53,6 +53,7 @@ static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_4 = {3, 512};
 #include "grouped_matmul_antiquant_a8w4_msd_pre.h"
 #include "grouped_matmul_antiquant_a8w4_msd.h"
 #include "grouped_matmul_quant_mixcore.h"
+#include "grouped_matmul_pre_tiling.h"
 #endif
 
 
@@ -130,13 +131,18 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         op.Process();                                                                                              \
     } while (0)
 
+#if defined(CONST_TILING) 
 #define GMM_CV_SPLIT_IMP(computeClass, processClass, transA, transB, sync, cfg, aType, bType, cType)               \
     do {                                                                                                           \
         using matmulType = MMImplType<aType<transA>, bType<transB>, cType, biasType, cfg>;                         \
         matmulType::MT mm;                                                                                         \
-        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
-        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
+        GMMTilingData gmmTilingData;                                                                               \
+        auto &gmmBaseParams_ = gmmTilingData.gmmBaseParams;                                                        \
+        auto &mmTilingData_ = gmmTilingData.mmTilingData;                                                          \
         GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
+        GMMPreTilingProcess preTiling;                                                                             \
+        preTiling.Init(groupList, gmmBaseParams_, mmTilingData_, &tPipe);                                          \
+        preTiling.Process(gmmBaseParams_, mmTilingData_);                                                          \
         if ASCEND_IS_AIC {                                                                                         \
             mm.SetSubBlockIdx(0);                                                                                  \
             mm.Init(&mmTilingData_, &tPipe);                                                                       \
@@ -148,6 +154,29 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         op.Init(&gmmBaseParams_, &mmTilingData_, gmmArrayAddr_, groupList, tiling);                                \
         op.Process();                                                                                              \
     } while (0)
+#else
+    #define GMM_CV_SPLIT_IMP(computeClass, processClass, transA, transB, sync, cfg, aType, bType, cType)           \
+    do {                                                                                                           \
+        using matmulType = MMImplType<aType<transA>, bType<transB>, cType, biasType, cfg>;                         \
+        matmulType::MT mm;                                                                                         \
+        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
+        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
+        GMMPreTilingProcess preTiling;                                                                             \
+        preTiling.Init(groupList, gmmBaseParams_, mmTilingData_, &tPipe);                                          \
+        preTiling.Process(gmmBaseParams_, mmTilingData_);                                                          \
+        if ASCEND_IS_AIC {                                                                                         \
+            mm.SetSubBlockIdx(0);                                                                                  \
+            mm.Init(&mmTilingData_, &tPipe);                                                                       \
+        }                                                                                                          \
+        computeClass<matmulType, sync> computeOp(mm);                                                              \
+        computeOp.Init(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, groupList, perTokenScale,  \
+                       y, user1, &gmmBaseParams_, &mmTilingData_, &tPipe);                                         \
+        processClass<decltype(computeOp)> op(computeOp);                                                           \
+        op.Init(&gmmBaseParams_, &mmTilingData_, gmmArrayAddr_, groupList, tiling);                                \
+        op.Process();                                                                                              \
+    } while (0)
+#endif        
 
 #define GMM_CV_SPLIT_IMP_A8W4_MSD(computeClass, cfg)   \
     do { \
