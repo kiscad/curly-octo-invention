@@ -4,16 +4,22 @@
 
 ## 支持的产品型号
 - Atlas A2 训练系列产品/Atlas 800I A2 推理产品
+- 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)
 
 ## 功能说明
 
-- 算子功能：实现分组矩阵乘计算，每组矩阵乘的维度大小可以不同。基本功能为矩阵乘，如$y_i[m_i,n_i]=x_i[m_i,k_i] \times weight_i[k_i,n_i], i=1...g$，其中g为分组个数，$m_i/k_i/n_i$为应对shape。相较于[GroupedMatmul](GroupedMatmul.md)接口，**此接口新增**：
-    -   支持不同分组轴，由groupType表示。
-    -   非量化场景，支持x，weight转置（转置指若shape为[M,K]时，则stride为[1,M],数据排布为[K,M]的场景）。
-    -   非量化场景支持x，weight输入都为float32类型。
-    -   量化、伪量化场景，支持weight转置，支持weight为单tensor。
+- 算子功能：实现分组矩阵乘计算，每组矩阵乘的维度大小可以不同。基本功能为矩阵乘，如$y_i[m_i,n_i]=x_i[m_i,k_i] \times weight_i[k_i,n_i], i=1...g$，其中g为分组个数，$m_i/k_i/n_i$为应对shape。
+    相较于[GroupedMatmul](GroupedMatmul.md)接口，**此接口新增**：
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
+      -   支持不同分组轴，由groupType表示。
+      -   非量化场景，支持x，weight转置（转置指若shape为[M,K]时，则stride为[1,  M],数据排布为[K,M]的场景）。
+      -   非量化场景支持x，weight输入都为float32类型。
+      -   量化、伪量化场景，支持weight转置，支持weight为单tensor。
+    - 昇腾910_95 AI处理器：
+      -   支持不同分组轴，由groupType表示。
+      -   非量化场景，支持x，weight转置（转置指若shape为[M,K]时，则stride为[1,  M],数据排布为[K,M]的场景）。
 
 - 计算公式：
   - **非量化场景：**
@@ -59,17 +65,33 @@
 ### aclnnGroupedMatmulV2GetWorkspaceSize
 
 - **参数说明：**
-  -   x（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的输入x，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
-  -   weight（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的weight，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
-  -   biasOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，公式中的bias，数据类型支持FLOAT16、FLOAT32、INT32，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
-  -   scaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的缩放因子，数据类型支持UINT64，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
-  -   offsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的偏移量，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
-  -   antiquantScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的缩放因子，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
-  -   antiquantOffsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的偏移量，数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
+  -   x（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的输入x，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品:数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16
+  -   weight（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的weight，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品:数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16
+  -   biasOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，公式中的bias，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品:数据类型支持FLOAT16、FLOAT32、INT32
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
+  -   scaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的缩放因子，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品:数据类型支持UINT64
+      - 昇腾910_95 AI处理器：暂不支持
+  -   offsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的偏移量，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品:数据类型支持FLOAT32
+      - 昇腾910_95 AI处理器：暂不支持
+  -   antiquantScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的缩放因子6，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品:数据类型支持FLOAT16、BFLOAT16
+      - 昇腾910_95 AI处理器：暂不支持
+  -   antiquantOffsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的偏移量，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品:数据类型支持FLOAT16、BFLOAT16
+      - 昇腾910_95 AI处理器：暂不支持
   -   groupListOptional（aclIntArray\*，计算输入）：可选参数，Host侧的aclIntArray类型，分组轴方向的matmul索引情况，分组轴由参数groupType表示，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
   -   splitItem（int64\_t，计算输入）：整数型参数，代表输出是否要做tensor切分，0/1代表输出为多tensor；2/3代表输出为单tensor。
   -   groupType（int64\_t，计算输入）：整数型参数，代表需要分组的轴，如矩阵乘为C[m,n]=A[m,k]xB[k,n]，则groupType取值-1：不分组，0：m轴分组，1：n轴分组，2：k轴分组，默认值为-1，当前不支持n轴分组。
-  -   y（aclTensorList\*，计算输出）：Device侧的aclTensorList，公式中的输出y，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
+  -   y（aclTensorList\*，计算输出）：Device侧的aclTensorList，公式中的输出y，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
+      - Atlas 推理系列产品：数据类型支持FLOAT16、BFLOAT16。
   -   workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
   -   executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
 
@@ -104,31 +126,53 @@
     返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
 
 ## 约束说明
-  - 非量化场景支持的输入类型为：
-    - x为FLOAT16、weight为FLOAT16、biasOptional为FLOAT16、scaleOptional为空、offsetOptional为空、antiquantScaleOptional为空、antiquantOffsetOptional为空、y为FLOAT16；
-    - x为BFLOAT16、weight为BFLOAT16、biasOptional为FLOAT32、scaleOptional为空、offsetOptional为空、antiquantScaleOptional为空、antiquantOffsetOptional为空、y为BFLOAT16；
-    - x为FLOAT32、weight为FLOAT32、biasOptional为FLOAT32、scaleOptional为空、offsetOptional为空、antiquantScaleOptional为空、antiquantOffsetOptional为空、y为FLOAT32；
-  - 量化场景支持的输入类型为：
+  - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
+    - 非量化场景支持的输入类型为：
+      - x为FLOAT16、weight为FLOAT16、biasOptional为FLOAT16、scaleOptional为 空、offsetOptional为空、antiquantScaleOptional为空、 antiquantOffsetOptional为空、y为FLOAT16；
+      - x为BFLOAT16、weight为BFLOAT16、biasOptional为FLOAT32、scaleOptional 为空、offsetOptional为空、antiquantScaleOptional为空、 antiquantOffsetOptional为空、y为BFLOAT16；
+      - x为FLOAT32、weight为FLOAT32、biasOptional为FLOAT32、scaleOptional为空、offsetOptional为空、antiquantScaleOptional为空、antiquantOffsetOptional为空、y为FLOAT32；
+    - 量化场景支持的输入类型为：
 
-    - x为INT8、weight为INT8、biasOptional为INT32、scaleOptional为UINT64、offsetOptional为空、antiquantScaleOptional为空、antiquantOffsetOptional为空、y为INT8；
-  - 伪量化场景支持的输入类型为：
-    - x为FLOAT16、weight为INT8、biasOptional为FLOAT16、scaleOptional为空，offsetOptional为空，antiquantScaleOptional为FLOAT16、antiquantOffsetOptional为FLOAT16、y为FLOAT16；
-    - x为BFLOAT16、weight为INT8、biasOptional为FLOAT32、scaleOptional为空，offsetOptional为空，antiquantScaleOptional为BFLOAT16、antiquantOffsetOptional为BFLOAT16、y为BFLOAT16；
-  - 如果传入groupListOptional，groupListOptional必须为非负递增数列，groupListOptional长度不能为1。
-  - 不同groupType支持场景:
-    - 量化、伪量化仅支持groupType为-1和0场景。
+      - x为INT8、weight为INT8、biasOptional为INT32、scaleOptional为UINT64、offsetOptional为空、antiquantScaleOptional为空、antiquantOffsetOptional为空、y为INT8；
+    - 伪量化场景支持的输入类型为：
+      - x为FLOAT16、weight为INT8、biasOptional为FLOAT16、scaleOptional为空，  offsetOptional为空，antiquantScaleOptional为FLOAT16、 antiquantOffsetOptional为FLOAT16、y为FLOAT16；
+      - x为BFLOAT16、weight为INT8、biasOptional为FLOAT32、scaleOptional为 空，offsetOptional为空，antiquantScaleOptional为BFLOAT16、 antiquantOffsetOptional为BFLOAT16、y为BFLOAT16；
+      - 如果传入groupListOptional，groupListOptional必须为非负递增数列，  groupListOptional长度不能为1。
+    - 不同groupType支持场景:
+      - 量化、伪量化仅支持groupType为-1和0场景。
+      - 支持场景中单表示单tensor，多表示多tensor，表示顺序为x、weight、y。例如单多单表示支持x为单tensor、weight多tensor、y单tensor的场景。
+
+      | groupType | 支持场景 | 场景限制 |
+      |:---------:|:-------:| :-------|
+      | -1 | 多多多 |1）仅支持splitItem为0/1<br>2）x中tensor支持2-6维，weight 中tensor需为2维，y中tensor维度和x保持一致<br>3）groupListOptional必须传  空 |
+      | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y 中tensor需为2维<br>3）必须传groupListOptional，且最后一个值与x中tensor的 第一维相等 |
+      | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且 最后一个值与x中tensor的第一维相等<br>3）x,weight,y中tensor需为2维<br>4） weight中每个tensor的N轴必须相等 |
+      | 0 | 单多多 |1）仅支持splitItem为0/1<br>2）必须传groupListOptional， groupListOptional的差值需与y中tensor的第一维一一对应<br>3）x,weight,y中  tensor需为2维 |
+      | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为2维 <br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional， groupListOptional的差值需与x中tensor的第一维一一对应 |
+      | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，y 中tensor需为3维<br>3）必须传groupListOptional，且最后一个值与x中tensor的 第二维相等|
+    - x和weight中每一组tensor的最后一维大小都应小于65536。$x_i$的最后一维指当属性transpose_x为false时$x_i$的K轴或当transpose_x为true时$x_i$的M轴。$weight_i$的最后一维指当属性transpose_weight为false时$weight_i$的N轴或当transpose_weight为true时$weight_i$的K轴。
+    - x和weight中每一组tensor的每一维大小在32字节对齐后都应小于int32的最大值2147483647。
+
+  - 昇腾910_95 AI处理器：
+    - 仅支持非量化场景
+    - 非量化场景支持的数据类型为：
+      - 以下入参为空：scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional
+      - 不为空的参数支持的数据类型组合要满足下表
+        | x       | weight  | biasOptional | out     |
+        |:-------:|:-------:| :------      |:------ |
+        |BFLOAT16     |BFLOAT16     |BFLOAT16/FLOAT32/null    | BFLOAT16|
+        |FLOAT16     |FLOAT16     |FLOAT16/FLOAT32/null    | FLOAT16|
+
+
     - 支持场景中单表示单tensor，多表示多tensor，表示顺序为x、weight、y。例如单多单表示支持x为单tensor、weight多tensor、y单tensor的场景。
-
-    | groupType | 支持场景 | 场景限制 |
-    |:---------:|:-------:| :-------|
-    | -1 | 多多多 |1）仅支持splitItem为0/1<br>2）x中tensor支持2-6维，weight中tensor需为2维，y中tensor维度和x保持一致<br>3）groupListOptional必须传空 |
-    | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且最后一个值与x中tensor的第一维相等 |
-    | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且最后一个值与x中tensor的第一维相等<br>3）x,weight,y中tensor需为2维<br>4）weight中每个tensor的N轴必须相等 |
-    | 0 | 单多多 |1）仅支持splitItem为0/1<br>2）必须传groupListOptional，groupListOptional的差值需与y中tensor的第一维一一对应<br>3）x,weight,y中tensor需为2维 |
-    | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为2维<br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional，groupListOptional的差值需与x中tensor的第一维一一对应 |
-    | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，y中tensor需为3维<br>3）必须传groupListOptional，且最后一个值与x中tensor的第二维相等|
-  - x和weight中每一组tensor的最后一维大小都应小于65536。$x_i$的最后一维指当属性transpose_x为false时$x_i$的K轴或当transpose_x为true时$x_i$的M轴。$weight_i$的最后一维指当属性transpose_weight为false时$weight_i$的N轴或当transpose_weight为true时$weight_i$的K轴。
-  - x和weight中每一组tensor的每一维大小在32字节对齐后都应小于int32的最大值2147483647。
+      | groupType | 支持场景 | 场景限制 |
+      |:---------:|:-------:| :-------|
+      | -1 | 多多多 |1）仅支持splitItem为0/1<br>2）x中tensor支持2-6维weight   中tensor需为2维，y中tensor维度和x保持一致<br>3groupListOptional必须传 空 |
+      | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维x，y   中tensor需为2维<br>3）必须传groupListOptional，且最后一个值与xtensor的第  一维相等 |
+      | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional且   最后一个值与x中tensor的第一维相等<br>3）x,weight,y中tensor需为2<br>4）  weight中每个tensor的N轴必须相等 |
+      | 0 | 单多多 |1）仅支持splitItem为0/1<br>2）必须groupListOptional，   groupListOptional的差值需与y中tensor的第一维一对应<br>3）x,weight,y中   tensor需为2维 |
+      | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为维  <br>3）weight中每个tensor的N轴必须相等<br>4）若传groupListOptional，   groupListOptional的差值需与x中tensor的第一维一对应 |
+      | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为维，y  中tensor需为3维<br>3）必须传groupListOptional，且最后一个值与xtensor的   第二维相等|
 
 ## 算子原型
 

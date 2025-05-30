@@ -105,15 +105,15 @@
   -   x（aclTensorList *，计算输入）：Device侧的aclTensorList，公式中的输入x，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
-      - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E4M3FN、FLOAT8_E5M2、INT8、HIFLOAT8。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E4M3FN、FLOAT8_E5M2、INT8、HIFLOAT8、FLOAT16、BFLOAT16。
   -   weight（aclTensorList *，计算输入）：Device侧的aclTensorList，公式中的weight，[数据格式](common/数据格式.md)支持ND和FRACTAL_NZ格式，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
-      - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E4M3FN、FLOAT8_E5M2、INT8、HIFLOAT8。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT8_E4M3FN、FLOAT8_E5M2、INT8、HIFLOAT8、FLOAT16、BFLOAT16。
   -   biasOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList，公式中的bias，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：数据类型支持FLOAT16、FLOAT32、INT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
-      - 昇腾910_95 AI处理器：数据类型支持INT32、BFLOAT16、FLOAT16、FLOAT32，仅在输入x为INT8时支持，其它类型输入需传空指针。
+      - 昇腾910_95 AI处理器：数据类型支持INT32、BFLOAT16、FLOAT16、FLOAT32，仅在输入x为INT8、FLOAT16、BFLOAT16时支持，其它类型输入需传空指针。
   -   scaleOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList，代表量化参数中的缩放因子，[数据格式](common/数据格式.md)支持ND，一般情况下，长度与weight相同。综合约束请参见[约束说明](#约束说明)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：数据类型支持UINT64、BFLOAT16、FLOAT32。
       - Atlas 推理系列产品：功能暂不支持，需传空指针。
@@ -291,11 +291,23 @@
         |:---------:| :------ |
         |M轴分组，x单|单tensor，每个tensor 2维，高轴与x相同，内轴为Ceil(K / 32)且只支持为偶数|
         |K轴分组，x单|单tensor，每个tensor 2维，内轴与x相同，高轴与scaleOptional相同|
+    - 非量化场景支持的数据类型为：
+      - 以下入参为空：scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、perTokenScaleOptional、activationInputOptional、activationQuantScaleOptional、activationQuantOffsetOptional、actType、activationFeatureOutOptional
+      - 不为空的参数支持的数据类型组合要满足下表
+        | x       | weight  | biasOptional | out     |
+        |:-------:|:-------:| :------      |:------ |
+        |BFLOAT16     |BFLOAT16     |BFLOAT16/FLOAT32/null    | BFLOAT16|
+        |FLOAT16     |FLOAT16     |FLOAT16/FLOAT32/null    | FLOAT16|
+
 
     - 不同groupType支持场景:
       | groupType | 支持场景 | 场景限制 |
       |:---------:|:-------:| :------ |
-      | 0和2 | 单单单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值不大于x中tensor的第一维；当groupListType为1时，数值的总和不大于x中tensor的第一维<br>3）groupListOptional第1维最大支持1024，即最多支持1024个group<br>4）groupType为0时，weight中单tensor需为3维，x，y中单tensor需为2维；groupType为2时，y中单tensor需为3维，x，weight中单tensor需为2维<br>5）非分组的轴的shape不能为0<br> 6）仅支持ND进ND出<br>7）仅在输入x为INT8时支持bias<br>8）均不支持激活函数<br>9）量化场景下，输入x为INT8或者scale为UINT64/INT64时不支持K轴分组<br>10）K轴分组时，仅支持x转置且weight不转置；M轴分组时，支持x不转置，weight转置、不转置均支持，但在mx量化场景weight仅支持不转置|
+      | -1 | 多多多 |1）仅支持splitItem为0/1<br>2）x中tensor支持2-6维，weight中tensor需为2维，y中tensor维度和x保持一致<br>3）groupListOptional必须传空<br>4）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>5）x不支持转置<br>6）仅支持非量化<br>7）仅支持ND进ND出 |
+      | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与xtensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持weight<br>6）x不支持转置，weight支持转置，但在mx量化场景weight仅支持不转置<br>7）仅支持ND进ND出<br>8）仅在输入x为INT8、FLOAT16、BFLOAT16时支持bias<br>9）均不支持激活函数 |
+      | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总与x中tensor的第一维相等，长度最大为128<br>3）x,weight,y中tensor需为2维<br>4）weight中每个tensor的N轴必须相等<br>5）支持weight转置，但weight的tensorList中每tensor是否转置需保持统一<br>6）x不支持转置<br>7）仅支持非量化<br>8）仅支持ND进ND出 |
+      | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为2维<br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional，当groupListType为时，groupListOptional的差值需与x中tensor的第一维一一对应，当groupListType为1时，groupListOptional的数值需与x中tensor的第一维一一对应，且长度最大为128<br>5）支weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置<br>7）仅支持非量化<br>8）仅支持ND进ND出 |
+      | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，y中tensor需为3维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与xtensor的第二维相等，当groupListType为1时，数值的总和与x中tensor的第二维相等<br>4）groupListOptional第1维最大支持1024， 即最多支持1024个group<br>5）x必须转置weight不能转置<br>6）量化场景下，输入x为INT8或者scale为UINT64/INT64时不支持K轴分组<br>7）仅支持ND进ND出<br>8）仅在输入x为INT8、FLOAT16、BFLOAT16时支持bias<br>9）均不支持激活函数<br> |
 ## 算子原型
 
 ```c++

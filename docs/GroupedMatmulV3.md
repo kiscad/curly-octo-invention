@@ -6,6 +6,7 @@
 
 - Atlas A2 训练系列产品/Atlas 800I A2 推理产品
 - Atlas 推理系列产品
+- 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)
 
@@ -17,13 +18,16 @@
     - m轴分组：$k_i$各组相同，$weight_i/y_i$可以在$n_i$上拼接。
     - n轴分组：$k_i$各组相同，$x_i/weight_i$分别可以在$m_i/n_i$上拼接。
 
-  - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
-    
     相较于[GroupedMatmul](GroupedMatmul.md)接口，**此接口新增：**
+    - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
       -   非量化场景，支持weight转置（转置指若shape为[M,K]时，则stride为[1,M],数据排布为[K,M]的场景）。
       -   支持m轴和k轴分组，由groupType表示。
       -   x、weight、y都为单tensor非量化场景支持x，weight输入都为float32类型。
       -   量化、伪量化场景，支持weight转置，支持weight为单tensor。
+      -   对于[aclnnGroupedMatmulGetWorkspaceSize](GroupedMatmul.md)接口支持的特性，该接口不支持x为单tensor，weight/y为多tensor场景。
+    - 昇腾910_95 AI处理器：
+      -   非量化场景，支持weight转置（转置指若shape为[M,K]时，则stride为[1,M],数据排布为[K,M]的场景）。
+      -   支持m轴和k轴分组，由groupType表示。
       -   对于[aclnnGroupedMatmulGetWorkspaceSize](GroupedMatmul.md)接口支持的特性，该接口不支持x为单tensor，weight/y为多tensor场景。
 
     **说明：** 
@@ -78,30 +82,39 @@
   -   x（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的输入x，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16。
   -   weight（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的weight，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16。
   -   biasOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，公式中的bias，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、FLOAT32、INT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32。
   -   scaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的缩放因子，数据类型支持UINT64，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas 推理系列产品：功能暂不支持，需传空指针。
+      - 昇腾910_95 AI处理器：功能暂不支持，需传空指针。
   -   offsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表量化参数中的偏移量，数据类型支持FLOAT32，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas 推理系列产品：功能暂不支持，需传空指针。
+      - 昇腾910_95 AI处理器：功能暂不支持，需传空指针。
   -   antiquantScaleOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的缩放因子，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16。
       - Atlas 推理系列产品：数据类型支持FLOAT16，功能暂不支持，需传空指针。
+      - 昇腾910_95 AI处理器：功能暂不支持，需传空指针。
   -   antiquantOffsetOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，代表伪量化参数中的偏移量，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16。
       - Atlas 推理系列产品：数据类型支持FLOAT16，功能暂不支持，需传空指针。
+      - 昇腾910_95 AI处理器：功能暂不支持，需传空指针。
   -   groupListOptional（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
   -   splitItem（int64\_t，计算输入）：整数型参数，代表输出是否要做tensor切分，0/1代表输出为多tensor；2/3代表输出为单tensor。
   -   groupType（int64\_t，计算输入）：整数型参数，代表需要分组的轴，如矩阵乘为C[m,n]=A[m,k]xB[k,n]，则groupType取值-1：不分组，0：m轴分组，1：n轴分组，2：k轴分组。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当前不支持n轴分组。
       - Atlas 推理系列产品：当前只支持m轴分组。
+      - 昇腾910_95 AI处理器：当前支持m轴和k轴分组。
   -   y（aclTensorList\*，计算输出）：Device侧的aclTensorList，公式中的输出y，[数据格式](common/数据格式.md)支持ND，支持的最大长度为128个。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
+      - Atlas 推理系列产品：数据类型支持FLOAT16、BFLOAT16。
   -   workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
   -   executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
 
@@ -167,6 +180,26 @@
       | groupType | 支持场景 | 场景限制 |
       |:---------:|:-------:| :------ |
       | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等<br>4）groupListOptional第1维最大支持1024， 即最多支持1024个group<br>5）支持weight转置，不支持x转置 |
+
+  - 昇腾910_95 AI处理器：
+    - 仅支持非量化场景
+    - 非量化场景支持的数据类型为：
+      - 以下入参为空：scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional
+      - 不为空的参数支持的数据类型组合要满足下表
+        | x       | weight  | biasOptional | out     |
+        |:-------:|:-------:| :------      |:------ |
+        |BFLOAT16     |BFLOAT16     |BFLOAT16/FLOAT32/null    | BFLOAT16|
+        |FLOAT16     |FLOAT16     |FLOAT16/FLOAT32/null    | FLOAT16|
+
+    - 不同groupType支持场景:
+      - 支持场景中单表示单tensor，多表示多tensor，表示顺序为x，weight，y，例如单多单表示支持x为单tensor，weight多tensor，y单tensor的场景。
+        | groupType | 支持场景 | 场景限制 |
+        |:---------:|:-------:| :-------|
+        | -1 | 多多多 |1）仅支持splitItem为0/1<br>2）x中tensor支持2-6维，weight中tensor需为2维，y中tensor维度和x保持一致<br>3）groupListOptional必须传空<br>4）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>5）x不支持转置 |
+        | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持weight转置<br>6）x不支持转置 |
+        | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等，长度最大为128<br>3）x,weight,y中tensor需为2维<br>4）weight中每个tensor的N轴必须相等<br>5）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置 |
+        | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为2维<br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional，当groupListType为0时，groupListOptional的差值需与x中tensor的第一维一一对应，当groupListType为1时，groupListOptional的数值需与x中tensor的第一维一一对应，且长度最大为128<br>5）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置 |
+        | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，y中tensor需为3维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第二维相等，当groupListType为1时，数值的总和与x中tensor的第二维相等<br>4）groupListOptional第1维最大支持1024， 即最多支持1024个group<br>5）x必须转置，weight不能转置 |
 
 ## 算子原型
 
