@@ -3028,6 +3028,9 @@ protected:
         if (s2Size / s2BasicBlock == 8L && s2Size % s2BasicBlock > 0 && s2Size % s2BasicBlock <= 16L) {
             nRatio = 5L;
         }
+        if (s2Size <= 2304 && s2Size >= 2049 && dSize == 64 && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD) {
+            nRatio = 6L;
+        }
     }
 
     void CalcDBasicBlock() override
@@ -3306,6 +3309,9 @@ protected:
         if (enableBestBlock &&
             (s2Size / s2BasicBlock == 8L && s2Size % s2BasicBlock > 0 && s2Size % s2BasicBlock <= 16L)) {
             nRatio = 5L;
+        }
+        if (s2Size <= 2304 && s2Size >= 2049 && dSize == 64 && tilingData.inputParams.get_layoutType() == LAYOUT_BNSD) {
+            nRatio = 6L;
         }
     }
 
