@@ -3178,6 +3178,9 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     OPS_ERR_IF(contextKeyParams.inputDataType != ge::DT_BF16,
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, inputDataType should be bf16"),
                return ge::GRAPH_FAILED);
+    OPS_ERR_IF(inputLayout == InputLayout::NTD_TND && valueD == D_SIZE_192,
+               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is NTD_TND, valueD(%u) must be 128!", valueD),
+               return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 
