@@ -79,15 +79,13 @@ struct FaShapeInfo {
 
     uint64_t dimNum = 0;
     uint64_t padNum = 0;
+    uint64_t padNumv = 0;
 
     FVector<int64_t, DIM_NUM_4> perm_in;
     FVector<int64_t, DIM_NUM_4> perm_out;
     FVector<int64_t, DIM_NUM_4> reshapedQueryShape;
-    FVector<int64_t, DIM_NUM_4> reshapedKeyValueShape;
+    FVector<int64_t, DIM_NUM_4> reshapedKeyShape;
     FVector<int64_t, DIM_NUM_4> reshapedValueBefore;
-    FVector<int64_t, DIM_NUM_3> reshapedValueAfter;
-    FVector<int64_t, DIM_NUM_4> reshapedOutBefore;
-    FVector<int64_t, DIM_NUM_3> reshapedOutAfter;
 
     bool needPad = false;
     bool needTranspose = false;
@@ -239,8 +237,9 @@ static void SetShapeInfoForBshBsnd(int64_t alignedH1Size, FaShapeInfo &shapeInfo
             shapeInfo.l0InputLayoutStr = "BSND";
         }
         shapeInfo.reshapedQueryShape.assign({shapeInfo.axes.b, shapeInfo.axes.s1, shapeInfo.axes.n1, shapeInfo.axes.d});
-        shapeInfo.reshapedKeyValueShape.assign(
+        shapeInfo.reshapedKeyShape.assign(
             {shapeInfo.axes.b, shapeInfo.axes.s2, shapeInfo.axes.n2, shapeInfo.axes.d});
+        shapeInfo.reshapedValueBefore.assign({shapeInfo.axes.b, shapeInfo.axes.s2, shapeInfo.axes.n2, shapeInfo.axes.dv});
     }
 }
 
@@ -265,8 +264,9 @@ static void SetShapeInfoForSbh(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
             shapeInfo.l0InputLayoutStr = "SBH";
         }
         shapeInfo.reshapedQueryShape.assign({shapeInfo.axes.s1, shapeInfo.axes.b, shapeInfo.axes.n1, shapeInfo.axes.d});
-        shapeInfo.reshapedKeyValueShape.assign(
+        shapeInfo.reshapedKeyShape.assign(
             {shapeInfo.axes.s2, shapeInfo.axes.b, shapeInfo.axes.n2, shapeInfo.axes.d});
+        shapeInfo.reshapedValueBefore.assign({shapeInfo.axes.s2, shapeInfo.axes.b, shapeInfo.axes.n2, shapeInfo.axes.dv});
     }
 }
 
@@ -303,14 +303,24 @@ static int64_t getSeqLenQSum(const aclIntArray *actualSeqQLenOptional) {
     return sQLenSum;
 }
 
-static bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOptional,
+static bool IsNeedPad(FaShapeInfo &shapeInfo, const aclIntArray *actualSeqQLenOptional,
                       const aclIntArray *actualSeqKvLenOptional)
 {
-    if ((shapeInfo.axes.d == HEAD_DIM_72 || shapeInfo.axes.d == HEAD_DIM_88) &&
-         shapeInfo.inputLayout != InputLayout::BNSD &&
+    if (shapeInfo.inputLayout != InputLayout::BNSD &&
          shapeInfo.inputLayout != InputLayout::TND && shapeInfo.axes.n1 == shapeInfo.axes.n2 &&
          shapeInfo.needTranspose == false) {
-        return false;
+
+        if (shapeInfo.axes.d == HEAD_DIM_72 || shapeInfo.axes.d == HEAD_DIM_88) {
+            shapeInfo.padNum = 0;
+        }
+        if (shapeInfo.axes.dv == HEAD_DIM_72 || shapeInfo.axes.dv == HEAD_DIM_88) {
+            shapeInfo.padNumv = 0;
+        }
+        if ((shapeInfo.axes.d == HEAD_DIM_72 || shapeInfo.axes.d == HEAD_DIM_88) 
+                && (shapeInfo.axes.dv == HEAD_DIM_72 || shapeInfo.axes.dv == HEAD_DIM_88)) {
+            return false;
+        }
+        return true;
     }
 
     if (shapeInfo.inputLayout == InputLayout::TND) {
@@ -334,6 +344,8 @@ static bool IsNeedPad(const FaShapeInfo &shapeInfo, const aclIntArray *actualSeq
         if ((sKvLenMax <= TND_UNPAD_MAX_S2) && (sQLenSum < TND_UNPAD_MAX_S1_SUM)) {
             // 去除pad
             OP_LOGD("Fa aclnn TND case do not do pad dimD operation.");
+            shapeInfo.padNum = 0;
+            shapeInfo.padNumv = 0;
             return false;
         }
     }
@@ -444,9 +456,10 @@ static aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, c
 
     int64_t alignDim = (shapeInfo.axes.d < PAD_LOWER_BOUND_196 || shapeInfo.axes.d == PAD_ALIGN_SPL_SHAPE) ?
                         PAD_BASIC_BLOCK : PAD_ALIGN_128;
-    if (shapeInfo.axes.d % alignDim != 0) {
+    if (shapeInfo.axes.d % alignDim != 0 || shapeInfo.axes.dv % alignDim != 0) {
         shapeInfo.needPad = true;
         shapeInfo.padNum = (shapeInfo.axes.d + alignDim - 1) / alignDim * alignDim - shapeInfo.axes.d;
+        shapeInfo.padNumv = (shapeInfo.axes.dv + alignDim - 1) / alignDim * alignDim - shapeInfo.axes.dv;
     }
 
     int64_t alignedH1Size = shapeInfo.axes.n1 * (shapeInfo.axes.d + shapeInfo.padNum);
@@ -458,7 +471,6 @@ static aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, c
 
     if (!IsNeedPad(shapeInfo, actualSeqQLenOptional, actualSeqKvLenOptional)) {
         shapeInfo.needPad = false;
-        shapeInfo.padNum = 0;
         shapeInfo.needReshape = false;
         if (shapeInfo.inputLayout == InputLayout::BSH) {
             shapeInfo.l0InputLayoutStr = "BSH";
@@ -467,22 +479,19 @@ static aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, c
 
     if ((shapeInfo.axes.d != shapeInfo.axes.dv) && (!isSupportMLA(shapeInfo, query))) {
         shapeInfo.needPadValue = true;
-        if (shapeInfo.inputLayout == InputLayout::SBH) {
-            shapeInfo.reshapedValueBefore.assign({shapeInfo.axes.s2, shapeInfo.axes.b, shapeInfo.axes.n2, shapeInfo.axes.dv});
-            shapeInfo.reshapedValueAfter.assign({shapeInfo.axes.s2, shapeInfo.axes.b, shapeInfo.axes.n2 * shapeInfo.axes.d});
-            shapeInfo.reshapedOutBefore.assign({shapeInfo.axes.s1, shapeInfo.axes.b, shapeInfo.axes.n1, shapeInfo.axes.d});
-            shapeInfo.reshapedOutAfter.assign({shapeInfo.axes.s1, shapeInfo.axes.b, shapeInfo.axes.n1 * shapeInfo.axes.dv});
-        } else if (shapeInfo.inputLayout == InputLayout::BSH) {
-            shapeInfo.reshapedValueBefore.assign({shapeInfo.axes.b, shapeInfo.axes.s2, shapeInfo.axes.n2, shapeInfo.axes.dv});
-            shapeInfo.reshapedValueAfter.assign({shapeInfo.axes.b, shapeInfo.axes.s2, shapeInfo.axes.n2 * shapeInfo.axes.d});
-            shapeInfo.reshapedOutBefore.assign({shapeInfo.axes.b, shapeInfo.axes.s1, shapeInfo.axes.n1, shapeInfo.axes.d});
-            shapeInfo.reshapedOutAfter.assign({shapeInfo.axes.b, shapeInfo.axes.s1, shapeInfo.axes.n1 * shapeInfo.axes.dv});
+        shapeInfo.needPad = true;
+        if (shapeInfo.inputLayout == InputLayout::SBH || shapeInfo.inputLayout == InputLayout::BSH) {
+            shapeInfo.needReshape = true;
         }
+        if (shapeInfo.inputLayout == InputLayout::BSH && !shapeInfo.needTranspose) {
+            shapeInfo.l0InputLayoutStr = "BSND";
+        }
+        shapeInfo.padNumv = shapeInfo.padNum + shapeInfo.axes.d - shapeInfo.axes.dv;
     }
 
-    OP_LOGD("Analysis input success. Analysis result: [needReshape]: %d, [needPad]: %d, [padNum]: %lu,"
-            "[needTranspose]: %d.",
-            shapeInfo.needReshape, shapeInfo.needPad, shapeInfo.padNum, shapeInfo.needTranspose);
+    OP_LOGD("Analysis input success. Analysis result: [needReshape]: %d, [needPad]: %d, [padNum]: %lu, [padNumv]: %lu,"
+            "[needTranspose]: %d, [needPadValue]: %d.",
+            shapeInfo.needReshape, shapeInfo.needPad, shapeInfo.padNum, shapeInfo.padNumv, shapeInfo.needTranspose, shapeInfo.needPadValue);
     return ACLNN_SUCCESS;
 }
 
@@ -544,25 +553,6 @@ static aclnnStatus Contiguous(const aclTensor *&query, const aclTensor *&key, co
 static aclnnStatus PreprocessQKV(const aclTensor *&query, const aclTensor *&key, const aclTensor *&value,
                                  const struct FaShapeInfo &shapeInfo, aclOpExecutor *executor)
 {
-    if (shapeInfo.needPadValue) {
-        if (shapeInfo.inputLayout == InputLayout::SBH || shapeInfo.inputLayout == InputLayout::BSH) {
-            auto reshapedValueShape = executor->AllocIntArray(shapeInfo.reshapedValueBefore.data(), shapeInfo.reshapedValueBefore.size());
-            value = l0op::Reshape(value, reshapedValueShape, executor);
-            CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        }
-
-        int32_t dimNum = (shapeInfo.inputLayout == InputLayout::TND) ? DIM_NUM_3 : DIM_NUM_4;
-        auto paddings = GeneratePaddings(dimNum, shapeInfo.axes.d - shapeInfo.axes.dv, executor);
-        value = l0op::Pad(value, paddings, executor);
-        CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-
-        if (shapeInfo.inputLayout == InputLayout::SBH || shapeInfo.inputLayout == InputLayout::BSH) {
-            auto reshapedValueShape = executor->AllocIntArray(shapeInfo.reshapedValueAfter.data(), shapeInfo.reshapedValueAfter.size());
-            value = l0op::Reshape(value, reshapedValueShape, executor);
-            CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        }
-    }
-
     if (shapeInfo.needReshape) {
         query = l0op::Reshape(
             query, executor->AllocIntArray(shapeInfo.reshapedQueryShape.data(), shapeInfo.reshapedQueryShape.size()),
@@ -570,28 +560,31 @@ static aclnnStatus PreprocessQKV(const aclTensor *&query, const aclTensor *&key,
         CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
         key = l0op::Reshape(
             key,
-            executor->AllocIntArray(shapeInfo.reshapedKeyValueShape.data(), shapeInfo.reshapedKeyValueShape.size()),
+            executor->AllocIntArray(shapeInfo.reshapedKeyShape.data(), shapeInfo.reshapedKeyShape.size()),
             executor);
         CHECK_RET(key != nullptr, ACLNN_ERR_INNER_NULLPTR);
         value = l0op::Reshape(
             value,
-            executor->AllocIntArray(shapeInfo.reshapedKeyValueShape.data(), shapeInfo.reshapedKeyValueShape.size()),
+            executor->AllocIntArray(shapeInfo.reshapedValueBefore.data(), shapeInfo.reshapedValueBefore.size()),
             executor);
         CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
 
     if (shapeInfo.needPad) {
         int32_t dimNum = shapeInfo.inputLayout == InputLayout::TND ? DIM_NUM_3 : DIM_NUM_4;
-        auto paddings = GeneratePaddings(dimNum, shapeInfo.padNum, executor);
-
-        query = l0op::Pad(query, paddings, executor);
-        CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        key = l0op::Pad(key, paddings, executor);
-        CHECK_RET(key != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        value = l0op::Pad(value, paddings, executor);
-        CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        auto qkPaddings = GeneratePaddings(dimNum, shapeInfo.padNum, executor);
+        auto vPaddings = GeneratePaddings(dimNum, shapeInfo.padNumv, executor);
+        if (shapeInfo.padNum != 0) {
+            query = l0op::Pad(query, qkPaddings, executor);
+            CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
+            key = l0op::Pad(key, qkPaddings, executor);
+            CHECK_RET(key != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        }
+        if (shapeInfo.padNumv != 0) {
+            value = l0op::Pad(value, vPaddings, executor);
+            CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        }
     }
-
     if (shapeInfo.needTranspose) {
         // B,S,N,D -> B,N,S,D
         // S,B,N,D -> B,N,S,D
@@ -609,15 +602,18 @@ static aclnnStatus PreprocessQKV(const aclTensor *&query, const aclTensor *&key,
         FVector<int64_t, DIM_NUM_3> queryShape{shapeInfo.axes.s1, shapeInfo.axes.b,
                                                shapeInfo.axes.n1 * (shapeInfo.axes.d +
                                                static_cast<int64_t>(shapeInfo.padNum))};
-        FVector<int64_t, DIM_NUM_3> keyValueShape{shapeInfo.axes.s2, shapeInfo.axes.b,
+        FVector<int64_t, DIM_NUM_3> keyShape{shapeInfo.axes.s2, shapeInfo.axes.b,
                                                   shapeInfo.axes.n2 * (shapeInfo.axes.d +
                                                   static_cast<int64_t>(shapeInfo.padNum))};
+        FVector<int64_t, DIM_NUM_3> ValueShape{shapeInfo.axes.s2, shapeInfo.axes.b,
+                                                  shapeInfo.axes.n2 * (shapeInfo.axes.dv +
+                                                  static_cast<int64_t>(shapeInfo.padNumv))};
 
         query = l0op::Reshape(query, executor->AllocIntArray(queryShape.data(), queryShape.size()), executor);
         CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        key = l0op::Reshape(key, executor->AllocIntArray(keyValueShape.data(), keyValueShape.size()), executor);
+        key = l0op::Reshape(key, executor->AllocIntArray(keyShape.data(), keyShape.size()), executor);
         CHECK_RET(key != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        value = l0op::Reshape(value, executor->AllocIntArray(keyValueShape.data(), keyValueShape.size()), executor);
+        value = l0op::Reshape(value, executor->AllocIntArray(ValueShape.data(), ValueShape.size()), executor);
         CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
     return ACLNN_SUCCESS;
@@ -629,7 +625,7 @@ static aclnnStatus Postprocess(const aclTensor *&l0AttentionOutOut, const aclTen
     if (shapeInfo.inputLayout == InputLayout::SBH && shapeInfo.needPad && !shapeInfo.needTranspose) {
         // (S,B,Hp) -> (S,B,N,Dp)
         FVector<int64_t, DIM_NUM_4> paddedSBNDShape{shapeInfo.axes.s1, shapeInfo.axes.b, shapeInfo.axes.n1,
-                                                    shapeInfo.axes.d + static_cast<int64_t>(shapeInfo.padNum)};
+                                                    shapeInfo.axes.dv + static_cast<int64_t>(shapeInfo.padNumv)};
         l0AttentionOutOut = l0op::Reshape(
             l0AttentionOutOut, executor->AllocIntArray(paddedSBNDShape.data(), paddedSBNDShape.size()), executor);
         CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -641,13 +637,13 @@ static aclnnStatus Postprocess(const aclTensor *&l0AttentionOutOut, const aclTen
         CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
 
-    if (shapeInfo.needPad) {
+    if (shapeInfo.needPad && shapeInfo.padNumv !=0) {
         // (B,S,N,D)
         // (S,B,N,D)
         // (B,N,S,D)
         // (T,N,D)
         FVector<int64_t, MAX_DIM_NUM> sizeVec = ToShapeVector(l0AttentionOutOut->GetViewShape());
-        sizeVec.back() -= shapeInfo.padNum;
+        sizeVec.back() -= shapeInfo.padNumv;
         if (shapeInfo.inputLayout == InputLayout::TND) {
             FVector<int64_t, DIM_NUM_3> offsetVec(DIM_NUM_3, 0);
             l0AttentionOutOut =
@@ -660,36 +656,6 @@ static aclnnStatus Postprocess(const aclTensor *&l0AttentionOutOut, const aclTen
                             executor->AllocIntArray(sizeVec.data(), sizeVec.size()), executor);
         }
         CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    }
-
-    if (shapeInfo.needPadValue) {
-        if (shapeInfo.inputLayout == InputLayout::SBH || shapeInfo.inputLayout == InputLayout::BSH) {
-            auto reshapedOutShape = executor->AllocIntArray(shapeInfo.reshapedOutBefore.data(), shapeInfo.reshapedOutBefore.size());
-            l0AttentionOutOut = l0op::Reshape(l0AttentionOutOut, reshapedOutShape, executor);
-            CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        }
-
-        FVector<int64_t, MAX_DIM_NUM> sizeVec = ToShapeVector(l0AttentionOutOut->GetViewShape());
-        sizeVec.back() -= shapeInfo.axes.d - shapeInfo.axes.dv;
-        if (shapeInfo.inputLayout == InputLayout::TND) {
-            FVector<int64_t, DIM_NUM_3> offsetVec(DIM_NUM_3, 0);
-            l0AttentionOutOut =
-                l0op::Slice(l0AttentionOutOut, executor->AllocIntArray(offsetVec.data(), offsetVec.size()),
-                            executor->AllocIntArray(sizeVec.data(), sizeVec.size()), executor);
-            CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        } else {
-            FVector<int64_t, DIM_NUM_4> offsetVec(DIM_NUM_4, 0);
-            l0AttentionOutOut =
-                l0op::Slice(l0AttentionOutOut, executor->AllocIntArray(offsetVec.data(), offsetVec.size()),
-                            executor->AllocIntArray(sizeVec.data(), sizeVec.size()), executor);
-            CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        }
-
-        if (shapeInfo.inputLayout == InputLayout::SBH || shapeInfo.inputLayout == InputLayout::BSH) {
-            auto reshapedOutShape = executor->AllocIntArray(shapeInfo.reshapedOutAfter.data(), shapeInfo.reshapedOutAfter.size());
-            l0AttentionOutOut = l0op::Reshape(l0AttentionOutOut, reshapedOutShape, executor);
-            CHECK_RET(l0AttentionOutOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-        }
     }
 
     if (shapeInfo.needReshape) {

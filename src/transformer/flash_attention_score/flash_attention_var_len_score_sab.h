@@ -171,8 +171,8 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
                 accumSize = accumSize + innerOffset1 + innerOffset2;
                 actualS1Len = s1SizeInner + (this->vecBlockIdx >= frontCoreNum ? 0 : splitFactor);
             }
-            AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD],
-                                         actualS1Len * this->n2GD, static_cast<INPUT_T>(0.0));
+            AscendC::InitOutput<INPUT_T>(this->attentionOutGm[accumSize * this->n2GD2],
+                                         actualS1Len * this->n2GD2, static_cast<INPUT_T>(0.0));
             AscendC::InitOutput<float>(this->softmaxMaxGm[accumSize * this->n2G * 8],
                                        actualS1Len * this->n2G * 8, static_cast<float>(0.0));
             AscendC::InitOutput<float>(this->softmaxSumGm[accumSize * this->n2G * 8],
