@@ -1175,7 +1175,6 @@ bool IFATilingV2::CheckMaskCrossover(const gert::Tensor* maskShape, ge::DataType
 
 bool IFATilingV2::CheckMaskShapeCrossSparse(const gert::Tensor* maskShape, bool isDefaultSparseMode) {
   size_t attenMaskDim = maskShape->GetStorageShape().GetDimNum();
-  int64_t attenMaskBatch = 1;
   int64_t attenMaskN = 1U;
   attenMaskQSize_ = 0;
   attenMaskSize_ = 0;
@@ -1187,17 +1186,17 @@ bool IFATilingV2::CheckMaskShapeCrossSparse(const gert::Tensor* maskShape, bool 
     attenMaskSize_ = maskShape->GetStorageShape().GetDim(1);
     strMaskShape = std::to_string(attenMaskQSize_) + ", " + std::to_string(attenMaskSize_);
   } else if (attenMaskDim == MASKDIM_BSS) {
-    attenMaskBatch = maskShape->GetStorageShape().GetDim(0);
+    attenMaskBatch_ = maskShape->GetStorageShape().GetDim(0);
     attenMaskQSize_ = maskShape->GetStorageShape().GetDim(1);
     attenMaskSize_ = maskShape->GetStorageShape().GetDim(2); // 2: When the dim is 3, the second dimension is S2.
-    strMaskShape = std::to_string(attenMaskBatch) + ", " + std::to_string(attenMaskQSize_) + ", " + 
+    strMaskShape = std::to_string(attenMaskBatch_) + ", " + std::to_string(attenMaskQSize_) + ", " + 
       std::to_string(attenMaskSize_);
   } else if (attenMaskDim == MASKDIM_B1SS) {
-    attenMaskBatch = maskShape->GetStorageShape().GetDim(0);
+    attenMaskBatch_ = maskShape->GetStorageShape().GetDim(0);
     attenMaskN = maskShape->GetStorageShape().GetDim(1);
     attenMaskQSize_ = maskShape->GetStorageShape().GetDim(2); // 2: When the dim is 4, the second dimension is S1.
     attenMaskSize_ = maskShape->GetStorageShape().GetDim(3); // 3: When the dim is 4, the third dimension is S2.
-    strMaskShape = std::to_string(attenMaskBatch) + ", " + std::to_string(attenMaskN) + ", " + 
+    strMaskShape = std::to_string(attenMaskBatch_) + ", " + std::to_string(attenMaskN) + ", " + 
       std::to_string(attenMaskQSize_) + ", " + std::to_string(attenMaskSize_);
   } else {
     OPS_LOG_E(context_->opName, "attenMask dim(%zu) must be 2 or 3 or 4!", attenMaskDim);
@@ -1206,18 +1205,18 @@ bool IFATilingV2::CheckMaskShapeCrossSparse(const gert::Tensor* maskShape, bool 
 
   if (isDefaultSparseMode || (context_->sparseMode != nullptr && sparseMode_ == SPARSE_MODE_ALL_MASK)) {
     checkMask = (attenMaskQSize_ >= sOfQuery_) && (attenMaskSize_ >= seqSize_) && 
-      (attenMaskBatch == 1 || attenMaskBatch == batchSize_) && (attenMaskN == 1);
+      (attenMaskBatch_ == 1 || attenMaskBatch_ == batchSize_) && (attenMaskN == 1);
   } else if ((context_->sparseMode != nullptr) && ((sparseMode_ == SPARSE_MODE_LEFT_UP) ||
     (sparseMode_ == SPARSE_MODE_RIGHT_DOWN) || (sparseMode_ == SPARSE_MODE_BAND))) {
-    checkMask = (attenMaskBatch == 1) && (attenMaskN == 1) &&
+    checkMask = (attenMaskBatch_ == 1) && (attenMaskN == 1) &&
       (attenMaskQSize_ == SPARSE_OPTIMIZE_ATTENTION_SIZE) && (attenMaskSize_ == SPARSE_OPTIMIZE_ATTENTION_SIZE);
   }
 
   if (isDefaultSparseMode || ((context_->sparseMode != nullptr) && (sparseMode_ == SPARSE_MODE_ALL_MASK))) {
     OPS_ERR_IF(!checkMask, OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
-        "attenMask batch(%ld) must be 1 or %u, attenMask Q_S(%u) must be larger than or equal to sQ(%u),"
+        "attenMask batch(%u) must be 1 or %u, attenMask Q_S(%u) must be larger than or equal to sQ(%u),"
         "attenMask KV_S(%u) must be larger than or equal to sK(%u), please check",
-        attenMaskBatch, batchSize_, attenMaskQSize_, sOfQuery_, attenMaskSize_, seqSize_),
+        attenMaskBatch_, batchSize_, attenMaskQSize_, sOfQuery_, attenMaskSize_, seqSize_),
       return false);
   }
   if ((context_->sparseMode != nullptr) && ((sparseMode_ == SPARSE_MODE_LEFT_UP) ||
@@ -1268,18 +1267,20 @@ ge::graphStatus IFATilingV2::ProcessActualSeqLen() {
     const gert::Tensor* actSeqLen = context_->actualSeqLengthsQ.tensor;
     actualLenQDims_ = actSeqLen->GetShapeSize();
     actualSeqLenQFlag_ = !(actualLenQDims_ == 0 || actSeqLen->GetData<int64_t>() == nullptr);
-    OPS_ERR_IF(actualLenQDims_ != 1 && actualLenQDims_ < batchSize_,
-      OPS_LOG_E(context_->opName, "ActualSeqLengths size(%d) of query should be greater than or equal to query batch[%u] or equal to 1.",
-      actualLenQDims_, batchSize_),
-      return ge::GRAPH_FAILED);
-    uint32_t actSeqLengthSize = std::min(actualLenQDims_, batchSize_);
-    for (uint32_t i = 0; i < actSeqLengthSize; ++i) {
-      int64_t actSeqTmp = actSeqLen->GetData<int64_t>()[i];
-      OPS_ERR_IF(actSeqTmp < 0 || actSeqTmp > sOfQuery_, OPS_LOG_E(context_->opName,
-        "ActualSeqLengths[%u](%ld) must be in range[0, %u]!", i, actSeqTmp, sOfQuery_),
+    if (actualSeqLenQFlag_) {
+      OPS_ERR_IF(actualLenQDims_ != 1 && actualLenQDims_ < batchSize_,
+        OPS_LOG_E(context_->opName, "ActualSeqLengths size(%d) of query should be greater than or equal to query batch[%u] or equal to 1.",
+        actualLenQDims_, batchSize_),
         return ge::GRAPH_FAILED);
-      if (actSeqTmp != static_cast<int64_t>(sOfQuery_)) {
-        needInit_ = true;
+      uint32_t actSeqLengthSize = std::min(actualLenQDims_, batchSize_);
+      for (uint32_t i = 0; i < actSeqLengthSize; ++i) {
+        int64_t actSeqTmp = actSeqLen->GetData<int64_t>()[i];
+        OPS_ERR_IF(actSeqTmp < 0 || actSeqTmp > sOfQuery_, OPS_LOG_E(context_->opName,
+          "ActualSeqLengths[%u](%ld) must be in range[0, %u]!", i, actSeqTmp, sOfQuery_),
+          return ge::GRAPH_FAILED);
+        if (actSeqTmp != static_cast<int64_t>(sOfQuery_)) {
+          needInit_ = true;
+        }
       }
     }
   }
@@ -2730,6 +2731,7 @@ void IFATilingV2::FillTilingBaseParams() {
   tilingData_->baseParams.set_kvPaddingFlag(kvPaddingSizeFlag_ ? 1 : 0);
   tilingData_->baseParams.set_antiquantPerTensorFlag(antiquantPerTensorFlag_);
   tilingData_->baseParams.set_antiquantPerHeadFlag(antiquantPerHeadFlag_);
+  tilingData_->baseParams.set_attenMaskBatch(attenMaskBatch_);
   tilingData_->baseParams.set_attenMaskQSize(attenMaskQSize_);
   tilingData_->baseParams.set_attenMaskSize(attenMaskSize_);
   tilingData_->baseParams.set_sparseMode(sparseMode_);

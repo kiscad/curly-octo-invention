@@ -31,7 +31,6 @@ struct Vec1TaskParam {
     uint32_t columnCount;
     uint32_t actualColumnCount;
     uint32_t qSeqSize;
-    uint64_t softmaxLseOffset;
     uint64_t bIdx;
     uint64_t n2Idx;
     uint64_t gIdx;

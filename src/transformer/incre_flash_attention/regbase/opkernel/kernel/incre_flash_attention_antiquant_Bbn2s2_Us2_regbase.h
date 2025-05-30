@@ -954,12 +954,12 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::UpdateSOute
     if (qSeqSize > 1) { // qSeqSize = 1时为gSize,不需要更新
         GetQueryActualSeqLen(curBIdx, curQueryActualSeqLen);
         GetActualSeqLen(curBIdx, curActualSeqLen);
-        CalcPreNextTokenPerBatch(preTokenPerBatch, nextTokenPerBatch, curQueryActualSeqLen, curActualSeqLen);
-        FixParamWithRowInvalid(preTokenPerBatch, nextTokenPerBatch, nextTokenInvalidOffset, curQueryActualSeqLen,
-            curActualSeqLen); // 修正preTokenPerBatch、nextTokenPerBatch、curQueryActualSeqLen
         if (!ComputePaddingBeginOffset(curQueryActualSeqLen, qPaddingBeginOffset, qPaddingFlag, remainQSeqLen)) {
             sOuterLoopEnd = 0; // q_s - actulen - queryPaddingSize < 0时不做处理，输出全0
         } else {
+            CalcPreNextTokenPerBatch(preTokenPerBatch, nextTokenPerBatch, curQueryActualSeqLen, curActualSeqLen);
+            FixParamWithRowInvalid(preTokenPerBatch, nextTokenPerBatch, nextTokenInvalidOffset, curQueryActualSeqLen,
+                curActualSeqLen); // 修正preTokenPerBatch、nextTokenPerBatch、curQueryActualSeqLen
             if (coreStartIdx[tmpBlockIdx + 1] / qHeadNum != curBIdx || coreStartIdx[tmpBlockIdx + 1] % qHeadNum != curNIdx) {
                 sOuterLoopEnd = (curQueryActualSeqLen + PROFILE.G -1) / PROFILE.G;
             } else {
@@ -1120,10 +1120,10 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
             if (info.bIdx != curBIdx) { // 此loop相关参数是前面缓存的，因此与Batch相关数据可能发生改变需要重新获取
                 GetQueryActualSeqLen(info.bIdx, qActualSeqLen);
                 GetActualSeqLen(info.bIdx, kvActualSeqLen);
+                ComputePaddingBeginOffset(qActualSeqLen, info.qPaddingBeginOffset, qPaddingFlag, remainQSeqLen);
                 CalcPreNextTokenPerBatch(preTokenThisBatch, nextTokenThisBatch, qActualSeqLen, kvActualSeqLen);
                 FixParamWithRowInvalid(preTokenThisBatch, nextTokenThisBatch, nextTokenInvalidOffsetThisBatch,
                     qActualSeqLen, kvActualSeqLen);
-                ComputePaddingBeginOffset(qActualSeqLen, info.qPaddingBeginOffset, qPaddingFlag, remainQSeqLen);
             }
             if (info.bIdx != curBIdx || info.n1Idx != curNIdx || info.s1Idx != sOuterLoopIdx) {
                 UpdateZeroActualSeqLenPFA(info.bIdx, info.kvPaddingBeginOffset, info.sInnerLoopTimes, kvActualSeqLen,
@@ -1204,6 +1204,9 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
     uint32_t sInnerLoopTimesNoSparse = info.sInnerLoopTimes;
     if constexpr (ATTEN_MASK) {
         if (qSeqSize > 1) {
+            if (softmaxLseFlag) {
+                info.qPaddingBeginOffset += nextTokenInvalidOffsetThisBatch;
+            }
             sInnerLoopTimesNoSparse = (kvActualSeqLen + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
         }
     }

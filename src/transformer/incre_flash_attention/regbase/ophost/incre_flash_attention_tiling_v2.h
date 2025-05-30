@@ -256,7 +256,7 @@ class IFATilingV2 {
   uint32_t pseShiftS1_ = 0U;
 
   bool attenMaskFlag_ = false;
-  uint32_t attenMaskBatch_ = 0;
+  uint32_t attenMaskBatch_ = 1;
   uint32_t attenMaskQSize_ = 0;
   uint32_t attenMaskSize_ = 0;
   uint32_t attenMaskTypeSize_ = 0;
