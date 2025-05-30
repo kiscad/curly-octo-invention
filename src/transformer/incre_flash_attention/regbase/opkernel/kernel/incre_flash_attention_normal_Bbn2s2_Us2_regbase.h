@@ -38,6 +38,7 @@
 using namespace matmul;
 
 #define PRE_LOAD_NUM 2
+#define TSCM_DOUBLE_BUFFER 2
 #define L1_SELF_CONTROL
 
 struct ExtraInfoNormal {
@@ -269,8 +270,8 @@ protected:
     LocalTensor<MM_OUT_T> bmm2PreResUb;
 
 #ifdef L1_SELF_CONTROL
-    TSCM<TPosition::GM, 1> mm1AScm[PRE_LOAD_NUM];
-    TSCM<TPosition::GM, 1> mm1BScm[PRE_LOAD_NUM];
+    TSCM<TPosition::GM, 1> mm1AScm[TSCM_DOUBLE_BUFFER];
+    TSCM<TPosition::GM, 1> mm1BScm[TSCM_DOUBLE_BUFFER];
 #endif
     TSCM<TPosition::VECIN, 1> mm2AScm[PRE_LOAD_NUM];
 
@@ -506,12 +507,12 @@ template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::InitL1Buffers()
 {
 #ifdef L1_SELF_CONTROL
-    uint32_t queryBytes = PROFILE.M1 * headDim * sizeof(Q_T);
-    uint32_t keyBytes = PROFILE.S * headDim * sizeof(KV_T);
-    for (uint32_t i = 0; i < PRE_LOAD_NUM; i++) {
+    uint32_t queryBytes = PROFILE.M1 * headDimAlign * sizeof(Q_T);
+    uint32_t keyBytes = PROFILE.S * headDimAlign * sizeof(KV_T);
+    for (uint32_t i = 0; i < TSCM_DOUBLE_BUFFER; i++) {
         pipe->InitBuffer(mm1AScm[i], 1, queryBytes);
     }
-    for (uint32_t i = 0; i < PRE_LOAD_NUM; i++) {
+    for (uint32_t i = 0; i < TSCM_DOUBLE_BUFFER; i++) {
         pipe->InitBuffer(mm1BScm[i], 1, keyBytes);
     }
 #endif
@@ -524,12 +525,12 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::InitL1Buff
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::CopyQueryToL1(uint32_t loop) {
     auto& info = extraInfo[loop % PRE_LOAD_NUM];
-    uint32_t queryScmIdx = info.bn2IdxInCurCore % PRE_LOAD_NUM;
+    uint32_t queryScmIdx = info.bn2IdxInCurCore % TSCM_DOUBLE_BUFFER;
     LocalTensor<Q_T> queryScmTensor = mm1AScm[queryScmIdx].AllocTensor<Q_T>();
     if (info.isFirstSInnerLoop) {
         Nd2NzParams intriParams;
         intriParams.ndNum = 1;
-        intriParams.nValue = PROFILE.G;
+        intriParams.nValue = info.gDealSize;
         intriParams.dValue = headDim;
         intriParams.srcNdMatrixStride = 0;
         intriParams.srcDValue = headDim;
@@ -544,7 +545,7 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::CopyQueryT
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::CopyKeyToL1(uint32_t loop) {
     auto& info = extraInfo[loop % PRE_LOAD_NUM];
-    uint32_t keyScmIdx = loop % PRE_LOAD_NUM;
+    uint32_t keyScmIdx = loop % TSCM_DOUBLE_BUFFER;
     LocalTensor<KV_T> keyScmTensor = mm1BScm[keyScmIdx].AllocTensor<KV_T>();
     uint64_t keyOffset = info.tensorBOffset;
     if (!batchContinuous && (loop == 0 || info.n2Idx == 0)) {
@@ -552,7 +553,7 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::CopyKeyToL
     }
     Nd2NzParams intriParams;
     intriParams.ndNum = 1;
-    intriParams.nValue = PROFILE.S;
+    intriParams.nValue = info.actualSingleProcessSInnerSize;
     intriParams.dValue = headDim;
     intriParams.srcNdMatrixStride = 0;
     intriParams.srcDValue = tensorBStride;
@@ -849,8 +850,8 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::SendQK(uin
 #ifdef L1_SELF_CONTROL
     CopyKeyToL1(loop);
     CopyQueryToL1(loop);
-    uint32_t queryScmIdx = info.bn2IdxInCurCore % PRE_LOAD_NUM;
-    uint32_t keyScmIdx = loop % PRE_LOAD_NUM;
+    uint32_t queryScmIdx = info.bn2IdxInCurCore % TSCM_DOUBLE_BUFFER;
+    uint32_t keyScmIdx = loop % TSCM_DOUBLE_BUFFER;
 #else
     if (!batchContinuous && (loop == 0 || info.n2Idx == 0)) {
         InitKeyGm(info.bIdx);
