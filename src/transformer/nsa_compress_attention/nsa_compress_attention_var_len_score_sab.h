@@ -200,6 +200,7 @@ __aicore__ inline void NsaCompressAttentionVarLenScoreSameAB<layOutType, hasAtte
     SplitSameABExtraInfo extraInfo[2];
     int64_t taskId = 0;
     event_t eventIdMte3ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
+    SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
     for (int64_t multiCoreInnerIdx = multiCoreInnerOffset; multiCoreInnerIdx < multiCoreInnerLimit;
          ++multiCoreInnerIdx) {
         if (taskId == 0) {
@@ -210,6 +211,7 @@ __aicore__ inline void NsaCompressAttentionVarLenScoreSameAB<layOutType, hasAtte
 
         this->WaitBmm1Result(extraInfo[taskId % 2]);
 
+        WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
         this->ProcessVec1(extraInfo[taskId % 2]);
         SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
 
@@ -223,10 +225,15 @@ __aicore__ inline void NsaCompressAttentionVarLenScoreSameAB<layOutType, hasAtte
             this->IterateBmm1(extraInfo[(taskId + 1) % 2], this->bmm1);
         }
         this->ProcessVec2(extraInfo[taskId % 2]); // ImpScore
+        SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
+
+        WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
         this->TopkCompute(extraInfo[taskId % 2]); // TopK
+        SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
 
         taskId++;
     }
+    WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
 };
 
 template <LayOutTypeEnum layOutType, bool hasAtten, bool hasTopkMask, typename INPUT_T,
