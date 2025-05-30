@@ -1035,7 +1035,7 @@ __aicore__ inline uint64_t IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcAtt
         if (attenMaskBatch != 1) {
             attenMaskBatchOffset = bIdx * (uint64_t)attenMaskKVSize * (uint64_t)attenMaskQSize;
         }
-        return (s1Idx * (uint64_t)PROFILE.G + 0) *
+        return (s1Idx * (uint64_t)PROFILE.G + qPaddingBeginOffset) *
             (uint64_t)attenMaskKVSize + kvPaddingBeginOffset + attenMaskBatchOffset;
     } else {
         return bIdx * (uint64_t)attenMaskKVSize + kvPaddingBeginOffset;
