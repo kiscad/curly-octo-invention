@@ -103,6 +103,11 @@ public:
                 Matmul2PolicySelector<mmPolicyType>::template Result> bmm2;
 
 protected:
+    static __aicore__ inline constexpr bool InputLayoutIsTNDLike()
+    {
+        return layOutType == LayOutTypeEnum::LAYOUT_TND || layOutType == LayOutTypeEnum::LAYOUT_NTD_TND;
+    }
+
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
                                     __gm__ uint8_t *attenMask, __gm__ uint8_t *attentionOut,
                                     __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace,
@@ -529,7 +534,7 @@ MlaS1s2Bn2gs1SameAB<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
                                                             int64_t &multiCoreInnerLimit)
 {
     // 计算sparse场景下s1的循环范围
-    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+    if constexpr (InputLayoutIsTNDLike()) {
         // sparse场景下负载均衡后每个核获取的结果
         multiCoreInnerOffset = this->tilingData->PFAmultiCoreParams.sparseStartIdx[this->cubeBlockIdx];
         if (likely((this->tilingData->PFAmultiCoreParams.coreNum - 2) > this->vecBlockIdx)) {
@@ -831,10 +836,17 @@ MlaS1s2Bn2gs1SameAB<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
         gOffset = extraInfo.goIdx * this->s1D;
         s1Offset = extraInfo.s1oIdx * this->s1BaseD;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        // same as "ngbsd"
         bOffset = extraInfo.s1SizeAcc * this->n2GD;
         s1Offset = extraInfo.s1oIdx * this->s1BaseN2GD;
         n2Offset = extraInfo.n2oIdx * this->gD;
         gOffset = extraInfo.goIdx * this->dSize;
+    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_NTD_TND) {
+        // same as "ngbsd"
+        n2Offset = extraInfo.n2oIdx * this->gS1D;
+        gOffset = extraInfo.goIdx * this->s1D;
+        bOffset = extraInfo.s1SizeAcc * this->dSize;
+        s1Offset = extraInfo.s1oIdx * this->s1BaseD;
     }
     this->qCoreOffset = bOffset + n2Offset + gOffset + s1Offset;
     extraInfo.qCoreOffset = this->qCoreOffset;
@@ -871,9 +883,15 @@ MlaS1s2Bn2gs1SameAB<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
         n2Offset = extraInfo.n2oIdx * this->s2D;
         s2Offset = extraInfo.s2StartIdx * dSize + extraInfo.s2LoopCount * this->s2BaseNratioD;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        // same as "BSND"
         bOffset = extraInfo.s2SizeAcc * this->n2D;
         s2Offset = extraInfo.s2StartIdx * this->n2D + extraInfo.s2LoopCount * this->s2BaseNratioN2D;
         n2Offset = extraInfo.n2oIdx * this->dSize;
+    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_NTD_TND) {
+        // same as "NBSD"
+        n2Offset = extraInfo.n2oIdx * this->s2D;
+        bOffset = extraInfo.s2SizeAcc * this->dSize;
+        s2Offset = extraInfo.s2StartIdx * this->dSize + extraInfo.s2LoopCount * this->s2BaseNratioD;
     }
     int64_t kCoreOffset = bOffset + n2Offset + s2Offset;
     bmm1.SetTensorB(this->keyGm[kCoreOffset], true);
@@ -1103,7 +1121,7 @@ MlaS1s2Bn2gs1SameAB<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
         }
 
         int64_t s2StrideSize = this->tilingData->PFAinputParams.attenMaskS2Size;
-        if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        if constexpr (InputLayoutIsTNDLike()) {
             if (this->tilingData->PFAinputParams.attenMaskShapeType == attenMaskS1S2) {
                 s2StrideSize = this->tilingData->PFAinputParams.s2Size;
             } else if (this->tilingData->PFAinputParams.attenMaskShapeType == attenMaskTT) {
@@ -1132,7 +1150,7 @@ MlaS1s2Bn2gs1SameAB<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
             static_cast<uint8_t>(AttenMaskCompressMode::NO_COMPRESS_MODE)) {
             return this->ComputeOffsetForNoCompress(extraInfo, loopIdx);
         }
-        if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        if constexpr (InputLayoutIsTNDLike()) {
             // compress mode
             int64_t delta = 0;
             int64_t deltaPre = 0;
@@ -1623,6 +1641,11 @@ __aicore__ inline void MlaS1s2Bn2gs1SameAB<TILING_TYPE, implMode, layOutType, ha
         bOffset = extraInfo.s2SizeAcc * this->n2D2;
         s2Offset = extraInfo.s2StartIdx * this->n2D2 + extraInfo.s2LoopCount * this->s2BaseNratioSize * this->n2D2;
         n2Offset = extraInfo.n2oIdx * this->valueDSize;
+    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_NTD_TND) {
+        // NTD or NTD_TND
+        n2Offset = extraInfo.n2oIdx * this->s2D2;
+        bOffset = extraInfo.s2SizeAcc * valueDSize;
+        s2Offset = extraInfo.s2StartIdx * valueDSize + extraInfo.s2LoopCount * this->s2BaseNratioSize * valueDSize;        
     }
 
     int64_t vCoreOffset = bOffset + n2Offset + s2Offset;
@@ -1858,7 +1881,7 @@ MlaS1s2Bn2gs1SameAB<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
         s1Offset = extraInfo.s1oIdx * this->s1BaseN2GD2;
         n2Offset = extraInfo.n2oIdx * this->gD2;
         gOffset = extraInfo.goIdx * this->valueDSize;
-    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+    } else if constexpr ((layOutType == LayOutTypeEnum::LAYOUT_TND) || (layOutType == LayOutTypeEnum::LAYOUT_NTD_TND)) {
         datacopyOffset = this->n2GD2;
         attenOutOffset = this->n2GD2;
         dstStride = (this->tilingData->PFAinputParams.n2Size * this->tilingData->PFAinputParams.gSize - 1) * this->valueDSize *

@@ -362,6 +362,12 @@ BEGIN_TILING_DATA_DEF(MLAGeneralTilingData)
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptFlashAttention_4000000000000000000, MLAGeneralTilingData)
 REGISTER_TILING_DATA_CLASS(PromptFlashAttention_4000000000000000001, MLAGeneralTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_4000000000000000002, MLAGeneralTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_4000000000000000003, MLAGeneralTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_4000000000000100000, MLAGeneralTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_4000000000000100001, MLAGeneralTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_4000000000000100002, MLAGeneralTilingData)
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_4000000000000100003, MLAGeneralTilingData)
 
 BEGIN_TILING_DATA_DEF(PromptFlashAttentionBaseApiTilingData)
     TILING_DATA_FIELD_DEF_STRUCT(PromptAttentionBaseApiBaseParams, promptAttentionBaseApiBaseParams);
@@ -552,6 +558,11 @@ protected:
     bool SetSparseStartIdx(const std::vector<int64_t> &sparseValidArray, PFAMultiCoreParams &multiCoreParams);
 
     // TND新增
+    bool InputLayoutIsTNDLike() const;
+    int64_t GetTFromInputShape(const gert::StorageShape *shape) const;
+    int64_t GetNFromInputShape(const gert::StorageShape *shape) const;
+    int64_t GetTFromOutputShape(const gert::StorageShape *shape) const;
+    int64_t GetNFromOutputShape(const gert::StorageShape *shape) const;
     void GetActualSeqLenData(int64_t inputIdx, std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> &res, int64_t &actualLen);
     void SetMultiCoreParamsTND();
     void SetSparseParamsTND();
@@ -644,6 +655,7 @@ protected:
 
     // TND新增
     int64_t realT1Size;
+    int64_t realT2Size;
     std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> actualSeqLenData;
     std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> actualSeqLenKvData;
     int64_t accumS1;

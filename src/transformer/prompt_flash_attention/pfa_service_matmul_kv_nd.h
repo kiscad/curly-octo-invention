@@ -897,8 +897,8 @@ __aicore__ inline void PfaMatmulKvNd<INPUT_T, T>::ComputeMm2(const SplitSameABEx
 
             auto pTensor = CopyPToL1(info, (AFormat == CubeFormat::NZ) ? mInputSize : kSize, m * mSplitSize, subMSize, k * kSplitSize, subKSize);
 
-            uint32_t kL0Loops = CeilDiv(subKSize, kL0SplitSize);
-            uint32_t kL0Tail = subKSize - (kL0Loops - 1) * kL0SplitSize;
+            uint32_t kL0Loops = CeilDiv(subKSizeAct, kL0SplitSize);
+            uint32_t kL0Tail = subKSizeAct - (kL0Loops - 1) * kL0SplitSize;
             uint32_t subKL0Size = kL0SplitSize;
             uint32_t subKL0SizeAct = kL0SplitSize;
             for (uint32_t kL0 = 0; kL0 < kL0Loops; kL0++) {

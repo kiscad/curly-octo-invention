@@ -55,6 +55,11 @@ protected:
     static constexpr uint64_t SYNC_V1_C2_FLAG = 8;
     static constexpr uint64_t SYNC_C2_V2_FLAG = 9;
 
+    static __aicore__ inline constexpr bool InputLayoutIsTNDLike()
+    {
+        return layOutType == LayOutTypeEnum::LAYOUT_TND || layOutType == LayOutTypeEnum::LAYOUT_NTD_TND;
+    }
+
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
                                      __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope,
                                      __gm__ uint8_t *attenMask, __gm__ uint8_t *attentionOut,
@@ -183,6 +188,7 @@ protected:
     int64_t s1BaseBN2GRopeD;
     int64_t s2BaseN2RopeD;
     int64_t s2BaseNratioN2RopeD;
+    int64_t s2BaseNratioRopeD;
     int64_t ropeHeadSize;
 
     // MLA D不等长, V和OUT为D2
@@ -473,8 +479,10 @@ __aicore__ inline void MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutT
     this->bN2GRopeD = this->tilingData->PFAinputParams.bSize * this->n2GRopeD;
     this->s1BaseN2GRopeD = this->cubeS1BaseSize * this->n2GRopeD;
     this->s1BaseBN2GRopeD = this->cubeS1BaseSize * this->bN2GRopeD;
+    this->s2BaseNratioSize = this->s2BaseSize * this->tilingData->PFAcoreParams.nRatio;
     this->s2BaseN2RopeD = this->s2BaseSize * this->n2RopeD;
     this->s2BaseNratioN2RopeD = this->s2BaseN2RopeD * this->tilingData->PFAcoreParams.nRatio;
+    this->s2BaseNratioRopeD = this->s2BaseNratioSize * ropeHeadSize;
 
     this->gD2 = this->tilingData->PFAinputParams.gSize * valueDSize;
     this->n2D2 = this->tilingData->PFAinputParams.n2Size * valueDSize;
@@ -489,7 +497,6 @@ __aicore__ inline void MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutT
 
     // 计算切分轴的乘积
     this->s2BaseN2D = this->s2BaseSize * this->n2D;
-    this->s2BaseNratioSize = this->s2BaseSize * this->tilingData->PFAcoreParams.nRatio;
 
     if constexpr (layOutType == LayOutTypeEnum::LAYOUT_BSH) {
         // BSH/BSNGD
@@ -524,7 +531,7 @@ __aicore__ inline void MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutT
     }
 
     if ASCEND_IS_AIC {
-        matmulService.InitParams(dSize, valueDSize, this->mm1Ka, this->mm1Kb, this->mm2Kb);
+        matmulService.InitParams(dSize, valueDSize, ropeHeadSize, this->mm1Ka, this->mm1Kb, this->mm1RopeKa, this->mm1RopeKb, this->mm2Kb);
     }
 }
 
@@ -537,7 +544,7 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
                                                             int64_t &multiCoreInnerLimit)
 {
     // 计算sparse场景下s1的循环范围
-    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+    if constexpr (InputLayoutIsTNDLike()) {
         // sparse场景下负载均衡后每个核获取的结果
         multiCoreInnerOffset = this->tilingData->PFAmultiCoreParams.sparseStartIdx[this->cubeBlockIdx];
         if (likely((this->tilingData->PFAmultiCoreParams.coreNum - 2) > this->vecBlockIdx)) {
@@ -722,10 +729,17 @@ CalcBmm1TensorAGmOffset(const SplitSameABExtraInfo &extraInfo)
         gOffset = extraInfo.goIdx * this->s1D;
         s1Offset = extraInfo.s1oIdx * this->s1BaseD;
     } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        // same as "ngbsd"
         bOffset = extraInfo.s1SizeAcc * this->n2GD;
         s1Offset = extraInfo.s1oIdx * this->s1BaseN2GD;
         n2Offset = extraInfo.n2oIdx * this->gD;
         gOffset = extraInfo.goIdx * this->dSize;
+    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_NTD_TND) {
+        // same as "ngbsd"
+        n2Offset = extraInfo.n2oIdx * this->gS1D;
+        gOffset = extraInfo.goIdx * this->s1D;
+        bOffset = extraInfo.s1SizeAcc * this->dSize;
+        s1Offset = extraInfo.s1oIdx * this->s1BaseD;
     }
 
     return bOffset + n2Offset + gOffset + s1Offset;
@@ -742,10 +756,18 @@ CalcBmm1QRopeGmOffset(const SplitSameABExtraInfo &extraInfo)
     int64_t ropeN2Offset = 0;
     int64_t ropeGOffset = 0;
 
-    ropeBOffset = extraInfo.s1SizeAcc * this->n2GRopeD;
-    ropeS1Offset = extraInfo.s1oIdx * this->s1BaseN2GRopeD;
-    ropeN2Offset = extraInfo.n2oIdx * this->gRopeD;
-    ropeGOffset = extraInfo.goIdx * this->ropeHeadSize;
+    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        ropeBOffset = extraInfo.s1SizeAcc * this->n2GRopeD;
+        ropeS1Offset = extraInfo.s1oIdx * this->s1BaseN2GRopeD;
+        ropeN2Offset = extraInfo.n2oIdx * this->gRopeD;
+        ropeGOffset = extraInfo.goIdx * this->ropeHeadSize;
+    } else {
+        // NTD or NTD_TND
+        ropeN2Offset = extraInfo.n2oIdx * this->gS1RopeD;
+        ropeGOffset = extraInfo.goIdx * this->s1RopeD;
+        ropeBOffset = extraInfo.s1SizeAcc * this->ropeHeadSize;
+        ropeS1Offset = extraInfo.s1oIdx * this->s1BaseRopeD;
+    }
 
     return ropeBOffset + ropeS1Offset + ropeN2Offset + ropeGOffset;
 }
@@ -780,6 +802,11 @@ CalcBmm1TensorBGmOffset(const SplitSameABExtraInfo &extraInfo)
         bOffset = extraInfo.s2SizeAcc * this->n2D;
         s2Offset = extraInfo.s2StartIdx * this->n2D + extraInfo.s2LoopCount * this->s2BaseNratioN2D;
         n2Offset = extraInfo.n2oIdx * this->dSize;
+    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_NTD_TND) {
+        // same as "NBSD"
+        n2Offset = extraInfo.n2oIdx * this->s2D;
+        bOffset = extraInfo.s2SizeAcc * this->dSize;
+        s2Offset = extraInfo.s2StartIdx * this->dSize + extraInfo.s2LoopCount * this->s2BaseNratioD;
     }
 
     return bOffset + n2Offset + s2Offset;
@@ -795,9 +822,16 @@ CalcBmm1KRopeGmOffset(const SplitSameABExtraInfo &extraInfo)
     int64_t ropeS2Offset = 0;
     int64_t ropeN2Offset = 0;
 
-    ropeBOffset = extraInfo.s2SizeAcc * this->n2RopeD;
-    ropeS2Offset = extraInfo.s2StartIdx * this->n2RopeD + extraInfo.s2LoopCount * this->s2BaseNratioN2RopeD;
-    ropeN2Offset =  extraInfo.n2oIdx * ropeHeadSize;
+    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        ropeBOffset = extraInfo.s2SizeAcc * this->n2RopeD;
+        ropeS2Offset = extraInfo.s2StartIdx * this->n2RopeD + extraInfo.s2LoopCount * this->s2BaseNratioN2RopeD;
+        ropeN2Offset =  extraInfo.n2oIdx * ropeHeadSize;
+    } else {
+        // NTD or NTD_TND
+        ropeN2Offset = extraInfo.n2oIdx * this->s2RopeD;
+        ropeBOffset = extraInfo.s2SizeAcc * ropeHeadSize;
+        ropeS2Offset = extraInfo.s2StartIdx * ropeHeadSize + extraInfo.s2LoopCount * this->s2BaseNratioRopeD;
+    }
 
     return ropeBOffset + ropeS2Offset + ropeN2Offset;
 }
@@ -1045,7 +1079,7 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
         }
 
         int64_t s2StrideSize = this->tilingData->PFAinputParams.attenMaskS2Size;
-        if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        if constexpr (InputLayoutIsTNDLike()) {
             if (this->tilingData->PFAinputParams.attenMaskShapeType == attenMaskS1S2) {
                 s2StrideSize = this->tilingData->PFAinputParams.s2Size;
             } else if (this->tilingData->PFAinputParams.attenMaskShapeType == attenMaskTT) {
@@ -1074,7 +1108,7 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
             static_cast<uint8_t>(AttenMaskCompressMode::NO_COMPRESS_MODE)) {
             return this->ComputeOffsetForNoCompress(extraInfo, loopIdx);
         }
-        if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        if constexpr (InputLayoutIsTNDLike()) {
             // compress mode
             int64_t delta = 0;
             int64_t deltaPre = 0;
@@ -1550,6 +1584,11 @@ CalcBmm2TensorBGmOffset(const SplitSameABExtraInfo &extraInfo)
         bOffset = extraInfo.s2SizeAcc * this->n2D2;
         s2Offset = extraInfo.s2StartIdx * this->n2D2 + extraInfo.s2LoopCount * this->s2BaseNratioSize * this->n2D2;
         n2Offset = extraInfo.n2oIdx * this->valueDSize;
+    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_NTD_TND) {
+        // NTD or NTD_TND
+        n2Offset = extraInfo.n2oIdx * this->s2D2;
+        bOffset = extraInfo.s2SizeAcc * valueDSize;
+        s2Offset = extraInfo.s2StartIdx * valueDSize + extraInfo.s2LoopCount * this->s2BaseNratioSize * valueDSize;
     }
 
     return bOffset + n2Offset + s2Offset;
@@ -1795,7 +1834,7 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
         bOffset = extraInfo.boIdx * this->n2GD2;
         n2Offset = extraInfo.n2oIdx * this->gD2;
         gOffset = extraInfo.goIdx * this->valueDSize;
-    } else if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+    } else if constexpr ((layOutType == LayOutTypeEnum::LAYOUT_TND) || (layOutType == LayOutTypeEnum::LAYOUT_NTD_TND)) {
         datacopyOffset = this->n2GD2;
         attenOutOffset = this->n2GD2;
         dstStride = (this->tilingData->PFAinputParams.n2Size * this->tilingData->PFAinputParams.gSize - 1) * this->valueDSize *

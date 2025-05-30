@@ -1584,6 +1584,8 @@ ge::graphStatus PromptFlashAttentionTiling::SetInputLayout(const char* layout){
         inputLayout = InputLayout::BNSD;
     } else if (layoutStr == "TND") {
         inputLayout = InputLayout::TND;
+    } else if (layoutStr == "NTD_TND") {
+        inputLayout = InputLayout::NTD_TND;
     } else {
         return ge::GRAPH_FAILED;
     }
@@ -2364,9 +2366,9 @@ ge::graphStatus PromptFlashAttentionTiling::GetAndCheckEmptyQueryShape(ContextPa
             n = queryShape->GetStorageShape().GetDim(2); // dim num: 2
             d = queryShape->GetStorageShape().GetDim(3); // dim num: 3
         }
-    } else if (inputLayout == InputLayout::TND) {
+    } else if (InputLayoutIsTNDLike()) {
         b = 1u;
-        n = queryShape->GetStorageShape().GetDim(SECOND_DIM);
+        n = GetNFromInputShape(queryShape);
         s = 1u;
         d = queryShape->GetStorageShape().GetDim(THIRD_DIM);
     } else {
@@ -2648,6 +2650,39 @@ void PromptFlashAttentionTiling::SetMultiCoreParamsTND()
     multiCoreParams.set_splitFactorTailSize(CalcTailSize(totalSize, multiCoreParams.get_splitFactorSize()));
 }
 
+bool PromptFlashAttentionTiling::InputLayoutIsTNDLike() const
+{
+    return inputLayout == InputLayout::TND || inputLayout == InputLayout::NTD_TND;
+}
+
+int64_t PromptFlashAttentionTiling::GetTFromInputShape(const gert::StorageShape *shape) const
+{
+    if (inputLayout == InputLayout::TND) {
+        return shape->GetStorageShape().GetDim(0);
+    } else {
+        return shape->GetStorageShape().GetDim(1);
+    }
+}
+
+int64_t PromptFlashAttentionTiling::GetNFromInputShape(const gert::StorageShape *shape) const
+{
+    if (inputLayout == InputLayout::TND) {
+        return shape->GetStorageShape().GetDim(1);
+    } else {
+        return shape->GetStorageShape().GetDim(0);
+    }
+}
+
+int64_t PromptFlashAttentionTiling::GetTFromOutputShape(const gert::StorageShape *shape) const
+{
+    return shape->GetStorageShape().GetDim(0);
+}
+
+int64_t PromptFlashAttentionTiling::GetNFromOutputShape(const gert::StorageShape *shape) const
+{
+    return shape->GetStorageShape().GetDim(1);
+}
+
 void PromptFlashAttentionTiling::GetActualSeqLenData(int64_t inputIdx,
                                                      std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> &res, int64_t &actualLen)
 {
@@ -2901,7 +2936,7 @@ bool PromptFlashAttentionTiling::SetBmm1TilingInput(int64_t tmpS1BasicBlock, int
     // 分不满核，且稀疏场景，shape设置的较小能产生更好的tiling
     bmm1.SetShape(std::min(tmpS1BasicBlock, s1Size),
                   std::min(tmpS2BasicBlock * mlaTilingData.PFAcoreParams.get_nRatio(), s2Size), dSize);
-    if (inputLayout == InputLayout::TND) {
+    if (InputLayoutIsTNDLike()) {
         bmm1.SetOrgShape(s1Size, tmpS2BasicBlock * mlaTilingData.PFAcoreParams.get_nRatio(), s1StrideSize, s2StrideSize);
         bmm1.SetBias(false);
         if (bmm1.SetBufferSpace(ascendPlatformInfo.l1Size, ascendPlatformInfo.l0CSize) != 0) {
@@ -2930,7 +2965,7 @@ bool PromptFlashAttentionTiling::SetBmm2TilingInput(int64_t tmpS1BasicBlock, int
     bmm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_BF16, false);
     bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_BF16, false);
     bmm2.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT);
-    if (inputLayout == InputLayout::TND) {
+    if (InputLayoutIsTNDLike()) {
         bmm2.SetShape(std::min(tmpS1BasicBlock, s1Size), dSize,
                       std::min(tmpS2BasicBlock * mlaTilingData.PFAcoreParams.get_nRatio(), s2Size));
         bmm2.SetOrgShape(s1Size, s2StrideSize, std::min(tmpS2BasicBlock * mlaTilingData.PFAcoreParams.get_nRatio(), s2Size),
@@ -2981,7 +3016,7 @@ bool PromptFlashAttentionTiling::SetMatMulTiling(int64_t tmpS1BasicBlock, int64_
     }
 
     // 当D > 128，由于L0 DB开启的限制，在设置tiling时把baseK切小，在MatmulPolicy中仍然按照不切K搬运
-    if (inputLayout != InputLayout::TND) {
+    if (!InputLayoutIsTNDLike()) {
         mlaTilingData.bmm1TilingData.set_baseK(AlignUp(dSize / NUM_2, FRACTAL_NUM));
     }
 
@@ -3071,11 +3106,11 @@ void PromptFlashAttentionTiling::MatchTemplate(uint32_t valueD)
 
     s1BasicBlock = std::numeric_limits<int64_t>::max();
     s2BasicBlock = std::numeric_limits<int64_t>::max();
-    s1BasicBlockBest = ((inputLayout == InputLayout::TND) && (valueD == 128)) ? 512L : 256L; // TND基本块设为(512, 512)
+    s1BasicBlockBest = (InputLayoutIsTNDLike() && (valueD == 128)) ? 512L : 256L; // TND基本块设为(512, 512)
     s1BasicBlock = std::min(s1BasicBlockBest, alignedS1);
     s2BasicBlock = std::min(128L, alignedS2);
     s1VecBasicBlock = s1BasicBlock / AIV_AIC_NUM_RATIO;
-    nRatio = ((inputLayout == InputLayout::TND) && (valueD == 128)) ? 4L : 8L; // TND基本块设为(512, 128*4)
+    nRatio = (InputLayoutIsTNDLike() && (valueD == 128)) ? 4L : 8L; // TND基本块设为(512, 128*4)
     dBasicBlock = std::min(128L, alignedD);
     (void)CalcUBSize();
 }
@@ -3107,9 +3142,9 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
     const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
-    uint32_t queryT = queryShape->GetStorageShape().GetDim(FIRST_DIM);
-    uint32_t keyT = keyShape->GetStorageShape().GetDim(FIRST_DIM);
-    uint32_t valueT = valueShape->GetStorageShape().GetDim(FIRST_DIM);
+    uint32_t queryT = GetTFromInputShape(queryShape);
+    uint32_t keyT = GetTFromInputShape(keyShape);
+    uint32_t valueT = GetTFromInputShape(valueShape);
 
     OPS_ERR_IF((queryShape->GetStorageShape().GetDimNum() != DIM_NUM_3 || keyShape->GetStorageShape().GetDimNum() != DIM_NUM_3 ||
                 valueShape->GetStorageShape().GetDimNum() != DIM_NUM_3),
@@ -3125,9 +3160,9 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     OPS_ERR_IF((queryT > TLIMIT) || (keyT > TLIMIT) || (valueT > TLIMIT),
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, T cannot be greater than 65536(64K), queryT=%u, keyT=%u, valueT=%u", queryT, keyT, valueT),
                return ge::GRAPH_FAILED);
-    uint32_t queryN = queryShape->GetStorageShape().GetDim(SECOND_DIM);
-    uint32_t keyN = keyShape->GetStorageShape().GetDim(SECOND_DIM);
-    uint32_t valueN = valueShape->GetStorageShape().GetDim(SECOND_DIM);
+    uint32_t queryN = GetNFromInputShape(queryShape);
+    uint32_t keyN = GetNFromInputShape(keyShape);
+    uint32_t valueN = GetNFromInputShape(valueShape);
     OPS_ERR_IF((queryN != keyN) || (keyN != valueN),
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, the values of queryN(%u), keyN(%u), valueN(%u) must be equal", queryN, keyN, valueN),
                return ge::GRAPH_FAILED);
@@ -3528,7 +3563,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     OPS_ERR_IF(enablePA && (isActualSeqLengthsKVNull == 1) && (contextKeyParams.fromTilingSink == 0),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actual seq length kv can't be null when blockTable is not null"),
                         return ge::GRAPH_FAILED);
-    OPS_ERR_IF((inputLayout == InputLayout::TND) && ((actualLenDims > MAX_VAR_LEN_SEQ_LEN) || (actualLenDimsKV > MAX_VAR_LEN_SEQ_LEN)),
+    OPS_ERR_IF(InputLayoutIsTNDLike() && ((actualLenDims > MAX_VAR_LEN_SEQ_LEN) || (actualLenDimsKV > MAX_VAR_LEN_SEQ_LEN)),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                         "array length of actual_seq_lengths_q(%lu) and actual_seq_lengths_kv(%lu) must be less than or equal to %ld when input layout is TND.",
                         actualLenDims, actualLenDimsKV,  MAX_VAR_LEN_SEQ_LEN), return ge::GRAPH_FAILED);
@@ -3601,7 +3636,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 nPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(INDEX_2) : 0;
                 dPreifx = isKVHasPrefix ? contextKeyParams.keySharedPrefix->GetStorageShape().GetDim(INDEX_3) : 0;
             }
-        } else if (inputLayout == InputLayout::TND) {
+        } else if (InputLayoutIsTNDLike()) {
             if (CheckInputShapeWhenLayoutIsTND(contextKeyParams) != ge::GRAPH_SUCCESS) {
                 return ge::GRAPH_FAILED; 
             }
@@ -3610,10 +3645,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
             }
             int64_t actualSeqQLen = 0;
             int64_t actualSeqKVLen = 0;
-            int64_t t1Size = queryShape->GetStorageShape().GetDim(0);
-            int64_t t2Size = keyShape->GetStorageShape().GetDim(0);
+            int64_t t1Size = GetTFromInputShape(queryShape);
+            int64_t t2Size = GetTFromInputShape(keyShape);
             valueD = valueShape->GetStorageShape().GetDim(2);
             realT1Size = t1Size;
+            realT2Size = t2Size;
             std::fill(actualSeqLenData.begin(), actualSeqLenData.end(), 0);
             std::fill(actualSeqLenKvData.begin(), actualSeqLenKvData.end(), 0);
             GetActualSeqLenData(ACTUAL_SEQ_Q_INDEX, actualSeqLenData, actualSeqQLen);
@@ -3635,13 +3671,13 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
             s1Size = maxS1Val;
             s2Size = maxS2Val;
             n1Size = *n;
-            OPS_ERR_IF(n1Size != queryShape->GetStorageShape().GetDim(1),
+            OPS_ERR_IF(n1Size != GetNFromInputShape(queryShape),
                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "head_num is [%ld], but got query dim1 [%ld].", n1Size,
-                                                   queryShape->GetStorageShape().GetDim(1)),
+                                                   GetNFromInputShape(queryShape)),
                        return false);
-            n2Size = keyShape->GetStorageShape().GetDim(1);
+            n2Size = GetNFromInputShape(keyShape);
             OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "N2 is zero."), return false);
-            gSize = queryShape->GetStorageShape().GetDim(1) / n2Size;
+            gSize = n1Size / n2Size;
             dSize = queryShape->GetStorageShape().GetDim(2);
             h1 = n1Size * dSize;
             h2 = n2Size * dSize;
@@ -4124,7 +4160,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     uint32_t softmaxSOuterFactor;
 
     // Add TND Template there
-    if(inputLayout == InputLayout::TND) {
+    if(InputLayoutIsTNDLike()) {
         // sparseMode Check
         OPS_ERR_IF((sparseModeVal != SPARSE_MODE_NO_MASK && sparseModeVal != SPARSE_MODE_RIGHT_DOWN),
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When Layout is TND, sparseMode only support 0 or 3, but sparseMode = %d",
@@ -4145,7 +4181,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         inputParams.set_n2Size(n2Size);
         inputParams.set_gSize(1);
         inputParams.set_s1Size(realT1Size);
-        inputParams.set_s2Size(s2Size);
+        inputParams.set_s2Size(realT2Size);
         inputParams.set_dSize(dSize);
         inputParams.set_valueDSize(valueD);
         inputParams.set_scaleValue(*scaleValue);
@@ -4264,6 +4300,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 tilingKey = 3000000000000000000;
             }
         }
+        tilingKey += (static_cast<int32_t>(inputLayout) - static_cast<int32_t>(InputLayout::TND)) * 100000;
         blockDimToBeSet = CalcTschBlockDim(mlaTilingData.PFAmultiCoreParams.get_coreNum(), aicNum, aivNum);
         return ge::GRAPH_SUCCESS;
     }

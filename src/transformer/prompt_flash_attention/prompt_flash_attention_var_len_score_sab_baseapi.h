@@ -43,6 +43,9 @@ public:
 
 protected:
     __aicore__ inline void ComputeConstexpr();
+    __aicore__ inline int64_t GetKS2BaseStride();
+    __aicore__ inline int64_t GetKRopeS2BaseStride();
+    __aicore__ inline int64_t GetVS2BaseStride();
 
     __aicore__ inline void ComputeAxisIdx(int64_t multiCoreInnerIdx);
 
@@ -161,23 +164,44 @@ __aicore__ inline void PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE,
     this->s1BaseN2GRopeD = this->cubeS1BaseSize * this->n2GRopeD;
     this->s1BaseBN2GRopeD = this->cubeS1BaseSize * this->bN2GRopeD;
     this->s2BaseN2RopeD = this->s2BaseSize * this->n2RopeD;
-    this->s2BaseNratioN2RopeD = this->s2BaseN2RopeD * this->tilingData->PFAcoreParams.nRatio;
+    this->s1BaseN2GD2 = this->cubeS1BaseSize * this->n2GD2;
 
     // 计算切分轴的乘积
     this->s2BaseN2D = this->s2BaseSize * this->n2D;
     this->s2BaseNratioSize = this->s2BaseSize * this->tilingData->PFAcoreParams.nRatio;
     this->s1Size = this->tilingData->PFAinputParams.s1Size;
-    // layout(bs)ND
-    this->s1BaseN2GD = this->cubeS1BaseSize * this->n2GD;
-    this->s1BaseN2GD2 = this->cubeS1BaseSize * this->n2GD2;
-    this->s2BaseNratioN2D = this->s2BaseN2D * this->tilingData->PFAcoreParams.nRatio;
 
-    // layout(bs)ND
-    this->mm1Ka = this->n2GD;
-    this->mm1Kb = this->n2D;
-    this->mm1RopeKa = this->n2GRopeD;
-    this->mm1RopeKb = this->n2RopeD;
-    this->mm2Kb = this->n2D2;
+    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        // layout(bs)ND
+        this->s1BaseN2GD = this->cubeS1BaseSize * this->n2GD;
+        this->s2BaseNratioN2D = this->s2BaseN2D * this->tilingData->PFAcoreParams.nRatio;
+        this->s2BaseNratioN2RopeD = this->s2BaseN2RopeD * this->tilingData->PFAcoreParams.nRatio;
+
+        this->mm1Ka = this->n2GD;
+        this->mm1Kb = this->n2D;
+        this->mm1RopeKa = this->n2GRopeD;
+        this->mm1RopeKb = this->n2RopeD;
+        this->mm2Kb = this->n2D2;
+    } else {
+        // layout: N(bs)D
+        this->s1D = this->tilingData->PFAinputParams.s1Size * this->dSize;
+        this->s2D = this->tilingData->PFAinputParams.s2Size * this->dSize;
+        this->s2D2 = this->tilingData->PFAinputParams.s2Size * this->valueDSize;
+        this->gS1D = this->tilingData->PFAinputParams.gSize * this->s1D;
+        this->s1D2 = this->tilingData->PFAinputParams.s1Size * this->valueDSize;
+        this->gS1D2 = this->tilingData->PFAinputParams.gSize * this->s1D2;
+        this->s1BaseD = this->cubeS1BaseSize * this->dSize;
+        this->s1BaseD2 = this->cubeS1BaseSize * this->valueDSize;
+
+        this->s2BaseNratioD = this->s2BaseNratioSize * this->dSize;
+        this->s2BaseNratioRopeD = this->s2BaseNratioSize * this->ropeHeadSize;
+
+        this->mm1Ka = this->dSize;
+        this->mm1Kb = this->dSize;
+        this->mm1RopeKa = this->ropeHeadSize;
+        this->mm1RopeKb = this->ropeHeadSize;
+        this->mm2Kb = this->valueDSize;
+    }
 
     if (this->cubeS1BaseSize > 256 || this->tilingData->PFAinputParams.isSoftMaxLseEnable) {
         this->softmaxReduceSize = 1;
@@ -185,6 +209,42 @@ __aicore__ inline void PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE,
 
     if ASCEND_IS_AIC {
         this->matmulService.InitParams(this->dSize, this->valueDSize, this->ropeHeadSize, this->mm1Ka, this->mm1Kb, this->mm1RopeKa, this->mm1RopeKb, this->mm2Kb);
+    }
+}
+
+template <typename TILING_TYPE, ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasAtten, typename INPUT_T, typename T,
+          CubeFormat bmm1Format, MmPolicyType mmPolicyType>
+__aicore__ inline int64_t PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
+                                                                       bmm1Format, mmPolicyType>::GetKS2BaseStride()
+{
+    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        return this->s2BaseNratioN2D;
+    } else {
+        return this->s2BaseNratioD;
+    }
+}
+
+template <typename TILING_TYPE, ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasAtten, typename INPUT_T, typename T,
+          CubeFormat bmm1Format, MmPolicyType mmPolicyType>
+__aicore__ inline int64_t PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
+                                                                       bmm1Format, mmPolicyType>::GetKRopeS2BaseStride()
+{
+    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        return this->s2BaseNratioN2RopeD;
+    } else {
+        return this->s2BaseNratioRopeD;
+    }
+}
+
+template <typename TILING_TYPE, ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasAtten, typename INPUT_T, typename T,
+          CubeFormat bmm1Format, MmPolicyType mmPolicyType>                                                                       
+__aicore__ inline int64_t PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T, T,
+                                                                       bmm1Format, mmPolicyType>::GetVS2BaseStride()
+{
+    if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
+        return this->s2BaseNratioSize * this->n2D2;
+    } else {
+        return this->s2BaseNratioSize * this->valueDSize;
     }
 }
 
@@ -556,13 +616,13 @@ __aicore__ inline void PromptFlashAttentionVarLenScoreSameABBaseApi<TILING_TYPE,
     extraInfo.multiCoreInnerIdx = srcInfo.multiCoreInnerIdx;
 
     extraInfo.qCoreOffset = srcInfo.qCoreOffset;
-    extraInfo.kCoreOffset = srcInfo.kCoreOffset + this->s2BaseNratioN2D;
+    extraInfo.kCoreOffset = srcInfo.kCoreOffset + GetKS2BaseStride();
     extraInfo.withRope = srcInfo.withRope;
     if (extraInfo.withRope) {
         extraInfo.qRopeOffset = srcInfo.qRopeOffset;
-        extraInfo.kRopeOffset = srcInfo.kRopeOffset + this->s2BaseNratioN2RopeD;
+        extraInfo.kRopeOffset = srcInfo.kRopeOffset + GetKRopeS2BaseStride();
     }
-    extraInfo.vCoreOffset = srcInfo.vCoreOffset + (this->s2BaseNratioSize * this->n2D2);
+    extraInfo.vCoreOffset = srcInfo.vCoreOffset + GetVS2BaseStride();
 
     extraInfo.s1SizeAcc = s1SizeAcc;
     extraInfo.s2SizeAcc = s2SizeAcc;

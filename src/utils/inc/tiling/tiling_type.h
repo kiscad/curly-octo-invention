@@ -70,7 +70,8 @@ enum class LayoutEnum {
     BSND = 0,
     SBND = 1,
     BNSD = 2,
-    TND = 3
+    TND = 3,
+    NTD_TND = 4
 };
 
 enum class CubeInputSourceEnum {

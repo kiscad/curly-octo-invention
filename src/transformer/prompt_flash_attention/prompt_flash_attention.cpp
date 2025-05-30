@@ -497,6 +497,18 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
         } else if (TILING_KEY_IS(4000000000000000003)) {
             INVOKE_PFA_NO_KFC_MLA_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameABBaseApi, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
                                                     LayOutTypeEnum::LAYOUT_TND, false, bfloat16_t, float);
+        } else if (TILING_KEY_IS(4000000000000100000)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameAB, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
+                                                    LayOutTypeEnum::LAYOUT_NTD_TND, true, bfloat16_t, float);
+        } else if (TILING_KEY_IS(4000000000000100001)) {
+            INVOKE_PFA_GENERAL_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameAB, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
+                                                    LayOutTypeEnum::LAYOUT_NTD_TND, false, bfloat16_t, float);                                                    
+        } else if (TILING_KEY_IS(4000000000000100002)) {
+            INVOKE_PFA_NO_KFC_MLA_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameABBaseApi, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
+                                                    LayOutTypeEnum::LAYOUT_NTD_TND, true, bfloat16_t, float);
+        } else if (TILING_KEY_IS(4000000000000100003)) {
+            INVOKE_PFA_NO_KFC_MLA_OP_IMPL_VAR_LEN(PromptFlashAttentionVarLenScoreSameABBaseApi, MLAGeneralTilingData, ImplModeEnum::AA_HIGH_PRECISION,
+                                                    LayOutTypeEnum::LAYOUT_NTD_TND, false, bfloat16_t, float);
         }
 
         #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16)

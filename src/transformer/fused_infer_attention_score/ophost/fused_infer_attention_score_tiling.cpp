@@ -483,12 +483,12 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
     int64_t s = 0;
     int64_t b = 0;
     b = tempQ->GetStorageShape().GetDim(0);
-    if (!isPageAttention && inputLayoutStr == "TND") {
+    if ((!isPageAttention && inputLayoutStr == "TND") || inputLayoutStr == "NTD_TND") {
         OPS_ERR_IF(((tempQ->GetStorageShape().GetDimNum() != 3) || (tempK->GetStorageShape().GetDimNum() != 3) ||
                     (tempV->GetStorageShape().GetDimNum() != 3)),
                    OPS_REPORT_VECTOR_INNER_ERR(
-                       context->GetNodeName(), "When layout is TND, queryDim(%zu) keyDim(%zu) valueDim(%zu) must be 3!",
-                       tempQ->GetStorageShape().GetDimNum(), tempK->GetStorageShape().GetDimNum(),
+                       context->GetNodeName(), "When layout is %s, queryDim(%zu) keyDim(%zu) valueDim(%zu) must be 3!",
+                       inputLayoutStr.c_str(), tempQ->GetStorageShape().GetDimNum(), tempK->GetStorageShape().GetDimNum(),
                        tempV->GetStorageShape().GetDimNum()),
                    return ge::GRAPH_FAILED);
     }
@@ -502,6 +502,9 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
     } else if (inputLayoutStr == "TND") {
         auto t = tempQ->GetStorageShape().GetDim(0);
         s = t;
+    } else if(inputLayoutStr == "NTD_TND") {
+        auto t = tempQ->GetStorageShape().GetDim(1);
+        s = t;
     } else {
         s = tempQ->GetStorageShape().GetDim(1);
     }
@@ -510,7 +513,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                           (inputLayoutStr == "BSND") || (inputLayoutStr == "BNSD_NBSD") ||
                           (inputLayoutStr == "BSND_NBSD") || (inputLayoutStr == "BSH_NBSD") ||
                           (inputLayoutStr == "TND_NTD") || (inputLayoutStr == "TND");
-    OPS_ERR_IF((context->GetOptionalInputTensor(QUERY_ROPE_INDEX) != nullptr && !isIfaMlaLayout),
+    OPS_ERR_IF(((context->GetOptionalInputTensor(QUERY_ROPE_INDEX) != nullptr) && !isIfaMlaLayout && (inputLayoutStr != "NTD_TND")),
         OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "inputlayout(%s) only support {BSH, BNSD, BSND, TND, BNSD_NBSD, "
                                                             "BSND_NBSD, BSH_NBSD, TND_NTD} in mla.", inputLayoutStr.c_str()),
         return ge::GRAPH_FAILED);
@@ -560,10 +563,10 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                             tempOut->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(3)),
                 return ge::GRAPH_FAILED);
         }
-    } else if (inputLayoutStr == "TND" || inputLayoutStr == "TND_NTD") {
+    } else if (inputLayoutStr == "TND" || inputLayoutStr == "TND_NTD" || inputLayoutStr == "NTD_TND") {
         OPS_ERR_IF((tempOut->GetStorageShape().GetDimNum() != 3),
-                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is TND Attention out shape dim should be 3, but got %zu!",
-                   tempOut->GetStorageShape().GetDimNum()),
+                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s Attention out shape dim should be 3, but got %zu!",
+                   inputLayoutStr.c_str(), tempOut->GetStorageShape().GetDimNum()),
                    return ge::GRAPH_FAILED);
         tempD = tempQ->GetStorageShape().GetDim(THIRD_DIM);
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
@@ -575,8 +578,8 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                         (tempV->GetStorageShape().GetDim(THIRD_DIM) != tempOut->GetStorageShape().GetDim(THIRD_DIM));
             OPS_ERR_IF(isOutputShapeInvalid,
                 OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-                                            "Layout is TND expect Attention Out shape [%ld, %ld, %ld] but got "
-                                            "Attention Out shape [%ld, %ld, %ld]!",
+                                            "Layout is %s expect Attention Out shape [%ld, %ld, %ld] but got "
+                                            "Attention Out shape [%ld, %ld, %ld]!", inputLayoutStr.c_str(),
                                             tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1),
                                             tempV->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(0),
                                             tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(2)),
@@ -587,10 +590,22 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                   (tempQ->GetStorageShape().GetDim(2) != tempOut->GetStorageShape().GetDim(2));
             OPS_ERR_IF(inOutShapeFlag,
                 OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-                                            "Layout is TND_NTD and Query shape size[%ld, %ld, %ld] does NOT match "
-                                            "Attention Out shape size[%ld, %ld, %ld]!",
+                                            "Layout is %s and Query shape size[%ld, %ld, %ld] does NOT match "
+                                            "Attention Out shape size[%ld, %ld, %ld]!", inputLayoutStr.c_str(),
                                             tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1),
                                             tempQ->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(0),
+                                            tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(2)),
+                return ge::GRAPH_FAILED);
+        } else if (inputLayoutStr == "NTD_TND") {
+            bool inOutShapeFlag = (tempQ->GetStorageShape().GetDim(0) != tempOut->GetStorageShape().GetDim(1)) ||
+                                  (tempQ->GetStorageShape().GetDim(1) != tempOut->GetStorageShape().GetDim(0)) ||
+                                  (tempV->GetStorageShape().GetDim(2) != tempOut->GetStorageShape().GetDim(2));
+            OPS_ERR_IF(inOutShapeFlag,
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                                            "Layout is %s and Query shape size[%ld, %ld, %ld] does NOT match "
+                                            "Attention Out shape size[%ld, %ld, %ld]!", inputLayoutStr.c_str(),
+                                            tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1),
+                                            tempV->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(0),
                                             tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(2)),
                 return ge::GRAPH_FAILED);
         }
@@ -795,20 +810,24 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                                         contextParamsForPFATiling.lseoutputShape, "softmaxLse")) {
                 return ge::GRAPH_FAILED;
             }
-            if (inputLayoutStr == "TND") {
+            if (inputLayoutStr == "TND" || inputLayoutStr == "NTD_TND") {
                 OPS_ERR_IF(((lseFlag != false) && (tempLse->GetStorageShape().GetDimNum() != 3)),
-                           OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is TND SoftmaxLse shape dim should be 3, but got %zu!",
-                           tempLse->GetStorageShape().GetDimNum()),
+                           OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s SoftmaxLse shape dim should be 3, but got %zu!",
+                           inputLayoutStr.c_str(), tempLse->GetStorageShape().GetDimNum()),
                            return ge::GRAPH_FAILED);
+                bool isTND = (inputLayoutStr == "TND" || inputLayoutStr == "NTD_TND");
                 OPS_ERR_IF(
                     ((lseFlag != false) &&
-                    ((tempLse->GetStorageShape().GetDim(0) != s) || (tempLse->GetStorageShape().GetDim(1) != tempN) ||
+                    ((tempLse->GetStorageShape().GetDim(isTND ? 0 : 1) != s) || (tempLse->GetStorageShape().GetDim(isTND ? 1 : 0) != tempN) ||
                     (tempLse->GetStorageShape().GetDim(2) != 1))),
                     OPS_REPORT_VECTOR_INNER_ERR(
                         context->GetNodeName(),
-                        "Layout is TND SoftmaxLse shape size[%ld, %ld, %ld] does not match TN1[%ld, %u, 1]!",
+                        "Layout is %s SoftmaxLse shape size[%ld, %ld, %ld] does not match %s1[%ld, %ld, 1]!",
+                        inputLayoutStr.c_str(),
                         tempLse->GetStorageShape().GetDim(0), tempLse->GetStorageShape().GetDim(1),
-                        tempLse->GetStorageShape().GetDim(2), s, tempN),
+                        tempLse->GetStorageShape().GetDim(2),
+                        isTND ? "TN" : "NT", 
+                        isTND ? s : tempN, isTND ? tempN : s),
                     return ge::GRAPH_FAILED);
             } else {
                 OPS_ERR_IF(((lseFlag != false) && (tempLse->GetStorageShape().GetDimNum() != 4)),
