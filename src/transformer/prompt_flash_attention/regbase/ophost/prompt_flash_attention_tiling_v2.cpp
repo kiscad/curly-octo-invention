@@ -1124,17 +1124,19 @@ bool PromptFlashAttentionTilingV2::CheckMaskShapeCrossSparse(ContextParamsForPFA
         return false;
     }
     if (enableIFA) {
-        OPS_ERR_IF(!checkMask, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+        OPS_ERR_IF(!checkMask,
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                 "attenMask batch(%ld) must be %u, attenMask Q_S(%ld) must be 1,"
                 "attenMask KV_S(%ld) must be larger than or equal to sK(%u), please check",
                 attenMaskBatch, batchSize, attenMaskS1, attenMaskS2, sK),
-                return false);
+            return false);
     } else {
         if (isDefaultSparseMode || ((sparseMode != nullptr) && (*sparseMode == SPARSE_MODE_ALL_MASK))) {
-            OPS_ERR_IF(!checkMask, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "attenMask batch(%ld) must be 1 or %u, attenMask Q_S(%ld) must be larger than or equal to sQ(%u),"
-                "attenMask KV_S(%ld) must be larger than or equal to sK(%u), please check",
-                attenMaskBatch, batchSize, attenMaskS1, sQ, attenMaskS2, sK),
+            OPS_ERR_IF(!checkMask,
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                    "attenMask batch(%ld) must be 1 or %u, attenMask Q_S(%ld) must be larger than or equal to sQ(%u),"
+                    "attenMask KV_S(%ld) must be larger than or equal to sK(%u), please check",
+                    attenMaskBatch, batchSize, attenMaskS1, sQ, attenMaskS2, sK),
                 return false);
         }
         if ((sparseMode != nullptr) && ((*sparseMode == SPARSE_MODE_LEFT_UP) ||
@@ -1170,7 +1172,7 @@ bool PromptFlashAttentionTilingV2::CheckIO(ContextParamsForPFATiling& contextKey
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Get and check query shape failed."),
         return false);
     if (queryShapeInfo.s == 1){
-        enableIFA =true;
+        enableIFA = true;
     }
     // check value shape
     if (enablePA) { // only get shape
@@ -1266,6 +1268,7 @@ bool PromptFlashAttentionTilingV2::CheckRope(ContextParamsForPFATiling& contextK
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Get and check queryRope shape failed."),
         return false);
     enableIFAMLA = true;
+    enableIFA = false;
     return true;
 }
 
