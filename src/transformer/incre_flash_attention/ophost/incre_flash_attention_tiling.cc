@@ -330,7 +330,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
                 OPS_LOG_E(context_->opName, "Data type %s is not currently supported.",
                     DataTypeToSerialString(qType).c_str());
                 return ge::GRAPH_FAILED;
-    }
+        }
 
         if (isWorkspace_) {     // TND+tiling下沉场景，不做校验
             tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
@@ -362,27 +362,24 @@ ge::graphStatus IFATiling::QKVPreProcess()
                        OPS_LOG_E(context_->opName, "%s query T should < 1M", layout.c_str()),
                        return ge::GRAPH_FAILED);
 
-            const int64_t *actual_seq_q_tnd = context_->actualSeqLengthsQ.tensor->GetData<int64_t>();
-            std::vector<int64_t> actual_seq_q(actualLenQDims_);
-            actual_seq_q[0] = actual_seq_q_tnd[0];
-
-            OPS_ERR_IF((actual_seq_q[0] < 0),
-                       OPS_LOG_E(context_->opName, "%s query seq_length(%ld) in batch(%d) should >= 0", layout.c_str(), actual_seq_q[0], 0),
-                       return ge::GRAPH_FAILED);
-
-            for (int b = 1; b < (int)actualLenQDims_; b++) {
-                actual_seq_q[b] = actual_seq_q_tnd[b] - actual_seq_q_tnd[b - 1];
-                OPS_ERR_IF((actual_seq_q[b] < 0),
-                           OPS_LOG_E(context_->opName, "%s query seq_length(%ld) in batch(%d) should >= 0", layout.c_str(), actual_seq_q[b], b),
-                           return ge::GRAPH_FAILED);
-            }
-
+            const int64_t *actualSeqQTnd = context_->actualSeqLengthsQ.tensor->GetData<int64_t>();
+            std::vector<int64_t> actualSeqQ(actualLenQDims_);
             int64_t tmpQSeqSize = 0;
-            for (int i = 0; i < (int)actualLenQDims_; i++) {
-                tmpQSeqSize = std::max(tmpQSeqSize, actual_seq_q[i]);
+
+            for (int b = 0; b < static_cast<int>(actualLenQDims_); b++) {
+                actualSeqQ[b] = (b <= 0) ? actualSeqQTnd[0] : (actualSeqQTnd[b] - actualSeqQTnd[b - 1]);
+                OPS_ERR_IF((actualSeqQ[b] < 0) || (actualSeqQ[b] > 16),     // 16 MTP最大QS
+                           OPS_LOG_E(context_->opName, "%s query seq_length(%ld) in batch(%d) should be in range [0, 16].", layout.c_str(), actualSeqQ[b], b),
+                           return ge::GRAPH_FAILED);
+                tmpQSeqSize = std::max(tmpQSeqSize, actualSeqQ[b]);
             }
+
+            OPS_ERR_IF((tSeqSize_ != actualSeqQTnd[actualLenQDims_ - 1]),
+                        OPS_LOG_E(context_->opName, "%s T(%u) should be equal to the last element of actual_seq_lengths_q(%ld).", layout.c_str(), tSeqSize_, actualSeqQTnd[actualLenQDims_ - 1]),
+                        return ge::GRAPH_FAILED);
+
             qSeqSize_ = tmpQSeqSize;
-            OPS_LOG_I(context_->opName, "TND MAX actual_seq_q:%d", qSeqSize_);
+            OPS_LOG_I(context_->opName, "TND MAX actualSeqQ:%d", qSeqSize_);
         }
     } else {
         qSeqSize_ = sOfQuery;

@@ -316,7 +316,6 @@ protected:
     uint64_t combineLseOffset = 0ULL;
     uint64_t combineAccumOutOffset = 0ULL;
 
-    uint64_t curActualSeqLenQ = 0ULL;
     uint64_t curActualSeqLen = 0ULL;
     uint64_t actualSingleProcessSInnerSize = 0ULL;
     uint64_t actualSingleProcessSInnerSizeAlign = 0ULL;
@@ -1369,13 +1368,13 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyLseIn(uint3
     LocalTensor<T> lseMax = inputQue1.AllocTensor<T>();
     LocalTensor<T> lseSum = inputQue2.AllocTensor<T>();
     uint64_t combineLoopOffset;
-    combineLseOffset = (bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum) * gSize + startRow;
 
     if constexpr (LAYOUT_T == LAYOUT::TND) {
         //  { B,   N2, splitKVNum, S1, G，D }
         combineLseOffset = baseOffset + startRow;
         combineLoopOffset = tndSgBasicSize;
     } else {
+        combineLseOffset = (bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum) * gSize + startRow;
         combineLoopOffset = qSeqSize * gSize;
     }
     for (uint32_t i = 0; i < actualCombineLoopSize; i++) {
@@ -1421,22 +1420,12 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyAccumOutIn(
     copyInPadParams.rightPadding = (headDimAlign - headDim) % BLOCK_ELEMENT_NUM;
     copyInPadParams.paddingValue = 0;
 
-    combineAccumOutOffset =
-        (bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum + splitKVIndex) * gSize * headDim + startRow * headDim;
-
     if constexpr (LAYOUT_T == LAYOUT::TND) {
-        // 目标shape {SplitKvNum, N2, T1, G, D }
-        uint64_t tSeqSize = 0;
-        if (batchSize > 0) {
-            tSeqSize = actualSeqLengthsGmQ.GetValue(batchSize - 1);
-        }
-        uint32_t tIdx = 0;
-        if (bIdx > 0) {
-            tIdx = actualSeqLengthsGmQ.GetValue(bIdx - 1);
-        }
-        tIdx += s1Idx;
         combineAccumOutOffset = startRow * headDim +                        // taskoffset + g轴offset
                                 splitKVIndex * tndSgBasicSize * headDim;    // 份数offset
+    } else {
+        combineAccumOutOffset =
+            (bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum + splitKVIndex) * gSize * headDim + startRow * headDim;
     }
 
     DataCopyPad(accumOutLocal, accumOutGm[combineAccumOutOffset], copyInParams, copyInPadParams);
@@ -1633,11 +1622,8 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     for (; s1Idx < s1IdxEnd; s1Idx++) {
         uint64_t baseOffset = 0;
         if constexpr (LAYOUT_T == LAYOUT::TND) {
-            uint64_t batchOutOffset = 0; // 累积计算当前Batch对应的 offset
-            for (uint32_t b = 0; b < bIdx; b++) {
-                uint32_t actualSeqQ = GetTNDActualSeqLengths(actualSeqLengthsGmQ, b);
-                batchOutOffset += (actualSeqQ * qHeadNum * headDim);
-            }
+            uint32_t actualSeqQ = (bIdx <= 0) ? 0 : actualSeqLengthsGmQ.GetValue(bIdx - 1);
+            uint64_t batchOutOffset = actualSeqQ * qHeadNum * headDim; // 累积计算当前Batch对应的 offset
             baseOffset = taskOffset + (s1Idx - s1IdxStart) * kvHeadNum * gSize;
             attenOutOffset = batchOutOffset + s1Idx * (kvHeadNum * gSize * headDim) + n2Idx * (gSize * headDim);
         } else {
@@ -1656,33 +1642,29 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
             return;
         }
         FlashDecodeComputeND();
-        return;
-    }
-    bIdx = tmpBlockIdx / kvHeadNum;
-    attenOutOffset = bIdx * kvHeadNum * gSize * headDim + n2Idx * gSize * headDim;
-    mSizeVStart = 0;
-    if (tmpBlockIdx >= batchSize * kvHeadNum) {
-        return;
-    }
-
-    if (actualLenDims == 0) {
-        curActualSeqLenQ = qSeqSize;
-        curActualSeqLen = kvSeqSize;
-        if (!batchContinuous) {
-            curActualSeqLen = SeqLenFromTensorList(bIdx);
-        }
-    } else if (actualLenDims == 1) {
-        // TND flash decode场景，TND格式actualSeqLengths为累积长度
-        curActualSeqLenQ = actualSeqLengthsGmQ.GetValue(0);
-        curActualSeqLen = actualSeqLengthsGm.GetValue(0);
     } else {
-        curActualSeqLenQ = actualSeqLengthsGmQ.GetValue(bIdx);
-        curActualSeqLen = actualSeqLengthsGm.GetValue(bIdx);
+        bIdx = tmpBlockIdx / kvHeadNum;
+        attenOutOffset = bIdx * kvHeadNum * gSize * headDim + n2Idx * gSize * headDim;
+        mSizeVStart = 0;
+        if (tmpBlockIdx >= batchSize * kvHeadNum) {
+            return;
+        }
+    
+        if (actualLenDims == 0) {
+            curActualSeqLen = kvSeqSize;
+            if (!batchContinuous) {
+                curActualSeqLen = SeqLenFromTensorList(bIdx);
+            }
+        } else if (actualLenDims == 1) {
+            curActualSeqLen = actualSeqLengthsGm.GetValue(0);
+        } else {
+            curActualSeqLen = actualSeqLengthsGm.GetValue(bIdx);
+        }
+    
+        actualCombineLoopSize = (curActualSeqLen + sInnerLoopSize - 1) / sInnerLoopSize;
+    
+        CombineSplitKVRes();
     }
-
-    actualCombineLoopSize = (curActualSeqLen + sInnerLoopSize - 1) / sInnerLoopSize;
-
-    CombineSplitKVRes();
 }
 
 template <typename IFAT>
@@ -1717,15 +1699,15 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ComputeLogSumExpAndCopyToGm(const Extr
         outputQue2.DeQue<T>();
         DataCopy(lseMaxFdGm[offset], tmp, size);
         outputQue2.FreeTensor(tmp);
-        return;
+    } else {
+        size_t size = mSizeVector;
+        size_t offset = info.bIdx * kvHeadNum * splitKVNum * gSize + info.n2Idx * splitKVNum * gSize +
+                        s2IdxFD * gSize + mSizeVStart;
+        // lseSumFdGm: batchQ * kvHeadNum * splitKVNum * gSize * FP32_ONE_BLOCK_SIZE
+        CopyFixedUbToGm(lseSumFdGm[offset], softmaxSumUb, size);
+    
+        CopyFixedUbToGm(lseMaxFdGm[offset], softmaxMaxUb, size);
     }
-    size_t size = mSizeVector;
-    size_t offset = info.bIdx * kvHeadNum * splitKVNum * gSize + info.n2Idx * splitKVNum * gSize +
-                    s2IdxFD * gSize + mSizeVStart;
-    // lseSumFdGm: batchQ * kvHeadNum * splitKVNum * gSize * FP32_ONE_BLOCK_SIZE
-    CopyFixedUbToGm(lseSumFdGm[offset], softmaxSumUb, size);
-
-    CopyFixedUbToGm(lseMaxFdGm[offset], softmaxMaxUb, size);
 }
 
 template <typename IFAT>
@@ -2056,16 +2038,6 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::Bmm2FDDataCopyOut(const ExtraInfoMla &
         outputQue1.DeQue<T>();
         s2IdxFD = info.tndCoreStartKVSplitPos;
 
-        // 目标shape {SplitKvNum, N2, T1, G, D }
-        uint64_t tSeqSize = 0;
-        if (batchSize > 0) {
-            tSeqSize = actualSeqLengthsGmQ.GetValue(batchSize - 1);
-        }
-        uint32_t tIdx = 0;
-        if (info.bIdx > 0) {
-            tIdx = actualSeqLengthsGmQ.GetValue(info.bIdx - 1);
-        }
-        tIdx += info.s1Idx * s1SizeSub;
         uint64_t accumTmpOutNum = CalcAccumOffset(info.bIdx, info.s1Idx);
         uint64_t offset = accumTmpOutNum * kvHeadNum * tndSgBasicSize * headDim +               // taskoffset
                           info.tndCoreStartKVSplitPos * kvHeadNum * tndSgBasicSize * headDim +  // 份数offset
@@ -2078,25 +2050,24 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::Bmm2FDDataCopyOut(const ExtraInfoMla &
         dataCopyParams.dstStride = 0;
         DataCopyPad(dst, tmp, dataCopyParams);
         outputQue1.FreeTensor(tmp);
-        return;
+    } else {
+        DataCopyExtParams dataCopyParams;
+        dataCopyParams.blockCount = dealRowCount;
+        dataCopyParams.blockLen = actualColumnCount * sizeof(T);
+        dataCopyParams.srcStride = (columnCount - actualColumnCount) / (BYTE_BLOCK / sizeof(T));
+        dataCopyParams.dstStride = 0;
+    
+        LocalTensor<T> tmp = outputQue1.AllocTensor<T>();
+        DataCopy(tmp, bmm2ResUb, columnCount * dealRowCount);
+        outputQue1.EnQue(tmp);
+        outputQue1.DeQue<T>();
+    
+        size_t base = (info.bIdx * qHeadNum + info.n2Idx * gSize) * splitKVNum * headDim;
+        // accumOutGm: batchQ * kvHeadNum * gSize * kvSplitPart_ * headDimAlign_
+        DataCopyPad(accumOutGm[base + s2IdxFD * gSize * actualColumnCount +
+                               startRow * actualColumnCount + mSizeVStart * actualColumnCount], tmp, dataCopyParams);
+        outputQue1.FreeTensor(tmp);
     }
-
-    DataCopyExtParams dataCopyParams;
-    dataCopyParams.blockCount = dealRowCount;
-    dataCopyParams.blockLen = actualColumnCount * sizeof(T);
-    dataCopyParams.srcStride = (columnCount - actualColumnCount) / (BYTE_BLOCK / sizeof(T));
-    dataCopyParams.dstStride = 0;
-
-    LocalTensor<T> tmp = outputQue1.AllocTensor<T>();
-    DataCopy(tmp, bmm2ResUb, columnCount * dealRowCount);
-    outputQue1.EnQue(tmp);
-    outputQue1.DeQue<T>();
-
-    size_t base = (info.bIdx * qHeadNum + info.n2Idx * gSize) * splitKVNum * headDim;
-    // accumOutGm: batchQ * kvHeadNum * gSize * kvSplitPart_ * headDimAlign_
-    DataCopyPad(accumOutGm[base + s2IdxFD * gSize * actualColumnCount +
-                           startRow * actualColumnCount + mSizeVStart * actualColumnCount], tmp, dataCopyParams);
-    outputQue1.FreeTensor(tmp);
 }
 
 template <typename IFAT>
@@ -2978,13 +2949,9 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CalcParams(uint
                 tensorBRopeCoreOffset += s2IdxFD * sInnerLoopSize * headDimRope;
             }
         } else if constexpr (LAYOUT_T == LAYOUT::TND) {
-            info.tndBIdxOffset = 0;
-            uint64_t tndBIdxRopeOffset = 0;
-            for (uint32_t b = 0; b < info.bIdx; b++) {
-                uint32_t actualSeqQ = GetTNDActualSeqLengths(actualSeqLengthsGmQ, b);
-                info.tndBIdxOffset += (actualSeqQ * qHeadNum * headDim);
-                tndBIdxRopeOffset += (actualSeqQ * qHeadNum * headDimRope);
-            }
+            uint32_t actualSeqQ = (info.bIdx <= 0) ? 0 : actualSeqLengthsGmQ.GetValue(info.bIdx - 1);
+            info.tndBIdxOffset = actualSeqQ * qHeadNum * headDim;
+            uint64_t tndBIdxRopeOffset = actualSeqQ * qHeadNum * headDimRope;
             tensorACoreOffset = info.tndBIdxOffset + (info.s1Idx * s1SizeSub * qHeadNum * headDim);
             tensorARopeCoreOffset = tndBIdxRopeOffset + (info.s1Idx * s1SizeSub * qHeadNum * headDimRope);
             tensorBCoreOffset = info.bIdx * kvSeqSize * kvHeadNum * headDim + info.n2Idx * headDim;
@@ -3431,10 +3398,12 @@ template <typename IFAT>
 __aicore__ inline uint64_t IncreFlashAttentionAttenPreloadMla<IFAT>::GetTNDActualSeqLengths(
     GlobalTensor<uint64_t> &actualSeqLengthsTND, int bIdx)
 {
-    if (bIdx <= 0) {
+    if (bIdx > 0) {
+        return actualSeqLengthsTND.GetValue(bIdx) - actualSeqLengthsTND.GetValue(bIdx - 1);
+    } else if (bIdx == 0) {
         return actualSeqLengthsTND.GetValue(0);
     } else {
-        return actualSeqLengthsTND.GetValue(bIdx) - actualSeqLengthsTND.GetValue(bIdx - 1);
+        return 0;
     }
 }
 

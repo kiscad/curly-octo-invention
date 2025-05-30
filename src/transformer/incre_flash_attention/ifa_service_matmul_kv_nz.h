@@ -358,7 +358,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::CopyInMm1BToL1(LocalTensor<KV_T>& bL
                                                                                 const ExtraInfoMla &info, uint32_t subNid, uint32_t subNSize)
 {
     uint64_t dStride = headDim;
-    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::TND) {
         dStride = headDim * kvHeadNum;
     }
     auto srcGm = keyGm[info.tensorBOffset + subNid * 64 * dStride];
@@ -370,7 +370,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::CopyInMm1BRopeToL1(LocalTensor<KV_T>
                                                                                     const ExtraInfoMla &info, uint32_t subNid, uint32_t subNSize)
 {
     uint64_t dStride = headDimRope;
-    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::TND) {
         dStride = headDimRope * kvHeadNum;
     }
     auto srcGm = kRopeGm[info.tensorBRopeOffset + 64 * subNid * dStride];
@@ -396,7 +396,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::CopyInMm1BToL1ForPA(
         DataCopy(bL1Tensor[copyStartRowCnt * blockElementCnt], keyGm[keyGmBaseOffset], intriParams);
     } else {
         uint64_t dStride = headDim;
-        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::TND) {
             dStride = headDim * kvHeadNum;
         }
 
@@ -442,7 +442,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::CopyInMm1BRopeToL1ForPA(
         DataCopy(bL1Tensor[copyStartRowCnt * blockElementCnt], kRopeGm[kRopeGmBaseOffset], intriParams);
     } else {
         uint64_t dStride = headDimRope;
-        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::TND) {
             dStride = headDimRope * kvHeadNum;
         }
 
@@ -535,7 +535,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::CopyInMm2BToL1(LocalTensor<KV_T> &bL
     uint32_t subKid, uint32_t kSplitSize, uint32_t subNid, uint32_t nSplitSize, uint32_t subKSize, uint32_t subNSize)
 {
     uint64_t dStride = headDim;
-    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::TND) {
         dStride = headDim * kvHeadNum;
     }
     // 拷贝 128 * 256
@@ -563,7 +563,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::CopyInMm2BToL1ForPA(LocalTensor<KV_T
         DataCopy(bL1Tensor[copyStartRowCnt * blockElementCnt], valueGm[valueGmBaseOffset + copyStartColumnCount * kvCacheBlockSize], intriParams);
     } else {
         uint64_t step = headDim;
-        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::TND) {
             step = headDim * kvHeadNum;
         }
 
@@ -744,7 +744,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm1(const ExtraInfoMla &info)
                     keyOffset += (uint64_t)(info.n2Idx * headDim * kvCacheBlockSize) + reaminRowCnt * blockElementCnt;
                     kRopeOffset += (uint64_t)(info.n2Idx * headDimRope * kvCacheBlockSize) + reaminRowCnt * blockElementCnt;
                 } else {
-                    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+                    if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::TND) {
                         keyOffset += (uint64_t)(info.n2Idx * headDim) + reaminRowCnt * headDim * kvHeadNum;
                         kRopeOffset += (uint64_t)(info.n2Idx * headDimRope) + reaminRowCnt * headDimRope * kvHeadNum;
                     } else {
@@ -899,7 +899,7 @@ __aicore__ inline void IfaMatmulKvNz<IFAT>::ComputeMm2(const ExtraInfoMla &info)
                         }
                         valueOffset += (uint64_t)(info.n2Idx * headDim * kvCacheBlockSize) + reaminRowCnt * blockElementCnt;
                     } else {
-                        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND) {
+                        if constexpr (LAYOUT_T == LAYOUT::BSH || LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::TND) {
                             valueOffset += (uint64_t)(info.n2Idx * headDim) + reaminRowCnt * headDim * kvHeadNum;
                         } else {
                             valueOffset += (uint64_t)(info.n2Idx * headDim * kvCacheBlockSize) + reaminRowCnt * headDim;
