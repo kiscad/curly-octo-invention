@@ -62,8 +62,8 @@ static aclnnStatus CheckNsaCompressWithCacheParam(const aclTensor *input, const 
     return ACLNN_SUCCESS;
 }
 
-static aclnnStatus Contiguous(const aclTensor *&input, const aclTensor *&weight, aclTensor *&outputCache,
-                              aclOpExecutor *executor)
+static aclnnStatus Contiguous(const aclTensor *&input, const aclTensor *&weight, const aclTensor *&blockTableOptional,
+                              aclTensor *&outputCache, aclOpExecutor *executor)
 {
     input = l0op::Contiguous(input, executor);
     CHECK_RET(input != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -73,6 +73,11 @@ static aclnnStatus Contiguous(const aclTensor *&input, const aclTensor *&weight,
 
     outputCache = const_cast<aclTensor *>(l0op::Contiguous(outputCache, executor));
     CHECK_RET(outputCache != nullptr, ACLNN_ERR_INNER_NULLPTR);
+
+    if (blockTableOptional != nullptr) {
+        blockTableOptional = l0op::Contiguous(blockTableOptional, executor);
+        CHECK_RET(blockTableOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    }
     return ACLNN_SUCCESS;
 }
 
@@ -128,7 +133,8 @@ aclnnNsaCompressWithCacheGetWorkspaceSize(const aclTensor *input, const aclTenso
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
-    CHECK_RET(Contiguous(input, weight, outputCache, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(Contiguous(input, weight, blockTableOptional, outputCache, l0Executor) == ACLNN_SUCCESS,
+              ACLNN_ERR_INNER_NULLPTR);
 
     // 调用L0接口
     auto l0NsaCompressWithCacheOuts = l0op::NsaCompressWithCache(

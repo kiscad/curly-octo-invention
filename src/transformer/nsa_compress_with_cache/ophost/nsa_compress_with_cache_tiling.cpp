@@ -42,11 +42,11 @@ static ge::graphStatus CheckParams(const gert::TilingContext *context)
 
 static bool IsEmptyInput(gert::TilingContext *context)
 {
-    auto inputShape = context->GetOutputShape(INPUT_INPUT_INDEX);
+    auto inputShape = context->GetInputShape(INPUT_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, inputShape, return false)
     auto weightShape = context->GetInputShape(WEIGHT_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, weightShape, return false)
-    auto outputCacheShape = context->GetInputShape(OUTPUT_CACHE_INPUT_INDEX);
+    auto outputCacheShape = context->GetOutputShape(OUTPUT_CACHE_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, outputCacheShape, return false)
 
     int64_t inputShapeSize = inputShape->GetStorageShape().GetShapeSize();
