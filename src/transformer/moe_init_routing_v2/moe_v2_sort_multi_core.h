@@ -56,7 +56,6 @@ private:
     MoeV2Mrgsort mrgsorter;
     MoeV2MrgsortParam mrgsortParam;
 
-    int64_t coreNum;
     int64_t blockIdx;
     int64_t srcWsIndex = 0;
 
