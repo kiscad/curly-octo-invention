@@ -137,7 +137,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
     this->InitInput(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
                     softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
     if ASCEND_IS_AIC {
-        if (this->cubeS1BaseSize <= 256 && this->dSize == 192) {
+        if (this->cubeS1BaseSize <= 256 && (this->dSize == 192 || this->dSize == 128|| this->dSize == 88 || this->dSize == 80)) {
             this->needL1Carry = true;
             this->bmm1L1Carry .SetSubBlockIdx(0);
             this->bmm1L1Carry .Init(&tiling->bmm1TilingData, tPipe);
