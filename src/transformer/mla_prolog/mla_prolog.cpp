@@ -17,17 +17,10 @@
 
 using namespace MlaProlog; 
 
-#ifdef __DAV_C220_CUBE__
-#define COPY_TILING_DATA_BASE_PARAMS(tiling)                                                                           \
-    GET_TILING_DATA_MEMBER(MlaPrologTilingData, baseParams, tilingDataIn, tiling);                                            \
-    const MlaPrologTilingData* __restrict tilingData = nullptr;                                                  \
-    const MlaPrologBaseParams *__restrict tilingDataBaseParams = &tilingDataIn;
-#else
 #define COPY_TILING_DATA_BASE_PARAMS(tiling)                                                                           \
     GET_TILING_DATA_MEMBER(MlaPrologTilingData, baseParams, tilingDataIn, tiling);                                     \
     const MlaPrologTilingData* __restrict tilingData = nullptr;                                                        \
     const MlaPrologBaseParams *__restrict tilingDataBaseParams = &tilingDataIn;
-#endif
 
 #define INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(templateClass, ...)                                                           \
     do {                                                                                                               \
@@ -35,7 +28,8 @@ using namespace MlaProlog;
         templateClass<MLAPType<__VA_ARGS__>> op(&pipe, tilingData, tilingDataBaseParams);                              \
         op.Init(tokenX, weightDq, weightUqQr, weightUk, weightDkvKr, rmsnormGammaCq, rmsnormGammaCkv, ropeSin,         \
                 ropeCos, cacheIndex, kvCacheOut, krCacheOut, dequantScaleX, dequantScaleWDq, dequantScaleWUqQr,        \
-                dequantScaleWDkvKr, quantScaleCkv, quantScaleCkr, smoothScalesCq, queryOut, queryRopeOut, workspace);  \
+                dequantScaleWDkvKr, quantScaleCkv, quantScaleCkr, smoothScalesCq, queryOut, queryRopeOut,              \
+                nullptr, workspace);                                                                                   \
         op.Process();                                                                                                  \
     } while (0)
 
@@ -65,31 +59,40 @@ extern "C" __global__ __aicore__ void mla_prolog(__gm__ uint8_t *tokenX, __gm__ 
 
     if (TILING_KEY_IS(10000000000000010)) {
         // input BF16, cache_mode BNSD
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t, CACHE_MODE::CACHE_MODE_BNSD, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false);
     } else if (TILING_KEY_IS(10000000000000011)) {
         // input BF16, cache_mode PA_BSND
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
     } else if (TILING_KEY_IS(10000000000000012)) {
         // input BF16, cache_mode PA_NZ
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
     } else if (TILING_KEY_IS(10000000000000020)) {
         // quant scenario MMQcQr量化, cache_mode BNSD
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, CACHE_MODE::CACHE_MODE_BNSD, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false);
     } else if (TILING_KEY_IS(10000000000000021)) {
         // quant scenario MMQcQr量化, cache_mode PA_BSND
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
     } else if (TILING_KEY_IS(10000000000000022)) {
         // quant scenario MMQcQr量化, cache_mode PA_NZ
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
     } else if (TILING_KEY_IS(10000000000000120)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode BNSD
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, CACHE_MODE::CACHE_MODE_BNSD, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false);
     } else if (TILING_KEY_IS(10000000000000121)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_BSND
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
     } else if (TILING_KEY_IS(10000000000000122)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ
-        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
     } else if (TILING_KEY_IS(10000000000010020)) {
         // quant scenario MMQcQr量化, cache_mode BNSD, enable group_compute_opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
@@ -138,5 +141,5 @@ extern "C" __global__ __aicore__ void mla_prolog(__gm__ uint8_t *tokenX, __gm__ 
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ, enable dequant opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
                                          CACHE_MODE::CACHE_MODE_PA_NZ, true, false);
-    } else {}
+    }
 }

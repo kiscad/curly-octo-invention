@@ -20,78 +20,130 @@
 
 namespace MlaProlog {
 
-/**
- * @brief DynamicQuant 只支持对单个batch的处理， row为1， col为512或1536
- * @param inputLocal 输入tensor，[B, S1, H]，dtype只支持fp32
- * @param smoothGm 输入smooth tensor， [H, ]，dtype只支持fp32
- * @param row 待处理的行数，对应S1
- * @param col 待处理的列数，对应H
- * @param shareTmpUb 临时buffer
- * @param outputScaleValue 当前行对应的deQuantScaleValue
- * @param outputLocal 输出tensor，[B, S1, H], dtype只支持int8
- */
+// T = mmQnOutputType -> bf16
+// C = dequantScaleQNopeType -> float
+// O = queryOutputType -> int8
+// scaleOut = rowMax(abs(x)) / 127
+// out = round(x / scaleOut)
+template <typename T, typename C, typename O>
+__aicore__ inline void DynamicQuantPerhead(const GlobalTensor<T>& inputGm,  uint64_t row, uint64_t col, LocalTensor<uint8_t>& shareTmpUb, 
+                                    const GlobalTensor<C>& scaleOutputGm, const GlobalTensor<O>& outputGm, uint64_t scaleOutStride, uint64_t queryOutStride) {
+    uint64_t subRow = row < 16 ? row : 16;          // 单次最大处理16行，可优化
+    uint64_t loopCnt = CeilDivT(row, subRow);
+    uint64_t lastSubRow = row - (loopCnt - 1) * subRow;
+    uint64_t computeSize = subRow * col;   // 16*512 = 8192
+    constexpr uint64_t blockAlign = ALIGN_BLOCK_SIZE / sizeof(C);
+    uint64_t brcbCnt = Align(subRow, blockAlign);
 
-// 只支持对单个batch的处理 row为1
-//  T1 = rmsNormCqOutputType;
-//  T2 = dynamicQuantCqSmoothType;
-//  T3 = dynamicQuantCqComputeType;
-//  T4 = dynamicQuantCqScaleType;
-//  T5 = dynamicQuantCqOutputType;
-template <typename T1, typename T2, typename C, typename S, typename O>
-__aicore__ inline void DynamicQuant(const LocalTensor<T1>& inputLocal, const GlobalTensor<T2>& smoothGm,
-                                    int64_t row, int64_t col, LocalTensor<uint8_t>& shareTmpUb,
-                                    float &outputScaleValue, LocalTensor<O>& outputLocal) {
-    int64_t cnt = row * col;
-    int64_t smoothLocalOffset = 2 * col + 8;
+    LocalTensor<T> inputHalf = shareTmpUb.ReinterpretCast<T>();
+    LocalTensor<C> inputLocal = inputHalf[computeSize].template ReinterpretCast<C>();
+    LocalTensor<C> inputCopy = inputLocal[computeSize];
+    LocalTensor<C> outputLocal = inputCopy[computeSize];
+    LocalTensor<C> maxInt8Tensor = outputLocal[computeSize];
+    LocalTensor<C> rowMaxBrcb = maxInt8Tensor[brcbCnt];
+    LocalTensor<C> scaleOutputLocal = rowMaxBrcb[brcbCnt * blockAlign];
+    LocalTensor<C> scaleBrcb = scaleOutputLocal[Align(row, blockAlign)];
 
-    // load smooth input [1, col]
-    LocalTensor<C> smoothLocal = shareTmpUb.ReinterpretCast<C>()[smoothLocalOffset];
-    DataCopyExtParams copyParams{1, static_cast<uint32_t>(col * sizeof(T2)), 0, 0, 0};
-    DataCopyPadExtParams<T2> padParams{false, 0, 0, 0};
-    DataCopyPad(smoothLocal, smoothGm, copyParams, padParams);
-    SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
-    WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    Duplicate(maxInt8Tensor, static_cast<C>(127.0), subRow);
+    pipe_barrier(PIPE_V);
 
-    LocalTensor<C> xSmoothLocal = shareTmpUb.ReinterpretCast<C>();
-    LocalTensor<C> xScaleLocal = xSmoothLocal[col];
-    // Calc: xSmoothLocal = inputLocal * smoothLocal, xSmoothLocal shape is [1, col]
-    Mul(xSmoothLocal, inputLocal, smoothLocal, cnt);
+    constexpr uint32_t EVENT_V_MTE2_0 = EVENT_ID0;
+    constexpr uint32_t EVENT_MTE3_V_0 = EVENT_ID0;
+    constexpr uint32_t EVENT_MTE3_V_1 = EVENT_ID3;
+    SetFlag<HardEvent::V_MTE2>(EVENT_V_MTE2_0);
+    SetFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_0);
+    SetFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_1);
+
+    WaitFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_0);
+    // (queryOutStride - col) / (ALIGN_BLOCK_SIZE / sizeof(O)) = (N * Hckv - Hckv) / 4 <= 65536
+    //  ==>  N - 1 <= 65536 * 4 / 512 = 512, 此处限制N不能超过512，后续要在tiling里面加拦截
+    DataCopyParams outParams;
+    outParams.blockLen = col / (ALIGN_BLOCK_SIZE / sizeof(O));
+    outParams.blockCount = subRow;
+    outParams.dstStride = (queryOutStride - col) / (ALIGN_BLOCK_SIZE / sizeof(O));
+    outParams.srcStride = 0;
+
+    DataCopyParams inputParams;
+    inputParams.blockLen = col / (ALIGN_BLOCK_SIZE / sizeof(T));
+    inputParams.blockCount = subRow;
+    inputParams.dstStride = 0;
+    inputParams.srcStride = (queryOutStride - col) / (ALIGN_BLOCK_SIZE / sizeof(T));
+
+    uint64_t inputGmOffset = 0;
+    uint64_t scaleOffset = 0;
+    for (uint64_t loopIdx = 0; loopIdx < loopCnt; loopIdx++) {
+        if ((loopIdx == loopCnt - 1) && (lastSubRow != subRow)) {
+            subRow = lastSubRow;
+            computeSize = subRow * col;
+            outParams.blockCount = subRow;
+            inputParams.blockCount = subRow;
+        }
+
+        WaitFlag<HardEvent::V_MTE2>(EVENT_V_MTE2_0);
+        DataCopy(inputHalf, inputGm[inputGmOffset], inputParams);
+        SetFlag<HardEvent::MTE2_V>(EVENT_V_MTE2_0);
+        WaitFlag<HardEvent::MTE2_V>(EVENT_V_MTE2_0);
+
+        Cast(inputLocal, inputHalf, RoundMode::CAST_NONE, computeSize);
+        SetFlag<HardEvent::V_MTE2>(EVENT_V_MTE2_0);
+        pipe_barrier(PIPE_V);
+
+        // abs(x)
+        Abs(inputCopy, inputLocal, computeSize);
+        pipe_barrier(PIPE_V);
+
+        // rowMax(abs(x)
+        WaitFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_1);
+        RowMax(inputCopy, inputCopy, subRow, col, col);
+        pipe_barrier(PIPE_V);
+
+        // scaleOut = rowMax(abs(x)) / 127
+        Div(scaleOutputLocal[scaleOffset], inputCopy, maxInt8Tensor, subRow);
+
+        // 1 / scaleOut = 127 / rowMax(abs(x))
+        Div(inputCopy, maxInt8Tensor, inputCopy, subRow);
+        pipe_barrier(PIPE_V);
+
+        Brcb(rowMaxBrcb, inputCopy, CeilDivT(subRow, blockAlign), {1, blockAlign});
+        pipe_barrier(PIPE_V);
+
+        // x * 1/scaleOut
+        RowMuls(outputLocal, inputLocal, rowMaxBrcb, subRow, col, col);
+        pipe_barrier(PIPE_V);
+
+        // float -> half -> int
+        LocalTensor<half> tmpf16Ub = outputLocal.template ReinterpretCast<half>();
+        Cast(tmpf16Ub, outputLocal, AscendC::RoundMode::CAST_ROUND, computeSize);
+        pipe_barrier(PIPE_V);
+
+        // out = round(x / scaleOut)
+        LocalTensor<O> tmpMMResCastTensor = outputLocal.template ReinterpretCast<O>();
+        Cast(tmpMMResCastTensor, tmpf16Ub, AscendC::RoundMode::CAST_ROUND, computeSize);
+        SetFlag<HardEvent::V_MTE3>(EVENT_MTE3_V_1);
+        WaitFlag<HardEvent::V_MTE3>(EVENT_MTE3_V_1);
+
+        DataCopy(outputGm[inputGmOffset], tmpMMResCastTensor,  outParams);
+        SetFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_1);
+        inputGmOffset += subRow * queryOutStride;
+        scaleOffset += subRow;
+    }
+    Brcb(scaleBrcb, scaleOutputLocal, CeilDivT(row, blockAlign), {1, blockAlign});
     pipe_barrier(PIPE_V);
-    // Calc: xScaleLocal = Abs(xSmoothLocal), xSmoothLocal shape is [1, col]
-    Abs(xScaleLocal, xSmoothLocal, cnt);
-    pipe_barrier(PIPE_V);
-    // Do Inplace ReduceMax: xScaleLocal[0] stores maxRowValue(xScaleLocal)
-    // 64 = fp32 element nums per repeat; calcNum >> 6 = calcNum / 64;
-    uint64_t repeatTimes = static_cast<uint64_t>(cnt) >> 6;
-    Max(xScaleLocal, xScaleLocal[64], xScaleLocal, 64, repeatTimes - 1, {1, 1, 1, 0, 8, 0});
-    pipe_barrier(PIPE_V);
-    WholeReduceMax(xScaleLocal, xScaleLocal, 64, 1, 8, 1, 8);
-    pipe_barrier(PIPE_V);
-    // Construct: maxInt8Tensor = [127.0, 127.0, ..., 127.0], maxInt8Tensor shape is [1, 8]
-    LocalTensor<C> maxInt8Tensor = shareTmpUb.ReinterpretCast<C>()[2 * col];
-    Duplicate<C>(maxInt8Tensor, static_cast<C>(127.0), 8);
-    pipe_barrier(PIPE_V);
-    // Calc: xScaleLocal[0] = 127.0 / xScaleLocal[0]
-    Div(xScaleLocal, maxInt8Tensor, xScaleLocal, 8);
-    SetFlag<HardEvent::V_S>(EVENT_ID1);
-    WaitFlag<HardEvent::V_S>(EVENT_ID1);
-    // Calc: deQuantScaleLocal[rowIdx] = 1 / scaleRecip
-    C scaleRecip = xScaleLocal.GetValue(0);
-    outputScaleValue = 1 / scaleRecip;
-    // Calc: xSmoothLocal = xSmoothLocal * scaleRecip
-    Muls(xSmoothLocal, xSmoothLocal, scaleRecip, cnt);
-    pipe_barrier(PIPE_V);
-    // Calc: outputLocal = CastFloatToInt8(smoothLocal) [CastPath: float->int32->half->int8]
-    LocalTensor<int32_t> tempInt32 = shareTmpUb.ReinterpretCast<int32_t>();
-    LocalTensor<half> tempHalf = shareTmpUb.ReinterpretCast<half>();
-    Cast(tempInt32, xSmoothLocal, RoundMode::CAST_RINT, cnt);
-    pipe_barrier(PIPE_V);
-    SetDeqScale(static_cast<half>(1.0));
-    pipe_barrier(PIPE_V);
-    Cast(tempHalf, tempInt32, RoundMode::CAST_ROUND, cnt);
-    pipe_barrier(PIPE_V);
-    Cast(outputLocal, tempHalf, RoundMode::CAST_TRUNC, cnt);
-    pipe_barrier(PIPE_V);
+
+    SetFlag<HardEvent::V_MTE3>(EVENT_MTE3_V_0);
+    WaitFlag<HardEvent::V_MTE3>(EVENT_MTE3_V_0);
+
+    DataCopyParams scaleOutCopyParams;
+    scaleOutCopyParams.blockCount = row;
+    scaleOutCopyParams.blockLen = sizeof(C);
+    scaleOutCopyParams.srcStride = 0;
+    scaleOutCopyParams.dstStride = (scaleOutStride - 1) * sizeof(C);
+    DataCopyPad(scaleOutputGm, scaleBrcb, scaleOutCopyParams);
+    SetFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_0);
+
+    WaitFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_0);
+    WaitFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_1);
+    WaitFlag<HardEvent::V_MTE2>(EVENT_V_MTE2_0);
 }
 
 }

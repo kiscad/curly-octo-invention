@@ -457,6 +457,15 @@ src/transformer/mla_prolog/service_rotary_position_embedding.h
 src/transformer/mla_prolog/service_scatter_cache.h
 src/transformer/mla_prolog/service_dequant.h
 src/transformer/mla_prolog/service_dynamic_quant.h
+src/transformer/mla_prolog_v2/mla_prolog_v2.cpp
+src/transformer/mla_prolog_v2/ophost/fallback_mla_prolog_v2.cpp
+src/transformer/mla_prolog_v2/ophost/mla_prolog_v2_def.cpp
+src/transformer/mla_prolog_v2/ophost/mla_prolog_v2_proto.cpp
+src/transformer/mla_prolog_v2/ophost/mla_prolog_v2_tiling_register.cc
+src/transformer/mla_prolog_v2/ophost/aclnn_mla_prolog_v2.h
+src/transformer/mla_prolog_v2/ophost/aclnn_mla_prolog_v2.cpp
+src/transformer/mla_prolog_v2/ophost/aclnn_mla_prolog_v2_weight_nz.h
+src/transformer/mla_prolog_v2/ophost/aclnn_mla_prolog_v2_weight_nz.cpp
 src/transformer/nsa_select_attention_infer/ophost/nsa_select_attention_infer_def.cpp
 src/transformer/nsa_select_attention_infer/ophost/nsa_select_attention_infer_proto.cpp
 src/transformer/nsa_select_attention_infer/ophost/aclnn_nsa_select_attention_infer.cpp

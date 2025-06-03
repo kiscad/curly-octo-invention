@@ -279,6 +279,18 @@ src:
             options:
               - mla_prolog
 
+    mla_prolog_v2:
+      module: True
+      src:
+        - src/transformer/mla_prolog_v2
+      tests:
+        ut:
+          ops_test:
+            src:
+              - tests/ut/ops_test/src/transformer/mla_prolog_v2
+            options:
+              - mla_prolog_v2
+
     moe_init_routing_v2:
       module: True
       src:

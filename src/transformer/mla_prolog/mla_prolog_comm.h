@@ -23,16 +23,6 @@
 #include "lib/matrix/matmul/tiling.h"
 
 using namespace AscendC;
-using AscendC::AIC;
-using AscendC::AIV;
-using AscendC::GlobalTensor;
-using AscendC::LocalTensor;
-using AscendC::SetFlag;
-using AscendC::ShapeInfo;
-using AscendC::SoftmaxConfig;
-using AscendC::WaitFlag;
-using matmul::Matmul;
-using matmul::MatmulType;
 
 #define USE_MM_API_MLAP
 
@@ -49,8 +39,14 @@ enum CACHE_MODE {
     CACHE_MODE_PA_BS = 3,
 };
 
+constexpr uint64_t BYTE_BLOCK = 32UL;
 constexpr uint8_t ALIGN_BLOCK_SIZE = 32; // 32B对齐
 constexpr uint32_t BLOCK_CUBE_SIZE = 16; // L1上m轴16对齐
+constexpr uint32_t REPEAT_BLOCK_BYTE = 256;
+constexpr uint32_t REPEAT_STRIDE_UP_BOUND = 256;  // repeat stride 不能超过256
+constexpr uint32_t FP32_BLOCK_ELEMENT_NUM = ALIGN_BLOCK_SIZE / sizeof(float);
+constexpr uint32_t FP16_BLOCK_ELEMENT_NUM = ALIGN_BLOCK_SIZE / sizeof(half);
+constexpr uint32_t FP32_REPEAT_ELEMENT_NUM = REPEAT_BLOCK_BYTE / sizeof(float);
 
 #ifdef ENABLE_DUMP_DATA
 #define DO_DUMP_DATA(srcTensor, id, len) AscendC::DumpTensor(srcTensor, id, len)
@@ -86,23 +82,164 @@ constexpr uint32_t BLOCK_CUBE_SIZE = 16; // L1上m轴16对齐
 #define MM3_DEQUANT_EVENT 0X4
 #define DEQUANT_MM4_EVENT 0X5
 
+template <typename T>
+__aicore__ inline void RowMuls(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
+                               uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
+{
+    // muls by row, 每行的元素乘以相同的元素
+    // dstUb[i, (j * 8) : (j * 8 + 7)] = src0Ub[i, (j * 8) : (j * 8 + 7)] * src1Ub[i, 0 : 7]
+    // src0Ub:[dealRowCount, columnCount] src1Ub:[dealRowCount, FP32_BLOCK_ELEMENT_NUM] dstUb:[dealRowCount,
+    // columnCount]
+    // dealRowCount is repeat times, must be less 256
+    uint32_t repeatElementNum = FP32_REPEAT_ELEMENT_NUM;
+    uint32_t blockElementNum = FP32_BLOCK_ELEMENT_NUM;
+
+    if constexpr (std::is_same<T, half>::value) {
+        // 此限制由于每个repeat至多连续读取256B数据
+        repeatElementNum = FP32_REPEAT_ELEMENT_NUM * 2; // 256/4 * 2=128
+        blockElementNum = FP32_BLOCK_ELEMENT_NUM * 2; // 32/4 * 2 = 16
+    }
+
+    // 每次只能连续读取256B的数据进行计算，故每次只能处理256B/sizeof(dType)=
+    // 列方向分dLoop次，每次处理8列数据
+    uint32_t dLoop = actualColumnCount / repeatElementNum;
+    uint32_t dRemain = actualColumnCount % repeatElementNum;
+    // REPEAT_STRIDE_UP_BOUND=256， 此限制由于src0RepStride数据类型为uint8之多256个datablock间距
+    if (columnCount < REPEAT_STRIDE_UP_BOUND * blockElementNum) {
+        BinaryRepeatParams repeatParams;
+        repeatParams.src0BlkStride = 1;
+        repeatParams.src1BlkStride = 0;
+        repeatParams.dstBlkStride = 1;
+        repeatParams.src0RepStride = columnCount / blockElementNum;
+        repeatParams.src1RepStride = 1;
+        repeatParams.dstRepStride = columnCount / blockElementNum;
+
+        // 如果以列为repeat所处理的次数小于行处理次数，则以列方式处理。反之则以行进行repeat处理
+        if (dLoop <= dealRowCount) {
+            uint32_t offset = 0;
+            for (uint32_t i = 0; i < dLoop; i++) {
+                Mul(dstUb[offset], src0Ub[offset], src1Ub, repeatElementNum, dealRowCount, repeatParams);
+                offset += repeatElementNum;
+            }
+        } else {
+            BinaryRepeatParams columnRepeatParams;
+            columnRepeatParams.src0BlkStride = 1;
+            columnRepeatParams.src1BlkStride = 0;
+            columnRepeatParams.dstBlkStride = 1;
+            columnRepeatParams.src0RepStride = 8; // 列方向上两次repeat起始地址间隔dtypeMask=64个元素，即8个block
+            columnRepeatParams.src1RepStride = 0;
+            columnRepeatParams.dstRepStride = 8; // 列方向上两次repeat起始地址间隔dtypeMask=64个元素，即8个block
+            for (uint32_t i = 0; i < dealRowCount; i++) {
+                Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * blockElementNum], repeatElementNum,
+                    dLoop, columnRepeatParams);
+            }
+        }
+
+        // 最后一次完成[dealRowCount, dRemain] * [dealRowCount, blockElementNum] 只计算有效部分
+        if (dRemain > 0) {
+            Mul(dstUb[dLoop * repeatElementNum], src0Ub[dLoop * repeatElementNum], src1Ub, dRemain, dealRowCount,
+                repeatParams);
+        }
+    } else {
+        BinaryRepeatParams repeatParams;
+        repeatParams.src0RepStride = 8; // 每个repeat为256B数据，正好8个datablock
+        repeatParams.src0BlkStride = 1;
+        repeatParams.src1RepStride = 0;
+        repeatParams.src1BlkStride = 0;
+        repeatParams.dstRepStride = 8;
+        repeatParams.dstBlkStride = 1;
+        // 每次计算一行，共计算dealRowCount行
+        for (uint32_t i = 0; i < dealRowCount; i++) {
+            // 计算一行中的dLoop个repeat, 每个repeat计算256/block_size 个data_block
+            Mul(dstUb[i * columnCount], src0Ub[i * columnCount], src1Ub[i * blockElementNum],
+                repeatElementNum, dLoop, repeatParams);
+            //  计算一行中的尾块
+            if (dRemain > 0) {
+                Mul(dstUb[i * columnCount + dLoop * repeatElementNum], src0Ub[i * columnCount + dLoop * repeatElementNum],
+                    src1Ub[i * blockElementNum], dRemain, 1, repeatParams);
+            }
+        }
+    }
+}
+
+
+__aicore__ inline void RowMax(LocalTensor<float> &dstUb, LocalTensor<float> &srcUb, uint32_t dealRowCount,
+                              uint32_t columnCount, uint32_t actualColumnCount)
+{
+    // max by row, 按行求最大值
+    // dstUb[i] = max(srcUb[i, :])
+    // src0Ub:[dealRowCount, columnCount] dstUb:[1, dealRowCount]
+    uint32_t dtypeMask = FP32_REPEAT_ELEMENT_NUM;
+    uint32_t blockCount = actualColumnCount / dtypeMask;
+    uint32_t remain = actualColumnCount % dtypeMask;
+
+    BinaryRepeatParams repeatParamsMax;
+    repeatParamsMax.src0BlkStride = 1;
+    repeatParamsMax.src1BlkStride = 1;
+    repeatParamsMax.dstBlkStride = 1;
+    repeatParamsMax.src0RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+    repeatParamsMax.src1RepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+    repeatParamsMax.dstRepStride = columnCount / FP32_BLOCK_ELEMENT_NUM;
+    if (blockCount > 0 && remain > 0) {
+        Max(srcUb, srcUb, srcUb[blockCount * dtypeMask], remain, dealRowCount, repeatParamsMax);
+        pipe_barrier(PIPE_V);
+    }
+
+    for (uint32_t loopCount = blockCount / 2; loopCount > 0; loopCount = blockCount / 2) { // 2: 每次处理2个block
+        blockCount = (blockCount + 1) / 2; // 2: 每次处理2个block
+        for (uint32_t j = 0; j < loopCount; j++) {
+            Max(srcUb[j * dtypeMask], srcUb[j * dtypeMask], srcUb[(j + blockCount) * dtypeMask], dtypeMask,
+                dealRowCount, repeatParamsMax);
+        }
+        pipe_barrier(PIPE_V);
+    }
+
+    WholeReduceMax(dstUb, srcUb, (actualColumnCount < dtypeMask) ? actualColumnCount : dtypeMask, dealRowCount, 1, 1,
+                   columnCount / FP32_BLOCK_ELEMENT_NUM, ReduceOrder::ORDER_ONLY_VALUE);
+}
+
+/*
+                                非量化                半量化              半量化+kv量化         全量化(kv非量化)        全量化(kv量化)
+  mmInputType                 bfloat16_t            bfloat16_t            bfloat16_t              int8_t                int8_t
+  mmQcQrInputType             bfloat16_t              int8_t                int8_t                int8_t                int8_t
+  mmQnInputType               bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t
+  mmCqOutputType              bfloat16_t            bfloat16_t            bfloat16_t              int32_t               int32_t
+  mmCkvKrOutputType           bfloat16_t            bfloat16_t            bfloat16_t              int32_t               int32_t
+  mmQcQrOutputType            bfloat16_t              int32_t               int32_t               int32_t               int32_t
+  mmQnOutputType              bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t
+  rmsNormGammaType            bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t
+  rmsNormComputType             float                 float                 float                 float                 float
+  rmsNormCqOutputType         bfloat16_t              int8_t                int8_t                int8_t                int8_t
+  rmsNormCkvOutputType        bfloat16_t            bfloat16_t              int8_t              bfloat16_t              int8_t
+  ropeSinCosType              bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t
+  ropeComputType                float                 float                 float                 float                 float
+  ropeOutputType              bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t            bfloat16_t
+  kvCacheType                 bfloat16_t            bfloat16_t              int8_t              bfloat16_t              int8_t
+  krCacheType                 bfloat16_t            bfloat16_t              int8_t              bfloat16_t            bfloat16_t
+  dequantScaleQNopeType         float                 float                 float                 float                 float
+  cacheMode               BNSD/PA_BSND/PA_NZ    BNSD/PA_BSND/PA_NZ    BNSD/PA_BSND/PA_NZ    BNSD/PA_BSND/PA_NZ    BNSD/PA_BSND/PA_NZ
+  enableDequantOpt              false               true/false           true/false             true/false           true/false
+  enableGroupDequantOpt         false               true/false           true/false               false                false
+*/
 template <typename X_T, typename W_T, typename C_T, CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
 struct MLAPType {
-    using mmInputType = bfloat16_t;        // tokenX的类型与weight的类型一致
+    using mmInputType = bfloat16_t;           // tokenX的类型与weight的类型一致
     using mmQcQrInputType = bfloat16_t;
-    using mmQnInputType = bfloat16_t;      // matmul计算Qn的输入类型
-    using mmCqOutputType = bfloat16_t;     // matmul计算Cq的输出类型
-    using mmCkvKrOutputType = bfloat16_t;  // matmul计算CkvKr的输出类型
-    using mmQcQrOutputType = bfloat16_t;   // matmul计算QcQr的输出类型
-    using mmQnOutputType = bfloat16_t;     // matmul计算Qn的输出类型
-    using rmsNormGammaType = bfloat16_t;   // gamma的输入类型
-    using rmsNormComputType = float;       //
-    using rmsNormCqOutputType = bfloat16_t;   //
-    using rmsNormCkvOutputType = bfloat16_t;  //
-    using ropeSinCosType = bfloat16_t;     // sin cos的输入类型
+    using mmQnInputType = bfloat16_t;         // matmul计算Qn的输入类型
+    using mmCqOutputType = bfloat16_t;        // matmul计算Cq的输出类型
+    using mmCkvKrOutputType = bfloat16_t;     // matmul计算CkvKr的输出类型
+    using mmQcQrOutputType = bfloat16_t;      // matmul计算QcQr的输出类型
+    using mmQnOutputType = bfloat16_t;        // matmul计算Qn的输出类型
+    using rmsNormGammaType = bfloat16_t;      // gamma的输入类型
+    using rmsNormComputType = float;
+    using rmsNormCqOutputType = bfloat16_t;
+    using rmsNormCkvOutputType = bfloat16_t;
+    using ropeSinCosType = bfloat16_t;        // sin cos的输入类型
     using ropeComputType = float;
-    using ropeOutputType = bfloat16_t;     // 
-    using cacheType = bfloat16_t;          // query query_rope kvcache krcahe的类型一致
+    using ropeOutputType = bfloat16_t;
+    using kvCacheType = bfloat16_t;           // kvcache的类型
+    using krCacheType = bfloat16_t;           // krcache的类型
+    using dequantScaleQNopeType = float;      // dequantScaleQNope的类型
     static constexpr CACHE_MODE cacheMode = C_M;
     static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
     static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
@@ -110,21 +247,23 @@ struct MLAPType {
 
 template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
 struct MLAPType<bfloat16_t, int8_t, bfloat16_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, Args...> {
-    using mmInputType = bfloat16_t;         // tokenX的类型与weight的类型一致
+    using mmInputType = bfloat16_t;           // tokenX的类型与weight的类型一致
     using mmQcQrInputType = int8_t;
-    using mmQnInputType = bfloat16_t;       // matmul计算Qn的输入类型，量化场景与mmInputType不一致
-    using mmCqOutputType = bfloat16_t;      // matmul计算Cq的输出类型
-    using mmCkvKrOutputType = bfloat16_t;   // matmul计算CkvKr的输出类型
-    using mmQcQrOutputType = int32_t;    // matmul计算QcQr的输出类型
-    using mmQnOutputType = bfloat16_t;      // matmul计算Qn的输出类型
-    using rmsNormGammaType = bfloat16_t;    // gamma的输入类型
-    using rmsNormComputType = float;  //
-    using rmsNormCqOutputType = int8_t; // 支持量化
+    using mmQnInputType = bfloat16_t;         // matmul计算Qn的输入类型，量化场景与mmInputType不一致
+    using mmCqOutputType = bfloat16_t;        // matmul计算Cq的输出类型
+    using mmCkvKrOutputType = bfloat16_t;     // matmul计算CkvKr的输出类型
+    using mmQcQrOutputType = int32_t;         // matmul计算QcQr的输出类型
+    using mmQnOutputType = bfloat16_t;        // matmul计算Qn的输出类型
+    using rmsNormGammaType = bfloat16_t;      // gamma的输入类型
+    using rmsNormComputType = float;
+    using rmsNormCqOutputType = int8_t;       // 支持量化
     using rmsNormCkvOutputType = bfloat16_t;  // 这里有量化和不量化两种
-    using ropeSinCosType = bfloat16_t;      // sin cos的输入类型
+    using ropeSinCosType = bfloat16_t;        // sin cos的输入类型
     using ropeComputType = float;   
-    using ropeOutputType = bfloat16_t;      // 量化和不量化两种
-    using cacheType = bfloat16_t;           // query query_rope kvcache krcahe的类型一致  量化和不量化两种
+    using ropeOutputType = bfloat16_t;        // 量化和不量化两种
+    using kvCacheType = bfloat16_t;           // kvcache的类型
+    using krCacheType = bfloat16_t;           // krcache的类型
+    using dequantScaleQNopeType = float;      // dequantScaleQNope的类型
     static constexpr CACHE_MODE cacheMode = C_M;
     static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
     static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
@@ -137,22 +276,70 @@ struct MLAPType<bfloat16_t, int8_t, int8_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROU
     using mmQnInputType = bfloat16_t;       // matmul计算Qn的输入类型，量化场景与mmInputType不一致
     using mmCqOutputType = bfloat16_t;      // matmul计算Cq的输出类型
     using mmCkvKrOutputType = bfloat16_t;   // matmul计算CkvKr的输出类型
-    using mmQcQrOutputType = int32_t;    // matmul计算QcQr的输出类型
+    using mmQcQrOutputType = int32_t;       // matmul计算QcQr的输出类型
     using mmQnOutputType = bfloat16_t;      // matmul计算Qn的输出类型
     using rmsNormGammaType = bfloat16_t;    // gamma的输入类型
-    using rmsNormComputType = float;  //
-    using rmsNormCqOutputType = int8_t; // 支持量化
-    using rmsNormCkvOutputType = int8_t;  // 这里有量化和不量化两种
+    using rmsNormComputType = float;
+    using rmsNormCqOutputType = int8_t;     // 支持量化
+    using rmsNormCkvOutputType = int8_t;    // 这里有量化和不量化两种
     using ropeSinCosType = bfloat16_t;      // sin cos的输入类型
-    using ropeComputType = float;   
+    using ropeComputType = float;
     using ropeOutputType = bfloat16_t;      // 量化和不量化两种
-    using ropeKroutputType = int8_t;
-    using cacheType = int8_t;           // query query_rope kvcache krcahe的类型一致  量化和不量化两种
+    using kvCacheType = int8_t;             // kvcache的类型
+    using krCacheType = int8_t;             // krcache的类型
+    using dequantScaleQNopeType = float;    // dequantScaleQNope的类型
     static constexpr CACHE_MODE cacheMode = C_M;
     static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
     static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
 };
 
+template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
+struct MLAPType<int8_t, int8_t, bfloat16_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, Args...> {
+    using mmInputType = int8_t;               // tokenX的类型与weight的类型一致
+    using mmQcQrInputType = int8_t;
+    using mmQnInputType = bfloat16_t;         // matmul计算Qn的输入类型，量化场景与mmInputType不一致
+    using mmCqOutputType = int32_t;           // matmul计算Cq的输出类型
+    using mmCkvKrOutputType = int32_t;        // matmul计算CkvKr的输出类型
+    using mmQcQrOutputType = int32_t;         // matmul计算QcQr的输出类型
+    using mmQnOutputType = bfloat16_t;        // matmul计算Qn的输出类型
+    using rmsNormGammaType = bfloat16_t;      // gamma的输入类型
+    using rmsNormComputType = float;
+    using rmsNormCqOutputType = int8_t;       // 支持量化
+    using rmsNormCkvOutputType = bfloat16_t;  // 这里有量化和不量化两种
+    using ropeSinCosType = bfloat16_t;        // sin cos的输入类型
+    using ropeComputType = float;
+    using ropeOutputType = bfloat16_t;        // 量化和不量化两种
+    using kvCacheType = bfloat16_t;           // kvcache的类型
+    using krCacheType = bfloat16_t;           // krcache的类型
+    using dequantScaleQNopeType = float;      // dequantScaleQNope的类型
+    static constexpr CACHE_MODE cacheMode = C_M;
+    static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
+    static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
+};
+
+template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
+struct MLAPType<int8_t, int8_t, int8_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, Args...> {
+    using mmInputType = int8_t;               // tokenX的类型与weight的类型一致
+    using mmQcQrInputType = int8_t;
+    using mmQnInputType = bfloat16_t;         // matmul计算Qn的输入类型，量化场景与mmInputType不一致
+    using mmCqOutputType = int32_t;           // matmul计算Cq的输出类型
+    using mmCkvKrOutputType = int32_t;        // matmul计算CkvKr的输出类型
+    using mmQcQrOutputType = int32_t;         // matmul计算QcQr的输出类型
+    using mmQnOutputType = bfloat16_t;        // matmul计算Qn的输出类型
+    using rmsNormGammaType = bfloat16_t;      // gamma的输入类型
+    using rmsNormComputType = float;
+    using rmsNormCqOutputType = int8_t;       // 支持量化
+    using rmsNormCkvOutputType = int8_t;      // 这里有量化和不量化两种
+    using ropeSinCosType = bfloat16_t;        // sin cos的输入类型
+    using ropeComputType = float;
+    using ropeOutputType = bfloat16_t;        // 量化和不量化两种
+    using kvCacheType = int8_t;               // kvcache的类型
+    using krCacheType = bfloat16_t;           // krcache的类型
+    using dequantScaleQNopeType = float;      // dequantScaleQNope的类型
+    static constexpr CACHE_MODE cacheMode = C_M;
+    static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
+    static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
+};
 #ifdef USE_MM_API_MLAP
 
 using MMParams = struct MMParams {

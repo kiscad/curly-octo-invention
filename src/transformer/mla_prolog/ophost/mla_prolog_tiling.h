@@ -65,6 +65,7 @@ constexpr uint32_t QUERY_OUTPUT_INDEX = 0;
 constexpr uint32_t QUERY_ROPE_OUTPUT_INDEX = 1;
 constexpr uint32_t KV_CACHE_OUT_OUTPUT_INDEX = 2;
 constexpr uint32_t KR_CACHE_OUT_OUTPUT_INDEX = 3;
+constexpr uint32_t DEQUANT_SCALE_Q_NOPE_OUTPUT_INDEX = 4;
 
 // ATTR
 constexpr uint32_t RMS_NORM_EPSILON_CQ_ATTR_INDEX = 0;
@@ -163,6 +164,7 @@ constexpr uint64_t MLA_PROLOG_ENABLE_GROUP_COMPUTE_OPT_OFFSET = uint64_t(10000UL
 
 struct MlaPrologContext {
     const char *opName;
+    const char *opType;
     fe::PlatFormInfos *platformInfo;
     RequiredParaInfo tokenX;
     RequiredParaInfo weightDq;
@@ -187,6 +189,7 @@ struct MlaPrologContext {
     RequiredParaInfo queryRope;
     RequiredParaInfo kvCacheOut;
     RequiredParaInfo krCacheOut;
+    RequiredParaInfo dequantScaleQNope;
 
     const float *rmsNormEspilonCq;
     const float *rmsNormEspilonCkv;
@@ -212,6 +215,7 @@ public:
 
 private:
     ge::graphStatus GetNpuInfo();
+    ge::graphStatus SetScenarioFlag();
     ge::graphStatus CheckAllInputInfo();
     ge::graphStatus CheckRequiresParams();
     ge::graphStatus CheckDataType();
@@ -266,18 +270,20 @@ private:
     float reciprocalCkv_ = 0.00001f;
     float epsilonCkv_ = 1.0;
     CACHE_MODE cacheMode_ = CACHE_MODE_BNSD;
-    bool enableDequantOpt_ = false;
 
     ge::DataType mmDateType_ = ge::DT_BF16;
     uint32_t weightDqAxisSize_ = 0;
     uint32_t weightUqQrAxisSize_ = 0;
     uint32_t weightDkvKrAxisSize_ = 0;
     uint32_t fixAxisSize_ = 16;
-    bool batchSeqFusedFlag_ = false;       // BS合轴标记
-    bool kvCacheQuantFlag_ = false;        // KVcache量化标记
-    bool qcQrPerTokenQuant_ = false;       // mmQcQr量化标记
-    bool cqCkvKrPerTokenQuant_ = false;    // mmCq mmCkvkr量化标记
-    bool enableGroupComputeOpt_ = false;   // 低时延场景算力分组标记
+    bool batchSeqFusedFlag_ = false;        // BS合轴标记
+    bool kvCacheQuantFlag_ = false;         // KVcache量化标记
+    bool qcQrPerTokenQuant_ = false;        // mmQcQr量化标记
+    bool cqCkvKrPerTokenQuant_ = false;     // mmCq mmCkvkr量化标记
+    bool enableDequantOpt_ = false;
+    bool enableGroupComputeOpt_ = false;    // 低延时场景算例分组标记
+    bool isQuantCkvFlag_ = false;           // 全量化标记
+    bool isV1Flag_ = false;                 // 是否是V1接口标记
 
     size_t ubSize_ = 0;
     size_t l1Size_ = 0;
