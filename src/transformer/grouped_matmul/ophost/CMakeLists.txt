@@ -55,7 +55,6 @@ target_include_directories(optiling PRIVATE
 
 target_sources(opsproto PRIVATE
         grouped_matmul_proto.cpp
-        grouped_matmul_proto_quant_checker.cpp
 )
 
 file(GLOB _GMM_Aclnn_header

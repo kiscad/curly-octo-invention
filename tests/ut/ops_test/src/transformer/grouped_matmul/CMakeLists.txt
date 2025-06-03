@@ -34,7 +34,6 @@ set(_GMM_OpApiSourcesExt
 
 set(_GMM_OpProtoSourcesExt
         ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/grouped_matmul_proto.cpp
-        ${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul/ophost/grouped_matmul_proto_quant_checker.cpp
 )
 
 aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/grouped_matmul _GMM_KernelSourcesExt)
