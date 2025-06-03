@@ -1196,6 +1196,10 @@ ge::graphStatus IFATiling::CheckMlaAttrs()
     OPS_ERR_IF(headDimRope_ != 64U,
         OPS_LOG_E(context_->opName, "headDimRope(%u) only support 64 in MLA.", headDimRope_),
         return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((inputKvLayout_ == IfaLayout::NZ && inputLayout_ != IfaLayout::BSH_BSND && inputLayout_ != IfaLayout::TND),
+        OPS_LOG_E(context_->opName, "When kv is NZ, layout only support {BSH, BSND, TND, BSH_NBSD, BSND_NBSD, TND_NTD}."),
+        return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 
