@@ -187,14 +187,14 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     __gm__ uint8_t *attentionOut,
     __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
 {
-#if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
+    #if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
     incre_flash_attention_FIAS_regbase(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, deqScale1, quantScale1,
                                        deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
                                        blocktable, queryPaddingSize, kvPaddingSize, keyAntiquantScale, keyAntiquantOffset,
                                        valueAntiquantScale, valueAntiquantOffset, keySharedPrefix, valueSharedPrefix,
                                        actualSharedPrefixLen, attentionOut, softmaxLse, workspace, tiling);
 #else
-
+    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
     TPipe tPipe;
 
     /*
@@ -206,1975 +206,2595 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY == DT_FLOAT16)
-    if (TILING_KEY_IS(11000000000000000)) {
+    TILING_KEY_IS(11000000000000000);
+    TILING_KEY_IS(11000000000100000);
+    TILING_KEY_IS(11000000000000001);
+    TILING_KEY_IS(11000000000100001);
+    TILING_KEY_IS(10000000000000000);
+    TILING_KEY_IS(13000000000000000);
+    TILING_KEY_IS(14000000000000000);
+    TILING_KEY_IS(12000000000000000);
+    TILING_KEY_IS(10000000000200000);
+    TILING_KEY_IS(13000000000200000);
+    TILING_KEY_IS(14000000000200000);
+    TILING_KEY_IS(12000000000200000);
+    TILING_KEY_IS(10000000000100000);
+    TILING_KEY_IS(13000000000100000);
+    TILING_KEY_IS(10000000000300000);
+    TILING_KEY_IS(13000000000300000);
+    TILING_KEY_IS(10000000000000001);
+    TILING_KEY_IS(13000000000000001);
+    TILING_KEY_IS(14000000000000001);
+    TILING_KEY_IS(12000000000000001);
+    TILING_KEY_IS(10000000000200001);
+    TILING_KEY_IS(13000000000200001);
+    TILING_KEY_IS(14000000000200001);
+    TILING_KEY_IS(12000000000200001);
+    TILING_KEY_IS(10000000000100001);
+    TILING_KEY_IS(13000000000100001);
+    TILING_KEY_IS(10000000000300001);
+    TILING_KEY_IS(13000000000300001);
+    TILING_KEY_IS(20000000000000000);
+    TILING_KEY_IS(20000000000100000);
+    TILING_KEY_IS(20000000000000001);
+    TILING_KEY_IS(20000000000100001);
+    TILING_KEY_IS(15000000000000000);
+    TILING_KEY_IS(15000000000200000);
+    TILING_KEY_IS(15000000000100000);
+    TILING_KEY_IS(15000000000300000);
+    TILING_KEY_IS(15000000010000000);
+    TILING_KEY_IS(15000000010200000);
+    TILING_KEY_IS(15000000010100000);
+    TILING_KEY_IS(15000000010300000);
+    TILING_KEY_IS(15000000020000000);
+    TILING_KEY_IS(15000000020200000);
+    TILING_KEY_IS(15000000020100000);
+    TILING_KEY_IS(15000000020300000);
+    TILING_KEY_IS(15000000000000001);
+    TILING_KEY_IS(15000000000200001);
+    TILING_KEY_IS(15000000000100001);
+    TILING_KEY_IS(15000000000300001);
+    TILING_KEY_IS(15000000010000001);
+    TILING_KEY_IS(15000000010200001);
+    TILING_KEY_IS(15000000010100001);
+    TILING_KEY_IS(15000000010300001);
+    TILING_KEY_IS(15000000020000001);
+    TILING_KEY_IS(15000000020200001);
+    TILING_KEY_IS(15000000020100001);
+    TILING_KEY_IS(15000000020300001);
+    TILING_KEY_IS(15000000000000002);
+    TILING_KEY_IS(15000000000200002);
+    TILING_KEY_IS(15000000000100002);
+    TILING_KEY_IS(15000000000300002);
+    TILING_KEY_IS(15000000010000002);
+    TILING_KEY_IS(15000000010200002);
+    TILING_KEY_IS(15000000010100002);
+    TILING_KEY_IS(15000000010300002);
+    TILING_KEY_IS(15000000020000002);
+    TILING_KEY_IS(15000000020200002);
+    TILING_KEY_IS(15000000020100002);
+    TILING_KEY_IS(15000000020300002);
+    TILING_KEY_IS(15000000120200000);
+    TILING_KEY_IS(15000000120300000);
+    TILING_KEY_IS(15000000120200001);
+    TILING_KEY_IS(15000000120300001);
+    TILING_KEY_IS(15000000120200002);
+    TILING_KEY_IS(15000000120300002);
+    TILING_KEY_IS(15000000220200000);
+    TILING_KEY_IS(15000000220300000);
+    TILING_KEY_IS(15000000220200001);
+    TILING_KEY_IS(15000000220300001);
+    TILING_KEY_IS(15000000220200002);
+    TILING_KEY_IS(15000000220300002);
+    TILING_KEY_IS(11000000000200000);
+    TILING_KEY_IS(11000000000300000);
+    TILING_KEY_IS(11000000000200001);
+    TILING_KEY_IS(11000000000300001);
+    #if TILING_KEY_VAR == 11000000000000000
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(11000000000100000)) {
+    #elif TILING_KEY_VAR == 11000000000100000
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(11000000000000001)) {
+    #elif TILING_KEY_VAR == 11000000000000001
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(11000000000100001)) {
+    #elif TILING_KEY_VAR == 11000000000100001
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, true, LAYOUT::BSH);
+    #endif
 #if (__CCE_AICORE__ > 200)
-    } else if (TILING_KEY_IS(10000000000000000)) {
+    #if TILING_KEY_VAR == 10000000000000000
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000000000)) {
+    #elif TILING_KEY_VAR == 13000000000000000
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000000000)) {
+    #elif TILING_KEY_VAR == 14000000000000000
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, half, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000000000)) {
+    #elif TILING_KEY_VAR == 12000000000000000
         KERNEL_TASK_TYPE(12000000000000000, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000200000)) {
+    #elif TILING_KEY_VAR == 10000000000200000
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000200000)) {
+    #elif TILING_KEY_VAR == 13000000000200000
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000200000)) {
+    #elif TILING_KEY_VAR == 14000000000200000
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, half, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000200000)) {
+    #elif TILING_KEY_VAR == 12000000000200000
         KERNEL_TASK_TYPE(12000000000200000, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000100000)) {
+    #elif TILING_KEY_VAR == 10000000000100000
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000100000)) {
+    #elif TILING_KEY_VAR == 13000000000100000
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, half, half, false, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000300000)) {
+    #elif TILING_KEY_VAR == 10000000000300000
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, true, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000300000)) {
+    #elif TILING_KEY_VAR == 13000000000300000
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, half, half, true, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000000001)) {
+    #elif TILING_KEY_VAR == 10000000000000001
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000000001)) {
+    #elif TILING_KEY_VAR == 13000000000000001
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000000001)) {
+    #elif TILING_KEY_VAR == 14000000000000001
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, half, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000000001)) {
+    #elif TILING_KEY_VAR == 12000000000000001
         KERNEL_TASK_TYPE(12000000000000001, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000200001)) {
+    #elif TILING_KEY_VAR == 10000000000200001
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000200001)) {
+    #elif TILING_KEY_VAR == 13000000000200001
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000200001)) {
+    #elif TILING_KEY_VAR == 14000000000200001
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, half, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000200001)) {
+    #elif TILING_KEY_VAR == 12000000000200001
         KERNEL_TASK_TYPE(12000000000200001, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000100001)) {
+    #elif TILING_KEY_VAR == 10000000000100001
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000100001)) {
+    #elif TILING_KEY_VAR == 13000000000100001
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, half, half, false, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000300001)) {
+    #elif TILING_KEY_VAR == 10000000000300001
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, true, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000300001)) {
+    #elif TILING_KEY_VAR == 13000000000300001
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, half, half, true, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(20000000000000000)) {
+    #elif TILING_KEY_VAR == 20000000000000000
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, false,
                                    LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000100000)) {
+    #elif TILING_KEY_VAR == 20000000000100000
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, true,
                                    LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000000001)) {
+    #elif TILING_KEY_VAR == 20000000000000001
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, false,
                                    LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000100001)) {
+    #elif TILING_KEY_VAR == 20000000000100001
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, true,
                                    LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(15000000000000000)) {
+    #elif TILING_KEY_VAR == 15000000000000000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000200000)) {
+    #elif TILING_KEY_VAR == 15000000000200000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000100000)) {
+    #elif TILING_KEY_VAR == 15000000000100000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000300000)) {
+    #elif TILING_KEY_VAR == 15000000000300000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010000000)) {
+    #elif TILING_KEY_VAR == 15000000010000000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010200000)) {
+    #elif TILING_KEY_VAR == 15000000010200000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010100000)) {
+    #elif TILING_KEY_VAR == 15000000010100000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010300000)) {
+    #elif TILING_KEY_VAR == 15000000010300000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020000000)) {
+    #elif TILING_KEY_VAR == 15000000020000000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020200000)) {
+    #elif TILING_KEY_VAR == 15000000020200000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020100000)) {
+    #elif TILING_KEY_VAR == 15000000020100000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020300000)) {
+    #elif TILING_KEY_VAR == 15000000020300000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000000000001)) {
+    #elif TILING_KEY_VAR == 15000000000000001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                       LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000200001)) {
+    #elif TILING_KEY_VAR == 15000000000200001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000100001)) {
+    #elif TILING_KEY_VAR == 15000000000100001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                       LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000300001)) {
+    #elif TILING_KEY_VAR == 15000000000300001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010000001)) {
+    #elif TILING_KEY_VAR == 15000000010000001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                       LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010200001)) {
+    #elif TILING_KEY_VAR == 15000000010200001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010100001)) {
+    #elif TILING_KEY_VAR == 15000000010100001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                       LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010300001)) {
+    #elif TILING_KEY_VAR == 15000000010300001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020000001)) {
+    #elif TILING_KEY_VAR == 15000000020000001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020200001)) {
+    #elif TILING_KEY_VAR == 15000000020200001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020100001)) {
+    #elif TILING_KEY_VAR == 15000000020100001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020300001)) {
+    #elif TILING_KEY_VAR == 15000000020300001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000000000002)) {
+    #elif TILING_KEY_VAR == 15000000000000002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                         LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000200002)) {
+    #elif TILING_KEY_VAR == 15000000000200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                         LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000100002)) {
+    #elif TILING_KEY_VAR == 15000000000100002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                         LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000300002)) {
+    #elif TILING_KEY_VAR == 15000000000300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                         LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010000002)) {
+    #elif TILING_KEY_VAR == 15000000010000002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                         LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010200002)) {
+    #elif TILING_KEY_VAR == 15000000010200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                         LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010100002)) {
+    #elif TILING_KEY_VAR == 15000000010100002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                         LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010300002)) {
+    #elif TILING_KEY_VAR == 15000000010300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                         LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020000002)) {
+    #elif TILING_KEY_VAR == 15000000020000002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                         LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020200002)) {
+    #elif TILING_KEY_VAR == 15000000020200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                         LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020100002)) {
+    #elif TILING_KEY_VAR == 15000000020100002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
                                         LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020300002)) {
+    #elif TILING_KEY_VAR == 15000000020300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                         LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000120200000)) {
+    #elif TILING_KEY_VAR == 15000000120200000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120300000)) {
+    #elif TILING_KEY_VAR == 15000000120300000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120200001)) {
+    #elif TILING_KEY_VAR == 15000000120200001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120300001)) {
+    #elif TILING_KEY_VAR == 15000000120300001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120200002)) {
+    #elif TILING_KEY_VAR == 15000000120200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120300002)) {
+    #elif TILING_KEY_VAR == 15000000120300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000220200000)) {
+    #elif TILING_KEY_VAR == 15000000220200000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220300000)) {
+    #elif TILING_KEY_VAR == 15000000220300000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220200001)) {
+    #elif TILING_KEY_VAR == 15000000220200001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220300001)) {
+    #elif TILING_KEY_VAR == 15000000220300001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220200002)) {
+    #elif TILING_KEY_VAR == 15000000220200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220300002)) {
+    #elif TILING_KEY_VAR == 15000000220300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
+    #endif
 #else
-    } else if (TILING_KEY_IS(11000000000200000)) {
+    #if TILING_KEY_VAR == 11000000000200000
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(11000000000300000)) {
+    #elif TILING_KEY_VAR == 11000000000300000
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, true, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(11000000000200001)) {
+    #elif TILING_KEY_VAR == 11000000000200001
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(11000000000300001)) {
+    #elif TILING_KEY_VAR == 11000000000300001
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, true, true,
                                    LAYOUT::BSH);
+    #endif
 #endif
-    }
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY == DT_INT8)
+    TILING_KEY_IS(10000000000000300);
+    TILING_KEY_IS(12000000000000300);
+    TILING_KEY_IS(13000000000000300);
+    TILING_KEY_IS(14000000000000300);
+    TILING_KEY_IS(14000000000400300);
+    TILING_KEY_IS(10000000000200300);
+    TILING_KEY_IS(13000000000200300);
+    TILING_KEY_IS(14000000000200300);
+    TILING_KEY_IS(14000000000600300);
+    TILING_KEY_IS(12000000000200300);
+    TILING_KEY_IS(10000000000100300);
+    TILING_KEY_IS(13000000000100300);
+    TILING_KEY_IS(10000000000300300);
+    TILING_KEY_IS(13000000000300300);
+    TILING_KEY_IS(10000000000000301);
+    TILING_KEY_IS(12000000000000301);
+    TILING_KEY_IS(13000000000000301);
+    TILING_KEY_IS(14000000000000301);
+    TILING_KEY_IS(14000000000400301);
+    TILING_KEY_IS(10000000000200301);
+    TILING_KEY_IS(13000000000200301);
+    TILING_KEY_IS(14000000000200301);
+    TILING_KEY_IS(14000000000600301);
+    TILING_KEY_IS(12000000000200301);
+    TILING_KEY_IS(10000000000100301);
+    TILING_KEY_IS(13000000000100301);
+    TILING_KEY_IS(10000000000300301);
+    TILING_KEY_IS(13000000000300301);
+    TILING_KEY_IS(10000000000400300);
+    TILING_KEY_IS(12000000000400300);
+    TILING_KEY_IS(13000000000400300);
+    TILING_KEY_IS(10000000000600300);
+    TILING_KEY_IS(13000000000600300);
+    TILING_KEY_IS(12000000000600300);
+    TILING_KEY_IS(10000000000500300);
+    TILING_KEY_IS(13000000000500300);
+    TILING_KEY_IS(10000000000700300);
+    TILING_KEY_IS(13000000000700300);
+    TILING_KEY_IS(10000000000400301);
+    TILING_KEY_IS(12000000000400301);
+    TILING_KEY_IS(13000000000400301);
+    TILING_KEY_IS(10000000000600301);
+    TILING_KEY_IS(13000000000600301);
+    TILING_KEY_IS(12000000000600301);
+    TILING_KEY_IS(10000000000500301);
+    TILING_KEY_IS(13000000000500301);
+    TILING_KEY_IS(10000000000700301);
+    TILING_KEY_IS(13000000000700301);
+    TILING_KEY_IS(10000000002000300);
+    TILING_KEY_IS(12000000002000300);
+    TILING_KEY_IS(10000000002200300);
+    TILING_KEY_IS(12000000002200300);
+    TILING_KEY_IS(10000000002100300);
+    TILING_KEY_IS(13000000002100300);
+    TILING_KEY_IS(10000000002300300);
+    TILING_KEY_IS(10000000002000301);
+    TILING_KEY_IS(12000000002000301);
+    TILING_KEY_IS(10000000002200301);
+    TILING_KEY_IS(12000000002200301);
+    TILING_KEY_IS(10000000002100301);
+    TILING_KEY_IS(13000000002100301);
+    TILING_KEY_IS(10000000002300301);
+    TILING_KEY_IS(20000000000000300);
+    TILING_KEY_IS(20000000000100300);
+    TILING_KEY_IS(20000000000000301);
+    TILING_KEY_IS(20000000000100301);
+    TILING_KEY_IS(20000000000400300);
+    TILING_KEY_IS(20000000000500300);
+    TILING_KEY_IS(20000000000400301);
+    TILING_KEY_IS(20000000000500301);
+    TILING_KEY_IS(20000000002000300);
+    TILING_KEY_IS(20000000002100300);
+    TILING_KEY_IS(20000000002000301);
+    TILING_KEY_IS(20000000002100301);
+    TILING_KEY_IS(13000000000000300);
+    TILING_KEY_IS(15000000000000300);
+    TILING_KEY_IS(15000000000200300);
+    TILING_KEY_IS(15000000000100300);
+    TILING_KEY_IS(15000000000300300);
+    TILING_KEY_IS(15000000010000300);
+    TILING_KEY_IS(15000000010200300);
+    TILING_KEY_IS(15000000010100300);
+    TILING_KEY_IS(15000000010300300);
+    TILING_KEY_IS(15000000020000300);
+    TILING_KEY_IS(15000000020200300);
+    TILING_KEY_IS(15000000020100300);
+    TILING_KEY_IS(15000000020300300);
+    TILING_KEY_IS(15000000000000301);
+    TILING_KEY_IS(15000000000200301);
+    TILING_KEY_IS(15000000000100301);
+    TILING_KEY_IS(15000000000300301);
+    TILING_KEY_IS(15000000010000301);
+    TILING_KEY_IS(15000000010200301);
+    TILING_KEY_IS(15000000010100301);
+    TILING_KEY_IS(15000000010300301);
+    TILING_KEY_IS(15000000020000301);
+    TILING_KEY_IS(15000000020200301);
+    TILING_KEY_IS(15000000020100301);
+    TILING_KEY_IS(15000000020300301);
+    TILING_KEY_IS(15000000000000302);
+    TILING_KEY_IS(15000000000200302);
+    TILING_KEY_IS(15000000000100302);
+    TILING_KEY_IS(15000000000300302);
+    TILING_KEY_IS(15000000010000302);
+    TILING_KEY_IS(15000000010200302);
+    TILING_KEY_IS(15000000010100302);
+    TILING_KEY_IS(15000000010300302);
+    TILING_KEY_IS(15000000020000302);
+    TILING_KEY_IS(15000000020200302);
+    TILING_KEY_IS(15000000020100302);
+    TILING_KEY_IS(15000000020300302);
+    TILING_KEY_IS(11000000000000300);
+    TILING_KEY_IS(11000000000100300);
+    TILING_KEY_IS(11000000000000301);
+    TILING_KEY_IS(11000000000100301);
+    TILING_KEY_IS(11000000000200300);
+    TILING_KEY_IS(11000000000300300);
+    TILING_KEY_IS(11000000000200301);
+    TILING_KEY_IS(11000000000300301);
 #if (__CCE_AICORE__ > 200)
-    if (TILING_KEY_IS(10000000000000300)) {
+    #if TILING_KEY_VAR == 10000000000000300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000000300)) {
+    #elif TILING_KEY_VAR == 12000000000000300
         KERNEL_TASK_TYPE(12000000000000300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000000300)) {
+    #elif TILING_KEY_VAR == 13000000000000300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, false,
                                   LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000000300)) {
+    #elif TILING_KEY_VAR == 14000000000000300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000400300)) { // perToken
+    #elif TILING_KEY_VAR == 14000000000400300 // perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000200300)) {
+    #elif TILING_KEY_VAR == 10000000000200300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000200300)) {
+    #elif TILING_KEY_VAR == 13000000000200300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000200300)) {
+    #elif TILING_KEY_VAR == 14000000000200300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000600300)) { // PA perToken
+    #elif TILING_KEY_VAR == 14000000000600300 // PA perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000200300)) {
+    #elif TILING_KEY_VAR == 12000000000200300
         KERNEL_TASK_TYPE(12000000000200300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000100300)) {
+    #elif TILING_KEY_VAR == 10000000000100300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000100300)) {
+    #elif TILING_KEY_VAR == 13000000000100300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, true,
                                   LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000300300)) {
+    #elif TILING_KEY_VAR == 10000000000300300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000300300)) {
+    #elif TILING_KEY_VAR == 13000000000300300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, true, true,
                                   LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000000301)) {
+    #elif TILING_KEY_VAR == 10000000000000301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000000301)) {
+    #elif TILING_KEY_VAR == 12000000000000301
         KERNEL_TASK_TYPE(12000000000000301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000000301)) {
+    #elif TILING_KEY_VAR == 13000000000000301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000000301)) {
+    #elif TILING_KEY_VAR == 14000000000000301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000400301)) { // perToken
+    #elif TILING_KEY_VAR == 14000000000400301 // perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000200301)) {
+    #elif TILING_KEY_VAR == 10000000000200301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000200301)) {
+    #elif TILING_KEY_VAR == 13000000000200301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000200301)) {
+    #elif TILING_KEY_VAR == 14000000000200301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000600301)) { // PA perToken
+    #elif TILING_KEY_VAR == 14000000000600301 // PA perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000200301)) {
+    #elif TILING_KEY_VAR == 12000000000200301
         KERNEL_TASK_TYPE(12000000000200301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000100301)) {
+    #elif TILING_KEY_VAR == 10000000000100301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000100301)) {
+    #elif TILING_KEY_VAR == 13000000000100301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, true,
                                   LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000300301)) {
+    #elif TILING_KEY_VAR == 10000000000300301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000300301)) {
+    #elif TILING_KEY_VAR == 13000000000300301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, true, true,
                                   LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000400300)) {
+    #elif TILING_KEY_VAR == 10000000000400300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000400300)) {
+    #elif TILING_KEY_VAR == 12000000000400300
         KERNEL_TASK_TYPE(12000000000400300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD, 1);
-    }else if (TILING_KEY_IS(13000000000400300)) {
+    #elif TILING_KEY_VAR == 13000000000400300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000600300)) {
+    #elif TILING_KEY_VAR == 10000000000600300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000600300)) {
+    #elif TILING_KEY_VAR == 13000000000600300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000600300)) {
+    #elif TILING_KEY_VAR == 12000000000600300
         KERNEL_TASK_TYPE(12000000000600300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000500300)) {
+    #elif TILING_KEY_VAR == 10000000000500300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000500300)) {
+    #elif TILING_KEY_VAR == 13000000000500300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, true,
                                   LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000700300)) {
+    #elif TILING_KEY_VAR == 10000000000700300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, true,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000700300)) {
+    #elif TILING_KEY_VAR == 13000000000700300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, true, true,
                                   LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000400301)) {
+    #elif TILING_KEY_VAR == 10000000000400301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000400301)) {
+    #elif TILING_KEY_VAR == 12000000000400301
         KERNEL_TASK_TYPE(12000000000400301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000400301)) {
+    #elif TILING_KEY_VAR == 13000000000400301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000600301)) {
+    #elif TILING_KEY_VAR == 10000000000600301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000600301)) {
+    #elif TILING_KEY_VAR == 13000000000600301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000600301)) {
+    #elif TILING_KEY_VAR == 12000000000600301
         KERNEL_TASK_TYPE(12000000000600301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000500301)) {
+    #elif TILING_KEY_VAR == 10000000000500301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000500301)) {
+    #elif TILING_KEY_VAR == 13000000000500301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, true,
                                   LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000700301)) {
+    #elif TILING_KEY_VAR == 10000000000700301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, true,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000700301)) {
+    #elif TILING_KEY_VAR == 13000000000700301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, true, true,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000002000300)) {
+    #elif TILING_KEY_VAR == 10000000002000300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(12000000002000300)) {
+    #elif TILING_KEY_VAR == 12000000002000300
         KERNEL_TASK_TYPE(12000000002000300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(10000000002200300)) {
+    #elif TILING_KEY_VAR == 10000000002200300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(12000000002200300)) {
+    #elif TILING_KEY_VAR == 12000000002200300
         KERNEL_TASK_TYPE(12000000002200300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(10000000002100300)) {
+    #elif TILING_KEY_VAR == 10000000002100300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(13000000002100300)) {
+    #elif TILING_KEY_VAR == 13000000002100300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, true,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(10000000002300300)) {
+    #elif TILING_KEY_VAR == 10000000002300300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, true,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(10000000002000301)) {
+    #elif TILING_KEY_VAR == 10000000002000301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(12000000002000301)) {
+    #elif TILING_KEY_VAR == 12000000002000301
         KERNEL_TASK_TYPE(12000000002000301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(10000000002200301)) {
+    #elif TILING_KEY_VAR == 10000000002200301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(12000000002200301)) {
+    #elif TILING_KEY_VAR == 12000000002200301
         KERNEL_TASK_TYPE(12000000002200301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(10000000002100301)) {
+    #elif TILING_KEY_VAR == 10000000002100301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(13000000002100301)) {
+    #elif TILING_KEY_VAR == 13000000002100301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, true,
                                   LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(10000000002300301)) {
+    #elif TILING_KEY_VAR == 10000000002300301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, true, true,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(20000000000000300)) {
+    #elif TILING_KEY_VAR == 20000000000000300
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false,
                                           false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000100300)) {
+    #elif TILING_KEY_VAR == 20000000000100300
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                           LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000000301)) {
+    #elif TILING_KEY_VAR == 20000000000000301
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false,
                                           false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000100301)) {
+    #elif TILING_KEY_VAR == 20000000000100301
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                           LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000400300)) {
+    #elif TILING_KEY_VAR == 20000000000400300
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false,
                                           false, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000500300)) {
+    #elif TILING_KEY_VAR == 20000000000500300
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                           LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000400301)) {
+    #elif TILING_KEY_VAR == 20000000000400301
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false,
                                           false, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000000500301)) {
+    #elif TILING_KEY_VAR == 20000000000500301
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                           LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000002000300)) {
+    #elif TILING_KEY_VAR == 20000000002000300
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false,
                                           false, LAYOUT::BNSD, 2, true);
-    } else if (TILING_KEY_IS(20000000002100300)) {
+    #elif TILING_KEY_VAR == 20000000002100300
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                           LAYOUT::BNSD, 2, true);
-    } else if (TILING_KEY_IS(20000000002000301)) {
+    #elif TILING_KEY_VAR == 20000000002000301
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false,
                                           false, LAYOUT::BSH, 2, true);
-    } else if (TILING_KEY_IS(20000000002100301)) {
+    #elif TILING_KEY_VAR == 20000000002100301
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, half, half, false, true,
                                           LAYOUT::BSH, 2, true);
-    } else if (TILING_KEY_IS(13000000000000300)) { 
+    #elif TILING_KEY_VAR == 13000000000000300 
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000000300)) {
+    #elif TILING_KEY_VAR == 15000000000000300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000200300)) {
+    #elif TILING_KEY_VAR == 15000000000200300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000100300)) {
+    #elif TILING_KEY_VAR == 15000000000100300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000300300)) {
+    #elif TILING_KEY_VAR == 15000000000300300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010000300)) {
+    #elif TILING_KEY_VAR == 15000000010000300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010200300)) {
+    #elif TILING_KEY_VAR == 15000000010200300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010100300)) {
+    #elif TILING_KEY_VAR == 15000000010100300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010300300)) {
+    #elif TILING_KEY_VAR == 15000000010300300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020000300)) {
+    #elif TILING_KEY_VAR == 15000000020000300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020200300)) {
+    #elif TILING_KEY_VAR == 15000000020200300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020100300)) {
+    #elif TILING_KEY_VAR == 15000000020100300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020300300)) {
+    #elif TILING_KEY_VAR == 15000000020300300
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000000000301)) {
+    #elif TILING_KEY_VAR == 15000000000000301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                       LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000200301)) {
+    #elif TILING_KEY_VAR == 15000000000200301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                       LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000100301)) {
+    #elif TILING_KEY_VAR == 15000000000100301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                       LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000300301)) {
+    #elif TILING_KEY_VAR == 15000000000300301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010000301)) {
+    #elif TILING_KEY_VAR == 15000000010000301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                       LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010200301)) {
+    #elif TILING_KEY_VAR == 15000000010200301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                       LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010100301)) {
+    #elif TILING_KEY_VAR == 15000000010100301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                       LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010300301)) {
+    #elif TILING_KEY_VAR == 15000000010300301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020000301)) {
+    #elif TILING_KEY_VAR == 15000000020000301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020200301)) {
+    #elif TILING_KEY_VAR == 15000000020200301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020100301)) {
+    #elif TILING_KEY_VAR == 15000000020100301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020300301)) {
+    #elif TILING_KEY_VAR == 15000000020300301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000000000302)) {
+    #elif TILING_KEY_VAR == 15000000000000302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                         LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000200302)) {
+    #elif TILING_KEY_VAR == 15000000000200302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                         LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000100302)) {
+    #elif TILING_KEY_VAR == 15000000000100302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                         LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000300302)) {
+    #elif TILING_KEY_VAR == 15000000000300302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                         LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010000302)) {
+    #elif TILING_KEY_VAR == 15000000010000302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                         LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010200302)) {
+    #elif TILING_KEY_VAR == 15000000010200302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                         LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010100302)) {
+    #elif TILING_KEY_VAR == 15000000010100302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                         LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010300302)) {
+    #elif TILING_KEY_VAR == 15000000010300302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                         LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020000302)) {
+    #elif TILING_KEY_VAR == 15000000020000302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
                                         LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020200302)) {
+    #elif TILING_KEY_VAR == 15000000020200302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
                                         LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020100302)) {
+    #elif TILING_KEY_VAR == 15000000020100302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
                                         LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020300302)) {
+    #elif TILING_KEY_VAR == 15000000020300302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                         LAYOUT::TND, false, false, LAYOUT::NZ);
-    }
+    #endif
 #else
-    if (TILING_KEY_IS(11000000000000300)) { // kvDeq
+    #if TILING_KEY_VAR == 11000000000000300 // kvDeq
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(11000000000100300)) {
+    #elif TILING_KEY_VAR == 11000000000100300
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, false, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(11000000000000301)) {
+    #elif TILING_KEY_VAR == 11000000000000301
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(11000000000100301)) {
+    #elif TILING_KEY_VAR == 11000000000100301
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, false, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(11000000000200300)) { // pageAttention + kvDeq
+    #elif TILING_KEY_VAR == 11000000000200300 // pageAttention + kvDeq
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(11000000000300300)) {
+    #elif TILING_KEY_VAR == 11000000000300300
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, true, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(11000000000200301)) {
+    #elif TILING_KEY_VAR == 11000000000200301
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(11000000000300301)) {
+    #elif TILING_KEY_VAR == 11000000000300301
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, true, true,
                                    LAYOUT::BSH);
-    }
+    #endif
 #endif
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY == DT_INT4)
+    TILING_KEY_IS(10000000000000400);
+    TILING_KEY_IS(12000000000000400);
+    TILING_KEY_IS(13000000000000400);
+    TILING_KEY_IS(10000000000100400);
+    TILING_KEY_IS(13000000000100400);
+    TILING_KEY_IS(10000000000000401);
+    TILING_KEY_IS(12000000000000401);
+    TILING_KEY_IS(13000000000000401);
+    TILING_KEY_IS(10000000000100401);
+    TILING_KEY_IS(13000000000100401);
+    TILING_KEY_IS(10000000000400400);
+    TILING_KEY_IS(12000000000400400);
+    TILING_KEY_IS(13000000000400400);
+    TILING_KEY_IS(10000000000500400);
+    TILING_KEY_IS(13000000000500400);
+    TILING_KEY_IS(10000000000400401);
+    TILING_KEY_IS(12000000000400401);
+    TILING_KEY_IS(13000000000400401);
+    TILING_KEY_IS(10000000000500401);
+    TILING_KEY_IS(13000000000500401);
+    TILING_KEY_IS(10000000002000400);
+    TILING_KEY_IS(12000000002000400);
+    TILING_KEY_IS(10000000002100400);
+    TILING_KEY_IS(13000000002100400);
+    TILING_KEY_IS(10000000002000401);
+    TILING_KEY_IS(12000000002000401);
+    TILING_KEY_IS(10000000002100401);
+    TILING_KEY_IS(13000000002100401);
+    TILING_KEY_IS(20000000000000400);
+    TILING_KEY_IS(20000000000100400);
+    TILING_KEY_IS(20000000000000401);
+    TILING_KEY_IS(20000000000100401);
+    TILING_KEY_IS(20000000000400400);
+    TILING_KEY_IS(20000000000500400);
+    TILING_KEY_IS(20000000000400401);
+    TILING_KEY_IS(20000000000500401);
+    TILING_KEY_IS(20000000002000400);
+    TILING_KEY_IS(20000000002100400);
+    TILING_KEY_IS(20000000002000401);
+    TILING_KEY_IS(20000000002100401);
 #if (__CCE_AICORE__ > 200)
-    if (TILING_KEY_IS(10000000000000400)) {
+    #if TILING_KEY_VAR == 10000000000000400
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000000400)) {
+    #elif TILING_KEY_VAR == 12000000000000400
         KERNEL_TASK_TYPE(12000000000000400, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000000400)) {
+    #elif TILING_KEY_VAR == 13000000000000400
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000100400)) {
+    #elif TILING_KEY_VAR == 10000000000100400
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000100400)) {
+    #elif TILING_KEY_VAR == 13000000000100400
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, true,
                                   LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000000401)) {
+    #elif TILING_KEY_VAR == 10000000000000401
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000000401)) {
+    #elif TILING_KEY_VAR == 12000000000000401
         KERNEL_TASK_TYPE(12000000000000401, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000000401)) {
+    #elif TILING_KEY_VAR == 13000000000000401
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000100401)) {
+    #elif TILING_KEY_VAR == 10000000000100401
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000100401)) {
+    #elif TILING_KEY_VAR == 13000000000100401
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, true,
                                   LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000400400)) {
+    #elif TILING_KEY_VAR == 10000000000400400
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000400400)) {
+    #elif TILING_KEY_VAR == 12000000000400400
         KERNEL_TASK_TYPE(12000000000400400, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000400400)) {
+    #elif TILING_KEY_VAR == 13000000000400400
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000500400)) {
+    #elif TILING_KEY_VAR == 10000000000500400
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000500400)) {
+    #elif TILING_KEY_VAR == 13000000000500400
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, true,
                                   LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000400401)) {
+    #elif TILING_KEY_VAR == 10000000000400401
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000400401)) {
+    #elif TILING_KEY_VAR == 12000000000400401
         KERNEL_TASK_TYPE(12000000000400401, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000400401)) {
+    #elif TILING_KEY_VAR == 13000000000400401
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000500401)) {
+    #elif TILING_KEY_VAR == 10000000000500401
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000500401)) {
+    #elif TILING_KEY_VAR == 13000000000500401
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, true,
                                   LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000002000400)) {
+    #elif TILING_KEY_VAR == 10000000002000400
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(12000000002000400)) {
+    #elif TILING_KEY_VAR == 12000000002000400
         KERNEL_TASK_TYPE(12000000002000400, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(10000000002100400)) {
+    #elif TILING_KEY_VAR == 10000000002100400
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
                                    LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(13000000002100400)) {
+    #elif TILING_KEY_VAR == 13000000002100400
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, true,
                                   LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(10000000002000401)) {
+    #elif TILING_KEY_VAR == 10000000002000401
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(12000000002000401)) {
+    #elif TILING_KEY_VAR == 12000000002000401
         KERNEL_TASK_TYPE(12000000002000401, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, false,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(10000000002100401)) {
+    #elif TILING_KEY_VAR == 10000000002100401
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
                                    LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(13000000002100401)) {
+    #elif TILING_KEY_VAR == 13000000002100401
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, true,
                                   LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(20000000000000400)) {
+    #elif TILING_KEY_VAR == 20000000000000400
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000100400)) {
+    #elif TILING_KEY_VAR == 20000000000100400
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           true, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000000401)) {
+    #elif TILING_KEY_VAR == 20000000000000401
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000100401)) {
+    #elif TILING_KEY_VAR == 20000000000100401
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           true, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000400400)) {
+    #elif TILING_KEY_VAR == 20000000000400400
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           false, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000500400)) {
+    #elif TILING_KEY_VAR == 20000000000500400
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           true, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000400401)) {
+    #elif TILING_KEY_VAR == 20000000000400401
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           false, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000000500401)) {
+    #elif TILING_KEY_VAR == 20000000000500401
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           true, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000002000400)) {
+    #elif TILING_KEY_VAR == 20000000002000400
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           false, LAYOUT::BNSD, 2, true);
-    } else if (TILING_KEY_IS(20000000002100400)) {
+    #elif TILING_KEY_VAR == 20000000002100400
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           true, LAYOUT::BNSD, 2, true);
-    } else if (TILING_KEY_IS(20000000002000401)) {
+    #elif TILING_KEY_VAR == 20000000002000401
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           false, LAYOUT::BSH, 2, true);
-    } else if (TILING_KEY_IS(20000000002100401)) {
+    #elif TILING_KEY_VAR == 20000000002100401
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false,
                                           true, LAYOUT::BSH, 2, true);
-    }
+    #endif
 #endif
 #endif
 
 #if (__CCE_AICORE__ > 200) // new template
 
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_ATTENTION_OUT == DT_INT8) && (ORIG_DTYPE_KEY == DT_FLOAT16)
-    if (TILING_KEY_IS(10000000000003000)) { // A16W16 fp16, out int8
+    TILING_KEY_IS(10000000000003000);
+    TILING_KEY_IS(13000000000003000);
+    TILING_KEY_IS(14000000000003000);
+    TILING_KEY_IS(12000000000003000);
+    TILING_KEY_IS(10000000000203000);
+    TILING_KEY_IS(13000000000203000);
+    TILING_KEY_IS(14000000000203000);
+    TILING_KEY_IS(12000000000203000);
+    TILING_KEY_IS(10000000000103000);
+    TILING_KEY_IS(13000000000103000);
+    TILING_KEY_IS(10000000000303000);
+    TILING_KEY_IS(13000000000303000);
+    TILING_KEY_IS(10000000000003001);
+    TILING_KEY_IS(13000000000003001);
+    TILING_KEY_IS(14000000000003001);
+    TILING_KEY_IS(12000000000003001);
+    TILING_KEY_IS(10000000000203001);
+    TILING_KEY_IS(13000000000203001);
+    TILING_KEY_IS(14000000000203001);
+    TILING_KEY_IS(12000000000203001);
+    TILING_KEY_IS(10000000000103001);
+    TILING_KEY_IS(13000000000103001);
+    TILING_KEY_IS(10000000000303001);
+    TILING_KEY_IS(13000000000303001);
+    TILING_KEY_IS(20000000000003000);
+    TILING_KEY_IS(20000000000103000);
+    TILING_KEY_IS(20000000000003001);
+    TILING_KEY_IS(20000000000103001);
+     #if TILING_KEY_VAR == 10000000000003000 // A16W16 fp16, out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000003000)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 13000000000003000 // A16W16 fp16, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, int8_t, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000003000)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 14000000000003000 // A16W16 fp16, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, half, int8_t, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000003000)) {
+    #elif TILING_KEY_VAR == 12000000000003000
         KERNEL_TASK_TYPE(12000000000003000, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000203000)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 10000000000203000 // A16W16 fp16, out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000203000)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 13000000000203000 // A16W16 fp16, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, int8_t, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000203000)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 14000000000203000 // A16W16 fp16, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, half, int8_t, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000203000)) {
+    #elif TILING_KEY_VAR == 12000000000203000
         KERNEL_TASK_TYPE(12000000000203000, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000103000)) { // A16W16 fp16, out int8, FD
+    #elif TILING_KEY_VAR == 10000000000103000 // A16W16 fp16, out int8, FD
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000103000)) { // A16W16 fp16, out int8, FD
+    #elif TILING_KEY_VAR == 13000000000103000 // A16W16 fp16, out int8, FD
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, int8_t, half, false, true,
                                   LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000303000)) { // A16W16 fp16, out int8, FD
+    #elif TILING_KEY_VAR == 10000000000303000 // A16W16 fp16, out int8, FD
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, true, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000303000)) { // A16W16 fp16, out int8, FD
+    #elif TILING_KEY_VAR == 13000000000303000 // A16W16 fp16, out int8, FD
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, int8_t, half, true, true,
                                   LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000003001)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 10000000000003001 // A16W16 fp16, out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000003001)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 13000000000003001 // A16W16 fp16, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, int8_t, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000003001)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 14000000000003001 // A16W16 fp16, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, half, int8_t, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000003001)) {
+    #elif TILING_KEY_VAR == 12000000000003001
         KERNEL_TASK_TYPE(12000000000003001, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000203001)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 10000000000203001 // A16W16 fp16, out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000203001)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 13000000000203001 // A16W16 fp16, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, int8_t, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000203001)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 14000000000203001 // A16W16 fp16, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, half, int8_t, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000203001)) {
+    #elif TILING_KEY_VAR == 12000000000203001
         KERNEL_TASK_TYPE(12000000000203001, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000103001)) {
+    #elif TILING_KEY_VAR == 10000000000103001
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000103001)) {
+    #elif TILING_KEY_VAR == 13000000000103001
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, int8_t, half, false, true,
                                   LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000303001)) {
+    #elif TILING_KEY_VAR == 10000000000303001
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, true, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000303001)) {
+    #elif TILING_KEY_VAR == 13000000000303001
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, half, int8_t, half, true, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(20000000000003000)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 20000000000003000 // A16W16 fp16, out int8
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false,
                                           false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000103000)) { // A16W16 fp16, out int8, FD
+    #elif TILING_KEY_VAR == 20000000000103000 // A16W16 fp16, out int8, FD
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false,
                                           true, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000003001)) { // A16W16 fp16, out int8
+    #elif TILING_KEY_VAR == 20000000000003001 // A16W16 fp16, out int8
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false,
                                           false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000103001)) {
+    #elif TILING_KEY_VAR == 20000000000103001
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, int8_t, half, false,
                                           true, LAYOUT::BSH, 0, true);
-    }
+    #endif
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_ATTENTION_OUT == DT_INT8) && (ORIG_DTYPE_KEY == DT_INT8)
-    if (TILING_KEY_IS(10000000000003300)) { // A16W16 fp16, out int
+    TILING_KEY_IS(10000000000003300);
+    TILING_KEY_IS(12000000000003300);
+    TILING_KEY_IS(13000000000003300);
+    TILING_KEY_IS(14000000000003300);
+    TILING_KEY_IS(14000000000403300);
+    TILING_KEY_IS(10000000000203300);
+    TILING_KEY_IS(13000000000203300);
+    TILING_KEY_IS(14000000000203300);
+    TILING_KEY_IS(14000000000603300);
+    TILING_KEY_IS(12000000000203300);
+    TILING_KEY_IS(10000000000103300);
+    TILING_KEY_IS(13000000000103300);
+    TILING_KEY_IS(10000000000303300);
+    TILING_KEY_IS(13000000000303300);
+    TILING_KEY_IS(10000000000003301);
+    TILING_KEY_IS(12000000000003301);
+    TILING_KEY_IS(13000000000003301);
+    TILING_KEY_IS(14000000000003301);
+    TILING_KEY_IS(14000000000403301);
+    TILING_KEY_IS(10000000000203301);
+    TILING_KEY_IS(13000000000203301);
+    TILING_KEY_IS(14000000000203301);
+    TILING_KEY_IS(14000000000603301);
+    TILING_KEY_IS(12000000000203301);
+    TILING_KEY_IS(10000000000103301);
+    TILING_KEY_IS(13000000000103301);
+    TILING_KEY_IS(10000000000303301);
+    TILING_KEY_IS(13000000000303301);
+    TILING_KEY_IS(10000000000403300);
+    TILING_KEY_IS(12000000000403300);
+    TILING_KEY_IS(13000000000403300);
+    TILING_KEY_IS(10000000000603300);
+    TILING_KEY_IS(13000000000603300);
+    TILING_KEY_IS(12000000000603300);
+    TILING_KEY_IS(10000000000503300);
+    TILING_KEY_IS(13000000000503300);
+    TILING_KEY_IS(10000000000703300);
+    TILING_KEY_IS(13000000000703300);
+    TILING_KEY_IS(10000000000403301);
+    TILING_KEY_IS(12000000000403301);
+    TILING_KEY_IS(13000000000403301);
+    TILING_KEY_IS(10000000000603301);
+    TILING_KEY_IS(13000000000603301);
+    TILING_KEY_IS(12000000000603301);
+    TILING_KEY_IS(10000000000503301);
+    TILING_KEY_IS(13000000000503301);
+    TILING_KEY_IS(10000000000703301);
+    TILING_KEY_IS(13000000000703301);
+    TILING_KEY_IS(20000000000003300);
+    TILING_KEY_IS(20000000000103300);
+    TILING_KEY_IS(20000000000003301);
+    TILING_KEY_IS(20000000000103301);
+    TILING_KEY_IS(20000000000403300);
+    TILING_KEY_IS(20000000000503300);
+    TILING_KEY_IS(20000000000403301);
+    TILING_KEY_IS(20000000000503301);
+    #if TILING_KEY_VAR == 10000000000003300 // A16W16 fp16, out int
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000003300)) {
+    #elif TILING_KEY_VAR == 12000000000003300
         KERNEL_TASK_TYPE(12000000000003300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000003300)) { // A16W16 fp16, out int
+    #elif TILING_KEY_VAR == 13000000000003300 // A16W16 fp16, out int
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000003300)) {
+    #elif TILING_KEY_VAR == 14000000000003300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000403300)) { // perToken
+    #elif TILING_KEY_VAR == 14000000000403300 // perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000203300)) { // A16W8 fp16, out int
+    #elif TILING_KEY_VAR == 10000000000203300 // A16W8 fp16, out int
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000203300)) { // A16W8 fp16, out int
+    #elif TILING_KEY_VAR == 13000000000203300 // A16W8 fp16, out int
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000203300)) { // A16W8 fp16, out int
+    #elif TILING_KEY_VAR == 14000000000203300 // A16W8 fp16, out int
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000603300)) { // PA perToken
+    #elif TILING_KEY_VAR == 14000000000603300 // PA perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000203300)) {
+    #elif TILING_KEY_VAR == 12000000000203300
         KERNEL_TASK_TYPE(12000000000203300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000103300)) {
+    #elif TILING_KEY_VAR == 10000000000103300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000103300)) {
+    #elif TILING_KEY_VAR == 13000000000103300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, false, true,
                                   LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000303300)) {
+    #elif TILING_KEY_VAR == 10000000000303300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, true,
                                    LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000303300)) {
+    #elif TILING_KEY_VAR == 13000000000303300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, true, true,
                                   LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000003301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 10000000000003301 // A16W8 out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000003301)) {
+    #elif TILING_KEY_VAR == 12000000000003301
         KERNEL_TASK_TYPE(12000000000003301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000003301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 13000000000003301 // A16W8 out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000003301)) {
+    #elif TILING_KEY_VAR == 14000000000003301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000403301)) { // perToken
+    #elif TILING_KEY_VAR == 14000000000403301 // perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000203301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 10000000000203301 // A16W8 out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000203301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 13000000000203301 // A16W8 out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000203301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 14000000000203301 // A16W8 out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000603301)) { // PA perToken
+    #elif TILING_KEY_VAR == 14000000000603301 // PA perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000203301)) {
+    #elif TILING_KEY_VAR == 12000000000203301
         KERNEL_TASK_TYPE(12000000000203301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000103301)) {
+    #elif TILING_KEY_VAR == 10000000000103301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000103301)) {
+    #elif TILING_KEY_VAR == 13000000000103301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, false, true,
                                   LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000303301)) {
+    #elif TILING_KEY_VAR == 10000000000303301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000303301)) {
+    #elif TILING_KEY_VAR == 13000000000303301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, true,
                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000403300)) { // A16W8 fp16, pertoken, out int8
+    #elif TILING_KEY_VAR == 10000000000403300 // A16W8 fp16, pertoken, out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000403300)) {
+    #elif TILING_KEY_VAR == 12000000000403300
         KERNEL_TASK_TYPE(12000000000403300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000403300)) { // A16W8 fp16, pertoken, out int8
+    #elif TILING_KEY_VAR == 13000000000403300 // A16W8 fp16, pertoken, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000603300)) { // A16W8 fp16, pertoken, out int8
+    #elif TILING_KEY_VAR == 10000000000603300 // A16W8 fp16, pertoken, out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000603300)) { // A16W8 fp16, pertoken, out int8
+    #elif TILING_KEY_VAR == 13000000000603300 // A16W8 fp16, pertoken, out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000603300)) {
+    #elif TILING_KEY_VAR == 12000000000603300
         KERNEL_TASK_TYPE(12000000000603300, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000503300)) {
+    #elif TILING_KEY_VAR == 10000000000503300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, true,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000503300)) {
+    #elif TILING_KEY_VAR == 13000000000503300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, false, true,
                                   LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000703300)) {
+    #elif TILING_KEY_VAR == 10000000000703300
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, true,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000703300)) {
+    #elif TILING_KEY_VAR == 13000000000703300
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, true, true,
                                    LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000403301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 10000000000403301 // A16W8 out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000403301)) {
+    #elif TILING_KEY_VAR == 12000000000403301
         KERNEL_TASK_TYPE(12000000000403301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000403301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 13000000000403301 // A16W8 out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, false, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000603301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 10000000000603301 // A16W8 out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000603301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 13000000000603301 // A16W8 out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000603301)) {
+    #elif TILING_KEY_VAR == 12000000000603301
         KERNEL_TASK_TYPE(12000000000603301, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, false,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000503301)) {
+    #elif TILING_KEY_VAR == 10000000000503301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false, true,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000503301)) {
+    #elif TILING_KEY_VAR == 13000000000503301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, false, true,
                                   LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000703301)) {
+    #elif TILING_KEY_VAR == 10000000000703301
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, true, true,
                                    LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000703301)) {
+    #elif TILING_KEY_VAR == 13000000000703301
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int8_t, int8_t, half, true, true,
                                   LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(20000000000003300)) { // A16W8 fp16, out int
+    #elif TILING_KEY_VAR == 20000000000003300 // A16W8 fp16, out int
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false,
                                           false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000103300)) {
+    #elif TILING_KEY_VAR == 20000000000103300
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false,
                                           true, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000003301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 20000000000003301 // A16W8 out int8
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false,
                                           false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000103301)) {
+    #elif TILING_KEY_VAR == 20000000000103301
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false,
                                           true, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000403300)) { // A16W8 fp16, pertoken, out int8
+    #elif TILING_KEY_VAR == 20000000000403300 // A16W8 fp16, pertoken, out int8
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false,
                                           false, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000503300)) {
+    #elif TILING_KEY_VAR == 20000000000503300
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false,
                                           true, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000403301)) { // A16W8 out int8
+    #elif TILING_KEY_VAR == 20000000000403301 // A16W8 out int8
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false,
                                           false, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000000503301)) {
+    #elif TILING_KEY_VAR == 20000000000503301
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int8_t, int8_t, half, false,
                                           true, LAYOUT::BSH, 1, true);
-    }
+    #endif
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_BF16)
-    if (TILING_KEY_IS(10000000000022220)) {
+    TILING_KEY_IS(10000000000022220);
+    TILING_KEY_IS(13000000000022220);
+    TILING_KEY_IS(12000000000022220);
+    TILING_KEY_IS(14000000000022220);
+    TILING_KEY_IS(10000000000222220);
+    TILING_KEY_IS(12000000000222220);
+    TILING_KEY_IS(13000000000222220);
+    TILING_KEY_IS(14000000000222220);
+    TILING_KEY_IS(10000000000122220);
+    TILING_KEY_IS(13000000000122220);
+    TILING_KEY_IS(10000000000322220);
+    TILING_KEY_IS(13000000000322220);
+    TILING_KEY_IS(10000000000022221);
+    TILING_KEY_IS(13000000000022221);
+    TILING_KEY_IS(12000000000022221);
+    TILING_KEY_IS(14000000000022221);
+    TILING_KEY_IS(10000000000222221);
+    TILING_KEY_IS(13000000000222221);
+    TILING_KEY_IS(12000000000222221);
+    TILING_KEY_IS(14000000000222221);
+    TILING_KEY_IS(10000000000122221);
+    TILING_KEY_IS(13000000000122221);
+    TILING_KEY_IS(10000000000322221);
+    TILING_KEY_IS(13000000000322221);
+    TILING_KEY_IS(20000000000022220);
+    TILING_KEY_IS(20000000000122220);
+    TILING_KEY_IS(20000000000022221);
+    TILING_KEY_IS(20000000000122221);
+    TILING_KEY_IS(15000000000022220);
+    TILING_KEY_IS(15000000000222220);
+    TILING_KEY_IS(15000000000122220);
+    TILING_KEY_IS(15000000000322220);
+    TILING_KEY_IS(15000000010022220);
+    TILING_KEY_IS(15000000010222220);
+    TILING_KEY_IS(15000000010122220);
+    TILING_KEY_IS(15000000010322220);
+    TILING_KEY_IS(15000000020022220);
+    TILING_KEY_IS(15000000020222220);
+    TILING_KEY_IS(15000000020122220);
+    TILING_KEY_IS(15000000020322220);
+    TILING_KEY_IS(15000000000022221);
+    TILING_KEY_IS(15000000000222221);
+    TILING_KEY_IS(15000000000122221);
+    TILING_KEY_IS(15000000000322221);
+    TILING_KEY_IS(15000000010022221);
+    TILING_KEY_IS(15000000010222221);
+    TILING_KEY_IS(15000000010122221);
+    TILING_KEY_IS(15000000010322221);
+    TILING_KEY_IS(15000000020022221);
+    TILING_KEY_IS(15000000020222221);
+    TILING_KEY_IS(15000000020122221);
+    TILING_KEY_IS(15000000020322221);
+    TILING_KEY_IS(15000000000022222);
+    TILING_KEY_IS(15000000000222222);
+    TILING_KEY_IS(15000000000122222);
+    TILING_KEY_IS(15000000000322222);
+    TILING_KEY_IS(15000000010022222);
+    TILING_KEY_IS(15000000010222222);
+    TILING_KEY_IS(15000000010122222);
+    TILING_KEY_IS(15000000010322222);
+    TILING_KEY_IS(15000000020022222);
+    TILING_KEY_IS(15000000020222222);
+    TILING_KEY_IS(15000000020122222);
+    TILING_KEY_IS(15000000020322222);
+    TILING_KEY_IS(15000000120222220);
+    TILING_KEY_IS(15000000120322220);
+    TILING_KEY_IS(15000000120222221);
+    TILING_KEY_IS(15000000120322221);
+    TILING_KEY_IS(15000000120222222);
+    TILING_KEY_IS(15000000120322222);
+    TILING_KEY_IS(15000000220222220);
+    TILING_KEY_IS(15000000220322220);
+    TILING_KEY_IS(15000000220222221);
+    TILING_KEY_IS(15000000220322221);
+    TILING_KEY_IS(15000000220222222);
+    TILING_KEY_IS(15000000220322222);
+    #if TILING_KEY_VAR == 10000000000022220
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000022220)) {
+    #elif TILING_KEY_VAR == 13000000000022220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000022220)) {
+    #elif TILING_KEY_VAR == 12000000000022220
         KERNEL_TASK_TYPE(12000000000022220, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000022220)) {
+    #elif TILING_KEY_VAR == 14000000000022220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, bfloat16_t, bfloat16_t, 
                                   bfloat16_t, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000222220)) {
+    #elif TILING_KEY_VAR == 10000000000222220
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000222220)) {
+    #elif TILING_KEY_VAR == 12000000000222220
         KERNEL_TASK_TYPE(12000000000222220, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000222220)) {
+    #elif TILING_KEY_VAR == 13000000000222220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, bfloat16_t, 
                                   bfloat16_t, true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000222220)) {
+    #elif TILING_KEY_VAR == 14000000000222220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, bfloat16_t, bfloat16_t, 
                                   bfloat16_t, true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000122220)) {
+    #elif TILING_KEY_VAR == 10000000000122220
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000122220)) {
+    #elif TILING_KEY_VAR == 13000000000122220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000322220)) {
+    #elif TILING_KEY_VAR == 10000000000322220
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000322220)) {
+    #elif TILING_KEY_VAR == 13000000000322220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000022221)) {
+    #elif TILING_KEY_VAR == 10000000000022221
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000022221)) {
+    #elif TILING_KEY_VAR == 13000000000022221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000022221)) {
+    #elif TILING_KEY_VAR == 12000000000022221
         KERNEL_TASK_TYPE(12000000000022221, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000022221)) {
+    #elif TILING_KEY_VAR == 14000000000022221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, bfloat16_t, bfloat16_t, 
                                   bfloat16_t, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000222221)) {
+    #elif TILING_KEY_VAR == 10000000000222221
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000222221)) {
+    #elif TILING_KEY_VAR == 13000000000222221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000222221)) {
+    #elif TILING_KEY_VAR == 12000000000222221
         KERNEL_TASK_TYPE(12000000000222221, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000222221)) {
+    #elif TILING_KEY_VAR == 14000000000222221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, bfloat16_t, bfloat16_t, 
                                   bfloat16_t, true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000122221)) {
+    #elif TILING_KEY_VAR == 10000000000122221
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000122221)) {
+    #elif TILING_KEY_VAR == 13000000000122221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000322221)) {
+    #elif TILING_KEY_VAR == 10000000000322221
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000322221)) {
+    #elif TILING_KEY_VAR == 13000000000322221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, true, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(20000000000022220)) {
+    #elif TILING_KEY_VAR == 20000000000022220
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000122220)) {
+    #elif TILING_KEY_VAR == 20000000000122220
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t,
                                           bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000022221)) {
+    #elif TILING_KEY_VAR == 20000000000022221
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000122221)) {
+    #elif TILING_KEY_VAR == 20000000000122221
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(15000000000022220)) {
+    #elif TILING_KEY_VAR == 15000000000022220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000222220)) {
+    #elif TILING_KEY_VAR == 15000000000222220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000122220)) {
+    #elif TILING_KEY_VAR == 15000000000122220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000322220)) {
+    #elif TILING_KEY_VAR == 15000000000322220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010022220)) {
+    #elif TILING_KEY_VAR == 15000000010022220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010222220)) {
+    #elif TILING_KEY_VAR == 15000000010222220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010122220)) {
+    #elif TILING_KEY_VAR == 15000000010122220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010322220)) {
+    #elif TILING_KEY_VAR == 15000000010322220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020022220)) {
+    #elif TILING_KEY_VAR == 15000000020022220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020222220)) {
+    #elif TILING_KEY_VAR == 15000000020222220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020122220)) {
+    #elif TILING_KEY_VAR == 15000000020122220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020322220)) {
+    #elif TILING_KEY_VAR == 15000000020322220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000000022221)) {
+    #elif TILING_KEY_VAR == 15000000000022221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000222221)) {
+    #elif TILING_KEY_VAR == 15000000000222221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000122221)) {
+    #elif TILING_KEY_VAR == 15000000000122221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000322221)) {
+    #elif TILING_KEY_VAR == 15000000000322221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010022221)) {
+    #elif TILING_KEY_VAR == 15000000010022221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010222221)) {
+    #elif TILING_KEY_VAR == 15000000010222221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010122221)) {
+    #elif TILING_KEY_VAR == 15000000010122221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010322221)) {
+    #elif TILING_KEY_VAR == 15000000010322221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020022221)) {
+    #elif TILING_KEY_VAR == 15000000020022221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020222221)) {
+    #elif TILING_KEY_VAR == 15000000020222221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020122221)) {
+    #elif TILING_KEY_VAR == 15000000020122221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020322221)) {
+    #elif TILING_KEY_VAR == 15000000020322221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000000022222)) {
+    #elif TILING_KEY_VAR == 15000000000022222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000222222)) {
+    #elif TILING_KEY_VAR == 15000000000222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000122222)) {
+    #elif TILING_KEY_VAR == 15000000000122222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000322222)) {
+    #elif TILING_KEY_VAR == 15000000000322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010022222)) {
+    #elif TILING_KEY_VAR == 15000000010022222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010222222)) {
+    #elif TILING_KEY_VAR == 15000000010222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010122222)) {
+    #elif TILING_KEY_VAR == 15000000010122222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010322222)) {
+    #elif TILING_KEY_VAR == 15000000010322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020022222)) {
+    #elif TILING_KEY_VAR == 15000000020022222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020222222)) {
+    #elif TILING_KEY_VAR == 15000000020222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020122222)) {
+    #elif TILING_KEY_VAR == 15000000020122222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020322222)) {
+    #elif TILING_KEY_VAR == 15000000020322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                     bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000120222220)) {
+    #elif TILING_KEY_VAR == 15000000120222220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120322220)) {
+    #elif TILING_KEY_VAR == 15000000120322220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120222221)) {
+    #elif TILING_KEY_VAR == 15000000120222221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120322221)) {
+    #elif TILING_KEY_VAR == 15000000120322221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120222222)) {
+    #elif TILING_KEY_VAR == 15000000120222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000120322222)) {
+    #elif TILING_KEY_VAR == 15000000120322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    } else if (TILING_KEY_IS(15000000220222220)) {
+    #elif TILING_KEY_VAR == 15000000220222220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220322220)) {
+    #elif TILING_KEY_VAR == 15000000220322220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220222221)) {
+    #elif TILING_KEY_VAR == 15000000220222221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220322221)) {
+    #elif TILING_KEY_VAR == 15000000220322221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220222222)) {
+    #elif TILING_KEY_VAR == 15000000220222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    } else if (TILING_KEY_IS(15000000220322222)) {
+    #elif TILING_KEY_VAR == 15000000220322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
-    }
+    #endif
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_INT8)
-    if (TILING_KEY_IS(10000000000022320)) {
+    TILING_KEY_IS(10000000000022320);
+    TILING_KEY_IS(12000000000022320);
+    TILING_KEY_IS(13000000000022320);
+    TILING_KEY_IS(14000000000022320);
+    TILING_KEY_IS(14000000000422320);
+    TILING_KEY_IS(10000000000222320);
+    TILING_KEY_IS(13000000000222320);
+    TILING_KEY_IS(14000000000222320);
+    TILING_KEY_IS(14000000000622320);
+    TILING_KEY_IS(12000000000222320);
+    TILING_KEY_IS(10000000000122320);
+    TILING_KEY_IS(13000000000122320);
+    TILING_KEY_IS(10000000000322320);
+    TILING_KEY_IS(13000000000322320);
+    TILING_KEY_IS(10000000000022321);
+    TILING_KEY_IS(12000000000022321);
+    TILING_KEY_IS(13000000000022321);
+    TILING_KEY_IS(14000000000022321);
+    TILING_KEY_IS(14000000000422321);
+    TILING_KEY_IS(10000000000222321);
+    TILING_KEY_IS(13000000000222321);
+    TILING_KEY_IS(14000000000222321);
+    TILING_KEY_IS(14000000000622321);
+    TILING_KEY_IS(12000000000222321);
+    TILING_KEY_IS(10000000000122321);
+    TILING_KEY_IS(13000000000122321);
+    TILING_KEY_IS(10000000000322321);
+    TILING_KEY_IS(13000000000322321);
+    TILING_KEY_IS(10000000000422320);
+    TILING_KEY_IS(12000000000422320);
+    TILING_KEY_IS(13000000000422320);
+    TILING_KEY_IS(10000000000622320);
+    TILING_KEY_IS(13000000000622320);
+    TILING_KEY_IS(12000000000622320);
+    TILING_KEY_IS(10000000000522320);
+    TILING_KEY_IS(13000000000522320);
+    TILING_KEY_IS(10000000000722320);
+    TILING_KEY_IS(13000000000722320);
+    TILING_KEY_IS(10000000000422321);
+    TILING_KEY_IS(12000000000422321);
+    TILING_KEY_IS(13000000000422321);
+    TILING_KEY_IS(10000000000622321);
+    TILING_KEY_IS(13000000000622321);
+    TILING_KEY_IS(12000000000622321);
+    TILING_KEY_IS(10000000000522321);
+    TILING_KEY_IS(13000000000522321);
+    TILING_KEY_IS(10000000000722321);
+    TILING_KEY_IS(13000000000722321);
+    TILING_KEY_IS(20000000000022320);
+    TILING_KEY_IS(20000000000122320);
+    TILING_KEY_IS(20000000000022321);
+    TILING_KEY_IS(20000000000122321);
+    TILING_KEY_IS(20000000000422320);
+    TILING_KEY_IS(20000000000522320);
+    TILING_KEY_IS(20000000000422321);
+    TILING_KEY_IS(20000000000522321);
+    TILING_KEY_IS(15000000000022320);
+    TILING_KEY_IS(15000000000222320);
+    TILING_KEY_IS(15000000000122320);
+    TILING_KEY_IS(15000000000322320);
+    TILING_KEY_IS(15000000010022320);
+    TILING_KEY_IS(15000000010222320);
+    TILING_KEY_IS(15000000010122320);
+    TILING_KEY_IS(15000000010322320);
+    TILING_KEY_IS(15000000020022320);
+    TILING_KEY_IS(15000000020222320);
+    TILING_KEY_IS(15000000020122320);
+    TILING_KEY_IS(15000000020322320);
+    TILING_KEY_IS(15000000000022321);
+    TILING_KEY_IS(15000000000222321);
+    TILING_KEY_IS(15000000000122321);
+    TILING_KEY_IS(15000000000322321);
+    TILING_KEY_IS(15000000010022321);
+    TILING_KEY_IS(15000000010222321);
+    TILING_KEY_IS(15000000010122321);
+    TILING_KEY_IS(15000000010322321);
+    TILING_KEY_IS(15000000020022321);
+    TILING_KEY_IS(15000000020222321);
+    TILING_KEY_IS(15000000020122321);
+    TILING_KEY_IS(15000000020322321);
+    TILING_KEY_IS(15000000000022322);
+    TILING_KEY_IS(15000000000222322);
+    TILING_KEY_IS(15000000000122322);
+    TILING_KEY_IS(15000000000322322);
+    TILING_KEY_IS(15000000010022322);
+    TILING_KEY_IS(15000000010222322);
+    TILING_KEY_IS(15000000010122322);
+    TILING_KEY_IS(15000000010322322);
+    TILING_KEY_IS(15000000020022322);
+    TILING_KEY_IS(15000000020222322);
+    TILING_KEY_IS(15000000020122322);
+    TILING_KEY_IS(15000000020322322);
+    #if TILING_KEY_VAR == 10000000000022320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000022320)) {
+    #elif TILING_KEY_VAR == 12000000000022320
         KERNEL_TASK_TYPE(12000000000022320, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000022320)) {
+    #elif TILING_KEY_VAR == 13000000000022320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000022320)) {
+    #elif TILING_KEY_VAR == 14000000000022320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000422320)) { // perToken
+    #elif TILING_KEY_VAR == 14000000000422320 // perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000222320)) {
+    #elif TILING_KEY_VAR == 10000000000222320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000222320)) {
+    #elif TILING_KEY_VAR == 13000000000222320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000222320)) {
+    #elif TILING_KEY_VAR == 14000000000222320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000622320)) { // PA perToken
+    #elif TILING_KEY_VAR == 14000000000622320 // PA perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000222320)) {
+    #elif TILING_KEY_VAR == 12000000000222320
         KERNEL_TASK_TYPE(12000000000222320, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000122320)) {
+    #elif TILING_KEY_VAR == 10000000000122320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000122320)) {
+    #elif TILING_KEY_VAR == 13000000000122320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000322320)) {
+    #elif TILING_KEY_VAR == 10000000000322320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000322320)) {
+    #elif TILING_KEY_VAR == 13000000000322320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   true, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000022321)) {
+    #elif TILING_KEY_VAR == 10000000000022321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000022321)) {
+    #elif TILING_KEY_VAR == 12000000000022321
         KERNEL_TASK_TYPE(12000000000022321, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000022321)) {
+    #elif TILING_KEY_VAR == 13000000000022321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000022321)) {
+    #elif TILING_KEY_VAR == 14000000000022321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000422321)) { // perToken
+    #elif TILING_KEY_VAR == 14000000000422321 // perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000222321)) {
+    #elif TILING_KEY_VAR == 10000000000222321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000222321)) {
+    #elif TILING_KEY_VAR == 13000000000222321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000222321)) {
+    #elif TILING_KEY_VAR == 14000000000222321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000622321)) { // PA perToken
+    #elif TILING_KEY_VAR == 14000000000622321 // PA perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000222321)) {
+    #elif TILING_KEY_VAR == 12000000000222321
         KERNEL_TASK_TYPE(12000000000222321, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000122321)) {
+    #elif TILING_KEY_VAR == 10000000000122321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000122321)) {
+    #elif TILING_KEY_VAR == 13000000000122321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000322321)) {
+    #elif TILING_KEY_VAR == 10000000000322321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000322321)) {
+    #elif TILING_KEY_VAR == 13000000000322321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   true, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000422320)) {
+    #elif TILING_KEY_VAR == 10000000000422320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000422320)) {
+    #elif TILING_KEY_VAR == 12000000000422320
         KERNEL_TASK_TYPE(12000000000422320, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000422320)) {
+    #elif TILING_KEY_VAR == 13000000000422320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000622320)) {
+    #elif TILING_KEY_VAR == 10000000000622320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000622320)) {
+    #elif TILING_KEY_VAR == 13000000000622320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000622320)) {
+    #elif TILING_KEY_VAR == 12000000000622320
         KERNEL_TASK_TYPE(12000000000622320, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000522320)) {
+    #elif TILING_KEY_VAR == 10000000000522320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000522320)) {
+    #elif TILING_KEY_VAR == 13000000000522320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000722320)) {
+    #elif TILING_KEY_VAR == 10000000000722320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000722320)) {
+    #elif TILING_KEY_VAR == 13000000000722320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   true, true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000422321)) {
+    #elif TILING_KEY_VAR == 10000000000422321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000422321)) {
+    #elif TILING_KEY_VAR == 12000000000422321
         KERNEL_TASK_TYPE(12000000000422321, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000422321)) {
+    #elif TILING_KEY_VAR == 13000000000422321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000622321)) {
+    #elif TILING_KEY_VAR == 10000000000622321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000622321)) {
+    #elif TILING_KEY_VAR == 13000000000622321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000622321)) {
+    #elif TILING_KEY_VAR == 12000000000622321
         KERNEL_TASK_TYPE(12000000000622321, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000522321)) {
+    #elif TILING_KEY_VAR == 10000000000522321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000522321)) {
+    #elif TILING_KEY_VAR == 13000000000522321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000722321)) {
+    #elif TILING_KEY_VAR == 10000000000722321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    true, true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000722321)) {
+    #elif TILING_KEY_VAR == 13000000000722321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   true, true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(20000000000022320)) {
+    #elif TILING_KEY_VAR == 20000000000022320
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000122320)) {
+    #elif TILING_KEY_VAR == 20000000000122320
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000022321)) {
+    #elif TILING_KEY_VAR == 20000000000022321
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000122321)) {
+    #elif TILING_KEY_VAR == 20000000000122321
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000422320)) {
+    #elif TILING_KEY_VAR == 20000000000422320
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000522320)) {
+    #elif TILING_KEY_VAR == 20000000000522320
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000422321)) {
+    #elif TILING_KEY_VAR == 20000000000422321
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000000522321)) {
+    #elif TILING_KEY_VAR == 20000000000522321
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(15000000000022320)) {
+    #elif TILING_KEY_VAR == 15000000000022320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000222320)) {
+    #elif TILING_KEY_VAR == 15000000000222320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000122320)) {
+    #elif TILING_KEY_VAR == 15000000000122320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000322320)) {
+    #elif TILING_KEY_VAR == 15000000000322320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010022320)) {
+    #elif TILING_KEY_VAR == 15000000010022320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010222320)) {
+    #elif TILING_KEY_VAR == 15000000010222320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010122320)) {
+    #elif TILING_KEY_VAR == 15000000010122320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010322320)) {
+    #elif TILING_KEY_VAR == 15000000010322320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020022320)) {
+    #elif TILING_KEY_VAR == 15000000020022320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020222320)) {
+    #elif TILING_KEY_VAR == 15000000020222320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020122320)) {
+    #elif TILING_KEY_VAR == 15000000020122320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020322320)) {
+    #elif TILING_KEY_VAR == 15000000020322320
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000000022321)) {
+    #elif TILING_KEY_VAR == 15000000000022321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000222321)) {
+    #elif TILING_KEY_VAR == 15000000000222321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000122321)) {
+    #elif TILING_KEY_VAR == 15000000000122321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000322321)) {
+    #elif TILING_KEY_VAR == 15000000000322321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010022321)) {
+    #elif TILING_KEY_VAR == 15000000010022321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010222321)) {
+    #elif TILING_KEY_VAR == 15000000010222321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010122321)) {
+    #elif TILING_KEY_VAR == 15000000010122321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010322321)) {
+    #elif TILING_KEY_VAR == 15000000010322321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020022321)) {
+    #elif TILING_KEY_VAR == 15000000020022321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020222321)) {
+    #elif TILING_KEY_VAR == 15000000020222321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020122321)) {
+    #elif TILING_KEY_VAR == 15000000020122321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020322321)) {
+    #elif TILING_KEY_VAR == 15000000020322321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000000022322)) {
+    #elif TILING_KEY_VAR == 15000000000022322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000222322)) {
+    #elif TILING_KEY_VAR == 15000000000222322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000122322)) {
+    #elif TILING_KEY_VAR == 15000000000122322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000000322322)) {
+    #elif TILING_KEY_VAR == 15000000000322322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(15000000010022322)) {
+    #elif TILING_KEY_VAR == 15000000010022322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010222322)) {
+    #elif TILING_KEY_VAR == 15000000010222322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010122322)) {
+    #elif TILING_KEY_VAR == 15000000010122322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000010322322)) {
+    #elif TILING_KEY_VAR == 15000000010322322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(15000000020022322)) {
+    #elif TILING_KEY_VAR == 15000000020022322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020222322)) {
+    #elif TILING_KEY_VAR == 15000000020222322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020122322)) {
+    #elif TILING_KEY_VAR == 15000000020122322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000000020322322)) {
+    #elif TILING_KEY_VAR == 15000000020322322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                     bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ);
-    }
+    #endif
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_INT4)
-    if (TILING_KEY_IS(10000000000022420)) {
+    TILING_KEY_IS(10000000000022420);
+    TILING_KEY_IS(12000000000022420);
+    TILING_KEY_IS(13000000000022420);
+    TILING_KEY_IS(10000000000122420);
+    TILING_KEY_IS(13000000000122420);
+    TILING_KEY_IS(10000000000022421);
+    TILING_KEY_IS(12000000000022421);
+    TILING_KEY_IS(13000000000022421);
+    TILING_KEY_IS(10000000000122421);
+    TILING_KEY_IS(13000000000122421);
+    TILING_KEY_IS(10000000000422420);
+    TILING_KEY_IS(12000000000422420);
+    TILING_KEY_IS(13000000000422420);
+    TILING_KEY_IS(10000000000522420);
+    TILING_KEY_IS(13000000000522420);
+    TILING_KEY_IS(10000000000422421);
+    TILING_KEY_IS(12000000000422421);
+    TILING_KEY_IS(13000000000422421);
+    TILING_KEY_IS(10000000000522421);
+    TILING_KEY_IS(13000000000522421);
+    TILING_KEY_IS(10000000002022420);
+    TILING_KEY_IS(12000000002022420);
+    TILING_KEY_IS(10000000002122420);
+    TILING_KEY_IS(13000000002122420);
+    TILING_KEY_IS(10000000002022421);
+    TILING_KEY_IS(12000000002022421);
+    TILING_KEY_IS(10000000002122421);
+    TILING_KEY_IS(13000000002122421);
+    TILING_KEY_IS(20000000000022420);
+    TILING_KEY_IS(20000000000122420);
+    TILING_KEY_IS(20000000000022421);
+    TILING_KEY_IS(20000000000122421);
+    TILING_KEY_IS(20000000000422420);
+    TILING_KEY_IS(20000000000522420);
+    TILING_KEY_IS(20000000000422421);
+    TILING_KEY_IS(20000000000522421);
+    TILING_KEY_IS(20000000002022420);
+    TILING_KEY_IS(20000000002122420);
+    TILING_KEY_IS(20000000002022421);
+    TILING_KEY_IS(20000000002122421);
+    #if TILING_KEY_VAR == 10000000000022420
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000022420)) {
+    #elif TILING_KEY_VAR == 12000000000022420
         KERNEL_TASK_TYPE(12000000000022420, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000022420)) {
+    #elif TILING_KEY_VAR == 13000000000022420
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000122420)) {
+    #elif TILING_KEY_VAR == 10000000000122420
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000122420)) {
+    #elif TILING_KEY_VAR == 13000000000122420
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000022421)) {
+    #elif TILING_KEY_VAR == 10000000000022421
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000022421)) {
+    #elif TILING_KEY_VAR == 12000000000022421
         KERNEL_TASK_TYPE(12000000000022421, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000022421)) {
+    #elif TILING_KEY_VAR == 13000000000022421
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000122421)) {
+    #elif TILING_KEY_VAR == 10000000000122421
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000122421)) {
+    #elif TILING_KEY_VAR == 13000000000122421
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000422420)) {
+    #elif TILING_KEY_VAR == 10000000000422420
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000422420)) {
+    #elif TILING_KEY_VAR == 12000000000422420
         KERNEL_TASK_TYPE(12000000000422420, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000422420)) {
+    #elif TILING_KEY_VAR == 13000000000422420
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000522420)) {
+    #elif TILING_KEY_VAR == 10000000000522420
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000522420)) {
+    #elif TILING_KEY_VAR == 13000000000522420
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000422421)) {
+    #elif TILING_KEY_VAR == 10000000000422421
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000422421)) {
+    #elif TILING_KEY_VAR == 12000000000422421
         KERNEL_TASK_TYPE(12000000000422421, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000422421)) {
+    #elif TILING_KEY_VAR == 13000000000422421
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000522421)) {
+    #elif TILING_KEY_VAR == 10000000000522421
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000522421)) {
+    #elif TILING_KEY_VAR == 13000000000522421
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000002022420)) {
+    #elif TILING_KEY_VAR == 10000000002022420
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(12000000002022420)) {
+    #elif TILING_KEY_VAR == 12000000002022420
         KERNEL_TASK_TYPE(12000000002022420, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(10000000002122420)) {
+    #elif TILING_KEY_VAR == 10000000002122420
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(13000000002122420)) {
+    #elif TILING_KEY_VAR == 13000000002122420
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BNSD, 2);
-    } else if (TILING_KEY_IS(10000000002022421)) {
+    #elif TILING_KEY_VAR == 10000000002022421
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(12000000002022421)) {
+    #elif TILING_KEY_VAR == 12000000002022421
         KERNEL_TASK_TYPE(12000000002022421, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(10000000002122421)) {
+    #elif TILING_KEY_VAR == 10000000002122421
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, true, LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(13000000002122421)) {
+    #elif TILING_KEY_VAR == 13000000002122421
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                   false, true, LAYOUT::BSH, 2);
-    } else if (TILING_KEY_IS(20000000000022420)) {
+    #elif TILING_KEY_VAR == 20000000000022420
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000122420)) {
+    #elif TILING_KEY_VAR == 20000000000122420
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000022421)) {
+    #elif TILING_KEY_VAR == 20000000000022421
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000122421)) {
+    #elif TILING_KEY_VAR == 20000000000122421
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000422420)) {
+    #elif TILING_KEY_VAR == 20000000000422420
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000522420)) {
+    #elif TILING_KEY_VAR == 20000000000522420
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000422421)) {
+    #elif TILING_KEY_VAR == 20000000000422421
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000000522421)) {
+    #elif TILING_KEY_VAR == 20000000000522421
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000002022420)) {
+    #elif TILING_KEY_VAR == 20000000002022420
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 2, true);
-    } else if (TILING_KEY_IS(20000000002122420)) {
+    #elif TILING_KEY_VAR == 20000000002122420
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BNSD, 2, true);
-    } else if (TILING_KEY_IS(20000000002022421)) {
+    #elif TILING_KEY_VAR == 20000000002022421
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 2, true);
-    } else if (TILING_KEY_IS(20000000002122421)) {
+    #elif TILING_KEY_VAR == 20000000002122421
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 2, true);
-    }
-
+    #endif
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_INT8) && (ORIG_DTYPE_KEY == DT_BF16)
-    if (TILING_KEY_IS(10000000000023220)) { // A16W16 BF16 out int8
+    TILING_KEY_IS(10000000000023220);
+    TILING_KEY_IS(12000000000023220);
+    TILING_KEY_IS(14000000000023220);
+    TILING_KEY_IS(13000000000023220);
+    TILING_KEY_IS(10000000000223220);
+    TILING_KEY_IS(12000000000223220);
+    TILING_KEY_IS(14000000000223220);
+    TILING_KEY_IS(13000000000223220);
+    TILING_KEY_IS(10000000000123220);
+    TILING_KEY_IS(13000000000123220);
+    TILING_KEY_IS(10000000000323220);
+    TILING_KEY_IS(13000000000323220);
+    TILING_KEY_IS(10000000000023221);
+    TILING_KEY_IS(13000000000023221);
+    TILING_KEY_IS(12000000000023221);
+    TILING_KEY_IS(14000000000023221);
+    TILING_KEY_IS(10000000000223221);
+    TILING_KEY_IS(12000000000223221);
+    TILING_KEY_IS(13000000000223221);
+    TILING_KEY_IS(14000000000223221);
+    TILING_KEY_IS(10000000000123221);
+    TILING_KEY_IS(13000000000123221);
+    TILING_KEY_IS(10000000000323221);
+    TILING_KEY_IS(13000000000323221);
+    TILING_KEY_IS(20000000000023220);
+    TILING_KEY_IS(20000000000123220);
+    TILING_KEY_IS(20000000000023221);
+    TILING_KEY_IS(20000000000123221);
+    #if TILING_KEY_VAR == 10000000000023220 // A16W16 BF16 out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000023220)) {
+    #elif TILING_KEY_VAR == 12000000000023220
         KERNEL_TASK_TYPE(12000000000023220, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000023220)) {
+    #elif TILING_KEY_VAR == 14000000000023220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000023220)) {
+    #elif TILING_KEY_VAR == 13000000000023220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000223220)) { // A16W16 BF16 out int8
+    #elif TILING_KEY_VAR == 10000000000223220 // A16W16 BF16 out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000223220)) {
+    #elif TILING_KEY_VAR == 12000000000223220
         KERNEL_TASK_TYPE(12000000000223220, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000223220)) {
+    #elif TILING_KEY_VAR == 14000000000223220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000223220)) {
+    #elif TILING_KEY_VAR == 13000000000223220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000123220)) {
+    #elif TILING_KEY_VAR == 10000000000123220
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000123220)) {
+    #elif TILING_KEY_VAR == 13000000000123220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                   false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000323220)) {
+    #elif TILING_KEY_VAR == 10000000000323220
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000323220)) {
+    #elif TILING_KEY_VAR == 13000000000323220
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                   true, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000023221)) {
+    #elif TILING_KEY_VAR == 10000000000023221
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000023221)) {
+    #elif TILING_KEY_VAR == 13000000000023221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000023221)) {
+    #elif TILING_KEY_VAR == 12000000000023221
         KERNEL_TASK_TYPE(12000000000023221, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-     } else if (TILING_KEY_IS(14000000000023221)) {
+     #elif TILING_KEY_VAR == 14000000000023221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000223221)) {
+    #elif TILING_KEY_VAR == 10000000000223221
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000223221)) {
+    #elif TILING_KEY_VAR == 12000000000223221
         KERNEL_TASK_TYPE(12000000000223221, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000223221)) {
+    #elif TILING_KEY_VAR == 13000000000223221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000223221)) {
+    #elif TILING_KEY_VAR == 14000000000223221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000123221)) {
+    #elif TILING_KEY_VAR == 10000000000123221
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000123221)) {
+    #elif TILING_KEY_VAR == 13000000000123221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000323221)) {
+    #elif TILING_KEY_VAR == 10000000000323221
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                    true, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000323221)) {
+    #elif TILING_KEY_VAR == 13000000000323221
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, bfloat16_t, int8_t, bfloat16_t,
                                   true, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(20000000000023220)) { // A16W16 BF16 out int8
+    #elif TILING_KEY_VAR == 20000000000023220 // A16W16 BF16 out int8
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000123220)) {
+    #elif TILING_KEY_VAR == 20000000000123220
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t,
                                           bfloat16_t, false, true, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000023221)) {
+    #elif TILING_KEY_VAR == 20000000000023221
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000123221)) {
+    #elif TILING_KEY_VAR == 20000000000123221
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, int8_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 0, true);
-    }
+    #endif
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_INT8) && (ORIG_DTYPE_KEY == DT_INT8)
-    if (TILING_KEY_IS(10000000000023320)) { // A16W8 BF16 out int8
+    TILING_KEY_IS(10000000000023320);
+    TILING_KEY_IS(12000000000023320);
+    TILING_KEY_IS(13000000000023320);
+    TILING_KEY_IS(14000000000023320);
+    TILING_KEY_IS(14000000000423320);
+    TILING_KEY_IS(10000000000223320);
+    TILING_KEY_IS(13000000000223320);
+    TILING_KEY_IS(14000000000223320);
+    TILING_KEY_IS(14000000000623320);
+    TILING_KEY_IS(12000000000223320);
+    TILING_KEY_IS(10000000000123320);
+    TILING_KEY_IS(13000000000123320);
+    TILING_KEY_IS(10000000000323320);
+    TILING_KEY_IS(13000000000323320);
+    TILING_KEY_IS(10000000000023321);
+    TILING_KEY_IS(12000000000023321);
+    TILING_KEY_IS(13000000000023321);
+    TILING_KEY_IS(14000000000023321);
+    TILING_KEY_IS(14000000000423321);
+    TILING_KEY_IS(10000000000223321);
+    TILING_KEY_IS(13000000000223321);
+    TILING_KEY_IS(14000000000223321);
+    TILING_KEY_IS(14000000000623321);
+    TILING_KEY_IS(12000000000223321);
+    TILING_KEY_IS(10000000000123321);
+    TILING_KEY_IS(13000000000123321);
+    TILING_KEY_IS(10000000000323321);
+    TILING_KEY_IS(13000000000323321);
+    TILING_KEY_IS(10000000000423320);
+    TILING_KEY_IS(12000000000423320);
+    TILING_KEY_IS(13000000000423320);
+    TILING_KEY_IS(10000000000623320);
+    TILING_KEY_IS(13000000000623320);
+    TILING_KEY_IS(12000000000623320);
+    TILING_KEY_IS(10000000000523320);
+    TILING_KEY_IS(13000000000523320);
+    TILING_KEY_IS(10000000000723320);
+    TILING_KEY_IS(13000000000723320);
+    TILING_KEY_IS(10000000000423321);
+    TILING_KEY_IS(12000000000423321);
+    TILING_KEY_IS(13000000000423321);
+    TILING_KEY_IS(10000000000623321);
+    TILING_KEY_IS(13000000000623321);
+    TILING_KEY_IS(12000000000623321);
+    TILING_KEY_IS(10000000000523321);
+    TILING_KEY_IS(13000000000523321);
+    TILING_KEY_IS(10000000000723321);
+    TILING_KEY_IS(13000000000723321);
+    TILING_KEY_IS(20000000000023320);
+    TILING_KEY_IS(20000000000123320);
+    TILING_KEY_IS(20000000000023321);
+    TILING_KEY_IS(20000000000123321);
+    TILING_KEY_IS(20000000000423320);
+    TILING_KEY_IS(20000000000523320);
+    TILING_KEY_IS(20000000000423321);
+    TILING_KEY_IS(20000000000523321);
+    #if TILING_KEY_VAR == 10000000000023320 // A16W8 BF16 out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(12000000000023320)) {
+    #elif TILING_KEY_VAR == 12000000000023320
         KERNEL_TASK_TYPE(12000000000023320, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000023320)) { // A16W8 BF16 out int8
+    #elif TILING_KEY_VAR == 13000000000023320 // A16W8 BF16 out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000023320)) {
+    #elif TILING_KEY_VAR == 14000000000023320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000423320)) { // perToken
+    #elif TILING_KEY_VAR == 14000000000423320 // perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000223320)) { // A16W8 BF16 out int8
+    #elif TILING_KEY_VAR == 10000000000223320 // A16W8 BF16 out int8
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000223320)) { // A16W8 BF16 out int8
+    #elif TILING_KEY_VAR == 13000000000223320 // A16W8 BF16 out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000223320)) { // A16W8 BF16 out int8
+    #elif TILING_KEY_VAR == 14000000000223320 // A16W8 BF16 out int8
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(14000000000623320)) { // PA perToken
+    #elif TILING_KEY_VAR == 14000000000623320 // PA perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000223320)) {
+    #elif TILING_KEY_VAR == 12000000000223320
         KERNEL_TASK_TYPE(12000000000223320, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000123320)) {
+    #elif TILING_KEY_VAR == 10000000000123320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000123320)) {
+    #elif TILING_KEY_VAR == 13000000000123320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                   false, true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000323320)) {
+    #elif TILING_KEY_VAR == 10000000000323320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(13000000000323320)) {
+    #elif TILING_KEY_VAR == 13000000000323320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                   true, LAYOUT::BNSD);
-    } else if (TILING_KEY_IS(10000000000023321)) {
+    #elif TILING_KEY_VAR == 10000000000023321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(12000000000023321)) {
+    #elif TILING_KEY_VAR == 12000000000023321
         KERNEL_TASK_TYPE(12000000000023321, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000023321)) {
+    #elif TILING_KEY_VAR == 13000000000023321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000023321)) {
+    #elif TILING_KEY_VAR == 14000000000023321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000423321)) { // perToken
+    #elif TILING_KEY_VAR == 14000000000423321 // perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000223321)) {
+    #elif TILING_KEY_VAR == 10000000000223321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000223321)) {
+    #elif TILING_KEY_VAR == 13000000000223321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000223321)) {
+    #elif TILING_KEY_VAR == 14000000000223321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(14000000000623321)) { // PA perToken
+    #elif TILING_KEY_VAR == 14000000000623321 // PA perToken
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenS2FullLoad, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000223321)) {
+    #elif TILING_KEY_VAR == 12000000000223321
         KERNEL_TASK_TYPE(12000000000223321, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000123321)) {
+    #elif TILING_KEY_VAR == 10000000000123321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000123321)) {
+    #elif TILING_KEY_VAR == 13000000000123321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                   false, true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000323321)) {
+    #elif TILING_KEY_VAR == 10000000000323321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(13000000000323321)) {
+    #elif TILING_KEY_VAR == 13000000000323321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                   true, LAYOUT::BSH);
-    } else if (TILING_KEY_IS(10000000000423320)) { // A16W8 BF16 out int8 per token
+    #elif TILING_KEY_VAR == 10000000000423320 // A16W8 BF16 out int8 per token
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000423320)) {
+    #elif TILING_KEY_VAR == 12000000000423320
         KERNEL_TASK_TYPE(12000000000423320, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000423320)) { // A16W8 BF16 out int8 per token
+    #elif TILING_KEY_VAR == 13000000000423320 // A16W8 BF16 out int8 per token
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000623320)) { // A16W8 BF16 out int8 per token
+    #elif TILING_KEY_VAR == 10000000000623320 // A16W8 BF16 out int8 per token
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000623320)) { // A16W8 BF16 out int8 per token
+    #elif TILING_KEY_VAR == 13000000000623320 // A16W8 BF16 out int8 per token
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(12000000000623320)) {
+    #elif TILING_KEY_VAR == 12000000000623320
         KERNEL_TASK_TYPE(12000000000623320, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000523320)) {
+    #elif TILING_KEY_VAR == 10000000000523320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000523320)) {
+    #elif TILING_KEY_VAR == 13000000000523320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                   false, true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000723320)) {
+    #elif TILING_KEY_VAR == 10000000000723320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(13000000000723320)) {
+    #elif TILING_KEY_VAR == 13000000000723320
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                   true, LAYOUT::BNSD, 1);
-    } else if (TILING_KEY_IS(10000000000423321)) {
+    #elif TILING_KEY_VAR == 10000000000423321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000423321)) {
+    #elif TILING_KEY_VAR == 12000000000423321
         KERNEL_TASK_TYPE(12000000000423321, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    }else if (TILING_KEY_IS(13000000000423321)) {
+    #elif TILING_KEY_VAR == 13000000000423321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000623321)) {
+    #elif TILING_KEY_VAR == 10000000000623321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000623321)) {
+    #elif TILING_KEY_VAR == 13000000000623321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(12000000000623321)) {
+    #elif TILING_KEY_VAR == 12000000000623321
         KERNEL_TASK_TYPE(12000000000623321, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    false, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000523321)) {
+    #elif TILING_KEY_VAR == 10000000000523321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                    false, true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000523321)) {
+    #elif TILING_KEY_VAR == 13000000000523321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t,
                                   false, true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(10000000000723321)) {
+    #elif TILING_KEY_VAR == 10000000000723321
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                    true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(13000000000723321)) {
+    #elif TILING_KEY_VAR == 13000000000723321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, int8_t, bfloat16_t, true,
                                   true, LAYOUT::BSH, 1);
-    } else if (TILING_KEY_IS(20000000000023320)) { // A16W8 BF16 out int8
+    #elif TILING_KEY_VAR == 20000000000023320 // A16W8 BF16 out int8
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000123320)) {
+    #elif TILING_KEY_VAR == 20000000000123320
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t,
                                           bfloat16_t, false, true, LAYOUT::BNSD, 0, true);
-    } else if (TILING_KEY_IS(20000000000023321)) {
+    #elif TILING_KEY_VAR == 20000000000023321
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000123321)) {
+    #elif TILING_KEY_VAR == 20000000000123321
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 0, true);
-    } else if (TILING_KEY_IS(20000000000423320)) { // A16W8 BF16 out int8 per token
+    #elif TILING_KEY_VAR == 20000000000423320 // A16W8 BF16 out int8 per token
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000523320)) {
+    #elif TILING_KEY_VAR == 20000000000523320
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t,
                                           bfloat16_t, false, true, LAYOUT::BNSD, 1, true);
-    } else if (TILING_KEY_IS(20000000000423321)) {
+    #elif TILING_KEY_VAR == 20000000000423321
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t,
                                           bfloat16_t, false, false, LAYOUT::BSH, 1, true);
-    } else if (TILING_KEY_IS(20000000000523321)) {
+    #elif TILING_KEY_VAR == 20000000000523321
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, int8_t,
                                           bfloat16_t, false, true, LAYOUT::BSH, 1, true);
-    }
+    #endif
 
 #endif
 
