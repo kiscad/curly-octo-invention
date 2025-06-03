@@ -42,14 +42,14 @@ const auto Tc_GroupedMatmul_Aclnn_Case = ::testing::Values(
                                           ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
                                           ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                             AclnnGroupedMatmulParam({GenTensorList("x", {{64,256}}, ge::DataType::DT_INT8),
-                                                 GenTensorList("weight", {{1,256,64}}, ge::DataType::DT_INT4, ge::FORMAT_FRACTAL_NZ),
-                                                 GenTensorList("bias", {{1,64}}, ge::DataType::DT_FLOAT),
-                                                 GenTensorList("scale", {{4,1,64}}, ge::DataType::DT_UINT64),
+                                                 GenTensorList("weight", {{1,256,512}}, ge::DataType::DT_INT4, ge::FORMAT_FRACTAL_NZ),
+                                                 GenTensorList("bias", {{1,512}}, ge::DataType::DT_FLOAT),
+                                                 GenTensorList("scale", {{4,1,512}}, ge::DataType::DT_UINT64),
                                                  GenTensorList("offset", {{2}}, ge::DataType::DT_FLOAT),
                                                  GenTensorList("antiquant_scale", {{2}}, ge::DataType::DT_FLOAT16),
                                                  GenTensorList("antiquant_offset", {{2}}, ge::DataType::DT_FLOAT16),
                                                  GenTensorList("pertoken_scale", {{64,1}}, ge::DataType::DT_FLOAT),
-                                                 GenTensorList("y", {{64,64}}, ge::DataType::DT_BF16)},
+                                                 GenTensorList("y", {{64,512}}, ge::DataType::DT_BF16)},
                                                  GenTensor("grouped_list", {1}, ge::DataType::DT_INT64),
                                           {64}, 2, -1, false, false, 0, 1, 0, FunctionType::QUANT_PERTOKEN,
                                           AclnnGroupedMatmulVersion::V4)),
