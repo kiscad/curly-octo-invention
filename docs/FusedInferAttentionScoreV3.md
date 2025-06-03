@@ -355,7 +355,10 @@
       -   支持B轴小于等于65536，支持N轴小于等于256，支持D轴小于等于512。
       -   query、key、value输入类型均为INT8的场景暂不支持。
       -   在INT4（INT32）伪量化场景下，aclnn单算子调用支持KV INT4输入或者INT4拼接成INT32输入（建议通过dynamicQuant生成INT4格式的数据，因为dynamicQuant就是一个INT32包括8个INT4）。
-      -   在INT4（INT32）伪量化场景下，若KV INT4拼接成INT32输入，那么KV的N、D或者H是实际值的八分之一（prefix同理）。并且，INT4伪量化仅支持D 64对齐（INT32支持D 8对齐）。
+      -   在INT4（INT32）伪量化场景下，若KV INT4拼接成INT32输入，那么KV的N、D或者H是实际值的八分之一（prefix同理）。
+      -   key、value在特定数据数据类型下存在对于D轴的限制
+          - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：key、value输入类型为INT4（INT32）时，D轴需要64对齐（INT32仅支持D 8对齐）。
+          - 昇腾910_95 AI处理器：key、value输入类型为FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32）时，D轴需要64对齐（INT32仅支持D 8对齐）。
   -   actualSeqLengths入参，传入时应为非负数。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当query的inputLayout不为TND时，Q_S为1时该参数无效。当query的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
       - 昇腾910_95 AI处理器：在未输入rope参数时不生效。输入rope参数时生效，在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于query的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于Q_S。当inputLayout为TND时，该入参必须传入，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数。
@@ -365,7 +368,7 @@
   -   page attention场景:
       -   page attention的使能必要条件是blocktable存在且有效，同时key、value是按照blocktable中的索引在一片连续内存中排布，在该场景下key、value的inputLayout参数无效。
           -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：支持key、value dtype为FLOAT16/BFLOAT16/INT8。
-          -  昇腾910_95 AI处理器：支持key、value dtype为FLOAT16/BFLOAT16/INT8/HIFLOAT8/FLOAT8_E5M2/FLOAT8_E4M3FN/FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32)。
+          -  昇腾910_95 AI处理器：支持key、value dtype为FLOAT16/BFLOAT16/INT8/HIFLOAT8/FLOAT8_E5M2/FLOAT8_E4M3FN/FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32）。
       -   blockSize是用户自定义的参数，该参数的取值会影响page attention的性能，在使能page attention场景下，blockSize需要传入非0值, 且blocksize最大不超过512。通常情况下，page attention可以提高吞吐量，但会带来性能上的下降。
           -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：key、value输入类型为FLOAT16/BFLOAT16时需要16对齐；key、value 输入类型为INT8时需要32对齐，推荐使用128。
           -  昇腾910_95 AI处理器：key、value输入类型为FLOAT16/BFLOAT16时需要16对齐；key、value 输入类型为INT8/HIFLOAT8/FLOAT8_E5M2/FLOAT8_E4M3FN时需要32对齐；key、value输入类型为FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32）时需要64对齐。

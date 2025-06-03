@@ -397,10 +397,12 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
     return ge::GRAPH_FAILED;
   }
 
-  if (inputKvType_ == ge::DT_INT4 && headDim_ % KVINT4_BYTE_BLOCK != 0) {
-    OPS_LOG_E(context_->opName, "HeadDims must be a multiple of %u, current dim of D is %u.", KVINT4_BYTE_BLOCK,
-              headDim_);
-    return ge::GRAPH_FAILED;
+  if (((inputKvType_ == ge::DT_INT4) || (inputKvType_ == ge::DT_FLOAT4_E2M1) || (inputKvType_ == ge::DT_FLOAT4_E1M2)) &&
+      headDim_ % KVINT4_BYTE_BLOCK != 0) {
+      OPS_LOG_E(context_->opName,
+                "When the KV_dtype is int4(int32)/fp4_e1m2/fp4_e2m1, headDims must be a multiple of %u, current dim of D is %u.",
+                KVINT4_BYTE_BLOCK, headDim_);
+      return ge::GRAPH_FAILED;
   }
 
   headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
