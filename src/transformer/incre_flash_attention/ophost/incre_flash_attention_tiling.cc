@@ -1414,6 +1414,7 @@ ge::graphStatus IFATiling::ProcessMlaRope()
 
 ge::graphStatus IFATiling::Split()
 {
+    amlaMode_ = GetAmlaMode();
     if (inputLayout_ == IfaLayout::TND) {
         if (isWorkspace_) {
             CalcInnerSize(seqSize_);
@@ -1560,8 +1561,6 @@ ge::graphStatus IFATiling::Split()
         // 这里后续可以加个check
         return ge::GRAPH_SUCCESS;
     }
-
-    amlaMode_ = GetAmlaMode();
     if (amlaMode_ == IfaAmlaMode::AMLA_3BUF) {
         gMax_ = 512;
     }
