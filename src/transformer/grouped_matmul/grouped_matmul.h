@@ -233,6 +233,7 @@ __aicore__ inline void GMMProcess<ComputeType>::Process() {
         }
         preOffset = 0;
     }
+    AscendC::WaitPreTaskEnd();
     for (uint32_t groupIdx = 0, count = 0; groupIdx < groupNum; ++groupIdx) {
         UpdateMnConfig(mnConfig);
         int32_t splitValue = GetSplitValueFromGroupList(groupIdx, preOffset, gmmBaseParams, groupListGm);
@@ -256,6 +257,7 @@ __aicore__ inline void GMMProcess<ComputeType>::Process() {
         count = curCount % gmmBaseParams->coreNum;
     }
     computeOp.PostCompute();
+    AscendC::SetNextTaskStart();
 }
 
 /** @brief intenal computation class
