@@ -75,7 +75,10 @@ __aicore__ inline void NsaCompressGradND<T>::InitTilingData(const NsaCompressGra
     ubCalcSize_ = ubMaxSize_ - BLOCK_16 * ONE_KILO;
     maxHeadNumInUb_ = ubCalcSize_ / headDim_ / static_cast<uint32_t>(sizeof(float)) / 3 / BLOCK_16 * BLOCK_16;
     // 预留，当前都按1行来处理
-    nRowsOnce_ = maxHeadNumInUb_ / headNum_;
+    nRowsOnce_ = maxHeadNumInUb_ >= headNum_ ? maxHeadNumInUb_ / headNum_ : 1;
+    if (nRowsOnce_ > blockSize_) {
+        nRowsOnce_ = blockSize_;
+    }
     nHeadOnce_ = maxHeadNumInUb_ >= headNum_ ? headNum_ : (headNum_ / CeilDiv(headNum_, maxHeadNumInUb_));
     // 有overlap时计算inputGrad需要累加，用fp32的workspace累加完再拷贝到inputGradGm
     isOverLap_ = blockSize_ > blockStride_;
@@ -198,7 +201,7 @@ __aicore__ inline void NsaCompressGradND<T>::SetWsToZero() {
 
     // 清零wtGradAtomicWs_
     uint32_t wtGradNum = blockSize_ * headNum_;
-    Duplicate(cmpGrad, ZERO_FLOAT, wtGradNum);
+    Duplicate<float>(cmpGrad, ZERO_FLOAT, wtGradNum);
 
     SetFlag<HardEvent::V_MTE3>(EVENT_ID3);
     WaitFlag<HardEvent::V_MTE3>(EVENT_ID3);
@@ -207,28 +210,27 @@ __aicore__ inline void NsaCompressGradND<T>::SetWsToZero() {
     DataCopyPad(wtGradAtomicWs_[coreId_ * wtGradNum], cmpGrad, dataCopyParams);
 
     // 清零inputGradAtomicWs_
-    Duplicate<float>(transInputGradPing_, ZERO_FLOAT, maxHeadNumInUb_ * headDim_);
+    if (isOverLap_) {
+        Duplicate<float>(transInputGradPing_, ZERO_FLOAT, maxHeadNumInUb_ * headDim_);
 
-    SetFlag<HardEvent::V_MTE3>(EVENT_ID3);
-    WaitFlag<HardEvent::V_MTE3>(EVENT_ID3);
+        SetFlag<HardEvent::V_MTE3>(EVENT_ID3);
+        WaitFlag<HardEvent::V_MTE3>(EVENT_ID3);
 
-    uint32_t copyTimes = CeilDiv(headToProcess_, maxHeadNumInUb_);
+        uint32_t copyTimes = CeilDiv(headToProcess_, maxHeadNumInUb_);
 
-    for (uint32_t copyIdx = 0; copyIdx < copyTimes; copyIdx++) {
-        uint32_t nHeadCur = (copyIdx == copyTimes - 1) ? (headToProcess_ - copyIdx * maxHeadNumInUb_) : maxHeadNumInUb_;
-        uint32_t processNumCur = nHeadCur * headDim_;
-        uint32_t inputGradOffset = (headOffsetCurCore_ + copyIdx * maxHeadNumInUb_) * headDim_;
-        
-        DataCopyExtParams dataCopyParams{1, static_cast<uint32_t>(processNumCur * sizeof(float)), 0, 0, 0};
-        DataCopyPad(inputGradAtomicWs_[inputGradOffset], transInputGradPing_, dataCopyParams);
+        for (uint32_t copyIdx = 0; copyIdx < copyTimes; copyIdx++) {
+            uint32_t nHeadCur = (copyIdx == copyTimes - 1) ? (headToProcess_ - copyIdx * maxHeadNumInUb_) : maxHeadNumInUb_;
+            uint32_t processNumCur = nHeadCur * headDim_;
+            uint32_t inputGradOffset = (headOffsetCurCore_ + copyIdx * maxHeadNumInUb_) * headDim_;
+            
+            DataCopyExtParams dataCopyParams{1, static_cast<uint32_t>(processNumCur * sizeof(float)), 0, 0, 0};
+            DataCopyPad(inputGradAtomicWs_[inputGradOffset], transInputGradPing_, dataCopyParams);
+        }
     }
 
-    if (!deterministicFlag_) {
-        // 确定性计算场景下每个核只向自己的workspace写数据，不需要核间同步
-        #ifndef __CCE_KT_TEST__
-            AscendC::SyncAll();
-        #endif
-    }
+    #ifndef __CCE_KT_TEST__
+        AscendC::SyncAll();
+    #endif
 }
 
 template <typename T>
@@ -276,22 +278,22 @@ __aicore__ inline void NsaCompressGradND<T>::Process() {
             WaitFlag<HardEvent::V_MTE2>(EVENT_ID6);
             CopyInCmpGrad(cmpOffset, headToProcess * headDim_);
             
-            for (auto rowId = 0; rowId < blockSize_; rowId++) {
+            for (auto rowId = 0; rowId < blockSize_; rowId+=nRowsOnce_) {
                 uint32_t inputOffset = blcOffset + rowId * offsetPerRow + headId * headDim_;
                 uint32_t weightOffset = rowId * headNum_ + headId;
 
                 // 拷贝inputKV
-                CopyInInput(inputOffset, headToProcess * headDim_);
+                CopyInInput(inputOffset, headToProcess * headDim_ * nRowsOnce_);
                 // 拷贝weight
-                CopyInWt(weightOffset, headToProcess);
+                CopyInWt(weightOffset, headToProcess * nRowsOnce_);
                 // 计算WtGrad
-                ComputeWtGrad(headToProcess * headDim_);
+                ComputeWtGrad(headToProcess * headDim_ * nRowsOnce_);
                 // 拷贝wtGrad计算结果
-                CopyOutWtGrad(weightOffset, headToProcess);
+                CopyOutWtGrad(weightOffset, headToProcess * nRowsOnce_);
                 // 计算kvGrad
-                ComputeInputGrad(headToProcess * headDim_);
+                ComputeInputGrad(headToProcess * headDim_ * nRowsOnce_);
                 // 拷贝kvGrad计算结果
-                CopyOutInputGrad(inputOffset, headToProcess * headDim_);
+                CopyOutInputGrad(inputOffset, headToProcess * headDim_ * nRowsOnce_);
             }
             SetFlag<HardEvent::V_MTE2>(EVENT_ID6);
         }
@@ -307,6 +309,13 @@ __aicore__ inline void NsaCompressGradND<T>::CopyInCmpGrad(uint32_t offsetCmpGra
     SetFlag<HardEvent::MTE2_V>(EVENT_ID3);
     WaitFlag<HardEvent::MTE2_V>(EVENT_ID3);
     Cast(cmpGrad, cmpGradHf, RoundMode::CAST_NONE, size);
+
+    if (nRowsOnce_ > 1) {
+        PipeBarrier<PIPE_V>();
+        uint32_t srcShape[2] = {1, size};
+        uint32_t dstShape[2] = {nRowsOnce_, size};
+        AscendC::BroadCast<float, 2, 0>(cmpGrad, cmpGrad, dstShape, srcShape, tmpBuffer);
+    }
 }
 
 template<typename T>
@@ -329,6 +338,15 @@ __aicore__ inline void NsaCompressGradND<T>::ComputeWtGrad(uint32_t size) {
     PipeBarrier<PIPE_V>();
     WholeReduceSum(inputFp32Ub_, inputFp32Ub_, headDim_/8, size/headDim_, 1, 1, headDim_/8/8);
     SetFlag<HardEvent::V_MTE3>(EVENT_ID3);
+}
+
+template<typename T>
+__aicore__ inline void NsaCompressGradND<T>::CopyInWt(uint32_t offset, uint32_t size) {
+    WaitFlag<HardEvent::MTE3_MTE2>(EVENT_ID2);
+    DataCopyExtParams dataCopyParams{1, static_cast<uint32_t>(size * sizeof(T)), 0, 0, 0};
+    DataCopyPadExtParams<T> padParams{false, 0, 0, 0};
+    DataCopyPad(weightHf, weightGm_[offset], dataCopyParams, padParams);
+    SetFlag<HardEvent::MTE2_V>(EVENT_ID2);
 }
 
 template<typename T>
@@ -365,15 +383,6 @@ __aicore__ inline void NsaCompressGradND<T>::CopyOutWtGrad(uint32_t offsetWt, ui
         AscendC::SetAtomicNone();
     }
     SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID3);
-}
-
-template<typename T>
-__aicore__ inline void NsaCompressGradND<T>::CopyInWt(uint32_t offset, uint32_t size) {
-    WaitFlag<HardEvent::MTE3_MTE2>(EVENT_ID2);
-    DataCopyExtParams dataCopyParams{1, static_cast<uint32_t>(size * sizeof(T)), 0, 0, 0};
-    DataCopyPadExtParams<T> padParams{false, 0, 0, 0};
-    DataCopyPad(weightHf, weightGm_[offset], dataCopyParams, padParams);
-    SetFlag<HardEvent::MTE2_V>(EVENT_ID2);
 }
 
 template<typename T>
