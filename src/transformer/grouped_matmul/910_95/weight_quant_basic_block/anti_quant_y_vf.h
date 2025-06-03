@@ -68,10 +68,10 @@ __aicore__ inline void AntiQuantYB32(LocalAddressYParam<yType> &localAddressPara
             for (uint16_t mId = 0; mId < ubLoopM; mId++) {
                 uint64_t yOffset = nId * nRealVRegSize + mId * nRealL0Size;
                 uint64_t ubYOffset = (nId * nRealVRegSize >> 1) + mId * nRealL0Size;
-                MicroAPI::DataCopy<int32_t, MicroAPI::LoadDist::DIST_NORM>(
-                    yOriginVreg, localAddressParam.yOriginPhyAddr + yOffset);
-                MicroAPI::DataCopy<float, MicroAPI::LoadDist::DIST_BRC_B32>(
-                    antiQuantKScaleVreg, localAddressParam.kScalePhyAddr + mId);
+                MicroAPI::DataCopy<int32_t, MicroAPI::LoadDist::DIST_NORM>(yOriginVreg,
+                                                                           localAddressParam.yOriginPhyAddr + yOffset);
+                MicroAPI::DataCopy<float, MicroAPI::LoadDist::DIST_BRC_B32>(antiQuantKScaleVreg,
+                                                                            localAddressParam.kScalePhyAddr + mId);
 
                 MicroAPI::Cast<float, int32_t, C32_TO_FP32_TRAIT>(yVreg, yOriginVreg, maskAll);
                 MicroAPI::Mul(yVreg, yVreg, antiQuantCScaleVreg, maskAll);

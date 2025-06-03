@@ -37,9 +37,12 @@ using AscendC::SetFlag;
 using AscendC::TEventID;
 using AscendC::ToFloat;
 using AscendC::TPosition;
-using AscendC::VECTOR_REG_WIDTH;
 using AscendC::WaitFlag;
 using matmul::MatmulType;
+
+#if defined(__DAV_C310__)
+using AscendC::VECTOR_REG_WIDTH;
+#endif
 
 #define SHORT_MIX_LOG(format, ...)
 #define PRINT_DATA(format, ...)
@@ -84,8 +87,12 @@ static constexpr uint32_t INT8_DATA_BENCHMARK = 1024;
 static constexpr uint32_t INT4_DATA_BENCHMARK = 2048;
 static constexpr uint64_t FLAG_ID_MAX = 16;
 
+static constexpr uint64_t MX_GROUPSIZE = 32;
+
 static constexpr int32_t C0_SIZE_B8 = 32;
+#if defined(__DAV_C310__)
 static constexpr uint64_t VEC_MAX_ELEM_B16 = VECTOR_REG_WIDTH / sizeof(half);
+#endif
 
 // vector指令一个repeat最多处理256B，包含8个Block，repeat_stride最大为8
 static constexpr uint32_t VEC_REPEAT_MAX_STRIDE = 8;
@@ -155,6 +162,16 @@ __aicore__ inline void DataCopyPad2D(const LocalTensor<T> &dst, const GlobalTens
         padParams.rightPadding = CeilAlign(blockLen, static_cast<uint32_t>(32 / sizeof(T))) - blockLen;
         padParams.paddingValue = 0;
     }
+#if defined(__DAV_C310__)
+    if constexpr (IsSameType<T, int4b_t>::value || IsSameType<T, float4_e2m1_t>::value ||
+                  IsSameType<T, float4_e1m2_t>::value) {
+        // 4bit场景下， 跳转的步长、数据长度等需要除2
+        params.blockLen = params.blockLen >> 1;
+        params.srcStride = params.srcStride >> 1;
+        params.dstStride = params.dstStride >> 1;
+        padParams.rightPadding = padParams.rightPadding >> 1;
+    }
+#else
     if constexpr (IsSameType<T, int4b_t>::value) {
         // int4场景下， 跳转的步长、数据长度等需要除2
         params.blockLen = params.blockLen >> 1;
@@ -162,6 +179,7 @@ __aicore__ inline void DataCopyPad2D(const LocalTensor<T> &dst, const GlobalTens
         params.dstStride = params.dstStride >> 1;
         padParams.rightPadding = padParams.rightPadding >> 1;
     }
+#endif
     DataCopyPad(dst, src, params, padParams);
 }
 
@@ -174,12 +192,22 @@ __aicore__ inline void DataCopyPad2D(const GlobalTensor<T> &dst, const LocalTens
     params.blockLen = dim0 * sizeof(T);
     params.srcStride = 0;
     params.dstStride = (dstFullDim0 - dim0) * sizeof(T);
+#if defined(__DAV_C310__)
+    if constexpr (IsSameType<T, int4b_t>::value || IsSameType<T, float4_e2m1_t>::value ||
+                  IsSameType<T, float4_e1m2_t>::value) {
+        // int4场景下， 跳转的步长、数据长度等需要除2
+        params.blockLen = params.blockLen >> 1;
+        params.srcStride = params.srcStride >> 1;
+        params.dstStride = params.dstStride >> 1;
+    }
+#else
     if constexpr (IsSameType<T, int4b_t>::value) {
         // int4场景下， 跳转的步长、数据长度等需要除2
         params.blockLen = params.blockLen >> 1;
         params.srcStride = params.srcStride >> 1;
         params.dstStride = params.dstStride >> 1;
     }
+#endif
     DataCopyPad(dst, src, params);
 }
 

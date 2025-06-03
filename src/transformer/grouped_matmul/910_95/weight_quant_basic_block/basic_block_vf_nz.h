@@ -151,8 +151,10 @@ __aicore__ inline void AntiQuantS8S4NzKnGroupVf(Int4NzParams<xType, wType, antiQ
                 // Vd 00010002 00030004
                 MicroAPI::Cast<xType, half, CAST_F16_TO_S8_TRAIT>(weightS8Vreg, weightF16Vreg, maskAll);
 
-                AddrReg weightHighBitPhyAddrReg =
-                    vag_b8(int4NzParams.loopN1DstStride, int4NzParams.groupDstStride, int4NzParams.innerDstStride);
+                AddrReg weightHighBitPhyAddrReg = MicroAPI::CreateAddrReg<xType>(
+                    loopN1Idx, int4NzParams.loopN1DstStride,
+                    loopGroupIdx, int4NzParams.groupDstStride,
+                    loopGroupInnerIdx, int4NzParams.innerDstStride);
                 MicroAPI::DataCopy<xType, MicroAPI::StoreDist::DIST_PACK_B16>(
                     int4NzParams.weightHighBitPhyAddr, weightS8Vreg, weightHighBitPhyAddrReg, maskAll);
             }

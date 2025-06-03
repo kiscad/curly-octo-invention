@@ -179,7 +179,7 @@ WeightQuantVcvMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecCon
     } else {
         if (cvLoopIdx_ > 0) {
             WaitAivToAic<PIPE_FIX>(SYNC_AIV_MTE3_AIC_FIX_FLAG);
-            cubeCompute_.GetTensorC(lastOffsetParam, ubOutputS32Buffer_);
+            cubeCompute_.GetTensorC(ubOutputS32Buffer_);
             SetAicToAiv<PIPE_FIX>(SYNC_AIC_FIX_AIV_VF_FLAG);
             cubeCompute_.ClearAFullLoadFlag();  // 清除A全载时之前循环的set同步标记
         }
@@ -259,7 +259,7 @@ __aicore__ inline void WeightQuantVcvMatmulBasicBlock<xType, wType, biasType, yT
     if ASCEND_IS_AIC {
         if (cvLoopIdx_ > 0) {
             WaitAivToAic<PIPE_FIX>(SYNC_AIV_MTE3_AIC_FIX_FLAG);
-            cubeCompute_.GetTensorC(curOffsetParam, ubOutputS32Buffer_);
+            cubeCompute_.GetTensorC(ubOutputS32Buffer_);
             SetAicToAiv<PIPE_FIX>(SYNC_AIC_FIX_AIV_VF_FLAG);
         }
         cubeCompute_.EndSync(cvLoopIdx_);

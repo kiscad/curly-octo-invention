@@ -65,15 +65,15 @@ public:
                                             __gm__ uint64_t *quantScale, const bool isBias);
     __aicore__ inline void Init(TBuf<TPosition::TSCM> &l1Tbuf, uint64_t weightL1Space, uint64_t aPreloadSize,
                                 const TCubeTiling *__restrict matmulTiling, AscendC::TPipe *tPipe);
-    __aicore__ inline void LaunchMatmul(const LocalTensor<xType> &weightF16L1_, int64_t kbOffset, uint64_t kbL1RealSize,
-                                        const BasicBlockOffsetParam &param, uint64_t cvLoopIdx_);
-    __aicore__ inline void WaitMTE1ToMTE2(uint64_t cvLoopIdx_);
-    __aicore__ inline void SetMTE1ToMTE2(uint64_t cvLoopIdx_);
+    __aicore__ inline void LaunchMatmul(const LocalTensor<xType> &weightF16L1, int64_t kbOffset, uint64_t kbL1RealSize,
+                                        const BasicBlockOffsetParam &param, uint64_t cvLoopIdx);
+    __aicore__ inline void WaitMTE1ToMTE2(uint64_t cvLoopIdx);
+    __aicore__ inline void SetMTE1ToMTE2(uint64_t cvLoopIdx);
     __aicore__ inline void CopyAAndBiasGmToL1(const BasicBlockOffsetParam &param, int64_t kaGmOffset,
-                                              int64_t kbL1RealSize, int64_t biasRealN, uint64_t cvLoopIdx_);
+                                              int64_t kbL1RealSize, int64_t biasRealN, uint64_t cvLoopIdx);
     __aicore__ inline void GetTensorC(const BasicBlockOffsetParam &param);
-    __aicore__ inline void GetTensorC(const BasicBlockOffsetParam &param, LocalTensor<yType> &yUb);
-    __aicore__ inline void EndSync(uint64_t cvLoopIdx_);
+    __aicore__ inline void GetTensorC(LocalTensor<yType> &yUb);
+    __aicore__ inline void EndSync(uint64_t cvLoopIdx);
     __aicore__ inline void ClearAFullLoadFlag();
 
 private:
@@ -105,7 +105,7 @@ private:
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
 __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::LaunchMatmul(const LocalTensor<xType> &weightF16L1, int64_t kbOffset,
                                                               uint64_t kbL1RealSize, const BasicBlockOffsetParam &param,
-                                                              uint64_t cvLoopIdx_)
+                                                              uint64_t cvLoopIdx)
 {
     mmObj_.SetOrgShape(CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE)),
                        CeilAlign(param.nL1Size, static_cast<uint64_t>(BLOCK_CUBE)),
@@ -115,13 +115,13 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::LaunchMatmul(const LocalTensor<
         mmObj_.SetTensorA(aF16L1_[CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE)) * kbOffset],
                           wqmmConfig.aTrans);
     } else {
-        mmObj_.SetTensorA(aF16L1_[(cvLoopIdx_ & 1) * aF16L1DbOffset_], wqmmConfig.aTrans);
+        mmObj_.SetTensorA(aF16L1_[(cvLoopIdx & 1) * aF16L1DbOffset_], wqmmConfig.aTrans);
     }
 
     mmObj_.SetTensorB(weightF16L1, wqmmConfig.bTrans);
 
     if (isBias_) {
-        mmObj_.SetBias(biasL1_[(cvLoopIdx_ & 1) * biasL1DbOffset_]);
+        mmObj_.SetBias(biasL1_[(cvLoopIdx & 1) * biasL1DbOffset_]);
     }
 
     mmObj_.SetTail(param.mL1Size, param.nL1Size, kbL1RealSize);
@@ -138,32 +138,32 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::LaunchMatmul(const LocalTensor<
 }
 
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
-__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::WaitMTE1ToMTE2(uint64_t cvLoopIdx_)
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::WaitMTE1ToMTE2(uint64_t cvLoopIdx)
 {
     // 编译器对成员变量数组访问优化能力较弱，会引入大量scalar，此处抽取局部变量，规避编译器优化问题
     AscendC::TEventID tempEventIdsMte1ToMte2[DOUBLE_BUFFER_NUM] = {cubeEventIdsMte1ToMte2_[0],
                                                                    cubeEventIdsMte1ToMte2_[1]};
     // 单buffer时保证了A一次全载不需要Wait，Double buffer时首次使用不需要Wait
-    if (al1DbNum_ > SINGLE_BUFFER_NUM && cvLoopIdx_ >= DOUBLE_BUFFER_NUM) {
-        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx_ & 1]);
+    if (al1DbNum_ > SINGLE_BUFFER_NUM && cvLoopIdx >= DOUBLE_BUFFER_NUM) {
+        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx & 1]);
     }
 }
 
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
-__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::SetMTE1ToMTE2(uint64_t cvLoopIdx_)
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::SetMTE1ToMTE2(uint64_t cvLoopIdx)
 {
     // 编译器对成员变量数组访问优化能力较弱，会引入大量scalar，此处抽取局部变量，规避编译器优化问题
     AscendC::TEventID tempEventIdsMte1ToMte2[DOUBLE_BUFFER_NUM] = {cubeEventIdsMte1ToMte2_[0],
                                                                    cubeEventIdsMte1ToMte2_[1]};
     if (al1DbNum_ > SINGLE_BUFFER_NUM) {
-        SetFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx_ & 1]);
+        SetFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx & 1]);
     }
 }
 
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
 __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAAndBiasGmToL1(const BasicBlockOffsetParam &param,
                                                                     int64_t kaGmOffset, int64_t kbL1RealSize,
-                                                                    int64_t biasRealN, uint64_t cvLoopIdx_)
+                                                                    int64_t biasRealN, uint64_t cvLoopIdx)
 {
     if (al1DbNum_ > SINGLE_BUFFER_NUM || (al1DbNum_ == SINGLE_BUFFER_NUM && kaGmOffset == 0)) {
         int64_t aGmOffset;
@@ -175,7 +175,7 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAAndBiasGmToL1(const BasicB
         int64_t al1Offset = 0;
         uint64_t kaL1Len = param.kSize;
         if (al1DbNum_ > SINGLE_BUFFER_NUM) {
-            al1Offset = (cvLoopIdx_ & 1) * aF16L1DbOffset_;
+            al1Offset = (cvLoopIdx & 1) * aF16L1DbOffset_;
             kaL1Len = kbL1RealSize;
         }
 
@@ -200,7 +200,7 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAAndBiasGmToL1(const BasicB
 
     // bias仅与n有关，与k无关，所以只需要拷贝一次
     if (isBias_ && kaGmOffset == 0) {
-        DataCopy(biasL1_[(cvLoopIdx_ & 1) * biasL1DbOffset_], biasGlobal_[param.nOffset],
+        DataCopy(biasL1_[(cvLoopIdx & 1) * biasL1DbOffset_], biasGlobal_[param.nOffset],
                  CeilAlign(biasRealN, static_cast<int64_t>(BLOCK_CUBE)));
     }
 
@@ -209,18 +209,18 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAAndBiasGmToL1(const BasicB
 }
 
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
-__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::EndSync(uint64_t cvLoopIdx_)
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::EndSync(uint64_t cvLoopIdx)
 {
     AscendC::TEventID tempEventIdsMte1ToMte2[DOUBLE_BUFFER_NUM] = {cubeEventIdsMte1ToMte2_[0],
                                                                    cubeEventIdsMte1ToMte2_[1]};
 
     // 考虑到只循环一次时， 只需要同步wait第0块缓存。 不止1次时， 2个同步块都需要wait
-    if (cvLoopIdx_ > 1 && al1DbNum_ > SINGLE_BUFFER_NUM) {
-        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx_ & 1]);
+    if (cvLoopIdx > 1 && al1DbNum_ > SINGLE_BUFFER_NUM) {
+        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[cvLoopIdx & 1]);
     }
 
-    if (cvLoopIdx_ > 0 && al1DbNum_ > SINGLE_BUFFER_NUM) {
-        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[(cvLoopIdx_ + 1) & 1]);
+    if (cvLoopIdx > 0 && al1DbNum_ > SINGLE_BUFFER_NUM) {
+        WaitFlag<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[(cvLoopIdx + 1) & 1]);
     }
 
     GetTPipePtr()->ReleaseEventID<HardEvent::MTE1_MTE2>(tempEventIdsMte1ToMte2[0]);
@@ -317,8 +317,11 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::Init(TBuf<TPosition::TSCM> &l1T
 
     PreloadA(aPreloadSize, aF16L1_, matmulTiling);
     uint64_t kaL1Size = matmulTiling->stepKa * matmulTiling->baseK;
-    // 当前tiling策略下，仅在stepKa!=stepKb的条件下采用AL1全载
-    if (matmulTiling->baseM * kaL1Size > aF16L1DbOffset_) {
+    // 当前tiling策略的细分场景：
+    // 1. stepKa <= stepKb 当前限制baseM的最大值，因此该场景下在L1上A矩阵大小<=128k。可以固定走db分支，保证a矩阵的db载入
+    // 2. stepKa > stepKb 当前在m小k大的情况下才会出现该场景，走全载分支
+    // 3. gmm场景，不知道真实的m值，tiling采取保守策略，恒定走db分支
+    if (matmulTiling->stepKa > matmulTiling->stepKb) {
         al1DbNum_ = SINGLE_BUFFER_NUM;
     } else {
         al1DbNum_ = DOUBLE_BUFFER_NUM;
@@ -342,7 +345,7 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::GetTensorC(const BasicBlockOffs
 }
 
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
-__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::GetTensorC(const BasicBlockOffsetParam &param, LocalTensor<yType> &yUb)
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::GetTensorC(LocalTensor<yType> &yUb)
 {
 #ifndef __CCE_KT_TEST__
     mmObj_.GetTensorC(yUb, 0, true);

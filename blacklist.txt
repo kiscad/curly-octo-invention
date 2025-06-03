@@ -140,6 +140,7 @@ src/transformer/grouped_matmul/910_95/weight_quant_basic_block/basic_block_confi
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/basic_block_vf_nd.h
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/anti_quant_y_vf.h
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/basic_block_vf_nz.h
+src/transformer/grouped_matmul/910_95/weight_quant_basic_block/basic_block_vf_mx.h
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/grouped_matmul_weight_quant_vcv_controller.h
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/grouped_matmul_weight_quant_basic_controller.h
 src/transformer/grouped_matmul/910_95/weight_quant_basic_block/tool.h

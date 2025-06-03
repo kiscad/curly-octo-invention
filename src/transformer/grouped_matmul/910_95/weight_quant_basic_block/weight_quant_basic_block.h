@@ -32,16 +32,16 @@ using AscendC::TPosition;
 
 namespace WeightQuantBatchMatmulV2 {
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
 class WeightQuantMatmulBasicBlock {
 public:
     __aicore__ inline WeightQuantMatmulBasicBlock(){};
     __aicore__ inline void Init(uint64_t aPreloadSize, const TCubeTiling *__restrict matmulTiling, TPipe *tPipe);
-    __aicore__ inline void UpdateGlobalAddr(__gm__ xType *x, __gm__ wType *weight, __gm__ xType *antiquantScale,
-                                            __gm__ xType *antiquantOffset, __gm__ uint64_t *quantScale,
-                                            __gm__ biasType *bias, __gm__ yType *y, const bool hasBias,
-                                            const bool weightL2Cacheable);
+    __aicore__ inline void UpdateGlobalAddr(__gm__ xType *x, __gm__ wType *weight,
+                                            __gm__ antiQuantScaleType *antiquantScale, __gm__ xType *antiquantOffset,
+                                            __gm__ uint64_t *quantScale, __gm__ biasType *bias, __gm__ yType *y,
+                                            const bool hasBias, const bool weightL2Cacheable);
     __aicore__ inline void ComputeBasicBlock(const BasicBlockOffsetParam &offsetParam);
     __aicore__ inline void End();
 
@@ -59,7 +59,7 @@ protected:
     __aicore__ inline void CubeProcess(const BasicBlockOffsetParam &offsetParam, uint64_t antiquantRealK,
                                        uint64_t kMte2Offset, uint64_t antiquantKOffset, uint64_t mte2RealK);
 
-    BasicBlockLibVectorAntiQuantCompute<xType, wType, xType, yType, wqmmConfig, vecConfig> vectorCompute_;
+    BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig> vectorCompute_;
     using MMImpl = MatmulImpl<MatmulL1GmType<TPosition::TSCM, CubeFormat::NZ, xType, wqmmConfig.aTrans>,
                               MatmulL1GmType<TPosition::TSCM, CubeFormat::NZ, xType, wqmmConfig.bTrans>,
                               MatmulType<TPosition::GM, CubeFormat::ND, yType>,
@@ -68,15 +68,18 @@ protected:
 
     uint64_t cvLoopIdx_ = 0;
     uint64_t nL1Offset_ = 0;  // 由cube分配到当前vector核计算的数据在N方向的偏移
+    uint64_t kL1Offset_ = 0;  // 由cube分配到当前vector核计算的数据在K方向的偏移
 
     LocalTensor<xType> weightF16L1_;
     uint64_t weightF16L1DbOffset_;
 };
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::Init(
-    uint64_t aPreloadSize, const TCubeTiling *__restrict matmulTiling, TPipe *tPipe)
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
+                                                   vecConfig>::Init(uint64_t aPreloadSize,
+                                                                    const TCubeTiling *__restrict matmulTiling,
+                                                                    TPipe *tPipe)
 {
     TBuf<TPosition::TSCM> l1Tbuf;
     uint64_t weightL1Space = matmulTiling->baseN * matmulTiling->stepKb * matmulTiling->baseK;  // weight单块大小
@@ -95,11 +98,11 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
     }
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
 __aicore__ inline void
-WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::UpdateGlobalAddr(
-    __gm__ xType *x, __gm__ wType *weight, __gm__ xType *antiquantScale, __gm__ xType *antiquantOffset,
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::UpdateGlobalAddr(
+    __gm__ xType *x, __gm__ wType *weight, __gm__ antiQuantScaleType *antiquantScale, __gm__ xType *antiquantOffset,
     __gm__ uint64_t *quantScale, __gm__ biasType *bias, __gm__ yType *y, const bool hasBias,
     const bool weightL2Cacheable)
 {
@@ -111,10 +114,12 @@ WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig
     }
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::SetMte2Attrs(
-    uint64_t &curVecCoreMte2RealN, uint64_t &vecMte2KSize, const BasicBlockOffsetParam &offsetParam)
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
+                                                   vecConfig>::SetMte2Attrs(uint64_t &curVecCoreMte2RealN,
+                                                                            uint64_t &vecMte2KSize,
+                                                                            const BasicBlockOffsetParam &offsetParam)
 {
     if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ) {
         // ND TransB = True N方向到两个vector核计算
@@ -151,11 +156,11 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
  * ND TransB = False 两个vec核的mte2搬运量为 (curVecCoreMte2RealK, curVecCoreMte2RealN)
  * NZ TransB = False 两个vec核的mte2搬运量为 (CeilDiv(curVecCoreMte2RealN,16), CeilDiv(curVecCoreMte2RealK,16), 16 ,16)
  */
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
 __aicore__ inline void
-WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::ComputeBasicBlock(
-    const BasicBlockOffsetParam &offsetParam)
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
+                            vecConfig>::ComputeBasicBlock(const BasicBlockOffsetParam &offsetParam)
 {
     uint64_t curVecCoreMte2RealN;
     uint64_t curVecCoreMte2RealK;
@@ -172,9 +177,15 @@ WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig
 #if defined(__DAV_310R6__)
             curVecCoreMte2RealK = mte2RealK;
 #else
-            curVecCoreMte2RealK = mte2RealK >> 1;
+            if constexpr (wqmmConfig.antiQuantType == QuantType::MX) {
+                // 避免出现两个vec分配的K方向跨越了一个groupsize的复杂情况, 在此处直接做groupsize的对齐
+                curVecCoreMte2RealK = mte2RealK > MX_GROUPSIZE ? CeilAlign(mte2RealK >> 1, MX_GROUPSIZE) : mte2RealK;
+            } else {
+                curVecCoreMte2RealK = mte2RealK >> 1;
+            }
 #endif
-            kMte2RealOffset = kMte2Offset + GetSubBlockIdx() * (mte2RealK >> 1);
+            kL1Offset_ = GetSubBlockIdx() * curVecCoreMte2RealK;
+            kMte2RealOffset = kMte2Offset + kL1Offset_;
             curVecCoreMte2RealK = GetSubBlockIdx() == 0 ? curVecCoreMte2RealK : mte2RealK - curVecCoreMte2RealK;
         } else {
             curVecCoreMte2RealK = mte2RealK;
@@ -204,11 +215,13 @@ WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig
  * 当前方案下，不会出现N方向计算量小于载入量的情况，所以每次计算的N方向大小为载入量curVecCoreMte2RealN,
  * 计算的K方向大小为 antiquantRealK，即L1上要求vec计算的K方向大小， 考虑尾块场景。
  */
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::Consume(
-    const BasicBlockOffsetParam &offsetParam, uint64_t curVecCoreMte2RealN, uint64_t curVecCoreMte2RealK,
-    uint64_t mte2RealK, uint64_t kMte2Offset)
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
+                                                   vecConfig>::Consume(const BasicBlockOffsetParam &offsetParam,
+                                                                       uint64_t curVecCoreMte2RealN,
+                                                                       uint64_t curVecCoreMte2RealK, uint64_t mte2RealK,
+                                                                       uint64_t kMte2Offset)
 {
     uint64_t consumeKSize;  // 单次cube/vector计算的K方向大小
     if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans) {
@@ -249,9 +262,10 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
     }
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::CubeProcess(
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::CubeProcess(
     const BasicBlockOffsetParam &offsetParam, uint64_t antiquantRealK, uint64_t kMte2Offset, uint64_t antiquantKOffset,
     uint64_t mte2RealK)
 {
@@ -271,9 +285,10 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
     cubeCompute_.SetMTE1ToMTE2(cvLoopIdx_);
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::VectorProcess(
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::VectorProcess(
     const BasicBlockOffsetParam &offsetParam, uint64_t antiquantRealK, uint64_t curVecCoreMte2RealN,
     uint64_t antiquantKOffset, uint64_t mte2RealK)
 {
@@ -284,7 +299,7 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
     ubConsumeConfig.kWeightLowBitUbOffset = antiquantKOffset;
     ubConsumeConfig.nWeightLowBitUbOffset = 0;
     if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans) {
-        l1ConsumeConfig.l1SplitTwoVecExternalOffset = GetSubBlockIdx() * (mte2RealK >> 1);
+        l1ConsumeConfig.l1SplitTwoVecExternalOffset = kL1Offset_;
         l1ConsumeConfig.l1RealExternalLen = mte2RealK;
     } else {
         l1ConsumeConfig.l1SplitTwoVecExternalOffset = nL1Offset_;
@@ -295,9 +310,10 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
                                           l1ConsumeConfig);
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::End()
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::End()
 {
     if ASCEND_IS_AIC {
         cubeCompute_.EndSync(cvLoopIdx_);
@@ -312,18 +328,20 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
     }
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::SetAivToAic()
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::SetAivToAic()
 {
 #ifndef __CCE_KT_TEST__
     CrossCoreSetFlag<SYNC_MODE4, PIPE_MTE3>(WeightQuantBatchMatmulV2::SYNC_AIC_AIV_FLAG);
 #endif
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::WaitAivToAic()
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::WaitAivToAic()
 {
 #ifndef __CCE_KT_TEST__
 #ifndef __DAV_310R6__
@@ -333,9 +351,10 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
 #endif
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::SetAicToAiv()
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::SetAicToAiv()
 {
 #ifndef __CCE_KT_TEST__
 #if !defined(__DAV_310R6__)
@@ -345,9 +364,10 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType
 #endif
 }
 
-template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
-          const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, biasType, yType, wqmmConfig, vecConfig>::WaitAicToAiv()
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::WaitAicToAiv()
 {
 #ifndef __CCE_KT_TEST__
     CrossCoreWaitFlag<SYNC_MODE4, PIPE_MTE3>(SYNC_AIV_AIC_FLAG);
