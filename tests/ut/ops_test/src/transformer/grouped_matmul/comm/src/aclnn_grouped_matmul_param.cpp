@@ -145,7 +145,8 @@ bool AclnnGroupedMatmulParam::InitGroupList()
 
     if (mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V3 ||
         mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V4 ||
-        mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V5) {
+        mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V5 ||
+        mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::WeightNz) {
         size_t dataSize = mGroupListData.size() * sizeof(int64_t);
         std::string fileName = "groupList.bin";
         if (!WriteFile(fileName, mGroupListData.data(), dataSize)) {
@@ -166,7 +167,8 @@ bool AclnnGroupedMatmulParam::InitTuningConfig()
         return true;
     }
 
-    if (mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V5) {
+    if (mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::V5 ||
+        mAclnnGroupedMatmulVersion == AclnnGroupedMatmulVersion::WeightNz) {
         if (!InitAclIntArray(&aclnnTuningConfigIntAry, mTuningConfig)) {
             return false;
         }

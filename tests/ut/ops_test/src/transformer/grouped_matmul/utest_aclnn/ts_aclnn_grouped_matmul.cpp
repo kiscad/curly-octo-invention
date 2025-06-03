@@ -457,7 +457,71 @@ const auto Tc_GroupedMatmul_Aclnn_Case = ::testing::Values(
                                           GenTensorList("y", {{84, 2560}}, ge::DataType::DT_FLOAT16)},
                                          GenTensor("grouped_list", {4}, ge::DataType::DT_INT64),
                                          {50, 65, 69, 84}, 3, -1, false, false, 0, 1, 0, {-1}, FunctionType::NO_QUANT,
-                                         AclnnGroupedMatmulVersion::V5))
+                                         AclnnGroupedMatmulVersion::V5)),
+    AclnnGroupedMatmulCase("Test_GMMV5_4", true, "",       /* CaseName,Enable,DebugInfo */
+                           OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                                  ExpectInfo(true,                                 /* ExpectSuccess */
+                                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                           AclnnGroupedMatmulParam({GenTensorList("x", {{84, 512}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("weight", {{2, 512, 320}}, ge::DataType::DT_INT32),
+                                          GenTensorList("bias", {{2, 2560}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("antiquant_scale", {{2, 2560}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("antiquant_offset", {{2, 2560}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("y", {{84, 2560}}, ge::DataType::DT_FLOAT16)},
+                                         GenTensor("grouped_list", {2}, ge::DataType::DT_INT64),
+                                         {50, 84}, 3, -1, false, false, 0, 1, 0, {84}, FunctionType::ANTIQUANT,
+                                         AclnnGroupedMatmulVersion::V5)),
+    AclnnGroupedMatmulCase("Test_GMMV_weightnz_1", true, "",                              /* CaseName,Enable,DebugInfo */
+                           OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                                  ExpectInfo(true,                                 /* ExpectSuccess */
+                                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                           AclnnGroupedMatmulParam({GenTensorList("x", {{84, 5120}}, ge::DataType::DT_INT8),
+                                          GenTensorList("weight", {{4, 5120, 2560}}, ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ),
+                                          GenTensorList("bias", {{4, 2560}}, ge::DataType::DT_INT32),
+                                          GenTensorList("y", {{84, 2560}}, ge::DataType::DT_INT32)},
+                                         GenTensor("grouped_list", {4}, ge::DataType::DT_INT64),
+                                         {50, 65, 69, 84}, 3, -1, false, false, 0, 1, 0, {84}, FunctionType::NO_QUANT,
+                                         AclnnGroupedMatmulVersion::WeightNz)),
+    AclnnGroupedMatmulCase("Test_GMMV_weightnz_2", true, "",                              /* CaseName,Enable,DebugInfo */
+                           OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                                  ExpectInfo(true,                                 /* ExpectSuccess */
+                                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                           AclnnGroupedMatmulParam({GenTensorList("x", {{84, 5120}}, ge::DataType::DT_INT8),
+                                          GenTensorList("weight", {{4, 5120, 2560}}, ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ),
+                                          GenTensorList("bias", {{4, 2560}}, ge::DataType::DT_INT32),
+                                          GenTensorList("y", {{84, 2560}}, ge::DataType::DT_INT32)},
+                                         GenTensor("grouped_list", {4}, ge::DataType::DT_INT64),
+                                         {50, 65, 69, 84}, 3, -1, false, false, 0, 1, 0, {84}, FunctionType::NO_QUANT,
+                                         AclnnGroupedMatmulVersion::WeightNz)),
+    AclnnGroupedMatmulCase("Test_GMMV_weightnz_3", true, "",                              /* CaseName,Enable,DebugInfo */
+                           OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                                  ExpectInfo(false,                                 /* ExpectSuccess */
+                                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                           AclnnGroupedMatmulParam({GenTensorList("x", {{84, 5120}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("weight", {{4, 5120, 2560}}, ge::DataType::DT_FLOAT16, ge::FORMAT_FRACTAL_NZ),
+                                          GenTensorList("bias", {{4, 2560}}, ge::DataType::DT_FLOAT),
+                                          GenTensorList("y", {{84, 2560}}, ge::DataType::DT_FLOAT16)},
+                                         GenTensor("grouped_list", {4}, ge::DataType::DT_INT64),
+                                         {50, 65, 69, 84}, 3, -1, false, false, 0, 1, 0, {84}, FunctionType::NO_QUANT,
+                                         AclnnGroupedMatmulVersion::WeightNz)),
+    AclnnGroupedMatmulCase("Test_GMMV_weightnz_4", true, "",                              /* CaseName,Enable,DebugInfo */
+                           OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                                  ExpectInfo(false,                                 /* ExpectSuccess */
+                                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                           AclnnGroupedMatmulParam({GenTensorList("x", {{84, 512}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("weight", {{2, 512, 320}}, ge::DataType::DT_INT32, ge::FORMAT_FRACTAL_NZ),
+                                          GenTensorList("bias", {{2, 2560}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("antiquant_scale", {{2, 2560}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("antiquant_offset", {{2, 2560}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("y", {{84, 2560}}, ge::DataType::DT_FLOAT16)},
+                                         GenTensor("grouped_list", {2}, ge::DataType::DT_INT64),
+                                         {50, 84}, 3, -1, false, false, 0, 1, 0, {84}, FunctionType::ANTIQUANT,
+                                         AclnnGroupedMatmulVersion::WeightNz))
 );
 
 INSTANTIATE_TEST_SUITE_P(GroupedMatmul, Ts_Aclnn_GroupedMatmul_WithParam_Ascend910B3, Tc_GroupedMatmul_Aclnn_Case);
