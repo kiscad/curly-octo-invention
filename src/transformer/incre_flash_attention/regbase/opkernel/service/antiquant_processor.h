@@ -400,7 +400,7 @@ __aicore__ inline void AntiquantProcessor<IFAT, ANTIQUANT_PER_TOKEN>::CopyKV(Loc
 
     if constexpr (KVINT4 || KVFP4) {
         typeElementSize = ONE_BLK_SIZE * 2;
-        copyInParams.blockCount = rowCnt * 2;
+        copyInParams.blockCount = rowCnt;
         copyInParams.blockLen = headDim * sizeof(KV_T) / 2; 
     } else {
         copyInParams.blockCount = rowCnt;
