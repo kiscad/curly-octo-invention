@@ -221,9 +221,10 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits()
     }
 
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
+        std::string layOutStr = context_->layOut;
         OPS_ERR_IF(
-            (numHeads_ != numKvHeads_), // unsupport gqa
-            OPS_LOG_E(context_->opName, "numHeads:%u of key must be equal to numHeads:%u of kv when 310P.",
+            (layOutStr != "BNSD") && (numHeads_ != numKvHeads_), // unsupport gqa
+            OPS_LOG_E(context_->opName, "numHeads: %u of query must be equal to numHeads: %u of kv when 310P and layout != BNSD.",
                 numHeads_, numKvHeads_),
             return ge::GRAPH_FAILED);
 
@@ -763,6 +764,10 @@ ge::graphStatus IFATiling::CheckUbSpace()
 
 bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode)
 {
+    if ((socVersion_ == IfaSocVersion::SOC_ASCEND_310P) && (nNumOfQInOneGroup_ > 1)) {
+        OPS_LOG_D(context_ -> opName, "flash decode has not been implemented when 310P and GQA > 1.");
+        return false;
+    }
     if (inputLayout_ == IfaLayout::TND) {
         uint32_t tndFDCoreArrLen = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreArrLen();
         return tndFDCoreArrLen > 0;
