@@ -246,51 +246,53 @@
     - 静态量化场景支持的输入类型为：
       - 以下入参为空：offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、perTokenScaleOptional、activationInputOptional
       - 不为空的参数支持的数据类型组合要满足下表：
-        | x       | weight  | biasOptional | scaleOptional | out     |
-        |:-------:|:-------:| :------      |:-------       | :------ |
-        |INT8     |INT8     |INT32/null    | UINT64/INT64  |BFLOAT16/FLOAT16|
-        |INT8     |INT8     |INT32/BFLOAT16/FLOAT32/null    | BFLOAT16/FLOAT32  |BFLOAT16|
-        |INT8     |INT8     |INT32/FLOAT16/FLOAT32/null    | FLOAT32  |FLOAT16|
-        |HIFLOAT8     |HIFLOAT8    |null    | UINT64/INT64/FLOAT32  |BFLOAT16/FLOAT16/FLOAT32|
-        |FLOAT8_E5M2/FLOAT8_E4M3FN   |FLOAT8_E5M2/FLOAT8_E4M3FN   |null    | UINT64/INT64/FLOAT32  |BFLOAT16/FLOAT16/FLOAT32|
+        |groupType| x       | weight  | biasOptional | scaleOptional | out     |
+        |:-------:|:-------:|:-------:| :------      |:-------       | :------ |
+        |0|INT8     |INT8     |INT32/null    | UINT64/INT64  |BFLOAT16/FLOAT16|
+        |0|INT8     |INT8     |INT32/BFLOAT16/FLOAT32/null    | BFLOAT16/FLOAT32  |BFLOAT16|
+        |0|INT8     |INT8     |INT32/FLOAT16/FLOAT32/null    | FLOAT32  |FLOAT16|
+        |0|HIFLOAT8     |HIFLOAT8    |null    | UINT64/INT64  |BFLOAT16/FLOAT16/FLOAT32|
+        |0/2|HIFLOAT8     |HIFLOAT8    |null    | FLOAT32  |BFLOAT16/FLOAT16/FLOAT32|
+        |0|FLOAT8_E5M2/FLOAT8_E4M3FN   |FLOAT8_E5M2/FLOAT8_E4M3FN   |null    | UINT64/INT64  |BFLOAT16/FLOAT16/FLOAT32|
+        |0/2|FLOAT8_E5M2/FLOAT8_E4M3FN   |FLOAT8_E5M2/FLOAT8_E4M3FN   |null    | FLOAT32  |BFLOAT16/FLOAT16/FLOAT32|
       - scaleOptional要满足下表（其中g为matmul组数即分组数）：
-        | 使用场景 | shape限制 |
-        |:---------:| :------ |
-        |weight单tensor|单tensor，每个tensor 2维或1维，perchannel场景shape为（g, N）；pertensor场景shape为（g, 1）或（g,）|
+        |groupType| 使用场景 | shape限制 |
+        |:---------:|:---------:| :------ |
+        |0/2|weight单tensor|每个tensor 2维或1维，perchannel场景shape为（g, N）；pertensor场景shape为（g, 1）或（g,）|
     - 动态量化场景支持的输入类型为：
       - 以下入参为空：offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、activationInputOptional
       - 不为空的参数支持的数据类型组合要满足下表：
-        | x       | weight  | biasOptional | scaleOptional | perTokenScaleOptional |out     |
-        |:-------:|:-------:| :------      |:-------    | :------   | :------ |
-        |INT8  |INT8| INT32/BFLOAT16/FLOAT32/null     |BFLOAT16/FLOAT32    | FLOAT32   | BFLOAT16 |
-        |INT8  |INT8| INT32/FLOAT16/FLOAT32/null     |FLOAT32    | FLOAT32   | FLOAT16 |
-        |HIFLOAT8  |HIFLOAT8| null     |FLOAT32    | FLOAT32   | BFLOAT16/FLOAT16/FLOAT32 |
-        |FLOAT8_E5M2/FLOAT8_E4M3FN  |FLOAT8_E5M2/FLOAT8_E4M3FN| null     |FLOAT32    | FLOAT32   | BFLOAT16/FLOAT16/FLOAT32 |
+        |groupType| x       | weight  | biasOptional | scaleOptional | perTokenScaleOptional |out     |
+        |:-------:|:-------:|:-------:| :------      |:-------    | :------   | :------ |
+        |0|INT8  |INT8| INT32/BFLOAT16/FLOAT32/null     |BFLOAT16/FLOAT32    | FLOAT32   | BFLOAT16 |
+        |0|INT8  |INT8| INT32/FLOAT16/FLOAT32/null     |FLOAT32    | FLOAT32   | FLOAT16 |
+        |0/2|HIFLOAT8  |HIFLOAT8| null     |FLOAT32    | FLOAT32   | BFLOAT16/FLOAT16/FLOAT32 |
+        |0/2|FLOAT8_E5M2/FLOAT8_E4M3FN  |FLOAT8_E5M2/FLOAT8_E4M3FN| null     |FLOAT32    | FLOAT32   | BFLOAT16/FLOAT16/FLOAT32 |
       - scaleOptional要满足下表（其中g为matmul组数即分组数）：
-        | 使用场景 | shape限制 |
-        |:---------:| :------ |
-        |weight单|单tensor，每个tensor 2维或1维，perchannel场景shape为（g, N）；pertensor场景shape为（g, 1）或（g,）|
+        | groupType | 使用场景 | shape限制 |
+        |:---------:|:---------:| :------ |
+        |0/2|weight单tensor|每个tensor 2维或1维，perchannel场景shape为（g, N）；pertensor场景shape为（g, 1）或（g,）|
       - perTokenScaleOptional要满足下表：
-        | 使用场景 | shape限制 |
-        |:---------:| :------ |
-        |M轴分组，x单|单tensor，pertoken场景下shape为（M,）；pertensor场景shape为（g, 1）或（g,）|
-        |K轴分组，x单|单tensor，pertoken场景下shape为（g, M）；pertensor场景shape为（g, 1）或（g,）|
+        | groupType | 使用场景 | shape限制 |
+        |:---------:|:---------:| :------ |
+        |0|x单tensor|pertoken场景下shape为（M,）；pertensor场景shape为（g, 1）或（g,）|
+        |2|x单tensor|pertoken场景下shape为（g, M）；pertensor场景shape为（g, 1）或（g,）|
     - mx量化场景支持的数据类型为：
       - 以下入参为空：biasOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、activationInputOptional
       - 不为空的参数支持的数据类型组合要满足下表：
-        | x       | weight  |  scaleOptional | perTokenScaleOptional |out     |
-        |:-------:|:-------:| :-------    | :------   | :------ |
-        |FLOAT8_E5M2/FLOAT8_E4M3FN  |FLOAT8_E5M2/FLOAT8_E4M3FN| FLOAT8_E8M0    | FLOAT8_E8M0    | BFLOAT16/FLOAT16/FLOAT32 |
+        |groupType| x       | weight  |  scaleOptional | perTokenScaleOptional |out     |
+        |:-------:|:-------:|:-------:| :-------    | :------   | :------ |
+        |0/2|FLOAT8_E5M2/FLOAT8_E4M3FN  |FLOAT8_E5M2/FLOAT8_E4M3FN| FLOAT8_E8M0    | FLOAT8_E8M0    | BFLOAT16/FLOAT16/FLOAT32 |
       - scaleOptional要满足下表：
-        | 使用场景 | shape限制 |
-        |:---------:| :------ |
-        |M轴分组，weight单|单tensor，每个tensor 3维，非最低轴与weight相同，最低轴为Ceil(K / 32)且只支持为偶数|
-        |K轴分组，weight单|单tensor，每个tensor 2维，内轴与weight相同。若每个分组值为Ki，scaleKi = Ceil(Ki / 32)只支持为偶数，高轴为所有scaleKi之和，需要用户自己保证|
+        |groupType| 使用场景 | shape限制 |
+        |:---------:|:---------:| :------ |
+        |0|weight单tensor|每个tensor 3维，非最低轴与weight相同，最低轴为Ceil(K / 32)且只支持为偶数|
+        |2|weight单tensor|每个tensor 2维，内轴与weight相同。若每个分组值为Ki，scaleKi = Ceil(Ki / 32)只支持为偶数，高轴为所有scaleKi之和，需要用户自己保证|
       - perTokenScaleOptional要满足下表：
-        | 使用场景 | shape限制 |
-        |:---------:| :------ |
-        |M轴分组，x单|单tensor，每个tensor 2维，高轴与x相同，内轴为Ceil(K / 32)且只支持为偶数|
-        |K轴分组，x单|单tensor，每个tensor 2维，内轴与x相同，高轴与scaleOptional相同|
+        |groupType| 使用场景 | shape限制 |
+        |:---------:|:---------:| :------ |
+        |0|x单tensor|每个tensor 2维，高轴与x相同，内轴为Ceil(K / 32)且只支持为偶数|
+        |2|x单tensor|每个tensor 2维，内轴与x相同，高轴与scaleOptional相同|
     - 非量化场景支持的数据类型为：
       - 以下入参为空：scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、perTokenScaleOptional、activationInputOptional、activationQuantScaleOptional、activationQuantOffsetOptional、actType、activationFeatureOutOptional
       - 不为空的参数支持的数据类型组合要满足下表
@@ -304,10 +306,10 @@
       | groupType | 支持场景 | 场景限制 |
       |:---------:|:-------:| :------ |
       | -1 | 多多多 |1）仅支持splitItem为0/1<br>2）x中tensor支持2-6维，weight中tensor需为2维，y中tensor维度和x保持一致<br>3）groupListOptional必须传空<br>4）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>5）x不支持转置<br>6）仅支持非量化<br>7）仅支持ND进ND出 |
-      | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与xtensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持weight<br>6）x不支持转置，weight支持转置，但在mx量化场景weight仅支持不转置<br>7）仅支持ND进ND出<br>8）仅在输入x为INT8、FLOAT16、BFLOAT16时支持bias<br>9）均不支持激活函数 |
+      | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维,shape为（g, N, K）或（g, K, N）; x，y中tensor需为2维, shape分别为（M, K）和（M, N）<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与xtensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持weight<br>6）x不支持转置，weight支持转置，但在mx量化场景weight仅支持不转置<br>7）仅支持ND进ND出 |
       | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总与x中tensor的第一维相等，长度最大为128<br>3）x,weight,y中tensor需为2维<br>4）weight中每个tensor的N轴必须相等<br>5）支持weight转置，但weight的tensorList中每tensor是否转置需保持统一<br>6）x不支持转置<br>7）仅支持非量化<br>8）仅支持ND进ND出 |
       | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为2维<br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional，当groupListType为时，groupListOptional的差值需与x中tensor的第一维一一对应，当groupListType为1时，groupListOptional的数值需与x中tensor的第一维一一对应，且长度最大为128<br>5）支weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置<br>7）仅支持非量化<br>8）仅支持ND进ND出 |
-      | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，y中tensor需为3维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与xtensor的第二维相等，当groupListType为1时，数值的总和与x中tensor的第二维相等<br>4）groupListOptional第1维最大支持1024， 即最多支持1024个group<br>5）x必须转置weight不能转置<br>6）量化场景下，输入x为INT8或者scale为UINT64/INT64时不支持K轴分组<br>7）仅支持ND进ND出<br>8）仅在输入x为INT8、FLOAT16、BFLOAT16时支持bias<br>9）均不支持激活函数<br> |
+      | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，shape分别为（K, M）和（K, N）；y中tensor需为3维, shape为（g, M, N）<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与xtensor的第二维相等，当groupListType为1时，数值的总和与x中tensor的第二维相等<br>4）groupListOptional第1维最大支持1024， 即最多支持1024个group<br>5）x必须转置weight不能转置<br>6）仅支持ND进ND出 |
 ## 算子原型
 
 ```c++
