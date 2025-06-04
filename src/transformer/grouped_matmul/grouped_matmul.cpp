@@ -142,12 +142,9 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         using matmulType = MMImplType<aType<transA>, bType<transB>, cType, biasType, cfg>;                         \
         matmulType::MT mm;                                                                                         \
         GMMTilingData gmmTilingData;                                                                               \
-        auto &gmmBaseParams_ = gmmTilingData.gmmBaseParams;                                                        \
-        auto &mmTilingData_ = gmmTilingData.mmTilingData;                                                          \
+        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
+        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
         GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
-        GMMPreTilingProcess preTiling;                                                                             \
-        preTiling.Init(groupList, gmmBaseParams_, mmTilingData_, &tPipe);                                          \
-        preTiling.Process(gmmBaseParams_, mmTilingData_);                                                          \
         if ASCEND_IS_AIC {                                                                                         \
             mm.SetSubBlockIdx(0);                                                                                  \
             mm.Init(&mmTilingData_, &tPipe);                                                                       \
