@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <algorithm>
 #include "fallback_comm.h"
 #include "fallback.h"
 
@@ -37,6 +38,17 @@ constexpr size_t INDEX_GMM_ATTR_GROUP_LIST_TYPE = 5;
 constexpr size_t INDEX_GMM_ATTR_ACT_TYPE = 6;
 constexpr size_t INDEX_GMM_ATTR_TUNING_CONFIG = 7;
 
+inline aclDataType ToAclDataTypeForGMM(ge::DataType dtype) {
+  static const std::vector<DataType> GMM_CONVERT_TO_ACL_DataType_LIST = {
+    ge::DataType::DT_FLOAT8_E4M3FN, ge::DataType::DT_FLOAT8_E5M2,
+    ge::DataType::DT_HIFLOAT8};
+  auto iter = std::find(GMM_CONVERT_TO_ACL_DataType_LIST.begin(), GMM_CONVERT_TO_ACL_DataType_LIST.end(), dtype);
+  if (iter == GMM_CONVERT_TO_ACL_DataType_LIST.end()) {
+    return aclDataType::ACL_DT_UNDEFINED;
+  }
+  return static_cast<aclDataType>(dtype);
+}
+
 inline aclTensorList* ConvertType(aclTensorList* geTensorList) {
   return geTensorList;
 }
@@ -60,7 +72,13 @@ inline aclTensor* GeTensor2AclTensor(const gert::Tensor* geTensor, bool enableTr
   void* deviceAddr = (void*)geTensor->GetAddr();
   // convert data type
   auto dataType_ge = geTensor->GetDataType();
-  auto dataType = ToAclDataType(dataType_ge);
+  aclDataType dataType = ACL_DT_UNDEFINED;
+  if (dataType_ge == ge::DataType::DT_FLOAT8_E4M3FN || dataType_ge == ge::DataType::DT_FLOAT8_E5M2 ||
+    dataType_ge == ge::DataType::DT_HIFLOAT8) {
+    dataType = ToAclDataTypeForGMM(dataType_ge);
+  } else {
+    dataType = ToAclDataType(dataType_ge);
+  }
 
   // convert view shape
   auto origin_shape = geTensor->GetOriginShape();
