@@ -18,12 +18,15 @@
 
 using namespace ge;
 namespace ops {
-
+const int64_t X_INDEX = 0;
+const int64_t WEIGHTSCALE_INDEX = 2;
+const int64_t M_DIM_INDEX = 0;
+const int64_t N_DIM_INDEX = 1;
 static ge::graphStatus InferShape4GroupedMatmulSwigluQuant(gert::InferShapeContext* context) {
-    const gert::Shape* xShape = context->GetInputShape(0);
-    const gert::Shape* weightShape = context->GetInputShape(1);
-    int64_t m = xShape->GetDim(0);
-    int64_t n = static_cast<int64_t>(weightShape->GetDim(1) * weightShape->GetDim(4) / 2);
+    const gert::Shape* xShape = context->GetInputShape(X_INDEX);
+    const gert::Shape* weightScaleShape = context->GetInputShape(WEIGHTSCALE_INDEX);
+    int64_t m = xShape->GetDim(M_DIM_INDEX);
+    int64_t n = static_cast<int64_t>(weightScaleShape->GetDim(N_DIM_INDEX) / 2);
     auto outShape = context->GetOutputShape(0);
     outShape->SetDimNum(2);
     outShape->SetDim(0, m);

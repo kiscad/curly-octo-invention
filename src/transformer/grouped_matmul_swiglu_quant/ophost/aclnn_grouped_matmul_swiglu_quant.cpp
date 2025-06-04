@@ -34,6 +34,7 @@ extern "C" {
 #endif
 
 static constexpr int64_t SPLIT = 2;
+static constexpr int64_t K_LIMIT = 65536;
 static constexpr int64_t N_LIMIT = 4096;
 static constexpr int64_t NZ_DIM_4 = 32;
 static constexpr int64_t NZ_DIM_3 = 16;
@@ -159,6 +160,13 @@ static bool CheckInputOutShape(const aclTensor* x, const aclTensor* weight, cons
       nAfterHalve, N_LIMIT);
     return false;
   }
+  if(k >= K_LIMIT) {
+    OP_LOGE(ACLNN_ERR_PARAM_INVALID, 
+      "aclnnGroupedMatmulSwiGluQuant, The current version does not support the scenario.\
+      The tail axis dimension of input0(x) is %ld, which need lower than %ld.",
+      k, K_LIMIT);
+    return false;
+  }
   return true;
 }
 
@@ -246,7 +254,12 @@ static aclnnStatus aclnnGroupedMatmulSwigluQuantGetWorkspaceSizeCommon(const acl
   // 转连续
   x = l0op::Contiguous(x, uniqueExecutor.get());
   CHECK_RET(x != nullptr, ACLNN_ERR_INNER_NULLPTR);
-  weight = l0op::Contiguous(weight, uniqueExecutor.get());
+  // 若weight为私有格式，则不应该做连续性转换 （l0op::Contiguous接口会把viewShape赋值给storageShape） 
+  if (IsPrivateFormat(weight->GetStorageFormat())){
+    weight->SetOriginalShape(weight->GetViewShape());
+  } else {
+    weight = l0op::Contiguous(weight, uniqueExecutor.get());
+  }
   CHECK_RET(weight != nullptr, ACLNN_ERR_INNER_NULLPTR);
   weightScale = l0op::Contiguous(weightScale, uniqueExecutor.get());
   CHECK_RET(weightScale != nullptr, ACLNN_ERR_INNER_NULLPTR);
