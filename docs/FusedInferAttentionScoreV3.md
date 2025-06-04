@@ -119,16 +119,16 @@
     
     - nextTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和后几个Token计算关联。数据类型支持INT64。用户不特意指定时建议传入2147483647，Q_S为1时该参数无效。
     
-    - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND，仅支持Q_S大于1)、TND(综合约束请见[约束说明](#约束说明))。用户不特意指定时建议传入"BSH"。
-        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：TND(不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化)。
-        -  昇腾910_95 AI处理器：TND(不支持左padding、tensorlist、pse)。
+    - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND，仅支持Q_S大于1)、TND、TND_NTD、NTD_TND(TND相关场景综合约束请见[约束说明](#约束说明))。用户不特意指定时建议传入"BSH"。
+        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：TND、TND_NTD、NTD_NTD(不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化)。
+        -  昇腾910_95 AI处理器：TND(不支持左padding、tensorlist、pse)，不支持TND_NTD、NTD_TND格式。
     
        >**说明**：
        >query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N、T表示所有Batch输入样本序列长度的累加和。
     
     - numKeyValueHeads（int64\_t，计算输入）：Host侧的int，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景，数据类型支持INT64。用户不特意指定时建议传入0，表示key/value和query的head个数相等，需要满足numHeads整除numKeyValueHeads，numHeads与numKeyValueHeads的比值不能大于64。在BSND、BNSD、BNSD_BSND场景下，还需要与shape中的key/value的N轴shape值相同，否则执行异常。
     
-    - sparseMode（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT64。Q_S为1且不带rope输入时该参数无效。inputLayout为TND时，sparseMode仅支持0/3。
+    - sparseMode（int64\_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT64。Q_S为1且不带rope输入时该参数无效。inputLayout为TND、TND_NTD、NTD_TND时，综合约束请见[约束说明](#约束说明)。
       -   sparseMode为0时，代表defaultMask模式，如果attenmask未传入则不做mask操作，忽略preTokens和nextTokens（内部赋值为INT\_MAX）；如果传入，则需要传入完整的attenmask矩阵（S1 \* S2），表示preTokens和nextTokens之间的部分需要计算。
       -   sparseMode为1时，代表allMask，必须传入完整的attenmask矩阵（S1 \* S2）。
       -   sparseMode为2时，代表leftUpCausal模式的mask，需要传入优化后的attenmask矩阵（2048\*2048）。
@@ -174,7 +174,7 @@
     
     - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，数据类型支持FLOAT16、BFLOAT16、INT8。[数据格式](common/数据格式.md)支持ND。限制：当inputLayout为BNSD_BSND时，输入query的shape是BNSD，输出shape为BSND；其余情况该入参的shape需要与入参query的shape保持一致。
     
-    - softmaxLse（aclTensor\*，计算输出）：ring attention算法对query乘key的结果，先取max得到softmax_max。query乘key的结果减去softmax_max, 再取exp，接着求sum，得到softmax_sum。最后对softmax_sum取log，再加上softmax_max得到的结果。用户不特意指定时建议传入nullptr。数据类型支持FLOAT32，softmaxLseFlag为True时,一般情况下,shape必须为[B,N,Q_S,1],当inputLayout为TND时,shape必须为[T,N,1]。数据为inf的代表无效数据；softmaxLseFlag为False时，如果softmaxLse传入的Tensor非空，则直接返回该Tensor数据，如果softmaxLse传入的是nullptr，则返回shape为{1}全0的Tensor。
+    - softmaxLse（aclTensor\*，计算输出）：ring attention算法对query乘key的结果，先取max得到softmax_max。query乘key的结果减去softmax_max, 再取exp，接着求sum，得到softmax_sum。最后对softmax_sum取log，再加上softmax_max得到的结果。用户不特意指定时建议传入nullptr。数据类型支持FLOAT32，softmaxLseFlag为True时,一般情况下,shape必须为[B,N,Q_S,1],当inputLayout为TND/NTD_TND时,shape必须为[T,N,1]。数据为inf的代表无效数据；softmaxLseFlag为False时，如果softmaxLse传入的Tensor非空，则直接返回该Tensor数据，如果softmaxLse传入的是nullptr，则返回shape为{1}全0的Tensor。
     
     - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
     
@@ -226,25 +226,44 @@
     - 支持对称量化和非对称量化：
       - 非对称量化模式下， antiquantScale和antiquantOffset参数需同时存在。
       - 对称量化模式下，antiquantOffset可以为空（即nullptr）；当antiquantOffset参数为空时，执行对称量化，否则执行非对称量化。
--   TND场景下query，key，value输入的综合限制：
+-   TND、TND_NTD、NTD_TND场景下query，key，value输入的综合限制：
     -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
-        - T小于等于65536;
-        - N等于8/16/32/64/128，且Q_N、K_N、V_N相等;
-        - Q_D、K_D等于192，V_D等于128/192;
-        - 数据类型仅支持BFLOAT16；
+        - T小于等于1048576;
         - sparse模式仅支持sparse=0且不传mask，或sparse=3且传入mask；
-        - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv。
+        - actualSeqLengths和actualSeqLengthsKv必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值；
+        - 当query的d等于512时：
+            - 支持TND、TND_NTD;
+            - 必须开启page attention，此时actualSeqLengthsKv长度等于key/value的batch值，代表每个batch的实际长度，值不大于KV_S；
+            - 支持query每个batch的s为1-16；
+            - 要求query的n为32/64/128，key、value的n为1；
+            - 要求queryRope和keyRope不等于空，queryRope和keyRope的d为64；
+            - 不支持开启SoftMaxLse；
+        - 当query的d不等于512时：
+            - 当queryRope和keyRope为空时：要求Q_D、K_D等于192；非NTD_TND场景，V_D等于128/192；NTD_TND场景，V_D等于128。当queryRope和keyRope不为空时，要求Q_D、K_D、V_D等于128；
+            - N等于2/4/8/16/32/64/128，且Q_N、K_N、V_N相等；
+            - 支持TND、NTD_TND；
+            - 数据类型仅支持BFLOAT16；
+            - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv。
 -   queryRope和keyRope参数约束：
-    - queryRope的数据类型、数据格式与query一致，配置时要求query的s为1-16、n为32、64、128，d为512，queryRope的shape中b、n、s与query一致，d为64。
-    - keyRope的数据类型、数据格式与key一致，配置时要求key的n为1，d为512，keyRope的shape中b、n、s与key一致，d为64。
+    - queryRope的数据类型、数据格式与query一致。
+    - keyRope的数据类型、数据格式与key一致。
     - queryRope和keyRope要求同时配置或同时不配置，不支持只配置其中一个。
     - 输入queryRope和keyRope时，仅支持如下特性：
       - dtype：FP16、BF16；
+      - query的d只支持512/128；
       -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
-        - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
-        - key&value支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
-        - inputLayout：BSH、BSND、BNSD，其中NZ输入不支持BNSD；
-        - 必须开启page attention：blockSize支持16、128，其中NZ输入不支持配置16。
+        - 当query的d等于512时：
+            - queryRope配置时要求query的s为1-16、n为32、64、128，queryRope的shape中d为64，其余维度与query一致；
+            - keyRope配置时要求key的n为1，d为512，keyRope的shape中d为64，其余维度与key一致；
+            - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
+            - key&value&keyRope支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
+            - inputLayout：BSH、BSND、BNSD、BNSD_NBSD、BSND_NBSD、BSH_NBSD、TND、TND_NTD,下划线连接的layout,下划线左边表示输入query的layout,下划线右边表示输出output的格式,算子内部会进行layout转换,且其中NZ输入不支持BNSD、BNSD_NBSD；
+            - 必须开启page attention：blockSize支持16、128，其中NZ输入不支持配置16。
+        - 当query的d等于128时：
+            - inputLayout：TND、NTD_TND；
+            - queryRope配置时要求queryRope的shape中d为64，其余维度与query一致；
+            - keyRope配置时要求keyRope的shape中d为64，其余维度与key一致；
+            - 其余约束同TND、NTD_TND场景下的综合限制保持一致。
       -  昇腾910_95 AI处理器：
         - sparse：支持sparse=0且不传mask、sparse=3且传入mask；
         - key&value支持ND输入。
@@ -262,10 +281,10 @@
               - （4）B=1, Q_N=10, Q_S=2097152, D = 512, KV_N=1, KV_S=2097152。
         -   query、key、value或attentionOut类型包含INT8时，D轴需要32对齐；query、key、value或attentionOut类型包含INT4时，D轴需要64对齐；类型全为FLOAT16、BFLOAT16时，D轴需16对齐。
    -   actualSeqLengths入参，传入时应为非负数。
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。当query的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。当query的inputLayout为TND/NTD_TND时，综合约束请见[约束说明](#约束说明)。
       - 昇腾910_95 AI处理器：在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于query的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于Q_S。当inputLayout为TND时，该入参必须传入，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数。
    -   actualSeqLengthsKv入参，传入时应为非负数。
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND时，该入参必须传入，且该入参元素的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND/NTD_TND时，综合约束请见[约束说明](#约束说明)。
       - 昇腾910_95 AI处理器：在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于key/value的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于KV_S。当inputLayout为TND时，该入参必须传入，在非PA场景下，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数，在PA场景下，其长度等于key/value的batch值，代表每个batch的实际长度，值不大于KV_S。
    -   参数sparseMode当前仅支持值为0、1、2、3、4的场景，取其它值时会报错。
         -   sparseMode = 0时，attenMask如果为空指针,或者在左padding场景传入attenMask，则忽略入参preTokens、nextTokens。
@@ -360,10 +379,10 @@
           - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：key、value输入类型为INT4（INT32）时，D轴需要64对齐（INT32仅支持D 8对齐）。
           - 昇腾910_95 AI处理器：key、value输入类型为FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32）时，D轴需要64对齐（INT32仅支持D 8对齐）。
   -   actualSeqLengths入参，传入时应为非负数。
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当query的inputLayout不为TND时，Q_S为1时该参数无效。当query的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当query的inputLayout不为TND时，Q_S为1时该参数无效。当query的inputLayout为TND/TND_NTD时，综合约束请见[约束说明](#约束说明)。
       - 昇腾910_95 AI处理器：在未输入rope参数时不生效。输入rope参数时生效，在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于query的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于Q_S。当inputLayout为TND时，该入参必须传入，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数。
   -   actualSeqLengthsKv入参，传入时应为非负数。
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND时，该入参必须传入，且该入参元素的数量等于batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于key/value中对应batch的Sequence Length。seqlenKv的传入长度为1时，每个Batch使用相同seqlenKv；传入长度大于等于Batch时取seqlenKv的前Batch个数。其他长度不支持。当key/value的inputLayout为TND/TND_NTD时，综合约束请见[约束说明](#约束说明)。
       - 昇腾910_95 AI处理器：在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于key/value的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于KV_S。当inputLayout为TND时，该入参必须传入，在非PA场景下，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数，在PA场景下，其长度等于key/value的batch值，代表每个batch的实际长度，值不大于KV_S。
   -   page attention场景:
       -   page attention的使能必要条件是blocktable存在且有效，同时key、value是按照blocktable中的索引在一片连续内存中排布，在该场景下key、value的inputLayout参数无效。
