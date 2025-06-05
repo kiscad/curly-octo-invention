@@ -42,8 +42,6 @@
 #include "moe_v2_init_routing_fullload.h"
 #endif
 
-#define SIMT_FLAG_EN true
-
 using namespace AscendC;
 using namespace MoeInitRoutingV2;
 
@@ -65,7 +63,79 @@ extern "C" __global__ __aicore__ void moe_init_routing_v2(GM_ADDR x, GM_ADDR exp
         return;
     }
     auto t = &tilingData;
-#if !defined(__DAV_C310__)
+
+#ifdef __DAV_C310__
+    if (TILING_KEY_IS(10001) || TILING_KEY_IS(11001) || TILING_KEY_IS(10011) || TILING_KEY_IS(11011)) {
+        TPipe sortPipe;
+        MoeV2SortOneCore<DTYPE_EXPERT_IDX> op;
+        op.Init(expertIdx, expertTokensCountOrCumsum, expertTokensBeforeCapacity, userWS, t, &sortPipe);
+        op.Process();
+        sortPipe.Destroy();
+    } else if (TILING_KEY_IS(10002) || TILING_KEY_IS(11002) || TILING_KEY_IS(10012) || TILING_KEY_IS(11012)) {
+        TPipe sortPipe;
+        MoeV2SortMultiCore<DTYPE_EXPERT_IDX> op;
+        op.Init(expertIdx, expertTokensCountOrCumsum, expertTokensBeforeCapacity, userWS, t, &sortPipe);
+        op.Process();
+        sortPipe.Destroy();
+    }
+    
+    if (TILING_KEY_IS(11001) || TILING_KEY_IS(11002)) {
+        if (t->expertTokensCountOrCumsumFlag != EXERPT_TOKENS_NONE) {
+            TPipe expertTokenOutPipe;
+            MoeV2ExpertTokenOutRegBase expertTokenOutOp;
+            expertTokenOutOp.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity, 
+                                                              expandedRowIdx, userWS, t, &expertTokenOutPipe);
+            expertTokenOutOp.Process();
+            expertTokenOutPipe.Destroy();
+        }
+    } else if (TILING_KEY_IS(11011) || TILING_KEY_IS(11012)) {
+        TPipe expertTokenOutPipe;
+        MoeV2ExpertTokenOutRegBase expertTokenOutOp;
+        expertTokenOutOp.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity,
+                                                          expandedRowIdx, userWS, t, &expertTokenOutPipe);
+        expertTokenOutOp.Process();
+        expertTokenOutPipe.Destroy();
+
+        TPipe expertTokenOutSimtPipe;
+        MoeV2ExpertTokenOutSimt expertTokenOutOpSimt;
+        expertTokenOutOpSimt.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity,
+                                                              expandedRowIdx, userWS, t, &expertTokenOutSimtPipe);
+        expertTokenOutOpSimt.Process<false>();
+        expertTokenOutSimtPipe.Destroy();
+    } else if (TILING_KEY_IS(10001) || TILING_KEY_IS(10002)) {
+        if (t->expertTokensCountOrCumsumFlag != EXERPT_TOKENS_NONE) {
+            TPipe expertTokenOutPipe;
+            MoeV2ExpertTokenOutSimt expertTokenOutOpSimt;
+            expertTokenOutOpSimt.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity,
+                                                                  expandedRowIdx, userWS, t, &expertTokenOutPipe);
+            expertTokenOutOpSimt.Process();
+            expertTokenOutPipe.Destroy();
+        }
+    } else if (TILING_KEY_IS(10011) || TILING_KEY_IS(10012)) {
+        TPipe expertTokenOutPipe;
+        MoeV2ExpertTokenOutSimt expertTokenOutOpSimt;
+        expertTokenOutOpSimt.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity,
+                                                              expandedRowIdx, userWS, t, &expertTokenOutPipe);
+        expertTokenOutOpSimt.Process();
+        expertTokenOutPipe.Destroy();
+    }
+
+    if (TILING_KEY_IS(10001) || TILING_KEY_IS(11001) || TILING_KEY_IS(10002) || TILING_KEY_IS(11002)) {
+        MoeV2SrcToDstOpSimt srcToDstOpSimt;
+        srcToDstOpSimt.Init<MoeInitRoutingV2TilingData>(expandedRowIdx, userWS, t);
+        srcToDstOpSimt.Process();
+    } else {
+        MoeV2SrcToDstWithCapacitySimt<DTYPE_X, MoeInitRoutingV2TilingData> srcToDstWithCapacityOpSimt;
+        srcToDstWithCapacityOpSimt.Init(expandedRowIdx, expandedX, userWS, t);
+        srcToDstWithCapacityOpSimt.Process();
+    }
+    
+    TPipe gatherPipe;
+    MoeV2GatherOutSimt<DTYPE_X> gatherOpSimt;
+    gatherOpSimt.Init(x, expandedRowIdx, expandedX, userWS, t, &gatherPipe);
+    gatherOpSimt.Process();
+    gatherPipe.Destroy();
+#else
     if (TILING_KEY_IS(20000)) {
         TPipe sortPipe;
         MoeV2FullLoad<DTYPE_X> op;
@@ -74,118 +144,52 @@ extern "C" __global__ __aicore__ void moe_init_routing_v2(GM_ADDR x, GM_ADDR exp
         sortPipe.Destroy();
         return;
     }
-#endif
 
-    if (TILING_KEY_IS(10001) || TILING_KEY_IS(11001) || TILING_KEY_IS(10011) || TILING_KEY_IS(11011)) {
+    if (TILING_KEY_IS(10001) || TILING_KEY_IS(10011)) {
         TPipe sortPipe;
         MoeV2SortOneCore op;
-        op.Init<MoeInitRoutingV2TilingData>(expertIdx, expertTokensCountOrCumsum, expertTokensBeforeCapacity, userWS, t, &sortPipe);
+        op.Init<MoeInitRoutingV2TilingData>(expertIdx, expertTokensCountOrCumsum, expertTokensBeforeCapacity, userWS, t,
+                                            &sortPipe);
         op.Process();
         sortPipe.Destroy();
-    } else if (TILING_KEY_IS(10002) || TILING_KEY_IS(11002) || TILING_KEY_IS(10012) || TILING_KEY_IS(11012)) {
+    } else if (TILING_KEY_IS(10002) || TILING_KEY_IS(10012)) {
         TPipe sortPipe;
         MoeV2SortMultiCore op;
-        op.Init<MoeInitRoutingV2TilingData>(expertIdx, expertTokensCountOrCumsum, expertTokensBeforeCapacity, userWS, t, &sortPipe);
+        op.Init<MoeInitRoutingV2TilingData>(expertIdx, expertTokensCountOrCumsum, expertTokensBeforeCapacity, userWS, t,
+                                            &sortPipe);
         op.Process();
         sortPipe.Destroy();
     }
 
-#if defined(__DAV_C310__)
-    if (TILING_KEY_IS(11001) || TILING_KEY_IS(11002)) {
-        if (t->expertTokensCountOrCumsumFlag != EXERPT_TOKENS_NONE) {
-            TPipe expertTokenOutPipe;
-            MoeV2ExpertTokenOutRegBase expertTokenOutOp;
-            expertTokenOutOp.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity, expandedRowIdx, userWS, t,
-                &expertTokenOutPipe);
-            expertTokenOutOp.Process();
-            expertTokenOutPipe.Destroy();
-        }
-    } else if (TILING_KEY_IS(11011) || TILING_KEY_IS(11012)) {
-        TPipe expertTokenOutPipe;
-        MoeV2ExpertTokenOutRegBase expertTokenOutOp;
-        expertTokenOutOp.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity, expandedRowIdx, userWS, t,
-            &expertTokenOutPipe);
-        expertTokenOutOp.Process();
-        expertTokenOutPipe.Destroy();
-
-        TPipe expertTokenOutSimtPipe;
-        MoeV2ExpertTokenOutSimt expertTokenOutOpSimt;
-        expertTokenOutOpSimt.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity, expandedRowIdx, userWS, t,
-            &expertTokenOutSimtPipe);
-        expertTokenOutOpSimt.Process<false>();
-        expertTokenOutSimtPipe.Destroy();
-    } else if (TILING_KEY_IS(10001) || TILING_KEY_IS(10002)) {
-#else
     if (TILING_KEY_IS(10001) || TILING_KEY_IS(10002)) {
-#endif
         if (t->expertTokensCountOrCumsumFlag != EXERPT_TOKENS_NONE) {
-#if defined(__DAV_C310__) && SIMT_FLAG_EN
-            TPipe expertTokenOutPipe;
-            MoeV2ExpertTokenOutSimt expertTokenOutOpSimt;
-            expertTokenOutOpSimt.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity, expandedRowIdx, userWS, t,
-                &expertTokenOutPipe);
-            expertTokenOutOpSimt.Process();
-            expertTokenOutPipe.Destroy();
-#else
             TPipe expertTokenOutPipe;
             MoeV2ExpertTokenOut expertTokenOutOp;
-            expertTokenOutOp.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity, expandedRowIdx, userWS, t,
-                &expertTokenOutPipe);
+            expertTokenOutOp.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity,
+                                                              expandedRowIdx, userWS, t, &expertTokenOutPipe);
             expertTokenOutOp.Process();
             expertTokenOutPipe.Destroy();
-#endif
         }
-    } else if (TILING_KEY_IS(10011) || TILING_KEY_IS(10012)) {
-#if defined(__DAV_C310__) && SIMT_FLAG_EN
-        TPipe expertTokenOutPipe;
-        MoeV2ExpertTokenOutSimt expertTokenOutOpSimt;
-        expertTokenOutOpSimt.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity, expandedRowIdx, userWS, t,
-            &expertTokenOutPipe);
-        expertTokenOutOpSimt.Process();
-        expertTokenOutPipe.Destroy();
-#else
-        TPipe expertTokenOutPipe;
-        MoeV2ExpertTokenOut expertTokenOutOp;
-        expertTokenOutOp.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity, expandedRowIdx, userWS, t,
-            &expertTokenOutPipe);
-        expertTokenOutOp.Process();
-        expertTokenOutPipe.Destroy();
-#endif
-    }
-
-    if (TILING_KEY_IS(10001) || TILING_KEY_IS(11001) || TILING_KEY_IS(10002) || TILING_KEY_IS(11002)) {
-#if defined(__DAV_C310__) && SIMT_FLAG_EN
-        MoeV2SrcToDstOpSimt srcToDstOpSimt;
-        srcToDstOpSimt.Init<MoeInitRoutingV2TilingData>(expandedRowIdx, userWS, t);
-        srcToDstOpSimt.Process();
-#else
         TPipe srcToDstPipe;
         MoeV2SrcToDstOp srcToDstOp;
         srcToDstOp.Init<MoeInitRoutingV2TilingData>(expandedRowIdx, userWS, t, &srcToDstPipe);
         srcToDstOp.Process();
         srcToDstPipe.Destroy();
-#endif
-    } else if (TILING_KEY_IS(10011) || TILING_KEY_IS(11011) || TILING_KEY_IS(10012) || TILING_KEY_IS(11012)) {
-#if defined(__DAV_C310__) && SIMT_FLAG_EN
-        MoeV2SrcToDstWithCapacitySimt<DTYPE_X, MoeInitRoutingV2TilingData> srcToDstWithCapacityOpSimt;
-        srcToDstWithCapacityOpSimt.Init(expandedRowIdx, expandedX, userWS, t);
-        srcToDstWithCapacityOpSimt.Process();
-#else
+    } else if (TILING_KEY_IS(10011) || TILING_KEY_IS(10012)) {
+        TPipe expertTokenOutPipe;
+        MoeV2ExpertTokenOut expertTokenOutOp;
+        expertTokenOutOp.Init<MoeInitRoutingV2TilingData>(expertTokensCountOrCumsum, expertTokensBeforeCapacity,
+                                                          expandedRowIdx, userWS, t, &expertTokenOutPipe);
+        expertTokenOutOp.Process();
+        expertTokenOutPipe.Destroy();
+
         TPipe srcToDstPipe;
         MoeV2SrcToDstWithCapacity<DTYPE_X, MoeInitRoutingV2TilingData> srcToDstWithCapacityOp;
         srcToDstWithCapacityOp.Init(expandedRowIdx, expandedX, userWS, t, &srcToDstPipe);
         srcToDstWithCapacityOp.Process();
         srcToDstPipe.Destroy();
-#endif
     }
 
-#if defined(__DAV_C310__) && SIMT_FLAG_EN
-    TPipe gatherPipe;
-    MoeV2GatherOutSimt<DTYPE_X> gatherOpSimt;
-    gatherOpSimt.Init(x, expandedRowIdx, expandedX, userWS, t, &gatherPipe);
-    gatherOpSimt.Process();
-    gatherPipe.Destroy();
-#else
     TPipe gatherPipe;
     MoeV2GatherOut<DTYPE_X> gatherOp;
     gatherOp.Init(x, expandedRowIdx, expandedX, userWS, t, &gatherPipe);

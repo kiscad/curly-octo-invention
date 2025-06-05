@@ -27,12 +27,13 @@
 namespace MoeInitRoutingV2 {
 using namespace AscendC;
 
+template <typename T>
 class MoeV2SortOneCore : public MoeV2SortBase {
 public:
     __aicore__ inline MoeV2SortOneCore(){};
-    template <typename TilingData>
     __aicore__ inline void Init(GM_ADDR expertIdx, GM_ADDR expertTokensCountOrCumsum,
-        GM_ADDR expertTokensBeforeCapacity, GM_ADDR workspace, const TilingData *tilingData, TPipe *tPipe);
+                                GM_ADDR expertTokensBeforeCapacity, GM_ADDR workspace,
+                                const MoeInitRoutingV2TilingData *tilingData, TPipe *tPipe);
     __aicore__ inline void Process();
 
 private:
@@ -41,28 +42,31 @@ private:
     __aicore__ inline void CopyOut();
 
 private:
+    GlobalTensor<T> expertIdxGm;
     int64_t sortNum;
     int64_t blockIdx;
 };
 
-__aicore__ inline void MoeV2SortOneCore::CopyIn()
+template <typename T>
+__aicore__ inline void MoeV2SortOneCore<T>::CopyIn()
 {
-    LocalTensor<int32_t> inLocal = sortDataCopyInQueue.AllocTensor<int32_t>();
+    LocalTensor<T> inLocal = sortDataCopyInQueue.AllocTensor<T>();
     DataCopyExtParams dataCopyParams{ static_cast<uint16_t>(1),
-        static_cast<uint32_t>(this->totalLength * sizeof(int32_t)), 0, 0, 0 };
-    DataCopyPadExtParams<int32_t> dataCopyPadParams{ false, 0, 0, 0 };
+        static_cast<uint32_t>(this->totalLength * sizeof(T)), 0, 0, 0 };
+    DataCopyPadExtParams<T> dataCopyPadParams{ false, 0, 0, 0 };
     DataCopyPad(inLocal[0], expertIdxGm, dataCopyParams, dataCopyPadParams);
 
-    LocalTensor<int32_t> rowIdxLocal = inLocal[this->sortNum];
+    LocalTensor<int32_t> rowIdxLocal = inLocal[this->sortNum].template ReinterpretCast<int32_t>();
     ArithProgressionPerf(rowIdxLocal, 0, 1, this->sortNum);
     sortDataCopyInQueue.EnQue(inLocal);
 }
 
-__aicore__ inline void MoeV2SortOneCore::SortCompute()
+template <typename T>
+__aicore__ inline void MoeV2SortOneCore<T>::SortCompute()
 {
-    LocalTensor<int32_t> inLocal = sortDataCopyInQueue.DeQue<int32_t>();
-    LocalTensor<int32_t> expertForSourceRowLocal = inLocal[0];
-    LocalTensor<float> expertForSourceRowLocalFp32 = expertForSourceRowLocal.ReinterpretCast<float>();
+    LocalTensor<T> inLocal = sortDataCopyInQueue.DeQue<T>();
+    LocalTensor<T> expertForSourceRowLocal = inLocal[0];
+    LocalTensor<float> expertForSourceRowLocalFp32 = expertForSourceRowLocal.template ReinterpretCast<float>();
     Cast(expertForSourceRowLocalFp32, expertForSourceRowLocal, RoundMode::CAST_ROUND, this->tileLength);
     Muls(expertForSourceRowLocalFp32, expertForSourceRowLocalFp32, (float)-1, this->tileLength);
 
@@ -82,13 +86,13 @@ __aicore__ inline void MoeV2SortOneCore::SortCompute()
 
     LocalTensor<float> sortedLocal = sortedBuffer.Get<float>(GetSortLen<float>(this->sortNum));
     LocalTensor<uint32_t> sourceRowLocal;
-    sourceRowLocal = inLocal[this->sortNum].ReinterpretCast<uint32_t>();
+    sourceRowLocal = inLocal[this->sortNum].template ReinterpretCast<uint32_t>();
     Sort<float, true>(sortedLocal, concatLocal, sourceRowLocal, tempTensor, this->sortNum / ONE_REPEAT_SORT_NUM);
 
     LocalTensor<float> outLocal = sortDataCopyOutQueue.AllocTensor<float>();
     LocalTensor<float> sortedExpertForSourceRowLocal = outLocal[0];
     LocalTensor<uint32_t> expandDstToSrcRowLocal;
-    expandDstToSrcRowLocal = outLocal[this->sortNum].ReinterpretCast<uint32_t>();
+    expandDstToSrcRowLocal = outLocal[this->sortNum].template ReinterpretCast<uint32_t>();
     Extract(sortedExpertForSourceRowLocal, expandDstToSrcRowLocal, sortedLocal, this->sortNum / ONE_REPEAT_SORT_NUM);
     Muls(sortedExpertForSourceRowLocal, sortedExpertForSourceRowLocal, (float)-1, this->tileLength);
 
@@ -99,7 +103,8 @@ __aicore__ inline void MoeV2SortOneCore::SortCompute()
     sortDataCopyInQueue.FreeTensor(inLocal);
 }
 
-__aicore__ inline void MoeV2SortOneCore::CopyOut()
+template <typename T>
+__aicore__ inline void MoeV2SortOneCore<T>::CopyOut()
 {
     LocalTensor<int32_t> outLocal = sortDataCopyOutQueue.DeQue<int32_t>();
     DataCopyParams intriParams;
@@ -110,9 +115,9 @@ __aicore__ inline void MoeV2SortOneCore::CopyOut()
     sortDataCopyOutQueue.FreeTensor(outLocal);
 }
 
-template <typename TilingData>
-__aicore__ inline void MoeV2SortOneCore::Init(GM_ADDR expertIdx, GM_ADDR expertTokensCountOrCumsum,
-    GM_ADDR expertTokensBeforeCapacity, GM_ADDR workspace, const TilingData *tilingData, TPipe *tPipe)
+template <typename T>
+__aicore__ inline void MoeV2SortOneCore<T>::Init(GM_ADDR expertIdx, GM_ADDR expertTokensCountOrCumsum,
+    GM_ADDR expertTokensBeforeCapacity, GM_ADDR workspace, const MoeInitRoutingV2TilingData *tilingData, TPipe *tPipe)
 {
     this->blockIdx = GetBlockIdx();
     this->tileLength = Align(tilingData->vbsComputeParamsOp.lastCorePerLoopElements, sizeof(int32_t));
@@ -126,7 +131,7 @@ __aicore__ inline void MoeV2SortOneCore::Init(GM_ADDR expertIdx, GM_ADDR expertT
     this->expertTokensCountOrCumsumFlag = tilingData->expertTokensCountOrCumsumFlag;
     this->expertTokensBeforeCapacityFlag = tilingData->expertTokensBeforeCapacityFlag;
 
-    expertIdxGm.SetGlobalBuffer((__gm__ int32_t *)expertIdx, this->tileLength);
+    expertIdxGm.SetGlobalBuffer((__gm__ T *)expertIdx, this->tileLength);
     sortedexpertIdxGm.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t *>(workspace), this->tileLength);
     expandDstToSrcRowGm.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t *>(workspace) + this->tileLength,
         this->tileLength);
@@ -146,13 +151,18 @@ __aicore__ inline void MoeV2SortOneCore::Init(GM_ADDR expertIdx, GM_ADDR expertT
     // key and value
     int64_t kvFactor = 2;
     int64_t buffSize = this->sortNum * sizeof(int32_t) * kvFactor;
-    pipe->InitBuffer(sortDataCopyInQueue, bufferNum, buffSize);
+    if constexpr(IsSameType<T, int64_t>::value) {
+        pipe->InitBuffer(sortDataCopyInQueue, bufferNum, buffSize + this->sortNum * sizeof(int32_t));
+    } else {
+        pipe->InitBuffer(sortDataCopyInQueue, bufferNum, buffSize);
+    }
     pipe->InitBuffer(sortDataCopyOutQueue, bufferNum, buffSize);
     pipe->InitBuffer(tempBuffer, buffSize);
     pipe->InitBuffer(sortedBuffer, buffSize);
 }
 
-__aicore__ inline void MoeV2SortOneCore::Process()
+template <typename T>
+__aicore__ inline void MoeV2SortOneCore<T>::Process()
 {
     if (GetBlockIdx() < 1) {
         CopyIn();

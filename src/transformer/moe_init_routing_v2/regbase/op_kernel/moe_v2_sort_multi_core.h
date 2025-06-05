@@ -28,12 +28,13 @@
 namespace MoeInitRoutingV2 {
 using namespace AscendC;
 
+template <typename T>
 class MoeV2SortMultiCore : public MoeV2SortBase {
 public:
     __aicore__ inline MoeV2SortMultiCore(){};
-    template <typename TilingData>
     __aicore__ inline void Init(GM_ADDR expertIdx, GM_ADDR expertTokensCountOrCumsum,
-        GM_ADDR expertTokensBeforeCapacity, GM_ADDR workspace, const TilingData *tilingData, TPipe *tPipe);
+                                GM_ADDR expertTokensBeforeCapacity, GM_ADDR workspace,
+                                const MoeInitRoutingV2TilingData *tilingData, TPipe *tPipe);
     __aicore__ inline void Process();
 
 private:
@@ -51,6 +52,7 @@ private:
     __aicore__ inline void InitExpertTokensGlobalMemory();
 
 private:
+    GlobalTensor<T> expertIdxGm;
     GlobalTensor<float> workspaceGms[2];
 
     const MoeV2VBSComputeTilingData *vbsTilingData;
@@ -61,7 +63,6 @@ private:
     MoeV2Mrgsort mrgsorter;
     MoeV2MrgsortParam mrgsortParam;
 
-    int64_t coreNum;
     int64_t blockIdx;
     int64_t srcWsIndex = 0;
 
@@ -81,7 +82,8 @@ private:
     static constexpr int64_t MAX_MRGSORT_LIST = 4;
 };
 
-__aicore__ inline void MoeV2SortMultiCore::InitExpertTokensGlobalMemory()
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::InitExpertTokensGlobalMemory()
 {
     if (this->blockIdx < this->needInitExpertCore) {
         if (this->expertTokensCountOrCumsumFlag > EXERPT_TOKENS_NONE) {
@@ -93,29 +95,30 @@ __aicore__ inline void MoeV2SortMultiCore::InitExpertTokensGlobalMemory()
     }
 }
 
-__aicore__ inline void MoeV2SortMultiCore::VBSCopyIn(int64_t progress, int64_t size, int64_t sortNum)
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::VBSCopyIn(int64_t progress, int64_t size, int64_t sortNum)
 {
-    LocalTensor<int32_t> inLocal = sortDataCopyInQueue.AllocTensor<int32_t>();
+    LocalTensor<T> inLocal = sortDataCopyInQueue.AllocTensor<T>();
     int64_t inOffset = progress * sortCoreLoopElements;
-    DataCopyExtParams dataCopyParams{ static_cast<uint16_t>(1), static_cast<uint32_t>(size * sizeof(int32_t)), 0, 0,
-        0 };
-    DataCopyPadExtParams<int32_t> dataCopyPadParams{ false, 0, 0, 0 };
+    DataCopyExtParams dataCopyParams{ static_cast<uint16_t>(1), static_cast<uint32_t>(size * sizeof(T)), 0, 0, 0 };
+    DataCopyPadExtParams<T> dataCopyPadParams{ false, 0, 0, 0 };
     DataCopyPad(inLocal[0], expertIdxGm[inOffset], dataCopyParams, dataCopyPadParams);
 
-    LocalTensor<int32_t> rowIdxLocal = inLocal[sortNum];
+    LocalTensor<int32_t> rowIdxLocal = inLocal[sortNum].template ReinterpretCast<int32_t>();
     int64_t startValue = this->blockIdx * this->vbsTilingData->perCoreElements + inOffset;
     SetWaitFlag<HardEvent::MTE3_S>(HardEvent::MTE3_S);
     ArithProgressionPerf(rowIdxLocal, startValue, 1, size);
     sortDataCopyInQueue.EnQue(inLocal);
 }
 
-__aicore__ inline void MoeV2SortMultiCore::UBSortCompute(int64_t progress, int64_t size, int64_t sortNum)
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::UBSortCompute(int64_t progress, int64_t size, int64_t sortNum)
 {
-    LocalTensor<int32_t> inLocal = sortDataCopyInQueue.DeQue<int32_t>();
-    LocalTensor<int32_t> expertForSourceRowLocal = inLocal[0];
+    LocalTensor<T> inLocal = sortDataCopyInQueue.DeQue<T>();
+    LocalTensor<T> expertForSourceRowLocal = inLocal[0];
     LocalTensor<float> expertForSourceRowLocalFp32;
 
-    expertForSourceRowLocalFp32 = expertForSourceRowLocal.ReinterpretCast<float>();
+    expertForSourceRowLocalFp32 = expertForSourceRowLocal.template ReinterpretCast<float>();
     Cast(expertForSourceRowLocalFp32, expertForSourceRowLocal, RoundMode::CAST_ROUND, sortNum);
     Muls(expertForSourceRowLocalFp32, expertForSourceRowLocalFp32, (float)-1, sortNum);
 
@@ -140,14 +143,15 @@ __aicore__ inline void MoeV2SortMultiCore::UBSortCompute(int64_t progress, int64
     LocalTensor<float> sortedLocal = sortedBuffer.Get<float>(GetSortLen<float>(sortNum));
     LocalTensor<float> outLocal = sortDataCopyOutQueue.AllocTensor<float>();
     LocalTensor<uint32_t> sourceRowLocal;
-    sourceRowLocal = inLocal[sortNum].ReinterpretCast<uint32_t>();
+    sourceRowLocal = inLocal[sortNum].template ReinterpretCast<uint32_t>();
     Sort<float, true>(outLocal, concatLocal, sourceRowLocal, sortedLocal, sortNum / ONE_REPEAT_SORT_NUM);
 
     sortDataCopyOutQueue.EnQue<float>(outLocal);
     sortDataCopyInQueue.FreeTensor(inLocal);
 }
 
-__aicore__ inline void MoeV2SortMultiCore::VBSCopyOut(int64_t progress, int64_t size, int64_t sortNum)
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::VBSCopyOut(int64_t progress, int64_t size, int64_t sortNum)
 {
     LocalTensor<float> outLocal = sortDataCopyOutQueue.DeQue<float>();
     DataCopy(workspaceGms[0][this->blockIdx * GetSortLen<float>(this->vbsTilingData->perCoreElements) +
@@ -156,7 +160,8 @@ __aicore__ inline void MoeV2SortMultiCore::VBSCopyOut(int64_t progress, int64_t 
     sortDataCopyOutQueue.FreeTensor(outLocal);
 }
 
-__aicore__ inline void MoeV2SortMultiCore::InitMoeMrgSort(MoeV2Mrgsort *sorter, int64_t listNum, int64_t coreOffset,
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::InitMoeMrgSort(MoeV2Mrgsort *sorter, int64_t listNum, int64_t coreOffset,
     int64_t loopOffset)
 {
     GlobalTensor<float> srcWsGm = workspaceGms[srcWsIndex][blockIdx * coreOffset + loopOffset];
@@ -172,7 +177,8 @@ __aicore__ inline void MoeV2SortMultiCore::InitMoeMrgSort(MoeV2Mrgsort *sorter, 
     sortDataCopyOutQueue.FreeTensor(outLocal);
 }
 
-__aicore__ inline void MoeV2SortMultiCore::InitMoeMrgSortOut(MoeV2MrgsortOut *sorter, int64_t listNum,
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::InitMoeMrgSortOut(MoeV2MrgsortOut *sorter, int64_t listNum,
     int64_t coreOffset)
 {
     GlobalTensor<float> srcWsGm = workspaceGms[srcWsIndex];
@@ -194,7 +200,8 @@ __aicore__ inline void MoeV2SortMultiCore::InitMoeMrgSortOut(MoeV2MrgsortOut *so
     sortDataCopyOutQueue.FreeTensor(outLocal);
 }
 
-__aicore__ inline void MoeV2SortMultiCore::OneCoreVMSProcess(int64_t listNum, int64_t perListElements,
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::OneCoreVMSProcess(int64_t listNum, int64_t perListElements,
     int64_t lastListElements)
 {
     int64_t coreOffset = GetSortLen<float>(this->vbsTilingData->perCoreElements);
@@ -231,14 +238,16 @@ __aicore__ inline void MoeV2SortMultiCore::OneCoreVMSProcess(int64_t listNum, in
     }
 }
 
-__aicore__ inline void MoeV2SortMultiCore::UBSortProcess(int64_t progress, int64_t size, int64_t sortNum)
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::UBSortProcess(int64_t progress, int64_t size, int64_t sortNum)
 {
     VBSCopyIn(progress, size, sortNum);
     UBSortCompute(progress, size, sortNum);
     VBSCopyOut(progress, size, sortNum);
 }
 
-__aicore__ inline void MoeV2SortMultiCore::VBSProcess()
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::VBSProcess()
 {
     if (this->blockIdx < this->vbsTilingData->needCoreNum) {
         int64_t sortNum = Ceil(sortCoreLoopElements, ONE_REPEAT_SORT_NUM) * ONE_REPEAT_SORT_NUM;
@@ -256,7 +265,8 @@ __aicore__ inline void MoeV2SortMultiCore::VBSProcess()
     SyncAll();
 }
 
-__aicore__ inline void MoeV2SortMultiCore::VMSProcess()
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::VMSProcess()
 {
     int64_t currentStageNeedCoreNum = this->vmsTilingData->needCoreNum;
     perListElements = this->vbsTilingData->perCoreElements;
@@ -293,7 +303,8 @@ __aicore__ inline void MoeV2SortMultiCore::VMSProcess()
     }
 }
 
-__aicore__ inline void MoeV2SortMultiCore::SortOutProcess()
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::SortOutProcess()
 {
     if (this->blockIdx < 1) {
         mrgsortParam.perListElements = perListElements;
@@ -308,9 +319,9 @@ __aicore__ inline void MoeV2SortMultiCore::SortOutProcess()
     SyncAll();
 }
 
-template <typename TilingData>
-__aicore__ inline void MoeV2SortMultiCore::Init(GM_ADDR expertIdx, GM_ADDR expertTokensCountOrCumsum,
-    GM_ADDR expertTokensBeforeCapacity, GM_ADDR workspace, const TilingData *tilingData, TPipe *tPipe)
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::Init(GM_ADDR expertIdx, GM_ADDR expertTokensCountOrCumsum,
+    GM_ADDR expertTokensBeforeCapacity, GM_ADDR workspace, const MoeInitRoutingV2TilingData *tilingData, TPipe *tPipe)
 {
     this->totalLength = tilingData->n * tilingData->k;
     this->coreNum = tilingData->coreNum;
@@ -343,7 +354,7 @@ __aicore__ inline void MoeV2SortMultiCore::Init(GM_ADDR expertIdx, GM_ADDR exper
     }
 
     this->pipe = tPipe;
-    expertIdxGm.SetGlobalBuffer((__gm__ int32_t *)expertIdx +
+    expertIdxGm.SetGlobalBuffer((__gm__ T *)expertIdx +
         this->blockIdx * tilingData->vbsComputeParamsOp.perCoreElements,
         this->sortTotalLength);
     sortedexpertIdxGm.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t *>(workspace),
@@ -382,7 +393,11 @@ __aicore__ inline void MoeV2SortMultiCore::Init(GM_ADDR expertIdx, GM_ADDR exper
     int64_t bufferSize = Ceil(Max(this->sortOutTilingData->oneLoopMaxElements * MAX_MRGSORT_LIST, sortCoreLoopElements),
         ONE_REPEAT_SORT_NUM) *
         ONE_REPEAT_SORT_NUM * sizeof(int32_t) * kvFactor;
-    pipe->InitBuffer(sortDataCopyInQueue, bufferNum, bufferSize);
+    if constexpr(IsSameType<T, int64_t>::value) {
+        pipe->InitBuffer(sortDataCopyInQueue, bufferNum, bufferSize / kvFactor * 3);
+    } else {
+        pipe->InitBuffer(sortDataCopyInQueue, bufferNum, bufferSize);
+    }
     pipe->InitBuffer(sortDataCopyOutQueue, bufferNum, bufferSize);
     pipe->InitBuffer(sortedBuffer, bufferSize);
 #if !defined(__DAV_C310__) && !defined(__DAV_C220__)
@@ -390,7 +405,8 @@ __aicore__ inline void MoeV2SortMultiCore::Init(GM_ADDR expertIdx, GM_ADDR exper
 #endif
 }
 
-__aicore__ inline void MoeV2SortMultiCore::Process()
+template <typename T>
+__aicore__ inline void MoeV2SortMultiCore<T>::Process()
 {
     InitExpertTokensGlobalMemory();
     VBSProcess();

@@ -221,15 +221,12 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetShapeAttrsInfo()
 
     // 参数校验
     size_t xDimNnum = xShape.GetDimNum();
-    size_t expertIdxDimNum = expertIdxShape.GetDimNum();
-    CHECK_FAIL(context_, xDimNnum != DIM_TWO || expertIdxDimNum != DIM_TWO,
-               "The dim number of x and expertIdx should be 2.");
+    CHECK_FAIL(context_, xDimNnum != DIM_TWO, "The dim number of x should be 2.");
     CHECK_FAIL(context_, xShape.GetDim(0) != expertIdxShape.GetDim(0),
                "The first dim of x and expertIdx should be equal.");
     CHECK_FAIL(context_, xShape.GetDim(0) < 0, "The first dim of x cannot be less than 0.");
     CHECK_FAIL(context_, xShape.GetDim(1) < 0, "The second dim of x cannot be less than 0.");
     CHECK_FAIL(context_, expertIdxShape.GetDim(0) < 0, "The first dim of expertIdx cannot be less than 0.");
-    CHECK_FAIL(context_, expertIdxShape.GetDim(1) < 0, "The second dim of expertIdx cannot be less than 0.");
     CHECK_FAIL(context_, activateNum < 0, "The activeNum cannot be less than 0.");
     CHECK_FAIL(context_, expertCapacity < 0, "The expertCapacity cannot be less than 0.");
     CHECK_FAIL(context_, expertNum < 0, "The expertNum cannot be less than 0.");
@@ -249,9 +246,25 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetShapeAttrsInfo()
         // dropless场景下不输出expertTokensBeforeCapacity
         expertTokensBeforeCapacityFlag = false;
     }
+    size_t expertIdxDimNum = expertIdxShape.GetDimNum();
+    auto platformInfo = context_->GetPlatformInfo();
+    OPS_CHECK(platformInfo == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to get platform info"),
+              return ge::GRAPH_FAILED);
+    auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfo);
+    if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95) {
+        CHECK_FAIL(context_, expertIdxDimNum != DIM_ONE && expertIdxDimNum != DIM_TWO,
+                   "The dim number of expertIdx should be 1 or 2.");
+        if (expertIdxDimNum == DIM_TWO) {
+            CHECK_FAIL(context_, expertIdxShape.GetDim(1) < 0, "The second dim of expertIdx cannot be less than 0.");
+        }
+        moeInitRoutingTilingData.set_k(expertIdxDimNum == DIM_TWO ? expertIdxShape.GetDim(1) : 1);
+    } else {
+        CHECK_FAIL(context_, expertIdxDimNum != DIM_TWO, "The dim number of expertIdx should be 2.");
+        CHECK_FAIL(context_, expertIdxShape.GetDim(1) < 0, "The second dim of expertIdx cannot be less than 0.");
+        moeInitRoutingTilingData.set_k(expertIdxShape.GetDim(1));
+    }
     moeInitRoutingTilingData.set_cols(xShape.GetDim(1));
     moeInitRoutingTilingData.set_n(expertIdxShape.GetDim(0));
-    moeInitRoutingTilingData.set_k(expertIdxShape.GetDim(1));
     moeInitRoutingTilingData.set_expertCapacity(expertCapacity);
     moeInitRoutingTilingData.set_expertNum(expertNum);
     moeInitRoutingTilingData.set_dropPadMode(dropPadMode);
@@ -331,13 +344,19 @@ void MoeInitRoutingV2TilingBase::ShowTilingData()
 
 ge::graphStatus MoeInitRoutingV2TilingBase::DoOpTiling()
 {
-    // NUM_TWO sort value and indices
-    // NUM_FOUR sort need space
-    // SORT32_ALIGN_ELEMENT 32Bytes aligned
-    sortLoopMaxElement =
-        (aicoreParams_.ubSize) / (sizeof(int32_t) * NUM_TWO * NUM_FOUR) / SORT32_ALIGN_ELEMENT * SORT32_ALIGN_ELEMENT;
     if (!regBase) {
+        // NUM_TWO sort value and indices
+        // NUM_FOUR sort need space
+        // SORT32_ALIGN_ELEMENT 32Bytes aligned
+        sortLoopMaxElement = (aicoreParams_.ubSize) / (sizeof(int32_t) * NUM_TWO * NUM_FOUR) / SORT32_ALIGN_ELEMENT *
+                             SORT32_ALIGN_ELEMENT;
         isFullLoad = IsFullLoad();
+    } else {
+        auto expertIdx = context_->GetInputDesc(INDEX_INPUT_EXPERT_IDX);
+        OPS_ERR_IF(expertIdx == nullptr, OPS_LOG_E(context_, "expertIdx is nullptr!"), return ge::GRAPH_FAILED);
+        bool isIdxLong = expertIdx->GetDataType() == ge::DataType::DT_INT64;
+        sortLoopMaxElement = (aicoreParams_.ubSize) / (sizeof(int32_t) * NUM_TWO * NUM_FOUR + isIdxLong) /
+                             SORT32_ALIGN_ELEMENT * SORT32_ALIGN_ELEMENT;
     }
     Tiling4VBSCompute();
     Tiling4VMSMiddleCompute();

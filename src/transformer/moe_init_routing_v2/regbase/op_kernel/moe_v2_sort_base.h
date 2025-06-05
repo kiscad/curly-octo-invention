@@ -40,7 +40,7 @@ protected:
     TBuf<TPosition::VECCALC> tempBuffer;
     TBuf<TPosition::VECCALC> sortedBuffer;
 
-    GlobalTensor<int32_t> expertIdxGm;
+    // GlobalTensor<int32_t> expertIdxGm;
     GlobalTensor<int32_t> sortedexpertIdxGm;
     GlobalTensor<int32_t> expandDstToSrcRowGm;
     GlobalTensor<int32_t> expertTokensCountOrCumsumGm;
