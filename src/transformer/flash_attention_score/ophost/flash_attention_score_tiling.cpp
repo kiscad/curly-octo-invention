@@ -314,7 +314,7 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
         regbaseEmptyInputTiling->set_attentionOutLastCoreIndex(emptyArgs.attentionOutLastCoreIndex);
         GetTilingKeyAttentionScore4EmptyInputRegbase(emptyArgs.tilingKey, context);
         context->SetTilingKey(emptyArgs.tilingKey);
-        context->SetBlockDim(optiling::CalcTschBlockDim(emptyArgs.aivActualNum, 0, compileInfoPtr->aivNum));
+        context->SetBlockDim(compileInfoPtr->aicNum);
         size_t *workspaces = context->GetWorkspaceSizes(1);
         // workspace上预留100M
         workspaces[0] = VALUE_100 * VALUE_1024 * VALUE_1024;
