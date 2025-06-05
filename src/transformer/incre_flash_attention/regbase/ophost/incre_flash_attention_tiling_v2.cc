@@ -387,13 +387,13 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
     sOfQuery_ = context_->query.shape->GetStorageShape().GetDim(1);
     nOfQuery = context_->query.shape->GetStorageShape().GetDim(2);
     headDim_ = context_->query.shape->GetStorageShape().GetDim(3);
-  } else if (layout == "BNSD") {
+  } else if (layout == "BNSD" || layout == "BNSD_BSND") {
     inputLayout_ = IfaLayout::BNSD;
     nOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
     sOfQuery_ = context_->query.shape->GetStorageShape().GetDim(2); // 2 : Q_S
     headDim_ = context_->query.shape->GetStorageShape().GetDim(3);
   } else {
-    OPS_LOG_E(context_->opName, "Only support inputLayout(BSH, BNSD, BSND), actually is %s.", layout.c_str());
+    OPS_LOG_E(context_->opName, "Only support inputLayout(BSH, BNSD, BSND, BNSD_BSND), actually is %s.", layout.c_str());
     return ge::GRAPH_FAILED;
   }
 
@@ -579,7 +579,7 @@ ge::graphStatus IFATilingV2::CheckKVHeadNum(const gert::StorageShape *inputShape
     if (layOutStr == "BSH") {
         auto H = inputShape->GetStorageShape().GetDim(2);
         tmpNumHeads = H / headDim_;
-    } else if (layOutStr == "BNSD") {
+    } else if (layOutStr == "BNSD" || layOutStr == "BNSD_BSND") {
         tmpNumHeads = inputShape->GetStorageShape().GetDim(1);
     } else if (layOutStr == "BSND") {
         tmpNumHeads = inputShape->GetStorageShape().GetDim(2);
@@ -617,7 +617,7 @@ ge::graphStatus IFATilingV2::CheckKVShape() {
         keyTensorInList->GetStorageShape().GetDimNum(), valueTensorInList->GetStorageShape().GetDimNum()),
         return ge::GRAPH_FAILED);
     }
-    if ((layOutStr == "BNSD") || (layOutStr == "BSND")) {
+    if ((layOutStr == "BNSD") || (layOutStr == "BSND") || (layOutStr == "BNSD_BSND")) {
       OPS_ERR_IF((keyTensorInList->GetStorageShape().GetDimNum() != DIM_BNSD_OR_BNSD) || (valueTensorInList->GetStorageShape().GetDimNum() != DIM_BNSD_OR_BNSD),
         OPS_LOG_E(context_->opName, "IFA check input param failed, the dimension of tensor in tensorList should be 4, key:%lu, value:%lu.",
         keyTensorInList->GetStorageShape().GetDimNum(), valueTensorInList->GetStorageShape().GetDimNum()),
@@ -705,8 +705,8 @@ ge::graphStatus IFATilingV2::CheckKvCache() {
       pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BNSD;
     }
     const std::string inputLayoutStr = context_->layOut;
-    OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayoutStr != "BNSD"),
-            OPS_LOG_E(context_->opName, "When Page Attention is enabled, kvCache is BNBD, query layout must be BNSD"),
+    OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayout_ != IfaLayout::BNSD),
+            OPS_LOG_E(context_->opName, "When Page Attention is enabled, kvCache is BNBD, query layout must be BNSD or BNSD_BSND"),
             return ge::GRAPH_FAILED);
     if (kDimNum == 3U) { // BSH
       uint32_t blockSize = context_->key.shape->GetStorageShape().GetDim(1);
@@ -794,7 +794,7 @@ ge::graphStatus IFATilingV2::ZeroTensorProcess() {
 ge::graphStatus IFATilingV2::CheckKeyShapeTensor(const gert::Shape& aShape, size_t idx) {
   auto firstKeyShape = context_->kCache[0];
   std::string layOutStr = context_->layOut;
-  if (layOutStr == "BNSD") {
+  if (layOutStr == "BNSD" || layOutStr == "BNSD_BSND") {
     OPS_ERR_IF(firstKeyShape->GetStorageShape().GetDim(0) != aShape.GetDim(0),
               OPS_LOG_E(context_->opName, "IFA check input param failed, the batch in keyShape must be same, batch in keyShape[0] is %ld, but batch in keyShape[%zu] is %ld.",
               firstKeyShape->GetStorageShape().GetDim(0), idx, aShape.GetDim(0)), return ge::GRAPH_FAILED);
@@ -2788,7 +2788,9 @@ void IFATilingV2::FillTilingTranspose() {
 
 // for zero output
 void IFATilingV2::FillTilingOutputParams() {
+  std::string layout(context_->layOut);
   tilingData_->outputParams.set_needInit(needInit_);
+  tilingData_->outputParams.set_isBSNDOut(layout == "BNSD_BSND");
 }
 
 void IFATilingV2::AdjustPABmm1Tiling(uint32_t& bmm1BaseN) {

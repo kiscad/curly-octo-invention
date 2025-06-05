@@ -47,6 +47,7 @@ TILING_DATA_FIELD_DEF(uint32_t, singleCoreLseSize)
 TILING_DATA_FIELD_DEF(int64_t, totalOutputSize)
 TILING_DATA_FIELD_DEF(int64_t, totalLseOutputSize)
 TILING_DATA_FIELD_DEF(uint32_t, needInit)
+TILING_DATA_FIELD_DEF(uint32_t, isBSNDOut)
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionInitOutputParamsOp, IncreFlashAttentionInitOutputParams)
 

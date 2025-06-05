@@ -306,6 +306,7 @@ protected:
     uint64_t tensorBCoreOffset;
     uint64_t tensorAStride;
     uint64_t tensorBStride;
+    uint64_t attenOutStride;
 
     uint64_t headDimAlign;
     uint64_t headDimAlignFp32;
@@ -321,6 +322,7 @@ protected:
     int64_t totalOutputSize;
     int64_t totalLseOutputSize;
 
+    bool isBSNDOut = false;
     // UB
     TQue<QuePosition::VECIN, 1> queryInputQue;
     TQue<QuePosition::VECOUT, 1> queryOutputQue;
@@ -487,7 +489,8 @@ __aicore__ inline IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::IncreFlashAttent
       totalLseOutputSize(tilingData.outputParams.totalLseOutputSize),
       singleCoreSize(tilingData.outputParams.singleCoreSize),
       singleCoreLseSize(tilingData.outputParams.singleCoreLseSize),
-      needInit(tilingData.outputParams.needInit)
+      needInit(tilingData.outputParams.needInit),
+      isBSNDOut(tilingData.outputParams.isBSNDOut)
 {
 }
 
@@ -625,6 +628,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitTilingD
     headDimAlignBlock = ALIGN((uint64_t)headDim, BYTE_BLOCK / sizeof(Q_T));
     tensorAStride = isPFABSH? qHeadNum * headDim : headDim; // IFAqs=1时Q不区分BSH与BNSD
     tensorBStride = (LAYOUT_T == LAYOUT::BNSD) ? headDim : kvHeadNum * headDim;
+    attenOutStride = isBSNDOut? qHeadNum * headDim : tensorAStride;
     headNum = qSeqSize > 1 ? qHeadNum : kvHeadNum;
 }
 
@@ -1171,7 +1175,17 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CalcParams(
 
     info.tensorAOffset = tensorACoreOffset + info.s1Idx * PROFILE.G * tensorAStride;
     info.tensorBOffset = tensorBCoreOffset + info.s2Idx * singleProcessSInnerSize * tensorBStride;
-    info.attenOutOffset = tensorACoreOffset;
+    if constexpr (FLASH_DECODE) {
+        info.attenOutOffset = tensorACoreOffset;
+    } else {
+        if (isBSNDOut) {
+            info.attenOutOffset = (info.bIdx * qSeqSize + info.qPaddingBeginOffset) * qHeadNum * headDim +
+                                   info.n1Idx * gSize * headDim + nextTokenInvalidOffsetThisBatch * qHeadNum * headDim;
+        } else {
+            info.attenOutOffset = tensorACoreOffset;
+        }
+    }
+    
     info.actualSingleProcessSInnerSize = singleProcessSInnerSize;
     info.antiqKeyParamOffset = info.n2Idx * headDim;
     info.antiqValueParamOffset = info.n2Idx * headDim;
@@ -1477,11 +1491,11 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::Update(uint
     taskParam.actualColumnCount = headDim;
 
     taskParam.attenOutOffset = info.attenOutOffset;
-    taskParam.attenOutStride = tensorAStride;
+    taskParam.attenOutStride = attenOutStride;
     taskParam.splitKVNum = splitKVNum;
     taskParam.gSize = gSize;
     taskParam.attenOutHeadNum = qHeadNum;
-    taskParam.isPFABSH = isPFABSH;
+    taskParam.isPFABSH = isPFABSH || isBSNDOut;
     taskParam.flashDecodeS2Idx = info.flashDecodeS2Idx;
     taskParam.isRowInvalid = isRowInvalid == 1 ? true : false;
 
