@@ -250,8 +250,8 @@
     - queryRope和keyRope要求同时配置或同时不配置，不支持只配置其中一个。
     - 输入queryRope和keyRope时，仅支持如下特性：
       - dtype：FP16、BF16；
-      - query的d只支持512/128；
       -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
+        - query的d只支持512/128；
         - 当query的d等于512时：
             - queryRope配置时要求query的s为1-16、n为32、64、128，queryRope的shape中d为64，其余维度与query一致；
             - keyRope配置时要求key的n为1，d为512，keyRope的shape中d为64，其余维度与key一致；
