@@ -339,9 +339,6 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
         TILING_KEY_IS(1000000000010001217);
         TILING_KEY_IS(1000000000100001212);
         TILING_KEY_IS(1000000000100001217);
-        TILING_KEY_IS(2000000800004000212);
-        TILING_KEY_IS(2000000800004001212);
-        TILING_KEY_IS(2000000800004010212);
         TILING_KEY_IS(1000000000000000020);
         #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4)
             #if TILING_KEY_VAR == 1000000000000000000
@@ -773,15 +770,6 @@ extern "C" __global__ __aicore__ void prompt_flash_attention_FIAS(__gm__ uint8_t
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BSH, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
             #elif TILING_KEY_VAR == 1000000000100001217  // enable prefix
                 INVOKE_PFA_INT8_OP_IMPL(PromptFlashAttentionS1s2Bns1X910, PFAType<PFALayout::BNSD, int8_t, bool, half, int8_t, Mode::HighPerformance, MatMulType::MM_MDL, true>);
-            #elif TILING_KEY_VAR == 2000000800004000212
-                INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<PromptFlashAttentionBaseApiTilingData, int8_t, int8_t, half, half, int8_t, int32_t, half, Mode::HighPrecision>);
-            #elif TILING_KEY_VAR == 2000000800004001212
-                INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<PromptFlashAttentionBaseApiTilingData, int8_t, int8_t, half, half, int8_t, int32_t, half>);
-            #endif
-        #endif
-        #if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4)
-            #if TILING_KEY_VAR == 2000000800004010212
-                INVOKE_PFA_GENERAL_OP_IMPL_BASE_API(PromptFlashAttentionBaseApiHighPerformance, PFATypeNew<PromptFlashAttentionBaseApiTilingData, int8_t, int8_t, bfloat16_t, float, int8_t, float, int8_t, Mode::HighPrecision>);
             #endif
         #endif
         #if TILING_KEY_VAR == 1000000000000000020
