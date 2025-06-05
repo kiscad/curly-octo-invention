@@ -25,7 +25,6 @@ public:
     uint32_t attentionOutTailNum;
     uint32_t softmaxMaxFormerNum;
     uint32_t softmaxMaxTailNum;
-    uint32_t reserved;
     uint64_t attentionOutSingleCoreDataSize;
     uint64_t attentionOutTailCoreDataSize;
     uint64_t softmaxMaxSingleCoreDataSize;
@@ -38,7 +37,6 @@ public:
     uint32_t get_attentionOutTailNum() const {return attentionOutTailNum;}
     uint32_t get_softmaxMaxFormerNum() const {return softmaxMaxFormerNum;}
     uint32_t get_softmaxMaxTailNum() const {return softmaxMaxTailNum;}
-    uint32_t get_reserved() const {return reserved;}
     uint64_t get_attentionOutSingleCoreDataSize() const {return attentionOutSingleCoreDataSize;}
     uint64_t get_attentionOutTailCoreDataSize() const {return attentionOutTailCoreDataSize;}
     uint64_t get_softmaxMaxSingleCoreDataSize() const {return softmaxMaxSingleCoreDataSize;}
@@ -51,7 +49,6 @@ public:
     void set_attentionOutTailNum(uint32_t attentionOutTailNum) {this->attentionOutTailNum = attentionOutTailNum;}
     void set_softmaxMaxFormerNum(uint32_t softmaxMaxFormerNum) {this->softmaxMaxFormerNum = softmaxMaxFormerNum;}
     void set_softmaxMaxTailNum(uint32_t softmaxMaxTailNum) {this->softmaxMaxTailNum = softmaxMaxTailNum;}
-    void set_reserved(uint32_t reserved) {this->reserved = reserved;}
     void set_attentionOutSingleCoreDataSize(uint64_t attentionOutSingleCoreDataSize) {this->attentionOutSingleCoreDataSize = attentionOutSingleCoreDataSize;}
     void set_attentionOutTailCoreDataSize(uint64_t attentionOutTailCoreDataSize) {this->attentionOutTailCoreDataSize = attentionOutTailCoreDataSize;}
     void set_softmaxMaxSingleCoreDataSize(uint64_t softmaxMaxSingleCoreDataSize) {this->softmaxMaxSingleCoreDataSize = softmaxMaxSingleCoreDataSize;}
@@ -262,7 +259,6 @@ public:
 class MultiCoreParamsRegbase {
 public:
     int32_t coreNum;
-    int32_t reserve;
     int64_t totalSize;
     int64_t s1OuterSize;
     int64_t splitFactorSize;
@@ -272,10 +268,6 @@ public:
     int32_t get_coreNum() const {return coreNum;}
 
     void set_coreNum(int32_t coreNum) {this->coreNum = coreNum;}
-
-    int32_t get_reserve() const {return reserve;}
-
-    void set_reserve(int32_t reserve) {this->reserve = reserve;}
 
     int64_t get_totalSize() const {return totalSize;}
 

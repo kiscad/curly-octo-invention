@@ -121,7 +121,7 @@ TEST_F(Ts_Fas_Ascend910_9591, Tc_fas_EmptyTensor12_002)
     emptyCase.mParam.dtype = ge::DataType::DT_FLOAT;
 
     // 用例 期望信息
-    std::string tilingkeyStr = "2000000000000002";
+    std::string tilingkeyStr = "2000000000000001";
     uint64_t tilingkey = std::stoull(tilingkeyStr, nullptr, 16);
     emptyCase.mForward.mExp.mTilingKey = tilingkey;
 
@@ -142,7 +142,7 @@ TEST_F(Ts_Fas_Ascend910_9591, Tc_fas_EmptyTensor14_003)
     emptyCase.mParam.dtype = ge::DataType::DT_BF16;
 
     // 用例 期望信息
-    std::string tilingkeyStr = "2000000000000003";
+    std::string tilingkeyStr = "2000000000000001";
     uint64_t tilingkey = std::stoull(tilingkeyStr, nullptr, 16);
     emptyCase.mForward.mExp.mTilingKey = tilingkey;
 

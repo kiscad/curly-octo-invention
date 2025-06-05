@@ -38,9 +38,7 @@ constexpr size_t INPUTLAYOUT_ATTRS_INDEX = 5;
 constexpr size_t MIN_COPY_UINT_SIZE = 32;
 constexpr size_t VALUE_100 = 100;
 constexpr size_t VALUE_1024 = 1024;
-constexpr uint32_t TILING_KEY_10 = 10U;
-constexpr uint32_t TILING_KEY_12 = 12U;
-constexpr uint32_t TILING_KEY_14 = 14U;
+constexpr uint32_t TILING_KEY_1 = 1U;
 
 struct EmptyArgs
 {
@@ -240,19 +238,6 @@ static bool GetEmptyArgs(EmptyArgs &emptyArgs, gert::TilingContext *context, con
     return true;
 }
 
-static void GetTilingKeyAttentionScore4EmptyInputRegbase(uint64_t &tilingKey, const gert::TilingContext *context)
-{
-    OPS_LOG_E_IF_NULL(context, context->GetInputDesc(KEY_INPUT_INDEX), return)
-    auto kernelType = context->GetInputDesc(KEY_INPUT_INDEX)->GetDataType();
-    if (kernelType == ge::DT_FLOAT16) {
-        tilingKey = GET_TPL_TILING_KEY(TILING_KEY_10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
-    } else if (kernelType == ge::DT_FLOAT) {
-        tilingKey = GET_TPL_TILING_KEY(TILING_KEY_12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
-    } else {
-        tilingKey = GET_TPL_TILING_KEY(TILING_KEY_14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
-    }
-}
-
 static bool IsEmptyInputRegbase(gert::TilingContext *context)
 {
     auto attentionOutShape = context->GetOutputShape(ATTENTIONOUT_OUTPUT_INDEX);
@@ -312,8 +297,7 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
         regbaseEmptyInputTiling->set_softmaxMaxTailCoreDataSize(emptyArgs.softmaxMaxTailCoreDataSize);
         regbaseEmptyInputTiling->set_attentionOutLastCoreDataSize(emptyArgs.attentionOutLastCoreDataSize);
         regbaseEmptyInputTiling->set_attentionOutLastCoreIndex(emptyArgs.attentionOutLastCoreIndex);
-        GetTilingKeyAttentionScore4EmptyInputRegbase(emptyArgs.tilingKey, context);
-        context->SetTilingKey(emptyArgs.tilingKey);
+        context->SetTilingKey(GET_TPL_TILING_KEY(TILING_KEY_1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1));
         context->SetBlockDim(compileInfoPtr->aicNum);
         size_t *workspaces = context->GetWorkspaceSizes(1);
         // workspace上预留100M

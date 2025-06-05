@@ -2103,11 +2103,10 @@ protected:
     {
         uint8_t pseMode = hasPse ? static_cast<uint8_t>(pseType) : static_cast<uint8_t>(PseType::PSE_NONE_TYPE);
         // Const 128
-        return GET_TPL_TILING_KEY(0, static_cast<uint8_t>(tilingKeyDType), static_cast<uint8_t>(implMode),
-            static_cast<uint8_t>(LayoutEnum::BSND), static_cast<uint16_t>(s1TemplateType),
-            static_cast<uint16_t>(s2TemplateType), static_cast<uint16_t>(dTemplateType),
-            static_cast<uint16_t>(dVTemplateType), pseMode, hasAttenMask, hasDropOut, s2NonSplit, 
-            static_cast<uint8_t>(outDtype), static_cast<uint8_t>(regbase));
+        return GET_TPL_TILING_KEY(0, static_cast<uint8_t>(implMode), static_cast<uint8_t>(LayoutEnum::BSND),
+            static_cast<uint16_t>(s1TemplateType), static_cast<uint16_t>(s2TemplateType),
+            static_cast<uint16_t>(dTemplateType), static_cast<uint16_t>(dVTemplateType), pseMode, hasAttenMask,
+            hasDropOut, s2NonSplit, static_cast<uint8_t>(outDtype), static_cast<uint8_t>(regbase));
     }
 
     bool IsCapable() override
@@ -2318,10 +2317,10 @@ protected:
     {
         uint8_t pseMode = hasPse ? static_cast<uint8_t>(pseType) : static_cast<uint8_t>(PseType::PSE_NONE_TYPE);
         // Const 128
-        return GET_TPL_TILING_KEY(0, static_cast<uint8_t>(tilingKeyDType), static_cast<uint8_t>(implMode),
-            static_cast<uint8_t>(LayoutEnum::TND), static_cast<uint16_t>(s1TemplateType),
-            static_cast<uint16_t>(s2TemplateType), static_cast<uint16_t>(dTemplateType),
-            static_cast<uint16_t>(dTemplateType), pseMode, hasAttenMask, hasDropOut, s2NonSplit, 0, static_cast<uint8_t>(regbase));
+        return GET_TPL_TILING_KEY(0, static_cast<uint8_t>(implMode), static_cast<uint8_t>(LayoutEnum::TND),
+            static_cast<uint16_t>(s1TemplateType), static_cast<uint16_t>(s2TemplateType),
+            static_cast<uint16_t>(dTemplateType), static_cast<uint16_t>(dTemplateType), pseMode, hasAttenMask,
+            hasDropOut, s2NonSplit, 0, static_cast<uint8_t>(regbase));
     }
 
     bool IsCapable() override

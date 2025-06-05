@@ -367,8 +367,9 @@ using namespace AscendC;
 #endif
 
 #if __CCE_AICORE__ == 310
-template<uint8_t KernelTypeKey, uint8_t inputDtype, uint8_t implMode, uint8_t layout, uint16_t s1TemplateType, uint16_t s2TemplateType,
-    uint16_t dTemplateType, uint16_t dvTemplateType, uint8_t pseMode, bool hasAtten, bool hasDrop, bool s2NonSplit, uint8_t outDtype, uint8_t regbase>
+template<uint8_t KernelTypeKey, uint8_t implMode, uint8_t layout, uint16_t s1TemplateType, uint16_t s2TemplateType,
+    uint16_t dTemplateType, uint16_t dvTemplateType, uint8_t pseMode, bool hasAtten, bool hasDrop, bool s2NonSplit,
+    uint8_t outDtype, uint8_t regbase>
 __global__ __aicore__ void
 flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
                       __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask,
@@ -393,31 +394,34 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
 {
 #if __CCE_AICORE__ == 310
     REGISTER_TILING_DEFAULT(optiling::FlashAttentionScoreSimplifiedTilingData);
-    if constexpr (KernelTypeKey == 10 || KernelTypeKey == 12 || KernelTypeKey == 14) {
+    if constexpr (KernelTypeKey == 1) {
         TPipe tPipe;
-        REGISTER_TILING_FOR_TILINGKEY("(TILING_KEY_VAR & 0x1) || (TILING_KEY_VAR & 0x2) || (TILING_KEY_VAR & 0x3)", optiling::FlashAttentionScoreEmptyInputTilingDataRegbase);
+        REGISTER_TILING_FOR_TILINGKEY("(TILING_KEY_VAR & 0x1)", optiling::FlashAttentionScoreEmptyInputTilingDataRegbase);
         GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreEmptyInputTilingDataRegbase, tiling_data_in, tiling);
         const FlashAttentionScoreEmptyInputTilingDataRegbase *__restrict tiling_data = &tiling_data_in;
-        if constexpr (KernelTypeKey == 10) {
+        #if (ORIG_DTYPE_QUERY == DT_FLOAT16)
             FlashAttentionScoreEmptyTensorRegbase<half> op;
             op.Init(softmaxMax, softmaxSum, attentionOut, tiling_data);
             op.Process();
-        } else if constexpr (KernelTypeKey == 12) {
+        #endif
+        #if (ORIG_DTYPE_QUERY == DT_FLOAT)
             FlashAttentionScoreEmptyTensorRegbase<float> op;
             op.Init(softmaxMax, softmaxSum, attentionOut, tiling_data);
             op.Process();
-        } else if constexpr (KernelTypeKey == 14) {
+        #endif
+        #if (ORIG_DTYPE_QUERY == DT_BF16)
             FlashAttentionScoreEmptyTensorRegbase<bfloat16_t> op;
             op.Init(softmaxMax, softmaxSum, attentionOut, tiling_data);
             op.Process();
-        }
+        #endif
         return;
+    } else {
+        flash_attention_score_regbase<implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dvTemplateType, pseMode,
+            hasAtten, hasDrop, s2NonSplit, outDtype, regbase>(query, key, value, pse, dropMask, paddingMask, attenMask,
+            prefix, actualSeqLengths, actualSeqLengthsKv,
+            qStartIdx, kvStartIdx, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut,
+            workspace, tiling);
     }
-    flash_attention_score_regbase<inputDtype, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dvTemplateType, pseMode,
-        hasAtten, hasDrop, s2NonSplit, outDtype, regbase>(query, key, value, pse, dropMask, paddingMask, attenMask,
-        prefix, actualSeqLengths, actualSeqLengthsKv,
-        qStartIdx, kvStartIdx, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut,
-        workspace, tiling);
 #else
     TPipe tPipe;
     set_mask_norm();
