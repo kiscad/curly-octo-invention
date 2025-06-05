@@ -146,8 +146,8 @@ private:
     __aicore__ inline void MatmulQr(int64_t weightUqQrOffset,int64_t qcQrResOffset);
     __aicore__ inline void MatmulQcQrWightPreload(int64_t weightUqQrOffset);
     __aicore__ inline void MatmulQnWightPreload(int64_t weightUkOffset, int64_t mmQnLoopTime);
-    __aicore__ inline void MatmulQn(int64_t qcOffset, int64_t weightUkOffset, int64_t qnResOffset, int64_t mmQnLoopTime);
-    __aicore__ inline void GetSinCos(int64_t tokenIndex, int64_t curVecToken);
+    __aicore__ inline void MatmulQn(int64_t qcOffset, int64_t weightUkOffset, int64_t qnResOffset, int64_t mmQnLoopTime, bool needQnDynamicQuant);
+    __aicore__ inline void GetSinCos(int64_t tokenIndex, int64_t curVecToken, int64_t batchOffset, int64_t curStepBatchSize);
     __aicore__ inline void RmsNormCq(int64_t tokenIndex, int64_t rmsNormCqOffset, int64_t curVecToken, int64_t curBlockTokenOffset);
     __aicore__ inline void RmsNormRopeScatterCkvKr(int64_t tokenIndex, int64_t rmsNormCkvOffset, int64_t ropeKrOffset, int64_t curVecToken);
     __aicore__ inline void RopeQr(int64_t ropeQrOffset, int64_t ropeQrResOffset, int64_t curVecToken);
@@ -162,6 +162,9 @@ private:
     __aicore__ inline void ComputeAiVOffset(int64_t &curVecToken, int64_t &curBlockTokenOffset, int64_t &rmsNormCqOffset, int64_t &rmsNormCkvOffset, 
                                         int64_t &ropeKrOffset, int64_t &mmQnPreDequantOffset, int64_t &mmQnPreDequantResOffset, int64_t &ropeQrOffset, 
                                         int64_t &ropeQrResOffset, int64_t batchOffset);
+    __aicore__ inline void MatmulQnPreDequantAndRopeQrSplintN(int64_t mmQnPreDequantOffset, int64_t mmQnPreDequantResOffset,
+                                                            int64_t ropeQrOffset, int64_t ropeQrResOffset, bool needQnDynamicQuant);
+    __aicore__ inline void MatmulQnDynamicQuantAndRopeProcess(int64_t batchOffset, int64_t curStepBatchSize, int64_t numHeadOffset, int64_t mmQnLoopTime);
 
 public:
     using mmInputType = typename MLAPT::mmInputType;
@@ -188,7 +191,7 @@ public:
     typedef MatmulType<TPosition::GM, CubeFormat::ND, mmCqOutputType> cCqCkvKrType;
     typedef MatmulType<TPosition::GM, CubeFormat::ND, mmInputType> biasCqCkvKrType;
     // singleM\K 不能同时等于baseM/K，进入L0缓存分支，当前调用写法支持不了（一些flag无法置位，这里single值配置不会影响其他mm计算）
-    constexpr static auto CFGCqCkvKr = GetMmCfgMdl(128, 128, 7168, 128, 128, 128);
+    constexpr static auto CFGCqCkvKr = GetMmCfgMdl(128, 128, 7168, 128, 128, 256);
     constexpr static auto mmCqCkvKrTiling = GetMatmulApiTiling<aCqCkvKrType, bCqCkvKrType, cCqCkvKrType, biasCqCkvKrType>(CFGCqCkvKr);
     constexpr static auto mmCqCkvKrTilingUpdate = GetMMCqCkvKrTiling(mmCqCkvKrTiling);
     using mmCqCkvKrType = MatmulImpl<aCqCkvKrType, bCqCkvKrType, cCqCkvKrType, biasCqCkvKrType, mmCqCkvKrTilingUpdate>;
@@ -403,20 +406,34 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Init(__gm__ uint8_t *tokenX, 
     if ASCEND_IS_AIV {
         pipe_->InitBuffer(rmsNormCqOutQueue_, 1,
             vectorRow_ * baseParams_->headSizeCq * sizeof(rmsNormCqOutputType));   // [1, 1536] bf16
-        pipe_->InitBuffer(ropeQrOutQueue_, 1,
-            baseParams_->headSizeQr * sizeof(ropeOutputType)); // [128, 64] bf16
         pipe_->InitBuffer(scatterOutputQueue_, 1,
             vectorRow_ * baseParams_->headSizeCkv * sizeof(kvCacheType)); // [1, 512] bf16
-
-        pipe_->InitBuffer(sincosBuffer_, 2 * baseParams_->dimHeadRope * sizeof(ropeComputType) * curVecTokenMax_); // [2, 64] float
-        pipe_->InitBuffer(shareBuffer_, baseParams_->ubBufferSize); // 除 sincos 外的 sharebuffer 共享，不会同时使用
+        
+        if constexpr (MLAPT::enableDequantOpt) {
+            // 在ropeQr进行切N处理后，会复用shareBuffer的内存，不需要额外申请
+            // 开启开关后会按照head切分rope qr，此时需要加载一半batchsize数量的sin和cos值
+            // 需要2倍的空间分别存储sin和cos
+            pipe_->InitBuffer(sincosBuffer_, 2 * baseParams_->dimHeadRope * sizeof(ropeComputType) * ((baseParams_->stepBatchSize + 1) / 2));
+        } else {
+            pipe_->InitBuffer(ropeQrOutQueue_, 1, baseParams_->headSizeQr * sizeof(ropeOutputType)); // [128, 64] bf16
+            // 需要2倍的空间分别存储sin和cos
+            pipe_->InitBuffer(sincosBuffer_, 2 * baseParams_->dimHeadRope * sizeof(ropeComputType) * curVecTokenMax_); // [2, 64] float
+        }
 
         if constexpr (MLAPT::enableDequantOpt || MLAPT::enableGroupComputeOpt) {
             pipe_->InitBuffer(dequantTool_.deQuantScaleCqBuffer_, baseParams_->stepBatchSize * ALIGN_BLOCK_SIZE);
             dequantTool_.deQuantScaleCqLocal_ = dequantTool_.deQuantScaleCqBuffer_.template Get<float>();
         }
-        cosLocal_ = sincosBuffer_.Get<ropeComputType>();
-        sinLocal_ = cosLocal_[baseParams_->dimHeadRope * curVecTokenMax_];
+
+        if constexpr (MLAPT::enableDequantOpt) {
+            cosLocal_ = sincosBuffer_.Get<ropeComputType>();
+            sinLocal_ = cosLocal_[baseParams_->dimHeadRope * ((baseParams_->stepBatchSize + 1) / 2)];
+        } else {
+            cosLocal_ = sincosBuffer_.Get<ropeComputType>();
+            sinLocal_ = cosLocal_[baseParams_->dimHeadRope * curVecTokenMax_];
+        }
+        // 由于shareBuffer属于各个vector操作临时申请内存的区域内存使用不固定，建议shareBuffer始终放在最后，防止写入shareBuffer越界导致前面固定申请的UB内存被踩。
+        pipe_->InitBuffer(shareBuffer_, baseParams_->ubBufferSize); // 除 sincos 外的 sharebuffer 共享，不会同时使用
     } else {
 #ifdef USE_MM_API_MLAP
         pipe_->InitBuffer(aBufL1_, L1_A_SIZE * 2);
@@ -503,7 +520,7 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MMParamInit() {
     mmCqParam_.orgKb = mmCqParam_.k;
     mmCqParam_.orgKc = baseParams_->headSizeCq;  // 1536
     mmCqParam_.orgM = mmCqParam_.m;
-    mmCqParam_.baseK = 128;
+    mmCqParam_.baseK = (sizeof(mmInputType) == sizeof(int8_t)) ? 256 : 128; // 128KB / (128 max baseN * 4 stepK * sizeof(type))
     mmCqParam_.baseN = 128;
     mmCqParam_.stepK = 4;
 
@@ -520,7 +537,7 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MMParamInit() {
     mmCkvKrParam_.orgKa = mmCkvKrParam_.k;
     mmCkvKrParam_.orgKb = mmCkvKrParam_.k;
     mmCkvKrParam_.orgKc = (baseParams_->headSizeCkv + baseParams_->dimHeadRope);  // 576
-    mmCkvKrParam_.baseK = 128;
+    mmCkvKrParam_.baseK = (sizeof(mmInputType) == sizeof(int8_t)) ? 256 : 128; // 128KB / (128 max baseN * 4 stepK * sizeof(type))
     mmCkvKrParam_.baseN = 128;
     mmCkvKrParam_.stepK = 4;
 
@@ -651,12 +668,17 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
     int64_t ropeQrResOffset;
     int64_t ropeQrSplitNOffset;
     int64_t ropeQrResSplitNOffset;
+    constexpr bool needQnDynamicQuant = std::is_same<mmInputType, int8_t>::value && std::is_same<kvCacheType, int8_t>::value;
+
     ComputeAiVOffset(curVecToken, curBlockTokenOffset, rmsNormCqOffset, rmsNormCkvOffset, ropeKrOffset, mmQnPreDequantOffset,
                      mmQnPreDequantResOffset, ropeQrOffset, ropeQrResOffset, 0);
     if constexpr (MLAPT::enableDequantOpt) {
         mmQnPreDequantOffset = baseParams_->mm3SingleCoreN * cubeBlockIdx_; //qcQrResOffset
         mmQnPreDequantResOffset = baseParams_->mm3SingleCoreN / (baseParams_->dimHeadSizeQc +
             baseParams_->dimHeadRope) * baseParams_->dimHeadSizeQc * cubeBlockIdx_;
+        ropeQrOffset = baseParams_->mm3SingleCoreN * cubeBlockIdx_ + baseParams_->dimHeadSizeQc;
+        ropeQrResOffset = (baseParams_->mm3SingleCoreN / (baseParams_->dimHeadSizeQc +
+            baseParams_->dimHeadRope)) * baseParams_->dimHeadRope * cubeBlockIdx_;
     }
 
     int64_t bsSize = int64_t(baseParams_->tokenSize);
@@ -684,11 +706,7 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
             MatmulCq(tokenXOffset, weightDqOffset, cqResOffset);
             CrossCoreSetFlag<0x2, PIPE_FIX>(0x6);
             MatmulCkvKr(tokenXOffset, weightDkvKrOffset, ckvKrResOffset);
-            if constexpr (!MLAPT::enableGroupComputeOpt) {
-                MatmulQcQrWightPreload(weightUqQrOffset);
-            }
             CrossCoreSetFlag<0x2, PIPE_FIX>(0x7);
-
 
             // wait RmsNormCq
             // MatmulQcQr依赖RmsNormCq的输出，需要插入CV核间同步
@@ -726,10 +744,12 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
                     CrossCoreWaitFlag(0x9);
                 }
             }
-            MatmulQn(qcOffset, weightUkOffset, qnResOffset, mmQnLoopTime);
+            MatmulQn(qcOffset, weightUkOffset, qnResOffset, mmQnLoopTime, needQnDynamicQuant);
 
             if constexpr (std::is_same<mmInputType, int8_t>::value && std::is_same<kvCacheType, int8_t>::value) {
-                CrossCoreSetFlag<0x2, PIPE_FIX>(0xA);
+                if constexpr (!MLAPT::enableDequantOpt) {
+                    CrossCoreSetFlag<0x2, PIPE_FIX>(0xA);
+                }
             } else {
                 // MatmulQn的结果直接输出到 queryOut, qnOffset需要按Batch轴偏移
                 qnResOffset += int64_t(baseParams_->stepBatchSize) * int64_t(baseParams_->headSizeCkv) *
@@ -738,7 +758,7 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
         }
         if ASCEND_IS_AIV {
             int64_t tokenIndex = batchOffset + curBlockTokenOffset;
-            GetSinCos(tokenIndex, curVecToken);
+            GetSinCos(tokenIndex, curVecToken, batchOffset, curStepBatchSize);
 
             // wait MatmulCq
             CrossCoreWaitFlag(0x6);
@@ -780,10 +800,8 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
                 RopeQrSplitN(ropeQrSplitNOffset, ropeQrResSplitNOffset);
             } else {
                 if constexpr (MLAPT::enableDequantOpt) {
-                    MatmulQnPreDequantSplitN(mmQnPreDequantOffset, mmQnPreDequantResOffset);
-                    // wait all vector
-                    CrossCoreSetFlag<0x0, PIPE_MTE3>(0x9);
-                    CrossCoreWaitFlag(0x9);
+                    MatmulQnPreDequantAndRopeQrSplintN(mmQnPreDequantOffset, mmQnPreDequantResOffset,
+                        ropeQrOffset, ropeQrResOffset, needQnDynamicQuant);
                 } else if constexpr (std::is_same<mmQcQrInputType, int8_t>::value) {
                     // wait MatmulQcQr
                     CrossCoreWaitFlag(0x8);
@@ -797,22 +815,28 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::Process() {
                     CrossCoreWaitFlag(0x9);
                     // 确保 MatmulQn等MatmulQnPreDequant
                     CrossCoreSetFlag<0x2, PIPE_MTE3>(0x6);
+                    RopeQr(ropeQrOffset, ropeQrResOffset, curVecToken);
                 } else {
                     // wait MatmulQcQr
                     CrossCoreWaitFlag(0x8);
                     // wait all vector
                     CrossCoreSetFlag<0x0, PIPE_MTE3>(0x9);
                     CrossCoreWaitFlag(0x9);
+                    RopeQr(ropeQrOffset, ropeQrResOffset, curVecToken);
                 }
-                RopeQr(ropeQrOffset, ropeQrResOffset, curVecToken);
-                if constexpr (std::is_same<mmInputType, int8_t>::value && std::is_same<kvCacheType, int8_t>::value) {
-                    CrossCoreSetFlag<0x0, PIPE_MTE3>(0x09);
-                    // wait MatmulQn
-                    CrossCoreWaitFlag(0xA);
-                    MatlulQnDynamicQuant(batchOffset, curStepBatchSize, numHeadOffset, mmQnLoopTime);
-                    // wait RopeQr DataCopy to Gm
-                    CrossCoreWaitFlag(0x09);
-                    RopeQrPostProcess(batchOffset, curStepBatchSize, numHeadOffset, mmQnLoopTime);
+
+                if constexpr (needQnDynamicQuant) {
+                    if constexpr (MLAPT::enableDequantOpt) {
+                        MatmulQnDynamicQuantAndRopeProcess(batchOffset, curStepBatchSize, numHeadOffset, mmQnLoopTime);
+                    } else {
+                        CrossCoreSetFlag<0x0, PIPE_MTE3>(0x09);
+                        // wait MatmulQn
+                        CrossCoreWaitFlag(0xA);
+                        MatlulQnDynamicQuant(batchOffset, curStepBatchSize, numHeadOffset, mmQnLoopTime);
+                        // wait RopeQr DataCopy to Gm
+                        CrossCoreWaitFlag(0x09);
+                        RopeQrPostProcess(batchOffset, curStepBatchSize, numHeadOffset, mmQnLoopTime);
+                    }
                 }
                 ropeQrResOffset += int64_t(baseParams_->stepBatchSize) * int64_t(baseParams_->headSizeQr);
             }
@@ -857,10 +881,10 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::ComputeAiVOffset(int64_t &cur
     if constexpr (!MLAPT::enableDequantOpt) {
         mmQnPreDequantOffset = (baseParams_->headSizeQc + baseParams_->headSizeQr) * curBlockTokenOffset;
         mmQnPreDequantResOffset = baseParams_->headSizeQc * curBlockTokenOffset;
+        ropeQrOffset = baseParams_->dimHeadSizeQc + int64_t(baseParams_->numHeadSize) *
+                        int64_t(baseParams_->dimHeadSizeQc + baseParams_->dimHeadRope) * curBlockTokenOffset; // 128 + 32 * (128 + 64) * idx
+        ropeQrResOffset = int64_t(baseParams_->headSizeQr) * (curBlockTokenOffset + batchOffset); //32 * 64 * idx;    // 按BS合轴切分step
     }
-    ropeQrOffset = baseParams_->dimHeadSizeQc + int64_t(baseParams_->numHeadSize) *
-                    int64_t(baseParams_->dimHeadSizeQc + baseParams_->dimHeadRope) * curBlockTokenOffset; // 128 + 32 * (128 + 64) * idx
-    ropeQrResOffset = int64_t(baseParams_->headSizeQr) * (curBlockTokenOffset + batchOffset); //32 * 64 * idx;    // 按BS合轴切分step
 }
 
 // Mlaprolog 支持int8进int32出, 参考MatmulQcQr
@@ -922,7 +946,7 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQcQr(int64_t weightUqQr
         MatmulImplQcQr<rmsNormCqOutputType, mmQcQrOutputType, mmQcQrType, MLAPT::enableDequantOpt>(mmQcQr_, rmsNormCqResGm_, // 复用mmCqResGm_ workspace
             weightUqQrGm_[weightUqQrOffset], mmQcQrResGm_[qcQrResOffset], mmQcQrParam_, &bufParam_);
     } else {
-        MatmulImplNormalPreload<rmsNormCqOutputType, mmQcQrOutputType, mmQcQrType, MLAPT::enableDequantOpt>(mmQcQr_, rmsNormCqResGm_, // 复用mmCqResGm_ workspace
+        MatmulImplNormalQcQr<rmsNormCqOutputType, mmQcQrOutputType, mmQcQrType, MLAPT::enableDequantOpt>(mmQcQr_, rmsNormCqResGm_, // 复用mmCqResGm_ workspace
             weightUqQrGm_[weightUqQrOffset], mmQcQrResGm_[qcQrResOffset], mmQcQrParam_, &bufParam_);
     }
 #else
@@ -1021,7 +1045,8 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQnWightPreload(int64_t 
 
 template<typename MLAPT>
 __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQn(int64_t qcOffset, int64_t weightUkOffset,
-                                                            int64_t qnResOffset, int64_t subLoopTimes) {
+                                                            int64_t qnResOffset, int64_t subLoopTimes,
+                                                            bool needQnDynamicQuant) {
     if constexpr (MLAPT::enableGroupComputeOpt) {
         if (blockIdx_ >= qCCoreNum) {
             return;
@@ -1036,7 +1061,7 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQn(int64_t qcOffset, in
     // [32, 2, 128] * [2, 128, 512] = [32, 2, 512]
     for (int64_t i = 0; i < subLoopTimes; i++) {
         if constexpr (MLAPT::enableDequantOpt) {
-            CrossCoreWaitFlag(DEQUANT_MM4_EVENT);
+            CrossCoreWaitFlag(FINISH_QC_DEQUANT_EVENT);
         }
 #ifdef USE_MM_API_MLAP
         if (i < 2) {
@@ -1057,18 +1082,37 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQn(int64_t qcOffset, in
         }
         weightUkOffset += int64_t(baseParams_->dimHeadSizeQc) * int64_t(baseParams_->headSizeCkv);
         qnResOffset += baseParams_->headSizeCkv;
+
+        if constexpr (MLAPT::enableDequantOpt) {
+            if (needQnDynamicQuant) {
+                CrossCoreSetFlag<0x2, PIPE_FIX>(FINISH_MM4_SPLIT_N_EVENT);
+            }
+        }
     }
 }
 
 template<typename MLAPT>
-__aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::GetSinCos(int64_t tokenIndex, int64_t curVecToken) {
-    if (blockIdx_ >= curVectorBlockNum_) {
-        return;
-    }
+__aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::GetSinCos(int64_t tokenIndex, int64_t curVecToken, int64_t batchOffset, int64_t curStepBatchSize) {
     LocalTensor<uint8_t> shareTmpUb = shareBuffer_.Get<uint8_t>();
-    // [1, 64]
-    GatherSinCos<ropeSinCosType, ropeComputType>(ropeCosGm_, ropeSinGm_, tokenIndex, curVecToken,
-                 shareTmpUb, vectorRow_, baseParams_->dimHeadRope, cosLocal_, sinLocal_);
+    if constexpr (MLAPT::enableDequantOpt) {
+        // 如果是切N场景，mm3的每个C核都会做rope
+        if (cubeBlockIdx_ >= baseParams_->mm3BlockNum) {
+            return;
+        }
+        // 如果curStepBatchSize是偶数，则两个核平分；如果curStepBatchSize是奇数，则奇数核比偶数核多分一个
+        // >> 1 是将curStepBatchSize分到每个vec核上；
+        uint32_t subBlockIdx_ = blockIdx_ & 1u;
+        int64_t offset = (curStepBatchSize / 2) * subBlockIdx_ + batchOffset;
+        GatherSinCos<ropeSinCosType, ropeComputType>(ropeCosGm_, ropeSinGm_, offset, (curStepBatchSize + 1) / 2,
+                    shareTmpUb, vectorRow_, baseParams_->dimHeadRope, cosLocal_, sinLocal_);
+    } else {
+        if (blockIdx_ >= curVectorBlockNum_) {
+            return;
+        }
+        // [1, 64]
+        GatherSinCos<ropeSinCosType, ropeComputType>(ropeCosGm_, ropeSinGm_, tokenIndex, curVecToken,
+                    shareTmpUb, vectorRow_, baseParams_->dimHeadRope, cosLocal_, sinLocal_);
+    }
 }
 
 template<typename MLAPT>
@@ -1132,11 +1176,20 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::RmsNormRopeScatterCkvKr(int64
     if (blockIdx_ >= curVectorBlockNum_) {
         return;
     }
+
+    LocalTensor<ropeComputType> cosLocalCkvKr = shareBuffer_.Get<ropeComputType>();
+    LocalTensor<ropeComputType> sinLocalCkvKr = cosLocalCkvKr[baseParams_->dimHeadRope * curVecToken];
+    LocalTensor<uint8_t> shareTmpUb = sinLocalCkvKr[baseParams_->dimHeadRope * curVecToken].template ReinterpretCast<uint8_t>();
+    if constexpr (MLAPT::enableDequantOpt) {
+        GatherSinCos<ropeSinCosType, ropeComputType>(ropeCosGm_, ropeSinGm_, tokenIndex, curVecToken,
+                    shareTmpUb, vectorRow_, baseParams_->dimHeadRope, cosLocalCkvKr, sinLocalCkvKr);
+    }
+
     for (int64_t curVecTokenIdx = 0; curVecTokenIdx < curVecToken; curVecTokenIdx++) {
         LocalTensor<rmsNormCkvOutputType> outputLocal = scatterOutputQueue_.AllocTensor<rmsNormCkvOutputType>();
         // RmsNorm(Ckv)
         // MatmulCkvKr ──> RmsNorm(Ckv) ──> Scatter(Ckv) 由于当前只处理1行数据，不需要stride
-        LocalTensor<uint8_t> rmsNormShareTmpUb = shareBuffer_.Get<uint8_t>();
+        LocalTensor<uint8_t> rmsNormShareTmpUb = shareTmpUb;
         float dequantScale2;
         if constexpr (std::is_same<mmCqOutputType, int32_t>::value) {
             dequantScale2 = dequantScaleXGm_.GetValue(tokenIndex);
@@ -1179,25 +1232,36 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::RmsNormRopeScatterCkvKr(int64
         LocalTensor<krCacheType> outputKrLocal = scatterOutputQueue_.AllocTensor<krCacheType>();
         // Rope(Kr)
         // MatmulCkvKr ──> Rope(Ckv) ──> Scatter(Kr) 
-        LocalTensor<uint8_t> ropeShareTmpUb = shareBuffer_.Get<uint8_t>();
+        LocalTensor<uint8_t> ropeShareTmpUb = shareTmpUb;
         int64_t stride = baseParams_->headSizeCkv + baseParams_->headSizeKr; // 512 + 64
+
+        LocalTensor<ropeComputType> cosLocal;
+        LocalTensor<ropeComputType> sinLocal;
+        if constexpr (MLAPT::enableDequantOpt) {
+            cosLocal = cosLocalCkvKr[baseParams_->dimHeadRope * curVecTokenIdx];
+            sinLocal = sinLocalCkvKr[baseParams_->dimHeadRope * curVecTokenIdx];
+        } else {
+            cosLocal = cosLocal_[baseParams_->dimHeadRope * curVecTokenIdx];
+            sinLocal = sinLocal_[baseParams_->dimHeadRope * curVecTokenIdx];
+        }
+
         if constexpr (std::is_same<mmCkvKrOutputType, int32_t>::value && std::is_same<krCacheType, bfloat16_t>::value) {
             LocalTensor<uint8_t> sharedBuf = ropeShareTmpUb.ReinterpretCast<uint8_t>()[baseParams_->dimHeadRope * sizeof(ropeSinCosType)];
             RotaryPosEmb<mmCkvKrOutputType, ropeComputType, ropeSinCosType>(
-                mmCkvKrResGm_[ropeKrOffset], cosLocal_[baseParams_->dimHeadRope * curVecTokenIdx], sinLocal_[baseParams_->dimHeadRope * curVecTokenIdx], 
+                mmCkvKrResGm_[ropeKrOffset], cosLocal, sinLocal, 
                 stride, stride, vectorRow_, baseParams_->dimHeadRope,
                 sharedBuf, outputKrLocal, dequantScaleWDkvkrGm_[baseParams_->headSizeCkv], dequantScale2);
         } else if constexpr (std::is_same<krCacheType, int8_t>::value) {
             LocalTensor<ropeSinCosType> tmpOut = ropeShareTmpUb.ReinterpretCast<ropeSinCosType>();
             LocalTensor<uint8_t> sharedBuf = ropeShareTmpUb.ReinterpretCast<uint8_t>()[baseParams_->dimHeadRope * sizeof(ropeSinCosType)];
             RotaryPosEmb<mmCkvKrOutputType, ropeComputType, ropeSinCosType>(
-                mmCkvKrResGm_[ropeKrOffset], cosLocal_[baseParams_->dimHeadRope * curVecTokenIdx], sinLocal_[baseParams_->dimHeadRope * curVecTokenIdx], 
+                mmCkvKrResGm_[ropeKrOffset], cosLocal, sinLocal, 
                 stride, stride, vectorRow_, baseParams_->dimHeadRope, sharedBuf, tmpOut, deqScaleQcQrW_, deQuantScaleCq_[curVecTokenIdx]);
             RopePostQuantPerChannel(tmpOut, quantScaleCkrGm_, stride, vectorRow_, baseParams_->dimHeadRope,
                                     sharedBuf, outputKrLocal);
         } else {
             RotaryPosEmb<mmCkvKrOutputType, ropeComputType, krCacheType>(mmCkvKrResGm_[ropeKrOffset],
-                cosLocal_[baseParams_->dimHeadRope * curVecTokenIdx], sinLocal_[baseParams_->dimHeadRope * curVecTokenIdx], stride, stride, vectorRow_, 
+                cosLocal, sinLocal, stride, stride, vectorRow_, 
                 baseParams_->dimHeadRope, ropeShareTmpUb, outputKrLocal);
         }
 
@@ -1292,6 +1356,150 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::RopeQrSplitN(int64_t ropeQrOf
         ropeQrOutQueue_.FreeTensor(outputLocal);
         ropeQrOffset += int64_t(baseParams_->numHeadSize) * baseParams_->dimHeadRope;
         ropeQrResOffset += int64_t(baseParams_->headSizeQr);
+    }
+}
+
+template <typename MLAPT>
+__aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQnPreDequantAndRopeQrSplintN(
+    int64_t mmQnPreDequantOffset, int64_t mmQnPreDequantResOffset, int64_t ropeQrOffset, int64_t ropeQrResOffset,
+        bool needQnDynamicQuant)
+{
+    if (cubeBlockIdx_ >= baseParams_->mm3BlockNum) {
+        return;
+    }
+    // mmQcQr一个C核算stepBatchSize * singleN，每两个V核做对应C核输出的Qc部分的dequant
+    // singleN一定整除(dimHeadSizeQc + dimHeadSizeQc)，保证dequant能找到dimHeadSizeQc部分的起始位置
+    uint32_t subBlockIdx_ = blockIdx_ % 2;
+    uint32_t srcStride = baseParams_->headSizeQc + baseParams_->headSizeQr - baseParams_->dimHeadSizeQc / 2;
+    uint32_t dstStride = baseParams_->headSizeQc - baseParams_->dimHeadSizeQc / 2;
+    LocalTensor<uint8_t> shareTmpUb = shareBuffer_.Get<uint8_t>();
+    // DequantSplitN参数
+    GlobalTensor<mmQcQrOutputType> inputGm = mmQcQrResGm_[mmQnPreDequantOffset];
+    GlobalTensor<float> scale1Gm = deqScaleQcQrW_[mmQnPreDequantOffset];
+    LocalTensor<float> scale2Local = dequantTool_.deQuantScaleCqLocal_;
+    uint32_t row = mmQcQrParam_.m;
+    uint32_t colCube = mmQcQrParam_.baseN;
+    uint32_t colQc = baseParams_->dimHeadSizeQc;
+    uint32_t colQr = baseParams_->dimHeadRope;
+    uint32_t oriCol = mmQcQrParam_.n;
+    GlobalTensor<mmQnInputType> outputGm = mmQcQrResDequantGm_[mmQnPreDequantResOffset];
+
+    uint32_t colQcSingle = colQc >> 1;
+    uint32_t count = row * colQcSingle;
+    constexpr uint64_t blockAlign = (ALIGN_BLOCK_SIZE / sizeof(float));
+    uint8_t blockNumPerRowEachLoop = colQcSingle / blockAlign;
+    LocalTensor<mmQcQrOutputType> inputLocal = shareTmpUb.ReinterpretCast<mmQcQrOutputType>();
+    // 可以和inputLocal共享内存地址，减少UB使用
+    LocalTensor<float> computeLocal = shareTmpUb.ReinterpretCast<float>();
+    LocalTensor<float> scaleLocal =  inputLocal[count + blockAlign].template ReinterpretCast<float>();
+    // outputLocal比scaleLocal占用UB少，且不会同时使用，故可以复用UB内存
+    LocalTensor<mmQnInputType> outputLocal = scaleLocal.template ReinterpretCast<mmQnInputType>();
+
+    DataCopyParams inputCopyParams {
+        static_cast<uint16_t>(row),
+        static_cast<uint16_t>(colQcSingle * sizeof(mmQcQrOutputType) / ALIGN_BLOCK_SIZE),
+        static_cast<uint16_t>(srcStride * sizeof(mmQcQrOutputType) / ALIGN_BLOCK_SIZE),
+        0};
+    DataCopyParams outputCopyParams {
+        static_cast<uint16_t>(row),
+        static_cast<uint16_t>(colQcSingle * sizeof(mmQnInputType) / ALIGN_BLOCK_SIZE),
+        0,
+        static_cast<uint16_t>(dstStride * sizeof(mmQnInputType) / ALIGN_BLOCK_SIZE)};
+
+    uint32_t colOffsetCube = 0;
+    uint32_t colOffsetVec = 0;
+    uint32_t inputOffset = subBlockIdx_ * colQcSingle;
+    uint32_t outputOffset = inputOffset;
+
+    // RopeQrSplitN参数
+    GlobalTensor<mmQcQrOutputType> inputGmRope = mmQcQrResGm_[ropeQrOffset];
+    GlobalTensor<float> deqScaleRope = deqScaleQcQrW_[ropeQrOffset];
+    GlobalTensor<ropeOutputType> outputGmRope = qrOutGm_[ropeQrResOffset];
+    LocalTensor<ropeOutputType> outputLocalRope = shareTmpUb.ReinterpretCast<ropeOutputType>();
+
+    // 如果curStepBatchSize是偶数，则两个核平分；如果curStepBatchSize是奇数，则奇数核比偶数核多分一个
+    uint32_t ropeDstStride = baseParams_->headSizeQr - colQr;
+    uint32_t ropeCnt = (mmQcQrParam_.m + subBlockIdx_) >> 1;
+    uint32_t ropeCntDown= mmQcQrParam_.m >> 1; // 向下取整，处理奇数核的偏移
+    int64_t ropeStride = int64_t(baseParams_->numHeadSize) * int64_t(colQc + colQr);
+    uint32_t inputOffsetRope = ropeCntDown * subBlockIdx_ * ropeStride;
+    uint32_t outputOffsetRope = ropeCntDown * subBlockIdx_ * baseParams_->headSizeQr;
+    uint32_t deqScaleOffset =0;
+    uint32_t colOffsetRope = 0;
+    uint32_t deQuantScaleCqOffset = ropeCntDown * subBlockIdx_ * blockAlign;
+
+    DataCopyParams outputRopeParams {
+        static_cast<uint16_t>(ropeCnt),
+        static_cast<uint16_t>(colQr * sizeof(ropeOutputType) / ALIGN_BLOCK_SIZE),
+        0,
+        static_cast<uint16_t>(ropeDstStride * sizeof(ropeOutputType) / ALIGN_BLOCK_SIZE)};
+
+    // cube一次处理row*colCube，对应的两个vec一次处理row*colQc，两vec之间切colQc
+    // 等cube生产足够数据了以后，vec开始消费
+    while (colOffsetCube < oriCol) {    // 循环CeilDiv(oriCol, colCube)次
+        colOffsetCube += colCube;
+        if (colOffsetCube > oriCol) {   // 当oriCol不被colCube整除时，mm最后一个base块需要刷新col end
+            colOffsetCube = oriCol;
+        }
+        CrossCoreWaitFlag(FINISH_MM3_SPLIT_N_EVENT);
+        // DequantSplitN
+        while (colOffsetVec + colQc <= colOffsetCube) {   // 循环singleNumHeadSize次
+            SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID0);
+            WaitFlag<HardEvent::MTE3_MTE2>(EVENT_ID0);
+            DataCopy(inputLocal, inputGm[inputOffset], inputCopyParams);
+            DataCopy(scaleLocal, scale1Gm[inputOffset], colQc >> 1);
+            SetFlag<HardEvent::MTE2_V>(EVENT_ID1);
+            // cast
+            WaitFlag<HardEvent::MTE2_V>(EVENT_ID1);
+            Cast(computeLocal, inputLocal, RoundMode::CAST_RINT, count);
+            PipeBarrier<PIPE_V>();
+            // 类型C为float每次最多操作64个，colQc = 128，一个核处理64
+            Mul<float, true>(computeLocal, computeLocal, scaleLocal, colQc >> 1, row,
+                {1, 1, 1, blockNumPerRowEachLoop, blockNumPerRowEachLoop, 0});
+            PipeBarrier<PIPE_V>();
+            Mul<float, true>(computeLocal, computeLocal, scale2Local, colQc >> 1, row,
+                {1, 1, 0, blockNumPerRowEachLoop, blockNumPerRowEachLoop, 1});
+            PipeBarrier<PIPE_V>();
+            // cast
+            Cast(outputLocal, computeLocal, RoundMode::CAST_RINT, count);
+            SetFlag<HardEvent::V_MTE3>(EVENT_ID2);
+            // copy out
+            WaitFlag<HardEvent::V_MTE3>(EVENT_ID2);
+            DataCopy(outputGm[outputOffset], outputLocal, outputCopyParams);
+            CrossCoreSetFlag<0x2, PIPE_MTE3>(FINISH_QC_DEQUANT_EVENT);
+            colOffsetVec += (colQc + colQr);
+            inputOffset += (colQc + colQr);
+            outputOffset += colQc;
+        }
+        // RopeQrSplitN
+        while ((colOffsetRope + colQc + colQr) <= colOffsetCube) {
+            LocalTensor<uint8_t> ropeShareTmpUb = outputLocalRope[ropeCnt * colQr].template ReinterpretCast<uint8_t>();
+            SetFlag<HardEvent::V_MTE2>(EVENT_ID1);
+            WaitFlag<HardEvent::V_MTE2>(EVENT_ID1);
+
+            SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID1);
+            WaitFlag<HardEvent::MTE3_MTE2>(EVENT_ID1);
+
+            RotaryPosEmbPerHead<mmQcQrOutputType, ropeComputType, ropeOutputType>(inputGmRope[inputOffsetRope],
+                cosLocal_, sinLocal_, ropeStride, ropeStride, ropeCnt,
+                colQr, ropeShareTmpUb, outputLocalRope, deqScaleRope[deqScaleOffset],
+                dequantTool_.deQuantScaleCqLocal_[deQuantScaleCqOffset]);
+
+            SetFlag<HardEvent::V_MTE3>(EVENT_ID1);
+            WaitFlag<HardEvent::V_MTE3>(EVENT_ID1);
+
+            DataCopy(outputGmRope[outputOffsetRope], outputLocalRope, outputRopeParams);
+
+            colOffsetRope += (colQc + colQr);
+            inputOffsetRope += (colQc + colQr);
+            deqScaleOffset += (colQc + colQr);
+            outputOffsetRope += colQr;
+        }
+    }
+
+    if (!needQnDynamicQuant) {
+        SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID1);
+        WaitFlag<HardEvent::MTE3_MTE2>(EVENT_ID1);
     }
 }
 
@@ -1435,6 +1643,86 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::RopeQrPostProcess(int64_t bat
         qrPostProcessResOffset += baseParams_->dimHeadRope;
         dequantScaleQNopeOffset += 1;
     }
+}
+
+template <typename MLAPT>
+__aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQnDynamicQuantAndRopeProcess(int64_t batchOffset,
+                                                                                        int64_t curStepBatchSize,
+                                                                                        int64_t numHeadOffset,
+                                                                                        int64_t mmQnLoopTime)
+{
+    if (blockIdx_ >= baseParams_->mm4BlockNum * 2) {
+        return;
+    }
+
+    constexpr uint32_t EVENT_V_MTE2_0 = EVENT_ID0;
+    constexpr uint32_t EVENT_V_MTE2_1 = EVENT_ID3;
+    constexpr uint32_t EVENT_MTE3_V_0 = EVENT_ID0;
+    constexpr uint32_t EVENT_MTE3_V_1 = EVENT_ID3;
+    // 等待前面的Qr部分完成
+    SetFlag<HardEvent::MTE3_MTE2>(EVENT_V_MTE2_0);
+    WaitFlag<HardEvent::MTE3_MTE2>(EVENT_V_MTE2_0);
+
+    // 如果curStepBatchSize是偶数，则两个核平分；如果curStepBatchSize是奇数，则奇数核比偶数核多分一个
+    // >> 1 是将curStepBatchSize分到每个vec核上；
+    int64_t curStepBatchSizeVec = (curStepBatchSize + (blockIdx_ & 1u)) >> 1;
+    if (curStepBatchSizeVec == 0) {
+        return;
+    }
+    // 由于两个vec核分curStepBatchSize，各处理curStepBatchSize/2，blockIdx_ & 1 表示是否为第二个vec核
+    int64_t dynamicQuantQueryOffset = (blockIdx_ & 1u) * (curStepBatchSize >> 1) * int64_t(baseParams_->numHeadSize) * int64_t(baseParams_->headSizeCkv) +
+        numHeadOffset * int64_t(baseParams_->headSizeCkv);
+    int64_t dynamicQuantQueryResOffset = batchOffset * int64_t(baseParams_->numHeadSize) * int64_t(baseParams_->headSizeCkv) +
+        (blockIdx_ & 1u) * (curStepBatchSize >> 1) * int64_t(baseParams_->numHeadSize) * int64_t(baseParams_->headSizeCkv) +
+        numHeadOffset * int64_t(baseParams_->headSizeCkv);
+    int64_t scaleQueryNopeOffset = batchOffset * int64_t(baseParams_->numHeadSize) + 
+        (blockIdx_ & 1u) * (curStepBatchSize >> 1) * int64_t(baseParams_->numHeadSize) + numHeadOffset;
+    int64_t queryOutStride = baseParams_->numHeadSize * baseParams_->headSizeCkv;
+
+    int64_t dequantScaleQNopeOffset = batchOffset * int64_t(baseParams_->numHeadSize) + 
+                            (blockIdx_ & 1u) * (curStepBatchSize >> 1) * int64_t(baseParams_->numHeadSize) + numHeadOffset;
+    int64_t qrPostProcessResOffset = batchOffset * int64_t(baseParams_->headSizeQr) +
+                                    (blockIdx_ & 1u) * (curStepBatchSize >> 1) * int64_t(baseParams_->headSizeQr) +
+                                    numHeadOffset * int64_t(baseParams_->dimHeadRope);
+    int64_t qrOutputStride = baseParams_->numHeadSize * baseParams_->dimHeadRope;
+
+    LocalTensor<uint8_t> shareTmpUb = shareBuffer_.Get<uint8_t>();
+
+    float quantScaleCkv = quantScaleCkvGm_.GetValue(0);
+    
+    // Dynamic Quant
+    SetFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_1);
+    SetFlag<HardEvent::V_MTE2>(EVENT_V_MTE2_0);
+
+    // Rope Post Process
+    SetFlag<HardEvent::V_MTE2>(EVENT_V_MTE2_1);
+
+    // per-head循环
+    for (int64_t loopIdx = 0; loopIdx < mmQnLoopTime; loopIdx++) {
+        CrossCoreWaitFlag(FINISH_MM4_SPLIT_N_EVENT);
+        DynamicQuantWithRopePostProcess(mmQnResGm_[dynamicQuantQueryOffset], 
+                            curStepBatchSizeVec,
+                            baseParams_->headSizeCkv, 
+                            shareTmpUb, 
+                            dequantScaleQNopeGm_[scaleQueryNopeOffset],
+                            queryOutGm_[dynamicQuantQueryResOffset],
+                            baseParams_->numHeadSize,
+                            queryOutStride,
+                            // Rope Post Process
+                            qrOutGm_[qrPostProcessResOffset],
+                            quantScaleCkv, baseParams_->dimHeadRope,
+                            qrOutGm_[qrPostProcessResOffset], qrOutputStride);
+
+        dynamicQuantQueryOffset += baseParams_->headSizeCkv;
+        scaleQueryNopeOffset += 1;
+        dynamicQuantQueryResOffset += baseParams_->headSizeCkv;
+        qrPostProcessResOffset += baseParams_->dimHeadRope;
+    }
+    // Rope Post Process
+    WaitFlag<HardEvent::V_MTE2>(EVENT_V_MTE2_1);
+    // Dynamic Quant
+    WaitFlag<HardEvent::V_MTE2>(EVENT_V_MTE2_0);
+    WaitFlag<HardEvent::MTE3_V>(EVENT_MTE3_V_1);
 }
 
 } // namespace MlaProlog

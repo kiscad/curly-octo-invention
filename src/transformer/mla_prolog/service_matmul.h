@@ -94,6 +94,8 @@ __aicore__ inline void MatmulImplNormal(MMType &mm, const GlobalTensor<T> &tenso
   uint32_t mSize = Align(mInput, BLOCK_CUBE_SIZE);
   uint32_t kOuterloops = CeilDivT(kInput, kL1StepSize);
   uint32_t nL1loops = CeilDivT(nInput, nL1SplitSize);
+  uint32_t aL1Offset = L1_A_SIZE / sizeof(T);
+  uint32_t bL1Offset = L1_B_SIZE / sizeof(T);
 
   uint32_t aOffsetUnit = mSize * kL1SplitSize;
   uint32_t bOffsetUnit = GetC0Num<T>() * kL1SplitSize;
@@ -106,6 +108,8 @@ __aicore__ inline void MatmulImplNormal(MMType &mm, const GlobalTensor<T> &tenso
   uint32_t subNL1SplitSize = nL1SplitSize;
   mm.SetOrgShape(mSize, para.orgN, kL1StepSize, kL1StepSize, para.orgKc);
 
+  LocalTensor<T> aL1;
+  LocalTensor<T> bL1;
   uint32_t kStart = 0;
   for (int64_t nL1 = 0; nL1 < nL1loops; nL1++) {
     if (nL1 == nL1loops - 1) {
@@ -114,20 +118,41 @@ __aicore__ inline void MatmulImplNormal(MMType &mm, const GlobalTensor<T> &tenso
     mm.SetSingleShape(mInput, subNL1SplitSize, kL1SplitSize);
     for (uint32_t kL1 = kStart; kL1 < kStart + kOuterloops; kL1++) {
       int64_t kIndex = kL1 % kOuterloops;
-      WaitFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter % 2));
-      LocalTensor<T> aL1 = aL1Tensor[(bufParam->aL1BufIter % 2) * (L1_A_SIZE / sizeof(T))];
-      auto tensorAGmForL1 = tensorAGm[kIndex * kL1StepSize];
-      CopyNDGmToL1(aL1, tensorAGmForL1, mInput, kL1StepSize, kInput);
-      SetFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter % 2));
-      WaitFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter % 2));
+      if (kL1 == kStart) {
+        WaitFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
+        aL1 = aL1Tensor[(bufParam->aL1BufIter & 1u) * aL1Offset];
+        auto tensorAGmForL1 = tensorAGm[kIndex * kL1StepSize];
+        CopyNDGmToL1(aL1, tensorAGmForL1, mInput, kL1StepSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
 
-      WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter % 2));
-      LocalTensor<T> bL1 = bL1Tensor[(bufParam->bL1BufIter % 2) * (L1_B_SIZE / sizeof(T))];
-      int64_t tensorBGmOffset = kInput * nL1 * nL1SplitSize + kIndex * kOffesetUnit;
-      auto tensorBGmForL1 = tensorBGm[tensorBGmOffset];
-      CopyNZGmToL1(bL1, tensorBGmForL1, kL1StepSize, subNL1SplitSize, kInput);
-      SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter % 2));
-      WaitFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter % 2));
+        WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
+        bL1 = bL1Tensor[(bufParam->bL1BufIter & 1u) * bL1Offset];
+        int64_t tensorBGmOffset = kInput * nL1 * nL1SplitSize + kIndex * kOffesetUnit;
+        auto tensorBGmForL1 = tensorBGm[tensorBGmOffset];
+        CopyNZGmToL1(bL1, tensorBGmForL1, kL1StepSize, subNL1SplitSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
+      }
+
+      if (kL1 + 1 < kStart + kOuterloops) {
+        WaitFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + ((bufParam->aL1BufIter + 1) & 1u));
+        aL1 = aL1Tensor[((bufParam->aL1BufIter + 1) & 1u) * aL1Offset];
+        auto tensorAGmForL1 = tensorAGm[((kIndex + 1) % kOuterloops) * kL1StepSize];
+        CopyNDGmToL1(aL1, tensorAGmForL1, mInput, kL1StepSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + ((bufParam->aL1BufIter + 1) & 1u));
+
+        WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + ((bufParam->bL1BufIter + 1) & 1u));
+        bL1 = bL1Tensor[((bufParam->bL1BufIter + 1) & 1u) * bL1Offset];
+        int64_t tensorBGmOffset = kInput * nL1 * nL1SplitSize + ((kIndex + 1) % kOuterloops) * kOffesetUnit;
+        auto tensorBGmForL1 = tensorBGm[tensorBGmOffset];
+        CopyNZGmToL1(bL1, tensorBGmForL1, kL1StepSize, subNL1SplitSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + ((bufParam->bL1BufIter + 1) & 1u));
+      }
+
+      WaitFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
+      WaitFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
+      aL1 = aL1Tensor[(bufParam->aL1BufIter & 1u) * aL1Offset];
+      bL1 = bL1Tensor[(bufParam->bL1BufIter & 1u) * bL1Offset];
+
       int64_t aOffset = 0;
       int64_t bOffset = 0;
       for (int64_t kInner = 0; kInner < stepK; kInner++) {
@@ -137,9 +162,9 @@ __aicore__ inline void MatmulImplNormal(MMType &mm, const GlobalTensor<T> &tenso
         aOffset += aOffsetUnit;
         bOffset += bOffsetUnit;
       }
-      SetFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter % 2));
+      SetFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
       bufParam->bL1BufIter++;
-      SetFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter % 2));
+      SetFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
       bufParam->aL1BufIter++;
     }
     mm.GetTensorC(tensorCGm[nL1 * nL1SplitSize]);
@@ -148,7 +173,7 @@ __aicore__ inline void MatmulImplNormal(MMType &mm, const GlobalTensor<T> &tenso
 }
 
 template <typename T, typename O, typename MMType, bool enableDequantOpt = false>
-__aicore__ inline void MatmulImplNormalPreload(MMType &mm, const GlobalTensor<T> &tensorAGm, const GlobalTensor<T> &tensorBGm,
+__aicore__ inline void MatmulImplNormalQcQr(MMType &mm, const GlobalTensor<T> &tensorAGm, const GlobalTensor<T> &tensorBGm,
     const GlobalTensor<O> &tensorCGm, const MMParams &para, MMBufParams* bufParam, int32_t blockIdx = 0)
 {
   //全局L1管理
@@ -163,6 +188,8 @@ __aicore__ inline void MatmulImplNormalPreload(MMType &mm, const GlobalTensor<T>
   uint32_t mSize = Align(mInput, BLOCK_CUBE_SIZE);
   uint32_t kOuterloops = CeilDivT(kInput, kL1StepSize);
   uint32_t nL1loops = CeilDivT(nInput, nL1SplitSize);
+  uint32_t aL1Offset = L1_A_SIZE / sizeof(T);
+  uint32_t bL1Offset = L1_B_SIZE / sizeof(T);
 
   uint32_t aOffsetUnit = mSize * kL1SplitSize;
   uint32_t bOffsetUnit = GetC0Num<T>() * kL1SplitSize;
@@ -175,6 +202,8 @@ __aicore__ inline void MatmulImplNormalPreload(MMType &mm, const GlobalTensor<T>
   uint32_t subNL1SplitSize = nL1SplitSize;
   mm.SetOrgShape(mSize, para.orgN, kL1StepSize, kL1StepSize, para.orgKc);
 
+  LocalTensor<T> aL1;
+  LocalTensor<T> bL1;
   uint32_t kStart = 0;
   for (int64_t nL1 = 0; nL1 < nL1loops; nL1++) {
     if (nL1 == nL1loops - 1) {
@@ -183,23 +212,41 @@ __aicore__ inline void MatmulImplNormalPreload(MMType &mm, const GlobalTensor<T>
     mm.SetSingleShape(mInput, subNL1SplitSize, kL1SplitSize);
     for (uint32_t kL1 = kStart; kL1 < kStart + kOuterloops; kL1++) {
       int64_t kIndex = kL1 % kOuterloops;
-      WaitFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter % 2));
-      LocalTensor<T> aL1 = aL1Tensor[(bufParam->aL1BufIter % 2) * (L1_A_SIZE / sizeof(T))];
-      auto tensorAGmForL1 = tensorAGm[kIndex * kL1StepSize];
-      CopyNDGmToL1(aL1, tensorAGmForL1, mInput, kL1StepSize, kInput);
-      SetFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter % 2));
-      WaitFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter % 2));
+      if (kL1 == kStart) {
+        WaitFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
+        aL1 = aL1Tensor[(bufParam->aL1BufIter & 1u) * aL1Offset];
+        auto tensorAGmForL1 = tensorAGm[kIndex * kL1StepSize];
+        CopyNDGmToL1(aL1, tensorAGmForL1, mInput, kL1StepSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
 
-      
-      LocalTensor<T> bL1 = bL1Tensor[(bufParam->bL1BufIter % 2) * (L1_B_SIZE / sizeof(T))];  
-      if (nL1 !=0 || kL1 > 1) {
-        WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter % 2));
+        WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
+        bL1 = bL1Tensor[(bufParam->bL1BufIter & 1u) * bL1Offset];
         int64_t tensorBGmOffset = kInput * nL1 * nL1SplitSize + kIndex * kOffesetUnit;
         auto tensorBGmForL1 = tensorBGm[tensorBGmOffset];
         CopyNZGmToL1(bL1, tensorBGmForL1, kL1StepSize, subNL1SplitSize, kInput);
-        SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter % 2));
-        WaitFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter % 2));
+        SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
       }
+
+      if (kL1 + 1 < kStart + kOuterloops) {
+        WaitFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + ((bufParam->aL1BufIter + 1) & 1u));
+        aL1 = aL1Tensor[((bufParam->aL1BufIter + 1) & 1u) * aL1Offset];
+        auto tensorAGmForL1 = tensorAGm[((kIndex + 1) % kOuterloops) * kL1StepSize];
+        CopyNDGmToL1(aL1, tensorAGmForL1, mInput, kL1StepSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + ((bufParam->aL1BufIter + 1) & 1u));
+
+        WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + ((bufParam->bL1BufIter + 1) & 1u));
+        bL1 = bL1Tensor[((bufParam->bL1BufIter + 1) & 1u) * bL1Offset];
+        int64_t tensorBGmOffset = kInput * nL1 * nL1SplitSize + ((kIndex + 1) % kOuterloops) * kOffesetUnit;
+        auto tensorBGmForL1 = tensorBGm[tensorBGmOffset];
+        CopyNZGmToL1(bL1, tensorBGmForL1, kL1StepSize, subNL1SplitSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + ((bufParam->bL1BufIter + 1) & 1u));
+      }
+
+      WaitFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
+      WaitFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
+      aL1 = aL1Tensor[(bufParam->aL1BufIter & 1u) * aL1Offset];
+      bL1 = bL1Tensor[(bufParam->bL1BufIter & 1u) * bL1Offset];
+
       int64_t aOffset = 0;
       int64_t bOffset = 0;
       for (int64_t kInner = 0; kInner < stepK; kInner++) {
@@ -209,14 +256,14 @@ __aicore__ inline void MatmulImplNormalPreload(MMType &mm, const GlobalTensor<T>
         aOffset += aOffsetUnit;
         bOffset += bOffsetUnit;
       }
-      SetFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter % 2));
+      SetFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
       bufParam->bL1BufIter++;
-      SetFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter % 2));
+      SetFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
       bufParam->aL1BufIter++;
     }
     mm.GetTensorC(tensorCGm[nL1 * nL1SplitSize]);
     if constexpr (enableDequantOpt) {
-      CrossCoreSetFlag<0x2, PIPE_FIX>(MM3_DEQUANT_EVENT);
+      CrossCoreSetFlag<0x2, PIPE_FIX>(FINISH_MM3_SPLIT_N_EVENT);
     }
   }
   mm.End();
@@ -268,17 +315,20 @@ __aicore__ inline void MatmulImplQcQr(MMType &mm, const GlobalTensor<T> &tensorA
 
   uint32_t aOffsetUnit = mSize * kL1SplitSize;
   uint32_t bOffsetUnit = GetC0Num<T>() * kL1SplitSize;
+  uint32_t bL1Offset = L1_B_SIZE / sizeof(T);
 
   LocalTensor<T> aL1Tensor;
   aL1Tensor.SetAddr(bufParam->aL1BufAddr);
   LocalTensor<T> bL1Tensor;
   bL1Tensor.SetAddr(bufParam->bL1BufAddr);
+  LocalTensor<T> aL1;
+  LocalTensor<T> bL1;
 
-  WaitFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter % 2));
-  LocalTensor<T> aL1 = aL1Tensor[(bufParam->aL1BufIter % 2) * (L1_A_SIZE / sizeof(T))];
+  WaitFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
+  aL1 = aL1Tensor[(bufParam->aL1BufIter & 1u) * (L1_A_SIZE / sizeof(T))];
   CopyNDGmToL1(aL1, tensorAGm, mInput, kInput, kInput);
-  SetFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter % 2));
-  WaitFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter % 2));
+  SetFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
+  WaitFlag<HardEvent::MTE2_MTE1>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
 
   uint32_t subNL1SplitSize = nL1SplitSize;
   mm.SetOrgShape(mSize, para.orgN, kInput, kL1StepSize, para.orgKc);
@@ -290,16 +340,27 @@ __aicore__ inline void MatmulImplQcQr(MMType &mm, const GlobalTensor<T> &tensorA
     mm.SetSingleShape(mInput, subNL1SplitSize, kL1SplitSize);
     int64_t aOffset = 0;
     for (uint32_t kL1 = 0; kL1 < kOuterloops; kL1++) {
-      LocalTensor<T> bL1 = bL1Tensor[(bufParam->bL1BufIter % 2) * (L1_B_SIZE / sizeof(T))];
-      if (nL1 != 0 || kL1 > 1) {
-          WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter % 2));
-          int64_t tensorBGmOffset = kInput * nL1 * nL1SplitSize + kL1 * kOffesetUnit;
-          auto tensorBGmForL1 = tensorBGm[tensorBGmOffset];
-          CopyNZGmToL1(bL1, tensorBGmForL1, kL1StepSize, subNL1SplitSize, kInput);
-          SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter % 2));
-          WaitFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter % 2));
+      if (kL1 == 0) {
+        WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
+        bL1 = bL1Tensor[(bufParam->bL1BufIter & 1u) * bL1Offset];
+        int64_t tensorBGmOffset = kInput * nL1 * nL1SplitSize + kL1 * kOffesetUnit;
+        auto tensorBGmForL1 = tensorBGm[tensorBGmOffset];
+        CopyNZGmToL1(bL1, tensorBGmForL1, kL1StepSize, subNL1SplitSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
       }
+
+      if (kL1 + 1 < kOuterloops) {
+        WaitFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + ((bufParam->bL1BufIter + 1) & 1u));
+        bL1 = bL1Tensor[((bufParam->bL1BufIter + 1) & 1u) * bL1Offset];
+        int64_t tensorBGmOffset = kInput * nL1 * nL1SplitSize + (kL1 + 1) * kOffesetUnit;
+        auto tensorBGmForL1 = tensorBGm[tensorBGmOffset];
+        CopyNZGmToL1(bL1, tensorBGmForL1, kL1StepSize, subNL1SplitSize, kInput);
+        SetFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + ((bufParam->bL1BufIter + 1) & 1u));
+      }
+
       int64_t bOffset = 0;
+      WaitFlag<HardEvent::MTE2_MTE1>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
+      bL1 = bL1Tensor[(bufParam->bL1BufIter & 1u) * bL1Offset];
       for (int64_t kInner = 0; kInner < stepK; kInner++) {
         mm.SetTensorA(aL1[aOffset]);
         mm.SetTensorB(bL1[bOffset]);
@@ -307,15 +368,15 @@ __aicore__ inline void MatmulImplQcQr(MMType &mm, const GlobalTensor<T> &tensorA
         aOffset += aOffsetUnit;
         bOffset += bOffsetUnit;
       }
-      SetFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter % 2));
+      SetFlag<HardEvent::MTE1_MTE2>(B_EVENT0 + (bufParam->bL1BufIter & 1u));
       bufParam->bL1BufIter++; 
     }
     mm.GetTensorC(tensorCGm[nL1 * nL1SplitSize]);
     if constexpr(enableDequantOpt) {
-      CrossCoreSetFlag<0x2, PIPE_FIX>(MM3_DEQUANT_EVENT);
+      CrossCoreSetFlag<0x2, PIPE_FIX>(FINISH_MM3_SPLIT_N_EVENT);
     }
   }
-  SetFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter % 2));
+  SetFlag<HardEvent::MTE1_MTE2>(A_EVENT0 + (bufParam->aL1BufIter & 1u));
   bufParam->aL1BufIter++;
   mm.End();
 }

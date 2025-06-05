@@ -1549,8 +1549,8 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
         enableGroupComputeOpt_ = true;
         aivNum_ = 32;
         aicNum_ = 16;
-    }
-    if (context_->weightUqQr.desc->GetDataType() == ge::DT_INT8 && numHeadSize_ >= 64U) {
+    } else if (context_->weightUqQr.desc->GetDataType() == ge::DT_INT8 && numHeadSize_ >= 8U) {
+        // N大于等于8时通过切N处理mm3，mm4之后的操作例如Rope，DynamicQuant等经测试会有性能收益
         enableDequantOpt_ = true;
     }
     return ge::GRAPH_SUCCESS;
@@ -1640,6 +1640,15 @@ ge::graphStatus MlaPrologTiling::CalcUbBufferSize()
     uint32_t mmQnPreDequantBufferSize = (stepNumHeadDequant_ * dimHeadSizeQc_ + 16) *
         (NUM_BYTES_FP32 * 2 + NUM_BYTES_INT32 + NUM_BYTES_BF16);
 
+    uint32_t mmQnDynamicQuantStepSize = std::min(16U, (stepBatchSize_ >> 1));
+    uint32_t mmQnRopeMulStepSize = std::min(64U, (stepBatchSize_ >> 1));
+    uint32_t mmQnDynamicQuantComputeTimes = 3U;
+    uint32_t mmQnDynamicQuantScaleBrcbTimes = 9U;
+    uint32_t mmQnRopeMulUbBankOptTimes = 2U;
+    uint32_t mmQnDynamicQuantBufferSize = NUM_BYTES_BF16 * (mmQnDynamicQuantStepSize * headSizeCkv_) +
+        NUM_BYTES_FP32 * (mmQnDynamicQuantStepSize * headSizeCkv_ * mmQnDynamicQuantComputeTimes +
+            (mmQnDynamicQuantStepSize + (stepBatchSize_ >> 1)) * mmQnDynamicQuantScaleBrcbTimes);
+
     if (enableGroupComputeOpt_) {
         gatherBufferSize = std::max(2 * dimHeadRope_ * NUM_BYTES_BF16 * CeilDiv(stepBatchSize_, aivNum_), 
             2 * stepBatchSize_ * dimHeadRope_ * NUM_BYTES_BF16);
@@ -1648,12 +1657,17 @@ ge::graphStatus MlaPrologTiling::CalcUbBufferSize()
             (NUM_BYTES_FP32 + NUM_BYTES_INT32 + NUM_BYTES_BF16) + headSizeQc_ / 16 * NUM_BYTES_FP32;
     }
     if (enableDequantOpt_) {
+        ropeQrBufferSize = 0u;
         mmQnPreDequantBufferSize = (stepBatchSize_ * dimHeadSizeQc_ / 2 + 16) *
-            (NUM_BYTES_FP32 * 2 + NUM_BYTES_INT32 + NUM_BYTES_BF16);
+            (NUM_BYTES_FP32 + NUM_BYTES_INT32);
+        mmQnDynamicQuantBufferSize = NUM_BYTES_BF16 * (mmQnDynamicQuantStepSize * headSizeCkv_ +
+            (stepBatchSize_ >> 1) * dimHeadRope_ + BLOCK_SIZE * mmQnRopeMulUbBankOptTimes + mmQnRopeMulStepSize *  dimHeadRope_) +
+            NUM_BYTES_FP32 * (mmQnDynamicQuantStepSize * headSizeCkv_ * mmQnDynamicQuantComputeTimes +
+                (mmQnDynamicQuantStepSize + (stepBatchSize_ >> 1)) * mmQnDynamicQuantScaleBrcbTimes);
     }
 
     std::vector<uint32_t> bufferSizeList = {gatherBufferSize, rmsNormCqBufferSize, rmsNormCkvBufSize, ropeKrBufferSize,
-        ropeQrBufferSize, mmQnPreDequantBufferSize};
+        ropeQrBufferSize, mmQnPreDequantBufferSize, mmQnDynamicQuantBufferSize};
     ubBufferSize_ = *std::max_element(bufferSizeList.begin(), bufferSizeList.end());
     if (ubBufferSize_ > ubSize_) {
         OPS_LOG_E(context_->opName, "exceed ub buffer limits, need %u, only have %zu", ubBufferSize_, ubSize_);

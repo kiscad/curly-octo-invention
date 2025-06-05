@@ -79,8 +79,9 @@ constexpr uint32_t FP32_REPEAT_ELEMENT_NUM = REPEAT_BLOCK_BYTE / sizeof(float);
 #define L1_A_SIZE   (128 * 1024) // Ping buffer size
 #define L1_B_SIZE   (128 * 1024)
 
-#define MM3_DEQUANT_EVENT 0X4
-#define DEQUANT_MM4_EVENT 0X5
+#define FINISH_MM3_SPLIT_N_EVENT 0X4
+#define FINISH_QC_DEQUANT_EVENT 0X5
+#define FINISH_MM4_SPLIT_N_EVENT 0XA
 
 template <typename T>
 __aicore__ inline void RowMuls(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,

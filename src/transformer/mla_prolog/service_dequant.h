@@ -102,7 +102,7 @@ __aicore__ inline void DequantSplitN(const GlobalTensor<T> &inputGm, const Globa
         if (colOffsetCube > oriCol) {   // 当oriCol不被colCube整除时，mm最后一个base块需要刷新col end
             colOffsetCube = oriCol;
         }
-        CrossCoreWaitFlag(MM3_DEQUANT_EVENT);
+        CrossCoreWaitFlag(FINISH_MM3_SPLIT_N_EVENT);
         while (colOffsetVec + colQc <= colOffsetCube) {   // 循环singleNumHeadSize次
             SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID0);
             WaitFlag<HardEvent::MTE3_MTE2>(EVENT_ID0);
@@ -124,7 +124,7 @@ __aicore__ inline void DequantSplitN(const GlobalTensor<T> &inputGm, const Globa
             // copy out
             WaitFlag<HardEvent::V_MTE3>(EVENT_ID2);
             DataCopy(outputGm[outputOffset], outputLocal, outputCopyParams);
-            CrossCoreSetFlag<0x2, PIPE_MTE3>(DEQUANT_MM4_EVENT);
+            CrossCoreSetFlag<0x2, PIPE_MTE3>(FINISH_QC_DEQUANT_EVENT);
             colOffsetVec += colQc + colQr;
             inputOffset += colQc + colQr;
             outputOffset += colQc;

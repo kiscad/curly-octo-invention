@@ -97,6 +97,85 @@ __aicore__ inline void RotaryPosEmb(const GlobalTensor<T>& inputGm, const LocalT
     }
 }
 
+template <typename T, typename C, typename O>
+__aicore__ inline void RotaryPosEmbPerHead(const GlobalTensor<T>& inputGm, const LocalTensor<C>& cosLocal,
+                                    const LocalTensor<C>& sinLocal, int64_t stride, int64_t strideScale, int64_t row, int64_t col,
+                                    LocalTensor<uint8_t>& shareTmpUb, LocalTensor<O>& outputLocal,
+                                    GlobalTensor<C> channelDeqScaleGm = GlobalTensor<C>(), LocalTensor<float> deQuantScale = LocalTensor<float>()) {
+    if (row == 0) {
+        return;
+    }
+
+    int64_t cnt = row * col;
+    LocalTensor<T> kLocal = shareTmpUb.ReinterpretCast<T>();
+    DataCopyExtParams copyParams{
+        static_cast<uint16_t>(row),
+        static_cast<uint32_t>(col * sizeof(T)),
+        static_cast<uint32_t>((stride - col) * sizeof(T)),
+        0, 0};
+    DataCopyPadExtParams<T> padParams{false, 0, 0, 0};
+    DataCopyPad(kLocal, inputGm, copyParams, padParams);
+    SetFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
+    int64_t baseOffset;
+    if constexpr (std::is_same<T, int32_t>::value){
+        baseOffset = cnt;
+    } else {
+        // C是ropeComputType始终是float类型，如果T是bf16类型其偏移只用float一半即可。
+        baseOffset = cnt / 2;
+    }
+
+    // cast input to fp32
+    LocalTensor<C> kFp32Local = shareTmpUb.ReinterpretCast<C>()[baseOffset];
+    Cast(kFp32Local, kLocal, RoundMode::CAST_NONE, cnt);
+    pipe_barrier(PIPE_V);
+
+    LocalTensor<C> kFp32ReArrLocal = shareTmpUb.ReinterpretCast<C>()[baseOffset + cnt];
+    LocalTensor<C> kFp32OutputLocal = shareTmpUb.ReinterpretCast<C>()[baseOffset + cnt * 2];
+    uint64_t rsvdCnt = 0;
+    if constexpr (std::is_same<T, int32_t>::value) { // 反量化
+        DataCopyExtParams copyParams1{static_cast<uint16_t>(1), static_cast<uint32_t>(col * sizeof(C)),
+                                      static_cast<uint32_t>((strideScale - col) * sizeof(C)), 0, 0};
+        DataCopyPadExtParams<C> padParams1{false, 0, 0, 0};
+        DataCopyPad(kFp32ReArrLocal, channelDeqScaleGm, copyParams1, padParams1); // 复用内存
+        SetFlag<HardEvent::MTE2_V>(EVENT_ID1);
+        WaitFlag<HardEvent::MTE2_V>(EVENT_ID1);
+
+        uint8_t blockNumPerRow = col / (ALIGN_BLOCK_SIZE / sizeof(C));
+        Mul(kFp32Local, kFp32Local, deQuantScale, col, row, {1, 1, 0, blockNumPerRow, blockNumPerRow, 1});
+        pipe_barrier(PIPE_V);
+        Mul(kFp32Local, kFp32Local, kFp32ReArrLocal, col, row, {1, 1, 1, blockNumPerRow, blockNumPerRow, 0});
+        pipe_barrier(PIPE_V);
+    }
+    LocalTensor<C> kFp32OutputLocalSinTmp = shareTmpUb.ReinterpretCast<C>()[baseOffset + cnt * 3];
+    GatherMask(kFp32ReArrLocal, kFp32Local, 1, true, col * row, {1, 1, 0, 0}, rsvdCnt);
+    GatherMask(kFp32ReArrLocal[cnt >> 1], kFp32Local, 2, true, col * row, {1, 1, 0, 0}, rsvdCnt);
+    pipe_barrier(PIPE_V);
+
+    uint8_t blockNumPerRow = col / (ALIGN_BLOCK_SIZE / sizeof(C));
+    uint8_t blockNumPerRowHalf = blockNumPerRow >> 1;
+    uint8_t sinCosRepStride = col / (ALIGN_BLOCK_SIZE / sizeof(C));
+    Mul<C, true>(kFp32OutputLocal, kFp32ReArrLocal, cosLocal, col >> 1, row,
+                 {1, 1, 1, blockNumPerRow, blockNumPerRowHalf, sinCosRepStride});
+    Mul<C, true>(kFp32OutputLocal[col >> 1], kFp32ReArrLocal[cnt >> 1], cosLocal[col >> 1], 
+                 col >> 1, row, {1, 1, 1, blockNumPerRow, blockNumPerRowHalf, sinCosRepStride});
+    Mul<C, true>(kFp32OutputLocalSinTmp, kFp32ReArrLocal[cnt >> 1], sinLocal, 
+                 col >> 1, row, {1, 1, 1, blockNumPerRow, blockNumPerRowHalf, sinCosRepStride});
+    Mul<C, true>(kFp32OutputLocalSinTmp[col >> 1], kFp32ReArrLocal, sinLocal[col >> 1], 
+                 col >> 1, row, {1, 1, 1, blockNumPerRow, blockNumPerRowHalf, sinCosRepStride});
+    pipe_barrier(PIPE_V);
+    Add(kFp32OutputLocal, kFp32OutputLocal, kFp32OutputLocalSinTmp, cnt);
+    pipe_barrier(PIPE_V);
+
+    if constexpr (std::is_same<O,C>::value) {
+        DataCopy(outputLocal, kFp32OutputLocal, cnt);
+        PipeBarrier<PIPE_V>();
+    } else {
+        Cast(outputLocal, kFp32OutputLocal, RoundMode::CAST_RINT, cnt);
+        PipeBarrier<PIPE_V>();
+    }
+}
+
 template <typename I, typename T, typename C, typename O>
 __aicore__ inline void RotaryPosEmbDequant(const GlobalTensor<T>& inputGm, const LocalTensor<C>& cosLocal,
                                     const LocalTensor<C>& sinLocal, int64_t stride, int64_t row, int64_t col, 
