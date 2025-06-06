@@ -802,7 +802,7 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitLseOutp
 {
     uint32_t tailSize = totalLseOutputSize - tmpBlockIdx * singleCoreLseSize;
     uint32_t singleInitLseOutputSize = tailSize < singleCoreLseSize ? tailSize : singleCoreLseSize;
-    InitOutput<float>(softmaxLseGm[tmpBlockIdx * singleCoreLseSize], singleInitLseOutputSize, FLOAT_MIN_INF);
+    InitOutput<float>(softmaxLseGm[tmpBlockIdx * singleCoreLseSize], singleInitLseOutputSize, 3e+99);
     SyncAll();
 }
 

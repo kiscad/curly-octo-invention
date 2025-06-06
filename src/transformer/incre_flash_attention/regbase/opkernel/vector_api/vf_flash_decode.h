@@ -183,8 +183,20 @@ __aicore__ inline void ComputeScaleValue_VF_8(const LocalTensor<T>& lseMaxUb, co
         }
 
         if (softmaxLseFlag) {
+            MicroAPI::RegTensor<float> vregMinValue;
+            MicroAPI::RegTensor<float> vregInfValue;
+            MicroAPI::MaskReg pregCompare;
+            constexpr float infValue = 3e+99; // 3e+99 for float inf
+            constexpr uint32_t tmpMin = 0xFF167699;
+            float minValue = *((float*)&tmpMin);
+            MicroAPI::Duplicate<float, float>(vregMinValue, minValue);
+            MicroAPI::Duplicate<float, float>(vregInfValue, infValue);
+
             MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregLseSum, pregTailN);
             MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregLseMax, pregTailN);
+            // 如果 softmaxMax 等于负无穷，则将 lse 结果置为 inf
+            MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare, vregLseMax, vregMinValue, pregTailN);
+            MicroAPI::Select<T>(vregRes, vregInfValue, vregRes, pregCompare);
             MicroAPI::DataCopy<T, StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
         }
 
@@ -272,10 +284,25 @@ __aicore__ inline void ComputeScaleValue_VF_16(const LocalTensor<T>& lseMaxUb, c
         }
 
         if (softmaxLseFlag) {
+            MicroAPI::RegTensor<float> vregMinValue;
+            MicroAPI::RegTensor<float> vregInfValue;
+            MicroAPI::MaskReg pregCompare;
+            MicroAPI::MaskReg pregCompare2;
+            constexpr float infValue = 3e+99; // 3e+99 for float inf
+            constexpr uint32_t tmpMin = 0xFF167699;
+            float minValue = *((float*)&tmpMin);
+            MicroAPI::Duplicate<float, float>(vregMinValue, minValue);
+            MicroAPI::Duplicate<float, float>(vregInfValue, infValue);
+
             MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregLseSum, pregTailN);
             MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregLseMax, pregTailN);
             MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes2, vregLseSum2, pregTailN2);
             MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes2, vregRes2, vregLseMax2, pregTailN2);
+            // 如果 softmaxMax 等于负无穷，则将 lse 结果置为 inf
+            MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare, vregLseMax, vregMinValue, pregTailN);
+            MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare2, vregLseMax2, vregMinValue, pregTailN2);
+            MicroAPI::Select<T>(vregRes, vregInfValue, vregRes, pregCompare);
+            MicroAPI::Select<T>(vregRes2, vregInfValue, vregRes2, pregCompare2);
             MicroAPI::DataCopy<T, StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
             MicroAPI::DataCopy<T, StoreDist::DIST_NORM_B32>(lseUb2, vregRes2, pregTailN2);
         }
@@ -321,6 +348,14 @@ __aicore__ inline void ComputeLogSumExp_VF_8(const LocalTensor<T>& dstTensor, co
         MicroAPI::RegTensor<T> vregMax;
         MicroAPI::RegTensor<T> vregRes;
         MicroAPI::MaskReg pregTailN = MicroAPI::UpdateMask<T>(dealCount);
+        MicroAPI::RegTensor<float> vregMinValue;
+        MicroAPI::RegTensor<float> vregInfValue;
+        MicroAPI::MaskReg pregCompare;
+        constexpr float infValue = 3e+99; // 3e+99 for float inf
+        constexpr uint32_t tmpMin = 0xFF167699;
+        float minValue = *((float*)&tmpMin);
+        MicroAPI::Duplicate<float, float>(vregMinValue, minValue);
+        MicroAPI::Duplicate<float, float>(vregInfValue, infValue);
 
         // 1.load to reg
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregSum, (__ubuf__ float *&)srcSumLocalInt);
@@ -329,6 +364,10 @@ __aicore__ inline void ComputeLogSumExp_VF_8(const LocalTensor<T>& dstTensor, co
         // 2.LogSumExp
         MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregSum, pregTailN);
         MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregMax, pregTailN);
+
+        // 如果 softmaxMax 等于负无穷，则将 lse 结果置为 inf
+        MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare, vregMax, vregMinValue, pregTailN);
+        MicroAPI::Select<T>(vregRes, vregInfValue, vregRes, pregCompare);
 
         // 3.copy to ub
         MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>((__ubuf__ float *&)dstLocalInt, vregRes, pregTailN);
@@ -359,6 +398,15 @@ __aicore__ inline void ComputeLogSumExp_VF_16(const LocalTensor<T>& dstTensor, c
         MicroAPI::RegTensor<T> vregRes2;
         MicroAPI::MaskReg pregTailN = MicroAPI::UpdateMask<T>(dealCount1);
         MicroAPI::MaskReg pregTailN2 = MicroAPI::UpdateMask<T>(dealCount2);
+        MicroAPI::RegTensor<float> vregMinValue;
+        MicroAPI::RegTensor<float> vregInfValue;
+        MicroAPI::MaskReg pregCompare;
+        MicroAPI::MaskReg pregCompare2;
+        constexpr float infValue = 3e+99; // 3e+99 for float inf
+        constexpr uint32_t tmpMin = 0xFF167699;
+        float minValue = *((float*)&tmpMin);
+        MicroAPI::Duplicate<float, float>(vregMinValue, minValue);
+        MicroAPI::Duplicate<float, float>(vregInfValue, infValue);
 
         // 1.load to reg
         MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregSum, srcSumUb);
@@ -371,6 +419,12 @@ __aicore__ inline void ComputeLogSumExp_VF_16(const LocalTensor<T>& dstTensor, c
         MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes2, vregSum2, pregTailN2);
         MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregMax, pregTailN);
         MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes2, vregRes2, vregMax2, pregTailN2);
+
+        // 如果 softmaxMax 等于负无穷，则将 lse 结果置为 inf
+        MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare, vregMax, vregMinValue, pregTailN);
+        MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare2, vregMax2, vregMinValue, pregTailN2);
+        MicroAPI::Select<T>(vregRes, vregInfValue, vregRes, pregCompare);
+        MicroAPI::Select<T>(vregRes2, vregInfValue, vregRes2, pregCompare2);
 
         // 3.copy to ub
         MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(dstUb, vregRes, pregTailN);
