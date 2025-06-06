@@ -7,7 +7,6 @@ approvers:
 - Allan_Yu
 - mabing726
 - miao-fangzheng
-- chengsheng304064
 - wang-fei6
 - shawn-hu
 - li-shengxian
@@ -45,7 +44,6 @@ reviewers:
 - Allan_Yu
 - mabing726
 - miao-fangzheng
-- chengsheng304064
 - miao-fangzheng
 - wang-fei6
 - shawn-hu
@@ -92,6 +90,10 @@ reviewers:
 files:
   "blacklist.txt":
     approvers:
+      - andylhy
+      - xiaolong_han
+      - huxiaobang
+      - startzgf168
       - yangxu19921206
       - li-shengxian
       - monologue815
