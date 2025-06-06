@@ -126,7 +126,7 @@ shape格式字段含义：
 
 - **返回值：**
 
-  aclnnStatus： 返回状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
+  aclnnStatus：返回状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
 
   ```
   第一段接口完成入参校验，若出现以下错误码，则对应原因为：

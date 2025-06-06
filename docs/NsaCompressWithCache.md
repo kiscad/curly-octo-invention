@@ -50,7 +50,7 @@ $$
     -   actSeqLenOptional（aclTensor \*，计算输入）：可选参数，Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的S大小。在TND排布场景下需要该输入，其余场景输入nullptr。S（Seq-Length）表示输入样本序列长度。
     -   blockTableOptional （aclTensor \*，计算输入）：可选参数，Device侧的aclTensor，数据类型支持INT32。[数据格式](common/数据格式.md)支持ND。表示PageAttention中KV存储使用的block映射表，如不使用该功能可传入nullptr。
     -   layoutOptional （char \*，计算输入）：可选参数，Host侧的string，数据类型支持String，代表输入input的数据排布格式，支持BSH、SBH、BSND、BNSD、TND。当前仅支持TND，当传入blockTableOptional时此参数无效，否则为必选参数。
-        - 说明： 数据排布格式支持从多种维度解读，其中T是B和S合轴紧密排列的数据（每个batch的actSeqLen）、B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
+        - 说明：数据排布格式支持从多种维度解读，其中T是B和S合轴紧密排列的数据（每个batch的actSeqLen）、B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
     -   compressBlockSize（int64_t，计算输入）：Host侧的int64_t，压缩滑窗大小。
     -   compressStride（int64_t，计算输入）：Host侧的int64_t，两次压缩滑窗间隔大小。
     -   actSeqLenType（int64_t，计算输入）：Host侧的int64_t，actSeqLenOptional有输入时生效，可取值0或1，0代表actSeqLenOptional中数值为前继batch的系列大小的cumsum结果（累积和），1代表actSeqLenOptional中数值为每个batch中序列大小，当前仅支持1。

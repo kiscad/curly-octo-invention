@@ -47,7 +47,7 @@
   - key（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的key，数据类型支持BFLOAT16、FLOAT16，数据类型与`query/value`的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - value（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的value，数据类型支持BFLOAT16、FLOAT16，数据类型与`query/key`的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - topkIndices（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的topk\_indices，shape需为[T, N_kv, selected_block_count], 表示所选数据的索引，数据类型支持INT32，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
-  - attenMaskOptional（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的atten\_mask，，数据类型支持BOOL、UINT8取值为`true/1`代表该位不参与计算（不生效），为`false/0`代表该位参与计算，[数据格式](common/数据格式.md)支持ND，输入shape类型需为[S1, S2]；综合约束请见[约束说明](#约束说明)。
+  - attenMaskOptional（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的atten\_mask，数据类型支持BOOL、UINT8取值为`true/1`代表该位不参与计算（不生效），为`false/0`代表该位参与计算，[数据格式](common/数据格式.md)支持ND，输入shape类型需为[S1, S2]；综合约束请见[约束说明](#约束说明)。
   - actualSeqQLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的`query` S大小，假设输入真实的S长度为\[2,2,3,2\]，则传入的actualSeqQLenOptional为\[2,4,7,9\]。在TND排布时需要输入，其余场景下输入nullptr。
   - actualSeqKvLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的`key/value` S大小，假设输入真实的S长度为\[1024,1024,1024,1024\]，则传入的actualSeqKvLenOptional为\[1024,2048,3072,4096\]。在TND排布时需要输入，其余场景下输入nullptr。
   - scaleValue（double，计算输入）：Host侧的double，公式中的scale，代表缩放系数，数据类型支持DOUBLE，一般设置为`D^-0.5`，其中D为输入`query`的head维度。
