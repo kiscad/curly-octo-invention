@@ -149,6 +149,7 @@ constexpr SoftmaxConfig IFA_SOFTMAX_FLASHV2_CFG_WITHOUT_BRC = {false, 0, 0, Soft
 
 constexpr float FLOAT_ZERO = 0;
 constexpr float FLOAT_MAX = FLT_MAX;
+constexpr float FLOAT_EPS = 2.220446049250313e-16;
 
 constexpr uint32_t BUFFER_SIZE_BYTE_32B = 32;
 constexpr uint32_t BUFFER_SIZE_BYTE_256B = 256;
@@ -805,5 +806,10 @@ struct ExtraInfoMla {
     static constexpr uint32_t n2Idx = 0;
     uint64_t actS1Size = 1;
 };
+
+#define QUANT_MM2_FP16
+#define MM1_RES_ADD
+#define MM1_DATO
+// #define SOFTMAX_NEW
 
 #endif // IFA_PUBLIC_DEFINE_H

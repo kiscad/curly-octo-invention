@@ -196,7 +196,7 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits()
         return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(
-        (inputQType_ == ge::DT_INT8 && inputKvType_ == ge::DT_INT8),
+        ((!ropeFlag_) && inputQType_ == ge::DT_INT8 && inputKvType_ == ge::DT_INT8),
         OPS_LOG_E(context_->opName, "IFA not support qkv datatype all int8."), return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(
@@ -471,6 +471,10 @@ bool IFATiling::CanChangeToNew()
     }
 
     if (inOutMode_ == TilingInOutMode::FP16_FP16 || inOutMode_ == TilingInOutMode::FP16_INT8) {
+        return true;
+    }
+
+    if (inOutMode_ == TilingInOutMode::INT8_BF16 || inOutMode_ == TilingInOutMode::INT8_FP16) {
         return true;
     }
     return false;
@@ -1124,10 +1128,17 @@ ge::graphStatus IFATiling::ProcessAttenMask()
 
 ge::graphStatus IFATiling::CheckMlaQueryRope()
 {
-    OPS_ERR_IF((context_->queryRope.desc->GetDataType() != context_->query.desc->GetDataType()),
-               OPS_LOG_E(context_->opName, "queryRope [%d] and query [%d] must have same dType",
-                         context_->queryRope.desc->GetDataType(), context_->query.desc->GetDataType()),
-               return ge::GRAPH_FAILED);
+    if (quantFlag_) {
+        OPS_ERR_IF((context_->queryRope.desc->GetDataType() !=  ge::DT_BF16),
+            OPS_LOG_E(context_->opName, "when the dtype of query is int8, queryRope [%d] must be bfloat16.",
+                        context_->queryRope.desc->GetDataType()),
+            return ge::GRAPH_FAILED);
+    } else {
+        OPS_ERR_IF((context_->queryRope.desc->GetDataType() != context_->query.desc->GetDataType()),
+            OPS_LOG_E(context_->opName, "queryRope [%d] and query [%d] must have same dType",
+                        context_->queryRope.desc->GetDataType(), context_->query.desc->GetDataType()),
+            return ge::GRAPH_FAILED);
+    }
 
     auto qRopeShape = context_->queryRope.tensor->GetStorageShape();
 
@@ -1210,10 +1221,18 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
         return ge::GRAPH_FAILED;
     }
 
-    OPS_ERR_IF((context_->keyRope.desc->GetDataType() != context_->key.desc->GetDataType()),
+    if (quantFlag_) {
+        OPS_ERR_IF((context_->keyRope.desc->GetDataType() != context_->queryRope.desc->GetDataType()),
+            OPS_LOG_E(context_->opName,
+                        "when the dtype of query is int8, keyRope [%d] and queryRope [%d] must have same dType.",
+                        context_->keyRope.desc->GetDataType(), context_->queryRope.desc->GetDataType()),
+            return ge::GRAPH_FAILED);
+    } else {
+        OPS_ERR_IF((context_->keyRope.desc->GetDataType() != context_->key.desc->GetDataType()),
                OPS_LOG_E(context_->opName, "keyRope [%d] and key [%d] must have same dType",
                          context_->keyRope.desc->GetDataType(), context_->key.desc->GetDataType()),
                return ge::GRAPH_FAILED);
+    }
 
     auto keyRopeShape = context_->keyRope.tensor->GetStorageShape();
     auto keyShape = context_->key.shape->GetStorageShape();
@@ -1280,28 +1299,30 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
     }
 
     if (inputKvLayout_ == IfaLayout::NZ) { // Dims = 5   [B， N， headDim / (32 / sizeof(KV)), block_size 32/sizeof(KV)]
+        size_t kvTypeSize = (size_t)GetTypeSize(context_->key.desc->GetDataType());
+        size_t kvRopeTypeSize = (size_t)GetTypeSize(context_->keyRope.desc->GetDataType());
         OPS_ERR_IF(
             (size_t)keyShape.GetDim(1) != numKvHeads_ ||
-            (size_t)keyShape.GetDim(2) != headDim_ / (32 / kvTypeSize_) ||
+            (size_t)keyShape.GetDim(2) != headDim_ / (32 / kvTypeSize) ||
             (size_t)keyShape.GetDim(3) != blockSize_ ||
-            (size_t)keyShape.GetDim(4) != 32 / kvTypeSize_,
+            (size_t)keyShape.GetDim(4) != 32 / kvTypeSize,
             OPS_LOG_E(context_->opName,
                       "keyShape [%ld, %ld, %ld, %ld, %ld] must be [%ld, %u, %lu, %u, %lu] in MLA.",
                       keyShape.GetDim(0), keyShape.GetDim(1), keyShape.GetDim(2), keyShape.GetDim(3),
-                      keyShape.GetDim(4), keyShape.GetDim(0), numKvHeads_, (headDim_ / (32 / kvTypeSize_)),
-                      blockSize_, (32 / kvTypeSize_)),
+                      keyShape.GetDim(4), keyShape.GetDim(0), numKvHeads_, (headDim_ / (32 / kvTypeSize)),
+                      blockSize_, (32 / kvTypeSize)),
             return ge::GRAPH_FAILED);
 
         OPS_ERR_IF(
             (size_t)keyRopeShape.GetDim(1) != numKvHeads_ ||
-            (size_t)keyRopeShape.GetDim(2) != headDimRope_ / (32U / kvTypeSize_) ||
+            (size_t)keyRopeShape.GetDim(2) != headDimRope_ / (32U / kvRopeTypeSize) ||
             (size_t)keyRopeShape.GetDim(3) != blockSize_ ||
-            (size_t)keyRopeShape.GetDim(4) != 32U / kvTypeSize_,
+            (size_t)keyRopeShape.GetDim(4) != 32U / kvRopeTypeSize,
             OPS_LOG_E(context_->opName,
                       "keyRopeShape [%ld, %ld, %ld, %ld, %ld] must be [%ld, %u, %lu, %u, %lu].",
                       keyRopeShape.GetDim(0), keyRopeShape.GetDim(1), keyRopeShape.GetDim(2), keyRopeShape.GetDim(3),
-                      keyRopeShape.GetDim(4), keyRopeShape.GetDim(0), numKvHeads_, (headDimRope_ / (32U / kvTypeSize_)),
-                      blockSize_, (32U / kvTypeSize_)),
+                      keyRopeShape.GetDim(4), keyRopeShape.GetDim(0), numKvHeads_, (headDimRope_ / (32U / kvRopeTypeSize)),
+                      blockSize_, (32U / kvRopeTypeSize)),
             return ge::GRAPH_FAILED);
     }
 

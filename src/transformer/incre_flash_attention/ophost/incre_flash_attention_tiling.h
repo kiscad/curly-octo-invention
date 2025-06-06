@@ -251,6 +251,7 @@ enum class TilingInOutMode : uint32_t {
     FP32_FP32 = 6,
     FP16_FP16_SPLITKV = 7,
     BF16_INT8 = 8,
+    INT8_BF16 = 9,
 };
 
 enum class IfaPerfMode : uint32_t {
@@ -413,6 +414,7 @@ private:
     ge::graphStatus CheckInputParameterFormat();
     ge::graphStatus CheckInputAntiquantFormat();
     bool IsSupportFormat(const ge::Format format);
+    uint32_t GetTypeSize(ge::DataType dtype);
     
     ge::graphStatus CheckMlaKeyRope();
     ge::graphStatus CheckMlaQueryRope();
@@ -514,7 +516,6 @@ private:
     uint32_t qSeqSize_ = 1; // 默认S1 = 1
     uint32_t blockTypeSize_ = 0; // 计算中间量大小
     uint32_t kvSplitPart_ = 1;
-    size_t kvTypeSize_ = 2;
 
     uint32_t sMaxPrefix_ = 0;
     uint32_t maxActualPrefixLen_ = 0;

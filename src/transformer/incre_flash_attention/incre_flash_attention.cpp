@@ -30,7 +30,9 @@
 #if ((ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY == DT_FLOAT16)) || \
     ((ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY == DT_INT8))  ||\
     ((ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_BF16)) ||\
-    ((ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_INT8))
+    ((ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_INT8)) || \
+    ((ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY == DT_INT8)) || \
+    ((ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_INT8))
 #include "incre_flash_attention_preload_mla.h"
 #endif
 #endif // FIA_ENABLE_MLA
@@ -2796,6 +2798,51 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
                                           bfloat16_t, false, true, LAYOUT::BSH, 1, true);
     #endif
 
+#endif
+
+#if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_FLOAT16) && (ORIG_DTYPE_KEY == DT_INT8)
+    if (TILING_KEY_IS(15000000020200330)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, false,
+                                      LAYOUT::BNSD, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020300330)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, true,
+                                      LAYOUT::BNSD, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020200331)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, false,
+                                      LAYOUT::BSH, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020300331)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, true,
+                                      LAYOUT::BSH, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020200332)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, false,
+                                      LAYOUT::TND, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020300332)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, true,
+                                      LAYOUT::TND, false, false, LAYOUT::NZ);
+    }
+#endif
+
+#if (ORIG_DTYPE_QUERY == DT_INT8) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_INT8)
+ 
+    if (TILING_KEY_IS(15000000020222330)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
+                                      false, LAYOUT::BNSD, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020322330)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
+                                      true, LAYOUT::BNSD, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020222331)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
+                                      false, LAYOUT::BSH, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020322331)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
+                                      true, LAYOUT::BSH, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020222332)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
+                                      false, LAYOUT::TND, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020322332)) {
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
+                                      true, LAYOUT::TND, false, false, LAYOUT::NZ);
+    }
 #endif
 
 #endif // new template

@@ -135,11 +135,35 @@ ge::graphStatus IFATiling::PreProcess()
     return ge::GRAPH_SUCCESS;
 }
 
+uint32_t IFATiling::GetTypeSize(ge::DataType dtype)
+{
+    uint32_t typeSize = NUM_BYTES_FLOAT16;
+    switch (dtype) {
+        case ge::DT_FLOAT:
+            typeSize = NUM_BYTES_FLOAT;
+            break;
+        case ge::DT_FLOAT16:
+            typeSize = NUM_BYTES_FLOAT16;
+            break;
+        case ge::DT_BF16:
+            typeSize = NUM_BYTES_BF16;
+            break;
+        case ge::DT_BOOL:
+            typeSize = NUM_BYTES_BOOL;
+            break;
+        case ge::DT_INT8:
+        case ge::DT_UINT8:
+        case ge::DT_INT4:
+            typeSize = NUM_BYTES_INT8;
+            break;
+        default:
+            typeSize = NUM_BYTES_FLOAT16;
+    }
+    return typeSize;
+}
+
 ge::graphStatus IFATiling::SetL2CacheFlag()
 {
-    if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
-        return ge::GRAPH_SUCCESS;
-    }
     uint32_t kvTypeSize = NUM_BYTES_FLOAT16;
     auto kDType = context_->key.desc->GetDataType();
     switch (kDType) {
@@ -166,7 +190,10 @@ ge::graphStatus IFATiling::SetL2CacheFlag()
             return ge::GRAPH_FAILED;
     }
 
-    kvTypeSize_ = kvTypeSize;
+    if (ropeFlag_) {
+        return ge::GRAPH_SUCCESS;
+    }
+
     uint64_t kvSize = 0;
     auto batchOfQuery = context_->query.shape->GetStorageShape().GetDim(0);
     auto batchOfKey = context_->key.shape->GetStorageShape().GetDim(0);
@@ -616,6 +643,8 @@ ge::graphStatus IFATiling::InitInOutMode()
         inOutMode_ = TilingInOutMode::BF16_INT8;
     } else if (inputQType_ == ge::DT_FLOAT && outputType_ == ge::DT_FLOAT) {
         inOutMode_ = TilingInOutMode::FP32_FP32;
+    } else if (inputQType_ == ge::DT_INT8 && outputType_ == ge::DT_BF16) {
+        inOutMode_ = TilingInOutMode::INT8_BF16;
     } else {
         OPS_LOG_E(context_->opName, "input dtype %d with output dtype %d is not currently supported.", inputQType_,
                   outputType_);
@@ -777,20 +806,53 @@ ge::graphStatus IFATiling::ProcessQuant1()
         OPS_ERR_IF(dqtScale1 == nullptr,
                    OPS_LOG_E(context_->opName, "when input type is int8, dqtScale1 should not be  null"),
                    return ge::GRAPH_FAILED);
-        OPS_ERR_IF(qtScale1 == nullptr,
-                   OPS_LOG_E(context_->opName, "when input type is int8, qtScale1 should not be null"),
+
+        // 全量化暂不支持quantScale1
+        OPS_ERR_IF(qtScale1 != nullptr,
+                   OPS_LOG_E(context_->opName, "when input type is int8, qtScale1 should be null"),
                    return ge::GRAPH_FAILED);
+        
         OPS_ERR_IF(dqtScale2 == nullptr,
                    OPS_LOG_E(context_->opName, "when input type is int8, dqtScale2 should not be null"),
                    return ge::GRAPH_FAILED);
 
-        if (dqtScale1->GetShapeSize() != 1 || qtScale1->GetShapeSize() != 1 || dqtScale2->GetShapeSize() != 1) {
-            OPS_LOG_E(
-                context_->opName,
-                "input type is int8, dqtScale1/qtScale1/dqtScale2 size should be 1. But their size are %ld, %ld, %ld",
-                dqtScale1->GetShapeSize(), qtScale1->GetShapeSize(), dqtScale2->GetShapeSize());
-            return ge::GRAPH_FAILED;
+        // if (dqtScale1->GetShapeSize() != 1 || dqtScale2->GetShapeSize() != 1) {
+        //     OPS_LOG_E(
+        //         context_->opName,
+        //         "input type is int8, dqtScale1/dqtScale2 size should be 1. But their size are %ld, %ld",
+        //         dqtScale1->GetShapeSize(), dqtScale2->GetShapeSize());
+        //     return ge::GRAPH_FAILED;
+        // }
+
+        auto queryShape = context_->query.shape->GetStorageShape();
+        auto deqScale1Shape = dqtScale1->GetStorageShape();
+        OPS_ERR_IF(queryShape.GetDimNum() != (deqScale1Shape.GetDimNum() + 1),
+            OPS_LOG_E(context_->opName,
+                "when the dtype of query is int8, the dim of dequantScale1 should be %d, but it is %d",
+                (int32_t)(queryShape.GetDimNum() - 1), (int32_t)deqScale1Shape.GetDimNum()),
+            return ge::GRAPH_FAILED);
+        for (uint32_t i = 0; i < deqScale1Shape.GetDimNum(); i++) {
+            OPS_ERR_IF(queryShape.GetDim(i) != deqScale1Shape.GetDim(i),
+                OPS_LOG_E(context_->opName,
+                    "the %urd dim of dequantScale1 is %d, the %urd dim of query is %d, "
+                    "they should be same when the dtype of query is int8.",
+                    i, (int32_t)deqScale1Shape.GetDim(i), i, (int32_t)queryShape.GetDim(i)),
+                return ge::GRAPH_FAILED);
         }
+
+        auto deqScale2Shape = dqtScale2->GetStorageShape();
+        OPS_ERR_IF(deqScale2Shape.GetDimNum() != 1,
+            OPS_LOG_E(context_->opName,
+                "when the dtype of query is int8, the dim of dequantScale2 should be 1, but it is %d",
+                (int32_t)deqScale2Shape.GetDimNum()),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF(deqScale2Shape.GetDim(0) != 1,
+            OPS_LOG_E(context_->opName,
+                "when the dtype of query is int8, the %drd dim of dequantScale2 should be 1, but it is %d",
+                0, (int32_t)deqScale2Shape.GetDim(0)),
+            return ge::GRAPH_FAILED);
+
+        quantFlag_ = true;
     }
 
     if (inputQType_ != ge::DT_INT8) {
@@ -1927,6 +1989,10 @@ bool IFATiling::CalcUbBmm()
         bmm2ResUbSize_ = msdIterNum_ * headDimAlign_ * cubeMSize;
     }
 
+    if (quantFlag_ && ropeFlag_) {
+        mmResUbSize_ = mmResUbSize_ * 2; // nope and rope
+    }
+
     qPreSizeMla_ = msdIterNum_ * nNumOfQInOneGroup_ * (headDimAlign_ + 64U) * qSeqSize_;
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
         SetDealBN2Num();
@@ -2427,7 +2493,8 @@ bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmTy
  // S1 * G > 128
 IfaAmlaMode IFATiling::GetAmlaMode()
 {
-    if (inputKvLayout_ != IfaLayout::NZ || antiQuantFlag_) { // 1.只有NZ才应该走进这个函数，提前判断, 2.伪量化不走amla
+    // 1.只有NZ才应该走进这个函数，提前判断, 2.伪量化和全量化不走amla
+    if (inputKvLayout_ != IfaLayout::NZ || antiQuantFlag_ || quantFlag_) {
         return IfaAmlaMode::DISABLE_AMLA;
     }
     OPS_LOG_I(context_->opName, "input Key and Value format is NZ and blockSize_[%d], nNumOfQInOneGroup_[%d]",
@@ -2497,6 +2564,9 @@ ge::graphStatus IFATiling::GenTilingKey()
         case ge::DT_BF16:
             inputQVal = 2U;
             break;
+        case ge::DT_INT8:
+            inputQVal = 3U;
+            break;
         default:
             OPS_LOG_E(context_->opName, "not support inputQType%d", inputQType_);
             return ge::GRAPH_FAILED;
@@ -2534,6 +2604,9 @@ ge::graphStatus IFATiling::GenTilingKey()
     }
 
     originVal = inputQVal;
+    if (ropeFlag_ && quantFlag_) {
+        originVal = outputVal; // 此处应该获取ROPE的类型，需要修改
+    }
 
     uint64_t baseOffset =
         modeVal * IFA_TILINGKEYOFFSET + (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
