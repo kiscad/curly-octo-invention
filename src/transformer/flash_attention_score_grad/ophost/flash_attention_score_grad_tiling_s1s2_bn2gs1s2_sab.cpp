@@ -244,7 +244,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::SetQKVStartIdx() {
         return;
     }
     auto &qStartIdxShape = qStartIdxTensor->GetShape().GetStorageShape();
-    if (qStartIdxShape.GetDimNum() != 1) {
+    if (qStartIdxShape.GetDimNum() != 1 || qStartIdxShape.GetDim(0) <= 0) {
         OPS_LOG_W(context_, "[%s]qStartIdxShape is invalid %ld %ld", TEMPLATE_NAME_SAME_AB, qStartIdxShape.GetDimNum(),
                   qStartIdxShape.GetDim(0));
         return;
@@ -263,7 +263,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::SetQKVStartIdx() {
         return;
     }
     auto &kvStartIdxShape = kvStartIdxTensor->GetShape().GetStorageShape();
-    if (kvStartIdxShape.GetDimNum() != 1) {
+    if (kvStartIdxShape.GetDimNum() != 1 || kvStartIdxShape.GetDim(0) <= 0) {
         OPS_LOG_W(context_, "[%s]kvStartIdxShape is invalid %ld %ld", TEMPLATE_NAME_SAME_AB, kvStartIdxShape.GetDimNum(),
                   kvStartIdxShape.GetDim(0));
         return;
