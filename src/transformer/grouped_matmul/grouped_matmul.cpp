@@ -111,7 +111,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         op.Process();                                                                                              \
     } while (0)
 
-#define GMM_CUBE_IMP(transA, transB, sync, cfg)                                                                    \
+#define GMM_CUBE_IMP(processClass, transA, transB, sync, cfg)                                                      \
     do {                                                                                                           \
         if ASCEND_IS_AIV {                                                                                         \
             return;                                                                                                \
@@ -126,12 +126,12 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         GMMCompute<matmulType, sync> computeOp(mm);                                                                \
         computeOp.Init(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, groupList, perTokenScale,  \
                        y, user1,  &gmmBaseParams_, &mmTilingData_, &tPipe);                                        \
-        GMMProcess<decltype(computeOp)> op(computeOp);                                                             \
+        processClass<decltype(computeOp)> op(computeOp);                                                           \
         op.Init(&gmmBaseParams_, &mmTilingData_, gmmArrayAddr_, groupList, tiling);                                \
         op.Process();                                                                                              \
     } while (0)
 
-#if defined(CONST_TILING) 
+#if defined(CONST_TILING)
 #define GMM_CV_SPLIT_IMP(computeClass, processClass, transA, transB, sync, cfg, aType, bType, cType)               \
     do {                                                                                                           \
         using matmulType = MMImplType<aType<transA>, bType<transB>, cType, biasType, cfg>;                         \
@@ -173,7 +173,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         op.Init(&gmmBaseParams_, &mmTilingData_, gmmArrayAddr_, groupList, tiling);                                \
         op.Process();                                                                                              \
     } while (0)
-#endif        
+#endif
 
 #define GMM_CV_SPLIT_IMP_A8W4_MSD(computeClass, cfg)   \
     do { \
@@ -406,15 +406,33 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
     } else if (TILING_KEY_IS(5)) {  // weight tansposed
         KERNEL_TASK_TYPE(5, KERNEL_TYPE_MIX_AIC_1_2);
         GMM_CV_SPLIT_IMP(GMMQuantMixCoreCompute, GMMProcess, false, true, false, matmulCFG, xType, weightType, yType);
+    } else if (TILING_KEY_IS(9)) {
+        KERNEL_TASK_TYPE(9, KERNEL_TYPE_MIX_AIC_1_1);
+        GMM_CV_SPLIT_IMP(GMMQuantMixCoreCompute, GMMGroupMSparseProcess, false, false, false, matmulCFG, xType,
+                         weightType, yType);
+    } else if (TILING_KEY_IS(10)) {  // weight tansposed
+        KERNEL_TASK_TYPE(10, KERNEL_TYPE_MIX_AIC_1_1);
+        GMM_CV_SPLIT_IMP(GMMQuantMixCoreCompute, GMMGroupMSparseProcess, false, true, false, matmulCFG, xType,
+                         weightType, yType);
     }
 #else
     if (TILING_KEY_IS(0)) {
         KERNEL_TASK_TYPE(0, KERNEL_TYPE_MIX_AIC_1_0);
-        GMM_CUBE_IMP(false, false, false, matmulCFGUnitFlag);
+        GMM_CUBE_IMP(GMMProcess, false, false, false, matmulCFGUnitFlag);
     } else if (TILING_KEY_IS(2)) {    // weight transposed
         KERNEL_TASK_TYPE(2, KERNEL_TYPE_MIX_AIC_1_0);
-        GMM_CUBE_IMP(false, true, false, matmulCFGUnitFlag);
+        GMM_CUBE_IMP(GMMProcess, false, true, false, matmulCFGUnitFlag);
     }
+    #if defined(ORIG_DTYPE_X) && defined(ORIG_DTYPE_WEIGHT) && ORIG_DTYPE_X == ORIG_DTYPE_WEIGHT && \
+        ORIG_DTYPE_X == DT_INT8
+    if (TILING_KEY_IS(9)) {
+        KERNEL_TASK_TYPE(9, KERNEL_TYPE_MIX_AIC_1_0);
+        GMM_CUBE_IMP(GMMGroupMSparseProcess, false, false, false, matmulCFGUnitFlag);
+    } else if (TILING_KEY_IS(10)) {    // weight transposed
+        KERNEL_TASK_TYPE(10, KERNEL_TYPE_MIX_AIC_1_0);
+        GMM_CUBE_IMP(GMMGroupMSparseProcess, false, true, false, matmulCFGUnitFlag);
+    }
+    #endif
 #endif
 
 #if defined(GMM_FLOAT)
@@ -425,7 +443,7 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
             EmptyTensorCompute<DTYPE_Y>(groupList, y, &tilingData);
         }
         if ASCEND_IS_AIC {
-            GMM_CUBE_IMP(true, false, false, matmulCFG);
+            GMM_CUBE_IMP(GMMProcess, true, false, false, matmulCFG);
         }
     }
 #endif
@@ -434,7 +452,7 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
 #if defined(__CCE_AICORE__) && __CCE_AICORE__ == 200
 #if defined(GMM_FLOAT)
     if (TILING_KEY_IS(0)) {
-        GMM_CUBE_IMP(false, false, false, matmulCFG);
+        GMM_CUBE_IMP(GMMProcess, false, false, false, matmulCFG);
     } else if (TILING_KEY_IS(1)) {    // x transposed
         KERNEL_TASK_TYPE(1, KERNEL_TYPE_MIX_AIC_1_1);
         if ASCEND_IS_AIV {
@@ -442,10 +460,10 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
             EmptyTensorCompute<DTYPE_Y>(groupList, y, &tilingData);
         }
         if ASCEND_IS_AIC {
-            GMM_CUBE_IMP(true, false, false, matmulCFG);
+            GMM_CUBE_IMP(GMMProcess, true, false, false, matmulCFG);
         }
     } else if (TILING_KEY_IS(2)) {    // weight transposed
-        GMM_CUBE_IMP(false, true, false, matmulCFG);
+        GMM_CUBE_IMP(GMMProcess, false, true, false, matmulCFG);
     }
 
 #endif

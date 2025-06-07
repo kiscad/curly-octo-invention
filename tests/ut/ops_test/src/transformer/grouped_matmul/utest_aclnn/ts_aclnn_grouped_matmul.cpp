@@ -521,7 +521,22 @@ const auto Tc_GroupedMatmul_Aclnn_Case = ::testing::Values(
                                           GenTensorList("y", {{84, 2560}}, ge::DataType::DT_FLOAT16)},
                                          GenTensor("grouped_list", {2}, ge::DataType::DT_INT64),
                                          {50, 84}, 3, -1, false, false, 0, 1, 0, {84}, FunctionType::ANTIQUANT,
-                                         AclnnGroupedMatmulVersion::WeightNz))
+                                         AclnnGroupedMatmulVersion::WeightNz)),
+    AclnnGroupedMatmulCase("Test_GMMV4_grouplistTyp_2", true, "",                  /* CaseName,Enable,DebugInfo */
+                           OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                                  ExpectInfo(true,                                 /* ExpectSuccess */
+                                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                           AclnnGroupedMatmulParam({GenTensorList("x", {{84, 5120}}, ge::DataType::DT_INT8),
+                                          GenTensorList("weight", {{4, 5120, 2560}}, ge::DataType::DT_INT8),
+                                          GenTensorList("bias", {{4, 2560}}, ge::DataType::DT_INT32),
+                                          GenTensorList("scale", {{4, 2560}}, ge::DataType::DT_FLOAT),
+                                          GenTensorList("pertoken_scale", {{84}}, ge::DataType::DT_FLOAT),
+                                          GenTensorList("y", {{84, 2560}}, ge::DataType::DT_FLOAT16)},
+                                          GenTensor("grouped_list", {4, 2}, ge::DataType::DT_INT64),
+                                          {0, 50, 1, 10, 2, 4, 3, 5}, 3, -1, false, false, 0, 2, 0,
+                                          FunctionType::QUANT_PERTOKEN, AclnnGroupedMatmulVersion::V4))
+
 );
 
 INSTANTIATE_TEST_SUITE_P(GroupedMatmul, Ts_Aclnn_GroupedMatmul_WithParam_Ascend910B3, Tc_GroupedMatmul_Aclnn_Case);

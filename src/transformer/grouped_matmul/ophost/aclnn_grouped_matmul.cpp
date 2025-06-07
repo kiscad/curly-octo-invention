@@ -325,6 +325,11 @@ static aclnnStatus CheckGroupListCommonTensor(const gmm::GroupedMatmulParams &gm
              "groupListOptional(tensor) is required in this case, but get nullptr.");
   if (gmmParams.groupTensorOptional != nullptr) {
     int64_t groupListSize = gmmParams.groupTensorOptional->GetViewShape().GetDim(0);
+    size_t groupListDimNum = gmmParams.groupTensorOptional->GetViewShape().GetDimNum();
+    if (gmmParams.groupListType == gmm::GROUP_LIST_SPARSE_M) {
+      CHECK_COND(groupListDimNum == 2, ACLNN_ERR_PARAM_INVALID,  // sparse, group list shape [e, 2]
+        "When groupList type is 2, dim num of groupList should be 2, but now is %zu.", groupListDimNum);
+    }
     CHECK_COND(groupListSize <= MAX_GROUP_LIST_SIZE_TENSOR, ACLNN_ERR_PARAM_INVALID,
                "When groupList type is tenosr, size of groupList %ld should be less than or equal to %ld.",
                groupListSize, MAX_GROUP_LIST_SIZE_TENSOR);
@@ -1648,15 +1653,19 @@ static aclnnStatus aclnnGroupedMatmulGetWorkspaceSizeCommon(const aclTensorList 
 aclnnStatus CheckCommonParam(const aclTensorList *x , const aclTensorList *weight,
   const aclTensor *groupListOptional, int64_t splitItem, int64_t groupType, int64_t groupListType,
   int64_t actType, aclTensorList *out) {
-  bool is310P = GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P;
+  auto socVersion = GetCurrentPlatformInfo().GetSocVersion();
+  bool is310P = socVersion == SocVersion::ASCEND310P;
   bool supportedCaseOn310P = x->Size() == 1 && out->Size() == 1 && weight->Size() == 1 && groupType == 0;
   CHECK_COND((is310P && supportedCaseOn310P) || !is310P, ACLNN_ERR_PARAM_INVALID,
              "only surpport x, y, weight not separated case with groupType is 0 on ASCEND310P.");
   CHECK_COND(PreCheckGroupType(splitItem, groupType) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "PreCheckGroupType failed, groupType is invalid.");
-  CHECK_COND(groupListOptional == nullptr || groupListOptional->GetViewShape().GetDimNum() == 1,
-             ACLNN_ERR_PARAM_INVALID, "When groupList type is tensor, groupList dim only support 1, but now is %ld.",
-             groupListOptional->GetViewShape().GetDimNum());
+  // sparse group list shape [e, 2]
+  size_t validGroupTensorDimNum = (groupListType == gmm::GROUP_LIST_SPARSE_M) ? 2UL: 1UL;
+  CHECK_COND(groupListOptional == nullptr || groupListOptional->GetViewShape().GetDimNum() == validGroupTensorDimNum,
+             ACLNN_ERR_PARAM_INVALID, "When groupList type is tensor, groupList dim only support 1 or 2"
+             "(only when groupListType is 2), but now groupList dim is %zu, groupListType is %ld.",
+             groupListOptional->GetViewShape().GetDimNum(), groupListType);
   CHECK_COND(actType >= 0, ACLNN_ERR_PARAM_INVALID, "actType must be larger or equal to 0");
   if (actType != GMMActType::GMM_ACT_TYPE_NONE) {
     CHECK_COND(actType != GMMActType::GMM_ACT_TYPE_GELU_ERR_FUNC, ACLNN_ERR_PARAM_INVALID,
@@ -1664,7 +1673,15 @@ aclnnStatus CheckCommonParam(const aclTensorList *x , const aclTensorList *weigh
     CHECK_COND(actType < END_ACT_TYPE_ENUM, ACLNN_ERR_PARAM_INVALID,
                "Activation function only support RELU/GELU_TANH/FASTGELU/SILU.");
   }
-  CHECK_COND(groupListType == 0 || groupListType == 1, ACLNN_ERR_PARAM_INVALID, "groupListType shoule be 0 or 1.");
+
+  if (groupListType == gmm::GROUP_LIST_SPARSE_M) {
+    CHECK_COND(socVersion == SocVersion::ASCEND910B || socVersion == SocVersion::ASCEND910_93, ACLNN_ERR_PARAM_INVALID,
+      "This platform not support groupListType is 2.");
+    CHECK_COND(groupType == gmm::SPLIT_M, ACLNN_ERR_PARAM_INVALID,
+      "When groupListType is 2 only support groupType 0, but get groupType %ld.", groupType);
+  } else {
+    CHECK_COND(groupListType == 0 || groupListType == 1, ACLNN_ERR_PARAM_INVALID, "groupListType shoule be 0 or 1.");
+  }
   return ACLNN_SUCCESS;
 }
 

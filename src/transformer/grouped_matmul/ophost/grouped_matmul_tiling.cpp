@@ -37,6 +37,7 @@ static inline uint32_t SixteenAlign(uint32_t a, bool up = false) {
 constexpr size_t INDEX_M = 0;
 constexpr size_t INDEX_K = 1;
 constexpr size_t INDEX_N = 2;
+constexpr uint32_t GROUP_LIST_SPARSE_M = 2U;
 
 ge::graphStatus GMMTiling::CheckWeightNZShape(const gert::TilingContext* context, int64_t numInOneBlk) const {
   OPS_ERR_IF(numInOneBlk <= 0, OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "numInOneBlk, the "
@@ -317,6 +318,22 @@ ge::graphStatus GMMTiling::Init(const gert::TilingContext* context) {
              return ge::GRAPH_FAILED);
   auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
   OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);  // check compileInfoPtr is not null
+  if (groupListType_ == GROUP_LIST_SPARSE_M) {
+    OPS_ERR_IF((!(compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910B ||
+                  compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910_93)),
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "This platform not support groupListType is 2"),
+                return ge::GRAPH_FAILED);
+    OPS_ERR_IF(!isA8W8_,
+               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                                           "Only both x and weight dtype are int8 support groupListType is 2"),
+               return ge::GRAPH_FAILED);
+    OPS_ERR_IF(groupType_ != SPLIT_M,
+               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                                           "When groupListType is 2 only support groupType 0, but get groupType %d",
+                                           groupType_),
+               return ge::GRAPH_FAILED);
+  }
+
   // check whether x, weight and y are all single tensor
   isAllSingleTensor_ = isSingleX_ && isSingleWeight_ && isSingleY_;
   bool isA16W8 = (xDType_ == ge::DT_FLOAT16 || xDType_ == ge::DT_BF16) && weightDtype_ == ge::DT_INT8;
@@ -630,6 +647,14 @@ int64_t GMMTiling::GMMGetBS(const gert::Shape &xShape) const {
 void GMMTiling::GMMSetTilingKey(gert::TilingContext* context) const {
     bool transposeXSupportDtype = (weightDtype_ == ge::DT_FLOAT16 || weightDtype_ == ge::DT_BF16 ||
                                    weightDtype_ == ge::DT_FLOAT);
+    if (groupListType_ == GROUP_LIST_SPARSE_M) {
+      if (!transposeWeight_) {
+        context->SetTilingKey(TILING_KEY_A8W8_SPARSE_M);
+      } else {
+        context->SetTilingKey(TILING_KEY_A8W8_SPARSE_M_TRANS_W);
+      }
+      return;
+    }
     if (isA16W8Msd_) {
       context->SetScheduleMode(1);  // set as batchmod for template using SyncAll
       context->SetTilingKey(transposeWeight_ ? TILING_KEY_A16W8_MSD_TRANS_W : TILING_KEY_A16W8_MSD);
@@ -695,7 +720,7 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   }
   auto wFormat0 = static_cast<ge::Format>(ge::GetPrimaryFormat(w0Desc->GetStorageFormat()));
   wFormat_ = wFormat0 == ge::FORMAT_FRACTAL_NZ ? matmul_tiling::CubeFormat::NZ : matmul_tiling::CubeFormat::ND;
-  tuningConfig_ = ((tuningConfigPtr != nullptr) && (wFormat0 == ge::FORMAT_FRACTAL_NZ)) ? 
+  tuningConfig_ = ((tuningConfigPtr != nullptr) && (wFormat0 == ge::FORMAT_FRACTAL_NZ)) ?
                     tuningConfigPtr->GetData()[0] : 0;
   return ge::GRAPH_SUCCESS;
 }

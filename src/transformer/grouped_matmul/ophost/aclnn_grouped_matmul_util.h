@@ -19,6 +19,8 @@ constexpr int64_t SPLIT_M = 0;
 constexpr int64_t SPLIT_K = 2;
 constexpr int64_t SPLIT_N = 1;
 
+constexpr int64_t GROUP_LIST_SPARSE_M = 2;
+
 constexpr size_t MAX_FM_DIM = 6;
 constexpr size_t MIN_FM_DIM = 2;
 constexpr size_t SPLIT_M_SINGLE_WEIGHT_DIM = 3;

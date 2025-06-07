@@ -95,7 +95,7 @@ class GMMProcess {
     uint32_t blockIdx;
     uint32_t coreIdx;
     uint32_t groupNum;
-    int32_t preOffset;
+    int32_t preOffset = 0;
     GM_ADDR groupListPtr;
     GlobalTensor<int64_t> groupListGm;
     TILING_TYPE* mListGm;
@@ -256,6 +256,75 @@ __aicore__ inline void GMMProcess<ComputeType>::Process() {
     computeOp.PostCompute();
     AscendC::SetNextTaskStart();
 }
+
+/** @brief GroupMatmul GroupType M sparse operator Class
+*/
+template <typename ComputeType>
+class GMMGroupMSparseProcess : public GMMProcess<ComputeType> {
+public:
+    /** @brief constructor */
+    __aicore__ inline GMMGroupMSparseProcess(ComputeType& computeOp_) : GMMProcess<ComputeType>(computeOp_) {}
+
+    __aicore__ inline void Process()
+    {
+        if (this->gmmBaseParams->groupType != -1) {  // -1: no split
+            if (unlikely(this->groupListPtr == nullptr)) {
+                return;
+            }
+        }
+
+        MNConfig mnConfig;
+        uint32_t groupListInnerShape = 2u;  // shape: [e, 2]
+        uint32_t groupListShapeSize = this->groupNum * groupListInnerShape;
+        AscendC::WaitPreTaskEnd();
+        for (uint32_t loop = 0, count = 0; loop < groupListShapeSize; loop += groupListInnerShape) {
+            int32_t splitValue = static_cast<int32_t>(this->groupListGm.GetValue(loop + 1));
+            if (splitValue <= 0) {
+                break;
+            }
+
+            uint32_t groupIdx = static_cast<int32_t>(this->groupListGm.GetValue(loop));
+            UpdateMnConfig(groupIdx, mnConfig);
+            this->SetMNConfig(splitValue, groupIdx, mnConfig);
+            if (mnConfig.m <= 0 || mnConfig.k <= 0 || mnConfig.n <= 0) {
+                continue;
+            }
+            mnConfig.blockDimM = Ceil(mnConfig.m, mnConfig.singleM);
+            mnConfig.blockDimN = Ceil(mnConfig.n, mnConfig.singleN);
+
+            uint32_t curCount = count + mnConfig.blockDimM * mnConfig.blockDimN;
+            uint32_t curBlock = this->coreIdx >= count ? this->coreIdx : this->coreIdx + this->gmmBaseParams->coreNum;
+            uint32_t thresholdM_dimN = thresholdBlockNum * mnConfig.blockDimN;
+
+            while (curBlock < curCount) {
+                this->MNBlockIdxCompute(mnConfig, curBlock, count, thresholdM_dimN);
+                this->computeOp.MMCompute(groupIdx, mnConfig, this->coreIdx);
+                this->computeOp.VectorCompute(mnConfig);
+                curBlock += this->gmmBaseParams->coreNum;
+            }
+            count = curCount % this->gmmBaseParams->coreNum;
+        }
+
+        this->computeOp.PostCompute();
+        AscendC::SetNextTaskStart();
+    }
+
+    __aicore__ inline void UpdateMnConfig(uint32_t groupIdx, MNConfig &mnConfig)
+    {
+        mnConfig.nAxisBaseOffset = groupIdx * mnConfig.n;
+        if constexpr (GMMProcess<ComputeType>::B::format == CubeFormat::NZ) {
+            // 16: nz format last two dim size
+            mnConfig.wBaseOffset = AlignUp<16>(mnConfig.k) * AlignUp<16>(mnConfig.nAxisBaseOffset);
+        } else {
+            mnConfig.wBaseOffset = mnConfig.k * mnConfig.nAxisBaseOffset;
+        }
+
+        mnConfig.mAxisBaseOffset += mnConfig.m;
+        mnConfig.xBaseOffset += mnConfig.m * mnConfig.k;
+        mnConfig.yBaseOffset += mnConfig.m * mnConfig.n;
+    }
+};
+
 
 /** @brief intenal computation class
 */

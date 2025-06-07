@@ -328,7 +328,7 @@ static ge::graphStatus GetNumOfInputs(const gert::InferShapeContext* context, si
 
     const gert::Tensor* groupListTensor = context->GetOptionalInputTensor(GMM_INDEX_IN_GROUP_LIST);
     if (groupListTensor != nullptr) {
-        lenGroupList = groupListTensor->GetShapeSize();
+        lenGroupList = groupListTensor->GetStorageShape().GetDim(0);  // groupListType 2 shape is [e, 2]
         if (lenGroupList < 0) {  // lenGroupList cannot be smaller than 0
             res = GRAPH_FAILED;
         }
@@ -1182,10 +1182,16 @@ static ge::graphStatus CheckParamDifferentGroupType(gert::InferShapeContext* con
     OPS_CHECK(transposeX && transposeWeight, OPS_LOG_E(context->GetNodeName(),
               "x and weight can not be transposed at the same time."), return GRAPH_FAILED);
     auto groupTensorOptionalShape = context->GetOptionalInputShape(GMM_INDEX_IN_GROUP_LIST);
-    OPS_CHECK(groupTensorOptionalShape != nullptr && (groupTensorOptionalShape->GetDimNum() > 1 ||
+    const gert::RuntimeAttrs *attrs = context->GetAttrs();
+    OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED);
+    const int64_t* groupListTypePtr = attrs->GetAttrPointer<int64_t>(GMM_INDEX_ATTR_GROUP_LIST_TYPE);
+    OPS_LOG_E_IF_NULL(context, groupListTypePtr, return GRAPH_FAILED);
+    size_t validGroupTensorDimNum = (*groupListTypePtr == 2L) ? 2UL: 1UL;  // 2: split M sparse, group list shape [e, 2]
+    OPS_CHECK(groupTensorOptionalShape != nullptr && (groupTensorOptionalShape->GetDimNum() > validGroupTensorDimNum ||
               groupTensorOptionalShape->GetDim(0) < 1),
-              OPS_LOG_E(context->GetNodeName(), "When groupList is a tensor,  its dim only supports 1 and size of "
-                        "elements should be larger than 0, but now are %zu and %ld, respectively.",
+              OPS_LOG_E(context->GetNodeName(),
+                        "When groupList is a tensor, its dim only supports 1 or 2(only when groupListType is 2) and "
+                        "size of elements should be larger than 0, but now are %zu and %ld, respectively.",
                         groupTensorOptionalShape->GetDimNum(), groupTensorOptionalShape->GetDim(0)),
               return GRAPH_FAILED);
     OPS_CHECK(paramsInfo.platform == PlatformID::ASCEND310P && !(groupType == GMM_SPLIT_M && paramsInfo.numX == 1 &&
