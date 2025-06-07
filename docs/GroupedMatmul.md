@@ -151,7 +151,7 @@
     - 仅支持非量化场景。
     - 非量化场景支持的数据类型为：
       - 以下入参为空：scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional
-      - 不为空的参数支持的数据类型组合要满足下表
+      - 不为空的参数支持的数据类型组合要满足下表：
         | x       | weight  | biasOptional | y     |
         |:-------:|:-------:| :------      |:------ |
         |BFLOAT16     |BFLOAT16     |BFLOAT16/FLOAT32/null    | BFLOAT16|
@@ -160,10 +160,10 @@
     - 支持场景中单表示单tensor，多表示多tensor，表示顺序为x、weight、y。例如单多单表示支持x为单tensor、weight多tensor、y单tensor的场景。
       | 支持场景 | 场景限制 |
       |:-------:| :-------|
-      | 多多多 |1）仅支持splitItem为0/1<br>2）x，out中tensor需为2维， shape为（M, K）和（M, N）；weight中tensor需为2维，shape为（N, K）或（K, N）<br>3）若x中存在tensor大于2维，groupListOptional必须传空<br>4）若x中tensor为2维且传入  groupListOptional，groupListOptional的差值需与x中tensor的第一维一一对应<br>5）仅支持ND进ND出 |
-      | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且最后一个值不大于x中tensor的第一维<br>3）x，out中tensor需为2维， shape为（M, K）和（M, N）；weight中tensor需为2维，shape为（N, K）或（K, N）<br>4） weight中每个tensor的N轴必须相等<br>5）仅支持ND进ND出 |
-      | 单多多 |1）仅支持splitItem为0/1<br>2）必须传groupListOptional， groupListOptional的差值需与y中tensor的第一维一一对应<br>3）x，out中tensor需为2维， shape为（M, K）和（M, N）；weight中tensor需为2维，shape为（N, K）或（K, N）<br>4）仅支持ND进ND出 |
-      | 多多单 |1）仅支持splitItem为2/3<br>2）x，out中tensor需为2维， shape为（M, K）和（M, N）；weight中tensor需为2维，shape为（N, K）或（K, N） <br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional， groupListOptional的差值需与x中tensor的第一维一一对应<br>5）仅支持ND进ND出 |
+      | 多多多 |1）仅支持splitItem为0/1<br>2）x，y中tensor需为2维， shape分别为（M, K）和（M, N）；weight中tensor需为2维，shape为（N, K）或（K, N）<br>3）若x中存在tensor大于2维，groupListOptional必须传空<br>4）若x中tensor为2维且传入  groupListOptional，groupListOptional的差值需与x中tensor的第一维一一对应<br>5）仅支持ND进ND出 |
+      | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且最后一个值不大于x中tensor的第一维<br>3）x，y中tensor需为2维， shape分别为（M, K）和（M, N）；weight中tensor需为2维，shape为（N, K）或（K, N）<br>4） weight中每个tensor的N轴必须相等<br>5）仅支持ND进ND出 |
+      | 单多多 |1）仅支持splitItem为0/1<br>2）必须传groupListOptional， groupListOptional的差值需与y中tensor的第一维一一对应<br>3）x，y中tensor需为2维，shape分别为（M, K）和（M, N）；weight中tensor需为2维，shape为（N, K）或（K, N）<br>4）仅支持ND进ND出 |
+      | 多多单 |1）仅支持splitItem为2/3<br>2）x，y中tensor需为2维， shape分别为（M, K）和（M, N）；weight中tensor需为2维，shape为（N, K）或（K, N） <br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional， groupListOptional的差值需与x中tensor的第一维一一对应<br>5）仅支持ND进ND出 |
 
 ## 算子原型
 

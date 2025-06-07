@@ -17,47 +17,47 @@
 
 namespace ops {
 
-constexpr size_t GMM_INDEX_IN_X = 0;
-constexpr size_t GMM_INDEX_IN_WEIGHT = 1;
-constexpr size_t GMM_INDEX_IN_BIAS = 2;
-constexpr size_t GMM_INDEX_IN_SCALE = 3;
-constexpr size_t GMM_INDEX_IN_OFFSET = 4;
-constexpr size_t GMM_INDEX_IN_ANTIQUANT_SCALE = 5;
-constexpr size_t GMM_INDEX_IN_ANTIQUANT_OFFSET = 6;
-constexpr size_t GMM_INDEX_IN_GROUP_LIST = 7;
-constexpr size_t GMM_INDEX_IN_PERTOKEN_SCALE = 8;
+constexpr size_t GMM_INDEX_IN_X = 0UL;
+constexpr size_t GMM_INDEX_IN_WEIGHT = 1UL;
+constexpr size_t GMM_INDEX_IN_BIAS = 2UL;
+constexpr size_t GMM_INDEX_IN_SCALE = 3UL;
+constexpr size_t GMM_INDEX_IN_OFFSET = 4UL;
+constexpr size_t GMM_INDEX_IN_ANTIQUANT_SCALE = 5UL;
+constexpr size_t GMM_INDEX_IN_ANTIQUANT_OFFSET = 6UL;
+constexpr size_t GMM_INDEX_IN_GROUP_LIST = 7UL;
+constexpr size_t GMM_INDEX_IN_PERTOKEN_SCALE = 8UL;
 
-constexpr size_t GMM_INDEX_OUT_Y = 0;
-constexpr size_t GMM_INDEX_ATTR_SPLIT_ITEM = 0;
-constexpr size_t GMM_INDEX_ATTR_OUTPUT_DTYPE = 1;
-constexpr size_t GMM_INDEX_ATTR_TRANSPOSE_W = 2;
-constexpr size_t GMM_INDEX_ATTR_TRANSPOSE_X = 3;
-constexpr size_t GMM_INDEX_ATTR_GROUP_TYPE = 4;
-constexpr size_t GMM_INDEX_ATTR_GROUP_LIST_TYPE = 5;
-constexpr size_t GMM_INDEX_ATTR_ACT_TYPE = 6;
-constexpr size_t GMM_INDEX_ATTR_TUNING_CONFIG = 7;
+constexpr size_t GMM_INDEX_OUT_Y = 0UL;
+constexpr size_t GMM_INDEX_ATTR_SPLIT_ITEM = 0UL;
+constexpr size_t GMM_INDEX_ATTR_OUTPUT_DTYPE = 1UL;
+constexpr size_t GMM_INDEX_ATTR_TRANSPOSE_W = 2UL;
+constexpr size_t GMM_INDEX_ATTR_TRANSPOSE_X = 3UL;
+constexpr size_t GMM_INDEX_ATTR_GROUP_TYPE = 4UL;
+constexpr size_t GMM_INDEX_ATTR_GROUP_LIST_TYPE = 5UL;
+constexpr size_t GMM_INDEX_ATTR_ACT_TYPE = 6UL;
+constexpr size_t GMM_INDEX_ATTR_TUNING_CONFIG = 7UL;
 
 constexpr int64_t GMM_X_Y_SEPARATED = 0; // x,y have been separated
 constexpr int64_t GMM_Y_SEPARATED = 1;   // y has been separated
 constexpr int64_t GMM_X_SEPARATED = 2;   // x has been separated
 constexpr int64_t GMM_NO_SEPARATED = 3;  // x,y have not been separated
-constexpr int64_t GMM_NO_SPLIT = -1;
-constexpr int64_t GMM_SPLIT_M = 0;
-constexpr int64_t GMM_SPLIT_N = 1;
-constexpr int64_t GMM_SPLIT_K = 2;
+constexpr int64_t GMM_NO_SPLIT = -1L;
+constexpr int64_t GMM_SPLIT_M = 0L;
+constexpr int64_t GMM_SPLIT_N = 1L;
+constexpr int64_t GMM_SPLIT_K = 2L;
 
-constexpr int64_t GMM_OUT_DTYPE_INT32 = 2;
+constexpr int64_t GMM_OUT_DTYPE_INT32 = 2L;
 
-constexpr int64_t GMM_MAX_GROUP_LIST_SIZE_ARRAY = 128;
-constexpr int64_t GMM_MAX_GROUP_LIST_SIZE_TENSOR = 1024;
-constexpr int64_t GMM_MAX_INNER_AXIS = 65535;
-constexpr size_t GMM_MAX_FM_DIM = 6;
-constexpr size_t GMM_MIN_FM_DIM = 2;
-constexpr size_t GMM_MIN_WEIGHT_DIM = 2;
-constexpr size_t GMM_SEPARATED_WEIGHT_DIM = 2;
-constexpr size_t GMM_SPLIT_M_SINGLE_WEIGHT_DIM = 3;
-constexpr size_t GMM_SPLIT_K_SINGLE_WEIGHT_DIM = 2;
-constexpr size_t PENULTIMATE_DIM = 2;
+constexpr int64_t GMM_MAX_GROUP_LIST_SIZE_ARRAY = 128L;
+constexpr int64_t GMM_MAX_GROUP_LIST_SIZE_TENSOR = 1024L;
+constexpr int64_t GMM_MAX_INNER_AXIS = 65535L;
+constexpr size_t GMM_MAX_FM_DIM = 6UL;
+constexpr size_t GMM_MIN_FM_DIM = 2UL;
+constexpr size_t GMM_MIN_WEIGHT_DIM = 2UL;
+constexpr size_t GMM_SEPARATED_WEIGHT_DIM = 2UL;
+constexpr size_t GMM_SPLIT_M_SINGLE_WEIGHT_DIM = 3UL;
+constexpr size_t GMM_SPLIT_K_SINGLE_WEIGHT_DIM = 2UL;
+constexpr size_t PENULTIMATE_DIM = 2UL;
 
 struct GMMAttrs {
     int64_t splitItem;
@@ -84,6 +84,9 @@ enum class GMMActType : int64_t {
     GMM_ACT_TYPE_SILU,
     END_ACT_TYPE_ENUM
 };
+
+const std::initializer_list<ge::DataType> BIAS_DTYPE_SUPPORT_LIST = {ge::DataType::DT_FLOAT, ge::DataType::DT_FLOAT16,
+                                                                     ge::DataType::DT_BF16};
 
 class GroupedMatmulCommonUtil {
 public:

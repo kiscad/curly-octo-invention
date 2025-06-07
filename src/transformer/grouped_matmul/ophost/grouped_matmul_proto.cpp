@@ -13,6 +13,8 @@
  * \file grouped_matmul.cc
  * \brief
  */
+#include <algorithm>
+
 #include "register/op_impl_registry.h"
 #include "log/ops_log.h"
 #include "platform/platform_info.h"
@@ -392,15 +394,15 @@ static ge::graphStatus CheckNonQuant(gert::InferShapeContext* context) {
 static ge::graphStatus GetGroupSize(const gert::InferShapeContext* context, GMMParamsInfo& paramsInfo) {
     size_t groupNum = 1;
     size_t maxGroupNum = GMM_MAX_GROUP_LIST_SIZE_ARRAY;  // init max value
-    if (paramsInfo.numX > 1) {
+    if (paramsInfo.numX > 1UL) {
         groupNum = paramsInfo.numX;
-    } else if (paramsInfo.numWeight > 1) {
+    } else if (paramsInfo.numWeight > 1UL) {
         groupNum = paramsInfo.numWeight;
-    } else if (paramsInfo.numY > 1) {
+    } else if (paramsInfo.numY > 1UL) {
         groupNum = paramsInfo.numY;
     } else if (paramsInfo.lenGroupList > 0) {
-        groupNum = paramsInfo.lenGroupList;
-        maxGroupNum = GMM_MAX_GROUP_LIST_SIZE_TENSOR;  // only this case allows GMM_MAX_GROUP_LIST_SIZE_TENSOR size
+        groupNum = static_cast<size_t>(paramsInfo.lenGroupList);
+        maxGroupNum = static_cast<size_t>(GMM_MAX_GROUP_LIST_SIZE_TENSOR);  // only this case allows GMM_MAX_GROUP_LIST_SIZE_TENSOR size
     }
     OPS_CHECK(groupNum > maxGroupNum,
               OPS_LOG_E(context->GetNodeName(), "groupNum[%zu] is larger than %zu.",
@@ -504,7 +506,7 @@ static ge::graphStatus CheckPerTokenScale(const gert::InferShapeContext* context
     const size_t& yGroupedSize = paramsInfo.numY;
     uint64_t xMDimIdx = 0;
     // check pertoken scale's size to be equal with x's
-    if (xGroupedSize == 1 && weightGroupedSize == 1 && yGroupedSize == 1) {
+    if ((xGroupedSize == 1UL) && (weightGroupedSize == 1UL) && (yGroupedSize == 1UL)) {
         auto perTokenScale0Shape = context->GetOptionalInputShape(GMM_INDEX_IN_PERTOKEN_SCALE);
         OPS_CHECK(perTokenScale0Shape == nullptr,
                   OPS_LOG_E(context->GetNodeName(), "perTokenScaleOptional must not be nullptr, but now is nullptr."),
@@ -575,7 +577,7 @@ static int64_t GetPergroupSize(const GMMAttrs& gmmAttrs, bool isSingleWeight,
       pergroupSize = k / shape->GetDim(shapeDimNum - 2);  // 2: the last 2-th index
     }
   } else {  //  antiquant param shape (N), (G, N)
-    if (shapeDimNum > 1) {
+    if (shapeDimNum > 1UL) {
       int64_t k = gmmAttrs.transposeWeight ? wShape->GetDim(1): wShape->GetDim(0);
       pergroupSize = k / shape->GetDim(shapeDimNum - 2);  // 2: the last 2-th index
     }
@@ -606,7 +608,7 @@ static ge::graphStatus CheckGroupedMatmulAntiQuantForShape(gert::InferShapeConte
     if (w0Desc->GetDataType() == DT_INT4) {
         auto antiquantScale0Shape = context->GetDynamicInputShape(GMM_INDEX_IN_ANTIQUANT_SCALE, 0);
         auto dimNum = antiquantScale0Shape->GetDimNum();
-        bool isSingleWeight = (paramsInfo.numWeight == 1 && gmmAttrs.groupType != GMM_NO_SPLIT);
+        bool isSingleWeight = ((paramsInfo.numWeight == 1UL) && (gmmAttrs.groupType != GMM_NO_SPLIT));
         int64_t pergroupSize = GetPergroupSize(gmmAttrs, isSingleWeight, context->GetDynamicInputShape(GMM_INDEX_IN_WEIGHT, 0), antiquantScale0Shape);
         OPS_CHECK(gmmAttrs.transposeWeight && pergroupSize % 2 != 0,  // 2: a factor
                   OPS_LOG_E(context->GetNodeName(), "pergroupSize should be even when weight is transposed"
@@ -738,11 +740,11 @@ static ge::graphStatus CheckDimNum(gert::InferShapeContext* context, uint64_t te
                                             const size_t expectedDimNum, const std::string tensorType) {
     int64_t nodeIdx = 0;
     if (tensorType == "x") {
-        nodeIdx = GMM_INDEX_IN_X;
+        nodeIdx = static_cast<int64_t>(GMM_INDEX_IN_X);
     } else if (tensorType == "weight") {
-        nodeIdx = GMM_INDEX_IN_WEIGHT;
+        nodeIdx = static_cast<int64_t>(GMM_INDEX_IN_WEIGHT);
     } else if (tensorType == "y") {
-        nodeIdx = GMM_INDEX_OUT_Y;
+        nodeIdx = static_cast<int64_t>(GMM_INDEX_OUT_Y);
     } else {
         return GRAPH_FAILED;
     }
@@ -787,8 +789,8 @@ static ge::graphStatus CheckWeightShapeInnerAxisEven(const gert::InferShapeConte
 static ge::graphStatus IsxSizeEqualWithWeightKAxis(const gert::InferShapeContext* context,
     const GMMParamsInfo& paramsInfo, const gert::Shape* wShape, size_t& wKDimIdx, size_t& wNDimIdx) {
     if (paramsInfo.numWeight == 1 && wShape->GetDimNum() > 2) {  // 2: separated tensor's dim
-        wKDimIdx += 1;
-        wNDimIdx += 1;
+        wKDimIdx += 1UL;
+        wNDimIdx += 1UL;
         OPS_CHECK(paramsInfo.numX != static_cast<size_t>(wShape->GetDim(0)),
                   OPS_LOG_E(context->GetNodeName(), "When x and y are separated, and weight is not separated, size of x "
                             "%zu should equal to the first dim of weight tensor %ld.", paramsInfo.numX, wShape->GetDim(0)),
@@ -813,8 +815,8 @@ static ge::graphStatus CheckCaseNoSplit(gert::InferShapeContext* context, bool t
     // check shape
     auto wShape = context->GetDynamicInputShape(GMM_INDEX_IN_WEIGHT, 0);
     OPS_LOG_E_IF_NULL(context, wShape, return ge::GRAPH_FAILED);
-    size_t wKDimIdx = transposeWeight ? 1 : 0;
-    size_t wNDimIdx = transposeWeight ? 0 : 1;
+    size_t wKDimIdx = transposeWeight ? 1UL : 0UL;
+    size_t wNDimIdx = transposeWeight ? 0UL : 1UL;
     OPS_CHECK(IsxSizeEqualWithWeightKAxis(context, paramsInfo, wShape, wKDimIdx, wNDimIdx) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "IsxSizeEqualWithWeightKAxis failed."), return GRAPH_FAILED);
     int64_t weightKDimValue = wShape->GetDim(wKDimIdx);
@@ -835,7 +837,7 @@ static ge::graphStatus CheckCaseNoSplit(gert::InferShapeContext* context, bool t
                   OPS_LOG_E(context->GetNodeName(), "x[%lu] dim %lu value %ld should less or equal to %ld.",
                             i, xDimNum - 1, xKDimValue, GMM_MAX_INNER_AXIS),
                   return GRAPH_FAILED);
-        if (weightSize > 1) {
+        if (weightSize > 1UL) {
             wShape = context->GetDynamicInputShape(GMM_INDEX_IN_WEIGHT, i);
             weightKDimValue = wShape->GetDim(wKDimIdx);
             weightNDimValue = wShape->GetDim(wNDimIdx);
@@ -1002,7 +1004,7 @@ static ge::graphStatus SplitMSingleXSingleWeightSingleY(gert::InferShapeContext*
               return GRAPH_FAILED);
     // check shape, x(m,k), weight(b,k,n), y(m,n)
     int64_t innerAxisDimId = 1;  // x always is not transposed, check K axis
-    size_t kAxisOfWeight = transposeWeight ? 2 : 1;  // if weight is transposed, 2 is the k axis idx of the weight, otherwise is 1
+    size_t kAxisOfWeight = transposeWeight ? 2UL : 1UL;  // if weight is transposed, 2 is the k axis idx of the weight, otherwise is 1
     OPS_CHECK(CheckShapeSameLengthTensorList(context, {1, kAxisOfWeight}, innerAxisDimId, tenorXAndWeight, paramsInfo.numX) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "k dim value of x and weight is not matched."),
               return GRAPH_FAILED);
@@ -1032,7 +1034,7 @@ static ge::graphStatus SplitMSingleXSeparatedWeightSingleY(gert::InferShapeConte
               return GRAPH_FAILED);
     // check shape, x(m,k), weight(k,n), y(m,n)
     int64_t innerAxisDimId = 1;  // x always is not transposed, check K axis
-    size_t kAxisOfWeight = transposeWeight ? 1 : 0;
+    size_t kAxisOfWeight = transposeWeight ? 1UL : 0UL;
     OPS_CHECK(CheckShapeDiffLengthTensorList(context, {kAxisOfWeight, 1}, innerAxisDimId, tenorWeightAndX, paramsInfo.numWeight) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "k dim value of x and weight is not matched."),
               return GRAPH_FAILED);
@@ -1069,7 +1071,7 @@ static ge::graphStatus SplitMSeparatedXSeparatedWeightSingleY(gert::InferShapeCo
               return GRAPH_FAILED);
     // check shape, x(m,k), weight(k,n), y(m,n)
     int64_t innerAxisDimId = 1;  // originalShape's inner axis of weight
-    size_t kAxisOfWeight = transposeWeight ? 1 : 0;
+    size_t kAxisOfWeight = transposeWeight ? 1UL : 0UL;
     OPS_CHECK(CheckShapeSameLengthTensorList(context, {kAxisOfWeight, 1}, innerAxisDimId, tenorWeightAndX, weightSize) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "k dim value of x and weight is not matched."),
               return GRAPH_FAILED);
@@ -1092,13 +1094,13 @@ static ge::graphStatus CheckCaseSplitM(gert::InferShapeContext* context, bool tr
     const size_t& xSize = paramsInfo.numX;
     const size_t& weightSize = paramsInfo.numWeight;
     const size_t& ySize = paramsInfo.numY;
-    if (xSize == 1 && weightSize == 1 && ySize == 1) {
+    if ((xSize == 1UL) && (weightSize == 1UL) && (ySize == 1UL)) {
         OPS_CHECK(SplitMSingleXSingleWeightSingleY(context, transposeWeight, paramsInfo) != GRAPH_SUCCESS,
                   OPS_LOG_E(context->GetNodeName(), "Split m, single x, single weight, single y case failed."),
                   return GRAPH_FAILED);
         return GRAPH_SUCCESS;
     }
-    if (xSize == 1 && weightSize > 1 && ySize == 1) {
+    if ((xSize == 1UL) && (weightSize > 1UL) && (ySize == 1UL)) {
         OPS_CHECK(weightSize != paramsInfo.groupNum, OPS_LOG_E(context->GetNodeName(),
                   "weight Size [%zu] does not equal with groupNum %zu", weightSize, paramsInfo.groupNum),
                   return GRAPH_FAILED);
@@ -1107,7 +1109,7 @@ static ge::graphStatus CheckCaseSplitM(gert::InferShapeContext* context, bool tr
                   return GRAPH_FAILED);
         return GRAPH_SUCCESS;
     }
-    if (xSize == 1 && weightSize > 1 && ySize > 1) {
+    if ((xSize == 1UL) && (weightSize > 1UL) && (ySize > 1UL)) {
         const gert::Tensor* groupListTensor = context->GetOptionalInputTensor(GMM_INDEX_IN_GROUP_LIST);
         OPS_CHECK(groupListTensor == nullptr || groupListTensor->GetData<int64_t>() == nullptr,
                   OPS_LOG_E(context->GetNodeName(), "Failed to obtain necessary data from groupListTensor. "
@@ -1115,7 +1117,7 @@ static ge::graphStatus CheckCaseSplitM(gert::InferShapeContext* context, bool tr
                   return GRAPH_FAILED);
         return GRAPH_SUCCESS;  // skip the check
     }
-    if (xSize > 1 && weightSize > 1 && ySize == 1) {
+    if ((xSize > 1UL) && (weightSize > 1UL) && (ySize == 1UL)) {
         OPS_CHECK(weightSize != paramsInfo.groupNum, OPS_LOG_E(context->GetNodeName(),
                   "weight Size [%zu] does not equal with groupNum %zu", weightSize, paramsInfo.groupNum),
                   return GRAPH_FAILED);
@@ -1135,7 +1137,7 @@ static ge::graphStatus CheckCaseSplitK(gert::InferShapeContext* context, bool tr
     const size_t& xSize = paramsInfo.numX;
     const size_t& weightSize = paramsInfo.numWeight;
     const size_t& ySize = paramsInfo.numY;
-    if (xSize == 1) {
+    if (xSize == 1UL) {
         OPS_CHECK(!transposeX,
                   OPS_LOG_E(context->GetNodeName(),
                             "When groupType is 2 and x is not separated, tensor in x should be transposed."),
@@ -1149,8 +1151,8 @@ static ge::graphStatus CheckCaseSplitK(gert::InferShapeContext* context, bool tr
                   return GRAPH_FAILED);
         // check shape, x(m,k), weight(k,n), y(b,m,n)
         int64_t innerAxisDimId = 1;  // x always is transposed, and the inner axis is always the last axis, M axis.
-        size_t kAxisOfWeight = transposeWeight ? 1 : 0;
-        if(weightSize == 1 && ySize == 1) {
+        size_t kAxisOfWeight = transposeWeight ? 1UL : 0UL;
+        if((weightSize == 1UL) && (ySize == 1UL)) {
             OPS_CHECK(CheckShapeSameLengthTensorList(context, {0, kAxisOfWeight}, innerAxisDimId, tenorXAndWeight, xSize) != GRAPH_SUCCESS,
                     OPS_LOG_E(context->GetNodeName(), "k dim value of x and weight is not matched."),
                     return GRAPH_FAILED);
@@ -1355,10 +1357,10 @@ static ge::graphStatus InferShape4GroupedMatmul(gert::InferShapeContext* context
     const gert::Shape* w0Shape = context->GetDynamicInputShape(GMM_INDEX_IN_WEIGHT, 0);
     OPS_LOG_E_IF_NULL(context, w0Shape, return ge::GRAPH_FAILED);
     size_t weightDimNum = w0Shape->GetDimNum();
-    bool isSingleX = numX == 1 && gmmAttrs.groupType != GMM_NO_SPLIT;
-    bool isSingleY = numY == 1 && gmmAttrs.groupType != GMM_NO_SPLIT;
-    size_t xDimM = gmmAttrs.transposeX ? xDimNum - 1 : xDimNum - 2;
-    size_t weightDimN = gmmAttrs.transposeWeight ? weightDimNum - 2 : weightDimNum - 1;
+    bool isSingleX = (numX == 1UL) && (gmmAttrs.groupType != GMM_NO_SPLIT);
+    bool isSingleY = (numY == 1UL) && (gmmAttrs.groupType != GMM_NO_SPLIT);
+    size_t xDimM = gmmAttrs.transposeX ? xDimNum - 1UL : xDimNum - 2UL;
+    size_t weightDimN = gmmAttrs.transposeWeight ? weightDimNum - 2UL : weightDimNum - 1UL;
 
     // check tuningConfig
     int64_t maxM = 0;
@@ -1415,6 +1417,25 @@ static graphStatus CheckMatmulDataType(gert::InferDataTypeContext* context, cons
     OPS_CHECK(CheckTensorListDataType(context, GMM_INDEX_IN_BIAS, biasDtype) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "bias dtype does not match with required dtype[%s].",
                         ToString(biasDtype).data()),
+              return GRAPH_FAILED);
+    return GRAPH_SUCCESS;
+}
+
+static graphStatus CheckNonQuantMatmulParams(fe::PlatformInfo& platformInfo, gert::InferDataTypeContext* context,
+                                             const DataType xDtype, const DataType weightDtype)
+{
+    DataType biasDtype = xDtype == DataType::DT_BF16 ? DataType::DT_FLOAT: xDtype;
+    if (GmmDavidSupportSoc.count(platformInfo.str_info.short_soc_version) > 0) {
+        biasDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_BIAS, 0);
+        if (biasDtype != DT_UNDEFINED) {
+            OPS_CHECK(std::find(BIAS_DTYPE_SUPPORT_LIST.begin(), BIAS_DTYPE_SUPPORT_LIST.end(), biasDtype) == BIAS_DTYPE_SUPPORT_LIST.end(),
+                      OPS_LOG_E(context->GetNodeName(),"non quant case bias only support dtype float16, bfloat16 and float32"),
+                      return GRAPH_FAILED);
+        }
+    }
+    OPS_CHECK(CheckMatmulDataType(context, xDtype, weightDtype, biasDtype) != GRAPH_SUCCESS,
+              OPS_LOG_E(context->GetNodeName(), "case with x dtype %s and weight dtype %s is not supported!",
+                        ToString(xDtype).data(), ToString(weightDtype).data()),
               return GRAPH_FAILED);
     return GRAPH_SUCCESS;
 }
@@ -1482,12 +1503,7 @@ static graphStatus CheckFunctionParamsForDtype(gert::InferDataTypeContext* conte
     if (xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) { return GRAPH_SUCCESS; }
     if ((xDtype == DataType::DT_BF16 || xDtype == DataType::DT_FLOAT16 || xDtype == DataType::DT_FLOAT) &&
         xDtype == weightDtype) {  // nonquant
-        DataType biasDtype = xDtype == DataType::DT_BF16 ? DataType::DT_FLOAT: xDtype;
-        OPS_CHECK(CheckMatmulDataType(context, xDtype, weightDtype, biasDtype) != GRAPH_SUCCESS,
-                  OPS_LOG_E(context->GetNodeName(), "case with x dtype %s and weight dtype %s is not supported!",
-                            ToString(xDtype).data(), ToString(weightDtype).data()),
-                  return GRAPH_FAILED);
-        return GRAPH_SUCCESS;
+        return CheckNonQuantMatmulParams(platformInfo, context, xDtype, weightDtype);
     }
     if (xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT8) {
         // quant
