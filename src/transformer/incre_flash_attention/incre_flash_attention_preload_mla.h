@@ -1428,31 +1428,16 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyLseIn(uint3
 
     if constexpr (LAYOUT_T == LAYOUT::TND) {
         //  { B,   N2, splitKVNum, S1, G，D }
-        combineLseOffset = baseOffset + startRow;
-        combineLoopOffset = tndSgBasicSize;
+        combineLseOffset = (baseOffset + startRow) * FP32_ONE_BLOCK_SIZE;
+        combineLoopOffset = tndSgBasicSize * FP32_ONE_BLOCK_SIZE;
     } else {
-        combineLseOffset = (bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum) * gSize + startRow;
-        combineLoopOffset = qSeqSize * gSize;
+        combineLseOffset = ((bIdx * kvHeadNum * splitKVNum + n2Idx * splitKVNum) * gSize + startRow) * FP32_ONE_BLOCK_SIZE;
+        combineLoopOffset = qSeqSize * gSize * FP32_ONE_BLOCK_SIZE;
     }
+    uint64_t dealRowCountAlign = dealRowCount * FP32_ONE_BLOCK_SIZE;
     for (uint32_t i = 0; i < actualCombineLoopSize; i++) {
-        if ((dealRowCount % FP32_ONE_BLOCK_SIZE ) == 0) { // 32B对齐
-            DataCopy(lseSum[i * dealRowCount], lseSumFdGm[combineLseOffset + i * combineLoopOffset], dealRowCount);  // 份数offset
-            DataCopy(lseMax[i * dealRowCount], lseMaxFdGm[combineLseOffset + i * combineLoopOffset], dealRowCount);
-        } else {
-            DataCopyParams copyInParams;
-            DataCopyPadParams copyInPadParams;
-            copyInParams.blockCount = 1;
-            copyInParams.blockLen = dealRowCount * BYTE_BLOCK / FP32_ONE_BLOCK_SIZE;  // 元素32位，每个连续传输快长度单位为Byte
-            copyInParams.srcStride = 0;
-            copyInParams.dstStride = 0;
-
-            copyInPadParams.isPad = true;
-            copyInPadParams.leftPadding = 0;
-            copyInPadParams.rightPadding = FP32_ONE_BLOCK_SIZE - (dealRowCount % FP32_ONE_BLOCK_SIZE); // 补充至32字节对齐，单位是元素个数
-            copyInPadParams.paddingValue = 0;
-            DataCopyPad(lseSum[i * dealRowCount], lseSumFdGm[combineLseOffset + i * combineLoopOffset], copyInParams, copyInPadParams);
-            DataCopyPad(lseMax[i * dealRowCount], lseMaxFdGm[combineLseOffset + i * combineLoopOffset], copyInParams, copyInPadParams);
-        }
+        DataCopy(lseSum[i * dealRowCountAlign], lseSumFdGm[combineLseOffset + i * combineLoopOffset], dealRowCountAlign);  // 份数offset
+        DataCopy(lseMax[i * dealRowCountAlign], lseMaxFdGm[combineLseOffset + i * combineLoopOffset], dealRowCountAlign);
     }
     inputQue2.EnQue(lseSum);
     inputQue1.EnQue(lseMax);
@@ -1499,31 +1484,32 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ComputeScaleValue(LocalTensor<T> &lseS
     LocalTensor<T> lseExpUb = tmpBuff1.Get<T>();
 
     // lseLocal的shape为[actualCombineLoopSize, dealRowCount * FP32_ONE_BLOCK_SIZE]
-    Duplicate(lseMaxUb, -FLOAT_MAX, dealRowCount);
-    Duplicate(lseSumUb, FLOAT_ZERO, dealRowCount);
+    uint32_t dealRowCountAlign = dealRowCount * FP32_ONE_BLOCK_SIZE;
+    Duplicate(lseMaxUb, -FLOAT_MAX, dealRowCountAlign);
+    Duplicate(lseSumUb, FLOAT_ZERO, dealRowCountAlign);
     pipe_barrier(PIPE_V);
     for (uint32_t i = 0; i < actualCombineLoopSize; ++i) {
-        Max(lseMaxUb, lseMaxUb, lseMax[i * dealRowCount], dealRowCount);
+        Max(lseMaxUb, lseMaxUb, lseMax[i * dealRowCountAlign], dealRowCountAlign);
         pipe_barrier(PIPE_V);
     }
     for (uint32_t i = 0; i < actualCombineLoopSize; ++i) {
-        Sub(lseExpUb[i * dealRowCount], lseMax[i * dealRowCount], lseMaxUb,
-            dealRowCount);
+        Sub(lseExpUb[i * dealRowCountAlign], lseMax[i * dealRowCountAlign], lseMaxUb,
+            dealRowCountAlign);
     }
     pipe_barrier(PIPE_V);
-    Exp(lseExpUb, lseExpUb, actualCombineLoopSize * dealRowCount);
+    Exp(lseExpUb, lseExpUb, actualCombineLoopSize * dealRowCountAlign);
     pipe_barrier(PIPE_V);
 
-    Mul(lseSum, lseSum, lseExpUb, actualCombineLoopSize * dealRowCount);
+    Mul(lseSum, lseSum, lseExpUb, actualCombineLoopSize * dealRowCountAlign);
     pipe_barrier(PIPE_V);
 
     for (uint32_t i = 0; i < actualCombineLoopSize; ++i) {
-        Add(lseSumUb, lseSumUb, lseSum[i * dealRowCount], dealRowCount);
+        Add(lseSumUb, lseSumUb, lseSum[i * dealRowCountAlign], dealRowCountAlign);
         pipe_barrier(PIPE_V);
     }
 
     for (uint32_t i = 0; i < actualCombineLoopSize; ++i) {
-        Div(lseSum[i * dealRowCount], lseSum[i * dealRowCount], lseSumUb, dealRowCount);
+        Div(lseSum[i * dealRowCountAlign], lseSum[i * dealRowCountAlign], lseSumUb, dealRowCountAlign);
     }
     pipe_barrier(PIPE_V);
 }
@@ -1543,31 +1529,29 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ReduceFinalRes(LocalTensor<T> &dst, Lo
     int32_t mulLoop = headDimAlign / dtypeMask;
     int32_t mulRemain = headDimAlign % dtypeMask;
 
-    LocalTensor<T> lseLocalBrcb = tmpBuff2.Get<T>();
-    Brcb(lseLocalBrcb, lseLocal, (dealRowCount * actualCombineLoopSize + FP32_ONE_BLOCK_SIZE - 1) / FP32_ONE_BLOCK_SIZE, {1, FP32_ONE_BLOCK_SIZE});
-
     // 第一次，mul结果直接放到dst里
     CopyAccumOutIn(0, baseOffset + startRow, dealRowCount);
     LocalTensor<T> accumOutLocal = inputQue1.DeQue<T>();
     for (int i = 0; i < mulLoop; i++) {
-        Mul(dst[i * dtypeMask], lseLocalBrcb, accumOutLocal[i * dtypeMask], dtypeMask, dealRowCount, repeatParams);
+        Mul(dst[i * dtypeMask], lseLocal, accumOutLocal[i * dtypeMask], dtypeMask, dealRowCount, repeatParams);
     }
     if (mulRemain > 0) {
-        Mul(dst[mulLoop * dtypeMask], lseLocalBrcb, accumOutLocal[mulLoop * dtypeMask], mulRemain, dealRowCount,
+        Mul(dst[mulLoop * dtypeMask], lseLocal, accumOutLocal[mulLoop * dtypeMask], mulRemain, dealRowCount,
             repeatParams);
     }
     pipe_barrier(PIPE_V);
     inputQue1.FreeTensor(accumOutLocal);
 
+    uint32_t dealRowCountAlign = dealRowCount * FP32_ONE_BLOCK_SIZE;
     for (uint32_t j = 1; j < actualCombineLoopSize; ++j) {
         CopyAccumOutIn(j, baseOffset + startRow, dealRowCount);
         LocalTensor<T> accumOutLocal = inputQue1.DeQue<T>();
         for (int i = 0; i < mulLoop; i++) {
-            Mul(accumOutLocal[i * dtypeMask], lseLocalBrcb[j * dealRowCount * FP32_ONE_BLOCK_SIZE],
+            Mul(accumOutLocal[i * dtypeMask], lseLocal[j * dealRowCountAlign],
                 accumOutLocal[i * dtypeMask], dtypeMask, dealRowCount, repeatParams);
         }
         if (mulRemain > 0) {
-            Mul(accumOutLocal[mulLoop * dtypeMask], lseLocalBrcb[j * dealRowCount * FP32_ONE_BLOCK_SIZE],
+            Mul(accumOutLocal[mulLoop * dtypeMask], lseLocal[j * dealRowCountAlign],
                 accumOutLocal[mulLoop * dtypeMask], mulRemain, dealRowCount, repeatParams);
         }
         pipe_barrier(PIPE_V);
@@ -1735,31 +1719,38 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ComputeLogSumExpAndCopyToGm(const Extr
         //  dst-Shape  { B  N2, splitKV s1, G, FP32_ONE_BLOCK_SIZE}
         // TODO, 这里的offset计算，后续FD切G改切M时，同步改掉
         s2IdxFD = info.tndCoreStartKVSplitPos;
-        size_t size = mSizeVector;
+        size_t size = mSizeVector * FP32_ONE_BLOCK_SIZE;
         uint64_t accumTmpOutNum = CalcAccumOffset(info.bIdx, info.s1Idx);
-        uint64_t offset = accumTmpOutNum * kvHeadNum * tndSgBasicSize +     // taskoffset
+        uint64_t offset = (accumTmpOutNum * kvHeadNum * tndSgBasicSize +     // taskoffset
                           s2IdxFD * kvHeadNum * tndSgBasicSize +            // 份数offset
-                          mSizeVStart;                                      // m轴offset
+                          mSizeVStart) * FP32_ONE_BLOCK_SIZE;                                      // m轴offset
 
         LocalTensor<T> tmp = outputQue2.AllocTensor<T>();
 
+#ifdef IFA_SOFTMAX_WITHOUT_BRC
+        Brcb(tmp, softmaxSumUb, (mSizeVector + 7) / 8, {1, 8});
+#else
         DataCopy(tmp, softmaxSumUb, size);
+#endif
         outputQue2.EnQue(tmp);
         outputQue2.DeQue<T>();
         DataCopy(lseSumFdGm[offset], tmp, size);
         outputQue2.FreeTensor(tmp);
 
         tmp = outputQue2.AllocTensor<T>();
-
+#ifdef IFA_SOFTMAX_WITHOUT_BRC
+        Brcb(tmp, softmaxMaxUb, (mSizeVector + 7) / 8, {1, 8});
+#else
         DataCopy(tmp, softmaxMaxUb, size);
+#endif
         outputQue2.EnQue(tmp);
         outputQue2.DeQue<T>();
         DataCopy(lseMaxFdGm[offset], tmp, size);
         outputQue2.FreeTensor(tmp);
     } else {
-        size_t size = mSizeVector;
-        size_t offset = info.bIdx * kvHeadNum * splitKVNum * gSize + info.n2Idx * splitKVNum * gSize +
-                        s2IdxFD * gSize + mSizeVStart;
+        size_t size = mSizeVector * FP32_ONE_BLOCK_SIZE;
+        size_t offset = (info.bIdx * kvHeadNum * splitKVNum * gSize + info.n2Idx * splitKVNum * gSize +
+                        s2IdxFD * gSize + mSizeVStart) * FP32_ONE_BLOCK_SIZE;
         // lseSumFdGm: batchQ * kvHeadNum * splitKVNum * gSize * FP32_ONE_BLOCK_SIZE
         CopyFixedUbToGm(lseSumFdGm[offset], softmaxSumUb, size);
     
@@ -3778,24 +3769,17 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CopyFixedUbToGm
                                                                                      size_t size)
 {
     LocalTensor<T> tmp = outputQue2.template AllocTensor<T>();
-    if (size % FP32_ONE_BLOCK_SIZE == 0) {
-        DataCopy(tmp, src, size);
-        outputQue2.EnQue(tmp);
-        outputQue2.DeQue();
-        DataCopy(dst, tmp, size);
-    } else {
-        DataCopy(tmp, src, (size + FP32_ONE_BLOCK_SIZE - 1) / FP32_ONE_BLOCK_SIZE * FP32_ONE_BLOCK_SIZE);  // 搬运需要32B的整数倍
-        outputQue2.EnQue(tmp);
-        outputQue2.DeQue();
-        DataCopyExtParams dataCopyParams;
-        dataCopyParams.blockCount = 1;
-        dataCopyParams.blockLen = size * BYTE_BLOCK / FP32_ONE_BLOCK_SIZE;  // 元素32位，每个连续传输快长度单位为Byte;
-        dataCopyParams.srcStride = 0;
-        dataCopyParams.dstStride = 0;
-        DataCopyPad(dst, tmp, dataCopyParams);
-    }
+#ifdef IFA_SOFTMAX_WITHOUT_BRC
+    Brcb(tmp, src, (mSizeVector + 7) / 8, {1, 8});
+#else
+    DataCopy(tmp, src, size);
+#endif
+    outputQue2.EnQue(tmp);
+    outputQue2.DeQue();
+    DataCopy(dst, tmp, size);
     outputQue2.FreeTensor(tmp);
 }
+
 template <typename IFAT>
 __aicore__ inline uint64_t IncreFlashAttentionAttenPreloadMla<IFAT>::CalcAccumOffset(uint32_t bIdx, uint32_t s1Idx)
 {

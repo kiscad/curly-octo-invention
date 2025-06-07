@@ -757,6 +757,9 @@ __aicore__ inline void IfaMatmulKvNdS8<IFAT>::ComputeMm1(const ExtraInfoMla &inf
 
                     MmadParams mmadParams;
                     mmadParams.m = subMSize;
+                    if (mmadParams.m == 1) {
+                        mmadParams.m = 16;
+                    }
                     mmadParams.n = subNSize;
                     mmadParams.k = subKSize;
                     mmadParams.cmatrixInitVal = (k == 0);

@@ -1196,9 +1196,16 @@ ge::graphStatus IFATiling::CheckMlaAttrs()
         OPS_LOG_E(context_->opName, "numKvHeads(%u) only support 1 in MLA.", numKvHeads_),
         return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(nNumOfQInOneGroup_ != 32U && nNumOfQInOneGroup_ != 64U && nNumOfQInOneGroup_ != 128U, // 32, 64, 128 只支持
-        OPS_LOG_E(context_->opName, "numHeads / numKvHeads = %u, MLA only support {32, 64, 128}.", nNumOfQInOneGroup_),
+    if (!quantFlag_ && !antiQuantFlag_) {
+        OPS_ERR_IF(nNumOfQInOneGroup_ !=8U && nNumOfQInOneGroup_ !=16U && nNumOfQInOneGroup_ !=32U &&
+                nNumOfQInOneGroup_ != 64U && nNumOfQInOneGroup_ != 128U,
+            OPS_LOG_E(context_->opName, "numHeads / numKvHeads = %u, In Non-Quantification scenario, MLA only support {8, 16, 32, 64, 128}.", nNumOfQInOneGroup_),
         return ge::GRAPH_FAILED);
+    } else {
+        OPS_ERR_IF(nNumOfQInOneGroup_ != 32U && nNumOfQInOneGroup_ != 64U && nNumOfQInOneGroup_ != 128U, // 32, 64, 128 只支持
+            OPS_LOG_E(context_->opName, "numHeads / numKvHeads = %u, In Quantification scenario, MLA only support {32, 64, 128}.", nNumOfQInOneGroup_),
+            return ge::GRAPH_FAILED);
+    }
 
     OPS_ERR_IF(headDim_ != 512U,
         OPS_LOG_E(context_->opName, "queryD(%u) only support 512 in MLA.", headDim_),
