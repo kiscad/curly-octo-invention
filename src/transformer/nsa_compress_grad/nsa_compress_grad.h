@@ -34,6 +34,7 @@ using namespace AscendC;
 constexpr uint32_t BLOCK_16 = 16;
 constexpr uint32_t ONE_KILO = 1024;
 constexpr float ZERO_FLOAT = 0.0;
+constexpr uint32_t UB_PRESERVE = 24;
 
 
 template <typename T>
@@ -72,7 +73,7 @@ __aicore__ inline void NsaCompressGradND<T>::InitTilingData(const NsaCompressGra
     coreNum_ = GetBlockNum();
     coreId_ = GetBlockIdx();
 
-    ubCalcSize_ = ubMaxSize_ - BLOCK_16 * ONE_KILO;
+    ubCalcSize_ = ubMaxSize_ - UB_PRESERVE * ONE_KILO;
     maxHeadNumInUb_ = ubCalcSize_ / headDim_ / static_cast<uint32_t>(sizeof(float)) / 3 / BLOCK_16 * BLOCK_16;
     // 预留，当前都按1行来处理
     nRowsOnce_ = maxHeadNumInUb_ >= headNum_ ? maxHeadNumInUb_ / headNum_ : 1;
@@ -127,7 +128,8 @@ __aicore__ inline void NsaCompressGradND<T>::InitBuffers() {
     cmpGrad = ubTBuf.GetWithOffset<float>(maxInputNum, 0);
     inputFp32Ub_ = ubTBuf.GetWithOffset<float>(maxInputNum, maxInputNum * sizeof(float));
     weightBrdc = ubTBuf.GetWithOffset<float>(maxInputNum, maxInputNum * sizeof(float) * 2);
-    tmpBuffer = ubTBuf.GetWithOffset<uint8_t>((ubMaxSize_ - ubCalcSize_) / sizeof(uint8_t), ubCalcSize_);
+    tmpBuffer = ubTBuf.GetWithOffset<uint8_t>((ONE_KILO * 16) / sizeof(uint8_t), ubCalcSize_ + 8 * 1024);
+    tmpx = ubTBuf.GetWithOffset<float>(ONE_KILO * 8 / sizeof(float), ubCalcSize_);
 
     // cmpGradHalf地址，在cmpGradFp32的后一半
     cmpGradHf = ubTBuf.GetWithOffset<T>(maxInputNum, maxInputNum * sizeof(half));
@@ -334,9 +336,17 @@ __aicore__ inline void NsaCompressGradND<T>::ComputeWtGrad(uint32_t size) {
     PipeBarrier<PIPE_V>();
     Mul(inputFp32Ub_, inputFp32Ub_, cmpGrad, size);
     PipeBarrier<PIPE_V>();
-    BlockReduceSum(inputFp32Ub_, inputFp32Ub_, size/64, 64, 1, 1, 8);
+    int32_t m = headDim_ / 64;
+    int32_t n = headDim_ % 64;
+    for (int32_t a = 0; a < m; a++){
+        BlockReduceSum(tmpx[8*a], inputFp32Ub_[64*a], size/headDim_, 64, m + 1, 1, headDim_/8);
+        PipeBarrier<PIPE_V>();
+        if (n != 0){
+            BlockReduceSum(tmpx[8*m], inputFp32Ub_[64*m], size/headDim_, n, m + 1, 1, headDim_/8);
+        }
+    }
+    WholeReduceSum(tmpx, tmpx, headDim_/8, size/headDim_, 1, 1, m + 1);
     PipeBarrier<PIPE_V>();
-    WholeReduceSum(inputFp32Ub_, inputFp32Ub_, headDim_/8, size/headDim_, 1, 1, headDim_/8/8);
     SetFlag<HardEvent::V_MTE3>(EVENT_ID3);
 }
 
@@ -376,10 +386,10 @@ __aicore__ inline void NsaCompressGradND<T>::CopyOutWtGrad(uint32_t offsetWt, ui
     DataCopyExtParams dataCopyParams{1, static_cast<uint32_t>(size * sizeof(float)), 0, 0, 0};
     if (deterministicFlag_) {
         //拷出偏移
-        DataCopyPad(wtGradAtomicWs_[offsetWt + blockSize_ * headNum_ * coreId_], inputFp32Ub_, dataCopyParams);
+        DataCopyPad(wtGradAtomicWs_[offsetWt + blockSize_ * headNum_ * coreId_], tmpx, dataCopyParams);
     } else {
         AscendC::SetAtomicAdd<float>();
-        DataCopyPad(wtGradAtomicWs_[offsetWt], inputFp32Ub_, dataCopyParams);
+        DataCopyPad(wtGradAtomicWs_[offsetWt], tmpx, dataCopyParams);
         AscendC::SetAtomicNone();
     }
     SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID3);

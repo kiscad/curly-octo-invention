@@ -89,6 +89,7 @@ private:
     TBuf<QuePosition::VECCALC> ubTBuf;
     LocalTensor<float> cmpGrad;
     LocalTensor<float> inputFp32Ub_;
+    LocalTensor<float> tmpx;
     LocalTensor<float> weightFp32;
     LocalTensor<float> weightBrdc;
     LocalTensor<T> cmpGradHf;
