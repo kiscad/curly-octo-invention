@@ -79,14 +79,14 @@ shape格式字段含义：
   - S：Seq-Length 表示输入样本序列长度，取值范围：1~16
   - He：Head-Size 表示隐藏层的大小，取值固定为：7168
   - Hcq：q低秩矩阵维度，取值固定为：1536
-  - N：Head-Num 表示多头数，取值范围：32、64、128
+  - N：Head-Num 表示多头数，取值范围：8、16、32、64、128
   - Hckv：kv低秩矩阵维度，取值固定为：512
   - D：qk不含位置编码维度，取值固定为：128
   - Dr：qk位置编码维度，取值固定为：64
   - Nkv：kv的head数，取值固定为：1
   - BlockNum：PagedAttention场景下的块数，取值为计算B*Skv/BlockSize的值后再向上取整，其中Skv表示kv的序列长度
   - BlockSize：PagedAttention场景下的块大小，取值范围：16、128
-  - T：BS合轴后的大小，取值范围：1~65536。注：若采用BS合轴，此时tokenX、ropeSin、ropeCos均为2维，cacheIndex为1维，queryOut、queryRopeOut为3维。
+  - T：BS合轴后的大小，取值范围：1~1048576。注：若采用BS合轴，此时tokenX、ropeSin、ropeCos均为2维，cacheIndex为1维，queryOut、queryRopeOut为3维。
 ```
 
 - **参数说明：**
