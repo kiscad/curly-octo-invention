@@ -98,7 +98,7 @@ class IFATilingV2 {
   ge::graphStatus CheckInputAntiquantFormat();
   ge::graphStatus CheckKVShape();
   ge::graphStatus CheckQKOutShape();
-  ge::graphStatus CheckLseOutShape();
+  ge::graphStatus CheckLse();
   ge::graphStatus CheckKVHeadNum(const gert::StorageShape *inputShape);
   ge::graphStatus CheckKeyShapeTensor(const gert::Shape& aShape, size_t idx);
   ge::graphStatus ZeroTensorProcess();

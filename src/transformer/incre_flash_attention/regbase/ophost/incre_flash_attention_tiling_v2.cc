@@ -241,7 +241,7 @@ ge::graphStatus IFATilingV2::CheckPABlockSize() {
     OPS_ERR_IF(((inputKvType_ == ge::DT_INT4) || (inputKvType_ == ge::DT_FLOAT4_E2M1) ||
                (inputKvType_ == ge::DT_FLOAT4_E1M2)) && (blockSize_ % 64 != 0),
                OPS_LOG_E(context_->opName,
-               "When page attention is enabled, if kvCache datatype is int4/fp4_e1m2/fp4_e2m1, input attribute blocksize[%u] should be 64 aligned.", blockSize_),
+               "When page attention is enabled, if kvCache datatype is int4(int32)/fp4_e1m2/fp4_e2m1, input attribute blocksize[%u] should be 64 aligned.", blockSize_),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(((inputKvType_ == ge::DT_INT8) || (inputKvType_ == ge::DT_HIFLOAT8) ||
                (inputKvType_ == ge::DT_FLOAT8_E5M2) || (inputKvType_ == ge::DT_FLOAT8_E4M3FN)) && 
@@ -410,7 +410,7 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   OPS_ERR_IF(nOfQuery != numHeads_, OPS_LOG_E(context_->opName,"N of query[%u] should be equal to numHeads[%u]",
              nOfQuery, numHeads_),
              return ge::GRAPH_FAILED);
-  if (CheckLseOutShape() != ge::GRAPH_SUCCESS) {
+  if (CheckLse() != ge::GRAPH_SUCCESS) {
     return ge::GRAPH_FAILED;
   }
   if (KvShapePostProcess() != ge::GRAPH_SUCCESS) {
@@ -667,7 +667,7 @@ ge::graphStatus IFATilingV2::CheckQKOutShape()
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus IFATilingV2::CheckLseOutShape()
+ge::graphStatus IFATilingV2::CheckLse()
 {
   if (!softmaxLseFlag_) {
     return ge::GRAPH_SUCCESS;
@@ -675,8 +675,16 @@ ge::graphStatus IFATilingV2::CheckLseOutShape()
   const gert::StorageShape *lseShape = context_->lseOut.shape;
   const gert::StorageShape *queryShape = context_->query.shape;
   OPS_ERR_IF(lseShape == nullptr,
-    OPS_LOG_E(context_->opName, "SoftmaxLse shape is nullptr but softmaxLseFlag is true!"),
-      return ge::GRAPH_FAILED);
+             OPS_LOG_E(context_->opName, "SoftmaxLse shape is nullptr but softmaxLseFlag is true!"),
+             return ge::GRAPH_FAILED);
+  OPS_ERR_IF(context_->lseOut.desc == nullptr, OPS_LOG_E(context_->opName, "Desc of lseOut tensor is null."),
+             return ge::GRAPH_FAILED);
+  auto lseOutType_ = context_->lseOut.desc->GetDataType();
+  OPS_ERR_IF(lseOutType_ != ge::DT_FLOAT,
+             OPS_LOG_E(context_->opName, "Datatype of lseOut is %s, which is not supported.",
+                       DataTypeToSerialString(lseOutType_).c_str()),
+             return ge::GRAPH_FAILED);
+
   OPS_ERR_IF(lseShape->GetStorageShape().GetDimNum() != 4,
     OPS_LOG_E(context_->opName, "SoftmaxLse shape dim(%zu) should be 4!", lseShape->GetStorageShape().GetDimNum()),
       return ge::GRAPH_FAILED);
