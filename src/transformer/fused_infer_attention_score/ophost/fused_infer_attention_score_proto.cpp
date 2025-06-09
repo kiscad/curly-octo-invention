@@ -51,6 +51,7 @@ static constexpr uint32_t FIA_ATTR_INPUT_SOFTMAX_LSE_FLAG_INDEX = 10;
 static constexpr uint32_t FIA_INPUT_QUERY_PADDING_SIZE_INDEX = 15;
 static constexpr uint32_t FIA_INPUT_KV_PADDING_SIZE_INDEX = 16;
 static constexpr uint32_t FIA_INPUT_ACTUAL_SHARED_PREFIX_LEN_INDEX = 23;
+static constexpr uint32_t FIA_QUERY_ROPE_INDEX = 24;
 
 static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContext *context)
 {
@@ -239,7 +240,12 @@ static ge::graphStatus InferDataTypeFusedInferAttentionScore(gert::InferDataType
     if (context->GetOptionalInputDataType(FIA_QUANT_SCALE2_INDEX) != ge::DT_UNDEFINED) {
         outputType = ge::DT_INT8;
     } else if (context->GetInputDataType(FIA_QUERY_INDEX) == ge::DT_INT8) {
-        outputType = ge::DT_FLOAT16;
+        // 1. MLA: if the dtype of input query is int8, the dtype of output is same as the dtype of input query_rope.
+        // 2. GQA: the int8 dtype of input query is not supported.
+        outputType = context->GetInputDataType(FIA_QUERY_ROPE_INDEX);
+        if (outputType == ge::DT_UNDEFINED) {
+            outputType = ge::DT_FLOAT16;
+        }
     }
     // attention_out, outidx:0
     context->SetOutputDataType(FIA_ATTENTION_OUT_INDEX, outputType);

@@ -803,6 +803,10 @@ ge::graphStatus IFATiling::ProcessQuant1()
     auto dqtScale2 = context_->deqScale2.tensor;
 
     if (inputQType_ == ge::DT_INT8) {
+        OPS_ERR_IF(!ropeFlag_,
+                   OPS_LOG_E(context_->opName, "when input type is int8, query_rope and key rope should not be null"),
+                   return ge::GRAPH_FAILED);
+
         OPS_ERR_IF(dqtScale1 == nullptr,
                    OPS_LOG_E(context_->opName, "when input type is int8, dqtScale1 should not be  null"),
                    return ge::GRAPH_FAILED);
