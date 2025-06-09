@@ -73,6 +73,12 @@ aclnnStatus nsaCompressAttentionInferCheckNsaParam(const aclTensor *query, const
     CHECK_RET(output != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(topKOutput != nullptr, ACLNN_ERR_INNER_NULLPTR);
     CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    Shape qShape = query->GetViewShape();
+    auto batchSize = qShape[0];
+    if (batchSize > 10000U || batchSize < 1U ) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "batchSize %ld not in  [1, 10000], please check", batchSize);
+        return ACLNN_ERR_PARAM_INVALID;
+    }
     return ACLNN_SUCCESS;
 }
 
@@ -114,8 +120,6 @@ aclnnStatus aclnnNsaCompressAttentionInferGetWorkspaceSize(
 
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
-    // b, n1, s1 为0时，不进行任何处理
-    // n2, s2, d 为0时，直接调用l0接口处理
     if (output->IsEmpty() && topKOutput->IsEmpty()) {
         *workspaceSize = 0;
         uniqueExecutor.ReleaseTo(executor);

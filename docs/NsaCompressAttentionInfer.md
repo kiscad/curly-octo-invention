@@ -95,7 +95,10 @@
   - layoutOptional（char \*，计算输入）：Host侧的字符指针，用于标识输入query、key、value的数据排布格式，当前仅支持取值“TND”。
 
     **说明：** 
-    query的数据排布格式中，T代表B（Batch）与S（Seq-Length）合轴后的结果、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。key和value的数据排布格式当前（paged attention）支持（blocknum, blocksize, H），H（Head-Size）表示隐藏层的大小，H = N * D。
+    query的数据排布格式当前支持（B, N1, D1）, B（Batch）表示Batch数，N1（Head-Num）表示numHeads，D1表示headSizeQK。
+    key的数据排布格式当前（paged attention）支持（blocknum, blocksize, N2 * D1），N2（Head-Num）表示numKeyValueHeads, D1表示headSizeQK。
+    value的数据排布格式当前（paged attention）支持（blocknum, blocksize, N2 * D2），N2（Head-Num）表示numKeyValueHeads, D2表示headSizeVO。
+    blockTableOptional的数据排布格式当前支持（B, maxBlockPerQuery），B（Batch）表示Batch数，maxBlockPerQuery表示最长的keyValueSeqLen需要占用的block数量。
 
   - pageBlockSize（int64\_t，计算输入 ）：Host侧的int64\_t，代表blockTable中一个block的大小，数据类型支持INT64。
 
@@ -136,7 +139,8 @@
 
 - 参数query中的N和numHeads值相等，key、value的N和numKeyValueHeads值相等，并且numHeads是numKeyValueHeads的倍数关系。
 - 参数query中的D和key的D(H/numKeyValueHeads)值相等，value的D(H/numKeyValueHeads)和output的D值相等。
-- 参数query中的B、blockTable的B、actualCmpKvSeqLengths的shape值相等。
+- 参数query中的B是[1, 10000]区间内的整数。
+- 参数query中的B与blockTable中的B与actualCmpKvSeqLenOptional数组的长度相等。
 - 参数key中的numBlocks和参数value中的numBlocks值相等。
 - 参数key中的blockSize、参数value中的blockSize和pageBlockSize值相等。
 - query，key，value输入，功能使用限制如下：
@@ -150,9 +154,9 @@
   -   仅支持paged attention。
   -   仅支持key/value的S轴小于等于8192。
   -   仅支持compressBlockSize取值16、32、64。
-  -   仅支持compressStride取值16、32、64。
+  -   仅支持compressBlockStride取值16、32、64。
   -   仅支持selectBlockSize取值16、32、64。
-  -   仅支持compressBlockSize大于等于compressStride , selectBlockSize大于等于compressBlockSize , selectBlockSize是compressStride的整数倍。
+  -   仅支持compressBlockSize大于等于compressBlockStride , selectBlockSize大于等于compressBlockSize , selectBlockSize是compressBlockStride的整数倍。
   -   压缩前的kvSeqlen的上限可以表示为：NoCmpKvSeqlenCeil =（cmpKvSeqlen - 1）* compressBlockStride + compressBlockSize，需要满足NoCmpKvSeqlenCeil / selectBlockSize <= 4096，且需要满足selectBlockCount <= NoCmpKvSeqlenCeil / selectBlockSize。
 
 ## 算子原型
@@ -177,7 +181,7 @@ REG_OP(NsaCompressAttentionInfer)
     .ATTR(selectBlockSize, Int, 0)
     .ATTR(selectBlockCount, Int, 0)
     .ATTR(compressBlockSize, Int, 0)
-    .ATTR(compressStride, Int, 0)
+    .ATTR(compressBlockStride, Int, 0)
     .ATTR(scaleValue, Float, 1.0)  
     .ATTR(layoutOptional, Str)  
     .ATTR(pageBlockSize, Int, 0)  

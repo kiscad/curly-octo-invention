@@ -27,7 +27,6 @@ nsa_compress_attention_infer(
 {
     GM_ADDR user = GetUserWorkspace(workspace);
     if (user == nullptr) {
-        printf("user workspace is nullptr");
         return;
     }
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
