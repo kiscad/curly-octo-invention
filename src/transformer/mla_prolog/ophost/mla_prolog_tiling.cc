@@ -740,7 +740,7 @@ ge::graphStatus MlaPrologTiling::CheckDataType()
     OPS_ERR_IF(((weightUqQrType != ge::DT_BF16) && (weightUqQrType != ge::DT_INT8)),
         OPS_LOG_E(context_->opName, "Data type of weightUqQr is %s, which is not supported.",
         TypeUtils::DataTypeToSerialString(weightUqQrType).c_str()), return ge::GRAPH_FAILED);
-    qcQrPerTokenQuant_ = (weightUqQrType == ge::DT_INT8) ? true : false;
+    qcQrPerTokenQuant_ = ((weightUqQrType == ge::DT_INT8) && (tokenXType == ge::DT_BF16)) ? true : false;
     
     // weightUk rmsnormGammaCq rmsnormGammaCkv rmsnormGammaCkv ropeCosType Dtype constant DT_BF16
     auto weightUkType = context_->weightUk.desc->GetDataType();
@@ -1141,12 +1141,14 @@ ge::graphStatus MlaPrologTiling::CheckShape()
     auto weightUkDim1 = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     auto weightUkDim2 = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
     switch (weightUkDim0) {
+        case 8:
+        case 16:
         case 32:
         case 64:
         case 128:
             break;
         default:
-            OPS_LOG_E(context_->opName, "N supports 32, 64, 128 only, got %ld", weightUkDim0);
+            OPS_LOG_E(context_->opName, "N supports 8, 16, 32, 64, 128 only, got %ld", weightUkDim0);
             return ge::GRAPH_FAILED;
     }
     constexpr uint32_t FIXED_D { 128 };
@@ -1543,8 +1545,8 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     }
     vectorBlockNum_ = std::min(stepBatchSize_, aivNum_);
 
-    // 算力分组开关，仅当量化场景，BS=1，G=8时，可用核数大于等于16时，进入分支
-    if (context_->weightUqQr.desc->GetDataType() == ge::DT_INT8 && tokenSize_ == 1 && numHeadSize_ == 8 && 
+    // 算力分组开关，仅当半量化场景，BS=1，G=8时，可用核数大于等于16时，进入分支
+    if (qcQrPerTokenQuant_ && tokenSize_ == 1 && numHeadSize_ == 8 && 
             aivNum_ >= 32 && aicNum_ >= 16) {
         enableGroupComputeOpt_ = true;
         aivNum_ = 32;
