@@ -38,7 +38,7 @@ graphStatus GroupedMatmulQuantChecker::GetXAndWeightDimValue(const gert::InferSh
     auto xShape = context->GetDynamicInputShape(GMM_INDEX_IN_X, 0);
     auto weightShape = context->GetDynamicInputShape(GMM_INDEX_IN_WEIGHT, 0);
     OPS_CHECK(!(IsNonEmpty(xShape) && IsNonEmpty(weightShape)),
-              OPS_LOG_E(context->GetNodeName(), "The 1st tensor of tensor list X and Weight cannot be empty"),
+              OPS_LOG_E(context->GetNodeName(), "The 1st tensor of tensor list X and Weight cannot be empty."),
               return GRAPH_FAILED);
     xdimNum_ = xShape->GetDimNum();
     weightdimNum_ = weightShape->GetDimNum();
@@ -65,12 +65,12 @@ graphStatus GroupedMatmulQuantChecker::CheckDtypeVaild(const gert::InferDataType
     auto weightDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_WEIGHT, 0);
     // mandory param dtype check
     OPS_CHECK(X_TYPE_SUPPORT_SET.find(xDtype) == X_TYPE_SUPPORT_SET.end(),
-              OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for x's 1st tensor",
+              OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for x's 1st tensor.",
               TypeUtils::DataTypeToAscendString(xDtype).GetString()), return GRAPH_FAILED);
 
     OPS_CHECK(
         WEIGHT_TYPE_SUPPORT_SET.find(weightDtype) == WEIGHT_TYPE_SUPPORT_SET.end(),
-        OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for weight",
+        OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for weight.",
         TypeUtils::DataTypeToAscendString(weightDtype).GetString()), return GRAPH_FAILED);
     if (xDtype == DataType::DT_INT8 || weightDtype == DataType::DT_INT8) {
         OPS_CHECK(!(xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT8),
@@ -83,18 +83,18 @@ X is [%s] and the data type of Weight is [%s].",
     auto ScaleDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_SCALE, 0);
     OPS_CHECK(
         SCALE_TYPE_SUPPORT_SET.find(ScaleDtype) == SCALE_TYPE_SUPPORT_SET.end(),
-        OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for scale",
+        OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for scale.",
         ge::TypeUtils::DataTypeToAscendString(ScaleDtype).GetString()), return GRAPH_FAILED);
 
     auto biasDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_BIAS, 0);
     OPS_CHECK(BIAS_TYPE_SUPPORT_SET.find(biasDtype) == BIAS_TYPE_SUPPORT_SET.end(),
-              OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for bias",
+              OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for bias.",
               ge::TypeUtils::DataTypeToAscendString(biasDtype).GetString()), return GRAPH_FAILED);
 
     auto pertokenScaleDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_PERTOKEN_SCALE, 0);
     if (pertokenScaleDtype != DT_UNDEFINED) {
         OPS_CHECK(PERTOEKN_SCALE_TYPE_SUPPORT_SET.find(pertokenScaleDtype) == PERTOEKN_SCALE_TYPE_SUPPORT_SET.end(),
-                  OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for pertokenScaleD",
+                  OPS_LOG_E(context->GetNodeName(), "Data Type [%s] is not supported for pertokenScale.",
                   ge::TypeUtils::DataTypeToAscendString(pertokenScaleDtype).GetString()), return GRAPH_FAILED);
     }
     return GRAPH_SUCCESS;
@@ -108,12 +108,12 @@ graphStatus GroupedMatmulQuantChecker::CheckNotZeroValueForNoneSplitAxis(const g
         auto eDimValue = weightShape->GetDim(0);
         OPS_CHECK(xKDim_ == 0 || eDimValue == 0 || weightNDim_ == 0,
                   OPS_LOG_E(context->GetNodeName(),
-                            "Non Split axis' dim value cannot be zero, but kDimValue is [%ld], eDimValue is [%ld], \
-nDimValue is [%ld]", xKDim_, eDimValue, weightNDim_), return GRAPH_FAILED);
+                            "Non split axis' dim value cannot be zero, but kDimValue is [%ld], eDimValue is [%ld], \
+nDimValue is [%ld].", xKDim_, eDimValue, weightNDim_), return GRAPH_FAILED);
     } else {
         OPS_CHECK(xMDim_ == 0 || weightNDim_ == 0,
                   OPS_LOG_E(context->GetNodeName(),
-                            "Non Split axis' dim value cannot be zero but mDimValue is [%ld], nDimValue is [%ld]",
+                            "Non split axis' dim value cannot be zero but mDimValue is [%ld], nDimValue is [%ld].",
                             xMDim_, weightNDim_), return GRAPH_FAILED);
     }
     return GRAPH_SUCCESS;
@@ -126,21 +126,21 @@ graphStatus GroupedMatmulQuantChecker::CheckScenarioVaildForShape(const gert::In
     auto xSecondTensorShape = context->GetDynamicInputShape(GMM_INDEX_IN_X, 1);
     auto weightSecondTensorShape = context->GetDynamicInputShape(GMM_INDEX_IN_WEIGHT, 1);
     OPS_CHECK(IsNonEmpty(xSecondTensorShape),
-              OPS_LOG_E(context->GetNodeName(), "Only support single/single/single Scenario for now, but the second \
-tensor of tensor list x is not empty"), return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "Only support single/single/single scenario for now, but the second \
+tensor of tensor list x is not empty."), return GRAPH_FAILED);
     OPS_CHECK(IsNonEmpty(weightSecondTensorShape),
-              OPS_LOG_E(context->GetNodeName(), "Only support single/single/single Scenario for now, but the second \
-tensor of tensor list weight is not empty"), return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "Only support single/single/single scenario for now, but the second \
+tensor of tensor list weight is not empty."), return GRAPH_FAILED);
     // check split item value vaild
     OPS_CHECK(gmmAttrs.splitItem != GMM_X_SEPARATED && gmmAttrs.splitItem != GMM_NO_SEPARATED,
-              OPS_LOG_E(context->GetNodeName(), "Invalid splitItem, which can only be one of 2/3, but it is [%ld]",
+              OPS_LOG_E(context->GetNodeName(), "Invalid splitItem, which can only be one of 2/3, but it is [%ld].",
                         gmmAttrs.splitItem), return GRAPH_FAILED);
     OPS_CHECK(gmmAttrs.groupType != GMM_SPLIT_M && gmmAttrs.groupType != GMM_SPLIT_K,
-              OPS_LOG_E(context->GetNodeName(), "Invalid groupType, which can only be one of 0/2, but it is [%ld]",
+              OPS_LOG_E(context->GetNodeName(), "Invalid groupType, which can only be one of 0/2, but it is [%ld].",
                         gmmAttrs.groupType), return GRAPH_FAILED);
     // check activation is null
     OPS_CHECK(gmmAttrs.activeType != static_cast<int64_t>(GMMActType::GMM_ACT_TYPE_NONE),
-              OPS_LOG_E(context->GetNodeName(), "Activation function not support in quant mode now."),
+              OPS_LOG_E(context->GetNodeName(), "Activation function is not supported in quant mode now."),
               return GRAPH_FAILED);
     // non split axis cannot be empty tensor
     OPS_CHECK(CheckNotZeroValueForNoneSplitAxis(context, gmmAttrs) != GRAPH_SUCCESS,
@@ -155,13 +155,13 @@ graphStatus GroupedMatmulQuantChecker::CheckFormatVaild(const gert::InferShapeCo
     OPS_LOG_E_IF_NULL("xDesc", xDesc, return ge::GRAPH_FAILED);
     const auto xFormat = xDesc->GetOriginFormat();
     OPS_CHECK(xFormat != ge::FORMAT_ND && xFormat != ge::FORMAT_NCL,
-              OPS_LOG_E(context->GetNodeName(), "Format of X only support ND or NCL for now, but now is [%s]",
+              OPS_LOG_E(context->GetNodeName(), "Format of X only support ND or NCL for now, but now is [%s].",
                         ge::TypeUtils::FormatToAscendString(xFormat).GetString()), return GRAPH_FAILED);
     const auto weightDesc = context->GetDynamicInputDesc(GMM_INDEX_IN_WEIGHT, 0);
     OPS_LOG_E_IF_NULL("weightDesc", weightDesc, return ge::GRAPH_FAILED);
     const auto weightFormat = weightDesc->GetOriginFormat();
     OPS_CHECK(weightFormat != ge::FORMAT_ND && weightFormat != ge::FORMAT_NCL,
-              OPS_LOG_E(context->GetNodeName(), "Format of Weight only support ND or NCL for now, but now is [%s]",
+              OPS_LOG_E(context->GetNodeName(), "Format of Weight only support ND or NCL for now, but now is [%s].",
                         ge::TypeUtils::FormatToAscendString(weightFormat).GetString()), return GRAPH_FAILED);
     return GRAPH_SUCCESS;
 }
@@ -173,12 +173,12 @@ graphStatus GroupedMatmulQuantChecker::CheckShapeForBias(const gert::InferShapeC
         size_t biasDimNum = biasShape->GetDimNum();
         OPS_CHECK(biasDimNum != 2,
                   OPS_LOG_E(context->GetNodeName(),
-                            "When bias is not null, its dim should be 2, but the actual is [%zu]", biasDimNum),
+                            "When bias is not null, its dim should be 2, but the actual is [%zu].", biasDimNum),
                   return GRAPH_FAILED);
         OPS_CHECK(
             biasShape->GetDim(0) != groupNum_ || biasShape->GetDim(1) != static_cast<int64_t>(weightNDim_),
             OPS_LOG_E(context->GetNodeName(),
-                      "The shape of bias should be (g, n), which is ([%ld], [%ld]), but the actual is ([%ld], [%ld])",
+                      "The shape of bias should be (g, n), which is ([%ld], [%ld]), but the actual is ([%ld], [%ld]).",
                       groupNum_, weightNDim_, biasShape->GetDim(0), biasShape->GetDim(1)),
             return GRAPH_FAILED);
     }
@@ -221,15 +221,15 @@ graphStatus GroupedMatmulQuantChecker::CheckShapeForQuantParam(const gert::Infer
         OPS_CHECK(
             scaleShape->GetDim(0) != groupNum_,
             OPS_LOG_E(context->GetNodeName(),
-                      "The 1st dim value of scale should be g [%ld] and 2nd dim value of scale should be 1 or n[%ld] \
-but the actual 1st dim value is [%ld], and the 2nd dim value is [%ld].",
+                      "The 1st dim value of scale should be g[%ld] and 2nd dim value of scale should be 1 or n[%ld] \
+, but the actual 1st dim value is [%ld], and the 2nd dim value is [%ld].",
                       groupNum_, weightNDim_, scaleShape->GetDim(0), scaleShape->GetDim(1)), return GRAPH_FAILED);
     } else {
         OPS_CHECK(
             scaleShape->GetDim(0) != groupNum_ && (scaleShape->GetDim(1) != 1 || scaleShape->GetDim(1) != weightNDim_),
             OPS_LOG_E(context->GetNodeName(),
-                      "The 1st dim value of scale should be g [%ld] and 2nd dim value of scale should be 1 or n[%ld] \
-but the actual 1st dim value is [%ld], and the 2nd dim value is [%ld].",
+                      "The 1st dim value of scale should be g[%ld] and 2nd dim value of scale should be 1 or n[%ld] \
+, but the actual 1st dim value is [%ld], and the 2nd dim value is [%ld].",
                       groupNum_, weightNDim_, scaleShape->GetDim(0), scaleShape->GetDim(1)), return GRAPH_FAILED);
     }
 
@@ -293,7 +293,7 @@ graphStatus GroupedMatmulQuantChecker::CheckShapeVaild(const gert::InferShapeCon
               xKDim_, weightKDim_), return GRAPH_FAILED);
     groupNum_ = groupListShape->GetDim(0);
     OPS_CHECK(CheckShapeForGrouplist(context, groupListShape) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "CheckShapeForQuantParam failed"), return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "CheckShapeForQuantParam failed."), return GRAPH_FAILED);
     if (gmmAttrs.groupType == GMM_SPLIT_M) {
         OPS_CHECK(xdimNum_ != 2 && weightdimNum_ != 3,
                   OPS_LOG_E(context->GetNodeName(),
@@ -312,10 +312,10 @@ but the actual x dim num is [%zu], actual weight dim num is [%zu].",
 but the actual x dim num is [%zu], actual weight dim num is [%zu].", xdimNum_, weightdimNum_), return GRAPH_FAILED);
     }
     OPS_CHECK(CheckShapeForBias(context) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "CheckShapeForBias failed"), return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "CheckShapeForBias failed."), return GRAPH_FAILED);
 
     OPS_CHECK(CheckShapeForQuantParam(context, gmmAttrs) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "CheckShapeForQuantParam failed"), return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "CheckShapeForQuantParam failed."), return GRAPH_FAILED);
 
     return GRAPH_SUCCESS;
 }
@@ -328,10 +328,10 @@ graphStatus GroupedMatmulQuantChecker::CheckShape(const gert::InferShapeContext 
     }
 
     OPS_CHECK(CheckScenarioVaildForShape(context, commonUtil.attrsInfo) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "Check Scenario failed"), return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "CheckScenarioVaildForShape failed."), return GRAPH_FAILED);
     OPS_CHECK(CheckShapeVaild(context, commonUtil.attrsInfo) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "Check Shape failed"), return GRAPH_FAILED);
-    OPS_CHECK(CheckFormatVaild(context) != GRAPH_SUCCESS, OPS_LOG_E(context->GetNodeName(), "Check Format failed"),
+              OPS_LOG_E(context->GetNodeName(), "CheckShapeVaild failed."), return GRAPH_FAILED);
+    OPS_CHECK(CheckFormatVaild(context) != GRAPH_SUCCESS, OPS_LOG_E(context->GetNodeName(), "CheckFormatVaild failed."),
               return GRAPH_FAILED);
     return GRAPH_SUCCESS;
 }
@@ -381,9 +381,9 @@ graphStatus GroupedMatmulQuantChecker::CheckDtype(const gert::InferDataTypeConte
                                                        const GroupedMatmulCommonUtil &commonUtil)
 {
     OPS_CHECK(CheckDtypeVaild(context) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "Check Dtype failed"), return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "CheckDtypeVaild failed."), return GRAPH_FAILED);
     OPS_CHECK(CheckScenarioVaildForDtype(context, commonUtil.attrsInfo) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "Check Scenario failed"), return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "CheckScenarioVaildForDtype failed."), return GRAPH_FAILED);
     return GRAPH_SUCCESS;
 }
 
@@ -395,7 +395,7 @@ graphStatus GroupedMatmulQuantChecker::InferOutDtype(gert::InferDataTypeContext 
     auto it = GMM_OUTPUT_DTYPE_MAP.find(*outputDtype);
     OPS_CHECK(it == GMM_OUTPUT_DTYPE_MAP.end(),
               OPS_LOG_E(context->GetNodeName(), "The output dtype should be int8, bfloat16, int32, float16 or float32 \
-, but the actual output dtype is [%s]",
+, but the actual output dtype is [%s].",
               ge::TypeUtils::DataTypeToAscendString(yDtype).GetString()), return GRAPH_FAILED);
     yDtype = it->second;
     context->SetOutputDataType(GMM_INDEX_OUT_Y, yDtype);
