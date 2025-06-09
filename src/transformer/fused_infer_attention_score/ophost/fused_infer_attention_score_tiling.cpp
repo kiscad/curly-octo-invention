@@ -94,8 +94,8 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
     contextKeyParams.antiquantScaleShape = context->GetOptionalInputShape(ANTIQUANT_SCALE_INDEX);
     contextKeyParams.antiquantOffsetShape = context->GetOptionalInputShape(ANTIQUANT_OFFSET_INDEX);
     contextKeyParams.blockTableShape = context->GetOptionalInputShape(BLOCK_TABLE_INDEX);
-    contextKeyParams.queryRope = context->GetOutputShape(QUERY_ROPE_INDEX);
-    contextKeyParams.keyRope = context->GetOutputShape(KEY_ROPE_INDEX);
+    contextKeyParams.queryRope = context->GetOptionalInputShape(QUERY_ROPE_INDEX);
+    contextKeyParams.keyRope = context->GetOptionalInputShape(KEY_ROPE_INDEX);
     contextKeyParams.outputShape = context->GetOutputShape(ATTENTION_OUT_INDEX);
     contextKeyParams.lseoutputShape = context->GetOutputShape(SOFTMAX_LSE_INDEX);
 

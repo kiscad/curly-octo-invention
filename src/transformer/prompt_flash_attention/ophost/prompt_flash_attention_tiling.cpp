@@ -3142,6 +3142,8 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
     const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
+    const gert::StorageShape* queryRopeShape = contextKeyParams.queryRope;
+    const gert::StorageShape* keyRopeShape = contextKeyParams.keyRope;
     uint32_t queryT = GetTFromInputShape(queryShape);
     uint32_t keyT = GetTFromInputShape(keyShape);
     uint32_t valueT = GetTFromInputShape(valueShape);
@@ -3158,7 +3160,7 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, keyT(%u) and valueT(%u) must be equal to the last element of actualSeqenceLengthKV(%ld)", keyT, valueT, lastSeqLenKV),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF((queryT > TLIMIT) || (keyT > TLIMIT) || (valueT > TLIMIT),
-               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, T cannot be greater than 65536(64K), queryT=%u, keyT=%u, valueT=%u", queryT, keyT, valueT),
+               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, T cannot be greater than 1048576(1M), queryT=%u, keyT=%u, valueT=%u", queryT, keyT, valueT),
                return ge::GRAPH_FAILED);
     uint32_t queryN = GetNFromInputShape(queryShape);
     uint32_t keyN = GetNFromInputShape(keyShape);
@@ -3172,9 +3174,18 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     uint32_t queryD = queryShape->GetStorageShape().GetDim(THIRD_DIM);
     uint32_t keyD = keyShape->GetStorageShape().GetDim(THIRD_DIM);
     uint32_t valueD = valueShape->GetStorageShape().GetDim(THIRD_DIM);
-    OPS_ERR_IF((queryD != D_SIZE_192 && queryD != D_SIZE_128) || (keyD != D_SIZE_192 && keyD != D_SIZE_128) || ((valueD != D_SIZE_192) && (valueD != D_SIZE_128)),
-               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, queryD(%u) or keyD(%u) must be 192/128, valueD(%u) must be 192/128!", queryD, keyD, valueD),
-               return ge::GRAPH_FAILED);
+    if ((queryRopeShape != nullptr) && (keyRopeShape != nullptr)) {
+        uint32_t queryRopeD = queryRopeShape->GetStorageShape().GetDim(THIRD_DIM);
+        uint32_t keyRopeD = keyRopeShape->GetStorageShape().GetDim(THIRD_DIM);
+        OPS_ERR_IF((queryD != D_SIZE_128) || (keyD != D_SIZE_128) || (valueD != D_SIZE_128) || (queryRopeD != D_SIZE_64) || (keyRopeD != D_SIZE_64),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, 
+                   "When layout is TND and queryRope/keyRope is not nullptr, queryRopeD(%u)/keyRopeD(%u) must be 64, queryD(%u)/keyD(%u)/valueD(%u) must be 128!", 
+                   queryRopeD, keyRopeD, queryD, keyD, valueD), return ge::GRAPH_FAILED);
+    } else {
+        OPS_ERR_IF((queryD != D_SIZE_192) || (keyD != D_SIZE_192) || ((valueD != D_SIZE_192) && (valueD != D_SIZE_128)),
+                   OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, queryD(%u) or keyD(%u) must be 192, valueD(%u) must be 192/128!", queryD, keyD, valueD),
+                   return ge::GRAPH_FAILED);
+    }
     OPS_ERR_IF(contextKeyParams.inputDataType != ge::DT_BF16,
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is TND, inputDataType should be bf16"),
                return ge::GRAPH_FAILED);

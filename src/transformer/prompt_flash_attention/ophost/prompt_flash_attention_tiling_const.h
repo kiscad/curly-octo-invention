@@ -38,6 +38,7 @@ constexpr uint32_t N_SIZE_64 = 64;
 constexpr uint32_t N_SIZE_128 = 128;
 constexpr uint32_t D_SIZE_192 = 192;
 constexpr uint32_t D_SIZE_128 = 128;
+constexpr uint32_t D_SIZE_64 = 64;
 constexpr int HIGH_PRECISION = 0;
 constexpr int HIGH_PERFORMANCE = 1;
 constexpr int APPROXIMATE_COMPUTATION = 4;
