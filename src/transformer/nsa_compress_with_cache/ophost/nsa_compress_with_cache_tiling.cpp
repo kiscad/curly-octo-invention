@@ -46,7 +46,7 @@ static bool IsEmptyInput(gert::TilingContext *context)
     OPS_LOG_E_IF_NULL(context, inputShape, return false)
     auto weightShape = context->GetInputShape(WEIGHT_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, weightShape, return false)
-    auto outputCacheShape = context->GetOutputShape(OUTPUT_CACHE_INPUT_INDEX);
+    auto outputCacheShape = context->GetInputShape(OUTPUT_CACHE_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, outputCacheShape, return false)
 
     int64_t inputShapeSize = inputShape->GetStorageShape().GetShapeSize();

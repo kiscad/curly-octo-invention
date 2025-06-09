@@ -40,6 +40,8 @@ static const size_t UB_BLOCK_BYTES = 32UL;
 static const size_t MAX_CORE_NUM = 50UL;
 static const size_t FP32_NUM_PER_UB_BLOCK = 8UL;
 static const size_t TOKEN_NUM_PER_TILE = 8UL;
+static const size_t MAX_COMPRESS_BLOCK_SIZE = 64UL;
+static const size_t MAX_ODD_HEAD_SIZE = 50UL;
 
 static const size_t WEIGHT_INIT_FLAG_DOUBLE_BROADCAST = 0UL;
 static const size_t WEIGHT_INIT_FLAG_TILE_BROADCAST = 1UL;
@@ -52,6 +54,7 @@ static const size_t SAL_BIT_8 = 8UL;
 static const size_t SAL_BIT_16 = 16UL;
 
 static const size_t NUM_2 = 2UL;
+static const size_t BUF_NUM_OFFSET = 10UL;
 
 class NsaCompressWithCacheTiling : public TilingBaseClass {
 public:
@@ -159,21 +162,46 @@ protected:
         headDim = inputShape->GetStorageShape().GetDim(DIM_NUM_3);
         outTokenNum = outputCacheShape->GetStorageShape().GetDim(DIM_NUM_0);
         OPS_ERR_IF(headNum != weightShape->GetStorageShape().GetDim(DIM_NUM_1),
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "2rd dim of weight should equal to headNum."), return false);
+                   OPS_REPORT_VECTOR_INNER_ERR(
+                       opName, "2nd dim of weight should equal to headNum, but got weight.shape[1]=%ld and headNum=%u",
+                       weightShape->GetStorageShape().GetDim(DIM_NUM_1), headNum),
+                   return false);
 
         OPS_ERR_IF(compressBlockSize != weightShape->GetStorageShape().GetDim(DIM_NUM_0),
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "1rd dim of weight should equal to compressBlockSize."),
+                   OPS_REPORT_VECTOR_INNER_ERR(opName,
+                                               "1st dim of weight should equal to compressBlockSize, but got "
+                                               "weight.shape[0]=%ld and compressBlockSize=%u",
+                                               weightShape->GetStorageShape().GetDim(DIM_NUM_0), compressBlockSize),
                    return false);
 
-        OPS_ERR_IF(headNum != outputCacheShape->GetStorageShape().GetDim(DIM_NUM_1),
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "2rd dim of outputCache should equal to headNum."),
-                   return false);
-        OPS_ERR_IF(headDim != outputCacheShape->GetStorageShape().GetDim(DIM_NUM_2),
-                   OPS_REPORT_VECTOR_INNER_ERR(opName, "3rd dim of outputCache should equal to headDim."),
-                   return false);
+        OPS_ERR_IF(
+            headNum != outputCacheShape->GetStorageShape().GetDim(DIM_NUM_1),
+            OPS_REPORT_VECTOR_INNER_ERR(
+                opName,
+                "2nd dim of outputCache should equal to headNum, but got outputCache.shape[1]=%ld and headNum=%u",
+                outputCacheShape->GetStorageShape().GetDim(DIM_NUM_1), headNum),
+            return false);
+        OPS_ERR_IF(
+            headDim != outputCacheShape->GetStorageShape().GetDim(DIM_NUM_2),
+            OPS_REPORT_VECTOR_INNER_ERR(
+                opName,
+                "3rd dim of outputCache should equal to headDim, but got outputCache.shape[2]=%ld and headDim=%u",
+                outputCacheShape->GetStorageShape().GetDim(DIM_NUM_1), headDim),
+            return false);
 
-        OPS_ERR_IF(headDim % DIM_ALIGN != 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "headDim should be divisible by 16 ."),
+        OPS_ERR_IF(
+            headDim % DIM_ALIGN != 0,
+            OPS_REPORT_VECTOR_INNER_ERR(opName, "headDim should be divisible by 16 , but got headDim=%u", headDim),
+            return false);
+
+        OPS_ERR_IF(compressBlockSize > MAX_COMPRESS_BLOCK_SIZE,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "do not support compressBlockSize larger than 64."),
                    return false);
+        OPS_ERR_IF(headNum == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "headNum can not be 0!"), return false);
+        OPS_ERR_IF(headNum > MAX_COMPRESS_BLOCK_SIZE,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "do not support headNum larger than 64."), return false);
+        OPS_ERR_IF(headNum > MAX_ODD_HEAD_SIZE && headNum % 2 == 1,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "do not support odd headNum larger than 50."), return false);
 
         return true;
     }
@@ -200,39 +228,38 @@ protected:
         compressBatchSize = 0;
         for (int64_t i = 0; i < actSeqLenShape.GetDim(DIM_NUM_0); ++i) {
             if (value[i] >= compressBlockSize && (value[i] - compressBlockSize) % compressStride == 0) {
+                compressBatchList[compressBatchSize] = i;
                 compressBatchSize++;
             }
         }
-        if (compressBatchSize == 0)
-            isEmpty = true;
-        else
-            isEmpty = false;
     }
 
-    uint32_t GetFullBroadcastByteSize()
+    uint32_t GetFullBroadcastByteSize(uint32_t buf_num)
     {
         uint32_t kvQueSize = TOKEN_NUM_PER_TILE * headDim * headNum;
         uint32_t weightQueSize = compressBlockSize * headDim;
         uint32_t inputQueSize = kvQueSize > weightQueSize ? kvQueSize : weightQueSize;
-        return inputQueSize * mInputDtypeBytes + kvQueSize * (mCalcTypeBytes + mCalcTypeBytes) +
-               (compressBlockSize / TOKEN_NUM_PER_TILE) * headDim * headNum * mCalcTypeBytes +
-               compressBlockSize * headNum * mCalcTypeBytes + headNum * headDim * mInputDtypeBytes;
+        return (inputQueSize * mInputDtypeBytes + kvQueSize * (mCalcTypeBytes + mCalcTypeBytes) +
+                (compressBlockSize / TOKEN_NUM_PER_TILE) * headDim * headNum * mCalcTypeBytes +
+                headNum * headDim * mInputDtypeBytes) *
+                   buf_num +
+               compressBlockSize * headNum * mCalcTypeBytes;
     }
 
-    uint32_t GetDoubleBroadcastByteSize(uint32_t headNumPerCore)
+    uint32_t GetDoubleBroadcastByteSize(uint32_t headNumPerCore, uint32_t buf_num)
     {
         if (headNumPerCore == 0) {
             return ubSize + 1;
-        }
-        else {
+        } else {
             uint32_t kvQueSize = TOKEN_NUM_PER_TILE * headNumPerCore * headDim;
             uint32_t weightQueSize = compressBlockSize * headDim;
             uint32_t inputQueSize = kvQueSize > weightQueSize ? kvQueSize : weightQueSize;
-            return mInputDtypeBytes * inputQueSize + kvQueSize * (mCalcTypeBytes + mCalcTypeBytes) +
-                   (compressBlockSize / TOKEN_NUM_PER_TILE) * headNumPerCore * headDim * mCalcTypeBytes +
-                   compressBlockSize * headNum * mCalcTypeBytes +
-                   compressBlockSize * headNum * (FP32_NUM_PER_UB_BLOCK / headNumPerCore) * mCalcTypeBytes +
-                   TOKEN_NUM_PER_TILE * UB_BLOCK_BYTES + headNumPerCore * headDim * mInputDtypeBytes;
+            return (mInputDtypeBytes * inputQueSize + kvQueSize * (mCalcTypeBytes + mCalcTypeBytes) +
+                    (compressBlockSize / TOKEN_NUM_PER_TILE) * headNumPerCore * headDim * mCalcTypeBytes +
+                    compressBlockSize * headNum * (FP32_NUM_PER_UB_BLOCK / headNumPerCore) * mCalcTypeBytes +
+                    TOKEN_NUM_PER_TILE * UB_BLOCK_BYTES + headNumPerCore * headDim * mInputDtypeBytes) *
+                       buf_num +
+                   compressBlockSize * headNum * mCalcTypeBytes;
         }
     }
 
@@ -298,20 +325,38 @@ protected:
     ge::graphStatus getHeadsNumPerCore()
     {
         headsNumPerCore = 0;
-        if (GetFullBroadcastByteSize() < ubSize) {
+        isDoublebuffer = 0;
+        if (GetFullBroadcastByteSize(1) < ubSize) {
             headsNumPerCore = headNum;
+            if (GetFullBroadcastByteSize(NUM_2) < ubSize) {
+                isDoublebuffer = 1;
+            }
             weightInitFlag = WEIGHT_INIT_FLAG_FULL_BROADCAST;
         } else {
             weightInitFlag = WEIGHT_INIT_FLAG_DOUBLE_BROADCAST;
-            if (headNum % SAL_BIT_8 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_8) < ubSize) {
+            if (headNum % SAL_BIT_8 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_8, 1) < ubSize) {
                 weightInitFlag = WEIGHT_INIT_FLAG_TILE_BROADCAST;
                 headsNumPerCore = FP32_NUM_PER_UB_BLOCK;
-            } else if (headNum % SAL_BIT_4 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_4) < ubSize) {
+                if (GetDoubleBroadcastByteSize(SAL_BIT_8, NUM_2) < ubSize) {
+                    isDoublebuffer = 1;
+                }
+            } else if (headNum % SAL_BIT_4 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_4, 1) < ubSize) {
                 headsNumPerCore = SAL_BIT_4;
-            } else if (headNum % SAL_BIT_2 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_2) < ubSize) {
+                if (GetDoubleBroadcastByteSize(SAL_BIT_4, NUM_2) < ubSize) {
+                    isDoublebuffer = 1;
+                }
+            } else if (headNum % SAL_BIT_2 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_2, 1) < ubSize) {
                 headsNumPerCore = SAL_BIT_2;
-            } else if (headNum % SAL_BIT_1 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_1) < ubSize) {
+                if (GetDoubleBroadcastByteSize(SAL_BIT_2, NUM_2) < ubSize) {
+                    isDoublebuffer = 1;
+                }
+            } else if (headNum % SAL_BIT_1 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_1, 1) < ubSize) {
                 headsNumPerCore = SAL_BIT_1;
+                if (GetDoubleBroadcastByteSize(SAL_BIT_1, NUM_2) < ubSize) {
+                    isDoublebuffer = 1;
+                }
+            } else {
+                headsNumPerCore = 0;
             }
             OPS_ERR_IF(headsNumPerCore == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "input too large."),
                        return ge::GRAPH_FAILED);
@@ -380,6 +425,15 @@ protected:
     // 3、计算数据切分TilingData
     ge::graphStatus DoOpTiling() override
     {
+        isEmpty = false;
+        if (compressBatchSize == 0) {
+            isEmpty = true;
+            isDoublebuffer = false;
+            tilingData.set_isEmpty(isEmpty);
+            blockDim = 1;
+            weightInitFlag = WEIGHT_INIT_FLAG_TILE_BROADCAST;
+            return ge::GRAPH_SUCCESS;
+        }
         getHeadsNumPerCore();
         coresNumPerCompress = (headsNumPerCore == 0) ? 0 : (headNum / headsNumPerCore);
         uint32_t totalBlockDim = coresNumPerCompress * compressBatchSize;
@@ -387,6 +441,7 @@ protected:
         uint32_t tailHeadNum = totalBlockDim - headNumPerRealCore * aivNum;
         uint32_t repeatNumList[MAX_CORE_NUM];
         uint32_t coreStartHeadIdx[MAX_CORE_NUM];
+        uint32_t coreStartBatchIdx[MAX_CORE_NUM];
         tokenRepeatCount = compressBlockSize / TOKEN_NUM_PER_TILE;
         coreStartHeadIdx[0] = 0;
         for (uint32_t i = 0; i < aivNum; i++) {
@@ -398,17 +453,24 @@ protected:
             }
             coreStartHeadIdx[i + 1] = coreStartHeadIdx[i] + repeatNumList[i];
         }
-        for (uint32_t i = 0; i < aivNum; i++) {
+        for (uint32_t i = 0; i <= aivNum; i++) {
             coreStartHeadIdx[i] *= headsNumPerCore;
         }
+
         if (totalBlockDim < aivNum)
             blockDim = totalBlockDim;
         else
             blockDim = aivNum;
+        for (uint32_t i = 0; i < blockDim; i++) {
+            if (coreStartHeadIdx[i] / headNum < MAX_BATCH_SIZE)
+                coreStartBatchIdx[i] = compressBatchList[coreStartHeadIdx[i] / headNum];
+        }
+        if (compressBatchSize < MAX_BATCH_SIZE)
+            coreStartBatchIdx[blockDim] = compressBatchList[compressBatchSize - 1];
         alignReduceSize = getCeilPower2(tokenRepeatCount) / NUM_2;
 
         setTilingData();
-        tilingData.set_repeatNumList(repeatNumList);
+        tilingData.set_coreStartBatchIdxList(coreStartBatchIdx);
         tilingData.set_coreStartHeadIdxList(coreStartHeadIdx);
         return ge::GRAPH_SUCCESS;
     };
@@ -427,7 +489,7 @@ protected:
         if (kvDtype == ge::DT_FLOAT16) {
             is_fp16 = 1;
         }
-        return weightInitFlag * NUM_2 + is_fp16;
+        return isDoublebuffer * BUF_NUM_OFFSET + weightInitFlag * NUM_2 + is_fp16;
     };
     // 6、计算Workspace 大小
     ge::graphStatus GetWorkspaceSize() override
@@ -441,8 +503,6 @@ protected:
     // 7、保存Tiling数据
     ge::graphStatus PostTiling() override
     {
-        if (isEmpty)
-            blockDim = 1;
         context_->SetBlockDim(blockDim);
         tilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
         context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
@@ -474,10 +534,12 @@ protected:
     uint32_t totalOutSeqLen;
     uint32_t outTokenNum;
     uint32_t isEmpty;
+    uint32_t isDoublebuffer;
     uint32_t alignReduceSize;
     uint32_t headsNumPerCore;
     uint32_t coresNumPerCompress;
     uint32_t tokenRepeatCount;
+    uint32_t compressBatchList[MAX_BATCH_SIZE];
     uint8_t actSeqLenExistFlag = 0;
     uint8_t blockTableExistFlag = 0;
     uint8_t inputLayoutExitFlag = 0;

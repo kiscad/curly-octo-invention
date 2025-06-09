@@ -19,7 +19,14 @@ constexpr uint32_t FP32_NUM_PER_UB_REPEAT = 64;
 constexpr uint32_t FP16_NUM_PER_UB_BLOCK = 16;
 constexpr uint32_t NUM_2 = 2;
 
-template <typename T>
+#define INVOKE_NCWC_GENERAL_OP_IMPL(templateClass, ...)                                                                \
+    do {                                                                                                               \
+        templateClass<__VA_ARGS__> op;                                                                                 \
+        op.Init(input, weight, slotMapping, output_cache_ref, act_seq_len, block_table, &tiling_data);                 \
+        op.Process();                                                                                                  \
+    } while (0)
+
+template <typename T, uint32_t buf_num>
 class KernelNsaCompressWithCacheBase {
 public:
     __aicore__ inline KernelNsaCompressWithCacheBase()
@@ -33,12 +40,14 @@ protected:
     {
         this->tilingData = tilingData;
         this->blockIdx = AscendC::GetBlockIdx();
-        this->repeatNum = this->tilingData->repeatNumList[this->blockIdx];
         this->coreStartHeadIdx = this->tilingData->coreStartHeadIdxList[this->blockIdx];
+        this->repeatNum = (tilingData->coreStartHeadIdxList[this->blockIdx + 1] - this->coreStartHeadIdx) /
+                          tilingData->headsNumPerCore;
+        this->startBatchIdx = tilingData->coreStartBatchIdxList[this->blockIdx];
+        this->endBatchIdx = tilingData->coreStartBatchIdxList[this->blockIdx + 1];
 
-        uint32_t kvCalcBufSize =
+        kvCalcBufSize =
             (tilingData->tokenNumPerTile + tilingData->tokenRepeatCount) * tilingData->compressKvCacheSizePerCore;
-
         this->kvCacheGm.SetGlobalBuffer((__gm__ T *)kv_cache, this->tilingData->kvCacheSize);
         this->weightGm.SetGlobalBuffer((__gm__ T *)weight, this->tilingData->weightSize);
         this->slotMappingGm.SetGlobalBuffer((__gm__ int32_t *)slot_mapping, this->tilingData->batchSize);
@@ -48,22 +57,23 @@ protected:
         uint32_t inQueueSize = tilingData->kvCacheSizePerCore > tilingData->weightSize ?
                                    tilingData->kvCacheSizePerCore :
                                    tilingData->weightSize;
-        this->pipe.InitBuffer(this->inQueue, 1, inQueueSize * sizeof(T));
-        this->pipe.InitBuffer(this->outQueue, 1, this->tilingData->compressKvCacheSizePerCore * sizeof(T));
-        this->pipe.InitBuffer(this->kvCalcBuf, kvCalcBufSize * sizeof(float));
+        this->pipe.InitBuffer(this->inQueue, buf_num, inQueueSize * sizeof(T));
+        this->pipe.InitBuffer(this->outQueue, buf_num, this->tilingData->compressKvCacheSizePerCore * sizeof(T));
+        this->pipe.InitBuffer(this->kvCalcBuf, buf_num * kvCalcBufSize * sizeof(float));
     }
 
     __aicore__ inline void InitActSeqLen()
     {
-        uint32_t idx = 0;
-        for (uint32_t i = 0; i < tilingData->batchSize; i++) {
+        uint32_t idx = coreStartHeadIdx / tilingData->headNum;
+        compressBatchIdxList[idx++] = startBatchIdx;
+        for (uint32_t i = startBatchIdx + 1; i < endBatchIdx; i++) {
             int64_t curSeqLen = actSeqLenGm.GetValue(i);
             if (curSeqLen >= tilingData->compressBlockSize &&
                 (curSeqLen - tilingData->compressBlockSize) % tilingData->compressStride == 0) {
-                compressBatchIdxList[idx] = i;
-                idx += 1;
+                compressBatchIdxList[idx++] = i;
             }
         }
+        compressBatchIdxList[idx] = endBatchIdx;
     }
 
     __aicore__ inline void InitWeight()
@@ -81,6 +91,7 @@ protected:
 
     __aicore__ inline void InitOffset(uint32_t idx)
     {
+        pingPongIdx = idx % buf_num;
         uint32_t totalHeadIdx = coreStartHeadIdx + idx * tilingData->headsNumPerCore;
         uint32_t compressBatchIdx = totalHeadIdx / tilingData->headNum;
         headIdx = totalHeadIdx - compressBatchIdx * tilingData->headNum;
@@ -96,7 +107,7 @@ protected:
         pageBlockUnitOffset = tilingData->pageBlockSize * tilingData->headNum * tilingData->headDim;
         AscendC::LocalTensor<T> kvCacheLocal = inQueue.AllocTensor<T>();
         uint32_t curTokenIdx = seqLenStartidx + tileIdx * this->tilingData->tokenNumPerTile;
-        int32_t curBlockPageIdx = curTokenIdx / tilingData->pageBlockSize;
+        uint64_t curBlockPageIdx = curTokenIdx / tilingData->pageBlockSize;
         uint32_t curPageOffset =
             (curTokenIdx - curBlockPageIdx * tilingData->pageBlockSize) * tilingData->headNum * tilingData->headDim;
 
@@ -136,12 +147,14 @@ protected:
         AscendC::LocalTensor<T> kvCacheLocal = inQueue.DeQue<T>();
         // cast fp16 to fp32
         AscendC::LocalTensor<float> castKvCacheLocal = kvCalcBuf.template GetWithOffset<float>(
-            tilingData->kvCacheSizePerCore, tilingData->compressKvCacheSizePerCore * sizeof(float) * repeatIdx);
+            tilingData->kvCacheSizePerCore,
+            (tilingData->compressKvCacheSizePerCore * repeatIdx + kvCalcBufSize * pingPongIdx) * sizeof(float));
         AscendC::Cast(castKvCacheLocal, kvCacheLocal, AscendC::RoundMode::CAST_NONE, tilingData->kvCacheSizePerCore);
         pipe_barrier(PIPE_V);
         inQueue.FreeTensor(kvCacheLocal);
 
-        AscendC::LocalTensor<float> broadcastWeightLocal = broadcastWeightBuf.template Get<float>();
+        AscendC::LocalTensor<float> broadcastWeightLocal =
+            broadcastWeightBuf.template Get<float>()[this->tilingData->weightSizePerCore * this->pingPongIdx];
 
         // elem-wise mul & reduce
         AscendC::Mul(castKvCacheLocal, castKvCacheLocal, broadcastWeightLocal, tilingData->kvCacheSizePerCore);
@@ -151,7 +164,7 @@ protected:
 
     __aicore__ inline void ComputeReduce()
     {
-        AscendC::LocalTensor<float> castKvCacheLocal = kvCalcBuf.template Get<float>();
+        AscendC::LocalTensor<float> castKvCacheLocal = kvCalcBuf.template Get<float>()[kvCalcBufSize * pingPongIdx];
 
         // reduce
         ReduceBlock(castKvCacheLocal, this->tilingData->tokenRepeatCount, tilingData->alignReduceSize);
@@ -195,6 +208,10 @@ protected:
     uint32_t tileWeightLen;
     uint32_t tileWeighttOffset;
     uint32_t seqLenStartidx;
+    uint32_t startBatchIdx;
+    uint32_t endBatchIdx;
+    uint32_t pingPongIdx;
+    uint32_t kvCalcBufSize;
 
     uint32_t blockIdx;
     uint32_t batchIdx;
@@ -217,8 +234,8 @@ protected:
     const NsaCompressWithCacheTilingData *__restrict tilingData;
 }; // namespace NsaCompressWithCacheBasetemplate<typenameT>class KernelNsaCompressWithCacheBase
 
-template <typename T>
-class KernelNsaCompressWithCacheDoubleBroadcast : public KernelNsaCompressWithCacheBase<T> {
+template <typename T, uint32_t buf_num>
+class KernelNsaCompressWithCacheDoubleBroadcast : public KernelNsaCompressWithCacheBase<T, buf_num> {
 public:
     __aicore__ inline KernelNsaCompressWithCacheDoubleBroadcast()
     {
@@ -249,9 +266,9 @@ public:
             this->tilingData->tokenNumPerTile * this->tilingData->headsNumPerCore * this->firstBroadCastSize;
 
         this->pipe.InitBuffer(this->castWeightBuf, (this->castWeightLen) * sizeof(float));
-        this->pipe.InitBuffer(this->firstBroadCastWeightBuf, (this->firstBroadcastWeightLen) * sizeof(float));
-        this->pipe.InitBuffer(this->tileWeightBuf, (this->tileWeightLen) * sizeof(float));
-        this->pipe.InitBuffer(this->broadcastWeightBuf, (this->broadcastWeightLen) * sizeof(float));
+        this->pipe.InitBuffer(this->firstBroadCastWeightBuf, buf_num * (this->firstBroadcastWeightLen) * sizeof(float));
+        this->pipe.InitBuffer(this->tileWeightBuf, buf_num * (this->tileWeightLen) * sizeof(float));
+        this->pipe.InitBuffer(this->broadcastWeightBuf, buf_num * (this->broadcastWeightLen) * sizeof(float));
 
         this->InitActSeqLen();
     }
@@ -276,15 +293,18 @@ protected:
         // 取全量weight
         AscendC::LocalTensor<float> castWeightCalcLocal = this->castWeightBuf.template Get<float>();
         // 第一次广播
-        AscendC::LocalTensor<float> firstBroadcastWeightLocal = this->firstBroadCastWeightBuf.template Get<float>();
+        AscendC::LocalTensor<float> firstBroadcastWeightLocal =
+            this->firstBroadCastWeightBuf.template Get<float>()[this->firstBroadcastWeightLen * this->pingPongIdx];
         AscendC::LocalTensor<uint8_t> tempLocal = this->broadcastWeightBuf.template Get<uint8_t>();
         AscendC::BroadCast<float, BROADCAST_DIM_SIZE_2, BROADCAST_DIM_NUM_1>(
             firstBroadcastWeightLocal, castWeightCalcLocal, this->firstBroadCastWeightShape, this->weightShape,
             tempLocal);
         pipe_barrier(PIPE_V);
         // 跳读数据，切分headNum
-        AscendC::LocalTensor<float> tileWeightCalcLocal = tileWeightBuf.template Get<float>();
-        AscendC::LocalTensor<float> broadcastWeightLocal = this->broadcastWeightBuf.template Get<float>();
+        AscendC::LocalTensor<float> tileWeightCalcLocal =
+            tileWeightBuf.template Get<float>()[this->tileWeightLen * this->pingPongIdx];
+        AscendC::LocalTensor<float> broadcastWeightLocal =
+            this->broadcastWeightBuf.template Get<float>()[this->broadcastWeightLen * this->pingPongIdx];
         AscendC::Copy(tileWeightCalcLocal,
                       firstBroadcastWeightLocal[tile_idx * this->tilingData->tokenNumPerTile *
                                                     this->tilingData->headNum * this->firstBroadCastSize +
@@ -309,8 +329,8 @@ protected:
     AscendC::TBuf<AscendC::TPosition::VECCALC> tileWeightBuf;
 };
 
-template <typename T>
-class KernelNsaCompressWithCacheTileBroadcast : public KernelNsaCompressWithCacheBase<T> {
+template <typename T, uint32_t buf_num>
+class KernelNsaCompressWithCacheTileBroadcast : public KernelNsaCompressWithCacheBase<T, buf_num> {
 public:
     __aicore__ inline KernelNsaCompressWithCacheTileBroadcast()
     {
@@ -328,8 +348,8 @@ public:
 
         this->tileWeightLen = this->tiledweightShape[0];
         this->pipe.InitBuffer(this->castWeightBuf, this->tilingData->weightSize * sizeof(float));
-        this->pipe.InitBuffer(this->broadcastWeightBuf, this->tilingData->weightSizePerCore * sizeof(float));
-        this->pipe.InitBuffer(this->tileWeightBuf, this->tileWeightLen * sizeof(float));
+        this->pipe.InitBuffer(this->broadcastWeightBuf, buf_num * this->tilingData->weightSizePerCore * sizeof(float));
+        this->pipe.InitBuffer(this->tileWeightBuf, buf_num * this->tileWeightLen * sizeof(float));
         this->InitActSeqLen();
     }
 
@@ -354,7 +374,8 @@ protected:
         // 取全量weight
         AscendC::LocalTensor<float> castWeightCalcLocal = this->castWeightBuf.template Get<float>();
         // 跳读数据，切分headNum
-        AscendC::LocalTensor<float> tileWeightCalcLocal = this->tileWeightBuf.template Get<float>();
+        AscendC::LocalTensor<float> tileWeightCalcLocal =
+            this->tileWeightBuf.template Get<float>()[this->tileWeightLen * this->pingPongIdx];
         AscendC::Copy(tileWeightCalcLocal,
                       castWeightCalcLocal[tile_idx * this->tilingData->tokenNumPerTile * this->tilingData->headNum +
                                           this->headIdx],
@@ -364,7 +385,8 @@ protected:
                        static_cast<uint16_t>(FP32_NUM_PER_UB_BLOCK * this->tilingData->coresNumPerCompress)});
         pipe_barrier(PIPE_V);
         // 二次广播
-        AscendC::LocalTensor<float> broadcastWeightLocal = this->broadcastWeightBuf.template Get<float>();
+        AscendC::LocalTensor<float> broadcastWeightLocal =
+            this->broadcastWeightBuf.template Get<float>()[this->tilingData->weightSizePerCore * this->pingPongIdx];
         AscendC::BroadCast<float, BROADCAST_DIM_SIZE_2, BROADCAST_DIM_NUM_1>(
             broadcastWeightLocal, tileWeightCalcLocal, this->finalBroadCastWeightShape, this->tiledweightShape);
         pipe_barrier(PIPE_V);
@@ -375,8 +397,8 @@ protected:
     AscendC::TBuf<AscendC::TPosition::VECCALC> tileWeightBuf;
 };
 
-template <typename T>
-class KernelNsaCompressWithCacheFullBroadcast : public KernelNsaCompressWithCacheBase<T> {
+template <typename T, uint32_t buf_num>
+class KernelNsaCompressWithCacheFullBroadcast : public KernelNsaCompressWithCacheBase<T, buf_num> {
 public:
     __aicore__ inline KernelNsaCompressWithCacheFullBroadcast()
     {
@@ -396,7 +418,7 @@ public:
 
         this->pipe.InitBuffer(this->castWeightBuf,
                               this->tilingData->compressBlockSize * this->tilingData->headNum * sizeof(float));
-        this->pipe.InitBuffer(this->broadcastWeightBuf, this->tilingData->weightSizePerCore * sizeof(float));
+        this->pipe.InitBuffer(this->broadcastWeightBuf, buf_num * this->tilingData->weightSizePerCore * sizeof(float));
 
         this->InitActSeqLen();
     }
@@ -420,7 +442,8 @@ protected:
     __aicore__ inline void InitWeightFullBroadCast(uint32_t tile_idx)
     {
         AscendC::LocalTensor<float> castWeightCalcLocal = this->castWeightBuf.template Get<float>();
-        AscendC::LocalTensor<float> broadcastWeightLocal = this->broadcastWeightBuf.template Get<float>();
+        AscendC::LocalTensor<float> broadcastWeightLocal =
+            this->broadcastWeightBuf.template Get<float>()[this->tilingData->weightSizePerCore * this->pingPongIdx];
         AscendC::BroadCast<float, BROADCAST_DIM_SIZE_2, BROADCAST_DIM_NUM_1>(
             broadcastWeightLocal,
             castWeightCalcLocal[tile_idx * this->tilingData->tokenNumPerTile * this->tilingData->headNum],
@@ -443,28 +466,28 @@ extern "C" __global__ __aicore__ void nsa_compress_with_cache(GM_ADDR input, GM_
         return;
     }
     if (TILING_KEY_IS(0)) {
-        NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast<bfloat16_t> op;
-        op.Init(input, weight, slotMapping, output_cache_ref, act_seq_len, block_table, &tiling_data);
-        op.Process();
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, bfloat16_t, 1);
     } else if (TILING_KEY_IS(1)) {
-        NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast<half> op;
-        op.Init(input, weight, slotMapping, output_cache_ref, act_seq_len, block_table, &tiling_data);
-        op.Process();
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, half, 1);
     } else if (TILING_KEY_IS(2)) {
-        NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast<bfloat16_t> op;
-        op.Init(input, weight, slotMapping, output_cache_ref, act_seq_len, block_table, &tiling_data);
-        op.Process();
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, bfloat16_t, 1);
     } else if (TILING_KEY_IS(3)) {
-        NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast<half> op;
-        op.Init(input, weight, slotMapping, output_cache_ref, act_seq_len, block_table, &tiling_data);
-        op.Process();
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, half, 1);
     } else if (TILING_KEY_IS(4)) {
-        NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast<bfloat16_t> op;
-        op.Init(input, weight, slotMapping, output_cache_ref, act_seq_len, block_table, &tiling_data);
-        op.Process();
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, bfloat16_t, 1);
     } else if (TILING_KEY_IS(5)) {
-        NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast<half> op;
-        op.Init(input, weight, slotMapping, output_cache_ref, act_seq_len, block_table, &tiling_data);
-        op.Process();
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, half, 1);
+    } else if (TILING_KEY_IS(10)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, bfloat16_t, 2);
+    } else if (TILING_KEY_IS(11)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, half, 2);
+    } else if (TILING_KEY_IS(12)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, bfloat16_t, 2);
+    } else if (TILING_KEY_IS(13)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, half, 2);
+    } else if (TILING_KEY_IS(14)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, bfloat16_t, 2);
+    } else if (TILING_KEY_IS(15)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, half, 2);
     }
 }
