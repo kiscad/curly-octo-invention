@@ -72,6 +72,7 @@ constexpr uint64_t TILING_KEY_QUANT_2VECTOR_TRANS_W = 5;
 constexpr uint64_t TILING_KEY_A16W8_MSD = 6;
 constexpr uint64_t TILING_KEY_A16W8_MSD_TRANS_W = 7;
 constexpr uint64_t TILING_KEY_A8W4_MSD = 8;
+constexpr uint64_t TILING_KEY_A8W4_MSD_NEW = 12;
 constexpr uint64_t TILING_KEY_A8W8_SPARSE_M = 9;
 constexpr uint64_t TILING_KEY_A8W8_SPARSE_M_TRANS_W = 10;
 constexpr uint64_t ATTR_INDEX_SPLIT_ITEM = 0;
@@ -104,6 +105,13 @@ constexpr uint32_t A3_AIC_NUM = 24;
 const std::map<std::array<int64_t, 4>, std::array<int64_t, 2>> A8W8_PRETILING_WHITE_LIST = {   // used for A8W8 preTiling, by experiment
     {{576, 7168, 4096, 0}, {128, 512}},
     {{576, 2048, 7168, 1}, {96, 1792}}
+};
+
+const std::map<std::array<int64_t, 5>, int64_t> A8W4_PRETILING_WHITE_LIST = {   // used for A8W4 preTiling, by experiment
+#ifdef TESTS_UT_OPS_TEST_CI_PR
+    {{1, 16, 256, 512, 1}, 1},
+#endif
+    {{256, 1024, 512, 32768, 1}, 1}
 };
 
 template <typename T1, typename T2>

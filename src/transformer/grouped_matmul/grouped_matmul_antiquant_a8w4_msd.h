@@ -30,18 +30,18 @@ namespace GROUPED_MATMUL{
 using namespace matmul;
 using namespace AscendC;
 
-#define DTYPE_PERTOKEN_SCALE_A8W4MSD float
-#define DTYPE_BIAS_A8W4MSD float
+using DTYPE_PERTOKEN_SCALE_A8W4MSD = float;
+using DTYPE_BIAS_A8W4MSD = float;
 
 #ifdef GMM_ANTI_QUANT_A8W4_MSD_OUT_BF16
-    #define DTYPE_Y_A8W4MSD bfloat16_t
+    using DTYPE_Y_A8W4MSD = bfloat16_t;
 #else
-    #define DTYPE_Y_A8W4MSD half
+    using DTYPE_Y_A8W4MSD = half;
 #endif
 
-#define DTYPE_X_DEV_A8W4MSD int4b_t
-#define DTYPE_WEIGHT_DEV_A8W4MSD int4b_t
-#define DTYPE_SCALE_DEV_A8W4MSD uint64_t
+using DTYPE_X_DEV_A8W4MSD = int4b_t;
+using DTYPE_WEIGHT_DEV_A8W4MSD = int4b_t;
+using DTYPE_SCALE_DEV_A8W4MSD = uint64_t;
 
 constexpr uint64_t SYNC_AIV_TO_AIC = 3;
 constexpr uint64_t SYNC_AIC_TO_AIV = 5;

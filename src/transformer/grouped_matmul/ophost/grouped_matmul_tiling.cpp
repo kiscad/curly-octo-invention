@@ -1035,6 +1035,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       constexpr uint32_t UBRESTBYTES = 9 * 32 * 256;  // for vector compute
       constexpr uint32_t TWO = 2;
       constexpr uint32_t EIGHT = 8;
+      constexpr uint32_t FIVE = 5;
       uint32_t singleN = 256;
       uint32_t singleM = 128;
       auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
@@ -1044,13 +1045,17 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
         return ge::GRAPH_FAILED;
       }
 
-      uint32_t usedCoreNum_ = aicNum;
-      uint32_t n = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(TWO);
-      uint32_t k = context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(1);
-      uint32_t m = context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(0);
-      uint32_t quantGroupNum = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1);
+      const uint32_t usedCoreNum_ = aicNum;
+      const uint32_t n = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(TWO);
+      const uint32_t k = context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(1);
+      const uint32_t m = context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(0);
+      const uint32_t groupNum = context->GetDynamicInputTensor(WEIGHT_INDEX, 0)->GetStorageShape().GetDim(0);
+      const uint32_t quantGroupNum = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1);
+      std::array<int64_t, FIVE> mKNList = {groupNum, m, k, n, wNZ}; // 5: input shape info size
+      const int is_in_a8w4_white_list = A8W4_PRETILING_WHITE_LIST.count(mKNList);
+
       tilingData.gmmBaseParams.set_coreNum(usedCoreNum_);
-      tilingData.gmmBaseParams.set_groupNum(context->GetDynamicInputTensor(WEIGHT_INDEX, 0)->GetStorageShape().GetDim(0));
+      tilingData.gmmBaseParams.set_groupNum(groupNum);
       tilingData.gmmBaseParams.set_totalInGroup(m);
       tilingData.gmmBaseParams.set_k(k);
       tilingData.gmmBaseParams.set_n(n);
@@ -1059,13 +1064,18 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       tilingData.gmmBaseParams.set_ubRestBytes(UBRESTBYTES);
       tilingData.gmmBaseParams.set_parallNum(cvParallNum);
       tilingData.gmmBaseParams.set_quantGroupNum(quantGroupNum);
-      tilingData.gmmBaseParams.set_m(context->GetDynamicInputTensor(X_INDEX, 0)->GetStorageShape().GetDim(0));
+      tilingData.gmmBaseParams.set_m(m);
       context->SetBlockDim(aicNum);
 
       //GEMM Tiling
       constexpr uint32_t A8W4_MSD_BASE_M = 16;
+      constexpr uint32_t A8W4_MSD_BASE_M_NEW = 32;
       constexpr uint32_t A8W4_MSD_BASE_K = 256;
+#ifndef TESTS_UT_OPS_TEST_CI_PR
       constexpr uint32_t A8W4_MSD_BASE_N = 512;
+#else
+      constexpr uint32_t A8W4_MSD_BASE_N = 256;
+#endif
       matmul_tiling::PlatformInfo platformInfo;
       InitPlatformInfo(compileInfoPtr, platformInfo);
       matmul_tiling::MultiCoreMatmulTiling mm(platformInfo);
@@ -1077,8 +1087,13 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       }
       mm.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT16);
       mm.SetBias(false);
-      mm.SetOrgShape(A8W4_MSD_BASE_M, n, k);
-      mm.SetShape(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, k);
+      if (is_in_a8w4_white_list) {
+        mm.SetOrgShape(A8W4_MSD_BASE_M_NEW, n, k);
+        mm.SetShape(A8W4_MSD_BASE_M_NEW, n, k);
+      } else {
+        mm.SetOrgShape(A8W4_MSD_BASE_M, n, k);
+        mm.SetShape(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, k);
+      }
       mm.SetFixSplit(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, A8W4_MSD_BASE_K);
       if (mm.GetTiling(tilingData.mmTilingData) == -1){
         return ge::GRAPH_FAILED;
@@ -1095,17 +1110,31 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
         return ge::GRAPH_FAILED;
       }
       constexpr uint32_t FOUR = 4;
-      tilingData.mmTilingData.set_dbL0C(1);  // disable double buffer for LOC
-      tilingData.mmTilingData.set_stepKa(FOUR);  // set precomputed mmStepKa
-      tilingData.mmTilingData.set_stepKb(FOUR);  // set precomputed mmStepKb
-      tilingData.mmTilingData.set_depthA1(EIGHT);  // set precomputed mmDepthA1
-      tilingData.mmTilingData.set_depthB1(EIGHT);  // set precomputed mmDepthB1
-      tilingData.mmTilingData.set_stepM(1);  // set precomputed stepM
-      tilingData.mmTilingData.set_stepN(1);  // set precomputed stepN
+      if (is_in_a8w4_white_list) {
+#ifndef TESTS_UT_OPS_TEST_CI_PR
+        tilingData.mmTilingData.set_dbL0B(1);  // disable double buffer for LOB
+        tilingData.mmTilingData.set_stepKa(EIGHT);  // set precomputed mmStepKa
+        tilingData.mmTilingData.set_stepKb(TWO);  // set precomputed mmStepKb
+        tilingData.mmTilingData.set_depthA1(EIGHT);  // set precomputed mmDepthA1
+        tilingData.mmTilingData.set_depthB1(FOUR);  // set precomputed mmDepthB1
+        tilingData.mmTilingData.set_baseK(A8W4_MSD_BASE_K);
+#endif
+      } else {
+        tilingData.mmTilingData.set_dbL0C(1);  // disable double buffer for LOC
+        tilingData.mmTilingData.set_stepKa(FOUR);  // set precomputed mmStepKa
+        tilingData.mmTilingData.set_stepKb(FOUR);  // set precomputed mmStepKb
+        tilingData.mmTilingData.set_depthA1(EIGHT);  // set precomputed mmDepthA1
+        tilingData.mmTilingData.set_depthB1(EIGHT);  // set precomputed mmDepthB1
+        tilingData.mmTilingData.set_stepM(1);  // set precomputed stepM
+        tilingData.mmTilingData.set_stepN(1);  // set precomputed stepN
+      }
       OPS_LOG_I(context->GetNodeName(), "GMM_tiling: baseM is %d, baseK is %d, baseN is %d.", A8W4_MSD_BASE_M, A8W4_MSD_BASE_K, A8W4_MSD_BASE_N);
-
       context->SetScheduleMode(1);  // set as batchmod for template using SyncAll
-      context->SetTilingKey(TILING_KEY_A8W4_MSD);
+      if (is_in_a8w4_white_list) {
+        context->SetTilingKey(TILING_KEY_A8W4_MSD_NEW);
+      } else {
+        context->SetTilingKey(TILING_KEY_A8W4_MSD);
+      }
 
       tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
       context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
@@ -1113,7 +1142,11 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       size_t* workspaces = context->GetWorkspaceSizes(1);  // get second variable
       OPS_LOG_E_IF_NULL(context, workspaces, return ge::GRAPH_FAILED);  // check workspaces is not null
       workspaces[0] = SYS_WORKSPACE_SIZE;  // default size
-      workspaces[0] += (cvParallNum * aicNum * singleN * singleM * sizeof(int32_t) * EIGHT);
+      if (is_in_a8w4_white_list) {
+        workspaces[0] += (cvParallNum * aicNum * A8W4_MSD_BASE_M * A8W4_MSD_BASE_N * sizeof(short)) * TWO;
+      } else {
+        workspaces[0] += (cvParallNum * aicNum * singleN * singleM * sizeof(int32_t) * EIGHT);
+      }
       return ge::GRAPH_SUCCESS;
   }
 

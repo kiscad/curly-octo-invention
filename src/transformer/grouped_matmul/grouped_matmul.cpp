@@ -52,6 +52,7 @@ static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_4 = {3, 512};
 #include "grouped_matmul_antiquant_a16w8_msd.h"
 #include "grouped_matmul_antiquant_a8w4_msd_pre.h"
 #include "grouped_matmul_antiquant_a8w4_msd.h"
+#include "grouped_matmul_antiquant_a8w4_msd_new.h"
 #include "grouped_matmul_quant_mixcore.h"
 #include "grouped_matmul_pre_tiling.h"
 #endif
@@ -75,6 +76,12 @@ constexpr MatmulConfig matmulCFG = CFG_MDL;
 
 #if defined(GMM_ANTI_QUANT_A8W4_MSD)
 constexpr MatmulConfig A8W4_GMM_CFG_MDL = GetNormalConfig();
+constexpr auto GetMmCFG() { 
+    auto CFG = CFG_MDL;
+    CFG.isPartialOutput = true;
+    return CFG;
+}
+constexpr MatmulConfig A8W4_GMM_CFG_MDL_NEW = GetMmCFG();
 #endif
 
 template <bool trans = false>
@@ -370,6 +377,9 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
     if (TILING_KEY_IS(8)) {  // antiquant msd
         KERNEL_TASK_TYPE(8, KERNEL_TYPE_MIX_AIC_1_2);
         GMM_CV_SPLIT_IMP_A8W4_MSD(GMMA8W4MSDCompute, A8W4_GMM_CFG_MDL);
+    } else if (TILING_KEY_IS(12)) {  // antiquant msd
+        KERNEL_TASK_TYPE(12, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_CV_SPLIT_IMP_A8W4_MSD(GMMA8W4MSDComputeNew, A8W4_GMM_CFG_MDL_NEW);
     }
 #elif defined(GMM_ANTI_QUANT)
     if (TILING_KEY_IS(0)) {
