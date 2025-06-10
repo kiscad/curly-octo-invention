@@ -65,6 +65,13 @@ constexpr int64_t L1_CUSTOM_S_500 = 500;
 constexpr int64_t L1_CUSTOM_D128_S2MAX = 640;
 constexpr int64_t L1_CUSTOM_NUM_4 = 4;
 constexpr int64_t L1_CUSTOM_NUM_8 = 8;
+constexpr int64_t S_MAX = 8192;
+constexpr int64_t B_1 = 1;
+constexpr int64_t B_6 = 6;
+constexpr int64_t N2_1 = 1;
+constexpr int64_t N2_8 = 8;
+constexpr int64_t G_4 = 4;
+constexpr int64_t SPARSE_MODE_3 = 3;
 
 const char* templateNameBn2 = "FlashAttentionScoreGradTilingS1s2Bn2";
 const std::vector<gert::Shape> MODULE1_TEMPLATE_SUPPORTED_SHAPE = {
@@ -109,6 +116,18 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::IsCapable()
     if (td_.opInfo.get_B() * td_.opInfo.get_N2() < static_cast<int64_t>(aicoreParams_.blockDim) &&
         (td_.opInfo.get_S1() > SAMEAB_MIN_S_THRESHOLD || td_.opInfo.get_S2() > SAMEAB_MIN_S_THRESHOLD)) {
         OPS_LOG_I(context_, "BN2 is less than coreNum, S1s2Bn2 cannot enable full core.");
+        return false;
+    }
+
+    bool isTnd = tmpData_.layout == static_cast<uint32_t>(InputLayout::TND);
+    float keep_prob = td_.opInfo.get_keepProb();
+    float epsilon = 1e-10f;
+    auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
+    if (isTnd && (td_.opInfo.get_D() == L1_CUSTOM_D_128) && (td_.opInfo.get_B() >= B_1) && (td_.opInfo.get_B() <= B_6) &&
+        (td_.opInfo.get_N2() >= N2_1) && (td_.opInfo.get_N2() <= N2_8) && (td_.opInfo.get_G() >= G_4) &&
+        (tmpData_.t1 == tmpData_.t2) && (td_.opInfo.get_sparseMode() == SPARSE_MODE_3) &&
+        (1.0f - keep_prob < epsilon) && (td_.opInfo.get_preTokens() > S_MAX) &&
+        (td_.opInfo.get_nextTokens() == 0) && (pseShape == nullptr)) {
         return false;
     }
 

@@ -621,7 +621,29 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
                     {2,2,2},                                        /* ActualSeqQTensorData */
                     {2,0,0}),                                       /* ActualSeqKVTensorData */
             FaCase::kTilingTemplatePriority_Invalid                 /* TilingTemplatePriority */
-            )
+        ),
+    FagCase("Fag_UnpaddedAttention_Case_022", true,                 /* CaseName, Enable */
+            "",                                                     /* DebugInfo */
+            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                   ExpectInfo(false,                                /* ExpectSuccess */
+                              11011000000123456789UL,        /* ExpectTilingKey */
+                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            FaParam(1, 1, 4, 512, 512, 128,                          /* B, N2, G, S1, S2, D */
+                    ge::DataType::DT_FLOAT16, LayoutType::TND,        /* Dtype, Layout */
+                    0.08838f, 1.0f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
+                    1, 3,                                           /* InnerPrecise, SparseMode */
+                    PseShapeType::NONE,                             /* PseShapeType */
+                    DropMaskShapeType::NONE,                        /* DropMaskShapeType */
+                    PaddingMaskShapeType::NONE,                    /* PaddingMaskShapeType */
+                    AttenMaskShapeType::S1_S2,                      /* AttentionMaskShapeType */
+                    ge::DataType::DT_BOOL,                          /* AttentionMaskDtype */
+                    PrefixShapeType::NONE,                          /* PrefixShapeType */
+                    {},                                             /* PrefixTensorData */
+                    {512},                                         /* ActualSeqQLenList */
+                    {512}),                                        /* ActualSeqKVLenList */
+    
+            FagCase::kTemplatePriority_Tnd_Mla /* TilingTemplatePriority */
+        )
 
 );
 INSTANTIATE_TEST_SUITE_P(Fag, Ts_Fag_Ascend910B2_UnpaddedAttention, Tc_Fag_UnpaddedAttention_BatchCase);

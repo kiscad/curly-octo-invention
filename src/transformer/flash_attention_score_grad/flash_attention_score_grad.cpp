@@ -34,6 +34,7 @@ using namespace AscendC;
 #include "flash_attention_score_grad_ngs1s2_bn.h"
 #include "flash_attention_score_grad_bngs1s2_b.h"
 #include "flash_attention_score_grad_s1s2_bn2gs1s2_sab.h"
+#include "flash_attention_score_grad_mla.h"
 
 constexpr MatmulConfig MM_CFG_EXCEED = GetNormalConfig(true);
 constexpr MatmulConfig MM_CFG_NORMAL = GetNormalConfig(false);
@@ -930,6 +931,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
     TILING_KEY_IS(10000000000110123099UL);
     TILING_KEY_IS(10000000000110133099UL);
     TILING_KEY_IS(10000000000111113099UL);
+    TILING_KEY_IS(11011000000123456789UL);
     // -----------------------SameAB start---------------------------------
     // normal sameAB
     #if TILING_KEY_VAR == 10000001000111003434UL
@@ -3037,6 +3039,16 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                MM_NZ_OUT_FORMAT, MM_NZ_OUT_FORMAT, S1TemplateType::NotAligned,
                                                S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
+    #elif TILING_KEY_VAR == 11011000000123456789UL
+        pipeIn.Destroy();
+        KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
+        GET_TILING_DATA_WITH_STRUCT(FlashAttentionGradMlaTilingData, mla_tiling_data, tiling_data);
+        const FlashAttentionGradMlaTilingData *__restrict mlaTilingData = &mla_tiling_data;
+
+        FlashAttentionScoreGradMla<half, FlashAttentionGradMlaTilingData> opMla;
+        opMla.Init(actual_seq_qlen, actual_seq_kvlen, mlaTilingData);
+        opMla.Process(query, key ,value, dy, atten_mask, softmax_max, softmax_sum, attention_in, dq, dk, dv, user, mlaTilingData);
+        return;
     #endif
         // -----------------------4.1 end---------------------------------
 #endif
@@ -3529,6 +3541,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
     TILING_KEY_IS(10000000333010132099UL);
     TILING_KEY_IS(10000000311010132099UL);
     TILING_KEY_IS(10000000411010132099UL);
+    TILING_KEY_IS(11011000000123456788UL);
     // L1 custom sameAB
     #if TILING_KEY_VAR == 10005111011000022434UL
         // attention_mask:0, pse:0, drop:0, mm_out:nz
@@ -5992,6 +6005,16 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         INVOKE_FAG_GENERAL_S1S2_BNGS1S2_B_IMPL(bfloat16_t, LayoutMode::BSNGD, BSNGD, MM_CFG_NORMAL,
                                                MM_NZ_OUT_FORMAT, MM_ND_OUT_NOALIGN, S1TemplateType::Aligned16,
                                                S2TemplateType::Aligned16, DTemplateType::NotAligned88);
+        return;
+    #elif TILING_KEY_VAR == 11011000000123456788UL
+        pipeIn.Destroy();
+        KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
+        GET_TILING_DATA_WITH_STRUCT(FlashAttentionGradMlaTilingData, mla_tiling_data, tiling_data);
+        const FlashAttentionGradMlaTilingData *__restrict mlaTilingData = &mla_tiling_data;
+
+        FlashAttentionScoreGradMla<bfloat16_t, FlashAttentionGradMlaTilingData> opMla;
+        opMla.Init(actual_seq_qlen, actual_seq_kvlen, mlaTilingData);
+        opMla.Process(query, key ,value, dy, atten_mask, softmax_max, softmax_sum, attention_in, dq, dk, dv, user, mlaTilingData);
         return;
     #endif
         // -----------------------4.1 end---------------------------------
