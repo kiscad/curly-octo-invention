@@ -279,7 +279,7 @@ __aicore__ inline void NsaCompressAttentionVarLenScoreSameAB<layOutType, hasAtte
     extraInfo.s2RealSize = extraInfo.s2Size;
     extraInfo.s2AlignedSize = CeilDiv(extraInfo.s2RealSize, 32 / sizeof(INPUT_T)) * (32 / sizeof(INPUT_T));
 
-    extraInfo.s2RealSizeAlign64 = extraInfo.s2AlignedSize;
+    extraInfo.s2RealSizeAlign32 = extraInfo.s2AlignedSize;
 
     extraInfo.vec1MaxG = this->vecMaxG;
     extraInfo.vec1LoopCountG = CeilDiv(this->gSize, extraInfo.vec1MaxG); // g内循环

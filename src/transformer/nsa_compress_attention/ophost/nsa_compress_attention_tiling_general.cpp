@@ -750,7 +750,6 @@ void NsaCompressAttentionTilingBase::SetImportanceScoreParams()
     uint64_t splitS2 = aicoreParams_.ubSize / (sizeof(float) * s1VecBasicBlock * gSize * 2 + (s1VecBasicBlock * gSize / isM * (sizeof(float) + maskDT)));      // s2方向可以加载的列数
     uint64_t s2ScoreLoopTimes = (splitS2 - S2PerScore) / isM + 1;                                       // s2方向基本块需要loop的次数
     uint64_t s2ScoreLoopLen = s2ScoreLoopTimes * isM + isN - 1;                                         // s2方向基本块一次加载的长度
-    s2ScoreLoopLen = std::min(s2ScoreLoopLen, uint64_t(s2Size));
     s2ScoreLoopLen = s2ScoreLoopLen / FRACTAL_NUM * FRACTAL_NUM;                                        // datacopy 32B 对齐 且transpose 16 对齐
 
     uint64_t outerLoop = (s2ScoreLoopLen - S2PerScore) / isM + 1;
@@ -759,7 +758,6 @@ void NsaCompressAttentionTilingBase::SetImportanceScoreParams()
     uint64_t impScoreNums = CeilDiv(static_cast<uint64_t>(s2BasicBlock), isM);
     uint64_t s2Loop = CeilDiv(impScoreNums, outerLoop);
     uint64_t lastLoopLen = s2Size % (outerLoop * isM) + innerLoop - isM;
-    lastLoopLen = std::min(lastLoopLen, uint64_t(s2Size));
     lastLoopLen = (lastLoopLen + FRACTAL_NUM - 1) / FRACTAL_NUM * FRACTAL_NUM;
     uint64_t lastOuterLoop = impScoreNums - outerLoop*(s2Loop-1);
 
