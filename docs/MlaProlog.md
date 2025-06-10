@@ -95,10 +95,10 @@ shape格式字段含义：
   - weightDq（aclTensor\*，计算输入）：表示用于计算Query的下采样权重矩阵，对应公式中的$W^{DQ}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
   - weightUqQr（aclTensor\*，计算输入）：表示用于计算Query的上采样权重矩阵和Query的位置编码权重矩阵，对应公式中的$W^{UQ}$和$W^{QR}$，Device侧的aclTensor。其shape支持2维，格式为(Hcq,N*(D+Dr))，dtype支持BFLOAT16和INT8，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
     - 当weightUqQr为INT8类型时，weightUqQr是一个per-tensor的量化后的输入，表示当前为部分量化场景。
-      - 此时若kvCacheRef、kRCacheRef为BFLOAT16类型，对应输出为非量化输出，此时dequantScaleWUqQrOptional、smoothScalesCqOptional字段有效。
-      - 此时若kvCacheRef、kRCacheRef为INT8类型，对应输出为量化输出，此时dequantScaleWUqQrOptional、quantScaleCkvOptional、quantScaleCkrOptional、smoothScalesCqOptional字段有效。
+      - 此时若kvCacheRef、krCacheRef为BFLOAT16类型，对应输出为非量化输出，此时dequantScaleWUqQrOptional字段必须传入，smoothScalesCqOptional字段可选传入。
+      - 此时若kvCacheRef、krCacheRef为INT8类型，对应输出为量化输出，此时dequantScaleWUqQrOptional、quantScaleCkvOptional、quantScaleCkrOptional字段必须传入，smoothScalesCqOptional字段可选传入。
     - 当weightUqQr为BFLOAT16类型时，表示当前为非量化场景。
-      - 此时dequantScaleWUqQrOptional、quantScaleCkvOptional、quantScaleCkrOptional、smoothScalesCqOptional字段均无效。
+      - 此时dequantScaleWUqQrOptional、quantScaleCkvOptional、quantScaleCkrOptional、smoothScalesCqOptional字段不能传入（即为nullptr）。
   - weightUk（aclTensor\*，计算输入）：表示用于计算Key的上采样权重，对应公式中的$W^{UK}$，Device侧的aclTensor。其shape支持3维，格式为(N,D,Hckv)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
   - weightDkvKr（aclTensor\*，计算输入）：表示用于计算Key的下采样权重矩阵和Key的位置编码权重矩阵，对应公式中的$W^{DKV}$和$W^{KR}$，Device侧的aclTensor。其shape支持2维，格式为(He,Hckv+Dr)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持FRACTAL_NZ格式。
   - rmsnormGammaCq（aclTensor\*，计算输入）：表示计算$c^Q$的RmsNorm公式中的$\gamma$参数，Device侧的aclTensor。其shape支持1维，格式为(Hcq)，dtype支持BFLOAT16，[数据格式](common/数据格式.md)支持ND格式。
