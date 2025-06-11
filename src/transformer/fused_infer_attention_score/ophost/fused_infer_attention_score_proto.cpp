@@ -33,6 +33,7 @@ static constexpr uint32_t LAYOUT_BNSD_DIM_NUMS = 4;
 static constexpr uint32_t LAYOUT_BSND_DIM_NUMS = 4;
 static constexpr uint32_t LAYOUT_BNSD_BSND_DIM_NUMS = 4;
 static constexpr uint32_t LAYOUT_TND_DIM_NUMS = 3;
+static constexpr int32_t FIA_UNKNOWN_DIMS = -2;
 static constexpr uint32_t NUM_1 = 1;
 static constexpr uint32_t FIA_QUERY_INDEX = 0;
 static constexpr uint32_t FIA_KEY_INDEX = 1;
@@ -86,6 +87,16 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
 
     // set AttentionOut shape
     *attentionOutShape = *queryShape;
+
+    // UNKNOWN DIM
+    if ((queryShape->GetDimNum() == FIA_LAYOUT_DIM_NUMS_1) && (queryShape->GetDim(FIA_LAYOUT_DIM0) == FIA_UNKNOWN_DIMS)) {
+        attentionOutShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_1);
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = FIA_UNKNOWN_DIMS;
+        softmaxLseShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_1);
+        (*softmaxLseShape)[FIA_LAYOUT_DIM0] = FIA_UNKNOWN_DIMS;
+        return ge::GRAPH_SUCCESS;
+    }
+
     if (strcmp(inputLayoutPtr, "SH") == 0) {
         if (queryShape->GetDimNum() != LAYOUT_SH_DIM_NUMS) {
             OPS_LOG_E(context->GetNodeName(), "Layout SH, queryDims(%zu) must be 2!", queryShape->GetDimNum());
@@ -228,7 +239,7 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
         (*softmaxLseShape)[FIA_LAYOUT_DIM0] = NUM_1;
     }
     OPS_LOG_D(context->GetNodeName(), "FusedInferAttentionScore InferShape end.");
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
 }
 
 static ge::graphStatus InferDataTypeFusedInferAttentionScore(gert::InferDataTypeContext *context)

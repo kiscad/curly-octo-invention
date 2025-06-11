@@ -25,6 +25,8 @@ static constexpr uint32_t IFA_LAYOUT_DIM1 = 1;
 static constexpr uint32_t IFA_LAYOUT_DIM2 = 2;
 static constexpr uint32_t IFA_LAYOUT_DIM3 = 3;
 static constexpr uint32_t IFA_QUERY_INDEX = 0;
+static constexpr int32_t IFA_UNKNOWN_DIMS = -2;
+static constexpr uint32_t IFA_DIM_NUMS_1 = 1;
 static constexpr uint32_t IFA_LAYOUT_SH_DIMS = 2;
 static constexpr uint32_t IFA_LAYOUT_BSH_DIMS = 3;
 static constexpr uint32_t IFA_LAYOUT_NSD_DIMS = 3;
@@ -47,6 +49,16 @@ static ge::graphStatus InferShapeIncreFlashAttention(gert::InferShapeContext *co
     // attentionOut
     gert::Shape *attentionOutShape = context->GetOutputShape(IFA_ATTENTION_OUT_INDEX);
     OPS_LOG_E_IF_NULL(context, attentionOutShape, return ge::GRAPH_FAILED)
+
+    // Set output shape
+    *attentionOutShape = *queryShape;
+
+    // UNKNOWN DIM
+    if ((queryShape->GetDimNum() == IFA_DIM_NUMS_1) && (queryShape->GetDim(IFA_LAYOUT_DIM0) == IFA_UNKNOWN_DIMS)) {
+        attentionOutShape->SetDimNum(IFA_DIM_NUMS_1);
+        (*attentionOutShape)[IFA_LAYOUT_DIM0] = IFA_UNKNOWN_DIMS;
+        return ge::GRAPH_SUCCESS;
+    }
 
     // Get attr
     auto attrs = context->GetAttrs();
@@ -85,10 +97,8 @@ static ge::graphStatus InferShapeIncreFlashAttention(gert::InferShapeContext *co
         return ge::GRAPH_FAILED;
     }
 
-    // Set output shape
-    *attentionOutShape = *queryShape;
     OPS_LOG_D(context->GetNodeName(), "IncreFlashAttention inferShape end.");
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
 }
 
 static ge::graphStatus InferDataTypeIncreFlashAttention(gert::InferDataTypeContext *context)
@@ -104,7 +114,7 @@ static ge::graphStatus InferDataTypeIncreFlashAttention(gert::InferDataTypeConte
     // attention_out, outidx:0
     context->SetOutputDataType(IFA_ATTENTION_OUT_INDEX, outputType);
     OPS_LOG_D(context->GetNodeName(), "IncreFlashAttention inferDataType end.");
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
 }
 
 IMPL_OP_INFERSHAPE(IncreFlashAttention)

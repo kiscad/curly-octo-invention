@@ -25,6 +25,8 @@ static constexpr uint32_t PFA_LAYOUT_DIM3 = 3;
 static constexpr uint32_t PFA_QUERY_INDEX = 0;
 static constexpr uint32_t PFA_KEY_INDEX = 1;
 static constexpr uint32_t PFA_VALUE_INDEX = 2;
+static constexpr int32_t PFA_UNKNOWN_DIMS = -2;
+static constexpr uint32_t PFA_DIM_NUMS_1 = 1;
 static constexpr uint32_t PFA_LAYOUT_BNSD_BSND_DIMS = 4;
 static constexpr uint32_t PFA_LAYOUT_TND_DIMS = 3;
 static constexpr uint32_t PFA_LAYOUT_SH_DIMS = 2;
@@ -55,6 +57,13 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *c
     OPS_LOG_E_IF_NULL(context, attentionOutShape, return ge::GRAPH_FAILED)
 
     *attentionOutShape = *queryShape;
+
+    // UNKNOWN DIM
+    if ((queryShape->GetDimNum() == PFA_DIM_NUMS_1) && (queryShape->GetDim(PFA_LAYOUT_DIM0) == PFA_UNKNOWN_DIMS)) {
+        attentionOutShape->SetDimNum(PFA_DIM_NUMS_1);
+        (*attentionOutShape)[PFA_LAYOUT_DIM0] = PFA_UNKNOWN_DIMS;
+        return ge::GRAPH_SUCCESS;
+    }
 
     // Get attr
     auto attrs = context->GetAttrs();
@@ -121,7 +130,7 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *c
     }
 
     OPS_LOG_D(context->GetNodeName(), "PromptFlashAttention inferShape end.");
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
 }
 
 static ge::graphStatus InferDataTypePromptFlashAttention(gert::InferDataTypeContext *context)
