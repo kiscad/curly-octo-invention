@@ -110,6 +110,7 @@ constexpr uint32_t NLIMIT = 256;      // n <= 256
 constexpr uint32_t SLIMIT = 20971520; // s, kvs <= 20MB
 constexpr uint32_t DLIMIT = 512;      // D <= 512
 constexpr uint32_t HLIMIT = 65535;    // warning: H <= 65536
+constexpr uint32_t TLIMIT = 1048576; // T <= 1M
 
 constexpr uint32_t MLA_QKD_SIZE = 192;
 constexpr uint32_t MLA_VD_SIZE = 128; // typical scene for PFA MLA, can be deleted after subsequent generalization.
@@ -224,7 +225,7 @@ int64_t GetMaxSeq(const gert::Tensor* actualSeqLength) {
 }
 
 bool PromptFlashAttentionTilingV2::SetShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* shape,
-    const std::string inputName, int64_t& b, int64_t& n, int64_t& s, int64_t& d, int64_t& h) const {
+    const std::string inputName, int64_t& b, int64_t& n, int64_t& s, int64_t& d, int64_t& h, int64_t& t) const {
     // when enablePA, k_v has two shapes:
     // 1. [>=blockNums, N, blockSize, D]
     // 2. [>=blockNums, blockSize, H]
@@ -269,6 +270,7 @@ bool PromptFlashAttentionTilingV2::SetShape(ContextParamsForPFATiling& contextKe
     } else if ((inputLayout == InputLayout::TND)) {
         b = static_cast<int64_t>(contextKeyParams.actualSeqenceLengthQ->GetShapeSize());
         s = (inputName == "query") ? GetMaxSeq(contextKeyParams.actualSeqenceLengthQ) : GetMaxSeq(contextKeyParams.actualSeqenceLengthKV);
+        t = shape->GetStorageShape().GetDim(0);
         n = shape->GetStorageShape().GetDim(1);
         d = shape->GetStorageShape().GetDim(2); // 2 for D dim
         h = n * d;
@@ -293,13 +295,12 @@ bool PromptFlashAttentionTilingV2::GetAndCheckShape(ContextParamsForPFATiling& c
     int64_t s = 0;
     int64_t d = 0;
     int64_t h = 0;
-    if (!SetShape(contextKeyParams, shape, sName, b, n, s, d, h)) {
+    int64_t t = 0;
+    if (!SetShape(contextKeyParams, shape, sName, b, n, s, d, h, t)) {
         return false;
     }
     OPS_ERR_IF((b > BLIMIT || b <= 0), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
         "batch size of %s should be less than or equal to %u and > 0, but batch size = %ld.", sName.c_str(), BLIMIT, b), return false);
-    OPS_ERR_IF((h > DLIMIT * NLIMIT || h <= 0), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-        "h size of %s should be less than or equal to %u and > 0, but h = %ld.", sName.c_str(), DLIMIT * NLIMIT, h), return false);
     OPS_ERR_IF((s <= 0), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
         "seq size of %s should > 0, but sequence size = %ld.", sName.c_str(), s), return false);
     if (s > SLIMIT) {
@@ -318,15 +319,20 @@ bool PromptFlashAttentionTilingV2::GetAndCheckShape(ContextParamsForPFATiling& c
         OPS_ERR_IF((d > DLIMIT || d <= 0), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "d size of %s should be less than or equal to %u and > 0, but d = %ld.", sName.c_str(), DLIMIT, d), return false);
     }
-    if (((inputLayout == InputLayout::TND) || (inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND)) && (h > HLIMIT)) {
-        OPS_LOG_W(contextKeyParams.opName, "h(%ld) size of %s should be less than or equal to 65535, "
-            "which may cause precision problem! Please use BNSD or BNSD_BSND instead.", h, sName.c_str());
+    if (((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND)) && (h > HLIMIT)) {
+        OPS_LOG_W(contextKeyParams.opName, "layout = %s, h(%ld) size of %s should be less than or equal to 65535, "
+            "which may cause precision problem! Please use BNSD or BNSD_BSND instead.", contextKeyParams.layout, h, sName.c_str());
     }
+    OPS_ERR_IF((inputLayout == InputLayout::TND) && (t > TLIMIT || t <= 0),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+            "When layout is TND, t size of %s should be less than or equal to %u and > 0, but t = %ld.", sName.c_str(), TLIMIT, t),
+        return false);
     shapeInfo.b = static_cast<uint32_t>(b);
     shapeInfo.n = static_cast<uint32_t>(n);
     shapeInfo.s = static_cast<uint32_t>(s);
     shapeInfo.d = static_cast<uint32_t>(d);
     shapeInfo.h = static_cast<uint32_t>(h);
+    shapeInfo.t = static_cast<uint32_t>(t);
     return true;
 }
 
@@ -345,7 +351,8 @@ bool PromptFlashAttentionTilingV2::GetAndCheckRopeShape(ContextParamsForPFATilin
     int64_t s = 0;
     int64_t d = 0;
     int64_t h = 0;
-    if (!SetShape(contextKeyParams, shape, sName, b, n, s, d, h)) {
+    int64_t t = 0;
+    if (!SetShape(contextKeyParams, shape, sName, b, n, s, d, h, t)) {
         return false;
     }
     OPS_ERR_IF((b != shapeInfo.b), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -357,6 +364,9 @@ bool PromptFlashAttentionTilingV2::GetAndCheckRopeShape(ContextParamsForPFATilin
     OPS_ERR_IF((s != shapeInfo.s), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
         "seq length of %s should be equal to %s seq length, but %s seq length = %ld, %s seq length = %u.",
         rName.c_str(), sName.c_str(), rName.c_str(), s, sName.c_str(), shapeInfo.s), return false);
+    OPS_ERR_IF((t != shapeInfo.t), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+        "t of %s should be equal to %s t, but %s t = %ld, %s t = %u.",
+        rName.c_str(), sName.c_str(), rName.c_str(), t, sName.c_str(), shapeInfo.t), return false);
     if (inputLayout == InputLayout::BSH) {
         OPS_ERR_IF((d > DLIMIT || d <= 0), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "d size of %s should be less than or equal to %u and > 0, but d = %ld, and layout is BSH, d = h / headNumber.",
@@ -365,15 +375,17 @@ bool PromptFlashAttentionTilingV2::GetAndCheckRopeShape(ContextParamsForPFATilin
         OPS_ERR_IF((d > DLIMIT || d <= 0), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "d size of %s should be less than or equal to %u and > 0, but d = %ld.", rName.c_str(), DLIMIT, d), return false);
     }
-    if (((inputLayout == InputLayout::TND) || (inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND)) && (static_cast<uint32_t>(h) > HLIMIT)) {
-        OPS_LOG_W(contextKeyParams.opName, "h(%ld) size of %s should be less than or equal to 65535, "
-            "which may cause precision problem! Please use BNSD or BNSD_BSND instead.", h, sName.c_str());
+    if (((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::BSND)) && (static_cast<uint32_t>(h) > HLIMIT)) {
+        OPS_LOG_W(contextKeyParams.opName, "layout = %s, h(%ld) size of %s should be less than or equal to 65535, "
+            "which may cause precision problem! Please use BNSD or BNSD_BSND instead.",
+            contextKeyParams.layout, h, sName.c_str());
     }
     ropeShapeInfo.b = static_cast<uint32_t>(b);
     ropeShapeInfo.n = static_cast<uint32_t>(n);
     ropeShapeInfo.s = static_cast<uint32_t>(s);
     ropeShapeInfo.d = static_cast<uint32_t>(d);
     ropeShapeInfo.h = static_cast<uint32_t>(h);
+    ropeShapeInfo.t = static_cast<uint32_t>(t);
     return true;
 }
 
@@ -766,9 +778,10 @@ bool PromptFlashAttentionTilingV2::GetAndCheckPrefixShape(ContextParamsForPFATil
     int64_t nPrefix = 0U;
     int64_t dPrefix = 0U;
     int64_t hPrefix = 0U;
+    int64_t tPrefix = 0;
 
     if (!SetShape(contextKeyParams, contextKeyParams.queryInputShape, "query", bPrefix, nPrefix, prefixSeqInnerSize, dPrefix,
-        hPrefix)) {
+        hPrefix, tPrefix)) {
         return false;
     }
     OPS_ERR_IF((bPrefix != 1),
@@ -1181,7 +1194,8 @@ bool PromptFlashAttentionTilingV2::CheckIO(ContextParamsForPFATiling& contextKey
         int64_t s = 0;
         int64_t d = 0;
         int64_t h = 0;
-        if (!SetShape(contextKeyParams, valueShape, "value", b, n, s, d, h)) {
+        int64_t t = 0;
+        if (!SetShape(contextKeyParams, valueShape, "value", b, n, s, d, h, t)) {
             return false;
         }
         valueShapeInfo.d = d;

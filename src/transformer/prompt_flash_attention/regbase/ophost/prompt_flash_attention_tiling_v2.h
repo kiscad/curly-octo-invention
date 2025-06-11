@@ -41,6 +41,7 @@ struct PFAShapeInfo {
     uint32_t s = 0;
     uint32_t d = 0;
     uint32_t h = 0;
+    uint32_t t = 0;
 };
 
 std::string GetPfaDataTypeStr(ge::DataType type);
@@ -67,7 +68,7 @@ protected:
         PFAShapeInfo& ropeShapeInfo, const gert::StorageShape* shape, const std::string& sName,
         const std::string& rName) const;
     bool SetShape(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* shape,
-        const std::string inputName, int64_t& b, int64_t& n, int64_t& s, int64_t& d, int64_t& h) const;
+        const std::string inputName, int64_t& b, int64_t& n, int64_t& s, int64_t& d, int64_t& h, int64_t& t) const;
     bool CheckQueryOutParamsConsistency(const ContextParamsForPFATiling& contextKeyParams,
         const gert::StorageShape* queryShape, const gert::StorageShape* outShape) const;
     bool CheckKVDataType(ContextParamsForPFATiling& contextKeyParams);

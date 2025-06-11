@@ -226,8 +226,8 @@
       - 非对称量化模式下， antiquantScale和antiquantOffset参数需同时存在。
       - 对称量化模式下，antiquantOffset可以为空（即nullptr）；当antiquantOffset参数为空时，执行对称量化，否则执行非对称量化。
 -   TND、TND_NTD、NTD_TND场景下query，key，value输入的综合限制：
+    - T小于等于1048576;
     -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
-        - T小于等于1048576;
         - sparse模式仅支持sparse=0且不传mask，或sparse=3且传入mask；
         - actualSeqLengths和actualSeqLengthsKv必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值；
         - 当query的d等于512时：
@@ -274,8 +274,9 @@
 
 - **当Q_S大于1时**：
    -   query，key，value输入，功能使用限制如下：
-        -   支持B轴小于等于65536。如果输入类型为INT8且D轴不是32字节对齐，则B轴的最大支持值为128。若输入类型为FLOAT16或BFLOAT16且D轴不是16字节对齐，B轴同样仅支持到128。
-        -   支持N轴小于等于256，支持D轴小于等于512。inputLayout为BSH或者BSND时，要求N*D小于65535。
+        -   支持B轴小于等于65536。
+            - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：如果输入类型为INT8且D轴不是32字节对齐，则B轴的最大支持值为128。若输入类型为FLOAT16或BFLOAT16且D轴不是16字节对齐，B轴同样仅支持到128。
+        -   支持N轴小于等于256，支持D轴小于等于512。inputLayout为BSH或者BSND时，建议N*D小于65535。
         -   S支持小于等于20971520（20M）。部分长序列场景下，如果计算量过大可能会导致pfa算子执行超时（aicore error类型报错，errorStr为:timeout or trap error），此场景下建议做S切分处理，注：这里计算量会受B、S、N、D等的影响，值越大计算量越大。典型的会超时的长序列(即B、S、N、D的乘积较大)场景包括但不限于： 
               - （1）B=1, Q_N=20, Q_S=2097152, D = 256, KV_N=1, KV_S=2097152;
               - （2）B=1, Q_N=2, Q_S=20971520, D = 256, KV_N=2, KV_S=20971520;
