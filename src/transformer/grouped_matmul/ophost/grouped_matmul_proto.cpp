@@ -652,8 +652,9 @@ static ge::graphStatus CheckFunctionParamsForShape(gert::InferShapeContext* cont
         OPS_LOG_W(context->GetNodeName(), "Cannot get platform info!");
         return GRAPH_SUCCESS;
     } else {
-        paramsInfo.platform = optionalInfo.soc_version.find("310P") != std::string::npos ?
-                                PlatformID::ASCEND310P : PlatformID::ASCEND910B;
+        paramsInfo.platform = (optionalInfo.soc_version.find("310P") != std::string::npos) ?
+                                PlatformID::ASCEND310P : (optionalInfo.soc_version.find("910_95") != std::string::npos) ?
+                                PlatformID::ASCEND910_95 : PlatformID::ASCEND910B;
     }
 
     auto x0Desc = context->GetDynamicInputDesc(GMM_INDEX_IN_X, 0);
@@ -1138,10 +1139,13 @@ static ge::graphStatus CheckCaseSplitK(gert::InferShapeContext* context, bool tr
     const size_t& weightSize = paramsInfo.numWeight;
     const size_t& ySize = paramsInfo.numY;
     if (xSize == 1UL) {
+        if (paramsInfo.platform == PlatformID::ASCEND910_95) {
+            return GRAPH_SUCCESS;
+        }
         OPS_CHECK(!transposeX,
-                  OPS_LOG_E(context->GetNodeName(),
-                            "When groupType is 2 and x is not separated, tensor in x should be transposed."),
-                  return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(),
+                        "When groupType is 2 and x is not separated, tensor in x should be transposed."),
+              return GRAPH_FAILED);
         // check dimension
         OPS_CHECK(CheckDimNum(context, xSize, GMM_MIN_FM_DIM, "x") != GRAPH_SUCCESS,
                   OPS_LOG_E(context->GetNodeName(), "Dim num or format of tensor in tensor list x is invalid."),
@@ -1494,7 +1498,9 @@ static graphStatus CheckFunctionParamsForDtype(gert::InferDataTypeContext* conte
         OPS_LOG_W(context->GetNodeName(), "Cannot get platform info.");
         return GRAPH_SUCCESS;
     } else {
-        platform = optionalInfo.soc_version.find("310P") == std::string::npos ? PlatformID::ASCEND910B : PlatformID::ASCEND310P;
+        platform = (optionalInfo.soc_version.find("310P") != std::string::npos) ?
+                    PlatformID::ASCEND310P : (optionalInfo.soc_version.find("910_95") != std::string::npos) ?
+                    PlatformID::ASCEND910_95 : PlatformID::ASCEND910B;
     }
     DataType xDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_X, 0);
     DataType weightDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_WEIGHT, 0);
