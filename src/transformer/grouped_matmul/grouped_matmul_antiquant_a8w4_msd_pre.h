@@ -34,7 +34,7 @@ constexpr int DATA_BLOCK_SIZE_32 = 32;
 class GMMA8W4PreProcess {
 public:
     __aicore__ inline GMMA8W4PreProcess(){};
-    __aicore__ inline void Init(GM_ADDR x, GM_ADDR y, GM_ADDR groupList, GM_ADDR workspace, GMMBaseParams& tilingData, TPipe *pipe);
+    __aicore__ inline void Init(GM_ADDR x, GM_ADDR y, GM_ADDR groupList, GM_ADDR workspace, const GMMBaseParams& tilingData, TPipe *pipe);
     __aicore__ inline void Process();
 private:
     TQue<QuePosition::VECIN, BUFFER_NUM_A8W4_PRE> vecInQueueX, vecInQueueXBak;
@@ -72,7 +72,7 @@ private:
     uint32_t groupNum;
 };
 
-__aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR groupList, GM_ADDR workspace, GMMBaseParams& tilingData, TPipe *pipe){
+__aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR groupList, GM_ADDR workspace, const GMMBaseParams& tilingData, TPipe *pipe){
     xGm.SetGlobalBuffer(GetTensorAddr<int8_t>(0, x));
     yGm.SetGlobalBuffer(GetTensorAddr<int8_t>(0, y));
     groupListGm.SetGlobalBuffer((__gm__ int64_t *)groupList);

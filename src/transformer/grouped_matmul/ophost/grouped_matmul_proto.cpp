@@ -1610,6 +1610,7 @@ static graphStatus InferDataType4GroupedMatmul(gert::InferDataTypeContext* conte
     auto attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED);
     bool isQuantCase = x0Dtype == ge::DT_INT8 && weight0Dtype == ge::DT_INT8;
+    bool isA8W4 = x0Dtype == ge::DT_INT8 && weight0Dtype == ge::DT_INT4;
     const int64_t* outputDtype = attrs->GetInt(GMM_INDEX_ATTR_OUTPUT_DTYPE);
     DataType yDtype = x0Dtype;
     if (isQuantCase && outputDtype != nullptr) {
@@ -1624,6 +1625,14 @@ static graphStatus InferDataType4GroupedMatmul(gert::InferDataTypeContext* conte
                     OPS_LOG_E(context->GetNodeName(), "Check quant params data type failed!"),
                     return GRAPH_FAILED);
         }
+    }
+    if (isA8W4 && outputDtype != nullptr) {
+        auto it = GMM_OUTPUT_DTYPE_MAP.find(*outputDtype);
+        OPS_CHECK(it == GMM_OUTPUT_DTYPE_MAP.end(),
+                  OPS_LOG_E(context->GetNodeName(),
+                            "value of attr dtype only supports -1/0/1/2, but now is %ld.", *outputDtype),
+                  return GRAPH_FAILED);
+        yDtype = it->second;
     }
     for (size_t k = 0; k < numY; k++) {
         context->SetOutputDataType(GMM_INDEX_OUT_Y + k, yDtype);
