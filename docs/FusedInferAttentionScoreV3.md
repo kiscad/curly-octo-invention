@@ -105,9 +105,9 @@
     
     - actualSharedPrefixLenOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，可传入nullptr，代表keySharedPrefix/valueSharedPrefix的有效Sequence Length。数据类型支持INT64。如果不指定seqlen可以传入nullptr，表示和keySharedPrefix/valueSharedPrefix的s长度相同。限制：该入参中的有效Sequence Length应该不大于keySharedPrefix/valueSharedPrefix中的Sequence Length。
 
-    - queryRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的query的rope信息，数据类型支持FLOAT16、BFLOAT16，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。仅支持Q_S等于1-16，其余场景该参数无效。如不使用该功能时可传入nullptr。综合约束请见[约束说明](#约束说明)。
+    - queryRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的query的rope信息，数据类型支持FLOAT16、BFLOAT16，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束说明](#约束说明)。
 
-    - keyRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的key的rope信息，数据类型支持FLOAT16、BFLOAT16，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。仅支持Q_S等于1-16，其余场景该参数无效。如不使用该功能时可传入nullptr。综合约束请见[约束说明](#约束说明)。
+    - keyRopeOptional（aclTensor\*，计算输入）：Device侧的aclTensor，表示MLA结构中的key的rope信息，数据类型支持FLOAT16、BFLOAT16，不支持[非连续的Tensor](common/非连续的Tensor.md)，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束说明](#约束说明)。
 
     - keyRopeAntiquantScaleOptional（aclTensor*，计算输入）：Device侧的aclTensor，表示MLA结构中的key的rope信息的反量化因子。预留参数，当前版本不生效，传入nullptr即可。
 
@@ -119,8 +119,7 @@
     
     - nextTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和后几个Token计算关联。数据类型支持INT64。用户不特意指定时建议传入2147483647，Q_S为1时该参数无效。
     
-    - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND，仅支持Q_S大于1)、TND、TND_NTD、NTD_TND(TND相关场景综合约束请见[约束说明](#约束说明))。用户不特意指定时建议传入"BSH"。
-        -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：TND、TND_NTD、NTD_NTD(不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化)。
+    - inputLayout（char\*，计算输入）：Host侧的字符指针CHAR\*，用于标识输入query、key、value的数据排布格式，当前支持BSH、BSND、BNSD、BNSD_BSND(输入为BNSD时，输出格式为BSND，仅支持Q_S大于1)、BSH_NBSD、BSND_NBSD、BNSD_NBSD(输出格式为NBSD时，仅支持Q_S大于1且小于等于16)、TND、TND_NTD、NTD_TND(TND相关场景综合约束请见[约束说明](#约束说明))。用户不特意指定时建议传入"BSH"。
         -  昇腾910_95 AI处理器：TND(不支持左padding、tensorlist、pse)，不支持TND_NTD、NTD_TND格式。
     
        >**说明**：
@@ -237,13 +236,14 @@
             - 支持query每个batch的s为1-16；
             - 要求query的n为32/64/128，key、value的n为1；
             - 要求queryRope和keyRope不等于空，queryRope和keyRope的d为64；
-            - 不支持开启SoftMaxLse；
+            - 不支持开启SoftMaxLse、左padding、tensorlist、pse、prefix、伪量化、全量化、后量化。
         - 当query的d不等于512时：
             - 当queryRope和keyRope为空时：要求Q_D、K_D等于192；非NTD_TND场景，V_D等于128/192；NTD_TND场景，V_D等于128。当queryRope和keyRope不为空时，要求Q_D、K_D、V_D等于128；
             - N等于2/4/8/16/32/64/128，且Q_N、K_N、V_N相等；
             - 支持TND、NTD_TND；
             - 数据类型仅支持BFLOAT16；
-            - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv。
+            - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv；
+            - 不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化。
 -   queryRope和keyRope参数约束：
     - queryRope的数据类型、数据格式与query一致。
     - keyRope的数据类型、数据格式与key一致。
@@ -251,24 +251,26 @@
     - 输入queryRope和keyRope时，仅支持如下特性：
       - dtype：FP16、BF16；
       -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
-        - query的d只支持512/128；
-        - 当query的d等于512时：
-            - queryRope配置时要求query的s为1-16、n为32、64、128，queryRope的shape中d为64，其余维度与query一致；
-            - keyRope配置时要求key的n为1，d为512，keyRope的shape中d为64，其余维度与key一致；
-            - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
-            - key&value&keyRope支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
-            - inputLayout：BSH、BSND、BNSD、BNSD_NBSD、BSND_NBSD、BSH_NBSD、TND、TND_NTD,下划线连接的layout,下划线左边表示输入query的layout,下划线右边表示输出output的格式,算子内部会进行layout转换,且其中NZ输入不支持BNSD、BNSD_NBSD；
-            - 必须开启page attention：blockSize支持16、128，其中NZ输入不支持配置16。
-        - 当query的d等于128时：
-            - inputLayout：TND、NTD_TND；
-            - queryRope配置时要求queryRope的shape中d为64，其余维度与query一致；
-            - keyRope配置时要求keyRope的shape中d为64，其余维度与key一致；
-            - 其余约束同TND、NTD_TND场景下的综合限制保持一致。
+            - query的d只支持512/128；
+            - 当query的d等于512时：
+                - queryRope配置时要求query的s为1-16、n为32、64、128，queryRope的shape中d为64，其余维度与query一致；
+                - keyRope配置时要求key的n为1，d为512，keyRope的shape中d为64，其余维度与key一致；
+                - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
+                - key&value&keyRope支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
+                - inputLayout：BSH、BSND、BNSD、BNSD_NBSD、BSND_NBSD、BSH_NBSD、TND、TND_NTD,下划线连接的layout,下划线左边表示输入query的layout,下划线右边表示输出output的格式,算子内部会进行layout转换,且其中NZ输入不支持BNSD、BNSD_NBSD；
+                - 必须开启page attention：blockSize支持16、128，其中NZ输入不支持配置16；
+                - 不支持开启SoftMaxLse、左padding、tensorlist、pse、prefix、伪量化、全量化、后量化。
+            - 当query的d等于128时：
+                - inputLayout：TND、NTD_TND；
+                - queryRope配置时要求queryRope的shape中d为64，其余维度与query一致；
+                - keyRope配置时要求keyRope的shape中d为64，其余维度与key一致；
+                - 其余约束同TND、NTD_TND场景下的综合限制保持一致；
+                - 不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化。
       -  昇腾910_95 AI处理器：
-        - sparse：支持sparse=0且不传mask、sparse=3且传入mask；
-        - key&value支持ND输入。
-        - inputLayout：BSH、BSND、BNSD、TND。
-        - 支持actualSeqLengths、actualSeqLengthsKv参数。
+            - sparse：支持sparse=0且不传mask、sparse=3且传入mask；
+            - key&value支持ND输入。
+            - inputLayout：BSH、BSND、BNSD、TND。
+            - 支持actualSeqLengths、actualSeqLengthsKv参数。
 
 - **当Q_S大于1时**：
    -   query，key，value输入，功能使用限制如下：
