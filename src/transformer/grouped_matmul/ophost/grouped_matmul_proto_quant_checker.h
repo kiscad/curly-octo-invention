@@ -31,11 +31,11 @@ public:
     graphStatus InferOutDtype(gert::InferDataTypeContext *context);
 
 private:
-    graphStatus CheckFormatVaild(const gert::InferShapeContext *context);
-    graphStatus CheckDtypeVaild(const gert::InferDataTypeContext *context);
-    graphStatus CheckScenarioVaildForShape(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);
-    graphStatus CheckScenarioVaildForDtype(const gert::InferDataTypeContext *context, const GMMAttrs &gmmAttrs);
-    graphStatus CheckShapeVaild(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);
+    graphStatus CheckFormatValid(const gert::InferShapeContext *context);
+    graphStatus CheckDtypeValid(const gert::InferDataTypeContext *context);
+    graphStatus CheckScenarioValidForShape(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);
+    graphStatus CheckScenarioValidForDtype(const gert::InferDataTypeContext *context, const GMMAttrs &gmmAttrs);
+    graphStatus CheckShapeValid(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);
     graphStatus CheckShapeForBias(const gert::InferShapeContext *context);
     graphStatus CheckShapeForQuantParam(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);
     graphStatus CheckNotZeroValueForNoneSplitAxis(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);

@@ -112,6 +112,19 @@ bool GroupedQbmmTiling::AnalyzeAttrs()
                    inputParams_.opName, "Only support groupType is 0 or 2 when the dtype of x is %s, actual is %d",
                    ge::TypeUtils::DataTypeToSerialString(inputParams_.aDtype).c_str(), inputParams_.groupType),
                return false);
+    if (inputParams_.groupType == SPLIT_M) {
+        OPS_ERR_IF(inputParams_.transA,
+                   OPS_REPORT_CUBE_INNER_ERR(
+                   inputParams_.opName, "When group type is 0, transA can only be false."), return false);
+    } else {
+        OPS_ERR_IF(!inputParams_.transA,
+                   OPS_REPORT_CUBE_INNER_ERR(
+                   inputParams_.opName, "When group type is 2, transA can only be true."), return false);
+        OPS_ERR_IF(inputParams_.transB,
+                   OPS_REPORT_CUBE_INNER_ERR(
+                   inputParams_.opName, "When group type is 2, transB can only be false."), return false);
+    }
+
     inputParams_.isSingleX = (context_->GetDynamicInputTensor(X_INDEX, 1) == nullptr);
     inputParams_.isSingleW = (context_->GetDynamicInputTensor(WEIGHT_INDEX, 1) == nullptr);
     // 2: when x is multi-tensor, y is single-tensor; 3: when x is single-tensor, y is single-tensor
