@@ -44,7 +44,7 @@
   - key（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入key，数据类型支持BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - keyRope（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入keyRope，数据类型支持BFLOAT16，数据类型与query/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - value（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持BFLOAT16，数据类型与query/key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
-  - realShiftOptional（aclTensor\*，计算输入）：必须为nullptr。
+  - realShiftOptional（aclTensor\*，计算输入）：公式中的输入pse, 必须为nullptr。
   
   - dropMaskOptional（aclTensor\*，计算输入）：必须为nullptr。
   - paddingMaskOptional（aclTensor\*，计算输入）：预留参数，暂未使用。
@@ -55,7 +55,7 @@
   - qStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表外切场景，当前分块的query的sequence在全局中的起始索引，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - kvStartIdxOptional（aclIntArray\*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，代表外切场景，当前分块的query的sequence在全局中的起始索引，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - scaleValue（double，计算输入）：Host侧的double，公式中的scale，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE，一般设置为D^-0.5。
-  - keepProb（double，计算输入）：Host侧的double，数据类型支持DOUBLE，代表dropMaskOptional中1的比例。用户不特意指定时建议传入1.0。
+  - keepProb（double，计算输入）：Host侧的double，数据类型支持DOUBLE，代表dropMaskOptional中1的比例。必须设置为1.0。
   - preTokens（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于稀疏计算，表示slides window的左边界；综合约束请见[约束说明](#约束说明)。用户不特意指定时建议传入2147483647。
   - nextTokens（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用于稀疏计算，表示slides window的右边界；综合约束请见[约束说明](#约束说明)。用户不特意指定时建议传入2147483647。
   - headNum（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，代表单卡的head个数。
@@ -70,13 +70,11 @@
     当前0、1为保留配置值，当计算过程中存在整行mask进而导致精度有损失时，可以尝试将该参数配置为2以提升精度，但是该配置会导致性能下降。
   - sparseMode（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。用户不特意指定时建议传入0，支持配置值为0、1、2、3、4、7、8。当整网的attenMaskOptional都相同且shape小于2048\*2048时，建议使用defaultMask模式，来减少内存使用量；sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
   
-  - pseType（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，可选参数，用户不特意指定时可传入1，跟当前[FlashAttentionVarLenScore](./FlashAttentionVarLenScore.md)实现一致，支持配置值为0、1、2、3。
+  - pseType（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，可选参数，用户不特意指定时可传入1，跟当前[FlashAttentionVarLenScore](./FlashAttentionVarLenScore.md)实现一致，支持配置值为0、1，不支持2、3。
     | pseType     | 含义                              |      备注   |
     | ----------- | --------------------------------- | ----------|
     | 0           | 外部传入pse 先mul再add              | - |
     | 1           | 外部传入pse 先add再mul              | 跟[FlashAttentionVarLenScore](./FlashAttentionVarLenScore.md)实现一致 |
-    | 2           | 内部生成pse 先mul再add              | - |
-    | 3           | 内部生成pse 先mul再add再sqrt         | - |
   
   - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]，注：T=B*S。[数据格式](common/数据格式.md)支持ND。
   - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T,N,8]，注：T=B*S。[数据格式](common/数据格式.md)支持ND。
@@ -132,7 +130,7 @@
 - sparse_mode=3时，不支持无效行计算，需要满足每个batch的Sq<=Skv。
 - 支持actualSeqQLenOptional中某个Batch上的S长度为0；如果存在S为0的情况，不支持pse输入，
   假设真实的S长度为\[2,2,0,2,2\]，则传入的actualSeqQLenOptional为\[2,4,4,6,8\]。
-- pseType为2或3的时候，当前只支持Sq和Skv等长。
+- pseType只能为0或者1。
 - realShiftOptional必须为空。
 - dropMaskOptional必须为空。
 - attenMaskOptional不能为空。

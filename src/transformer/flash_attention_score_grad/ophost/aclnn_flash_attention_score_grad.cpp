@@ -220,25 +220,51 @@ static aclnnStatus InvalidTensorDimCheck(const aclTensor *query, const aclTensor
     return ACLNN_SUCCESS;
 }
 
-static aclnnStatus isSupportMultiInput(const aclTensor *queryRope, const aclTensor *keyRope,
+static aclnnStatus isSupportMultiInput(const aclTensor *query, const aclTensor *queryRope,
+                                       const aclTensor *key, const aclTensor *keyRope, const aclTensor *value, 
                                        const aclTensor *attenMaskOptional, const aclTensor *pseShiftOptional,
-                                       const aclTensor *dropMaskOptional, double keepProb, FagInShapeInfo &fagShape)
+                                       const aclTensor *dropMaskOptional, double keepProb, FagInShapeInfo &fagShape,
+                                       int64_t sparseMode)
 {
     CHECK_RET((queryRope == nullptr && keyRope == nullptr) || (queryRope != nullptr && keyRope != nullptr),
             ACLNN_ERR_INNER_NULLPTR);
+    auto vDtype = value->GetDataType();
+    auto kDtype = key->GetDataType();
+    auto qDtype = query->GetDataType();
+    auto kRopeDtype = keyRope->GetDataType();
+    auto qRopeDtype = queryRope->GetDataType();
+    if (qDtype !=  ge::DataType::DT_BF16 || kDtype != ge::DataType::DT_BF16 || vDtype != ge::DataType::DT_BF16
+        || qRopeDtype != ge::DataType::DT_BF16 || kRopeDtype != ge::DataType::DT_BF16) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "The data type of query[%s], queryRope[%s], key[%s], keyRope[%s], value[%s]"
+                " should be BFloat16.", op::ToString(DataType(qDtype)).GetString(),
+                op::ToString(DataType(qRopeDtype)).GetString(), op::ToString(DataType(kDtype)).GetString(),
+                op::ToString(DataType(kRopeDtype)).GetString(), op::ToString(DataType(vDtype)).GetString());
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    if (sparseMode == 6) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, do not support query_rope and key_rope when sparseMode is 6.");
+        return ACLNN_ERR_PARAM_INVALID;
+    }
     if (queryRope != nullptr) {
-        auto queryType = queryRope->GetDataType();
-        if (queryType != ge::DataType::DT_BF16 ||
-            attenMaskOptional == nullptr ||
-            attenMaskOptional->GetViewShape().GetDimNum() == 0 ||
-            pseShiftOptional != nullptr ||
-            dropMaskOptional != nullptr ||
-            keepProb < 1) {
-            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope when query data type is BF16, attentionMask is given, pseShift is nullptr and dropMask is nullptr.");
+        if (attenMaskOptional == nullptr ||
+            attenMaskOptional->GetViewShape().GetDimNum() == 0) {
+            OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "Invalid input, only support query_rope and key_rope when attentionMask is given.");
+            return ACLNN_ERR_INNER_NULLPTR;
+        }
+        if (pseShiftOptional != nullptr) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope when pseShift is nullptr.");
             return ACLNN_ERR_PARAM_INVALID;
         }
-        if ((fagShape.inputLayoutStr != "SBH" && fagShape.inputLayoutStr != "TND")) {
-            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope as input for layout TND and SBH.");
+        if (dropMaskOptional != nullptr) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope when dropMask is nullptr.");
+            return ACLNN_ERR_PARAM_INVALID;
+        }
+        if (keepProb < 1) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope when keepProb = 1.");
+            return ACLNN_ERR_PARAM_INVALID;
+        }
+        if (fagShape.inputLayoutStr != "TND") {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope as input for layout TND.");
             return ACLNN_ERR_PARAM_INVALID;
         }
 
@@ -1506,7 +1532,7 @@ static aclnnStatus FlashAttentionScoreGradV4GetWorkspace(
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, pls check input shape.");
         return ret;
     }
-    ret = isSupportMultiInput(queryRope, keyRope, attenMaskOptional, pseShiftOptional, dropMaskOptional, keepProb, fagShape);
+    ret = isSupportMultiInput(query, queryRope, key, keyRope, value, attenMaskOptional, pseShiftOptional, dropMaskOptional, keepProb, fagShape, sparseMode);
     if (ret != ACLNN_SUCCESS) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, pls check input shape.");
         return ret;

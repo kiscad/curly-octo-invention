@@ -91,7 +91,7 @@
 
   - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持、 BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
 
-  - pseShiftOptional（aclTensor\*，计算输入）：必须为nullptr。
+  - pseShiftOptional（aclTensor\*，计算输入）：公式中的输入pse, 必须为nullptr。
 
   - dropMaskOptional（aclTensor\*，计算输入）：必须为nullptr。
 
@@ -131,7 +131,7 @@
 
   - scaleValue（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。一般设置为D^-0.5。
 
-  - keepProb（double，计算输入）：Host侧的double，代表dropMaskOptional中1的比例，数据类型支持DOUBLE；综合约束请见[约束说明](#约束说明)。一般设置为1.0。
+  - keepProb（double，计算输入）：Host侧的double，代表dropMaskOptional中1的比例，数据类型支持DOUBLE；综合约束请见[约束说明](#约束说明)。必须设置为1.0。
 
   - preTokens（int64\_t，计算输入）：Host侧的int64\_t，用于稀疏计算的参数，数据类型支持INT64。用户不特意指定时建议传入2147483647。
 
@@ -161,15 +161,13 @@
     用户不特意指定时建议传入0。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
 
     **说明：**
-    当所有的attenMaskOptional的shape小于2048且相同的时候，建议使用default模式，来减少内存使用量；sparseMode配置为1、2、3、5、6时，用户配置的preTokens、nextTokens不会生效；sparseMode配置为0、4时，须保证attenMaskOptional与preTokens、nextTokens的范围一致。
+    当所有的attenMaskOptional的shape小于2048且相同的时候，建议使用default模式，来减少内存使用量；sparseMode配置为1、2、3、5时，用户配置的preTokens、nextTokens不会生效；sparseMode配置为0、4时，须保证attenMaskOptional与preTokens、nextTokens的范围一致。
 
-  - pseType（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用户不特意指定时可传入1，跟当前[FlashAttentionUnpaddingScoreGrad](./FlashAttentionUnpaddingScoreGrad.md)实现一致，支持配置值为0、1、2、3。
+  - pseType（int64\_t，计算输入）：Host侧的int64_t，数据类型支持INT64，用户不特意指定时可传入1，跟当前[FlashAttentionUnpaddingScoreGrad](./FlashAttentionUnpaddingScoreGrad.md)实现一致，支持配置值为0、1，不支持2、3。
     | pseType     | 含义                              |      备注   |
     | ----------- | --------------------------------- | ----------|
     | 0           | 外部传入pse 先mul再add              | - |
     | 1           | 外部传入pse 先add再mul              | 跟[FlashAttentionUnpaddingScoreGrad](./FlashAttentionUnpaddingScoreGrad.md)实现一致。 |
-    | 2           | 内部生成pse 先mul再add              | - |
-    | 3           | 内部生成pse 先mul再add再sqrt         | - |
 
   - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
 
@@ -182,7 +180,7 @@
      ```
      第一段接口完成入参校验，若出现以下错误码，则对应原因为：
      - 返回161001（ACLNN_ERR_PARAM_NULLPTR）：如果传入参数是必选输入，输出或者必选属性，且是空指针，则返回161001。
-     - 返回161002（ACLNN_ERR_PARAM_INVALID）：query、keyIn、value、dy、pseShiftOptional、dropMaskOptional、paddingMaskOptional、attenMaskOptional、softmaxMaxOptional、softmaxSumOptional、softmaxInOptional、attentionInOptional、dqOut、dkOut、dvOut的数据类型和数据格式不在支持的范围内。
+     - 返回161002（ACLNN_ERR_PARAM_INVALID）：query、queryRope、keyIn、keyInRope、value、dy、pseShiftOptional、dropMaskOptional、paddingMaskOptional、attenMaskOptional、softmaxMaxOptional、softmaxSumOptional、softmaxInOptional、attentionInOptional、dqOut、dkOut、dvOut的数据类型和数据格式不在支持的范围内。
      ```
 
 ### aclnnFlashAttentionUnpaddingScoreGradV4
@@ -221,6 +219,7 @@
 - actualSeqQLenOptional输入支持某个Batch上的S长度为0，此时不支持可选输入pseShiftOptional。
 - 关于softmaxMax与softmaxSum参数的约束：输入格式固定为为\[T, N, 8\]，注：T=B*S
 - headNum的取值必须和传入的Query中的N值保持一致。
+- pseType只能为0或者1。
 - pseShiftOptional必须为空。
 - dropMaskOptional必须为空。
 - attenMaskOptional不能为空。

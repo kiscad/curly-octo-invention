@@ -137,14 +137,16 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
     this->InitInput(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax, softmaxSum,
                     softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
     if ASCEND_IS_AIC {
-        if (this->cubeS1BaseSize <= 256 && this->dSize == 192) {
-            this->needL1Carry = true;
-            this->bmm1L1Carry .SetSubBlockIdx(0);
-            this->bmm1L1Carry .Init(&tiling->bmm1TilingData, tPipe);
-            this->bmm1NzL1Carry .SetSubBlockIdx(0);
-            this->bmm1NzL1Carry .Init(&tiling->bmm1TilingData, tPipe);
-            this->bmm2L1Carry .SetSubBlockIdx(0);
-            this->bmm2L1Carry .Init(&tiling->bmm2TilingData, tPipe);
+        if constexpr (hasRope == false) { // Only enable L1Carry feature when has no rope.
+            if (this->cubeS1BaseSize <= 256 && this->dSize == 192) {
+                this->needL1Carry = true;
+                this->bmm1L1Carry .SetSubBlockIdx(0);
+                this->bmm1L1Carry .Init(&tiling->bmm1TilingData, tPipe);
+                this->bmm1NzL1Carry .SetSubBlockIdx(0);
+                this->bmm1NzL1Carry .Init(&tiling->bmm1TilingData, tPipe);
+                this->bmm2L1Carry .SetSubBlockIdx(0);
+                this->bmm2L1Carry .Init(&tiling->bmm2TilingData, tPipe);
+            }
         }
     }
     this->ComputeConstexpr();
