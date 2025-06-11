@@ -710,14 +710,18 @@ static int64_t GetPergroupSize(const gmm::GroupedMatmulParams &gmmParams, size_t
 }
 
 static aclnnStatus CheckGroupedMatmulAntiQuant(const gmm::GroupedMatmulParams &gmmParams) {
+  DataType weightDtype = (*gmmParams.weight)[0]->GetDataType();
+  DataType xDtype = gmmParams.xDtype;
+  string sXtype = gmm::DTYPE_STRING.at(xDtype);
+  string sWtype = gmm::DTYPE_STRING.at(weightDtype);
   CHECK_COND(GetCurrentPlatformInfo().GetSocVersion() != SocVersion::ASCEND310P, ACLNN_ERR_PARAM_INVALID,
-             "GMM: antiquant cases do not support on Ascend310P.");
+             "GMM Xtype:%s Wtype:%s: antiquant cases do not support on Ascend310P.", sXtype.c_str(), sWtype.c_str());
   CHECK_COND(gmmParams.groupType != gmm::SPLIT_K, ACLNN_ERR_PARAM_INVALID,
-             "GMM: antiquant cases do not support splited axis is K.");
+             "GMM Xtype:%s Wtype:%s: antiquant cases do not support splited axis is k.", sXtype.c_str(), sWtype.c_str());
   CHECK_COND(gmmParams.antiquantScaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
-             "GMM: antiquantScale must not be nullptr in antiquant, but now is nullptr.");
+             "GMM Xtype:%s Wtype:%s: antiquantScale must not be nullptr in antiquant, but now is nullptr.", sXtype.c_str(), sWtype.c_str());
   CHECK_COND(gmmParams.antiquantOffsetOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
-             "GMM: antiquantOffset must not be nullptr in antiquant, but now is nullptr.");
+             "GMM Xtype:%s Wtype:%s: antiquantOffset must not be nullptr in antiquant, but now is nullptr.", sXtype.c_str(), sWtype.c_str());
   // check the shape of antiquantScale and antiquantOffset
   CHECK_COND(CheckOptionalTensorList(gmmParams, gmmParams.antiquantScaleOptional, "antiquantScale") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Invalid antiquantScale");
