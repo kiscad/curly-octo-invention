@@ -101,9 +101,10 @@ static bool CheckSpecialTranspose(const aclTensorList *tensorList) {
   int64_t loopNum = tensorList->Size();
   int64_t dimNum = 0;
   int64_t checkedAxisNum = 0;
-  int64_t lastAxisSize = 1;
+  int64_t lastAxisSize = 0;
   bool transpose = false;
   for (int64_t i = 0; i < loopNum; ++i) {
+    lastAxisSize = 1;
     transpose = gmm::IsTransposeLastTwoDims((*tensorList)[i]);
     auto shape = (*tensorList)[i]->GetViewShape();
     dimNum = shape.GetDimNum();
