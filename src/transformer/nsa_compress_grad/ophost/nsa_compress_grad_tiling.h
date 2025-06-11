@@ -94,6 +94,8 @@ protected:
     ge::graphStatus GetWorkspaceSize() override;
     // 保存 Tiling 数据
     ge::graphStatus PostTiling() override;
+    // 检查Tiling 数据有效性
+    bool CheckTilingData();
 
     void Reset();
 

@@ -21,6 +21,7 @@
 
 namespace {
     constexpr uint64_t WORKSIZE = static_cast<uint64_t>(16) * 1024 * 1024;
+    constexpr uint32_t BLOCK_SIZE_16 = 16;
     constexpr uint32_t ONE_KILO = 1024;
     constexpr uint32_t INDEXZERO = 0;
     constexpr uint32_t INDEXONE = 1;
@@ -160,6 +161,11 @@ uint64_t NsaCompressGradTiling::GetTilingKey() const
 
 ge::graphStatus NsaCompressGradTiling::PostTiling()
 {
+    OPS_ERR_IF(!CheckTilingData(), 
+               OPS_REPORT_VECTOR_INNER_ERR(context_->GetNodeName(), "Tiling data not support."), 
+               return ge::GRAPH_FAILED
+    );
+    
     OPS_ERR_IF(aivNum_ == 0, 
                OPS_REPORT_VECTOR_INNER_ERR(context_->GetNodeName(), "Get block dim is 0."), 
                return ge::GRAPH_FAILED
@@ -212,6 +218,26 @@ ge::graphStatus TilingPrepareForNsaCompressGrad(gert::TilingParseContext* contex
         "Parse compile info success, soc: %d", static_cast<int>(compileInfoPtr->socVersion)
     );
     return ge::GRAPH_SUCCESS;
+}
+
+bool NsaCompressGradTiling::CheckTilingData()
+{
+    OPS_ERR_IF(
+        tilingData_.get_blockSize() % BLOCK_SIZE_16 != 0,
+        OPS_LOG_E(context_->GetNodeName(), "Compress block size must be align to 16."),
+        return false);
+
+    OPS_ERR_IF(
+        tilingData_.get_blockStride() % BLOCK_SIZE_16 != 0,
+        OPS_LOG_E(context_->GetNodeName(), "Compress block stride must be align to 16."),
+        return false);
+
+    OPS_ERR_IF(
+        tilingData_.get_dimOfHead() % BLOCK_SIZE_16 != 0,
+        OPS_LOG_E(context_->GetNodeName(), "Head dim must be align to 16."),
+        return false);
+
+    return true;
 }
 
 IMPL_OP_OPTILING(NsaCompressGrad)

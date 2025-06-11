@@ -283,19 +283,20 @@ __aicore__ inline void NsaCompressGradND<T>::Process() {
             for (auto rowId = 0; rowId < blockSize_; rowId+=nRowsOnce_) {
                 uint32_t inputOffset = blcOffset + rowId * offsetPerRow + headId * headDim_;
                 uint32_t weightOffset = rowId * headNum_ + headId;
+                uint32_t rowsToProcess = (rowId + nRowsOnce_ > blockSize_) ? (blockSize_ - rowId) : nRowsOnce_;
 
                 // 拷贝inputKV
-                CopyInInput(inputOffset, headToProcess * headDim_ * nRowsOnce_);
+                CopyInInput(inputOffset, headToProcess * headDim_ * rowsToProcess);
                 // 拷贝weight
-                CopyInWt(weightOffset, headToProcess * nRowsOnce_);
+                CopyInWt(weightOffset, headToProcess * rowsToProcess);
                 // 计算WtGrad
-                ComputeWtGrad(headToProcess * headDim_ * nRowsOnce_);
+                ComputeWtGrad(headToProcess * headDim_ * rowsToProcess);
                 // 拷贝wtGrad计算结果
-                CopyOutWtGrad(weightOffset, headToProcess * nRowsOnce_);
+                CopyOutWtGrad(weightOffset, headToProcess * rowsToProcess);
                 // 计算kvGrad
-                ComputeInputGrad(headToProcess * headDim_ * nRowsOnce_);
+                ComputeInputGrad(headToProcess * headDim_ * rowsToProcess);
                 // 拷贝kvGrad计算结果
-                CopyOutInputGrad(inputOffset, headToProcess * headDim_ * nRowsOnce_);
+                CopyOutInputGrad(inputOffset, headToProcess * headDim_ * rowsToProcess);
             }
             SetFlag<HardEvent::V_MTE2>(EVENT_ID6);
         }
