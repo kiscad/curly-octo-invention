@@ -46,21 +46,22 @@
   - query（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的query，数据类型支持BFLOAT16、FLOAT16，数据类型与`key/value`的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - key（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的key，数据类型支持BFLOAT16、FLOAT16，数据类型与`query/value`的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - value（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的value，数据类型支持BFLOAT16、FLOAT16，数据类型与`query/key`的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
-  - topkIndices（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的topk\_indices，shape需为[T, N_kv, selected_block_count], 表示所选数据的索引，数据类型支持INT32，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
-  - attenMaskOptional（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的atten\_mask，数据类型支持BOOL、UINT8取值为`true/1`代表该位不参与计算（不生效），为`false/0`代表该位参与计算，[数据格式](common/数据格式.md)支持ND，输入shape类型需为[S1, S2]；综合约束请见[约束说明](#约束说明)。
-  - actualSeqQLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的`query` S大小，假设输入真实的S长度为\[2,2,3,2\]，则传入的actualSeqQLenOptional为\[2,4,7,9\]。在TND排布时需要输入，其余场景下输入nullptr。
-  - actualSeqKvLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的`key/value` S大小，假设输入真实的S长度为\[1024,1024,1024,1024\]，则传入的actualSeqKvLenOptional为\[1024,2048,3072,4096\]。在TND排布时需要输入，其余场景下输入nullptr。
+  - topkIndices（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的topk\_indices，shape需为[T_q, N_kv, selected_block_count], 表示所选数据的索引，数据类型支持INT32，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
+  - attenMaskOptional（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的atten\_mask，数据类型支持BOOL、UINT8取值为`true/1`代表该位不参与计算（不生效），为`false/0`代表该位参与计算，[数据格式](common/数据格式.md)支持ND，输入shape类型需为[S_q, S_kv]；综合约束请见[约束说明](#约束说明)。
+  - actualSeqQLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，长度等于batchsize。该数组表示`query`每个Batch S的累加和长度，假设输入真实的S长度分别为\[2,2,3,2\]，则传入的actualSeqQLenOptional为\[2,4,7,9\]。在TND排布时需要输入，其余场景下输入nullptr。
+  - actualSeqKvLenOptional（aclIntArray \*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，长度等于batchsize。该数组表示`key/value`每个Batch S的累加和长度，假设输入真实的S长度分别为\[1024,1024,1024,1024\]，则传入的actualSeqKvLenOptional为\[1024,2048,3072,4096\]。在TND排布时需要输入，其余场景下输入nullptr。
   - scaleValue（double，计算输入）：Host侧的double，公式中的scale，代表缩放系数，数据类型支持DOUBLE，一般设置为`D^-0.5`，其中D为输入`query`的head维度。
   - headNum（int64\_t，计算输入）：Host侧的int64_t，代表head个数，即输入`query`的N轴长度，数据类型支持INT64；综合约束请见[约束说明](#约束说明)。
-  - inputLayout（string \*，计算输入）：Host侧的string，数据类型支持String，代表输入`query`、`key`、`value`的数据排布格式，当前仅支持TND。
+  - inputLayout（string \*，计算输入）：Host侧的string，数据类型支持String，代表输入`query`、`key`、`value`的数据排布格式，当前仅支持TND，其中T表示各batch S的长度累加和，N表示Head-Num，D表示Head-Dim。
   - selectedBlockSize（int64\_t，计算输入）：Host侧的int64_t，表示select的每个block长度。
   - selectedBlockCount（int64\_t，计算输入）：Host侧的int64_t，公式中的selected\_block\_count，表示select block的数量。
   - sparseMode（int64\_t，计算输入）：Host侧的int64_t，表示sparse的模式。数据类型支持INT32。目前支持sparseMode=0或者2。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
-  - softmaxMaxOut（aclTensor \*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T, N_q, 8]，[数据格式](common/数据格式.md)支持ND。
-  - softmaxSumOut（aclTensor \*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T, N_q, 8]，[数据格式](common/数据格式.md)支持ND。
-  - attentionOut（aclTensor \*，计算输出）：Device侧的aclTensor，计算公式的最终输出。数据类型支持BFLOAT16、FLOAT16，输出数据类型与`query`保持一致, shape类型为[T, N_q, D_v]，[数据格式](common/数据格式.md)支持ND。
+  - softmaxMaxOut（aclTensor \*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T_q, N_q, 8]，[数据格式](common/数据格式.md)支持ND。
+  - softmaxSumOut（aclTensor \*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[T_q, N_q, 8]，[数据格式](common/数据格式.md)支持ND。
+  - attentionOut（aclTensor \*，计算输出）：Device侧的aclTensor，计算公式的最终输出。数据类型支持BFLOAT16、FLOAT16，输出数据类型与`query`保持一致, shape类型为[T_q, N_q, D_v]，[数据格式](common/数据格式.md)支持ND。
   - workspaceSize（uint64\_t \*，出参）：返回需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor \*\*，出参）：返回op执行器，包含了算子计算流程。
+
 - **返回值：**
   
   返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
@@ -80,6 +81,7 @@
   - workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnNsaSelectedAttentionGetWorkspaceSize获取。
   - executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
   - stream（aclrtStream，入参）：指定执行任务的AscendCL stream流。
+
 - **返回值：**
   
   返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
@@ -96,13 +98,13 @@
 - inputLayout目前仅支持TND。
 - 支持输入query的N和key/value的N不相等，但必须成比例关系，即N_q / N_kv必须是非0整数，称为G（group），且需满足G <= 32。
 - 当attenMaskOptional输入为nullptr时，sparseMode参数不生效，固定为全计算。
-- 关于数据shape的约束，以inputLayout的TND举例，注：T=B*S。其中：
+- 关于数据shape的约束，以inputLayout的TND举例（注：T等于各batch S的长度累加和。当各batch的S相等时，T=B*S）。其中：
   
-  - B：取值范围为1\~65536。
-  - N：取值范围为1\~128。
-  - G：取值范围为1\~32。
-  - S：取值范围为1\~128K。且对于KV的S >= selectedBlockSize * selectedBlockCount。
-  - D：D_qk=192，D_v=128。
+  - B（Batchsize）：取值范围为1\~32。
+  - N（Head-Num）：取值范围为1\~128。
+  - G（Group）：取值范围为1\~32。
+  - S（Seq-Length）：取值范围为1\~128K。同时需要满足S_kv >= selectedBlockSize * selectedBlockCount，且S_kv长度为selectedBlockSize的整数倍。
+  - D（Head-Dim）：D_qk=192，D_v=128。
 
 ## 算子原型
 
@@ -165,17 +167,18 @@ int64_t GetShapeSize(const std::vector<int64_t> &shape)
     return shapeSize;
 }
 
-template <typename T> void SaveOutResult(std::string &fileName, std::vector<int64_t> &shape, void **deviceAddr)
+template <typename T> void CopyOutResult(int64_t outIndex, std::vector<int64_t> &shape, void **deviceAddr)
 {
     auto size = GetShapeSize(shape);
     std::vector<T> resultData(size, 0);
     auto ret = aclrtMemcpy(resultData.data(), resultData.size() * sizeof(resultData[0]), *deviceAddr,
                            size * sizeof(resultData[0]), ACL_MEMCPY_DEVICE_TO_HOST);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("copy result from device to host failed. ERROR: %d\n", ret); return);
-    std::ofstream file(fileName, std::ios::binary);
-    // 保存文件
-    file.write(static_cast<char *>((void *)resultData.data()), size * sizeof(T));
-    file.close();
+    if(outIndex == 2) {
+        for (int64_t i = 0; i < size; i++) {
+            LOG_PRINT("attention out result is: %f\n", i, resultData[i]);
+        }
+    }
 }
 
 int Init(int32_t deviceId, aclrtContext *context, aclrtStream *stream)
@@ -197,26 +200,6 @@ int Init(int32_t deviceId, aclrtContext *context, aclrtStream *stream)
     return 0;
 }
 
-int ReadBinFileNNop(std::string &filePath, void *buffer, size_t bufferSize)
-{
-    struct stat sBuf;
-    int fileStatus = stat(filePath.data(), &sBuf);
-    CHECK_RET(fileStatus == ACL_SUCCESS, LOG_PRINT("Failed to get file %s\n", filePath.c_str()); return -1);
-
-    std::ifstream file;
-    file.open(filePath, std::ios::binary);
-    CHECK_RET(file.is_open(), LOG_PRINT("Open file failed.\n"); return -1);
-
-    file.seekg(0, file.end);
-    uint64_t binFileBufferLen = file.tellg();
-    CHECK_RET(binFileBufferLen > 0, std::cout << "File size is 0.\n"; file.close(); return -1);
-
-    file.seekg(0, file.beg);
-    file.read(static_cast<char *>(buffer), binFileBufferLen);
-    file.close();
-    return ACL_SUCCESS;
-}
-
 template <typename T>
 int CreateAclTensor(const std::vector<T> &hostData, const std::vector<int64_t> &shape, void **deviceAddr,
                     aclDataType dataType, aclTensor **tensor)
@@ -233,41 +216,6 @@ int CreateAclTensor(const std::vector<T> &hostData, const std::vector<int64_t> &
     // 计算连续tensor的strides
     std::vector<int64_t> strides(shape.size(), 1);
     for (int64_t i = static_cast<int64_t>(shape.size()) - 2; i >= 0; i--) {
-        strides[i] = shape[i + 1] * strides[i + 1];
-    }
-
-    // 调用aclCreateTensor接口创建aclTensor
-    *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
-                              shape.data(), shape.size(), *deviceAddr);
-    return 0;
-}
-
-int CreateAclTensor(std::string &filePath, const std::vector<int64_t> &shape, int typeSize, void **deviceAddr,
-                    aclDataType dataType, aclTensor **tensor)
-{
-    auto size = GetShapeSize(shape) * typeSize;
-    // 调用aclrtMalloc申请device侧内存
-    auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);
-
-    // 调用aclrtMallocHost申请host侧内存
-    void *binBufferHost = nullptr;
-    ret = aclrtMallocHost(&binBufferHost, size);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMallocHost failed. ERROR: %d\n", ret); return ret);
-
-    // 读取文件
-    ret = ReadBinFileNNop(filePath, binBufferHost, size);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("ReadBinFileNNop failed. ERROR: %d\n", ret);
-                                  (void)aclrtFreeHost(binBufferHost); return ret);
-
-    // 调用aclrtMemcpy将host侧数据拷贝到device侧内存上
-    ret = aclrtMemcpy(*deviceAddr, size, binBufferHost, size, ACL_MEMCPY_HOST_TO_DEVICE);
-    (void)aclrtFreeHost(binBufferHost);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
-
-    // 计算连续tensor的strides
-    std::vector<int64_t> strides(shape.size(), 1);
-    for (int64_t i = shape.size() - 2; i >= 0; i--) {
         strides[i] = shape[i + 1] * strides[i + 1];
     }
 
@@ -334,7 +282,7 @@ void FreeResource(aclTensor *q, aclTensor *k, aclTensor *v, aclTensor *attention
     aclFinalize();
 }
 
-int main(int argc, char **argv)
+int main()
 {
     // 1. （固定写法）device/context/stream初始化，参考AscendCL对外接口列表
     // 根据自己的实际device填写deviceId
@@ -391,50 +339,41 @@ int main(int argc, char **argv)
     aclIntArray *actualSeqQLenOptional = aclCreateIntArray(actualSeqQLenVec.data(), actualSeqQLenVec.size());
     aclIntArray *actualSeqKvLenOptional = aclCreateIntArray(actualSeqKvLenVec.data(), actualSeqKvLenVec.size());
 
+    std::vector<aclFloat16> qHostData(GetShapeSize(qShape), 1);
+    std::vector<aclFloat16> kHostData(GetShapeSize(kShape), 1);
+    std::vector<aclFloat16> vHostData(GetShapeSize(vShape), 1);
+    std::vector<int32_t> topkIndicesHostData(GetShapeSize(topKIndicesShape), 2);
     std::vector<float> attentionOutHostData(GetShapeSize(attentionOutShape), 0.0);
     std::vector<float> softmaxMaxHostData(GetShapeSize(softmaxMaxShape), 0.0);
     std::vector<float> softmaxSumHostData(GetShapeSize(softmaxSumShape), 0.0);
     uint64_t workspaceSize = 0;
     void *workspaceAddr = nullptr;
 
-    if (argv == nullptr || argv[0] == nullptr) {
-        LOG_PRINT("Environment error, Argv=%p, Argv[0]=%p", argv, argv == nullptr ? nullptr : argv[0]);
-        return 0;
-    }
-    std::string exeFile(argv[0]);
-    std::string currentPath = std::string(exeFile.substr(0, exeFile.rfind('/')) + "/");
-    std::string qFilePath = currentPath + "query.bin";
-    ret = CreateAclTensor(qFilePath, qShape, sizeof(uint16_t), &qDeviceAddr, aclDataType::ACL_FLOAT16, &q);
+    // 创建acl Tensor
+    ret = CreateAclTensor(qHostData, qShape, &qDeviceAddr, aclDataType::ACL_FLOAT16, &q);
     CHECK_RET(ret == ACL_SUCCESS,
               FreeResource(q, k, v, attentionOut, softmaxMax, softmaxSum, qDeviceAddr, kDeviceAddr, vDeviceAddr,
                   attentionOutDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   deviceId, &context, &stream);
               return ret);
-
-    std::string kFilePath = currentPath + "key.bin";
-    ret = CreateAclTensor(kFilePath, kShape, sizeof(uint16_t), &kDeviceAddr, aclDataType::ACL_FLOAT16, &k);
+    ret = CreateAclTensor(kHostData, kShape, &kDeviceAddr, aclDataType::ACL_FLOAT16, &k);
     CHECK_RET(ret == ACL_SUCCESS,
               FreeResource(q, k, v, attentionOut, softmaxMax, softmaxSum, qDeviceAddr, kDeviceAddr, vDeviceAddr,
                   attentionOutDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   deviceId, &context, &stream);
               return ret);
-
-    std::string vFilePath = currentPath + "value.bin";
-    ret = CreateAclTensor(vFilePath, vShape, sizeof(uint16_t), &vDeviceAddr, aclDataType::ACL_FLOAT16, &v);
+    ret = CreateAclTensor(vHostData, vShape, &vDeviceAddr, aclDataType::ACL_FLOAT16, &v);
     CHECK_RET(ret == ACL_SUCCESS,
               FreeResource(q, k, v, attentionOut, softmaxMax, softmaxSum, qDeviceAddr, kDeviceAddr, vDeviceAddr,
                   attentionOutDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   deviceId, &context, &stream);
               return ret);
-    
-    std::string topKIndicesFilePath = currentPath + "topk_indices.bin";
-    ret = CreateAclTensor(topKIndicesFilePath, topKIndicesShape, sizeof(int32_t), &topKIndicesDeviceAddr, aclDataType::ACL_INT32, &topKIndices);
+    ret = CreateAclTensor(topkIndicesHostData, topKIndicesShape, &topKIndicesDeviceAddr, aclDataType::ACL_INT32, &topKIndices);
     CHECK_RET(ret == ACL_SUCCESS,
               FreeResource(q, k, v, attentionOut, softmaxMax, softmaxSum, qDeviceAddr, kDeviceAddr, vDeviceAddr,
                   attentionOutDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   deviceId, &context, &stream);
               return ret);
-
     ret = CreateAclTensor(attentionOutHostData, attentionOutShape, &attentionOutDeviceAddr, aclDataType::ACL_FLOAT16,
                           &attentionOut);
     CHECK_RET(ret == ACL_SUCCESS,
@@ -442,7 +381,6 @@ int main(int argc, char **argv)
                   attentionOutDeviceAddr, softmaxMaxDeviceAddr, softmaxSumDeviceAddr, workspaceSize, workspaceAddr,
                   deviceId, &context, &stream);
               return ret);
-
     ret = CreateAclTensor(softmaxMaxHostData, softmaxMaxShape, &softmaxMaxDeviceAddr, aclDataType::ACL_FLOAT,
                           &softmaxMax);
     CHECK_RET(ret == ACL_SUCCESS,
@@ -499,14 +437,9 @@ int main(int argc, char **argv)
               return ret);
 
     // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
-    std::string attentionOutFileName = "attentionOut.bin";
-    SaveOutResult<short>(attentionOutFileName, attentionOutShape, &attentionOutDeviceAddr);
-
-    std::string softmaxMaxFileName = "softmaxMax.bin";
-    SaveOutResult<float>(softmaxMaxFileName, softmaxMaxShape, &softmaxMaxDeviceAddr);
-
-    std::string softmaxSumFileName = "softmaxSum.bin";
-    SaveOutResult<float>(softmaxSumFileName, softmaxSumShape, &softmaxSumDeviceAddr);
+    CopyOutResult<float>(0, softmaxMaxShape, &softmaxMaxDeviceAddr);
+    CopyOutResult<float>(1, softmaxSumShape, &softmaxSumDeviceAddr);
+    CopyOutResult<aclFloat16>(2, attentionOutShape, &attentionOutDeviceAddr);
 
     // 6. 释放aclTensor和aclScalar，需要根据具体API的接口定义修改; 释放device资源
     FreeResource(q, k, v, attentionOut, softmaxMax, softmaxSum, qDeviceAddr, kDeviceAddr, vDeviceAddr,
