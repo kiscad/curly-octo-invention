@@ -1,0 +1,272 @@
+[
+    {
+        "id": 0,
+        "name": "torch_aclnn_prompt_flash_attention_v3",
+        "aclnn_name": "aclnnPromptFlashAttentionV3",
+        "version": "v2.1",
+        "expected_error_msg": null,
+        "api": "pytorch",
+        "api_type": "executor_prompt_flash_attention_v3",
+        "aclnn_api_type": "executor_aclnn_prompt_flash_attention_v3",
+        "backward": false,
+        "standard": {
+            "acc": "default",
+            "perf": "not_key"
+        },
+        "outputs": null,
+        "inputs": [
+            {
+                "name": "query",
+                "type": "tensor",
+                "required": true,
+                "dtype": "fp16",
+                "shape": [
+                    1,
+                    128,
+                    128
+                ],
+                "range_values": [
+                    -2,
+                    2
+                ],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                
+                "name": "key",
+                "type": "tensor",
+                "required": true,
+                "dtype": "fp16",
+                "shape": [
+                    1,
+                    1024,
+                    128
+                ],
+                "range_values": [
+                    -2,
+                    2
+                ],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "value",
+                "type": "tensor",
+                "required": true,
+                "dtype": "fp16",
+                "shape": [
+                    1,
+                    1024,
+                    128
+                ],
+                "range_values": [
+                    -2,
+                    2
+                ],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "pseShift",
+                "type": "tensor",
+                "required": false,
+                "dtype": "fp16",
+                "shape": [1],
+                "range_values":["None"],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "attenMask",
+                "type": "tensor",
+                "required": false,
+                "dtype": "bool",
+                "shape": [1],
+                "range_values": ["None"],
+                "backward": false,
+                "align_32B": null
+            },
+            [
+                {
+                    "name": "actualSeqLengths",
+                    "type": "attr_tuple",
+                    "required": false,
+                    "dtype": "int",
+                    "shape": [1],
+                    "range_values": [128],
+                    "backward": false,
+                    "align_32B": null
+                }
+            ],
+            [
+                {
+                    "name": "actualSeqLengthsKv",
+                    "type": "attr_tuple",
+                    "required": false,
+                    "dtype": "int",
+                    "shape": [1],
+                    "range_values": [1024],
+                    "backward": false,
+                    "align_32B": null
+                }
+            ],
+            {
+                "name": "deqScale1",
+                "type": "tensor",
+                "required": false,
+                "dtype": "fp16",
+                "shape": [1],
+                "range_values": ["None"],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "quantScale1",
+                "type": "tensor",
+                "required": false,
+                "dtype": "fp16",
+                "shape": [1],
+                "range_values": ["None"],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "deqScale2",
+                "type": "tensor",
+                "required": false,
+                "dtype": "fp16",
+                "shape": [1],
+                "range_values": ["None"],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "quantScale2",
+                "type": "tensor",
+                "required": false,
+                "dtype": "fp16",
+                "shape": [1],
+                "range_values": ["None"],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "quantOffset2",
+                "type": "tensor",
+                "required": false,
+                "dtype": "fp16",
+                "shape": [1],
+                "range_values": ["None"],
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "numHeads",
+                "type": "attr",
+                "required": true,
+                "dtype": "int",
+                "shape": null,
+                "range_values": 1,
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "scaleValue",
+                "type": "attr",
+                "required": false,
+                "dtype": "float",
+                "shape": null,
+                "range_values": 1.0,
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "preTokens",
+                "type": "attr",
+                "required": false,
+                "dtype": "int",
+                "shape": null,
+                "range_values": -65536,
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "nextTokens",
+                "type": "attr",
+                "required": false,
+                "dtype": "int",
+                "shape": null,
+                "range_values": 65536,
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "inputLayout",
+                "type": "attr",
+                "required": false,
+                "dtype": "string",
+                "shape": null,
+                "range_values": "BSH",
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "numKeyValueHeads",
+                "type": "attr",
+                "required": false,
+                "dtype": "int",
+                "shape": null,
+                "range_values": 1,
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "sparseMode",
+                "type": "attr",
+                "required": false,
+                "dtype": "int",
+                "shape": null,
+                "range_values": 0,
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "innerPrecise",
+                "type": "attr",
+                "required": false,
+                "dtype": "int",
+                "shape": null,
+                "range_values": 0,
+                "backward": false,
+                "align_32B": null
+            },
+            {
+                "name": "attentionOut",
+                "type": "tensor",
+                "required": false,
+                "dtype": "fp16",
+                "shape": [
+                    1,
+                    128,
+                    128
+                ],
+                "range_values": [
+                    -2,
+                    2
+                ],
+                "backward": false,
+                "align_32B": null
+            }
+        ],
+        "acl_json": "",
+        "method_inputs": null,
+        "tensor_input": null,
+        "save_name": null,
+        "uuid": null,
+        "downloaded": false,
+        "is_boundary": true,
+        "xrun_cs_name": null,
+        "xrun_data": null
+    }
+]

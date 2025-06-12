@@ -172,28 +172,27 @@ def aclnn_op_func_ifa_cpu(input_data : InputDataset):
     numHeads = input_data.kwargs["numHeads"]
     input_layout = input_data.kwargs["inputLayout"]
 
-    act_q_seq = input_data.kwargs["actualSeqLengthsOptional"]
-    act_kv_seq = input_data.kwargs["actualSeqLengthsKvOptional"]
+    act_q_seq = [1]
+    act_kv_seq = input_data.kwargs["actualSeqLengths"]
 
-    pse = input_data.kwargs["pseShiftOptional"].to(dtype=torch.float16).numpy() if input_data.kwargs["pseShiftOptional"] != None else []
-    mask = input_data.kwargs["attenMaskOptional"].to(dtype=torch.uint8).numpy() if input_data.kwargs["attenMaskOptional"] != None else []
+    pse = input_data.kwargs["pseShift"].to(dtype=torch.float16).numpy() if input_data.kwargs["pseShift"] != None else []
+    mask = input_data.kwargs["attenMask"].to(dtype=torch.uint8).numpy() if input_data.kwargs["attenMask"] != None else []
 
-    antiquant_scale = input_data.kwargs["antiquantScaleOptional"].to(dtype=torch.float16).numpy() if input_data.kwargs["antiquantScaleOptional"] != None else []
-    antiquant_offset = input_data.kwargs["antiquantOffsetOptional"].to(dtype=torch.float16).numpy() if input_data.kwargs["antiquantOffsetOptional"] != None else []
+    antiquant_scale = input_data.kwargs["antiquantScale"].to(dtype=torch.float16).numpy() if input_data.kwargs["antiquantScale"] != None else []
+    antiquant_offset = input_data.kwargs["antiquantOffset"].to(dtype=torch.float16).numpy() if input_data.kwargs["antiquantOffset"] != None else []
 
     return compute(query, key, value, act_q_seq, act_kv_seq, pse, mask, antiquant_scale, antiquant_offset, num_heads=numHeads, input_layout=input_layout).to(dtype=input_dtype)
 
-@register("executor_fused_infer_attention_score_v2")
+@register("executor_incre_flash_attention_v4")
 class fusedInferAttentionScoreApi(BaseApi):
     def __init__(self, task_result: TaskResult):
         super(fusedInferAttentionScoreApi, self).__init__(task_result)
     
     def __call__(self, input_data: InputDataset, with_output: bool = False):
         output = aclnn_op_func_ifa_cpu(input_data)
-        logging.info(f"golden output :{output}")
         return output
 
-@register("executor_aclnn_fused_infer_attention_score_v2")
+@register("executor_aclnn_incre_flash_attention_v4")
 class aclnnFusedInferAttentionScoreApi(AclnnBaseApi):
     def __init__(self, task_result: TaskResult, backend):
         super(aclnnFusedInferAttentionScoreApi, self).__init__(task_result, backend)
@@ -203,9 +202,9 @@ class aclnnFusedInferAttentionScoreApi(AclnnBaseApi):
         input_args, output_packages = super().init_by_input_data(input_data)
         output_packages = []  # 算子的出参数据包列表
         input_args.pop()
-        output_packages.append(input_args[-2])
+        output_packages.append(input_args[-1])
         return input_args, output_packages
-
+    
     def __call__(self):
         self.backend.aclnn_x_get_workspace_size()
         self.backend.aclnn_x()
@@ -213,7 +212,5 @@ class aclnnFusedInferAttentionScoreApi(AclnnBaseApi):
     def after_call(self, input_args, output_packages):
         output = []
         for output_pack in output_packages:
-            logging.info(f"output_pack aclnn output : {output_pack}")
             output.append(self.acl_tensor_to_torch(output_pack))
-            logging.info(f"aclnn output : {output}") 
         return output
