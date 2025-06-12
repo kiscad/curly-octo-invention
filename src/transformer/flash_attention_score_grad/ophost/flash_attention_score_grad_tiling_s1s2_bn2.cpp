@@ -95,6 +95,10 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::IsCapable()
         return false;
     }
 
+    if (context_->GetOptionalInputShape(QUERY_ROPE) != nullptr) {
+        return false;
+    }
+
     // Key Value D不等长情况不能处理
     OPS_ERR_IF(((context_->GetInputShape(VALUE) == nullptr) || (context_->GetInputShape(KEY) == nullptr)),
         OPS_REPORT_VECTOR_INNER_ERR(context_, "InputShape of value or key is nullptr."),
