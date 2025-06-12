@@ -227,7 +227,7 @@ static aclnnStatus isSupportMultiInput(const aclTensor *query, const aclTensor *
                                        int64_t sparseMode)
 {
     CHECK_RET((queryRope == nullptr && keyRope == nullptr) || (queryRope != nullptr && keyRope != nullptr),
-            ACLNN_ERR_INNER_NULLPTR);
+            ACLNN_ERR_PARAM_NULLPTR);
     auto vDtype = value->GetDataType();
     auto kDtype = key->GetDataType();
     auto qDtype = query->GetDataType();
@@ -248,8 +248,8 @@ static aclnnStatus isSupportMultiInput(const aclTensor *query, const aclTensor *
     if (queryRope != nullptr) {
         if (attenMaskOptional == nullptr ||
             attenMaskOptional->GetViewShape().GetDimNum() == 0) {
-            OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "Invalid input, only support query_rope and key_rope when attentionMask is given.");
-            return ACLNN_ERR_INNER_NULLPTR;
+            OP_LOGE(ACLNN_ERR_PARAM_NULLPTR, "Invalid input, only support query_rope and key_rope when attentionMask is given.");
+            return ACLNN_ERR_PARAM_NULLPTR;
         }
         if (pseShiftOptional != nullptr) {
             OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, only support query_rope and key_rope when pseShift is nullptr.");
@@ -406,7 +406,7 @@ static inline aclnnStatus ContiguousTensorWithCheck(const aclTensor *inputTensor
 {
     if (inputTensor != nullptr && inputTensor->GetViewShape().GetDimNum() != 0) {
         *outTensor = l0op::Contiguous(inputTensor, executor);
-        CHECK_RET(*outTensor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*outTensor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
 
     // 输入入参如果是标量tensor，将会按照此可选输入为null处理 ;
@@ -460,35 +460,35 @@ static aclnnStatus ContiguousInputTensor(const aclTensor *query, const aclTensor
 
     // query如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(query, queryCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     if (queryRope != nullptr) {
         // query如果非连续，需要转连续
         ret = ContiguousTensorWithCheck(queryRope, queryRopeCngs, executor);
-        CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
     }
 
     // key如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(key, keyCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     if (keyRope != nullptr) {
         // key如果非连续，需要转连续
         ret = ContiguousTensorWithCheck(keyRope, keyRopeCngs, executor);
-        CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
     }
 
     // value如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(value, valueCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     // dy如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(dy, dyCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     // attentionInOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(attentionInOptional, attentionInOptionalCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     return ret;
 }
@@ -505,31 +505,31 @@ static aclnnStatus ContiguousOptionalInputTensor(
 
     // pseShiftOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(pseShiftOptional, pseShiftOptionalCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     // dropMaskOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(dropMaskOptional, dropMaskOptionalCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     // paddingMaskOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(paddingMaskOptional, paddingMaskOptionalCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     // attenMaskOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(attenMaskOptional, attenMaskOptionalCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     // softmaxMaxOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(softmaxMaxOptional, softmaxMaxOptionalCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     // softmaxSumOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(softmaxSumOptional, softmaxSumOptionalCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     // softmaxInOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(softmaxInOptional, softmaxInOptionalCngs, executor);
-    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
 
     return ret;
 }
@@ -683,17 +683,17 @@ static aclnnStatus ReshapeInputTensor(const aclTensor **query, const aclTensor *
 
     // reshape input
     *query = l0op::Reshape(*query, queryShapeArray, executor);
-    CHECK_RET(*query != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     *key = l0op::Reshape(*key, keyShapeArray, executor);
-    CHECK_RET(*key != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*key != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     *value = l0op::Reshape(*value, keyShapeArray, executor);
-    CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     *dy = l0op::Reshape(*dy, queryShapeArray, executor);
-    CHECK_RET(*dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     if (*attentionInOptional != nullptr && (*attentionInOptional)->GetViewShape().GetDimNum() != 0) {
         *attentionInOptional = l0op::Reshape(*attentionInOptional, queryShapeArray, executor);
-        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
 
     return ACLNN_SUCCESS;
@@ -717,11 +717,11 @@ static aclnnStatus ReshapeOutputTensor(std::array<const aclTensor *, l0op::MAX_F
 
     // reshape
     fagOut[0] = l0op::Reshape(fagOut[0], dqShapeArray, executor);
-    CHECK_RET(fagOut[0] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(fagOut[0] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     fagOut[1] = l0op::Reshape(fagOut[1], dkShapeArray, executor);
-    CHECK_RET(fagOut[1] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(fagOut[1] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     fagOut[2] = l0op::Reshape(fagOut[2], dkShapeArray, executor); // 2:dv
-    CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR);     // 2:dv
+    CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_PARAM_NULLPTR);     // 2:dv
 
     return ACLNN_SUCCESS;
 }
@@ -748,27 +748,27 @@ static aclnnStatus PaddingInputTensorDdim(const aclTensor **query, const aclTens
         paddingArray = executor->AllocIntArray(padding.data(), 8); // 8: BNSD 4dims, padding D dim
     }
     auto padTensor = executor->ConvertToTensor(paddingArray, DataType::DT_INT64);
-    CHECK_RET(padTensor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(padTensor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     *query = l0op::Pad(*query, padTensor, executor);
-    CHECK_RET(*query != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // key
     *key = l0op::Pad(*key, padTensor, executor);
-    CHECK_RET(*key != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*key != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // value
     *value = l0op::Pad(*value, padTensor, executor);
-    CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // dy
     *dy = l0op::Pad(*dy, padTensor, executor);
-    CHECK_RET(*dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // attenmask_in
     if (*attentionInOptional != nullptr && (*attentionInOptional)->GetViewShape().GetDimNum() != 0) {
         *attentionInOptional = l0op::Pad(*attentionInOptional, padTensor, executor);
-        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
 
     return ACLNN_SUCCESS;
@@ -807,14 +807,14 @@ static aclnnStatus SliceOutputTensorDdim(std::array<const aclTensor *, l0op::MAX
     dqOutSizeVector.emplace_back(fagShape.dDim);
     auto dqOutSize = executor->AllocIntArray(dqOutSizeVector.data(), dqOutSizeVector.size());
     fagOut[0] = l0op::Slice(fagOut[0], offsets, dqOutSize, executor); // 0: dq
-    CHECK_RET(fagOut[0] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(fagOut[0] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     dkOutSizeVector.emplace_back(fagShape.dDim);
     auto dkOutSize = executor->AllocIntArray(dkOutSizeVector.data(), dkOutSizeVector.size());
     fagOut[1] = l0op::Slice(fagOut[1], offsets, dkOutSize, executor); // 1: dk
-    CHECK_RET(fagOut[1] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(fagOut[1] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     fagOut[2] = l0op::Slice(fagOut[2], offsets, dkOutSize, executor); // 2: dv
-    CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     return ACLNN_SUCCESS;
 }
@@ -827,7 +827,7 @@ static inline const aclTensor *GeneratePaddings(int32_t dimNum, int32_t padNum, 
 
     auto padArray = executor->AllocIntArray(padVec.data(), padVec.size());
     if (padArray == nullptr) {
-        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "Try alloc padVec failed");
+        OP_LOGE(ACLNN_ERR_PARAM_NULLPTR, "Try alloc padVec failed");
         return nullptr;
     }
 
@@ -845,31 +845,31 @@ static aclnnStatus PaddingValueDim(const aclTensor **query, const aclTensor **ke
  
     if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
         *value = l0op::Reshape(*value, fagShapeArray.valueReshapeBefore, executor);
-        CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
         *dy = l0op::Reshape(*dy, fagShapeArray.attenInReshapeBefore, executor);
-        CHECK_RET(*dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
         *attentionInOptional = l0op::Reshape(*attentionInOptional, fagShapeArray.attenInReshapeBefore, executor);
-        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
  
     int32_t dimNum = (fagShape.inputLayoutStr == "TND") ? DIM_NUM_3 : DIM_NUM_4;
     auto paddings = GeneratePaddings(dimNum, fagShape.dDim - fagShape.dvDim, executor);
     *value = l0op::Pad(*value, paddings, executor);
-    CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
  
     *dy = l0op::Pad(*dy, paddings, executor);
-    CHECK_RET(*dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
  
     *attentionInOptional = l0op::Pad(*attentionInOptional, paddings, executor);
-    CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
  
     if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
         *value = l0op::Reshape(*value, fagShapeArray.valueReshapeAfter, executor);
-        CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
         *dy = l0op::Reshape(*dy, fagShapeArray.attenInReshapeAfter, executor);
-        CHECK_RET(*dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
         *attentionInOptional = l0op::Reshape(*attentionInOptional, fagShapeArray.attenInReshapeAfter, executor);
-        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
  
     return ACLNN_SUCCESS;
@@ -884,7 +884,7 @@ static aclnnStatus SliceDvOut(std::array<const aclTensor *, l0op::MAX_FAG_OUTPUT
  
     if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
         fagOut[2] = l0op::Reshape(fagOut[2], fagShapeArray.dvReshapeBefore, executor);
-        CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_PARAM_NULLPTR); // 2: dv
     }
  
     FVector<int64_t, MAX_DIM_NUM> dvOutSizeVector = ToShapeVector(fagOut[2]->GetViewShape());
@@ -894,17 +894,17 @@ static aclnnStatus SliceDvOut(std::array<const aclTensor *, l0op::MAX_FAG_OUTPUT
         FVector<int64_t, DIM_NUM_4> offsets(DIM_NUM_4, 0);
         fagOut[2] = l0op::Slice(fagOut[2], executor->AllocIntArray(offsets.data(), offsets.size()),
                                 dvOutSize, executor); // 2: dv
-        CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     } else {
         FVector<int64_t, DIM_NUM_3> offsets(DIM_NUM_3, 0);
         fagOut[2] = l0op::Slice(fagOut[2], executor->AllocIntArray(offsets.data(), offsets.size()),
                                 dvOutSize, executor); // 2: dv
-        CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
     
     if (fagShape.inputLayoutStr == "SBH" || fagShape.inputLayoutStr == "BSH") {
         fagOut[2] = l0op::Reshape(fagOut[2], fagShapeArray.dvReshapeAfter, executor);
-        CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_PARAM_NULLPTR); // 2: dv
     }
  
     return ACLNN_SUCCESS;
@@ -933,24 +933,24 @@ static aclnnStatus TransposeInputTensor(const aclTensor **query, const aclTensor
 
     // query
     *query = l0op::Transpose(*query, perm, executor);
-    CHECK_RET(*query != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // key
     *key = l0op::Transpose(*key, perm, executor);
-    CHECK_RET(*key != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*key != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // value
     *value = l0op::Transpose(*value, perm, executor);
-    CHECK_RET(*value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // dy
     *dy = l0op::Transpose(*dy, perm, executor);
-    CHECK_RET(*dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(*dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // attentionInOptional
     if (*attentionInOptional != nullptr && (*attentionInOptional)->GetViewShape().GetDimNum() != 0) {
         *attentionInOptional = l0op::Transpose(*attentionInOptional, perm, executor);
-        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(*attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
 
     return ACLNN_SUCCESS;
@@ -978,15 +978,15 @@ static aclnnStatus TransposeOutputTensor(std::array<const aclTensor *, l0op::MAX
 
     // dqOut
     fagOut[0] = l0op::Transpose(fagOut[0], perm, executor);
-    CHECK_RET(fagOut[0] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(fagOut[0] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // dkOut
     fagOut[1] = l0op::Transpose(fagOut[1], perm, executor);
-    CHECK_RET(fagOut[1] != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(fagOut[1] != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     // dvOut
     fagOut[2] = l0op::Transpose(fagOut[2], perm, executor);   // 2:dvOut
-    CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_INNER_NULLPTR); // 2:dvOut
+    CHECK_RET(fagOut[2] != nullptr, ACLNN_ERR_PARAM_NULLPTR); // 2:dvOut
 
     // dpseOut
     return ACLNN_SUCCESS;
@@ -1054,22 +1054,22 @@ static aclnnStatus PostFlashAttentionScoreGrad(std::array<const aclTensor *, l0o
 
     // 如果出参是非连续Tensor，需要把计算完的连续Tensor转非连续
     auto dqOutViewCopyRes = l0op::ViewCopy(fagOut[0], *dqOut, executor);
-    CHECK_RET(dqOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dqOutViewCopyRes != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     auto dkOutViewCopyRes = l0op::ViewCopy(fagOut[1], *dkOut, executor);
-    CHECK_RET(dkOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dkOutViewCopyRes != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     auto dvOutViewCopyRes = l0op::ViewCopy(fagOut[2], *dvOut, executor);
-    CHECK_RET(dvOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(dvOutViewCopyRes != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     if (!(*dpseOut == nullptr || (*dpseOut)->GetDataType() == ge::DataType::DT_FLOAT)) {
         auto dpseOutViewCopyRes = l0op::ViewCopy(fagOut[3], *dpseOut, executor);
-        CHECK_RET(dpseOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(dpseOutViewCopyRes != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
     if (dqRopeOut != nullptr && *dqRopeOut != nullptr) {
         auto dqRopeOutViewCopyRes = l0op::ViewCopy(fagOut[4], *dqRopeOut, executor);
-        CHECK_RET(dqRopeOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(dqRopeOutViewCopyRes != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
     if (dkRopeOut != nullptr && *dkRopeOut != nullptr) {
         auto dkRopeOutViewCopyRes = l0op::ViewCopy(fagOut[5], *dkRopeOut, executor);
-        CHECK_RET(dkRopeOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(dkRopeOutViewCopyRes != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
     return ACLNN_SUCCESS;
 }
@@ -1138,7 +1138,7 @@ static aclnnStatus FlashAttentionScoreGradGetWorkspace(
         scaleValue, keepProb, preTokens, nextTokens, headNum, inputLayoutUnderTrans,
         innerPrecise, sparseMode, PSE_TYPE_V1, 0, 0, 0, executor);
     CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
-              ACLNN_ERR_INNER_NULLPTR);
+              ACLNN_ERR_PARAM_NULLPTR);
 
     // transpose + slice + reshape + viewCopy
     ret = PostFlashAttentionScoreGrad(fagRes, &dqOut, nullptr, &dkOut, nullptr, &dvOut, &dpseOut, fagShape, fagShapeArray, executor);
@@ -1167,16 +1167,16 @@ aclnnStatus aclnnFlashAttentionScoreGradGetWorkspaceSize(
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(keyIn != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(executor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(keyIn != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     // 空Tensor处理
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
@@ -1243,16 +1243,16 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradGetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     // 空Tensor处理
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(keyIn != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(executor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(keyIn != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
             OP_LOGD("All out tensor is empty");
@@ -1356,7 +1356,7 @@ static aclnnStatus FlashAttentionScoreGradV2GetWorkspace(
         kvStartIdxOptional, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens,
         headNum, inputLayoutUnderTrans, innerPrecise, sparseMode, pseType, 0, 0, 0, executor);
     CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
-              ACLNN_ERR_INNER_NULLPTR);
+              ACLNN_ERR_PARAM_NULLPTR);
 
     // transpose + slice + reshape + viewCopy
     ret = PostFlashAttentionScoreGrad(fagRes, &dqOut, nullptr, &dkOut, nullptr, &dvOut, &dpseOut, fagShape, fagShapeArray, executor);
@@ -1387,16 +1387,16 @@ aclnnStatus aclnnFlashAttentionScoreGradV2GetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     // 空Tensor处理
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(keyIn != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(executor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(keyIn != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
             OP_LOGD("All out tensor is empty");
@@ -1463,16 +1463,16 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     // 空Tensor处理
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(keyIn != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(executor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(keyIn != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
             OP_LOGD("All out tensor is empty");
@@ -1582,10 +1582,10 @@ static aclnnStatus FlashAttentionScoreGradV4GetWorkspace(
         inputLayoutUnderTrans, innerPrecise, sparseMode, pseType, 0, 0, 0, executor);
     if (queryRope != nullptr && keyRope != nullptr) {
         CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr && fagRes[4] != nullptr && fagRes[5] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
-              ACLNN_ERR_INNER_NULLPTR);
+              ACLNN_ERR_PARAM_NULLPTR);
     } else {
         CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
-              ACLNN_ERR_INNER_NULLPTR);
+              ACLNN_ERR_PARAM_NULLPTR);
     }
 
     // transpose + slice + reshape + viewCopy
@@ -1618,16 +1618,16 @@ aclnnStatus aclnnFlashAttentionScoreGradV4GetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     // 空Tensor处理
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(keyIn != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(executor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(keyIn != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
             OP_LOGD("All out tensor is empty");
@@ -1696,16 +1696,16 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV4GetWorkspaceSize(
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
 
     // 空Tensor处理
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(keyIn != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dy != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dqOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dkOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(dvOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(executor != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(keyIn != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dy != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(attentionInOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dqOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dkOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(dvOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     if (dqOut->IsEmpty() && dkOut->IsEmpty() && dvOut->IsEmpty()) {
         if (dpseOut == nullptr || dpseOut->IsEmpty()) {
             OP_LOGD("All out tensor is empty");
