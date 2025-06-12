@@ -42,7 +42,7 @@ static constexpr IFAProfile IFA_PROFILE_D64 = {16, 64, 512, 16, 256, 64, 16, 64,
 static constexpr IFAProfile IFA_PROFILE_D128 = {16, 128, 256, 16, 128, 128, 16, 128, 128};
 static constexpr IFAProfile IFA_PROFILE_D256 = {16, 256, 128, 16, 128, 128, 16, 128, 128};
 static constexpr IFAProfile IFA_PROFILE_D512 = {16, 512, 64, 16, 64, 256, 16, 256, 64};
-static constexpr IFAProfile IFA_PROFILE_D64_PSE = {8, 64, 512, 16, 256, 64, 16, 64, 256};
+static constexpr IFAProfile IFA_PROFILE_D64_PSE_OR_BAND = {8, 64, 512, 16, 256, 64, 16, 64, 256};
 // 以下涉及S2细分，预留
 static constexpr IFAProfile IFA_PROFILE_D64_S256 = {16, 64, 256, 16, 256, 64, 16, 64, 256};
 static constexpr IFAProfile IFA_PROFILE_D64_S128 = {16, 64, 128, 16, 128, 64, 16, 64, 128};

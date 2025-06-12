@@ -671,18 +671,10 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::InitBuffers
     }
     if constexpr (ATTEN_MASK) {
         if (qSeqSize > 1) {
-            if constexpr (!PSE_SHIFT && PROFILE.D == 64) {
-                if (sparseMode == SPARSE_MODE_BAND) {
-                    pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_16K);
-                } else {
-                    pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_8K);
-                }
+            if (sparseMode == SPARSE_MODE_BAND) {
+                pipe->InitBuffer(maskInputQue, 1, PROFILE.G * PROFILE.S * 2); // band模式需要2块mask ub
             } else {
-                if (sparseMode == SPARSE_MODE_BAND) {
-                    pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_8K); // band模式需要2块mask ub
-                } else {
-                    pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_4K); // pfa基本块大小4k * bool/int8/uint8类型字节数1
-                }
+                pipe->InitBuffer(maskInputQue, 1, PROFILE.G * PROFILE.S); // 基本块大小 * sizeof(bool/int8/uint8)
             }
         } else {
             pipe->InitBuffer(maskInputQue, 1, BUFFER_SIZE_BYTE_1K); // ATTEN_MASK与G无关，仅需申请 S2*sizeof(uint8_t)即可

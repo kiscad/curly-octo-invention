@@ -2544,7 +2544,7 @@ ge::graphStatus IFATilingV2::CalcInnerSize(uint32_t seqSize) {
     sOuterSize_ = 16;
     if (headDim_ <= 64) {
       sInnerSize_ = 512;
-      if (pseShiftFlag_) {
+      if (pseShiftFlag_ || sparseMode_ == SPARSE_MODE_BAND) {
         sOuterSize_ = 8;
       }
     } else if (headDim_ <= 128) {
@@ -3024,6 +3024,8 @@ ge::graphStatus IFATilingV2::GenTilingKey() {
   uint8_t antiquantModeVal = GenAntiquantModeVal();
   uint8_t attenMaskVal = attenMaskFlag_ == true ? 1 : 0;
   uint8_t pseShiftVal = pseShiftFlag_ == true ? 1 * 2 : 0;
+  uint8_t attenMaskBandVal = (sparseMode_ == SPARSE_MODE_BAND && headDim_ <= 64 && pseShiftFlag_ == false) ?
+                              1 * 4 : 0; // d64非pse且band模式下需减小基本块大小，额外增加tilingkey
   uint8_t headDimProfileVal = GenHeadDimProfileVal();
 
   // page attention 新模板上线后删除这里的特殊处理
@@ -3123,7 +3125,7 @@ ge::graphStatus IFATilingV2::GenTilingKey() {
     baseOffset += (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
   }
   context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-    (paVal + splitKvVal), (pseShiftVal + attenMaskVal), headDimProfileVal, antiquantModeVal);
+    (paVal + splitKvVal), (pseShiftVal + attenMaskVal + attenMaskBandVal), headDimProfileVal, antiquantModeVal);
   OPS_LOG_D(context_->opName, "IFA tilingKey:%llu.", context_->tilingKey);
 
   return ge::GRAPH_SUCCESS;
