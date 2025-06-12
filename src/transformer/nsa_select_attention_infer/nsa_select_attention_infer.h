@@ -470,7 +470,7 @@ template <typename NSAT> __aicore__ inline void NsaSelectAttentionInfer<NSAT>::G
         if (topKIndices > -1) {
             validTopkNum++;
         }
-        if (topKIndices == (selectedBlockCount - 1)) {
+        if (topKIndices == (curActualSelNum - 1)) {
             lastIndexFlag = true;
         }
     }
