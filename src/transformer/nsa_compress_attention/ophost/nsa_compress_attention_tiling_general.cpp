@@ -747,7 +747,12 @@ void NsaCompressAttentionTilingBase::SetImportanceScoreParams()
     int64_t S2PerScore = isM + isN - 1;
 
     uint64_t maskDT = 1;
-    uint64_t splitS2 = aicoreParams_.ubSize / (sizeof(float) * s1VecBasicBlock * gSize * 2 + (s1VecBasicBlock * gSize / isM * (sizeof(float) + maskDT)));      // s2方向可以加载的列数
+    uint64_t splitS2 = 0;
+    if (gSize >= 4) {
+        splitS2 = aicoreParams_.ubSize / (sizeof(float) * s1VecBasicBlock * gSize * 2 + (s1VecBasicBlock * gSize / isM * (sizeof(float) + maskDT)));      // s2方向可以加载的列数
+    } else {
+        splitS2 = aicoreParams_.ubSize / (sizeof(float) * s1VecBasicBlock * gSize * 2 + (s1VecBasicBlock * gSize / isM * (sizeof(float) + maskDT * 5)));  // 增加 select tmpBuf
+    }
     uint64_t s2ScoreLoopTimes = (splitS2 - S2PerScore) / isM + 1;                                       // s2方向基本块需要loop的次数
     uint64_t s2ScoreLoopLen = s2ScoreLoopTimes * isM + isN - 1;                                         // s2方向基本块一次加载的长度
     s2ScoreLoopLen = s2ScoreLoopLen / FRACTAL_NUM * FRACTAL_NUM;                                        // datacopy 32B 对齐 且transpose 16 对齐

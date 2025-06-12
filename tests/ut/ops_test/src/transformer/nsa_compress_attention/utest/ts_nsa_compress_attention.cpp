@@ -29,3 +29,15 @@ TEST_F(Ts_NsaCompressAttention, nsa_compress_attention_normal_case)
     cs.Init();
     ASSERT_TRUE(cs.Run());
 }
+
+TEST_F(Ts_NsaCompressAttention, nsa_compress_attention_normal_case_1)
+{
+    NsaCompressAttentionCase cs;
+    cs.mParam = {1, 4, 1, 65536, 4096, 192, 128, ge::DT_FLOAT16, LayoutType::TND, 1.0f, 1, 32, 16, 64, 16,
+                AttenMaskShapeType::S1_S2, TopkMaskShapeType::S1_S2, ge::DT_BOOL, ge::DT_BOOL, {65536}, {4096}, {1024}};
+    cs.mOpInfo.mExp.mTilingKey = 10000000000000011240UL;
+    cs.mOpInfo.mCtr.mRunTiling = true;
+    cs.mOpInfo.mCtr.mRunKernel = false;
+    cs.Init();
+    ASSERT_TRUE(cs.Run());
+}

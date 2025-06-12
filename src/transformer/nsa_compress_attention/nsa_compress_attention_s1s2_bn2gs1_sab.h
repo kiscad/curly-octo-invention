@@ -352,7 +352,7 @@ __aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten
     addrOffset += this->vecS1BaseSize * this->gSize * isInfo.s2ScoreLoopLen * sizeof(float);
     transBack = allUbLocal[addrOffset].template ReinterpretCast<T>();
     if (this->gSize >= 4) {
-        tmpBuf = allUbLocal[addrOffset + this->vecS1BaseSize * this->gSize / this->gSize * s2Aligned64B * sizeof(float)];
+        tmpBuf = allUbLocal[addrOffset + this->vecS1BaseSize * s2Aligned64B * sizeof(float)];
         addrOffset += this->vecS1BaseSize * this->gSize * s2Aligned64B * sizeof(float);
     } else {
         addrOffset += this->vecS1BaseSize * this->gSize * s2Aligned64B * sizeof(float);
@@ -586,7 +586,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
         }
         uint32_t softmaxSrcBlockLen = this->s2Length;
         uint32_t softmaxSrcStride = extraInfo.s2RealSize - this->s2Length;
-        uint32_t softmaxDstStride = (this->s2Aligned64B - this->scoreLoop) / 8;
+        uint32_t softmaxDstStride = 0;
         if (loopIdx == this->s2Loop - 1) {
             softmaxSrcBlockLen = extraInfo.s2RealSize - s2Offset;
             softmaxSrcStride = s2Offset;
@@ -610,7 +610,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
         if constexpr (hasTopkMask == true) {
             uint64_t maskOffset = isInfo.outerLoop * loopIdx;
             uint64_t maskGmOffset = (extraInfo.s1oIdx * this->cubeS1BaseSize + extraInfo.vecCoreOffset / this->gSize)
-                                    * CeilDiv(extraInfo.s2RealSize, isInfo.isM);
+                                    * CeilDiv(this->tilingData->inputParams.s2Size, isInfo.isM);
             uint64_t maskPad = maskLenAligned32B - scoreLoop;
             uint32_t maskSrcStride = static_cast<uint32_t>((this->s2Aligned64B - this->scoreLoop) / 32);
             if (loopIdx == this->s2Loop - 1) {
@@ -683,15 +683,17 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
             AscendC::TransposeType::TRANSPOSE_ND2ND_ONLY, transposeInfoBackward);
         SetFlag<HardEvent::V_MTE2>(eventIdVToMte2);
         // reduce g [s1g, outerLoop(s2ScoreLoopLen)]
-        for (int rIdx = 0; rIdx < this->vecS1BaseSize; ++rIdx) {
-            uint64_t dstOffset = rIdx * s2Aligned64B;
-            uint64_t startOffset = rIdx * s2Aligned64B * this->gSize;
-            DataCopy(transBack[dstOffset], transBack[startOffset], s2Aligned64B);
-            AscendC::PipeBarrier<PIPE_V>();
-            for (int gIdx = 1; gIdx < this->gSize; ++gIdx) {
-                uint64_t srcOffset = startOffset + gIdx * s2Aligned64B;
-                Add(transBack[dstOffset], transBack[srcOffset], transBack[dstOffset], s2Aligned64B);
+        if (this->gSize > 1) {
+            for (int rIdx = 0; rIdx < this->vecS1BaseSize; ++rIdx) {
+                uint64_t dstOffset = rIdx * s2Aligned64B;
+                uint64_t startOffset = rIdx * s2Aligned64B * this->gSize;
+                DataCopy(transBack[dstOffset], transBack[startOffset], s2Aligned64B);
                 AscendC::PipeBarrier<PIPE_V>();
+                for (int gIdx = 1; gIdx < this->gSize; ++gIdx) {
+                    uint64_t srcOffset = startOffset + gIdx * s2Aligned64B;
+                    Add(transBack[dstOffset], transBack[srcOffset], transBack[dstOffset], s2Aligned64B);
+                    AscendC::PipeBarrier<PIPE_V>();
+                }
             }
         }
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToVMask);
@@ -709,7 +711,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
 
         // CopyOutImportanceScore
         uint64_t s2OutOffset = isInfo.outerLoop * loopIdx;
-        uint32_t ImpScoreSrcStride = 0;
+        uint32_t ImpScoreSrcStride = (this->s2Aligned64B - this->scoreLoop) / 8;
         uint32_t ImpScoreDstStride = static_cast<uint32_t>((CeilDiv(extraInfo.s2RealSize, isInfo.isM) - isInfo.outerLoop) * sizeof(float));
         if (loopIdx == this->s2Loop - 1) {
             ImpScoreSrcStride = static_cast<uint32_t>((this->s2Aligned64B - this->scoreLoop) / 8);
@@ -753,11 +755,13 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
     uint32_t S2sizeTopK = CeilDiv(extraInfo.s2RealSize, this->tilingData->importanceScoreParams.isM); 
     uint32_t k = this->tilingData->inputParams.selectBlockCount;
     uint32_t k_pad = (k + 8 - 1) / 8 * 8; //float数据类型对齐，暂时不考虑其他
-    uint32_t maxTopkBase = (190 * 1024 - 20 * S2sizeTopK) / (4 * S2sizeTopK + 8 * k_pad);
-    uint32_t topkBase = maxTopkBase > S1Base ? S1Base : maxTopkBase;
     uint32_t S2sizeAlign32 = (S2sizeTopK + blockLength - 1) / blockLength * blockLength;
     uint32_t S2sizeAlign8 = (S2sizeTopK + 8 - 1) / 8 * 8;
+
+    uint32_t maxTopkBase = (190 * 1024 - 20 * S2sizeAlign32) / (4 * S2sizeAlign32 + 8 * k_pad);
+    uint32_t topkBase = maxTopkBase > S1Base ? S1Base : maxTopkBase;
     AscendC::DataCopyExtParams copyInParamsV1, copyInParamsPad;
+    AscendC::DataCopyPadExtParams<float> padParamsFloatV1 {false, 0, 0, 0};
     AscendC::DataCopyPadExtParams<float> padParamsFloat {true, 0, static_cast<uint8_t>(S2sizeAlign8 - S2sizeTopK), 0};
 
     topKInfoData.inner = S2sizeAlign32;
@@ -808,7 +812,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
 
         WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2);
         if (S2sizeTopK % 32 == 0){
-            DataCopyPad(sorceResultLocal, this->impScoreRes[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset / this->gSize) * CeilDiv(extraInfo.s2RealSize, this->tilingData->importanceScoreParams.isM) + taskLoop * topkBase * S2sizeTopK], copyInParamsV1, padParamsFloat);
+            DataCopyPad(sorceResultLocal, this->impScoreRes[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset / this->gSize) * CeilDiv(extraInfo.s2RealSize, this->tilingData->importanceScoreParams.isM) + taskLoop * topkBase * S2sizeTopK], copyInParamsV1, padParamsFloatV1);
         } else {
             DataCopyPad(sorceResultLocal, this->impScoreRes[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset / this->gSize) * CeilDiv(extraInfo.s2RealSize, this->tilingData->importanceScoreParams.isM) + taskLoop * topkBase * S2sizeTopK], copyInParamsPad, padParamsFloat);
         }
