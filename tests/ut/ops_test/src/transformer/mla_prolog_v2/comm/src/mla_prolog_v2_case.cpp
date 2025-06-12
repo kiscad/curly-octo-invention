@@ -84,8 +84,8 @@ bool RunMlaPrologV2(void *func, uint64_t tilingKey, int64_t blockDim, std::vecto
                 inputs[16]->GetDevData(), // quantScaleCkv
                 inputs[17]->GetDevData(), // quantScaleCkr
                 inputs[18]->GetDevData(), // smoothScalesCq
-                outputs[0]->GetDevData(), // queryOut
-                outputs[1]->GetDevData(), // queryRopeOut
+                outputs[0]->GetDevData(), // query
+                outputs[1]->GetDevData(), // queryRope
                 outputs[2]->GetDevData(), // kvCacheOut
                 outputs[3]->GetDevData(), // krCacheOut
                 outputs[4]->GetDevData(), // dequantScaleQNopeOut
@@ -158,7 +158,7 @@ bool MlaPrologV2Case::InitOpInfoCtx()
                                         &mParam.mTensorList["cacheIndex"], &mParam.mTensorList["kvCache"], &mParam.mTensorList["krCache"], &mParam.mTensorList["dequantScaleX"], 
                                         &mParam.mTensorList["dequantScaleWDq"], &mParam.mTensorList["dequantScaleWUqQr"], &mParam.mTensorList["dequantScaleWDkvKr"], 
                                         &mParam.mTensorList["quantScaleCkv"], &mParam.mTensorList["quantScaleCkr"], &mParam.mTensorList["smoothScalesCq"]});
-    rst = rst && mCtx.SetOutputs({&mParam.mTensorList["queryOut"], &mParam.mTensorList["queryRopeOut"], &mParam.mTensorList["kvCacheOut"], &mParam.mTensorList["krCacheOut"], &mParam.mTensorList["dequantScaleQNopeOut"]});
+    rst = rst && mCtx.SetOutputs({&mParam.mTensorList["query"], &mParam.mTensorList["queryRope"], &mParam.mTensorList["kvCacheOut"], &mParam.mTensorList["krCacheOut"], &mParam.mTensorList["dequantScaleQNopeOut"]});
 
     rst = rst && mCtx.SetAttrs({{"rmsnorm_epsilon_cq", mParam.rmsnormEpsilonCq},
                                        {"rmsnorm_epsilon_ckv", mParam.rmsnormEpsilonCkv},

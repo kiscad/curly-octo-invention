@@ -42,7 +42,7 @@ namespace ops::adv::tests::MlaPrologV2 {
         uint8_t *dequantScaleWUqQr, uint8_t *dequantScaleWDkvKr,    \
         uint8_t *quantScaleCkv, uint8_t *quantScaleCkr,    \
         uint8_t *smoothScalesCq,    \
-        uint8_t *queryOut, uint8_t *queryRopeOut,    \
+        uint8_t *query, uint8_t *queryRope,    \
         uint8_t *kvCacheOut, uint8_t *krCacheOut, uint8_t *dequantScaleQNopeOut,    \
         uint8_t *workspace, uint8_t *tiling)
 

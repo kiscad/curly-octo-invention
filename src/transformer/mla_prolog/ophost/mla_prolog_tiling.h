@@ -218,6 +218,7 @@ private:
     ge::graphStatus SetScenarioFlag();
     ge::graphStatus CheckAllInputInfo();
     ge::graphStatus CheckRequiresParams();
+    ge::graphStatus CheckOptionalParams();
     ge::graphStatus CheckDataType();
     ge::graphStatus CheckFormat();
     ge::graphStatus CheckDimNum();

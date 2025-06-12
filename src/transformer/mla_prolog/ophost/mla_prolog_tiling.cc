@@ -295,6 +295,12 @@ ge::graphStatus MlaPrologTiling::SetScenarioFlag()
     isV1Flag_ = (strcmp(context_->opType, "MlaProlog") == 0);
     isQuantCkvFlag_ = (context_->tokenX.desc->GetDataType() == ge::DT_INT8 &&
         context_->quantScaleCkv.desc != nullptr && context_->quantScaleCkv.shape != nullptr);
+    // 全量化 半量化 kvCache量化开关
+    cqCkvKrPerTokenQuant_ = (context_->tokenX.desc->GetDataType() == ge::DT_INT8) ? true : false;
+    qcQrPerTokenQuant_ = ((context_->weightUqQr.desc->GetDataType() == ge::DT_INT8) && (context_->tokenX.desc->GetDataType() == ge::DT_BF16)) ? true : false;
+    kvCacheQuantFlag_ = (context_->kvCache.desc->GetDataType() == ge::DT_INT8) ? true : false;
+    // BS合轴开关
+    batchSeqFusedFlag_ = (context_->tokenX.shape->GetStorageShape().GetDimNum() == MLA_PROLOG_DIM_NUM_2) ? true : false;
 
     return ge::GRAPH_SUCCESS;
 }
@@ -689,6 +695,39 @@ ge::graphStatus MlaPrologTiling::CheckRequiresParams()
         OPS_LOG_E(context_->opName, "rmsNormEspilonCkv is null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->cacheMode == nullptr),
         OPS_LOG_E(context_->opName, "cacheMode is null."), return ge::GRAPH_FAILED);
+    
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus MlaPrologTiling::CheckOptionalParams()
+{
+    // dequantScaleX dequantScaleWDq dequantScaleWDkvKr 全量化不为null
+    if (cqCkvKrPerTokenQuant_) {
+        OPS_ERR_IF((context_->dequantScaleX.shape == nullptr) || (context_->dequantScaleX.desc == nullptr) ||
+                    (context_->dequantScaleWDq.shape == nullptr) || (context_->dequantScaleWDq.desc == nullptr) ||
+                    (context_->dequantScaleWDkvKr.shape == nullptr) || (context_->dequantScaleWDkvKr.desc == nullptr),
+            OPS_LOG_E(context_->opName, "shape or desc of [dequantScaleX, dequantScaleWDq, dequantScaleWDkvKr] in full quant should not be null."), return ge::GRAPH_FAILED);
+    }
+
+    // dequantScaleWUqQr 全量化和半量化不为null
+    if (cqCkvKrPerTokenQuant_ || qcQrPerTokenQuant_) {
+        OPS_ERR_IF((context_->dequantScaleWUqQr.shape == nullptr) || (context_->dequantScaleWUqQr.desc == nullptr),
+            OPS_LOG_E(context_->opName, "shape or desc of dequantScaleWUqQr in full quant and dynamic quant should not be null."), return ge::GRAPH_FAILED);
+    }
+
+    // quantScaleCkv kvCache量化不为null
+    if (kvCacheQuantFlag_) {
+        OPS_ERR_IF((context_->quantScaleCkv.shape == nullptr) || (context_->quantScaleCkv.desc == nullptr),
+            OPS_LOG_E(context_->opName, "shape or desc of quantScaleCkv in kvCache quant should not be null."), return ge::GRAPH_FAILED);
+    }
+
+    // quantScaleCkr 半量化的kvCache量化不为null
+    if (qcQrPerTokenQuant_ && kvCacheQuantFlag_) {
+        OPS_ERR_IF((context_->quantScaleCkr.shape == nullptr) || (context_->quantScaleCkr.desc == nullptr),
+            OPS_LOG_E(context_->opName, "shape or desc of quantScaleCkr in dynamic kvCache quant should not be null."), return ge::GRAPH_FAILED);
+    }
+
+    // smoothScalesCq 为null不为null均可
 
     return ge::GRAPH_SUCCESS;
 }
@@ -714,23 +753,23 @@ ge::graphStatus MlaPrologTiling::CheckFormat()
 
 ge::graphStatus MlaPrologTiling::CheckDataType()
 {
-    // tokenX  不量化-BF16  MMCq+MMCkvKr+MMQcQr pertoken量化-INT8 
+    // tokenX  不量化 MMQcQr-BF16  MMCq+MMCkvKr pertoken量化-INT8 
     auto tokenXType = context_->tokenX.desc->GetDataType();
     mmDateType_ = tokenXType;
     OPS_ERR_IF(((tokenXType != ge::DT_BF16) && (tokenXType != ge::DT_INT8)),
         OPS_LOG_E(context_->opName, "Data type of tokenX is %s, which is not supported.",
         TypeUtils::DataTypeToSerialString(tokenXType).c_str()),
         return ge::GRAPH_FAILED);
-    cqCkvKrPerTokenQuant_ = (tokenXType == ge::DT_INT8) ? true : false;
-    // tokenX Dtype shoud same with weightDq weightDkvKr
-    auto weightDqType = context_->tokenX.desc->GetDataType();
-    OPS_ERR_IF(((weightDqType != mmDateType_)),
+
+    // weightDq weightDkvKr Dtype should be same with tokenX
+    auto weightDqType = context_->weightDq.desc->GetDataType();
+    OPS_ERR_IF((weightDqType != mmDateType_),
         OPS_LOG_E(context_->opName, "Data type of weightDq(%s) should be same with tokenX(%s).",
         TypeUtils::DataTypeToSerialString(weightDqType).c_str(), TypeUtils::DataTypeToSerialString(mmDateType_).c_str()),
         return ge::GRAPH_FAILED);
     
     auto weightDkvKrType = context_->weightDkvKr.desc->GetDataType();
-    OPS_ERR_IF(((weightDkvKrType != mmDateType_)),
+    OPS_ERR_IF((weightDkvKrType != mmDateType_),
         OPS_LOG_E(context_->opName, "Data type of weightDkvKr(%s) should be same with tokenX(%s).",
         TypeUtils::DataTypeToSerialString(weightDkvKrType).c_str(),TypeUtils::DataTypeToSerialString(mmDateType_).c_str()),
         return ge::GRAPH_FAILED);
@@ -740,9 +779,8 @@ ge::graphStatus MlaPrologTiling::CheckDataType()
     OPS_ERR_IF(((weightUqQrType != ge::DT_BF16) && (weightUqQrType != ge::DT_INT8)),
         OPS_LOG_E(context_->opName, "Data type of weightUqQr is %s, which is not supported.",
         TypeUtils::DataTypeToSerialString(weightUqQrType).c_str()), return ge::GRAPH_FAILED);
-    qcQrPerTokenQuant_ = ((weightUqQrType == ge::DT_INT8) && (tokenXType == ge::DT_BF16)) ? true : false;
-    
-    // weightUk rmsnormGammaCq rmsnormGammaCkv rmsnormGammaCkv ropeCosType Dtype constant DT_BF16
+   
+    // weightUk rmsnormGammaCq rmsnormGammaCkv ropeSin ropeCos Dtype constant DT_BF16
     auto weightUkType = context_->weightUk.desc->GetDataType();
     OPS_ERR_IF(weightUkType != ge::DT_BF16,
         OPS_LOG_E(context_->opName, "data type of weightUk should be bf16, but is %s.",
@@ -752,7 +790,8 @@ ge::graphStatus MlaPrologTiling::CheckDataType()
     OPS_ERR_IF(rmsnormGammaCqType != ge::DT_BF16,
         OPS_LOG_E(context_->opName, "data type of rmsnormGammaCq should be bf16, but is %s.",
         TypeUtils::DataTypeToSerialString(rmsnormGammaCqType).c_str()), return ge::GRAPH_FAILED);
-     auto rmsnormGammaCkvType = context_->rmsnormGammaCkv.desc->GetDataType();
+
+    auto rmsnormGammaCkvType = context_->rmsnormGammaCkv.desc->GetDataType();
     OPS_ERR_IF(rmsnormGammaCkvType != ge::DT_BF16,
         OPS_LOG_E(context_->opName, "data type of rmsnormGammaCkv should be bf16, but is %s.",
         TypeUtils::DataTypeToSerialString(rmsnormGammaCkvType).c_str()), return ge::GRAPH_FAILED);
@@ -769,17 +808,26 @@ ge::graphStatus MlaPrologTiling::CheckDataType()
     
     // cacheIndex Dtype constant DT_INT64
     auto cacheIndexType = context_->cacheIndex.desc->GetDataType();
-    OPS_ERR_IF(((cacheIndexType != ge::DT_INT64)),
+    OPS_ERR_IF((cacheIndexType != ge::DT_INT64),
         OPS_LOG_E(context_->opName, "Data type of cacheIndexshould be int64, but is %s.",
         TypeUtils::DataTypeToSerialString(cacheIndexType).c_str()), return ge::GRAPH_FAILED);
+
+    // v1 要求 krCache, krCacheOut, kvCache, kvCacheOut的Dtype一致
+    auto kvCacheType = context_->kvCache.desc->GetDataType();
+    auto krCacheType = context_->krCache.desc->GetDataType();
+    if (isV1Flag_) {
+        OPS_ERR_IF((kvCacheType != krCacheType),
+        OPS_LOG_E(context_->opName, "Data type of kvCache(%s) should be same with krCache(%s).",
+            TypeUtils::DataTypeToSerialString(kvCacheType).c_str(), 
+            TypeUtils::DataTypeToSerialString(krCacheType).c_str()),
+            return ge::GRAPH_FAILED);
+    }
     
     // kvCache 不量化-BF16  量化-INT8
-    auto kvCacheType = context_->kvCache.desc->GetDataType();
     OPS_ERR_IF(((kvCacheType != ge::DT_BF16) && (kvCacheType != ge::DT_INT8)),
         OPS_LOG_E(context_->opName, "Data type of kvCache is %s, which is not supported.",
         TypeUtils::DataTypeToSerialString(kvCacheType).c_str()),
         return ge::GRAPH_FAILED);
-    kvCacheQuantFlag_ = (kvCacheType == ge::DT_INT8) ? true : false;
 
     // kvCacheOut 和 kvCache 一致
     auto kvCacheOutType = context_->kvCacheOut.desc->GetDataType();
@@ -789,12 +837,16 @@ ge::graphStatus MlaPrologTiling::CheckDataType()
             TypeUtils::DataTypeToSerialString(kvCacheType).c_str()),
             return ge::GRAPH_FAILED);
 
-    // krCache 不量化-BF16  量化-INT8
-    auto krCacheType = context_->krCache.desc->GetDataType();
-    OPS_ERR_IF(((krCacheType != ge::DT_BF16) && (krCacheType != ge::DT_INT8)),
-        OPS_LOG_E(context_->opName, "Data type of krCache is %s, which is not supported.",
-            TypeUtils::DataTypeToSerialString(krCacheType).c_str()),
-            return ge::GRAPH_FAILED);
+    // krCache MMQcQr+kvCache量化-INT8  其他-BF16
+    if (qcQrPerTokenQuant_ && kvCacheQuantFlag_) {
+        OPS_ERR_IF((krCacheType != ge::DT_INT8),
+        OPS_LOG_E(context_->opName, "Data type of krCache should be int8 in dynamic kvCache quant, but is %s.",
+            TypeUtils::DataTypeToSerialString(krCacheType).c_str()), return ge::GRAPH_FAILED);
+    } else {
+        OPS_ERR_IF((krCacheType != ge::DT_BF16),
+        OPS_LOG_E(context_->opName, "Data type of krCache should be bf16, but is %s.",
+            TypeUtils::DataTypeToSerialString(krCacheType).c_str()), return ge::GRAPH_FAILED);
+    }
 
     // krCacheOut 和 krCache 一致
     auto krCacheOutType = context_->krCacheOut.desc->GetDataType();
@@ -804,21 +856,19 @@ ge::graphStatus MlaPrologTiling::CheckDataType()
             TypeUtils::DataTypeToSerialString(krCacheType).c_str()),
             return ge::GRAPH_FAILED);
 
-    // v1 要求 krCache, krCacheOut, kvCache, kvCacheOut的Dtype一致
-    if (isV1Flag_) {
-        OPS_ERR_IF((kvCacheType != krCacheType),
-        OPS_LOG_E(context_->opName, "Data type of kvCache(%s) should be same with krCache(%s).",
-            TypeUtils::DataTypeToSerialString(kvCacheType).c_str(), 
-            TypeUtils::DataTypeToSerialString(krCacheType).c_str()),
-            return ge::GRAPH_FAILED);
+    // query MMCq+MMCkvKr kvCache量化-INT8  其他-BF16
+    auto queryType = context_->query.desc->GetDataType();
+    if (cqCkvKrPerTokenQuant_ && kvCacheQuantFlag_) {
+        OPS_ERR_IF((queryType != ge::DT_INT8),
+        OPS_LOG_E(context_->opName, "Data type of query should be int8 in full kvCache quant, but is %s.",
+            TypeUtils::DataTypeToSerialString(queryType).c_str()), return ge::GRAPH_FAILED);
+    } else {
+        OPS_ERR_IF((queryType != ge::DT_BF16),
+        OPS_LOG_E(context_->opName, "Data type of query should be bf16, but is %s.",
+            TypeUtils::DataTypeToSerialString(queryType).c_str()), return ge::GRAPH_FAILED);
     }
 
-    // query queryRope Dtype constant DT_BF16
-    auto queryType = context_->query.desc->GetDataType();
-    OPS_ERR_IF((queryType != ge::DT_BF16 && queryType != ge::DT_INT8),
-        OPS_LOG_E(context_->opName, "Data type of query is %s, which is not supported.",
-            TypeUtils::DataTypeToSerialString(queryType).c_str()), return ge::GRAPH_FAILED);
-
+    // queryRope Dtype constant DT_BF16
     auto queryRopeType = context_->queryRope.desc->GetDataType();
     OPS_ERR_IF(queryRopeType != ge::DT_BF16,
         OPS_LOG_E(context_->opName, "data type of queryRope should be bf16, but is %s.",
@@ -890,8 +940,6 @@ ge::graphStatus MlaPrologTiling::CheckDimNum()
     OPS_ERR_IF(((tokenXDimNum != MLA_PROLOG_DIM_NUM_3) && (tokenXDimNum != MLA_PROLOG_DIM_NUM_2)),
         OPS_LOG_E(context_->opName, "tokenX dim num should be 2 or 3, but is %zu.", tokenXDimNum),
         return ge::GRAPH_FAILED);
-    // BS合轴场景
-    batchSeqFusedFlag_ = (tokenXDimNum == MLA_PROLOG_DIM_NUM_2) ? true : false;
 
     auto headSizeCqDimNum = context_->weightDq.shape->GetStorageShape().GetDimNum();
     OPS_ERR_IF((headSizeCqDimNum != MLA_PROLOG_DIM_NUM_4) && (headSizeCqDimNum != MLA_PROLOG_DIM_NUM_2), 
@@ -980,6 +1028,16 @@ ge::graphStatus MlaPrologTiling::CheckDimNum()
             OPS_LOG_E(context_->opName, "dequantScaleQNope dim num should be %u, but is %zu.", 
                 MLA_PROLOG_DIM_NUM_3, dequantScaleQNopeDimNum),
                 return ge::GRAPH_FAILED);
+    }
+
+    // BS合轴
+    if (batchSeqFusedFlag_) {
+        OPS_ERR_IF((tokenXDimNum != MLA_PROLOG_DIM_NUM_2 || ropeSinDimNum != MLA_PROLOG_DIM_NUM_2 ||
+                    ropeCosDimNum != MLA_PROLOG_DIM_NUM_2 || cacheIndexDimNum != MLA_PROLOG_DIM_NUM_1 ||
+                    queryDimNum != MLA_PROLOG_DIM_NUM_3 || queryRopeDimNum != MLA_PROLOG_DIM_NUM_3),
+            OPS_LOG_E(context_->opName, "dim num of [tokenX, ropeSin, ropeCos, cacheIndex, query, queryRope] in TND mode should be [2, 2, 2, 1, 3, 3], but is [%lu, %lu, %lu, %lu, %lu, %lu].", 
+            tokenXDimNum, ropeSinDimNum, ropeCosDimNum, cacheIndexDimNum, queryDimNum, queryRopeDimNum),
+            return ge::GRAPH_FAILED);
     }
 
     // optional input
@@ -1254,6 +1312,12 @@ ge::graphStatus MlaPrologTiling::CheckShape()
 
     auto cacheMode = std::string(context_->cacheMode);
     if (cacheMode == "BNSD") {
+        cacheMode_ = CACHE_MODE_BNSD;
+        // kvCache : [B, Nkv, Skv, Hckv] -> [batchSize_, numHeadKvSize_, seq2Size_, headSizeCkv_]
+        // krCache : [B, Nkv, Skv, Dr] ->  [batchSize_, numHeadKvSize_, seq2Size_, dimHeadRope_]
+        numHeadKvSize_ = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
+        seq2Size_ = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
+
         auto kvCacheDim0 = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
         auto kvCacheDim1 = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
         auto kvCacheDim2 = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
@@ -1512,13 +1576,7 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     epsilonCkv_ = *context_->rmsNormEspilonCkv;
 
     auto cacheMode = std::string(context_->cacheMode);
-    if (cacheMode == "BNSD") {
-        cacheMode_ = CACHE_MODE_BNSD;
-        // kvCache : [B, Nkv, Skv, Hckv] -> [batchSize_, numHeadKvSize_, seq2Size_, headSizeCkv_]
-        // krCache : [B, Nkv, Skv, Dr] ->  [batchSize_, numHeadKvSize_, seq2Size_, dimHeadRope_]
-        numHeadKvSize_ = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
-        seq2Size_ = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
-    } else if (cacheMode == "PA_BSND") {
+    if (cacheMode == "PA_BSND") {
         cacheMode_ = CACHE_MODE_PA_BSND;
         // kvCache : [B, Nkv, Skv, Hckv] -> [blockNum_, blockSize_, numHeadKvSize_, headSizeCkv_]
         // krCache : [B, Nkv, Skv, Dr] -> [blockNum_, blockSize_, numHeadKvSize_, dimHeadRope_]
@@ -1533,7 +1591,7 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
         blockSize_ = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
         numHeadKvSize_ = context_->kvCache.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
     } else {
-        OPS_LOG_E(context_->opName, "Only support cacheMode (BNSD, PA_BSND, PA_NZ), actually is %s", cacheMode.c_str());
+        OPS_LOG_E(context_->opName, "Only support cacheMode (PA_BSND, PA_NZ), actually is %s", cacheMode.c_str());
         return ge::GRAPH_FAILED;
     }
 
@@ -1750,6 +1808,7 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
         std::bind(&MlaPrologTiling::GetNpuInfo, this),
         std::bind(&MlaPrologTiling::SetScenarioFlag, this),
         std::bind(&MlaPrologTiling::CheckRequiresParams, this),
+        std::bind(&MlaPrologTiling::CheckOptionalParams, this),
         std::bind(&MlaPrologTiling::CheckAllInputInfo, this),
         std::bind(&MlaPrologTiling::CheckDataType, this),
         std::bind(&MlaPrologTiling::CheckFormat, this),

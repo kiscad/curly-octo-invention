@@ -33,7 +33,8 @@ public:
 
     enum class CacheModeType {
         PA_BSND,
-        PA_NZ
+        PA_NZ,
+        BNSD
     };
 
 public:
@@ -77,6 +78,11 @@ public:
     std::vector<Tensor> quantScaleCkrData = {};
     std::vector<Tensor> smoothScalesCqData = {};
 
+    std::vector<Tensor> kvCacheOutData = {};
+    std::vector<Tensor> krCacheOutData = {};
+    std::vector<Tensor> queryData = {};
+    std::vector<Tensor> queryRopeData = {};
+
     /* 输入输出 */
     std::map<std::string, Tensor> mTensorList;
 
@@ -100,7 +106,9 @@ public:
         std::vector<Tensor> pDequantScaleXData, std::vector<Tensor> pDequantScaleWDqData,
         std::vector<Tensor> pDequantScaleWUqQrData, std::vector<Tensor> pDequantScaleWDkvKrData,
         std::vector<Tensor> pQuantScaleCkvData, std::vector<Tensor> pQuantScaleCkrData,
-        std::vector<Tensor> pSmoothScalesCqData);
+        std::vector<Tensor> pSmoothScalesCqData, std::vector<Tensor> pKvCacheOutData, 
+        std::vector<Tensor> pKrCacheOutData, std::vector<Tensor> pQueryData, 
+        std::vector<Tensor> pQueryRopeData);
         
     // for TND
     MlaPrologV2Param(int64_t pT, int64_t pB, int64_t pS, int64_t pHe, int64_t pHcq, int64_t pHckv, int64_t pN, int64_t pD, int64_t pDr, int64_t pSkv, int64_t pNkv, int64_t pBlockSize, int64_t pBlockNum,
@@ -114,7 +122,9 @@ public:
         std::vector<Tensor> pDequantScaleXData, std::vector<Tensor> pDequantScaleWDqData,
         std::vector<Tensor> pDequantScaleWUqQrData, std::vector<Tensor> pDequantScaleWDkvKrData,
         std::vector<Tensor> pQuantScaleCkvData, std::vector<Tensor> pQuantScaleCkrData,
-        std::vector<Tensor> pSmoothScalesCqData);
+        std::vector<Tensor> pSmoothScalesCqData, std::vector<Tensor> pKvCacheOutData, 
+        std::vector<Tensor> pKrCacheOutData, std::vector<Tensor> pQueryData, 
+        std::vector<Tensor> pQueryRopeData);
 
     virtual ~MlaPrologV2Param() = default;
 

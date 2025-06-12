@@ -106,6 +106,11 @@ bool MlaPrologParam::Init()
             shape1 = {BlockNum, BlockSize, Nkv, Hckv};
             shape2 = {BlockNum, BlockSize, Nkv, Dr};
             break;
+        case CacheModeType::BNSD:
+            cacheMode = "BNSD";
+            shape1 = {B, Nkv, Skv, Hckv};
+            shape2 = {B, Nkv, Skv, Dr};
+            break;
         default:
             LOG_ERR("Unknown CacheModeType=%d", static_cast<int32_t>(cacheModeType));
             return false;
@@ -157,10 +162,21 @@ bool MlaPrologParam::InitParam()
         rmsnormGammaCqData, rmsnormGammaCkvData, ropeSinData, ropeCosData, cacheIndexData, kvCacheData, krCacheData,
         dequantScaleXData, dequantScaleWDqData, dequantScaleWUqQrData, dequantScaleWDkvKrData, quantScaleCkvData,
         quantScaleCkrData, smoothScalesCqData};
+    
+    std::vector<int64_t> shape1;
+    std::vector<int64_t> shape2;
+    shape1 = {BlockNum, BlockSize, Nkv, Hckv};
+    shape2 = {BlockNum, BlockSize, Nkv, Dr};
 
     for (size_t i = 0; i < paramListData.size(); i++) {
         if (!paramListData[i].empty()) {
             mTensorList[paramListData[i][0].Name()] = paramListData[i][0];
+            if (paramListData[i][0].Name() == "kvCache") {
+                mTensorList["kvCacheOut"] = Tensor("kvCacheOut", shape1, cacheMode.c_str(), paramListData[i][0].GetDataType(), ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+            }
+            if (paramListData[i][0].Name() == "krCache") {
+                mTensorList["krCacheOut"] = Tensor("krCacheOut", shape2, cacheMode.c_str(), paramListData[i][0].GetDataType(), ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT);
+            }
         }
     }
     return true;

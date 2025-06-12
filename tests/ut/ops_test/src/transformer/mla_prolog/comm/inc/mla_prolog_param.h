@@ -33,7 +33,8 @@ public:
 
     enum class CacheModeType {
         PA_BSND,
-        PA_NZ
+        PA_NZ,
+        BNSD
     };
 
 public:
