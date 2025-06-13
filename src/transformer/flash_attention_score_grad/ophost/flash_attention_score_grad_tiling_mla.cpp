@@ -98,9 +98,9 @@ ge::graphStatus FlashAttentionScoreGraTilingMla::GetPlatformInfo()
     }
 
     OPS_ERR_IF((aicoreParams_.blockDim == 0) || (aicoreParams_.aicNum == 0),
-                OPS_REPORT_VECTOR_INNER_ERR(context_, "num of coreNum(aivNum) is %lu, num of aicNum is %lu.",
-                aicoreParams_.blockDim, aicoreParams_.aicNum),
-                return ge::GRAPH_FAILED);
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "num of coreNum(aivNum) is %lu, num of aicNum is %lu.",
+                                           aicoreParams_.blockDim, aicoreParams_.aicNum),
+               return ge::GRAPH_FAILED);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -130,10 +130,9 @@ ge::graphStatus FlashAttentionScoreGraTilingMla::GetShapeAttrsInfo()
     sfmgSize = t1 * n1 * 8;
 
     keep_prob = *context_->GetAttrs()->GetAttrPointer<float>(KEEP_PROB);
-    OPS_ERR_IF((keep_prob <= 0 || keep_prob > 1),
-                OPS_REPORT_VECTOR_INNER_ERR(context_, "keepProb is illegal."),
-                return ge::GRAPH_FAILED);
-    
+    OPS_ERR_IF((keep_prob <= 0 || keep_prob > 1), OPS_REPORT_VECTOR_INNER_ERR(context_, "keepProb is illegal."),
+               return ge::GRAPH_FAILED);
+
     return ge::GRAPH_SUCCESS;
 }
 
@@ -153,7 +152,7 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
         return false;
     }
 
-    //not support deterministic
+    // not support deterministic
     OPS_LOG_D(context_, "Get deterministic flag is %d", context_->GetDeterministic());
     if (context_->GetDeterministic() == 1) {
         return false;
@@ -273,20 +272,20 @@ ge::graphStatus FlashAttentionScoreGraTilingMla::DoLibApiTiling()
     constexpr uint32_t s2VecSize = 128;
     int64_t d = tilingData.mlaTensorTilingData.get_d();
     auto softmaxShape = ge::Shape({s1VecSize, s2VecSize});
-    AscendC::SoftMaxTilingFunc(
-        softmaxShape, sizeof(float), tmpBufferSize, tilingData.mlaTensorTilingData.softmaxTilingData);
+    AscendC::SoftMaxTilingFunc(softmaxShape, sizeof(float), tmpBufferSize,
+                               tilingData.mlaTensorTilingData.softmaxTilingData);
 
     // softmaxGrad tiling
     constexpr uint32_t inputBufferLen = 24 * 1024;
     constexpr uint32_t castBufferLen = 48 * 1024; // castBuffer 48K*2=96K
     // uint32_t outputBufferLen = CeilDiv(castBufferLen, d) * 8; // 输出(s1,8)
-    uint32_t outputBufferLen = (castBufferLen + d - 1) /  d * 8; // 输出(s1,8)
+    uint32_t outputBufferLen = (castBufferLen + d - 1) / d * 8; // 输出(s1,8)
     uint32_t tempBufferLen = 40 * 1024 - outputBufferLen;
 
     int64_t singleLoopNBurstNum = inputBufferLen / sizeof(float) / d;
     auto softmaxGradShape = ge::Shape({singleLoopNBurstNum, d});
-    AscendC::SoftMaxGradTilingFunc(
-        softmaxGradShape, sizeof(float), tempBufferLen, tilingData.mlaTensorTilingData.softmaxGradTilingData, true);
+    AscendC::SoftMaxGradTilingFunc(softmaxGradShape, sizeof(float), tempBufferLen,
+                                   tilingData.mlaTensorTilingData.softmaxGradTilingData, true);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -322,34 +321,34 @@ ge::graphStatus FlashAttentionScoreGraTilingMla::GetWorkspaceSize()
         (workspaceOffset + tilingData.mlaTensorTilingData.get_qSize() * sizeof(float) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
     // matmal3 k
     tilingData.mlaTensorTilingData.set_dkWorkSpaceOffset(workspaceOffset);
-    workspaceOffset =
-        (workspaceOffset + tilingData.mlaTensorTilingData.get_kvSize() * sizeof(float) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+    workspaceOffset = (workspaceOffset + tilingData.mlaTensorTilingData.get_kvSize() * sizeof(float) + GM_ALIGN) /
+                      GM_ALIGN * GM_ALIGN;
     // matmal3 v
     tilingData.mlaTensorTilingData.set_dvWorkSpaceOffset(workspaceOffset);
-    workspaceOffset =
-        (workspaceOffset + tilingData.mlaTensorTilingData.get_kvSize() * sizeof(float) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+    workspaceOffset = (workspaceOffset + tilingData.mlaTensorTilingData.get_kvSize() * sizeof(float) + GM_ALIGN) /
+                      GM_ALIGN * GM_ALIGN;
     // sfmg workspace
     tilingData.mlaTensorTilingData.set_sfmgWorkspaceOffset(workspaceOffset);
-    workspaceOffset =
-        (workspaceOffset + tilingData.mlaTensorTilingData.get_sfmgSize() * sizeof(float) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+    workspaceOffset = (workspaceOffset + tilingData.mlaTensorTilingData.get_sfmgSize() * sizeof(float) + GM_ALIGN) /
+                      GM_ALIGN * GM_ALIGN;
 
     // matmal1/matmal2 workspace size
     tilingData.mlaTensorTilingData.set_mm1WorkspaceOffset(workspaceOffset);
-    workspaceOffset = 
-        (workspaceOffset +  cubeCoreNum * matmulSize * sizeof(float) * DB_NUM + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+    workspaceOffset =
+        (workspaceOffset + cubeCoreNum * matmulSize * sizeof(float) * DB_NUM + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
 
     tilingData.mlaTensorTilingData.set_mm2WorkspaceOffset(workspaceOffset);
-    workspaceOffset = 
-        (workspaceOffset +  cubeCoreNum * matmulSize * sizeof(float) * DB_NUM + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+    workspaceOffset =
+        (workspaceOffset + cubeCoreNum * matmulSize * sizeof(float) * DB_NUM + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
 
     constexpr uint32_t size_of_half = 2;
 
     tilingData.mlaTensorTilingData.set_pWorkspaceOffset(workspaceOffset);
-    workspaceOffset = 
+    workspaceOffset =
         (workspaceOffset + cubeCoreNum * matmulSize * size_of_half * DB_NUM + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
 
     tilingData.mlaTensorTilingData.set_dsWorkspaceOffset(workspaceOffset);
-    workspaceOffset = 
+    workspaceOffset =
         (workspaceOffset + cubeCoreNum * matmulSize * size_of_half * DB_NUM + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
 
     workspaceOffset += WORKSPACE_RSV_BYTE;
@@ -362,7 +361,7 @@ ge::graphStatus FlashAttentionScoreGraTilingMla::GetWorkspaceSize()
 ge::graphStatus FlashAttentionScoreGraTilingMla::PostTiling()
 {
     auto compileInfoPtr = context_->GetCompileInfo<MultiHeadLatentAttentionGradCompileInfo>();
-    
+
     // setBlockDim
     uint32_t cubeCoreNum = compileInfoPtr->aicNum;
     context_->SetBlockDim(cubeCoreNum);

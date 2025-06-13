@@ -35,9 +35,9 @@ struct SameAbFuzzyBaseInfoParams { // 频繁使用的基础参数
     int64_t s1;
     int64_t s2;
     int64_t g;
-    int64_t d; // query, key dim
+    int64_t d;          // query, key dim
     int64_t rope_d = 0; // query_rope, key_rope dim
-    int64_t value_d; // value dim
+    int64_t value_d;    // value dim
     uint32_t s1Align;
     int64_t s1Outer;
     uint32_t s1Inner;

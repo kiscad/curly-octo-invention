@@ -18,19 +18,14 @@
 
 #include "kernel_operator.h"
 
-template <typename TYPE, class TILING_TYPE>
-class VectorSoftmaxGrad {
+template <typename TYPE, class TILING_TYPE> class VectorSoftmaxGrad {
 public:
     __aicore__ inline VectorSoftmaxGrad(){};
-    __aicore__ inline void Init(TPipe *pipe_in,
-                                __gm__ uint8_t *dy,
-                                __gm__ uint8_t *attenIn,
-                                __gm__ uint8_t *actual_seq_qlen,
-                                __gm__ uint8_t *workspace,
-                                int32_t batch,
+    __aicore__ inline void Init(TPipe *pipe_in, __gm__ uint8_t *dy, __gm__ uint8_t *attenIn,
+                                __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *workspace, int32_t batch,
                                 const TILING_TYPE *orgTilingData);
     __aicore__ inline void Process();
-    
+
 protected:
     __aicore__ inline void InitIndex(int64_t startIdx, int64_t &curS, GM_ADDR seqS);
     __aicore__ inline void CopyInSfmg(int64_t leftNburst, int64_t &curS, GM_ADDR seqS);
@@ -83,14 +78,9 @@ protected:
 
 template <typename TYPE, class TILING_TYPE>
 __aicore__ inline void
-VectorSoftmaxGrad<TYPE, TILING_TYPE>::Init(
-    TPipe *pipe_in,
-    __gm__ uint8_t *dy,
-    __gm__ uint8_t *attenIn,
-    __gm__ uint8_t *actual_seq_qlen,
-    __gm__ uint8_t *workspace,
-    int32_t batchIn,
-    const TILING_TYPE *orgTilingData)
+VectorSoftmaxGrad<TYPE, TILING_TYPE>::Init(TPipe *pipe_in, __gm__ uint8_t *dy, __gm__ uint8_t *attenIn,
+                                           __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *workspace, int32_t batchIn,
+                                           const TILING_TYPE *orgTilingData)
 {
     cBlockIdx = GetBlockIdx();
     tilingData = orgTilingData;
@@ -108,8 +98,8 @@ VectorSoftmaxGrad<TYPE, TILING_TYPE>::Init(
     uint32_t coreNum = tilingData->mlaTensorTilingData.coreNum;
 
     // 计算 buffer 大小
-    constexpr static uint32_t inputBufferLen = 24 * 1024; // castBuffer 24K*2=48K
-    constexpr static uint32_t castBufferLen = 48 * 1024; // castBuffer 48K*2=96K
+    constexpr static uint32_t inputBufferLen = 24 * 1024;                    // castBuffer 24K*2=48K
+    constexpr static uint32_t castBufferLen = 48 * 1024;                     // castBuffer 48K*2=96K
     uint32_t outputBufferLen = CeilDiv(castBufferLen, (uint32_t)dAlign) * 8; // 输出(s1,8)
     uint32_t tempBufferLen = 40 * 1024 - outputBufferLen;
 
@@ -130,20 +120,20 @@ VectorSoftmaxGrad<TYPE, TILING_TYPE>::Init(
     // 初始化 buffer
     pipe->InitBuffer(input1Que, 1, inputBufferLen); // 24K
     pipe->InitBuffer(input2Que, 1, inputBufferLen); // 24K
-    pipe->InitBuffer(cast1Buf, castBufferLen); // 48K
-    pipe->InitBuffer(cast2Buf, castBufferLen); // 48K
+    pipe->InitBuffer(cast1Buf, castBufferLen);      // 48K
+    pipe->InitBuffer(cast2Buf, castBufferLen);      // 48K
     pipe->InitBuffer(out1Que, 1, outputBufferLen);
     pipe->InitBuffer(tmpBuf, tempBufferLen); // 40K - outputBufferLen
 
     // 初始化 GM
     dyGm.SetGlobalBuffer((__gm__ TYPE *)dy);
     attenInGm.SetGlobalBuffer((__gm__ TYPE *)attenIn);
-    sfmgWorkspaceGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->mlaTensorTilingData.sfmgWorkspaceOffset / sizeof(float));
+    sfmgWorkspaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                    tilingData->mlaTensorTilingData.sfmgWorkspaceOffset / sizeof(float));
 }
 
 template <typename TYPE, class TILING_TYPE>
-__aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::InitIndex(
-    int64_t startIdx, int64_t& curS, GM_ADDR seqS)
+__aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::InitIndex(int64_t startIdx, int64_t &curS, GM_ADDR seqS)
 {
     int64_t totalLen = 0;
     for (int64_t bDimIdx = bIdx; bDimIdx < b; bDimIdx++) {
@@ -151,7 +141,7 @@ __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::InitIndex(
         if (totalLen > startIdx) {
             bIdx = bDimIdx;
             curS = (bIdx == 0) ? ((__gm__ int64_t *)seqS)[bIdx] :
-                                    (((__gm__ int64_t *)seqS)[bIdx] - ((__gm__ int64_t *)seqS)[bIdx - 1]);
+                                 (((__gm__ int64_t *)seqS)[bIdx] - ((__gm__ int64_t *)seqS)[bIdx - 1]);
             int64_t bTail = startIdx - (totalLen - n1 * curS * d);
             nIdx = bTail / (curS * d);
             int64_t nTail = bTail % (curS * d);
@@ -159,12 +149,11 @@ __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::InitIndex(
             break;
         }
     }
-
 }
 
 template <typename TYPE, class TILING_TYPE>
-__aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::DoCopyIn(
-    int64_t curS, int64_t curNBurst, int64_t dstOffset, GM_ADDR seqS)
+__aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::DoCopyIn(int64_t curS, int64_t curNBurst,
+                                                                      int64_t dstOffset, GM_ADDR seqS)
 {
     int64_t srcOffset = 0;
     int64_t bOffset = bIdx == 0 ? 0 : n1 * ((__gm__ int64_t *)seqS)[bIdx - 1] * d;
@@ -172,17 +161,16 @@ __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::DoCopyIn(
 
     DataCopyPad(input1Buf[dstOffset], dyGm[srcOffset],
                 {static_cast<uint16_t>(curNBurst), static_cast<uint32_t>(d * sizeof(TYPE)),
-                static_cast<uint32_t>(n_stride), 0, 0},
+                 static_cast<uint32_t>(n_stride), 0, 0},
                 {true, 0, static_cast<uint8_t>((dAlign - d)), 0});
     DataCopyPad(input2Buf[dstOffset], attenInGm[srcOffset],
                 {static_cast<uint16_t>(curNBurst), static_cast<uint32_t>(d * sizeof(TYPE)),
-                static_cast<uint32_t>(n_stride), 0, 0},
+                 static_cast<uint32_t>(n_stride), 0, 0},
                 {true, 0, static_cast<uint8_t>((dAlign - d)), 0});
 }
 
 template <typename TYPE, class TILING_TYPE>
-__aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::CopyInSfmg(
-    int64_t leftNburst, int64_t &curS, GM_ADDR seqS)
+__aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::CopyInSfmg(int64_t leftNburst, int64_t &curS, GM_ADDR seqS)
 {
     int64_t dstOffset = 0;
     while (leftNburst > 0) {
@@ -203,7 +191,7 @@ __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::CopyInSfmg(
                     leftNburst = 0;
                 }
             }
-        } else {  // 当前S够用
+        } else { // 当前S够用
             curNburst = leftNburst;
             DoCopyIn(curS, curNburst, dstOffset, seqS);
             sIdx = sIdx + leftNburst;
@@ -213,8 +201,7 @@ __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::CopyInSfmg(
     }
 }
 
-template <typename TYPE, class TILING_TYPE>
-__aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::Process()
+template <typename TYPE, class TILING_TYPE> __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::Process()
 {
     pipe_barrier(PIPE_ALL); // 去掉pre和sfmg之间的SyncALL，这里需要增加pipeALL
 
@@ -244,8 +231,7 @@ __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::Process()
             if (i == 0) {
                 input1Buf = input1Que.AllocTensor<TYPE>();
                 input2Buf = input2Que.AllocTensor<TYPE>();
-                InitIndex((startIdx + i * singleLoopNBurstNum) * d,
-                           curS, actual_seq_qlen_addr);
+                InitIndex((startIdx + i * singleLoopNBurstNum) * d, curS, actual_seq_qlen_addr);
                 CopyInSfmg(nBurst, curS, actual_seq_qlen_addr);
             }
 
@@ -269,8 +255,7 @@ __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::Process()
                 int64_t nextNBurst = i == singleCoreLoopTimes - 2 ? singleCoreLastLoopNBurstNum : nBurst;
                 input1Buf = input1Que.AllocTensor<TYPE>();
                 input2Buf = input2Que.AllocTensor<TYPE>();
-                InitIndex((startIdx + (i + 1) * singleLoopNBurstNum) * d,
-                           curS, actual_seq_qlen_addr);
+                InitIndex((startIdx + (i + 1) * singleLoopNBurstNum) * d, curS, actual_seq_qlen_addr);
                 CopyInSfmg(nextNBurst, curS, actual_seq_qlen_addr);
             }
 
@@ -287,9 +272,11 @@ __aicore__ inline void VectorSoftmaxGrad<TYPE, TILING_TYPE>::Process()
 
             bool isBasicBlock = (nBurst % SFMG_HIGH_PERF_N_FACTOR == 0) && (dAlign % SFMG_HIGH_PERF_D_FACTOR == 0);
             if (likely(isBasicBlock)) {
-                SoftmaxGradFront<float, true>(outputBuf, sfmgClc1, sfmgClc2, tempBuf, tilingData->mlaTensorTilingData.softmaxGradTilingData);
+                SoftmaxGradFront<float, true>(outputBuf, sfmgClc1, sfmgClc2, tempBuf,
+                                              tilingData->mlaTensorTilingData.softmaxGradTilingData);
             } else {
-                SoftmaxGradFront<float, false>(outputBuf, sfmgClc1, sfmgClc2, tempBuf, tilingData->mlaTensorTilingData.softmaxGradTilingData);
+                SoftmaxGradFront<float, false>(outputBuf, sfmgClc1, sfmgClc2, tempBuf,
+                                               tilingData->mlaTensorTilingData.softmaxGradTilingData);
             }
             pipe_barrier(PIPE_V);
 

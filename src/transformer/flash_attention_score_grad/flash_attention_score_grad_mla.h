@@ -26,15 +26,13 @@
 #include "vec_op.h"
 #include "vec_post.h"
 
-template <typename IN_TYPE, class TILING_TYPE>
-class FlashAttentionScoreGradMla {
+template <typename IN_TYPE, class TILING_TYPE> class FlashAttentionScoreGradMla {
 public:
     __aicore__ inline FlashAttentionScoreGradMla(){};
-    __aicore__ inline void Init(GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen,
-        const TILING_TYPE *tilingData);
+    __aicore__ inline void Init(GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen, const TILING_TYPE *tilingData);
     __aicore__ inline void Process(GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR dy, GM_ADDR atten_mask,
-        GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv,
-        GM_ADDR user, const TILING_TYPE *tilingData);
+                                   GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR attention_in, GM_ADDR dq,
+                                   GM_ADDR dk, GM_ADDR dv, GM_ADDR user, const TILING_TYPE *tilingData);
 
 protected:
     int64_t batch;
@@ -49,7 +47,9 @@ protected:
 };
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Init(GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen, const TILING_TYPE *tilingData)
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Init(GM_ADDR actual_seq_qlen,
+                                                                              GM_ADDR actual_seq_kvlen,
+                                                                              const TILING_TYPE *tilingData)
 {
     batch = tilingData->mlaTensorTilingData.b;
     headNum = tilingData->mlaTensorTilingData.n2 * tilingData->mlaTensorTilingData.g;
@@ -59,23 +59,24 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Init(GM
     actual_seq_qlen_addr = actual_seq_qlen;
     actual_seq_kvlen_addr = actual_seq_kvlen;
     if (*(__gm__ int64_t *)actual_seq_qlen == 0) {
-        actual_seq_qlen_addr = (__gm__ uint8_t *)((__gm__ int64_t *) actual_seq_qlen_addr + 1);
-        actual_seq_kvlen_addr = (__gm__ uint8_t *)((__gm__ int64_t *) actual_seq_kvlen_addr + 1);
+        actual_seq_qlen_addr = (__gm__ uint8_t *)((__gm__ int64_t *)actual_seq_qlen_addr + 1);
+        actual_seq_kvlen_addr = (__gm__ uint8_t *)((__gm__ int64_t *)actual_seq_kvlen_addr + 1);
         batch--;
     }
 }
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process(GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR dy, GM_ADDR atten_mask,
-        GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv,
-        GM_ADDR user, const TILING_TYPE *tilingData)
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process(
+    GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR dy, GM_ADDR atten_mask, GM_ADDR softmax_max, GM_ADDR softmax_sum,
+    GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv, GM_ADDR user, const TILING_TYPE *tilingData)
 {
     if ASCEND_IS_AIC {
         AscendC::TPipe pipeCube;
         CUBE_OP::CubeOp<IN_TYPE> cubeOp;
         cubeOp.Init(&pipeCube, headNum, tilingData->mlaTensorTilingData.n2, headDim);
         CubeAddrNew cubeaddr;
-        cubeaddr.init(batch, headNum, tilingData->mlaTensorTilingData.g, headDim, GetBlockIdx(), actual_seq_qlen_addr, actual_seq_kvlen_addr, mixCoreNum);
+        cubeaddr.init(batch, headNum, tilingData->mlaTensorTilingData.g, headDim, GetBlockIdx(), actual_seq_qlen_addr,
+                      actual_seq_kvlen_addr, mixCoreNum);
         int32_t taskId = 0;
         bool running = true;
         while (running) {
@@ -83,19 +84,30 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process
             cubeaddr.addr_mapping(&cubeAddrInfo[taskId % 2]);
             if (cubeAddrInfo[taskId % 2].blockLength > 0) {
                 cubeOp.preset_flag();
-                cubeOp.cube1_matmul_op(cubeAddrInfo[taskId % 2], (__gm__ IN_TYPE*)query, (__gm__ IN_TYPE*)key, (__gm__ float*)(user + tilingData->mlaTensorTilingData.mm2WorkspaceOffset));
-                cubeOp.cube1_matmul_op(cubeAddrInfo[taskId % 2], (__gm__ IN_TYPE*)dy, (__gm__ IN_TYPE*)value, (__gm__ float*)(user + tilingData->mlaTensorTilingData.mm1WorkspaceOffset));
+                cubeOp.cube1_matmul_op(cubeAddrInfo[taskId % 2], (__gm__ IN_TYPE *)query, (__gm__ IN_TYPE *)key,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.mm2WorkspaceOffset));
+                cubeOp.cube1_matmul_op(cubeAddrInfo[taskId % 2], (__gm__ IN_TYPE *)dy, (__gm__ IN_TYPE *)value,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.mm1WorkspaceOffset));
                 cubeOp.clear_flag();
                 AscendC::CrossCoreSetFlag<2, PIPE_FIX>(CUBE2VEC);
             }
             if (taskId > 0 && cubeAddrInfo[(taskId - 1) % 2].blockLength > 0) {
                 AscendC::WaitEvent(VEC2CUBE);
                 cubeOp.preset_flag();
-                cubeOp.cube2_matmul_op(cubeAddrInfo[(taskId - 1) % 2], (__gm__ IN_TYPE*)(user + tilingData->mlaTensorTilingData.dsWorkspaceOffset), (__gm__ IN_TYPE*)key, (__gm__ float*)(user + tilingData->mlaTensorTilingData.dqWorkSpaceOffset));
+                cubeOp.cube2_matmul_op(cubeAddrInfo[(taskId - 1) % 2],
+                                       (__gm__ IN_TYPE *)(user + tilingData->mlaTensorTilingData.dsWorkspaceOffset),
+                                       (__gm__ IN_TYPE *)key,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.dqWorkSpaceOffset));
                 cubeOp.clear_flag();
                 cubeOp.preset_flag();
-                cubeOp.cube3_matmul_op(cubeAddrInfo[(taskId - 1) % 2], (__gm__ IN_TYPE*)(user + tilingData->mlaTensorTilingData.dsWorkspaceOffset), (__gm__ IN_TYPE*)query, (__gm__ float*)(user + tilingData->mlaTensorTilingData.dkWorkSpaceOffset));
-                cubeOp.cube3_matmul_op(cubeAddrInfo[(taskId - 1) % 2], (__gm__ IN_TYPE*)(user + tilingData->mlaTensorTilingData.pWorkspaceOffset), (__gm__ IN_TYPE*)dy, (__gm__ float*)(user + tilingData->mlaTensorTilingData.dvWorkSpaceOffset));
+                cubeOp.cube3_matmul_op(cubeAddrInfo[(taskId - 1) % 2],
+                                       (__gm__ IN_TYPE *)(user + tilingData->mlaTensorTilingData.dsWorkspaceOffset),
+                                       (__gm__ IN_TYPE *)query,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.dkWorkSpaceOffset));
+                cubeOp.cube3_matmul_op(cubeAddrInfo[(taskId - 1) % 2],
+                                       (__gm__ IN_TYPE *)(user + tilingData->mlaTensorTilingData.pWorkspaceOffset),
+                                       (__gm__ IN_TYPE *)dy,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.dvWorkSpaceOffset));
                 cubeOp.clear_flag();
             }
             if (cubeAddrInfo[taskId % 2].blockLength == 0) {
@@ -112,37 +124,22 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process
         op.Init(&pipePre, dq, dk, dv, user, tilingData);
         op.Process();
         pipePre.Destroy();
-        //vec ssoftmaxGrad
+        // vec ssoftmaxGrad
         AscendC::TPipe pipeSoftmaxGrad;
         VectorSoftmaxGrad<IN_TYPE, TILING_TYPE> opSoftmaxGrad;
         opSoftmaxGrad.Init(&pipeSoftmaxGrad, dy, attention_in, actual_seq_qlen_addr, user, batch, tilingData);
         opSoftmaxGrad.Process();
         pipeSoftmaxGrad.Destroy();
         AscendC::SyncAll();
-        
-        // vector process 
+
+        // vector process
         AscendC::TPipe pipeVec;
         VectorOp<IN_TYPE, TILING_TYPE> vecOp;
-        vecOp.Init(
-            &pipeVec,
-            softmax_max,
-            softmax_sum,
-            atten_mask,
-            actual_seq_qlen_addr,
-            actual_seq_kvlen_addr,
-            user,
-            batch,
-            tilingData);
+        vecOp.Init(&pipeVec, softmax_max, softmax_sum, atten_mask, actual_seq_qlen_addr, actual_seq_kvlen_addr, user,
+                   batch, tilingData);
         VectorAddrNew address_vector;
-        address_vector.init(
-            batch,
-            headNum,
-            tilingData->mlaTensorTilingData.g,
-            headDim,
-            GetBlockIdx() / 2,
-            actual_seq_qlen_addr,
-            actual_seq_kvlen_addr,
-            mixCoreNum);
+        address_vector.init(batch, headNum, tilingData->mlaTensorTilingData.g, headDim, GetBlockIdx() / 2,
+                            actual_seq_qlen_addr, actual_seq_kvlen_addr, mixCoreNum);
         int32_t taskId = 0;
         bool running = true;
         while (running) {

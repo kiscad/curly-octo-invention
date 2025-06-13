@@ -20,7 +20,6 @@
 using namespace AscendC;
 
 class VectorAddrNew {
-
 public:
     int32_t batch;
     int32_t headNum;
@@ -50,7 +49,7 @@ public:
 
     int32_t overFlag = 1;
 
-    struct VecAddrInfo * globalVecAddr;
+    struct VecAddrInfo *globalVecAddr;
 
     __gm__ uint8_t *actual_seq_qlen_addr;
     __gm__ uint8_t *actual_seq_kvlen_addr;
@@ -60,7 +59,8 @@ public:
     __gm__ uint8_t *dy_gm_addr;
     __gm__ uint8_t *user_gm_addr;
 
-    __aicore__ uint64_t getSeqRealLength(int32_t sIdx, int32_t len, int32_t s_block_num, int32_t s_tail) {
+    __aicore__ uint64_t getSeqRealLength(int32_t sIdx, int32_t len, int32_t s_block_num, int32_t s_tail)
+    {
         if (s_tail == 0) {
             return len * 128;
         } else {
@@ -71,13 +71,15 @@ public:
             }
         }
     }
-    
-    __aicore__ int64_t getTotalLen(int32_t i) {
+
+    __aicore__ int64_t getTotalLen(int32_t i)
+    {
         int64_t actualTotalSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[i];
         return actualTotalSeqQlen;
     }
 
-    __aicore__ uint64_t getLeftAddr(int32_t batchIdx, int32_t headNumIdx, int32_t s1, int32_t s1Idx, int32_t headDim) {
+    __aicore__ uint64_t getLeftAddr(int32_t batchIdx, int32_t headNumIdx, int32_t s1, int32_t s1Idx, int32_t headDim)
+    {
         if (batchIdx == 0) {
             return (s1Idx * 128 * headNum + headNumIdx) * headDim;
         } else {
@@ -85,19 +87,22 @@ public:
         }
     }
 
-    __aicore__ uint64_t getRightAddr(int32_t batchIdx, int32_t headNumIdx, int32_t s2, int32_t s2Idx, int32_t headDim) {
+    __aicore__ uint64_t getRightAddr(int32_t batchIdx, int32_t headNumIdx, int32_t s2, int32_t s2Idx, int32_t headDim)
+    {
         if (batchIdx == 0) {
             return (s2Idx * 128 * (headNum / g) + (headNumIdx / g)) * headDim;
         } else {
-            return getTotalLen(batchIdx - 1) * (headNum / g) * headDim + (s2Idx * 128 * (headNum / g) + (headNumIdx / g)) * headDim;
+            return getTotalLen(batchIdx - 1) * (headNum / g) * headDim +
+                   (s2Idx * 128 * (headNum / g) + (headNumIdx / g)) * headDim;
         }
     }
 
-    __aicore__ uint64_t getOutAddr(int32_t workspacePos) {
+    __aicore__ uint64_t getOutAddr(int32_t workspacePos)
+    {
         return workspacePos * 128 * 128;
     }
 
-    __aicore__ __inline__ void getOffset(VecBlockInfo &vecPhyAddr, int32_t blockId, int row, int col) 
+    __aicore__ __inline__ void getOffset(VecBlockInfo &vecPhyAddr, int32_t blockId, int row, int col)
     {
         vecPhyAddr.batchIdx = batchIdx;
         vecPhyAddr.headNumIdx = headNumIdx;
@@ -106,11 +111,11 @@ public:
         vecPhyAddr.n2Idx = headNumIdx / g;
         vecPhyAddr.gIdx = headNumIdx % g;
         vecPhyAddr.offset = blockId * 128 * 128;
-        
+
         vecPhyAddr.lengthy = 128;
         if ((row + s1Idx == s1BlockNum - 1) && s1TailLength > 0) {
             vecPhyAddr.lengthy = s1TailLength;
-        } 
+        }
 
         vecPhyAddr.lengthx = 128;
         if ((col + s2Idx == s2BlockNum - 1) && s2TailLength > 0) {
@@ -118,7 +123,8 @@ public:
         }
     }
 
-    __aicore__ int32_t addr_mapping(struct VecAddrInfo * vecAddrInfo) {
+    __aicore__ int32_t addr_mapping(struct VecAddrInfo *vecAddrInfo)
+    {
         globalVecAddr = vecAddrInfo;
         globalVecAddr->blockLength = 0;
 
@@ -131,12 +137,12 @@ public:
             if (realLenAlign >= guardLen) {
                 if (coreSegmentBlockNum % coreNum == coreId) {
                     int32_t blockId = blockNum;
-                    for (int x = 0; x < guardLen; x++){
-                        for (int y = 0; y < s1GuardInterval; y++){
-                                if (s1Idx + y >= s2Idx + x){
-                                    getOffset(globalVecAddr->VecBlkInfo[blockId], blockId, y, x);
-                                    blockId ++;
-                                }
+                    for (int x = 0; x < guardLen; x++) {
+                        for (int y = 0; y < s1GuardInterval; y++) {
+                            if (s1Idx + y >= s2Idx + x) {
+                                getOffset(globalVecAddr->VecBlkInfo[blockId], blockId, y, x);
+                                blockId++;
+                            }
                         }
                     }
                     globalVecAddr->blockLength = blockNum + s1GuardInterval * guardLen - (s1GuardInterval + 1) % 2;
@@ -151,12 +157,12 @@ public:
                 int32_t realLen = (reserve / s1GuardInterval);
                 if (coreSegmentBlockNum % coreNum == coreId) {
                     int32_t blockId = blockNum;
-                    for (int x = 0; x < realLen; x++){
+                    for (int x = 0; x < realLen; x++) {
                         for (int y = 0; y < s1GuardInterval; y++) {
-                                if (s1Idx + y >= s2Idx + x) {
-                                    getOffset(globalVecAddr->VecBlkInfo[blockId], blockId, y, x);
-                                    blockId ++;
-                                }
+                            if (s1Idx + y >= s2Idx + x) {
+                                getOffset(globalVecAddr->VecBlkInfo[blockId], blockId, y, x);
+                                blockId++;
+                            }
                         }
                     }
                     globalVecAddr->blockLength = blockNum + s1GuardInterval * realLen;
@@ -202,19 +208,21 @@ public:
         return overFlag;
     }
 
-    __aicore__ int64_t getSeqLen(int32_t i) {
+    __aicore__ int64_t getSeqLen(int32_t i)
+    {
         int64_t actualSeqQlen;
         if (i == 0) {
             actualSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[0];
         } else {
-            actualSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[i] - ((__gm__ int64_t *)actual_seq_qlen_addr)[i - 1];
+            actualSeqQlen =
+                ((__gm__ int64_t *)actual_seq_qlen_addr)[i] - ((__gm__ int64_t *)actual_seq_qlen_addr)[i - 1];
         }
         return actualSeqQlen;
     }
 
-    __aicore__ void init(int32_t batchIn, int32_t headNumIn, int32_t gIn, int32_t headDimIn, uint32_t coreIdx, 
-        __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, uint32_t totalCoreNum) {
-        
+    __aicore__ void init(int32_t batchIn, int32_t headNumIn, int32_t gIn, int32_t headDimIn, uint32_t coreIdx,
+                         __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, uint32_t totalCoreNum)
+    {
         batch = batchIn;
         headNum = headNumIn;
         g = gIn;
@@ -230,7 +238,7 @@ public:
         batchIdx = 0;
         headNumIdx = 0;
         s1Idx = 0;
-        s2Idx = 0;        
+        s2Idx = 0;
         s1 = getSeqLen(batchIdx);
         s2 = getSeqLen(batchIdx);
         s1BlockNum = (s1 + 127) / 128;

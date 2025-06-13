@@ -18,9 +18,7 @@
 
 #include "kernel_operator.h"
 
-template <typename TYPE, class TILING_TYPE>
-class VectorOp {
-
+template <typename TYPE, class TILING_TYPE> class VectorOp {
 public:
     TPipe *pipe;
     TBuf<> unifiedBuffer;
@@ -55,12 +53,12 @@ public:
     constexpr static int64_t SFMG_UB_SIZE = 8 * 1024;
     constexpr static int64_t TOTAL_SIZE = 189 * 1024;
 
-    constexpr static  uint32_t AttenMaskDimS2 = 2048;
+    constexpr static uint32_t AttenMaskDimS2 = 2048;
 
     uint32_t blockIdx;
     uint32_t cubeBlockIdx;
     uint32_t subIdx;
-        
+
     int32_t taskId = 0;
     int32_t pingpongIdx = 0;
     int32_t blockLen = 0;
@@ -81,17 +79,17 @@ public:
     int32_t s2VecSize;
     constexpr static int32_t S1_CUBESIZE = BASE_BLOCK_LENGTH;
     constexpr static int32_t S2_CUBESIZE = BASE_BLOCK_LENGTH;
-    
+
     int32_t s1Extend;
     int32_t s2Extend;
     int32_t s2ExtendAlign;
     int32_t s1CubeExtend;
     int32_t s2CubeExtend;
-    
+
     int32_t curS1Idx;
     int32_t curS2Idx;
 
-    // offset 
+    // offset
     int32_t sfmgOffset = 0;
 
     int64_t copyInOffset = 0;
@@ -104,18 +102,14 @@ public:
 
     const TILING_TYPE *__restrict tilingData;
 
-    __aicore__ inline VectorOp() {}
+    __aicore__ inline VectorOp()
+    {
+    }
 
-    __aicore__ inline void Init(
-        TPipe *pipe_in, 
-        __gm__ uint8_t *softmax_max,
-        __gm__ uint8_t *softmax_sum,
-        __gm__ uint8_t *atten_mask,
-        __gm__ uint8_t *actual_seq_qlen,
-        __gm__ uint8_t *actual_seq_kvlen,
-        __gm__ uint8_t * workspace,
-        int32_t batchIn,
-        const TILING_TYPE *__restrict tiling_in)
+    __aicore__ inline void Init(TPipe *pipe_in, __gm__ uint8_t *softmax_max, __gm__ uint8_t *softmax_sum,
+                                __gm__ uint8_t *atten_mask, __gm__ uint8_t *actual_seq_qlen,
+                                __gm__ uint8_t *actual_seq_kvlen, __gm__ uint8_t *workspace, int32_t batchIn,
+                                const TILING_TYPE *__restrict tiling_in)
     {
         // ub分配
         pipe = pipe_in;
@@ -140,19 +134,22 @@ public:
         scaleValue = tilingData->mlaTensorTilingData.scaleValue;
 
         pipe->InitBuffer(unifiedBuffer, TOTAL_SIZE);
-        
+
         // global tensor
         softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmax_max);
         softmaxSumGm.SetGlobalBuffer((__gm__ float *)softmax_sum);
         attenMaskU8Gm.SetGlobalBuffer((__gm__ uint8_t *)atten_mask);
 
-        mm1WorkspaceGm.SetGlobalBuffer((__gm__ float *)(workspace + tilingData->mlaTensorTilingData.mm1WorkspaceOffset));
-        mm2WorkspaceGm.SetGlobalBuffer((__gm__ float *)(workspace + tilingData->mlaTensorTilingData.mm2WorkspaceOffset));
+        mm1WorkspaceGm.SetGlobalBuffer(
+            (__gm__ float *)(workspace + tilingData->mlaTensorTilingData.mm1WorkspaceOffset));
+        mm2WorkspaceGm.SetGlobalBuffer(
+            (__gm__ float *)(workspace + tilingData->mlaTensorTilingData.mm2WorkspaceOffset));
 
         mulWorkSpaceGm.SetGlobalBuffer((__gm__ TYPE *)(workspace + tilingData->mlaTensorTilingData.dsWorkspaceOffset));
         dropWorkSpaceGm.SetGlobalBuffer((__gm__ TYPE *)(workspace + tilingData->mlaTensorTilingData.pWorkspaceOffset));
 
-        sfmgWorkspaceGm.SetGlobalBuffer((__gm__ float *)(workspace + tilingData->mlaTensorTilingData.sfmgWorkspaceOffset));
+        sfmgWorkspaceGm.SetGlobalBuffer(
+            (__gm__ float *)(workspace + tilingData->mlaTensorTilingData.sfmgWorkspaceOffset));
     }
 
     __aicore__ inline void GetSeqQlenKvlenByBidx(int64_t bIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen)
@@ -169,10 +166,8 @@ public:
         return;
     }
 
-    __aicore__ inline void CopyInAttenMaskBool(
-        LocalTensor<uint8_t> &dstTensor,
-        int64_t attenMaskOffset,
-        uint32_t s1Extend, uint32_t s2Extend)
+    __aicore__ inline void CopyInAttenMaskBool(LocalTensor<uint8_t> &dstTensor, int64_t attenMaskOffset,
+                                               uint32_t s1Extend, uint32_t s2Extend)
     {
         AscendC::DataCopyExtParams intriParams;
         intriParams.blockCount = s1Extend;
@@ -183,15 +178,12 @@ public:
         DataCopyPad(dstTensor, attenMaskU8Gm[attenMaskOffset], intriParams, {false, 0, 0, 0});
     }
 
-    __aicore__ inline void CalcAttenMaskBool(
-        LocalTensor<float> &dstTensor,
-        LocalTensor<uint8_t> srcTensor,
-        uint32_t s1Extend,
-        uint32_t s2SrcExtend,
-        uint32_t s2MaskExtend = BASE_BLOCK_LENGTH,
-        uint8_t maskType = 0)
+    __aicore__ inline void CalcAttenMaskBool(LocalTensor<float> &dstTensor, LocalTensor<uint8_t> srcTensor,
+                                             uint32_t s1Extend, uint32_t s2SrcExtend,
+                                             uint32_t s2MaskExtend = BASE_BLOCK_LENGTH, uint8_t maskType = 0)
     {
-        LocalTensor<uint8_t> tmpUbBuffer = unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
+        LocalTensor<uint8_t> tmpUbBuffer =
+            unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
 
         float scalar;
         if constexpr (IsSameType<float, float>::value) {
@@ -211,8 +203,7 @@ public:
         SelectWithBytesMask<float, uint8_t, false>(dstTensor, dstTensor, scalar, srcTensor, tmpUbBuffer, info);
     }
 
-    __aicore__ inline void CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend,
-                                                                uint32_t softMaxOffset)
+    __aicore__ inline void CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend, uint32_t softMaxOffset)
     {
         DataCopyPad(dstTensor, softmaxSumGm[softMaxOffset], {1, static_cast<uint16_t>(s1Extend * BLOCK_SIZE), 0, 0},
                     {false, 0, 0, 0});
@@ -220,40 +211,42 @@ public:
                     {1, static_cast<uint16_t>(s1Extend * BLOCK_SIZE), 0, 0}, {false, 0, 0, 0});
     }
 
-    __aicore__ inline void CalcSoftMax(LocalTensor<float>& dstTensor, LocalTensor<float>& src0Tensor, 
-                    LocalTensor<float>& src1Tensor, uint32_t s1Extend, uint32_t s2Extend, uint32_t s2ExtendAlign, const SoftMaxTiling& tiling) {
-
+    __aicore__ inline void CalcSoftMax(LocalTensor<float> &dstTensor, LocalTensor<float> &src0Tensor,
+                                       LocalTensor<float> &src1Tensor, uint32_t s1Extend, uint32_t s2Extend,
+                                       uint32_t s2ExtendAlign, const SoftMaxTiling &tiling)
+    {
         bool isBasicBlock = (s1Extend % 8 == 0) && (s2Extend % 64 == 0);
 
         if (isBasicBlock) {
-            LocalTensor<uint8_t> sharedTmp = unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
+            LocalTensor<uint8_t> sharedTmp =
+                unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
             uint32_t shapeArray1[2];
             shapeArray1[0] = s1Extend;
             shapeArray1[1] = s2Extend;
             dstTensor.SetShapeInfo(ShapeInfo(2, shapeArray1, AscendC::DataFormat::ND));
             src0Tensor.SetShapeInfo(ShapeInfo(2, shapeArray1, AscendC::DataFormat::ND));
-            SimpleSoftMax<float, false, true>(dstTensor, src1Tensor, src1Tensor[64 * 8], src0Tensor,
-                                        sharedTmp, tiling);
+            SimpleSoftMax<float, false, true>(dstTensor, src1Tensor, src1Tensor[64 * 8], src0Tensor, sharedTmp, tiling);
         } else {
-            LocalTensor<float> vecOutBuffer = unifiedBuffer.GetWithOffset<float>(TMP_UB_SIZE / sizeof(float), TMP_UB_OFFSET);
+            LocalTensor<float> vecOutBuffer =
+                unifiedBuffer.GetWithOffset<float>(TMP_UB_SIZE / sizeof(float), TMP_UB_OFFSET);
             uint32_t sub_block_count = (s2Extend + cal_repeat_num - 1) / cal_repeat_num;
 
-            for(uint32_t subIdx = 0; subIdx < sub_block_count; subIdx++) {
-                uint32_t subMaskCount = (subIdx == sub_block_count - 1) ? (s2Extend - subIdx * cal_repeat_num) : cal_repeat_num;
+            for (uint32_t subIdx = 0; subIdx < sub_block_count; subIdx++) {
+                uint32_t subMaskCount =
+                    (subIdx == sub_block_count - 1) ? (s2Extend - subIdx * cal_repeat_num) : cal_repeat_num;
                 Sub(dstTensor[subIdx * cal_repeat_num], src0Tensor[subIdx * cal_repeat_num], src1Tensor[64 * 8],
-                        subMaskCount, s1Extend,
-                        {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0,
-                        static_cast<uint8_t>(s2ExtendAlign / 8), static_cast<uint8_t>(s2ExtendAlign / 8), 1});
-                pipe_barrier(PIPE_V);
-                Exp(vecOutBuffer[subIdx * cal_repeat_num], dstTensor[subIdx * cal_repeat_num],
                     subMaskCount, s1Extend,
-                        {static_cast<uint8_t>(1), static_cast<uint8_t>(1),
-                        static_cast<uint8_t>(s2ExtendAlign / 8), static_cast<uint8_t>(s2ExtendAlign / 8)});
+                    {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0, static_cast<uint8_t>(s2ExtendAlign / 8),
+                     static_cast<uint8_t>(s2ExtendAlign / 8), 1});
                 pipe_barrier(PIPE_V);
-                Div(dstTensor[subIdx * cal_repeat_num], vecOutBuffer[subIdx * cal_repeat_num], src1Tensor,
-                        subMaskCount, s1Extend,
-                        {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0,
-                        static_cast<uint8_t>(s2ExtendAlign / 8), static_cast<uint8_t>(s2ExtendAlign / 8), 1});
+                Exp(vecOutBuffer[subIdx * cal_repeat_num], dstTensor[subIdx * cal_repeat_num], subMaskCount, s1Extend,
+                    {static_cast<uint8_t>(1), static_cast<uint8_t>(1), static_cast<uint8_t>(s2ExtendAlign / 8),
+                     static_cast<uint8_t>(s2ExtendAlign / 8)});
+                pipe_barrier(PIPE_V);
+                Div(dstTensor[subIdx * cal_repeat_num], vecOutBuffer[subIdx * cal_repeat_num], src1Tensor, subMaskCount,
+                    s1Extend,
+                    {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0, static_cast<uint8_t>(s2ExtendAlign / 8),
+                     static_cast<uint8_t>(s2ExtendAlign / 8), 1});
                 pipe_barrier(PIPE_V);
             }
         }
@@ -269,7 +262,7 @@ public:
 
         LocalTensor<float> vecInBuffer3 =
             unifiedBuffer.GetWithOffset<float>(8 * 1024 / sizeof(float), ubBufferOffset + T2BlockBegin);
-        
+
         CopyInSoftMax(vecInBuffer3, s1Extend, sfmgOffset);
 
         LocalTensor<float> vecClc2Buffer =
@@ -283,12 +276,13 @@ public:
 
         pipe_barrier(PIPE_V);
         Muls(vecClc2Buffer, vecClc2Buffer, scaleValue, s1Extend * s2ExtendAlign);
-            
+
         pipe_barrier(PIPE_V);
         LocalTensor<uint8_t> attenMaskUbuint8 =
             unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), ubBufferOffset + BoolBegin);
         if (blockInfo.S1Idx == blockInfo.S2Idx) {
-            CalcAttenMaskBool(vecClc2Buffer, attenMaskUbuint8[curS1Idx * s1VecSize * BASE_BLOCK_LENGTH], s1Extend, s2ExtendAlign, S2_CUBESIZE, 0);
+            CalcAttenMaskBool(vecClc2Buffer, attenMaskUbuint8[curS1Idx * s1VecSize * BASE_BLOCK_LENGTH], s1Extend,
+                              s2ExtendAlign, S2_CUBESIZE, 0);
         }
 
         ///////////////////////////////////////////////////////////////
@@ -296,13 +290,15 @@ public:
         ///////////////////////////////////////////////////////////////
         pipe_barrier(PIPE_V);
         LocalTensor<float> simpleSoftmaxResBuf = unifiedBuffer.GetWithOffset<float>(33 * 1024 / sizeof(float), DbBegin);
-        CalcSoftMax(simpleSoftmaxResBuf, vecClc2Buffer, vecInBuffer3, s1Extend, s2Extend, s2ExtendAlign, tilingData->mlaTensorTilingData.softmaxTilingData);
+        CalcSoftMax(simpleSoftmaxResBuf, vecClc2Buffer, vecInBuffer3, s1Extend, s2Extend, s2ExtendAlign,
+                    tilingData->mlaTensorTilingData.softmaxTilingData);
         LocalTensor<float> vecDropBuffer = simpleSoftmaxResBuf;
 
         ///////////////////////////////////////////////////////////////
         // cast fp322bf16
         ///////////////////////////////////////////////////////////////
-        LocalTensor<TYPE> vecCopyOutBuffer = unifiedBuffer.GetWithOffset<TYPE>(17 * 1024 / sizeof(TYPE), ubBufferOffset + T1Begin);
+        LocalTensor<TYPE> vecCopyOutBuffer =
+            unifiedBuffer.GetWithOffset<TYPE>(17 * 1024 / sizeof(TYPE), ubBufferOffset + T1Begin);
         pipe_barrier(PIPE_V);
         Cast(vecCopyOutBuffer, vecDropBuffer, RoundMode::CAST_ROUND, s1Extend * s2ExtendAlign);
 
@@ -329,8 +325,9 @@ public:
         LocalTensor<float> sfmgClc3 = unifiedBuffer.GetWithOffset<float>(SFMG_UB_SIZE / sizeof(float), SFMG_UB_OFFSET);
         DataCopy(sfmgClc3, sfmgWorkspaceGm[sfmgOffset], s1Extend * 8);
 
-        LocalTensor<float> vecClc1Buffer = unifiedBuffer.GetWithOffset<float>(33 * 1024 / sizeof(float), ubBufferOffset + T1Begin);
-        
+        LocalTensor<float> vecClc1Buffer =
+            unifiedBuffer.GetWithOffset<float>(33 * 1024 / sizeof(float), ubBufferOffset + T1Begin);
+
         // copyIn cube result
         DataCopyPad(vecClc1Buffer, mm1WorkspaceGm[copyInOffset], copyInParam, {false, 0, 0, 0});
 
@@ -346,10 +343,10 @@ public:
         for (uint32_t subIdx = 0; subIdx < sub_block_cout; subIdx++) {
             uint32_t subMaskCout =
                 (subIdx == sub_block_cout - 1) ? (s2ExtendAlign - subIdx * cal_repeat_num) : cal_repeat_num;
-            Sub(vecClc1Buffer[subIdx * cal_repeat_num], vecClc1Buffer[subIdx * cal_repeat_num], sfmgClc3,
-                subMaskCout, s1Extend,
+            Sub(vecClc1Buffer[subIdx * cal_repeat_num], vecClc1Buffer[subIdx * cal_repeat_num], sfmgClc3, subMaskCout,
+                s1Extend,
                 {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0, static_cast<uint8_t>(s2ExtendAlign / 8),
-                static_cast<uint8_t>(s2ExtendAlign / 8), 1});
+                 static_cast<uint8_t>(s2ExtendAlign / 8), 1});
         }
 
         ///////////////////////////////////////////////////////////////
@@ -360,7 +357,8 @@ public:
         Mul(vecClc1Buffer, vecClc1Buffer, simpleSoftmaxResBuf, s1Extend * s2ExtendAlign);
 
         pipe_barrier(PIPE_V);
-        LocalTensor<TYPE> vecCopyOutBuffer = unifiedBuffer.GetWithOffset<TYPE>(17 * 1024 / sizeof(TYPE), ubBufferOffset + T1Begin);
+        LocalTensor<TYPE> vecCopyOutBuffer =
+            unifiedBuffer.GetWithOffset<TYPE>(17 * 1024 / sizeof(TYPE), ubBufferOffset + T1Begin);
         Cast(vecCopyOutBuffer, vecClc1Buffer, RoundMode::CAST_ROUND, s1Extend * s2ExtendAlign);
 
         event_t mte3WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
@@ -386,13 +384,12 @@ public:
         wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
         if (taskId == 0) {
             LocalTensor<uint8_t> attenMaskUbuint8 =
-                    unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), BoolBegin);
+                unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), BoolBegin);
             CopyInAttenMaskBool(attenMaskUbuint8, 0, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH);
         }
         pipe_barrier(PIPE_V);
 
         for (uint32_t i = 0; i < blockLen; ++i) {
-            
             auto &blockInfo = addrs.VecBlkInfo[i];
 
             ///////////////////////////////////////////////////////////////
@@ -412,33 +409,26 @@ public:
             s2Extend = blockInfo.lengthx;
             s2ExtendAlign = (s2Extend + 15) / 16 * 16;
 
-            //offset
+            // offset
             sfmgOffset = 0;
             if (blockInfo.batchIdx > 0) {
                 sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[blockInfo.batchIdx - 1] * n2 * g * 8;
             }
-            sfmgOffset += ((blockInfo.n2Idx * g + blockInfo.gIdx) * actualS1Len + blockInfo.S1Idx * S1_CUBESIZE + curS1Idx * s1VecSize) * 8;
-            
+            sfmgOffset += ((blockInfo.n2Idx * g + blockInfo.gIdx) * actualS1Len + blockInfo.S1Idx * S1_CUBESIZE +
+                           curS1Idx * s1VecSize) *
+                          8;
+
             // copyIn cube_workspace params
-            copyInOffset = 
-                cubeBlockIdx * cubeBaseMN * 2 + pingpongIdx * cubeBaseMN + blockInfo.offset + curS1Idx * s1VecSize * s2CubeExtend;
-            copyInParam = {
-                static_cast<uint16_t>(s1Extend),
-                static_cast<uint16_t>(s2ExtendAlign * sizeof(float)),
-                static_cast<uint16_t>((s2CubeExtend - s2ExtendAlign) * sizeof(float)), 
-                0
-            };
+            copyInOffset = cubeBlockIdx * cubeBaseMN * 2 + pingpongIdx * cubeBaseMN + blockInfo.offset +
+                           curS1Idx * s1VecSize * s2CubeExtend;
+            copyInParam = {static_cast<uint16_t>(s1Extend), static_cast<uint16_t>(s2ExtendAlign * sizeof(float)),
+                           static_cast<uint16_t>((s2CubeExtend - s2ExtendAlign) * sizeof(float)), 0};
 
             // copyOut cube_workspace params
-            copyOutOffset = 
-                (cubeBlockIdx * cubeBaseMN * 2 + pingpongIdx * cubeBaseMN + blockInfo.offset) +
-                (curS1Idx * s1VecSize * s2CubeExtend);
-            copyOutParam = {
-                static_cast<uint16_t>(s1Extend),
-                static_cast<uint16_t>(s2ExtendAlign * sizeof(TYPE)),
-                0,
-                static_cast<uint16_t>((s2CubeExtend - s2ExtendAlign) * sizeof(TYPE))
-            };
+            copyOutOffset = (cubeBlockIdx * cubeBaseMN * 2 + pingpongIdx * cubeBaseMN + blockInfo.offset) +
+                            (curS1Idx * s1VecSize * s2CubeExtend);
+            copyOutParam = {static_cast<uint16_t>(s1Extend), static_cast<uint16_t>(s2ExtendAlign * sizeof(TYPE)), 0,
+                            static_cast<uint16_t>((s2CubeExtend - s2ExtendAlign) * sizeof(TYPE))};
 
             ///////////////////////////////////////////////////////////////
             // do vector calculate

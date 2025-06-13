@@ -32,16 +32,11 @@ using AscendC::TBuf;
 using AscendC::TPipe;
 using AscendC::TQue;
 
-template <typename OUT_TYPE, class TILING_TYPE>
-class VectorPost {
+template <typename OUT_TYPE, class TILING_TYPE> class VectorPost {
 public:
     __aicore__ inline VectorPost(){};
-    __aicore__ inline void Init(TPipe *pipe_in,
-                                __gm__ uint8_t *dq, 
-                                __gm__ uint8_t *dk, 
-                                __gm__ uint8_t *dv, 
-                                __gm__ uint8_t *workspace, 
-                                const TILING_TYPE *__restrict ordTilingData);
+    __aicore__ inline void Init(TPipe *pipe_in, __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv,
+                                __gm__ uint8_t *workspace, const TILING_TYPE *__restrict ordTilingData);
     __aicore__ inline void Process();
 
     constexpr static uint32_t POST_BUFFER_NUM = 1;
@@ -71,13 +66,9 @@ public:
 };
 
 template <typename OUT_TYPE, class TILING_TYPE>
-__aicore__ inline void VectorPost<OUT_TYPE, TILING_TYPE>::Init(
-    TPipe *pipe_in,
-    __gm__ uint8_t *dq, 
-    __gm__ uint8_t *dk, 
-    __gm__ uint8_t *dv, 
-    __gm__ uint8_t *workspace, 
-    const TILING_TYPE *__restrict ordTilingData)
+__aicore__ inline void VectorPost<OUT_TYPE, TILING_TYPE>::Init(TPipe *pipe_in, __gm__ uint8_t *dq, __gm__ uint8_t *dk,
+                                                               __gm__ uint8_t *dv, __gm__ uint8_t *workspace,
+                                                               const TILING_TYPE *__restrict ordTilingData)
 {
     cBlockIdx = GetBlockIdx();
 
@@ -88,21 +79,24 @@ __aicore__ inline void VectorPost<OUT_TYPE, TILING_TYPE>::Init(
     dkGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dk);
     dvGm.SetGlobalBuffer((__gm__ OUT_TYPE *)dv);
 
-    dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->mlaTensorTilingData.dqWorkSpaceOffset / sizeof(float));
-    dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->mlaTensorTilingData.dkWorkSpaceOffset / sizeof(float));
-    dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->mlaTensorTilingData.dvWorkSpaceOffset / sizeof(float));
+    dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                  tilingData->mlaTensorTilingData.dqWorkSpaceOffset / sizeof(float));
+    dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                  tilingData->mlaTensorTilingData.dkWorkSpaceOffset / sizeof(float));
+    dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace +
+                                  tilingData->mlaTensorTilingData.dvWorkSpaceOffset / sizeof(float));
 
     uint32_t coreNum = tilingData->mlaTensorTilingData.coreNum;
 
     // compute tiling
     constexpr static uint32_t POST_COEX_NODE = 3;
     constexpr static uint32_t WORKSPACE_NUM_ALIGN = 256;
-    uint32_t curPostCoexNode =  POST_COEX_NODE;
+    uint32_t curPostCoexNode = POST_COEX_NODE;
     uint32_t ubSize = HardwareInfo<ArchType::ASCEND_V220>::ubSize;
     ubBaseSize = ubSize / curPostCoexNode / POST_BUFFER_NUM;
     ubBaseSize = ubBaseSize / WORKSPACE_NUM_ALIGN * WORKSPACE_NUM_ALIGN; // align
 
-    //dq
+    // dq
     qPostBaseNum = ubBaseSize / sizeof(float);
     qPostBlockTotal = tilingData->mlaTensorTilingData.qSize;
 
@@ -126,8 +120,7 @@ __aicore__ inline void VectorPost<OUT_TYPE, TILING_TYPE>::Init(
     pipe->InitBuffer(outQueue, 1, ubBaseSize);
 }
 
-template <typename OUT_TYPE, class TILING_TYPE>
-__aicore__ inline void VectorPost<OUT_TYPE, TILING_TYPE>::Process()
+template <typename OUT_TYPE, class TILING_TYPE> __aicore__ inline void VectorPost<OUT_TYPE, TILING_TYPE>::Process()
 {
     // init q
     uint64_t qBegin = cBlockIdx * qPostBlockFactor * qPostBaseNum;
