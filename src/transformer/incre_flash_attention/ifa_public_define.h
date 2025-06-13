@@ -202,7 +202,7 @@ struct TNDFDSplitInfo {
 template <typename Q_T, typename KV_T, typename OUT_T, typename ORIGIN_T, const bool PAGE_ATTENTION = false,
           const bool FLASH_DECODE = false, LAYOUT LAYOUT_T = LAYOUT::BSH, const uint8_t ANTIQUANT_MODE = 0,
           const bool SHARED_PREFIX = false, LAYOUT KV_LAYOUT_T = LAYOUT::BSH, const AMLAMODE AMLA = AMLAMODE::NORMAL,
-          const bool BALANCE = false, typename... Args>
+          typename... Args>
 struct IFAType {
     using queryType = Q_T;
     using kvType = KV_T;
@@ -215,7 +215,6 @@ struct IFAType {
     static constexpr bool sharedPrefix = SHARED_PREFIX;
     static constexpr LAYOUT kvLayout = KV_LAYOUT_T;
     static constexpr AMLAMODE isAMla = AMLA;
-    static constexpr bool isBalance = BALANCE;
 };
 
 constexpr uint32_t FP32_BLOCK_ELEMENT_NUM = BYTE_BLOCK / sizeof(float);

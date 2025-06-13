@@ -248,10 +248,6 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(15000000010200000);
     TILING_KEY_IS(15000000010100000);
     TILING_KEY_IS(15000000010300000);
-    TILING_KEY_IS(15000001010000000);
-    TILING_KEY_IS(15000001010200000);
-    TILING_KEY_IS(15000001010100000);
-    TILING_KEY_IS(15000001010300000);
     TILING_KEY_IS(15000000020000000);
     TILING_KEY_IS(15000000020200000);
     TILING_KEY_IS(15000000020100000);
@@ -268,46 +264,30 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(15000000020200001);
     TILING_KEY_IS(15000000020100001);
     TILING_KEY_IS(15000000020300001);
-    TILING_KEY_IS(15000001000000001);
-    TILING_KEY_IS(15000001000200001);
-    TILING_KEY_IS(15000001000100001);
-    TILING_KEY_IS(15000001000300001);
-    TILING_KEY_IS(15000001010000001);
-    TILING_KEY_IS(15000001010200001);
-    TILING_KEY_IS(15000001010100001);
-    TILING_KEY_IS(15000001010300001);
-    TILING_KEY_IS(15000001020000001);
-    TILING_KEY_IS(15000001020200001);
-    TILING_KEY_IS(15000001020100001);
-    TILING_KEY_IS(15000001020300001);
-    TILING_KEY_IS(15000001120200001);
-    TILING_KEY_IS(15000001120300001);
-    TILING_KEY_IS(15000001120300001);
-    TILING_KEY_IS(15000001220300001);   
-    TILING_KEY_IS(15000001000000002);
-    TILING_KEY_IS(15000001000200002);
-    TILING_KEY_IS(15000001000100002);
-    TILING_KEY_IS(15000001000300002);
-    TILING_KEY_IS(15000001010000002);
-    TILING_KEY_IS(15000001010200002);
-    TILING_KEY_IS(15000001010100002);
-    TILING_KEY_IS(15000001010300002);
-    TILING_KEY_IS(15000001020000002);
-    TILING_KEY_IS(15000001020200002);
-    TILING_KEY_IS(15000001020100002);
-    TILING_KEY_IS(15000001020300002);
+    TILING_KEY_IS(15000000000000002);
+    TILING_KEY_IS(15000000000200002);
+    TILING_KEY_IS(15000000000100002);
+    TILING_KEY_IS(15000000000300002);
+    TILING_KEY_IS(15000000010000002);
+    TILING_KEY_IS(15000000010200002);
+    TILING_KEY_IS(15000000010100002);
+    TILING_KEY_IS(15000000010300002);
+    TILING_KEY_IS(15000000020000002);
+    TILING_KEY_IS(15000000020200002);
+    TILING_KEY_IS(15000000020100002);
+    TILING_KEY_IS(15000000020300002);
     TILING_KEY_IS(15000000120200000);
     TILING_KEY_IS(15000000120300000);
     TILING_KEY_IS(15000000120200001);
     TILING_KEY_IS(15000000120300001);
-    TILING_KEY_IS(15000001120200001);
-    TILING_KEY_IS(15000001120300001);
-    TILING_KEY_IS(15000001120200002);
-    TILING_KEY_IS(15000001120300002);
+    TILING_KEY_IS(15000000120200002);
+    TILING_KEY_IS(15000000120300002);
     TILING_KEY_IS(15000000220200000);
     TILING_KEY_IS(15000000220300000);
     TILING_KEY_IS(15000000220200001);
     TILING_KEY_IS(15000000220300001);
+    TILING_KEY_IS(15000000220200002);
+    TILING_KEY_IS(15000000220300002);
     TILING_KEY_IS(11000000000200000);
     TILING_KEY_IS(11000000000300000);
     TILING_KEY_IS(11000000000200001);
@@ -437,18 +417,6 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000010300000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BNSD, false, false, LAYOUT::BSH);
-    #elif TILING_KEY_VAR == 15000001010000000
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
-                                      LAYOUT::BNSD, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010200000
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                      LAYOUT::BNSD, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010100000
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
-                                      LAYOUT::BNSD, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010300000
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                      LAYOUT::BNSD, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
     #elif TILING_KEY_VAR == 15000000020000000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ);
@@ -497,78 +465,42 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000020300001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    #elif TILING_KEY_VAR == 15000001000000001
+    #elif TILING_KEY_VAR == 15000000000000002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000200001
+                                        LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000100001
+                                        LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000100002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000300001
+                                        LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010000001
+                                        LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000010000002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010200001
+                                        LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010100001
+                                        LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010100002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010300001
+                                        LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020000001
+                                        LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000020000002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020200001
+                                        LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020100001
+                                        LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020100002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020300001
+                                        LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000000002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
-                                        LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000200002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                        LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000100002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
-                                        LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000300002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                        LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010000002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
-                                        LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010200002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                        LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010100002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
-                                        LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010300002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                        LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020000002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, false,
-                                        LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020200002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                        LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020100002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, false, true,
-                                        LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020300002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                        LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
+                                        LAYOUT::TND, false, false, LAYOUT::NZ);
     #elif TILING_KEY_VAR == 15000000120200000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
@@ -581,18 +513,12 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000120300001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    #elif TILING_KEY_VAR == 15000001120200001
+    #elif TILING_KEY_VAR == 15000000120200002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA, true);
-    #elif TILING_KEY_VAR == 15000001120300001
+                                      LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
+    #elif TILING_KEY_VAR == 15000000120300002
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA, true);
-    #elif TILING_KEY_VAR == 15000001120200002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
-                                      LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA, true);
-    #elif TILING_KEY_VAR == 15000001120300002
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
-                                      LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA, true);
+                                      LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
     #elif TILING_KEY_VAR == 15000000220200000
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
                                       LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
@@ -605,6 +531,12 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000220300001
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
+    #elif TILING_KEY_VAR == 15000000220200002
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, false,
+                                      LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
+    #elif TILING_KEY_VAR == 15000000220300002
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, half, half, half, true, true,
+                                      LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
     #endif
 #else
     #if TILING_KEY_VAR == 11000000000200000
@@ -723,30 +655,18 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(15000000020200301);
     TILING_KEY_IS(15000000020100301);
     TILING_KEY_IS(15000000020300301);
-    TILING_KEY_IS(15000001000000301);
-    TILING_KEY_IS(15000001000200301);
-    TILING_KEY_IS(15000001000100301);
-    TILING_KEY_IS(15000001000300301);
-    TILING_KEY_IS(15000001010000301);
-    TILING_KEY_IS(15000001010200301);
-    TILING_KEY_IS(15000001010100301);
-    TILING_KEY_IS(15000001010300301);
-    TILING_KEY_IS(15000001020000301);
-    TILING_KEY_IS(15000001020200301);
-    TILING_KEY_IS(15000001020100301);
-    TILING_KEY_IS(15000001020300301);
-    TILING_KEY_IS(15000001000000302);
-    TILING_KEY_IS(15000001000200302);
-    TILING_KEY_IS(15000001000100302);
-    TILING_KEY_IS(15000001000300302);
-    TILING_KEY_IS(15000001010000302);
-    TILING_KEY_IS(15000001010200302);
-    TILING_KEY_IS(15000001010100302);
-    TILING_KEY_IS(15000001010300302);
-    TILING_KEY_IS(15000001020000302);
-    TILING_KEY_IS(15000001020200302);
-    TILING_KEY_IS(15000001020100302);
-    TILING_KEY_IS(15000001020300302);
+    TILING_KEY_IS(15000000000000302);
+    TILING_KEY_IS(15000000000200302);
+    TILING_KEY_IS(15000000000100302);
+    TILING_KEY_IS(15000000000300302);
+    TILING_KEY_IS(15000000010000302);
+    TILING_KEY_IS(15000000010200302);
+    TILING_KEY_IS(15000000010100302);
+    TILING_KEY_IS(15000000010300302);
+    TILING_KEY_IS(15000000020000302);
+    TILING_KEY_IS(15000000020200302);
+    TILING_KEY_IS(15000000020100302);
+    TILING_KEY_IS(15000000020300302);
     TILING_KEY_IS(11000000000000300);
     TILING_KEY_IS(11000000000100300);
     TILING_KEY_IS(11000000000000301);
@@ -1065,78 +985,42 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000020300301
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    #elif TILING_KEY_VAR == 15000001000000301
+    #elif TILING_KEY_VAR == 15000000000000302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000200301
+                                        LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000200302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000100301
+                                        LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000100302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000300301
+                                        LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000300302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010000301
+                                        LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000010000302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010200301
+                                        LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010200302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010100301
+                                        LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010100302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010300301
+                                        LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010300302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020000301
+                                        LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000020000302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020200301
+                                        LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020200302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020100301
+                                        LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020100302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020300301
+                                        LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020300302
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000000302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
-                                        LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000200302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
-                                        LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000100302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
-                                        LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000300302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
-                                        LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010000302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
-                                        LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010200302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
-                                        LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010100302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
-                                        LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010300302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
-                                        LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020000302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, false,
-                                        LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020200302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, false,
-                                        LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020100302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, false, true,
-                                        LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020300302
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, half, int8_t, half, half, true, true,
-                                        LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
+                                        LAYOUT::TND, false, false, LAYOUT::NZ);
     #endif
 #else
     #if TILING_KEY_VAR == 11000000000000300 // kvDeq
@@ -1750,40 +1634,30 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(15000000020222221);
     TILING_KEY_IS(15000000020122221);
     TILING_KEY_IS(15000000020322221);
-    TILING_KEY_IS(15000001000022221);
-    TILING_KEY_IS(15000001000222221);
-    TILING_KEY_IS(15000001000122221);
-    TILING_KEY_IS(15000001000322221);
-    TILING_KEY_IS(15000001010022221);
-    TILING_KEY_IS(15000001010222221);
-    TILING_KEY_IS(15000001010122221);
-    TILING_KEY_IS(15000001010322221);
-    TILING_KEY_IS(15000001020022221);
-    TILING_KEY_IS(15000001020222221);
-    TILING_KEY_IS(15000001020122221);
-    TILING_KEY_IS(15000001020322221);    
-    TILING_KEY_IS(15000001000022222);
-    TILING_KEY_IS(15000001000222222);
-    TILING_KEY_IS(15000001000122222);
-    TILING_KEY_IS(15000001000322222);
-    TILING_KEY_IS(15000001010022222);
-    TILING_KEY_IS(15000001010222222);
-    TILING_KEY_IS(15000001010122222);
-    TILING_KEY_IS(15000001010322222);
-    TILING_KEY_IS(15000001020022222);
-    TILING_KEY_IS(15000001020222222);
-    TILING_KEY_IS(15000001020122222);
-    TILING_KEY_IS(15000001020322222);
+    TILING_KEY_IS(15000000000022222);
+    TILING_KEY_IS(15000000000222222);
+    TILING_KEY_IS(15000000000122222);
+    TILING_KEY_IS(15000000000322222);
+    TILING_KEY_IS(15000000010022222);
+    TILING_KEY_IS(15000000010222222);
+    TILING_KEY_IS(15000000010122222);
+    TILING_KEY_IS(15000000010322222);
+    TILING_KEY_IS(15000000020022222);
+    TILING_KEY_IS(15000000020222222);
+    TILING_KEY_IS(15000000020122222);
+    TILING_KEY_IS(15000000020322222);
     TILING_KEY_IS(15000000120222220);
     TILING_KEY_IS(15000000120322220);
     TILING_KEY_IS(15000000120222221);
     TILING_KEY_IS(15000000120322221);
-    TILING_KEY_IS(15000001120322221);
-    TILING_KEY_IS(15000001120222222);
-    TILING_KEY_IS(15000001120322222);
+    TILING_KEY_IS(15000000120222222);
+    TILING_KEY_IS(15000000120322222);
+    TILING_KEY_IS(15000000220222220);
     TILING_KEY_IS(15000000220322220);
     TILING_KEY_IS(15000000220222221);
     TILING_KEY_IS(15000000220322221);
+    TILING_KEY_IS(15000000220222222);
+    TILING_KEY_IS(15000000220322222);
     #if TILING_KEY_VAR == 10000000000022220
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, bfloat16_t, bfloat16_t,
                                    bfloat16_t, false, false, LAYOUT::BNSD);
@@ -1944,78 +1818,42 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000020322221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    #elif TILING_KEY_VAR == 15000001000022221
+    #elif TILING_KEY_VAR == 15000000000022222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000222221
+                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000122221
+                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000122222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000322221
+                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010022221
+                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000010022222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010222221
+                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010122221
+                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010122222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010322221
+                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020022221
+                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000020022222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020222221
+                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020122221
+                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020122222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020322221
+                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000022222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000222222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000122222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000322222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010022222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010222222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010122222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010322222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020022222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020222222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020122222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020322222
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
+                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ);
     #elif TILING_KEY_VAR == 15000000120222220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
@@ -2028,15 +1866,15 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000120322221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
-    #elif TILING_KEY_VAR == 15000001120322221
+    #elif TILING_KEY_VAR == 15000000120222222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA, true);
-    #elif TILING_KEY_VAR == 15000001120222222
+                                      bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
+    #elif TILING_KEY_VAR == 15000000120322222
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA, true);
-    #elif TILING_KEY_VAR == 15000001120322222
+                                      bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA);
+    #elif TILING_KEY_VAR == 15000000220222220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
-                                      bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA, true);
+                                      bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
     #elif TILING_KEY_VAR == 15000000220322220
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
@@ -2046,6 +1884,12 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000220322221
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
+    #elif TILING_KEY_VAR == 15000000220222222
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
+                                      bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
+    #elif TILING_KEY_VAR == 15000000220322222
+        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, bfloat16_t, bfloat16_t,
+                                      bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
     #endif
 #endif
 
@@ -2130,30 +1974,18 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(15000000020222321);
     TILING_KEY_IS(15000000020122321);
     TILING_KEY_IS(15000000020322321);
-    TILING_KEY_IS(15000001000022321);
-    TILING_KEY_IS(15000001000222321);
-    TILING_KEY_IS(15000001000122321);
-    TILING_KEY_IS(15000001000322321);
-    TILING_KEY_IS(15000001010022321);
-    TILING_KEY_IS(15000001010222321);
-    TILING_KEY_IS(15000001010122321);
-    TILING_KEY_IS(15000001010322321);
-    TILING_KEY_IS(15000001020022321);
-    TILING_KEY_IS(15000001020222321);
-    TILING_KEY_IS(15000001020122321);
-    TILING_KEY_IS(15000001020322321);
-    TILING_KEY_IS(15000001000022322);
-    TILING_KEY_IS(15000001000222322);
-    TILING_KEY_IS(15000001000122322);
-    TILING_KEY_IS(15000001000322322);
-    TILING_KEY_IS(15000001010022322);
-    TILING_KEY_IS(15000001010222322);
-    TILING_KEY_IS(15000001010122322);
-    TILING_KEY_IS(15000001010322322);
-    TILING_KEY_IS(15000001020022322);
-    TILING_KEY_IS(15000001020222322);
-    TILING_KEY_IS(15000001020122322);
-    TILING_KEY_IS(15000001020322322);
+    TILING_KEY_IS(15000000000022322);
+    TILING_KEY_IS(15000000000222322);
+    TILING_KEY_IS(15000000000122322);
+    TILING_KEY_IS(15000000000322322);
+    TILING_KEY_IS(15000000010022322);
+    TILING_KEY_IS(15000000010222322);
+    TILING_KEY_IS(15000000010122322);
+    TILING_KEY_IS(15000000010322322);
+    TILING_KEY_IS(15000000020022322);
+    TILING_KEY_IS(15000000020222322);
+    TILING_KEY_IS(15000000020122322);
+    TILING_KEY_IS(15000000020322322);
     #if TILING_KEY_VAR == 10000000000022320
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
@@ -2402,78 +2234,42 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 15000000020322321
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
                                       bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    #elif TILING_KEY_VAR == 15000001000022321
+    #elif TILING_KEY_VAR == 15000000000022322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000222321
+                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000222322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000122321
+                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000122322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000322321
+                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000000322322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010022321
+                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 15000000010022322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010222321
+                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010222322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010122321
+                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010122322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010322321
+                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000010322322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020022321
+                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BSH);
+    #elif TILING_KEY_VAR == 15000000020022322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, false, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020222321
+                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020222322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020122321
+                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020122322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, false, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020322321
+                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::NZ);
+    #elif TILING_KEY_VAR == 15000000020322322
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                      bfloat16_t, true, true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000022322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000222322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000122322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001000322322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010022322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010222322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010122322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001010322322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::BSH, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020022322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, false, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020222322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, true, false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020122322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, false, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    #elif TILING_KEY_VAR == 15000001020322322
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, bfloat16_t, int8_t, bfloat16_t,
-                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
+                                    bfloat16_t, true, true, LAYOUT::TND, false, false, LAYOUT::NZ);
     #endif
 #endif
 
@@ -3017,18 +2813,12 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     } else if (TILING_KEY_IS(15000000020300331)) {
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, true,
                                       LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000001020200331)) {
+    } else if (TILING_KEY_IS(15000000020200332)) {
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, false,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    } else if (TILING_KEY_IS(15000001020300331)) {
+                                      LAYOUT::TND, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020300332)) {
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, true,
-                                      LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    } else if (TILING_KEY_IS(15000001020200332)) {
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, false,
-                                      LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    } else if (TILING_KEY_IS(15000001020300332)) {
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, half, half, true, true,
-                                      LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
+                                      LAYOUT::TND, false, false, LAYOUT::NZ);
     }
 #endif
 
@@ -3046,18 +2836,12 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     } else if (TILING_KEY_IS(15000000020322331)) {
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
                                       true, LAYOUT::BSH, false, false, LAYOUT::NZ);
-    } else if (TILING_KEY_IS(15000001020222331)) {
+    } else if (TILING_KEY_IS(15000000020222332)) {
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
-                                      false, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    } else if (TILING_KEY_IS(15000001020322331)) {
+                                      false, LAYOUT::TND, false, false, LAYOUT::NZ);
+    } else if (TILING_KEY_IS(15000000020322332)) {
         INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
-                                      true, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    } else if (TILING_KEY_IS(15000001020222332)) {
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
-                                      false, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
-    } else if (TILING_KEY_IS(15000001020322332)) {
-        INVOKE_IFA_NO_KFC_MLA_OP_IMPL(IncreFlashAttentionAttenPreloadMla, int8_t, int8_t, bfloat16_t, bfloat16_t, true,
-                                      true, LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::NORMAL, true);
+                                      true, LAYOUT::TND, false, false, LAYOUT::NZ);
     }
 #endif
 

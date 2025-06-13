@@ -321,7 +321,7 @@ constexpr uint32_t DIM_PER_TENSOR = 1;
 constexpr uint32_t PER_TOKEN_N = 0;
 constexpr uint32_t PER_TOKEN_B = 1;
 constexpr uint32_t PER_TOKEN_S = 2;
-constexpr uint32_t FIA_BALANCE_SG_BASIC_SIZE = 128;   // 均衡分核格式，cube M轴的tiling大小
+constexpr uint32_t FIA_TND_SG_BASIC_SIZE = 128;   // TND格式，cube M轴的tiling大小
 
 
 class IFATiling {
@@ -341,7 +341,6 @@ public:
     }
 
     uint32_t GetAntiquantSeqLength();
-    bool IsBalanceSplitCore();
 
 private:
     ge::graphStatus GetNpuInfo();
@@ -416,7 +415,7 @@ private:
     ge::graphStatus CheckInputAntiquantFormat();
     bool IsSupportFormat(const ge::Format format);
     uint32_t GetTypeSize(ge::DataType dtype);
-
+    
     ge::graphStatus CheckMlaKeyRope();
     ge::graphStatus CheckMlaQueryRope();
     ge::graphStatus CheckMlaMisc();
@@ -438,8 +437,6 @@ private:
     bool ShapeEqual(const gert::Shape &aShape, const gert::Shape &bShape);
 
     ge::graphStatus Split();
-    ge::graphStatus SplitBalanced();
-    ge::graphStatus SplitUnbalanced();
     ge::graphStatus CalcInnerSize(uint32_t seqSize);
     ge::graphStatus SplitBN();
 
@@ -491,13 +488,6 @@ private:
     ge::graphStatus FillSysPrefixTiling();
     ge::graphStatus CalcSysPrefixBlockDim();
     ge::graphStatus SplitForLseCombine();
-
-    void CalcFDWorkSpace(const uint32_t actCoreNum);
-    void NormalCalcFDWorkSpace(const uint32_t actCoreNum);
-    void MLACalcFDWorkSpace(const uint32_t actCoreNum);
-
-    uint32_t CalcBalanceFDParamNums(const uint32_t actCoreNum);
-    uint32_t CalcUnbalanceFDParamNums();
 
 private:
     bool passToOldTiling_ = false;
@@ -634,7 +624,7 @@ private:
     uint32_t l2CacheOffFlag_ = 0;
     // softmaxLse
     bool softmaxLseFlag_ = false;
-
+    
     bool ropeFlag_ = false;
 
     bool sysPrefixFlag_ = false;
@@ -652,8 +642,6 @@ private:
     uint32_t combinUsedCore_ = 0;
 
     IncreFlashAttentionTilingDataMla tilingDataMla_;
-
-    bool balanceModeFlag_ = false;
 };
 
 std::string DataTypeToSerialString(ge::DataType type);

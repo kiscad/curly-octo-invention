@@ -767,7 +767,7 @@ ge::graphStatus IFATiling::CheckUbSpace()
 
 bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode)
 {
-    if (balanceModeFlag_) {
+    if (inputLayout_ == IfaLayout::TND) {
         uint32_t tndFDCoreArrLen = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreArrLen();
         return tndFDCoreArrLen > 0;
     }
@@ -1348,7 +1348,7 @@ ge::graphStatus IFATiling::CheckMlaMisc()
             OPS_LOG_E(context_->opName, "when antiquant is enabled, input Q dtype must be bf16 in MLA."),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF(inputLayout_ == IfaLayout::BNSD,
-            OPS_LOG_E(context_->opName,
+            OPS_LOG_E(context_->opName, 
                 "when antiquant is enabled, BNSD or BNSD_NBSD input layout are not supported in MLA."),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF(!pageAttentionFlag_,
