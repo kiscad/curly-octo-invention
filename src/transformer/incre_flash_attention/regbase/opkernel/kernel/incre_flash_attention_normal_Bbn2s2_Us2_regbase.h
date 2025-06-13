@@ -607,7 +607,7 @@ __aicore__ inline void IncreFlashAttentionNormalSplitBbn2s2Us2<IFAT>::InitAllZer
     
     if (softmaxLseFlag) {
         LocalTensor<T> lseUb = softmaxLseOutputQue.template AllocTensor<T>();
-        Duplicate(lseUb, FLOAT_MIN_INF, gSize);
+        Duplicate(lseUb, FLOAT_MAX, gSize);
         softmaxLseOutputQue.template EnQue(lseUb);
         softmaxLseOutputQue.DeQue<T>();
         DataCopyExtParams intriParams1;
