@@ -123,7 +123,8 @@
         -  昇腾910_95 AI处理器：TND(不支持左padding、tensorlist、pse)，不支持TND_NTD、NTD_TND格式。
     
        >**说明**：
-       >query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N、T表示所有Batch输入样本序列长度的累加和。
+       >1、注意排布格式带下划线时，下划线左边表示输入query的layout，下划线右边表示输出output的格式。
+       >2、query、key、value数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N、T表示所有Batch输入样本序列长度的累加和。
     
     - numKeyValueHeads（int64\_t，计算输入）：Host侧的int，代表key、value中head个数，用于支持GQA（Grouped-Query Attention，分组查询注意力）场景，数据类型支持INT64。用户不特意指定时建议传入0，表示key/value和query的head个数相等，需要满足numHeads整除numKeyValueHeads，numHeads与numKeyValueHeads的比值不能大于64。在BSND、BNSD、BNSD_BSND场景下，还需要与shape中的key/value的N轴shape值相同，否则执行异常。
     
@@ -171,7 +172,7 @@
         -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：Q_S等于1时传入0，1，2，3，4，5之外的其他值会执行异常。Q_S大于等于2时仅支持传入值为0、1，其他值会执行异常。
         -  昇腾910_95 AI处理器：传入0，1，2，3，4，5和6之外的其他值会执行异常。
     
-    - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，数据类型支持FLOAT16、BFLOAT16、INT8。[数据格式](common/数据格式.md)支持ND。限制：当inputLayout为BNSD_BSND时，输入query的shape是BNSD，输出shape为BSND；其余情况该入参的shape需要与入参query的shape保持一致。
+    - attentionOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的输出，数据类型支持FLOAT16、BFLOAT16、INT8。[数据格式](common/数据格式.md)支持ND。限制：该入参的D维度与value的D保持一致，其余维度需要与入参query的shape保持一致。
     
     - softmaxLse（aclTensor\*，计算输出）：ring attention算法对query乘key的结果，先取max得到softmax_max。query乘key的结果减去softmax_max, 再取exp，接着求sum，得到softmax_sum。最后对softmax_sum取log，再加上softmax_max得到的结果。用户不特意指定时建议传入nullptr。数据类型支持FLOAT32，softmaxLseFlag为True时,一般情况下,shape必须为[B,N,Q_S,1],当inputLayout为TND/NTD_TND时,shape必须为[T,N,1]。数据为inf的代表无效数据；softmaxLseFlag为False时，如果softmaxLse传入的Tensor非空，则直接返回该Tensor数据，如果softmaxLse传入的是nullptr，则返回shape为{1}全0的Tensor。
     
@@ -238,7 +239,7 @@
             - 要求queryRope和keyRope不等于空，queryRope和keyRope的d为64；
             - 不支持开启SoftMaxLse、左padding、tensorlist、pse、prefix、伪量化、全量化、后量化。
         - 当query的d不等于512时：
-            - 当queryRope和keyRope为空时：要求Q_D、K_D等于192；非NTD_TND场景，V_D等于128/192；NTD_TND场景，V_D等于128。当queryRope和keyRope不为空时，要求Q_D、K_D、V_D等于128；
+            - 当queryRope和keyRope为空时：要求Q_D、K_D等于192；TND场景，V_D等于128/192；NTD_TND场景，V_D等于128。当queryRope和keyRope不为空时，要求Q_D、K_D、V_D等于128；
             - N等于2/4/8/16/32/64/128，且Q_N、K_N、V_N相等；
             - 支持TND、NTD_TND；
             - 数据类型仅支持BFLOAT16；
@@ -257,7 +258,7 @@
                 - keyRope配置时要求key的n为1，d为512，keyRope的shape中d为64，其余维度与key一致；
                 - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
                 - key&value&keyRope支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
-                - inputLayout：BSH、BSND、BNSD、BNSD_NBSD、BSND_NBSD、BSH_NBSD、TND、TND_NTD,下划线连接的layout,下划线左边表示输入query的layout,下划线右边表示输出output的格式,算子内部会进行layout转换,且其中NZ输入不支持BNSD、BNSD_NBSD；
+                - inputLayout：BSH、BSND、BNSD、BNSD_NBSD、BSND_NBSD、BSH_NBSD、TND、TND_NTD，其中NZ输入不支持BNSD、BNSD_NBSD；
                 - 必须开启page attention：blockSize支持16、128，其中NZ输入不支持配置16；
                 - 不支持开启SoftMaxLse、左padding、tensorlist、pse、prefix、伪量化、全量化、后量化。
             - 当query的d等于128时：
@@ -267,6 +268,8 @@
                 - 其余约束同TND、NTD_TND场景下的综合限制保持一致；
                 - 不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化。
       -  昇腾910_95 AI处理器：
+            - queryRope配置时要求query的s为1-16、n为32、64、128，d为512，queryRope的shape中b、n、s与query一致，d为64；
+            - keyRope配置时要求key的n为1，d为512，keyRope的shape中b、n、s与key一致，d为64；
             - sparse：支持sparse=0且不传mask、sparse=3且传入mask；
             - key&value支持ND输入。
             - inputLayout：BSH、BSND、BNSD、TND。
