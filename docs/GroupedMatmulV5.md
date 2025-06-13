@@ -83,10 +83,10 @@
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
       - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16。
-  -   weight（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的weight，[数据格式](common/数据格式.md)支持ND和FRACTAL_NZ格式，支持的最大长度为128个。
-      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4。
-      - Atlas 推理系列产品：数据类型支持FLOAT16。
-      - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16。
+  -   weight（aclTensorList\*，计算输入）：必选参数，Device侧的aclTensorList，公式中的weight，支持的最大长度为128个。
+      - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4，[数据格式](common/数据格式.md)支持ND和FRACTAL_NZ格式。
+      - Atlas 推理系列产品：数据类型支持FLOAT16，[数据格式](common/数据格式.md)仅支持FRACTAL_NZ格式。
+      - 昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16，[数据格式](common/数据格式.md)仅支持ND格式。
   -   biasOptional（aclTensorList\*，计算输入）可选参数，Device侧的aclTensorList，公式中的bias，[数据格式](common/数据格式.md)支持ND，长度与weight相同。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、FLOAT32、INT32。
       - Atlas 推理系列产品：数据类型支持FLOAT16。
