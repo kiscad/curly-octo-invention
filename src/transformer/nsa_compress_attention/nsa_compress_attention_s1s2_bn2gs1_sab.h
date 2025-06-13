@@ -923,13 +923,13 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
                     bmm1Format, mmPolicyType>::CopyInAttenMask(SplitSameABExtraInfo &extraInfo, LocalTensor<uint8_t> &attenMaskUb, int64_t s1LoopIdx)
 {
     if constexpr (hasAtten == true) {
+        auto attenMaskS2Align = this->tilingData->inputParams.alignedS2;
         int64_t maskOffset = (extraInfo.s1oIdx * this->cubeS1BaseSize + extraInfo.vecCoreOffset / this->gSize + s1LoopIdx) * this->tilingData->inputParams.s2Size; // attenMaskGm offset: [cubeS1Offset + vecS1Offset + s1LoopIdx] * maxS2
         if (likely(extraInfo.s2RealSizeAlign32 == extraInfo.s2RealSize)) {
             for (int i = 0; i < extraInfo.vec1S1RealSize; ++i) {
-                DataCopy(attenMaskUb[i * extraInfo.s2RealSize], this->attenMaskGmInt[maskOffset], extraInfo.attenMaskS2Size);
+                DataCopy(attenMaskUb[i * attenMaskS2Align], this->attenMaskGmInt[maskOffset], extraInfo.attenMaskS2Size);
             }
         } else {
-            auto attenMaskS2Align = this->tilingData->inputParams.alignedS2;
             AscendC::DataCopyExtParams dataCopyParams = {1, (uint32_t)extraInfo.attenMaskS2Size, 0, 0, 0};
             AscendC::DataCopyPadExtParams<uint8_t> dataCopyPadParams = {true, 0, (uint8_t)(attenMaskS2Align - extraInfo.attenMaskS2Size), 1};
             for (int i = 0; i < extraInfo.vec1S1RealSize; ++i) {
