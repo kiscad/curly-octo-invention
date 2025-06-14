@@ -619,7 +619,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
             AscendC::DataCopyExtParams params = {
                 static_cast<uint16_t>(this->vecS1BaseSize),
                 static_cast<uint32_t>(this->scoreLoop * sizeof(uint8_t)),
-                static_cast<uint16_t>((CeilDiv(extraInfo.s2RealSize, isInfo.isM) - this->scoreLoop) * sizeof(uint8_t)),
+                static_cast<uint16_t>((CeilDiv(this->tilingData->inputParams.s2Size, isInfo.isM) - this->scoreLoop) * sizeof(uint8_t)),
                 maskSrcStride,
                 0
             };
