@@ -21,6 +21,7 @@
 #include "grouped_matmul_swiglu_quant_tiling.h"
 using namespace ge;
 using namespace AscendC;
+using namespace GroupedMatmulSwigluQuantTiling;
 
 template <typename T1, typename T2>
 static T1 CeilDiv(T1 a, T2 b)
@@ -32,14 +33,6 @@ static T1 CeilDiv(T1 a, T2 b)
 }
 
 namespace optiling {
-constexpr uint32_t X_INDEX = 0;
-constexpr uint32_t WEIGHT_INDEX = 1;
-constexpr uint32_t GROUPLIST_INDEX = 4;
-constexpr uint32_t BATCH_MODE_SCHEDULE = 1;
-constexpr uint32_t SYS_WORKSPACE_SIZE = 16 * 1024 * 1024;
-constexpr int64_t USER_WORKSPACE_LIMIT = 256 * 1024 * 1024;
-constexpr int64_t DOUBLE_WORKSPACE_SPLIT = 2;
-constexpr int64_t INT32_DTYPE_SIZE = 4;
 
 struct GMMSwigluCompileInfo {
   uint64_t ubSize_ = 0;
@@ -83,6 +76,20 @@ static void SetTilingKey(gert::TilingContext* context, bool isSplitWorkSpace) {
     context->SetTilingKey(0);
     context->SetScheduleMode(BATCH_MODE_SCHEDULE);
   }
+}
+
+static bool IsPreFill(GMMSwigluQuantTilingData &tilingData) {
+  int64_t k = tilingData.gmmSwigluBaseParams.get_K();
+  int64_t n = tilingData.gmmSwigluBaseParams.get_N();
+  int64_t m = tilingData.gmmSwigluBaseParams.get_M();
+  int64_t groupNum = tilingData.gmmSwigluBaseParams.get_groupNum();
+  if (groupNum == 128 && m >= PREFILL_M_MIN_SIZE) { // 128:prefiling groupNum
+    std::array<int64_t, 2> kNList = {k, n}; // 2: kNList size
+    if (PREFILL_WHITE_LIST.count(kNList)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) {
@@ -135,7 +142,10 @@ ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) 
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "grouped_matmul_swiglu_quant_tiling, get tiling failed"),
              return GRAPH_FAILED);
   auto workspaceSizes = context->GetWorkspaceSizes(1);
-  int64_t mLimit = ((USER_WORKSPACE_LIMIT / DOUBLE_WORKSPACE_SPLIT) / INT32_DTYPE_SIZE) / n;
+  bool isPreFill = IsPreFill(tilingData);
+  tilingData.gmmSwigluBaseParams.set_isPreFill(isPreFill);
+  int64_t usrWorkspaceLimut = isPreFill ? PREFILL_USER_WORKSPACE_LIMIT : USER_WORKSPACE_LIMIT;
+  int64_t mLimit = ((usrWorkspaceLimut / DOUBLE_WORKSPACE_SPLIT) / INT32_DTYPE_SIZE) / n;
   OPS_ERR_IF(mLimit <= 0, 
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),"mLimit is %ld must over then 0.", mLimit),
              return GRAPH_FAILED);
@@ -144,10 +154,11 @@ ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) 
                       ? m \
                       : mLimit * DOUBLE_WORKSPACE_SPLIT) * n * sizeof(int32_t));
   bool isSplitWorkSpace = m > mLimit * DOUBLE_WORKSPACE_SPLIT;
-  OPS_LOG_D(context->GetNodeName(), "USER_WORKSPACE_LIMIT:         %ld", USER_WORKSPACE_LIMIT);
+  OPS_LOG_D(context->GetNodeName(), "USER_WORKSPACE_LIMIT:         %ld", usrWorkspaceLimut);
   OPS_LOG_D(context->GetNodeName(), "mLimit:                       %ld", mLimit);
   OPS_LOG_D(context->GetNodeName(), "workspaceSizes:               %ld", workspaceSizes[0]);
   OPS_LOG_D(context->GetNodeName(), "isSplitWorkSpace:             %s", isSplitWorkSpace ? "true" : "false");
+  OPS_LOG_D(context->GetNodeName(), "isPreFill:                    %s", isPreFill ? "true" : "false");
   SetTilingKey(context, isSplitWorkSpace);
   tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
   context->SetBlockDim(compileInfoPtr->aicNum_); // block dim is the number of aicube

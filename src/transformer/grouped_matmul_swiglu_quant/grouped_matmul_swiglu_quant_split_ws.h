@@ -206,12 +206,13 @@ __aicore__ inline void GMMSwigluSplitWorkSpaceCompute<mmType, sync, CHANNELDTYPE
 template <typename mmType, bool sync, typename CHANNELDTYPE>
 __aicore__ inline void GMMSwigluSplitWorkSpaceCompute<mmType, sync, CHANNELDTYPE>::Process() {
     InitWorkSpaceSplitConfig(workspaceSplitConfig);
+    int32_t parallelNum = gmmBaseParams->isPreFill ? 2 : 1; // 2: double workspace buffer
     for (int32_t workspaceSplitLoopIdx = 0; workspaceSplitLoopIdx < workspaceSplitConfig.loopCount; workspaceSplitLoopIdx++) {
         UpdateWorkSpaceSplitConfig(workspaceSplitConfig, workspaceSplitLoopIdx);
         GlobalTensor<int32_t> mmOutGM = (workspaceSplitLoopIdx % 2 == 0 ) ? mmOutGM1 : mmOutGM2;
         
         if ASCEND_IS_AIC {
-            if (workspaceSplitLoopIdx > 0){
+            if (workspaceSplitLoopIdx >= parallelNum){ // first parallelNum core no need to wait
                 SyncAll<false>();
             }
             MNConfig mnConfig;
@@ -285,7 +286,7 @@ __aicore__ inline void GMMSwigluSplitWorkSpaceCompute<mmType, sync, CHANNELDTYPE
                 quantScaleOutQueue.FreeTensor(quantScaleLocal);
                 quantOutQueue.FreeTensor(quantLocal);
             }
-            if (workspaceSplitLoopIdx < workspaceSplitConfig.loopCount - 1){
+            if (workspaceSplitLoopIdx < workspaceSplitConfig.loopCount - parallelNum){
                 SyncAll<false>();
             }
         }

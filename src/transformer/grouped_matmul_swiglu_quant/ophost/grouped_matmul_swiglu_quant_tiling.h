@@ -15,6 +15,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_OP_IMPL_GROUPED_MATMUL_SWIGLU_QUANT_H
 #define AIR_CXX_RUNTIME_V2_OP_IMPL_GROUPED_MATMUL_SWIGLU_QUANT_H
 
+#include <set>
 #include "register/tilingdata_base.h"
 #include "tiling/tiling_api.h"
 
@@ -26,6 +27,7 @@ BEGIN_TILING_DATA_DEF(GMMSwigluBaseParams)
   TILING_DATA_FIELD_DEF(uint32_t, N);
   TILING_DATA_FIELD_DEF(uint32_t, M);
   TILING_DATA_FIELD_DEF(uint32_t, mLimit);
+  TILING_DATA_FIELD_DEF(uint64_t, isPreFill);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMSwigluBaseParamsOp, GMMSwigluBaseParams)
 
@@ -44,5 +46,23 @@ END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(GroupedMatmulSwigluQuant, GMMSwigluQuantTilingData)
 }
+
+namespace GroupedMatmulSwigluQuantTiling {
+constexpr uint32_t X_INDEX = 0;
+constexpr uint32_t WEIGHT_INDEX = 1;
+constexpr uint32_t GROUPLIST_INDEX = 4;
+constexpr uint32_t BATCH_MODE_SCHEDULE = 1;
+constexpr uint32_t SYS_WORKSPACE_SIZE = 16 * 1024 * 1024;
+constexpr int64_t USER_WORKSPACE_LIMIT = 256 * 1024 * 1024;
+constexpr int64_t PREFILL_USER_WORKSPACE_LIMIT = 64 * 1024 * 1024;
+constexpr int64_t DOUBLE_WORKSPACE_SPLIT = 2;
+constexpr int64_t INT32_DTYPE_SIZE = 4;
+constexpr uint32_t PREFILL_M_MIN_SIZE = 16 * 1024;
+
+const std::set<std::array<int64_t, 2>> PREFILL_WHITE_LIST = {   // used for preFill case
+    {{2048, 1536}},
+    {{4096, 3072}}
+};
+} // namespace GroupedMatmulSwigluQuantTiling
 
 #endif // AIR_CXX_RUNTIME_V2_OP_IMPL_GROUPED_MATMUL_SWIGLU_QUANT_H
