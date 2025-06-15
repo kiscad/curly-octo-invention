@@ -1925,7 +1925,11 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
         uint32_t idx = std::min(nNumOfQInOneGroup_ / 5U, 2U);
         sInnerSize_ = sInnerSize[idx];
     }
-
+    // for ifa_cube_310P
+    if ((socVersion_ == IfaSocVersion::SOC_ASCEND_310P) && (!antiQuantFlag_) && (nNumOfQInOneGroup_ > 1)) {
+        sInnerSize_ = std::min(64U * 1024U / nNumOfQInOneGroup_ / static_cast<uint32_t>(sizeof(float)), 8192U);
+        sInnerSize_ = (sInnerSize_ / 128U) *  128U;
+    }
     if (ropeFlag_) {
         sInnerSize_ = 512;
         // FlashDecode时，如果S2的计算量>=256(确保切分后不小于128)但又不足以分2次计算时，则修改sInnerSize_，均分为2份进行计算，确保Nbuffer=2
@@ -2603,7 +2607,7 @@ ge::graphStatus IFATiling::GenTilingKey()
             outputVal = 3U;
             break;
         default:
-            OPS_LOG_E(context_->opName, "not support outputType%d", outputType_);
+            OPS_LOG_E(context_->opName, "not support outputType %d", outputType_);
             return ge::GRAPH_FAILED;
     }
 

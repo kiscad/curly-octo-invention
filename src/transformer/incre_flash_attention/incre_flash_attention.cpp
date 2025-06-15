@@ -19,6 +19,7 @@
 #include "regbase/opkernel/incre_flash_attention_entry_regbase.h"
 #else
 #include "incre_flash_attention_allvec_new.h"
+#include "incre_flash_attention_cube_310P.h"
 #if (__CCE_AICORE__ > 200)
 #include "incre_flash_attention_split_Bbn2s2_Us2.h"
 #include "incre_flash_attention_preload.h"
@@ -292,10 +293,8 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(11000000000300000);
     TILING_KEY_IS(11000000000200001);
     TILING_KEY_IS(11000000000300001);
-    #if TILING_KEY_VAR == 11000000000000000
-        INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, false,
-                                   LAYOUT::BNSD);
-    #elif TILING_KEY_VAR == 11000000000100000
+
+    #if TILING_KEY_VAR == 11000000000100000
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, true,
                                    LAYOUT::BNSD);
     #elif TILING_KEY_VAR == 11000000000000001
@@ -305,7 +304,10 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, true, LAYOUT::BSH);
     #endif
 #if (__CCE_AICORE__ > 200)
-    #if TILING_KEY_VAR == 10000000000000000
+    #if TILING_KEY_VAR == 11000000000000000
+        INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, false, 
+                                   LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 10000000000000000
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, half, half, half, false, false,
                                    LAYOUT::BNSD);
     #elif TILING_KEY_VAR == 13000000000000000
@@ -539,7 +541,10 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
                                       LAYOUT::TND, false, false, LAYOUT::NZ, AMLAMODE::AMLA_3BUF);
     #endif
 #else
-    #if TILING_KEY_VAR == 11000000000200000
+    #if TILING_KEY_VAR == 11000000000000000
+        INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenCube310P, half, half, half, half, false, false, 
+                                   LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 11000000000200000
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, true, false,
                                    LAYOUT::BNSD);
     #elif TILING_KEY_VAR == 11000000000300000
