@@ -698,6 +698,13 @@ static aclnnStatus isSupportMultiInput(const aclTensor *query, const aclTensor *
     auto qDtype = query->GetDataType();
     auto kRopeDtype = keyRope->GetDataType();
     auto qRopeDtype = queryRope->GetDataType();
+    Shape qRopeShape = queryRope->GetViewShape();
+    Shape kRopeShape = keyRope->GetViewShape();
+    if (qRopeShape[DIM_NUM_2] > faShape.axes.d || kRopeShape[DIM_NUM_2] > faShape.axes.d) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Invalid input, do not support query_rope and key_rope when"
+                " the head-dim of query_rope or key_rope is larger than the head-dim of query.");
+        return ACLNN_ERR_PARAM_INVALID;
+    }
     if (qDtype !=  ge::DataType::DT_BF16 || kDtype != ge::DataType::DT_BF16 || vDtype != ge::DataType::DT_BF16
         || qRopeDtype != ge::DataType::DT_BF16 || kRopeDtype != ge::DataType::DT_BF16) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "The data type of query[%s], queryRope[%s], key[%s], keyRope[%s], value[%s]"

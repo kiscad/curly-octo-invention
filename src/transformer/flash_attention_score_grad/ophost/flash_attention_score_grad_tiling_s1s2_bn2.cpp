@@ -145,6 +145,10 @@ bool FlashAttentionScoreGradTilingDeterministic::IsCapable()
         return false;
     }
 
+    if (context_->GetOptionalInputShape(QUERY_ROPE) != nullptr) {
+        return false;
+    }
+
     OPS_ERR_IF(((context_->GetInputShape(VALUE) == nullptr) || (context_->GetInputShape(KEY) == nullptr)),
                OPS_REPORT_VECTOR_INNER_ERR(context_, "InputShape of value or key is nullptr."),
                return ge::GRAPH_FAILED);

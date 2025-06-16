@@ -201,8 +201,8 @@
 - 输入query、queryRope、key、keyRope、value、dy的B：batchsize必须相等。
 - 输入query、queryRope、key、keyRope、value、dy的input_layout必须是TND。
 - 在query/key/value的d大小相同的情况下，query/dy的shape必须一致。
-- query/key的d大小必须相同, d必须是8的整数倍。
-- queryRope/keyRope的d大小必须相同, d必须是8的整数倍。
+- query/key的d大小必须相同，d必须是8的整数倍。
+- queryRope/keyRope的d大小必须相同，d必须是8的整数倍，且需小于等于query/key的d。
 - 支持输入query/dy的N和key/value的N不相等，但必须成比例关系，即Nq/Nkv必须是非0整数，Nq取值范围1~256。
 - 关于数据shape的约束：
 

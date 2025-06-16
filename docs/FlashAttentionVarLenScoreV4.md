@@ -110,7 +110,7 @@
 - 该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配
 - 输入query、queryRope、key、keyRope、value的B：batchsize必须相等。
 - 输入query、key、value的D：Head-Dim必须满足(qD == kD && kD >= vD)，D必须是8的整数倍。
-- 输入queryRope、keyRope的D：Head-Dim必须满足(qRopeD == kRopeD)，D必须是8的整数倍。
+- 输入queryRope、keyRope的D：Head-Dim必须满足(qRopeD == kRopeD)，D必须是8的整数倍，且必须小于等于query、key和value的D。
 - 输入query、key、value的input_layout必须为TND。
 - 关于数据shape的约束，其中：
     -   T(B*S)：取值范围为1\~1M。
