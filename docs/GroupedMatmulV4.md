@@ -128,7 +128,7 @@
       - Atlas 推理系列产品、昇腾910_95 AI处理器：功能暂不支持，需传空指针。
   -   perTokenScaleOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList，代表量化参数中的由x量化引入的缩放因子，[数据格式](common/数据格式.md)支持ND，一般情况下，只支持1维且长度与x的M相同。综合约束请参见[约束说明](#约束说明)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：数据类型支持FLOAT32。
-      - Atlas 推理系列产品：数据类型支持FLOAT32。
+      - Atlas 推理系列产品：功能不支持，需传空指针。
       - 昇腾910_95 AI处理器：数据类型支持FLOAT32、FLOAT8_E8M0。
   -   groupListOptional（aclTensor *，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
   -   activationInputOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList类型，代表激活函数的反向输入，当前只支持传入nullptr。
