@@ -508,6 +508,9 @@ protected:
     __aicore__ inline void SoftmaxFlashV2Compute(const ExtraInfoMla &info, LocalTensor<T> &mmResUb, LocalTensor<uint8_t> &softmaxTmpUb,
                                                  uint32_t startRow, uint32_t dealRowCount, uint32_t columnCount,
                                                  uint32_t actualColumnCount);
+    __aicore__ inline bool IsSkipAttenMask(const ExtraInfoMla &info, uint32_t startRow, uint32_t dealRowCount);
+    // 针对BSND/BSH/TND等切G的格式拷贝AttentionMask
+    __aicore__ inline void AttenMaskCopyForSplitG(const ExtraInfoMla &info, LocalTensor<bool> &attenMaskUb, uint32_t startRow, uint32_t dealRowCount);
     __aicore__ inline void ElewiseCompute(const ExtraInfoMla &info, LocalTensor<T> &mmResUb, TBuf<> &tmpBuf, uint32_t startRow,
                                           uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount);
 
@@ -1760,6 +1763,113 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ComputeLogSumExpAndCopyToGm(const Extr
 
 template <typename IFAT>
 __aicore__ inline void
+IncreFlashAttentionAttenPreloadMla<IFAT>::AttenMaskCopyForSplitG(const ExtraInfoMla &info, LocalTensor<bool> &attenMaskUb, uint32_t startRow, uint32_t dealRowCount)
+{
+    uint32_t s1StartIdx = (mSizeVStart + startRow) / info.gSize;
+    uint32_t s1EndIdx = (mSizeVStart + startRow + dealRowCount - 1) / info.gSize;
+    uint32_t s1Count = s1EndIdx - s1StartIdx + 1;
+
+    #define ATTENMASK_STRIDE  2048U
+
+    uint32_t offset;
+    uint32_t actualSeqQ = qSeqSize;
+    if constexpr (LAYOUT_T == LAYOUT::TND) {
+        actualSeqQ = info.actS1Size;
+    }
+    int32_t delta = (info.s1Idx * s1SizeSub + s1StartIdx) - info.s2Idx * singleProcessSInnerSize +
+                    (info.s2Size - actualSeqQ);
+    if (delta < 0) {
+        offset = (-delta) < (int32_t)s1Count ? (-delta) : s1Count;
+    } else  {
+        offset = (delta < (int32_t)singleProcessSInnerSize ? delta : singleProcessSInnerSize) *
+                ATTENMASK_STRIDE;
+    }
+
+    attenMaskSizeAlign = Align(info.actualSingleProcessSInnerSize, 32U);
+
+    DataCopyParams dataCopyParams;
+    dataCopyParams.blockCount = s1Count;
+    dataCopyParams.blockLen = attenMaskSizeAlign * sizeof(bool) /32;
+    dataCopyParams.srcStride = (ATTENMASK_STRIDE - attenMaskSizeAlign) * sizeof(bool) / 32;
+    dataCopyParams.dstStride = 0;
+
+    attenMaskUb = inputQue2.AllocTensor<bool>();
+    DataCopy(attenMaskUb, attenMaskBoolGm[offset], dataCopyParams);
+
+    inputQue2.template EnQue(attenMaskUb);
+
+    attenMaskUb = inputQue2.DeQue<bool>();
+    LocalTensor<int16_t> mask16 = attenMaskUb.template ReinterpretCast<int16_t>();
+    LocalTensor<int16_t> attenMaskUbDst = mask16[BUFFER_SIZE_BYTE_16K / 4];
+
+    uint32_t headGCount = 0;
+    uint32_t firstGIdx = (mSizeVStart + startRow) % info.gSize;
+    if (s1Count > 1) {
+        headGCount = info.gSize - firstGIdx;
+    } else {
+        headGCount = dealRowCount;
+    }
+    uint32_t dstMaskOffset = 0;
+    uint32_t srcMaskBaseOffset = 0;
+    // head
+    SetMaskCount();
+    SetVectorMask<int16_t, MaskMode::COUNTER>(attenMaskSizeAlign / 2);
+    Copy<int16_t, false>(attenMaskUbDst[dstMaskOffset], mask16[srcMaskBaseOffset],
+                         AscendC::MASK_PLACEHOLDER, headGCount,
+                         {1, 1, static_cast<uint16_t>(attenMaskSizeAlign / 32), 0});
+    dstMaskOffset += headGCount * attenMaskSizeAlign / 2;
+    srcMaskBaseOffset += attenMaskSizeAlign / 2;
+    // mid
+    uint32_t reminRowCount = dealRowCount - headGCount;
+    uint32_t midS1Count = reminRowCount / info.gSize;
+    uint32_t tailGSize = reminRowCount % info.gSize;
+    for (uint32_t midIdx = 0; midIdx < midS1Count; midIdx++) {
+        Copy<int16_t, false>(attenMaskUbDst[dstMaskOffset], mask16[srcMaskBaseOffset],
+                             AscendC::MASK_PLACEHOLDER, info.gSize,
+                             {1, 1, static_cast<uint16_t>(attenMaskSizeAlign / 32), 0});
+        dstMaskOffset += info.gSize * attenMaskSizeAlign / 2;
+        srcMaskBaseOffset += attenMaskSizeAlign / 2;
+    }
+    // tail
+    if (tailGSize > 0) {
+        Copy<int16_t, false>(attenMaskUbDst[dstMaskOffset], mask16[srcMaskBaseOffset],
+                            AscendC::MASK_PLACEHOLDER, tailGSize,
+                            {1, 1, static_cast<uint16_t>(attenMaskSizeAlign / 32), 0});
+    }
+    SetMaskNorm();
+    ResetMask();
+    attenMaskUb = attenMaskUbDst.template ReinterpretCast<bool>();
+}
+
+template <typename IFAT>
+__aicore__ inline bool
+IncreFlashAttentionAttenPreloadMla<IFAT>::IsSkipAttenMask(const ExtraInfoMla &info, uint32_t startRow, uint32_t dealRowCount)
+{
+    uint32_t actualSeqQ = qSeqSize;
+    if constexpr (LAYOUT_T == LAYOUT::TND) {
+        actualSeqQ = info.actS1Size;
+    }
+
+    // 当前的s2位置不超过需要打标记的位置时，不需要mask
+    uint32_t s2EndPos = info.s2Idx * singleProcessSInnerSize + info.actualSingleProcessSInnerSize;
+    if (s2EndPos <= (info.s2Size - actualSeqQ + 1)) {
+        return true;
+    }
+
+    // BSH/BSND/TND格式切G，最后一个s1不需要mask
+    if constexpr (LAYOUT_T != LAYOUT::BNSD) {
+        uint32_t baseS1StartIdx = info.s1Idx * s1SizeSub;
+        uint32_t s1StartIdx = (mSizeVStart + startRow) / info.gSize + baseS1StartIdx;
+        uint32_t s1EndIdx = (mSizeVStart + startRow + dealRowCount - 1) / info.gSize + baseS1StartIdx;
+        if (s1StartIdx == s1EndIdx && s1StartIdx == actualSeqQ - 1) {
+            return true;
+        }
+    }
+    return false;
+}
+
+template <typename IFAT>
+__aicore__ inline void
 IncreFlashAttentionAttenPreloadMla<IFAT>::ElewiseCompute(const ExtraInfoMla &info, LocalTensor<T> &mmResUb, TBuf<> &tmpBuf, uint32_t startRow,
                                                              uint32_t dealRowCount, uint32_t columnCount,
                                                              uint32_t actualColumnCount)
@@ -1779,6 +1889,9 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ElewiseCompute(const ExtraInfoMla &inf
                 DataCopy(attenMaskUb[i * attenMaskSizeAlign], attenMaskUb, attenMaskSizeAlign);
             }
         } else {
+            if (IsSkipAttenMask(info, startRow, dealRowCount)) {
+                return;
+            }
             if constexpr (LAYOUT_T == LAYOUT::BNSD) {
                 AttenMaskCopyIn(info);
                 attenMaskUb = inputQue2.DeQue<bool>();
@@ -1809,80 +1922,7 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ElewiseCompute(const ExtraInfoMla &inf
                 }
                 attenMaskUb = attenMaskUbDst;
             } else { // BSH/BSND/TND
-                uint32_t s1StartIdx = (mSizeVStart + startRow) / info.gSize;
-                uint32_t s1EndIdx = (mSizeVStart + startRow + dealRowCount - 1) / info.gSize;
-                uint32_t s1Count = s1EndIdx - s1StartIdx + 1;
-
-                #define ATTENMASK_STRIDE  2048U
-
-                uint32_t offset;
-                uint32_t actualSeqQ = qSeqSize;
-                if constexpr (LAYOUT_T == LAYOUT::TND) {
-                    actualSeqQ = info.actS1Size;
-                }
-                int32_t delta = (info.s1Idx * s1SizeSub + s1StartIdx) - info.s2Idx * singleProcessSInnerSize +
-                                (info.s2Size - actualSeqQ);
-                if (delta < 0) {
-                    offset = (-delta) < (int32_t)s1Count ? (-delta) : s1Count;
-                } else  {
-                    offset = (delta < (int32_t)singleProcessSInnerSize ? delta : singleProcessSInnerSize) *
-                            ATTENMASK_STRIDE;
-                }
-
-                attenMaskSizeAlign = Align(info.actualSingleProcessSInnerSize, 32U);
-
-                DataCopyParams dataCopyParams;
-                dataCopyParams.blockCount = s1Count;
-                dataCopyParams.blockLen = attenMaskSizeAlign * sizeof(bool) /32;
-                dataCopyParams.srcStride = (ATTENMASK_STRIDE - attenMaskSizeAlign) * sizeof(bool) / 32;
-                dataCopyParams.dstStride = 0;
-
-                attenMaskUb = inputQue2.AllocTensor<bool>();
-                DataCopy(attenMaskUb, attenMaskBoolGm[offset], dataCopyParams);
-
-                inputQue2.template EnQue(attenMaskUb);
-
-                attenMaskUb = inputQue2.DeQue<bool>();
-                LocalTensor<int16_t> mask16 = attenMaskUb.template ReinterpretCast<int16_t>();
-                LocalTensor<int16_t> attenMaskUbDst = mask16[BUFFER_SIZE_BYTE_16K / 4];
-
-                uint32_t headGCount = 0;
-                uint32_t firstGIdx = (mSizeVStart + startRow) % info.gSize;
-                if (s1Count > 1) {
-                    headGCount = info.gSize - firstGIdx;
-                } else {
-                    headGCount = dealRowCount;
-                }
-                uint32_t dstMaskOffset = 0;
-                uint32_t srcMaskBaseOffset = 0;
-                // head
-                SetMaskCount();
-                SetVectorMask<int16_t, MaskMode::COUNTER>(attenMaskSizeAlign / 2);
-                Copy<int16_t, false>(attenMaskUbDst[dstMaskOffset], mask16[srcMaskBaseOffset],
-                                     AscendC::MASK_PLACEHOLDER, headGCount,
-                                     {1, 1, static_cast<uint16_t>(attenMaskSizeAlign / 32), 0});
-                dstMaskOffset += headGCount * attenMaskSizeAlign / 2;
-                srcMaskBaseOffset += attenMaskSizeAlign / 2;
-                // mid
-                uint32_t reminRowCount = dealRowCount - headGCount;
-                uint32_t midS1Count = reminRowCount / info.gSize;
-                uint32_t tailGSize = reminRowCount % info.gSize;
-                for (uint32_t midIdx = 0; midIdx < midS1Count; midIdx++) {
-                    Copy<int16_t, false>(attenMaskUbDst[dstMaskOffset], mask16[srcMaskBaseOffset],
-                                         AscendC::MASK_PLACEHOLDER, info.gSize,
-                                         {1, 1, static_cast<uint16_t>(attenMaskSizeAlign / 32), 0});
-                    dstMaskOffset += info.gSize * attenMaskSizeAlign / 2;
-                    srcMaskBaseOffset += attenMaskSizeAlign / 2;
-                }
-                // tail
-                if (tailGSize > 0) {
-                    Copy<int16_t, false>(attenMaskUbDst[dstMaskOffset], mask16[srcMaskBaseOffset],
-                                        AscendC::MASK_PLACEHOLDER, tailGSize,
-                                        {1, 1, static_cast<uint16_t>(attenMaskSizeAlign / 32), 0});
-                }
-                SetMaskNorm();
-                ResetMask();
-                attenMaskUb = attenMaskUbDst.template ReinterpretCast<bool>();
+                AttenMaskCopyForSplitG(info, attenMaskUb, startRow, dealRowCount);
             }
         }
 
