@@ -209,7 +209,7 @@ class aclnnFusedInferAttentionScoreApi(AclnnBaseApi):
         self.backend.aclnn_x_get_workspace_size()
         self.backend.aclnn_x()
 
-    def after_call(self, input_args, output_packages):
+    def after_call(self, output_packages):
         output = []
         for output_pack in output_packages:
             output.append(self.acl_tensor_to_torch(output_pack))
