@@ -5,6 +5,7 @@
 ## 支持的产品型号
 
 - Atlas A2 训练系列产品
+- Atlas A3 训练系列产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
@@ -44,7 +45,7 @@ $$
 ### aclnnNsaCompressWithCacheGetWorkspaceSize
 
 -   **参数说明**：
-    -   input（aclTensor \*，计算输入）：Device侧的aclTensor, 表示待压缩张量。当传入blockTable时shape为[blockNum, pageBlockSize, H]，数据类型支持BFLOAT16、FLOAT16，[数据格式](common/数据格式.md)支持ND，支持[非连续的Tensor](common/非连续的Tensor.md)，不支持空Tensor。H（Head-Size）表示隐藏层的大小。
+    -   input（aclTensor \*，计算输入）：Device侧的aclTensor, 表示待压缩张量。当传入blockTable时shape为[blockNum, pageBlockSize, N, D]，数据类型支持BFLOAT16、FLOAT16，[数据格式](common/数据格式.md)支持ND，支持[非连续的Tensor](common/非连续的Tensor.md)，不支持空Tensor。N（Head-Num）表示多头数、D（Head-Dim）表示隐藏层最小的单元尺寸。
     -   weight（aclTensor \*，计算输入）：Device侧的aclTensor，压缩的权重。shape支持[compressBlockSize, N]，weight与input的shape满足broadcast关系，数据类型与inpu保持一致，[数据格式](common/数据格式.md)支持ND，支持[非连续的Tensor](common/非连续的Tensor.md)，不支持空Tensor。N（Head-Num）表示多头数。
     -   slotMapping (aclTensor \*，计算输入)：Device侧的aclTensor，[数据格式](common/数据格式.md)支持ND，shape为[B,]，存储每个batch尾部压缩数据存储的位置的索引，数据类型支持INT32，不支持[非连续的Tensor](common/非连续的Tensor.md)，不支持空Tensor。B（Batch）表示输入样本批量大小。
     -   actSeqLenOptional（aclTensor \*，计算输入）：可选参数，Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的S大小。在TND排布场景下需要该输入，其余场景输入nullptr。S（Seq-Length）表示输入样本序列长度。
@@ -89,12 +90,16 @@ $$
 ## 约束说明
 
 -   input和weight满足broadcast关系，input的第三维大小与weight的第二维大小相等
--   compress_block_size、compress_stride 必须是16的整数倍，且compress_block_size>=compress_stride
--   seq_lens_type目前仅支持取值1
--   layout取值可以是BSH、SBH、BSND、BNSD、TND，但是不会生效
--   page_block_size 只能是64或者128
--   headDim需要对齐16
+-   compressBlockSize、compressStride 必须是16的整数倍，且compressBlockSize>=compressStride，compressBlockSize <= 64, 
+-   actSeqLenType目前仅支持取值1
+-   layoutOptional取值可以是BSH、SBH、BSND、BNSD、TND，但是不会生效
+-   pageBlockSize 只能是64或者128
+-   headDim是16的整数倍，且headDim <= 256
 -   不支持input/weight/outputCache为空输入
+-   slotMapping的值无重复，否则会导致计算结果不稳定
+-   blockTableOptional的值不超过blockNum，否则会发生越界
+-   actSeqLenOptional的值不应该超过序列最大长度
+-   headNum <= 64，且headNum>50时headNum%2=0, 
 
 ## 算子原型
 
