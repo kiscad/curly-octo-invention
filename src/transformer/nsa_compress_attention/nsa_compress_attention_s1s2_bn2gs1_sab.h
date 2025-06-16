@@ -137,6 +137,7 @@ protected:
     __aicore__ inline void CopyInAttenMask(SplitSameABExtraInfo &extraInfo, LocalTensor<uint8_t> &attenMaskUb, int64_t s1LoopIdx);
     __aicore__ inline void TopkCompute(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void TransposeTilingCompute(ConfusionTransposeTiling &tiling, uint64_t row, uint64_t col);
+    __aicore__ inline void TopkTilingCompute(TopkTiling &tiling, uint64_t inner, uint64_t outter);
 
     uint32_t cubeS1BaseSize;
     uint32_t vecS1BaseSize;
@@ -806,6 +807,9 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
         copyInParamsPad = {(uint16_t)topkOutNum, (uint32_t)(S2sizeTopK * sizeof(float)), 0, (S2sizeAlign32 - S2sizeAlign8) / 8, 0};
 
         topKInfoData.outter = topkOutNum;
+        if (taskLoop == 0 || taskLoop == topkLoopNum - 1) {
+            TopkTilingCompute(this->topktiling, topKInfoData.inner, topKInfoData.outter);
+        }
 
         AscendC::PipeBarrier<PIPE_V>();
         Duplicate(sorceResultLocal[S2sizeAlign32 - blockLength], (T)-1, blockLength, topkBase, 1, S2sizeAlign32 / 8);
@@ -870,6 +874,25 @@ __aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten
     tiling.param3 = rowBlock;
     tiling.param4 = stride;
     tiling.param5 = repeat;
+}
+
+template <LayOutTypeEnum layOutType, bool hasAtten, bool hasTopkMask, typename INPUT_T,
+        typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType>
+__aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T, T,
+    bmm1Format, mmPolicyType>::TopkTilingCompute(TopkTiling &tiling, uint64_t inner, uint64_t outter)
+{
+    tiling.tmpLocalSize = 4 * inner;
+    tiling.innerDataSize = 2 * inner;
+    tiling.copyUbToUbBlockCount = static_cast<uint32_t>(inner * 2 * 4 / 32);
+    tiling.sortRepeat = static_cast<uint32_t>(inner / 32);
+    tiling.mrgSortRepeat = inner / 4;
+
+    const int32_t kAlignFourBytesTmp = ((this->tilingData->inputParams.selectBlockCount + 7) / 8) * 8;
+    tiling.maskOffset = outter * kAlignFourBytesTmp;
+    tiling.mrgFourQueueTailPara1 = inner * 2;
+
+    tiling.tmpLocalSize = 5 * inner;
+    tiling.srcIndexOffset = 4 * inner;
 }
 
 template <LayOutTypeEnum layOutType, bool hasAtten, bool hasTopkMask, typename INPUT_T,
