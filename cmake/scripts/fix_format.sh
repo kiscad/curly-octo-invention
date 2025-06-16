@@ -9,8 +9,16 @@
 # ======================================================================================================================
 set -e
 if find $1 -type f -name "GroupedMatmul_*json" -print0 | grep -q .; then
-    echo "Found files, performing sed operation..."
+    echo "Found GroupedMatmul_*json files, performing sed operation..."
     find $1 -type f -name "GroupedMatmul_*json" -print0 | xargs -0 sed -i 's/FormatAgnostic/FormatDefault/g'
-else
-    echo "No files found, skipping sed operation."
+fi
+
+if find $1 -type f -name "MlaProlog_*json" -print0 | grep -q .; then
+    echo "Found MlaProlog_*json files, performing sed operation..."
+    find $1 -type f -name "MlaProlog_*json" -print0 | xargs -0 sed -i 's/FormatAgnostic/FormatDefault/g'
+fi
+
+if find $1 -type f -name "MlaPrologV2_*json" -print0 | grep -q .; then
+    echo "Found MlaPrologV2_*json files, performing sed operation..."
+    find $1 -type f -name "MlaPrologV2_*json" -print0 | xargs -0 sed -i 's/FormatAgnostic/FormatDefault/g'
 fi
