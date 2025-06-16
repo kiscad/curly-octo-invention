@@ -94,7 +94,7 @@ static bool IsPreFill(GMMSwigluQuantTilingData &tilingData) {
 
 ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) {
   // set info
-  OPS_LOG_I(context->GetNodeName(), "Begin Run GMM Swiglu Tiling.");
+  OPS_LOG_I(context->GetNodeName(), "Begin Run GMM Swiglu Tiling .");
   
   auto compileInfoPtr = context->GetCompileInfo<GMMSwigluCompileInfo>();
   auto xTensor = context->GetInputTensor(X_INDEX);
@@ -118,15 +118,15 @@ ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) 
   tilingData.gmmSwiglu.set_groupListLen(groupNum);
   tilingData.gmmSwiglu.set_tokenLen(n);
   
-  OPS_LOG_D(context->GetNodeName(),"grouped_matmul_swiglu_quant_tiling");
-  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.groupNum: %ld", groupNum);
-  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.coreNum:  %u ", compileInfoPtr->aicNum_);
-  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.M:        %ld", m);
-  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.K:        %ld", k);
-  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.N:        %ld", n);
-  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.maxProcessRowNum:   %ld", row);
-  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.groupListLen:       %ld", groupNum);
-  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.tokenLen:           %ld", n);
+  OPS_LOG_D(context->GetNodeName(),"grouped_matmul_swiglu_quant_tiling.");
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.groupNum:  %ld", groupNum);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.coreNum:   %u ", compileInfoPtr->aicNum_);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.M:         %ld", m);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.K:         %ld", k);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwigluBaseParams.N:         %ld", n);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.maxProcessRowNum:    %ld", row);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.groupListLen:        %ld", groupNum);
+  OPS_LOG_D(context->GetNodeName(),"gmmSwiglu.tokenLen:            %ld", n);
   
   auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
   using namespace matmul_tiling;
@@ -156,7 +156,7 @@ ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) 
   bool isSplitWorkSpace = m > mLimit * DOUBLE_WORKSPACE_SPLIT;
   OPS_LOG_D(context->GetNodeName(), "USER_WORKSPACE_LIMIT:         %ld", usrWorkspaceLimut);
   OPS_LOG_D(context->GetNodeName(), "mLimit:                       %ld", mLimit);
-  OPS_LOG_D(context->GetNodeName(), "workspaceSizes:               %ld", workspaceSizes[0]);
+  OPS_LOG_D(context->GetNodeName(), "workspaceSizes:               %lu", workspaceSizes[0]);
   OPS_LOG_D(context->GetNodeName(), "isSplitWorkSpace:             %s", isSplitWorkSpace ? "true" : "false");
   OPS_LOG_D(context->GetNodeName(), "isPreFill:                    %s", isPreFill ? "true" : "false");
   SetTilingKey(context, isSplitWorkSpace);
@@ -164,7 +164,7 @@ ASCENDC_EXTERN_C graphStatus TilingGMMSwigluQuant(gert::TilingContext* context) 
   context->SetBlockDim(compileInfoPtr->aicNum_); // block dim is the number of aicube
   context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
   
-  OPS_LOG_D(context->GetNodeName(), "End Run GMM Swiglu Tiling");
+  OPS_LOG_D(context->GetNodeName(), "End Run GMM Swiglu Tiling.");
   return GRAPH_SUCCESS;
 }
 
@@ -178,7 +178,7 @@ ASCENDC_EXTERN_C graphStatus TilingPrepareForGMMSwigluQuant(gert::TilingParseCon
   auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
   compileInfoPtr->aicNum_ = ascendcPlatform.GetCoreNumAic();
   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, compileInfoPtr->ubSize_);
-  OPS_LOG_D(context->GetNodeName(), "ubSize is %d, aicNum is %d", compileInfoPtr->ubSize_, compileInfoPtr->aicNum_);
+  OPS_LOG_D(context->GetNodeName(), "ubSize is %lu, aicNum is %u.", compileInfoPtr->ubSize_, compileInfoPtr->aicNum_);
   return GRAPH_SUCCESS;
 }
 

@@ -341,10 +341,8 @@ static aclnnStatus CheckQuantScaleAndOffset(const FFNParams &ffnParams, bool has
                        "BFLOAT16 for output dtype is BFLOAT16, others are not supported.");
         }
     } else {
-        CHECK_COND(scaleDimNum == 1 && (scaleLengthDim0 == 1 || scaleLengthDim0 == weight1N1), ACLNN_ERR_PARAM_INVALID,
-                   "scale dimNum should be 1 and dimValue should be equal to n1 or 1 when no experts, but currently "
-                   "dimNum is %zu, "
-                   "dimValue is %zu",
+        CHECK_COND(
+            scaleDimNum == 1 && (scaleLengthDim0 == 1 || scaleLengthDim0 == weight1N1), ACLNN_ERR_PARAM_INVALID, "scale dimNum should be 1 and dimValue should be equal to n1 or 1 when no experts, but currently dimNum is %ld, dimValue is %ld",
                    scaleDimNum, scaleLengthDim0);
         if (scaleLengthDim0 == weight1N1 && weight1N1 != 1) { // 1 represents the last dimension of weight1
             CHECK_COND(deqScaleDtype == DataType::DT_UINT64 || deqScaleDtype == DataType::DT_BF16 ||
@@ -562,17 +560,13 @@ static aclnnStatus CheckAntiQuantShape(const FFNParams &ffnParams)
     int64_t antiquantOffset1NDimValue = ffnParams.antiquantOffset1->GetViewShape().GetDim(antiquantParamNDimIdx);
     int64_t antiquantScale2NDimValue = ffnParams.antiquantScale2->GetViewShape().GetDim(antiquantParamNDimIdx);
     int64_t antiquantOffset2NDimValue = ffnParams.antiquantOffset2->GetViewShape().GetDim(antiquantParamNDimIdx);
-    CHECK_COND(antiquantScale1NDimValue == weight1NDimValue, ACLNN_ERR_PARAM_INVALID,
-               "antiquantScale1 last dim should be %zu, but antiquantScale1 last dim is %zu", weight1NDimValue,
+    CHECK_COND(antiquantScale1NDimValue == weight1NDimValue, ACLNN_ERR_PARAM_INVALID, "antiquantScale1 last dim should be %ld, but antiquantScale1 last dim is %ld", weight1NDimValue,
                antiquantScale1NDimValue);
-    CHECK_COND(antiquantOffset1NDimValue == weight1NDimValue, ACLNN_ERR_PARAM_INVALID,
-               "antiquantOffset1 last dim should be %zu, but antiquantOffset1 last dim is %zu", weight1NDimValue,
+    CHECK_COND(antiquantOffset1NDimValue == weight1NDimValue, ACLNN_ERR_PARAM_INVALID, "antiquantOffset1 last dim should be %ld, but antiquantOffset1 last dim is %ld", weight1NDimValue,
                antiquantOffset1NDimValue);
-    CHECK_COND(antiquantScale2NDimValue == weight2NDimValue, ACLNN_ERR_PARAM_INVALID,
-               "antiquantScale2 last dim should be %zu, but antiquantScale2 last dim is %zu", weight2NDimValue,
+    CHECK_COND(antiquantScale2NDimValue == weight2NDimValue, ACLNN_ERR_PARAM_INVALID, "antiquantScale2 last dim should be %ld, but antiquantScale2 last dim is %ld", weight2NDimValue,
                antiquantScale2NDimValue);
-    CHECK_COND(antiquantOffset2NDimValue == weight2NDimValue, ACLNN_ERR_PARAM_INVALID,
-               "antiquantOffset2 last dim should be %zu, but antiquantOffset2 last dim is %zu", weight2NDimValue,
+    CHECK_COND(antiquantOffset2NDimValue == weight2NDimValue, ACLNN_ERR_PARAM_INVALID, "antiquantOffset2 last dim should be %ld, but antiquantOffset2 last dim is %ld", weight2NDimValue,
                antiquantOffset2NDimValue);
 
     CHECK_COND(CheckAntiQuantW4Shape(ffnParams, weightNDimIdx) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,

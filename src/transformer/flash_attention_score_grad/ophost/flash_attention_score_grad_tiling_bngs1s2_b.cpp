@@ -285,8 +285,8 @@ public:
         auto attenMaskDesc = context_->GetOptionalInputDesc(ATTEN_MASK);
         if (attenMaskDesc != nullptr) {
             auto attenMaskDtype = attenMaskDesc->GetDataType();
-            OPS_ERR_IF((attenMaskDtype != ge::DT_BOOL && attenMaskDtype != ge::DT_UINT8),
-                      OPS_LOG_W(context_, "AttenMaskDtype(%u) is not bool or uint8.", attenMaskDtype),
+            OPS_ERR_IF(
+                (attenMaskDtype != ge::DT_BOOL && attenMaskDtype != ge::DT_UINT8), OPS_LOG_W(context_, "AttenMaskDtype(%d) is not bool or uint8.", attenMaskDtype),
                       return ge::GRAPH_PARAM_INVALID);
         }
         auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);

@@ -458,7 +458,7 @@ void GroupedNoQuantMatmulTiling::PrintTilingResult(const gert::TilingContext *co
     OPS_LOG_I(
         context->GetNodeName(),
         "GMM Tiling result: groupNum: %u, singleX: %u, singleWeight: %u, singleY: %u,"
-        "groupType: %d, groupListType: %u, hasBias: %u, mTailCnt: %lu, nTailCnt: %lu",
+        "groupType: %d, groupListType: %u, hasBias: %u, mTailCnt: %u, nTailCnt: %u",
         tilingData_.gmmNoQuantParam.get_groupNum(), tilingData_.gmmNoQuantParam.get_singleX(),
         tilingData_.gmmNoQuantParam.get_singleWeight(), tilingData_.gmmNoQuantParam.get_singleY(),
         tilingData_.gmmNoQuantParam.get_groupType(), tilingData_.gmmNoQuantParam.get_groupListType(),
@@ -467,8 +467,8 @@ void GroupedNoQuantMatmulTiling::PrintTilingResult(const gert::TilingContext *co
 
     OPS_LOG_I(
         context->GetNodeName(),
-        "GMM MatMul Tiling result: usedCoreNum: %u, baseM: %u, baseN: %u, baseK: %u, stepKa: %u,"
-        "stepKb: %u, depthA1: %u, depthB1: %u",
+        "GMM MatMul Tiling result: usedCoreNum: %d, baseM: %d, baseN: %d, baseK: %d, stepKa: %d,"
+        "stepKb: %d, depthA1: %d, depthB1: %d",
         tilingData_.mmTilingData.get_usedCoreNum(), tilingData_.mmTilingData.get_baseM(),
         tilingData_.mmTilingData.get_baseN(), tilingData_.mmTilingData.get_baseK(),
         tilingData_.mmTilingData.get_stepKa(), tilingData_.mmTilingData.get_stepKb(),

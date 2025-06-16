@@ -554,8 +554,8 @@ ge::graphStatus GMMTiling::RunFusionKernelTiling(gert::TilingContext* context) {
   OPS_LOG_D(context->GetNodeName(), "End Run GMM Tiling");
   OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: usedCoreNum is %d.", tilingData.mmTilingData.get_usedCoreNum());
   OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: tuning_config is %ld.", tuningConfig_);
-  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: Ka is %ld.", tilingData.mmTilingData.get_Ka());
-  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: Kb is %ld.", tilingData.mmTilingData.get_Kb());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: Ka is %d.", tilingData.mmTilingData.get_Ka());
+  OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: Kb is %d.", tilingData.mmTilingData.get_Kb());
   OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: baseM is %d.", tilingData.mmTilingData.get_baseM());
   OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: baseN is %d.", tilingData.mmTilingData.get_baseN());
   OPS_LOG_D(context->GetNodeName(), "GMM_tiling_new: baseK is %d.", tilingData.mmTilingData.get_baseK());
@@ -1128,7 +1128,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
         tilingData.mmTilingData.set_stepM(1);  // set precomputed stepM
         tilingData.mmTilingData.set_stepN(1);  // set precomputed stepN
       }
-      OPS_LOG_I(context->GetNodeName(), "GMM_tiling: baseM is %d, baseK is %d, baseN is %d.", A8W4_MSD_BASE_M, A8W4_MSD_BASE_K, A8W4_MSD_BASE_N);
+      OPS_LOG_I(context->GetNodeName(), "GMM_tiling: baseM is %u, baseK is %u, baseN is %u.", A8W4_MSD_BASE_M, A8W4_MSD_BASE_K, A8W4_MSD_BASE_N);
       context->SetScheduleMode(1);  // set as batchmod for template using SyncAll
       if (is_in_a8w4_white_list) {
         context->SetTilingKey(TILING_KEY_A8W4_MSD_NEW);

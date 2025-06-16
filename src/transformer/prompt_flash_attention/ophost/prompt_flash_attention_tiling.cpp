@@ -2700,7 +2700,7 @@ void PromptFlashAttentionTiling::GetActualSeqLenData(int64_t inputIdx,
     }
     auto &actualSeqLenShape = actualSeqLenTensor->GetShape().GetStorageShape();
     if (actualSeqLenShape.GetDimNum() != 1) {
-        OPS_LOG_W(contextKeyParamsPtr->opName, "[%s]actualSeqLenShape is invalid %ld %ld", "PFA_TND", actualSeqLenShape.GetDimNum(),
+        OPS_LOG_W(contextKeyParamsPtr->opName, "[%s]actualSeqLenShape is invalid %lu %ld", "PFA_TND", actualSeqLenShape.GetDimNum(),
                   actualSeqLenShape.GetDim(0));
         return;
     }
@@ -3276,8 +3276,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     ascendPlatformInfo.l0ASize = compileInfoPtr->l0ASize;
     ascendPlatformInfo.l0BSize = compileInfoPtr->l0BSize;
     ascendPlatformInfo.ubSize = compileInfoPtr->ubSize;
-    OPS_LOG_I(contextKeyParams.opName,
-            "ascendPlatformInfo:aivNum = %d, aicNum = %d, l1Size = %lu, l0CSize = %lu, l0ASize = %lu, l0BSize = %lu, ubSize = %lu!",
+    OPS_LOG_I(contextKeyParams.opName, "ascendPlatformInfo:aivNum = %u, aicNum = %u, l1Size = %lu, l0CSize = %lu, l0ASize = %lu, l0BSize = %lu, ubSize = %lu!",
             aivNum, aicNum, ascendPlatformInfo.l1Size, ascendPlatformInfo.l0CSize, ascendPlatformInfo.l0ASize, ascendPlatformInfo.l0BSize, ascendPlatformInfo.ubSize);
 
     int32_t outputDataTypeSize = FLOAT32SIZE;
@@ -3294,7 +3293,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     std::vector<int64_t> actualSeqLengthsKV;
 
     if (CheckBaseAPISupportScenarios(contextKeyParams) == ge::GRAPH_SUCCESS) {
-        OPS_LOG_D(contextKeyParams.opName, "The spareseMode is %d", contextKeyParams.sparseMode);
+        OPS_LOG_D(contextKeyParams.opName, "The spareseMode is %ld", contextKeyParams.sparseMode);
         if(CheckBaseApiRequiredInput(contextKeyParams) != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;
         }
@@ -3321,7 +3320,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     innerPrecise = innerPrecisePtr ? *innerPrecisePtr : HIGH_PERFORMANCE; // 910B defaults to high-performance, while 310P's high performance refers to high accuracy (without using approximate calculations).
 
     if (innerPrecise > 4) { // 0: Invalid plural number; 4: Invalid if greater than or equal to 4; 0,1,2,3 are effective values for innerPrecise; 4 for approxiate
-        OPS_LOG_W(contextKeyParams.opName, "innerPrecise [%d] should be 0,1,2,3,4 please check.", innerPrecise);
+        OPS_LOG_W(contextKeyParams.opName, "innerPrecise [%lu] should be 0,1,2,3,4 please check.", innerPrecise);
     }
     // Determine if the bit1 bit of innerPrecise requires invalid correction.
     if ((innerPrecise >> 1) & 1) {
@@ -4002,7 +4001,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 "the accuracy of the final result will be incorrect. Please see the documentation for more details.",
                 sparseModeVal, *preTokens, *nextTokens),
                 return ge::GRAPH_FAILED);
-            OPS_LOG_I(contextKeyParams.opName, "preTokensPerbatch[%d] is %d, nextTokensPerbatch[%d] is %d",
+            OPS_LOG_I(contextKeyParams.opName, "preTokensPerbatch[%lu] is %ld, nextTokensPerbatch[%lu] is %ld",
                     i, preTokensPerbatch, i, nextTokensPerbatch);
             if (!isBandMode && actualSeqLengths[i] > actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen + (int64_t)sparsePreTokens) {
                 actualSeqLengths[i] = actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen + (int64_t)sparsePreTokens;
@@ -4024,7 +4023,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
                 actualSeqLengths[i] = actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen + preTokensPerbatch;
             }
 
-            OPS_LOG_I(contextKeyParams.opName, "actualSeqLengths[%d] is %ld, actualSeqLengthsKV[%d] is %ld, actualSharedPrefixLen is %u, needInit is %u",
+            OPS_LOG_I(contextKeyParams.opName, "actualSeqLengths[%lu] is %ld, actualSeqLengthsKV[%lu] is %ld, actualSharedPrefixLen is %u, needInit is %u",
                     i, actualSeqLengths[i], i, actualSeqLengthsKV[i], actualSharedPrefixLen, needInit);
         }
     }
@@ -4152,12 +4151,12 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         useBalanceTiling = false;
     }
     OPS_LOG_I(contextKeyParams.opName,
-              "Tiling Info: b is %u, bKV is %d, n is %d, numKeyValueHeads is %d, s1 is %u, s2 is %u, h is %u, d is %u, headNumRatio = %u",
+              "Tiling Info: b is %u, bKV is %u, n is %d, numKeyValueHeads is %d, s1 is %u, s2 is %u, h is %u, d is %u, headNumRatio = %u",
               b, bKV, *n, *numKeyValueHeads, s, tmpS2, h, hDivN, tilingData.promptAttentionBaseParams.get_headNumRatio());
     OPS_LOG_I(contextKeyParams.opName,
               "inputLayout is %d, innerPrecise is %lu, "
               "scaleValue is %f, preTokens is %ld, nextTokens is %ld",
-              inputLayout, innerPrecise, *scaleValue, *preTokens, *nextTokens);
+              static_cast<int>(inputLayout), innerPrecise, *scaleValue, *preTokens, *nextTokens);
     // Infering whether the tiling mode is D-axis split, S2 full load, CV diff, and whether to use the matmul norm template.
     InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
 
@@ -4214,7 +4213,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         if (sparseModeVal == SPARSE_MODE_ALL_MASK) {
             if (sparsePreTokens < s1Size - 1 || sparseNextTokens < s2Size - 1) {
                 OPS_LOG_W(contextKeyParams.opName,
-                            "sparsePreTokens[%ld] and sparseNextTokens[%ld] not match sparseModeVal[%ld], "
+                            "sparsePreTokens[%ld] and sparseNextTokens[%ld] not match sparseModeVal[%d], "
                             "sparsePreTokens and sparseNextTokens will be reset max int value.",
                             sparsePreTokens, sparseNextTokens, sparseModeVal);
                 sparsePreTokens = std::numeric_limits<int32_t>::max();

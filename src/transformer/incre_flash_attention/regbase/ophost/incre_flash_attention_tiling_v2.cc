@@ -217,7 +217,7 @@ ge::graphStatus IFATilingV2::SetL2CacheFlag() {
   } else {
     l2CacheOffFlag_ = 0;
   }
-  OPS_LOG_D(context_->opName, "L2CacheOffFlag_:%u, kvSize:%u, kvTypeSize:%u, l2CacheSize:%u.",
+  OPS_LOG_D(context_->opName, "L2CacheOffFlag_:%u, kvSize:%u, kvTypeSize:%u, l2CacheSize:%lu.",
     l2CacheOffFlag_, kvSize, kvTypeSize, l2CacheSize);
   return ge::GRAPH_SUCCESS;
 }
@@ -539,27 +539,28 @@ ge::graphStatus IFATilingV2::CheckInputFormatAndLimits() {
              return ge::GRAPH_FAILED);
 
   if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
-    OPS_ERR_IF((numHeads_ != numKvHeads_),  // unsupport gqa
-      OPS_LOG_E(context_->opName, "NumHeads:%d of key must be equal to numHeads:%d of key/value when 310P.",
+    // unsupport gqa
+    OPS_ERR_IF(
+      (numHeads_ != numKvHeads_), OPS_LOG_E(context_->opName, "NumHeads:%u of key must be equal to numHeads:%u of key/value when 310P.",
                                   numHeads_, numKvHeads_),
       return ge::GRAPH_FAILED);
 
     OPS_ERR_IF((batchSize_ > 256),
-               OPS_LOG_E(context_->opName, "Batch size:%d cannot be greater than 256 when 310P.", batchSize_),
+               OPS_LOG_E(context_->opName, "Batch size:%u cannot be greater than 256 when 310P.", batchSize_),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF((sMax_ > 65536),
                OPS_LOG_E(context_->opName, "SMax:%u cannot be greater than 65536 when 310P.", sMax_),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF((headDim_ % 16 != 0),
-               OPS_LOG_E(context_->opName, "In 310P, headDims:%d need align to 16.", headDim_),
+               OPS_LOG_E(context_->opName, "In 310P, headDims:%u need align to 16.", headDim_),
                return ge::GRAPH_FAILED);
 
     OPS_ERR_IF((antiQuantFlag_ && (headDim_ % 32 != 0)),
-               OPS_LOG_E(context_->opName, "In 310P, headDims:%d  need align to 32 when key/value datatype is int8.", headDim_),
+               OPS_LOG_E(context_->opName, "In 310P, headDims:%u  need align to 32 when key/value datatype is int8.", headDim_),
                return ge::GRAPH_FAILED);
   } else {
     OPS_ERR_IF((batchSize_ > 65536),
-               OPS_LOG_E(context_->opName, "Batch size:%d cannot be greater than 65536.", batchSize_),
+               OPS_LOG_E(context_->opName, "Batch size:%u cannot be greater than 65536.", batchSize_),
                return ge::GRAPH_FAILED);
   }
 
@@ -690,8 +691,7 @@ ge::graphStatus IFATilingV2::CheckLse()
       return ge::GRAPH_FAILED);
   OPS_ERR_IF(((lseShape->GetStorageShape().GetDim(0) != queryShape->GetStorageShape().GetDim(0)) ||
             (lseShape->GetStorageShape().GetDim(1) != numHeads_) || (lseShape->GetStorageShape().GetDim(2) != sOfQuery_) ||
-            (lseShape->GetStorageShape().GetDim(3) != 1)),
-            OPS_LOG_E(context_->opName, "SoftmaxLse shape[%ld, %ld, %ld, %ld] does not match BNS1[%ld, %d, %u, 1]!",
+            (lseShape->GetStorageShape().GetDim(3) != 1)), OPS_LOG_E(context_->opName, "SoftmaxLse shape[%ld, %ld, %ld, %ld] does not match BNS1[%ld, %u, %u, 1]!",
                       lseShape->GetStorageShape().GetDim(0), lseShape->GetStorageShape().GetDim(1),
                       lseShape->GetStorageShape().GetDim(2), lseShape->GetStorageShape().GetDim(3),
                       queryShape->GetStorageShape().GetDim(0), numHeads_, sOfQuery_),
@@ -1046,7 +1046,7 @@ bool IFATilingV2::CheckMaskTypeAndShape(const gert::Tensor* maskShape, ge::DataT
   OPS_ERR_IF(((inputQType_ == ge::DT_FLOAT16) && (innerPrecise_ == IFA_HIGH_PRECISION)) &&
     (attenMaskType != ge::DT_BOOL) && (attenMaskType != ge::DT_INT8) && (attenMaskType != ge::DT_UINT8),
     OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
-      "maskType[%s] should be bool, int8 or uint8 when innerprecise_ = %d and input type is fp16.",
+      "maskType[%s] should be bool, int8 or uint8 when innerprecise_ = %u and input type is fp16.",
       GetPfaDataTypeStr(attenMaskType).c_str(), innerPrecise_),
     return false);
   // When bf16, the mask type only supports bool or int8.
@@ -1065,8 +1065,8 @@ bool IFATilingV2::CheckSparseMode(bool isDefaultSparseMode, bool enableMask) {
     sparseCheck = ((sparseMode_ != SPARSE_MODE_NO_MASK) && (sparseMode_ != SPARSE_MODE_LEFT_UP) &&
       (sparseMode_ != SPARSE_MODE_RIGHT_DOWN) && (sparseMode_ != SPARSE_MODE_ALL_MASK) &&
       (sparseMode_ != SPARSE_MODE_BAND));
-    OPS_ERR_IF(sparseCheck, OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
-        "sparse_mode = %d is out of range. Currently only 0,1,2,3,4 are supported.", sparseMode_),
+    OPS_ERR_IF(
+      sparseCheck, OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "sparse_mode = %u is out of range. Currently only 0,1,2,3,4 are supported.", sparseMode_),
       return false);
   }
   bool isBandMode = false;
@@ -1136,7 +1136,7 @@ void IFATilingV2::SetSparseModeData(bool& isBandMode, bool enableMask, bool isDe
     } else if (sparseMode_ == SPARSE_MODE_BAND) {
       isBandMode = true;
     } 
-    OPS_LOG_I(context_->opName, "sparseMode is %d.", sparseMode_);
+    OPS_LOG_I(context_->opName, "sparseMode is %u.", sparseMode_);
   }
   if ((context_->sparseMode != nullptr) && (sparseMode_ == SPARSE_MODE_NO_MASK)) {
     // sparse mode need process attention mask when empty tensor scenes as same.
@@ -1156,15 +1156,15 @@ bool IFATilingV2::CheckMaskCrossover(const gert::Tensor* maskShape, ge::DataType
   bool enableMask, bool isDefaultSparseMode) {
   if ((context_->sparseMode != nullptr) && (sparseMode_ == SPARSE_MODE_LEFT_UP || sparseMode_ == SPARSE_MODE_RIGHT_DOWN ||
     sparseMode_ == SPARSE_MODE_ALL_MASK || sparseMode_ == SPARSE_MODE_BAND)) {
-    OPS_ERR_IF(!enableMask, OPS_REPORT_VECTOR_INNER_ERR(context_->opName, 
-        "attenMask should not be null when sparse_mode is %d.", sparseMode_),
+    OPS_ERR_IF(
+      !enableMask, OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "attenMask should not be null when sparse_mode is %u.", sparseMode_),
       return false);
 
     // When sparse=2, 3, 4, the mask type only supports bool, int8, uint8
     OPS_ERR_IF((sparseMode_ != SPARSE_MODE_ALL_MASK) && (attenMaskType != ge::DT_BOOL) &&
       (attenMaskType != ge::DT_INT8) && (attenMaskType != ge::DT_UINT8),
       OPS_REPORT_VECTOR_INNER_ERR(context_->opName,
-        "maskType[%s] should be bool, int8 or uint8 when sparse mode is %d.",
+        "maskType[%s] should be bool, int8 or uint8 when sparse mode is %u.",
         GetPfaDataTypeStr(attenMaskType).c_str(), sparseMode_),
       return false);
   } else if (!enableMask) {
@@ -1232,7 +1232,7 @@ bool IFATilingV2::CheckMaskShapeCrossSparse(const gert::Tensor* maskShape, bool 
   if ((context_->sparseMode != nullptr) && ((sparseMode_ == SPARSE_MODE_LEFT_UP) ||
     (sparseMode_ == SPARSE_MODE_RIGHT_DOWN) || (sparseMode_ == SPARSE_MODE_BAND)) && !checkMask) {
     OPS_LOG_E(context_->opName,
-      "attenMask shape must be (2048, 2048) or (1, 2048, 2048) or (1, 1, 2048, 2048) when sparse mode = %d.", sparseMode_);
+      "attenMask shape must be (2048, 2048) or (1, 2048, 2048) or (1, 1, 2048, 2048) when sparse mode = %u.", sparseMode_);
     OPS_LOG_E(context_->opName, "attenMask shape is (%s).", strMaskShape.c_str());
     return false;
   }
@@ -1278,8 +1278,8 @@ ge::graphStatus IFATilingV2::ProcessActualSeqLen() {
     actualLenQDims_ = actSeqLen->GetShapeSize();
     actualSeqLenQFlag_ = !(actualLenQDims_ == 0 || actSeqLen->GetData<int64_t>() == nullptr);
     if (actualSeqLenQFlag_) {
-      OPS_ERR_IF(actualLenQDims_ != 1 && actualLenQDims_ < batchSize_,
-        OPS_LOG_E(context_->opName, "ActualSeqLengths size(%d) of query should be greater than or equal to query batch[%u] or equal to 1.",
+      OPS_ERR_IF(
+        actualLenQDims_ != 1 && actualLenQDims_ < batchSize_, OPS_LOG_E(context_->opName, "ActualSeqLengths size(%u) of query should be greater than or equal to query batch[%u] or equal to 1.",
         actualLenQDims_, batchSize_),
         return ge::GRAPH_FAILED);
       uint32_t actSeqLengthSize = std::min(actualLenQDims_, batchSize_);
@@ -1334,9 +1334,8 @@ ge::graphStatus IFATilingV2::ProcessActualSeqLen() {
                return ge::GRAPH_FAILED);
       if (!pageAttentionFlag_) {
         uint32_t seqSize = (kvListSeqLens_.size() == 1) ? kvListSeqLens_[0] : kvListSeqLens_[i];
-        OPS_ERR_IF(static_cast<uint32_t>(actLen) > seqSize,
-                   OPS_LOG_E(context_->opName,
-                   "ActualSeqLengths[%d](%ld) cannot be greater than seqLength(%d) in input key.", i, actLen, seqSize),
+        OPS_ERR_IF(
+          static_cast<uint32_t>(actLen) > seqSize, OPS_LOG_E(context_->opName, "ActualSeqLengths[%u](%ld) cannot be greater than seqLength(%u) in input key.", i, actLen, seqSize),
                    return ge::GRAPH_FAILED);
       }
       totalBatchActlen += actLen;
@@ -1782,7 +1781,7 @@ ge::graphStatus IFATilingV2::CheckAntiQuantParam(const int64_t antiquantMode, co
   OPS_ERR_IF((antiquantOffsetTensor != nullptr &&
               antiquantScaleTensor->GetStorageShape().GetDimNum() != antiquantOffsetTensor->GetStorageShape().GetDimNum()),
               OPS_LOG_E(context_->opName, "Antiquant is enabled, "
-                                          "but antiquant params have different layouts[scale: %ld, offset: %ld].",
+                                          "but antiquant params have different layouts[scale: %lu, offset: %lu].",
               antiquantScaleTensor->GetStorageShape().GetDimNum(), antiquantOffsetTensor->GetStorageShape().GetDimNum()),
               return ge::GRAPH_FAILED);
 
@@ -1984,8 +1983,8 @@ ge::graphStatus IFATilingV2::ProcessBlockTable() {
   // gm到l1，copynd2nz的srcDValue最大支持65535
   if ((pageAttentionKvLayoutType_ == kvCacheLayout::KV_CACHE_BSH) &&
     (numKvHeads_ * headDim_ > COPYND2NZ_SRC_STRIDE_LIMITATION)) { // 0: BSH
-    OPS_LOG_E(context_->opName, "When input kvcache layout is BSH, the N * D of kvcache is %d, "
-      "exceeds the maximum limit (%d) of the datacopy instruction.",
+    OPS_LOG_E(context_->opName, "When input kvcache layout is BSH, the N * D of kvcache is %u, "
+      "exceeds the maximum limit (%u) of the datacopy instruction.",
       numKvHeads_ * headDim_, COPYND2NZ_SRC_STRIDE_LIMITATION);
     return ge::GRAPH_FAILED;
   }
@@ -2811,7 +2810,7 @@ void IFATilingV2::AdjustPABmm1Tiling(uint32_t& bmm1BaseN) {
     uint32_t tmpBaseN = increGcd(bmm1BaseN, blockSize_);
     bmm1BaseN = tmpBaseN;
   }
-  OPS_LOG_D(context_->opName, "Page attention is enabled, blockSize is %d, bmm1 baseN is adjusted to %d.", blockSize_, bmm1BaseN);
+  OPS_LOG_D(context_->opName, "Page attention is enabled, blockSize is %u, bmm1 baseN is adjusted to %u.", blockSize_, bmm1BaseN);
 }
 
 void IFATilingV2::AdjustPABmm2Tiling() const {
@@ -2829,7 +2828,7 @@ void IFATilingV2::AdjustPABmm2Tiling() const {
   }
   // mm api不支持通过 SetFixSplit 设置baseK，需要直接配置tiling结构体
   tilingData_->bmm2TilingData.set_baseK(targetBaseK);
-  OPS_LOG_D(context_->opName, "Page attention is enabled, blockSize is %d, bmm2 baseK is adjusted to %d.", blockSize_, targetBaseK);
+  OPS_LOG_D(context_->opName, "Page attention is enabled, blockSize is %u, bmm2 baseK is adjusted to %u.", blockSize_, targetBaseK);
 }
 
 bool IFATilingV2::FillTilingBmm() {

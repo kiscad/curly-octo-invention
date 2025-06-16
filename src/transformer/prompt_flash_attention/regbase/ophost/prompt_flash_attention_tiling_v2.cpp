@@ -788,15 +788,14 @@ bool PromptFlashAttentionTilingV2::GetAndCheckPrefixShape(ContextParamsForPFATil
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix batch num(%ld) only support 1!", bPrefix),
         return false);
     if (inputLayout == InputLayout::BSH) {
-        OPS_ERR_IF((hPrefix != queryShapeInfo.h / tilingData.promptAttentionBaseParams.get_headNumRatio()),
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix H(%ld) should be same with KV H(%d)!",
+        OPS_ERR_IF(
+            (hPrefix != queryShapeInfo.h / tilingData.promptAttentionBaseParams.get_headNumRatio()), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix H(%ld) should be same with KV H(%u)!",
                 hPrefix, queryShapeInfo.h / tilingData.promptAttentionBaseParams.get_headNumRatio()),
             return false);
     } else {
         OPS_ERR_IF((nPrefix != queryShapeInfo.n / tilingData.promptAttentionBaseParams.get_headNumRatio()) ||
-            (dPrefix != queryShapeInfo.h / queryShapeInfo.n), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "prefix N(%ld) and D(%ld) should be same with KV N(%d) and D(%u)!", nPrefix, dPrefix,
-                queryShapeInfo.n / tilingData.promptAttentionBaseParams.get_headNumRatio(), queryShapeInfo.h / queryShapeInfo.n),
+            (dPrefix != queryShapeInfo.h / queryShapeInfo.n), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "prefix N(%ld) and D(%ld) should be same with KV N(%u) and D(%u)!", 
+                nPrefix, dPrefix, queryShapeInfo.n / tilingData.promptAttentionBaseParams.get_headNumRatio(), queryShapeInfo.h / queryShapeInfo.n),
             return false);
     }
     prefixShapeInfo.b = static_cast<uint32_t>(bPrefix);
@@ -916,9 +915,8 @@ bool PromptFlashAttentionTilingV2::CheckPACacheShape(ContextParamsForPFATiling& 
     int64_t tempD = 0;
     if (keyDim == 3) {    // dim num: 3
         paLayoutType = 1; // If it is three-dimensional, paLayoutType = 1
-        OPS_ERR_IF(((dim1 < blockNumValid) || (tempBlockSize != *blockSize) || (tempH * headNumRatio != shapeInfo.h)),
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "the dim of %s [%ld, %ld, %ld] is wrong, which should be [>=%ld, %d, %d] when PA enable", sName.c_str(),
+        OPS_ERR_IF(
+            ((dim1 < blockNumValid) || (tempBlockSize != *blockSize) || (tempH * headNumRatio != shapeInfo.h)), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "the dim of %s [%ld, %ld, %ld] is wrong, which should be [>=%ld, %d, %u] when PA enable", sName.c_str(),
                 dim1, dim2, dim3, blockNumValid, *blockSize, shapeInfo.h / headNumRatio),
             return false);
         // In the BSH input of the PA scenario, it is required that the h of the KV matrix does not exceed 65535.
@@ -933,8 +931,7 @@ bool PromptFlashAttentionTilingV2::CheckPACacheShape(ContextParamsForPFATiling& 
         tempD = dim4;
         paLayoutType = 0; // If it is four-dimensional, paLayoutType = 0
         OPS_ERR_IF(((dim1 < blockNumValid) || (tempN * headNumRatio != shapeInfo.n) || (tempBlockSize != *blockSize) ||
-            (tempD != (shapeInfo.h / shapeInfo.n))), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "the dim of %s [%ld, %ld, %ld, %ld] is wrong, which should be [>=%ld, %d, %d, %u] when PA enable!",
+            (tempD != (shapeInfo.h / shapeInfo.n))), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "the dim of %s [%ld, %ld, %ld, %ld] is wrong, which should be [>=%ld, %u, %d, %u] when PA enable!",
                 sName.c_str(), dim1, dim2, dim3, dim4, blockNumValid, shapeInfo.n / headNumRatio, *blockSize,
                 (shapeInfo.h / shapeInfo.n)),
             return false);
@@ -2932,8 +2929,8 @@ ge::graphStatus PromptFlashAttentionTilingV2::SetPlatMemoryInfo(ContextParamsFor
     ascendPlatformInfo.l0ASize = compileInfoPtr->l0ASize;
     ascendPlatformInfo.l0BSize = compileInfoPtr->l0BSize;
     ascendPlatformInfo.ubSize = compileInfoPtr->ubSize;
-    OPS_LOG_I(contextKeyParams.opName, "ascendPlatformInfo:aivNum = %u, aicNum = %u, l1Size = %llu, l0CSize = %llu,"
-        "l0ASize = %llu, l0BSize = %llu, ubSize = %llu!", aivNum, aicNum, compileInfoPtr->l1Size, compileInfoPtr->l0CSize,
+    OPS_LOG_I(contextKeyParams.opName, "ascendPlatformInfo:aivNum = %u, aicNum = %u, l1Size = %lu, l0CSize = %lu,"
+        "l0ASize = %lu, l0BSize = %lu, ubSize = %lu!", aivNum, aicNum, compileInfoPtr->l1Size, compileInfoPtr->l0CSize,
         compileInfoPtr->l0ASize, compileInfoPtr->l0BSize, compileInfoPtr->ubSize);
     return ge::GRAPH_SUCCESS;
 }
@@ -3045,8 +3042,8 @@ ge::graphStatus PromptFlashAttentionTilingV2::CheckSingleAttribute(ContextParams
     }
     // print shape info
     OPS_LOG_I(contextKeyParams.opName,
-        "Tiling Info: Q_B is %u, KV_B is %d, Q_N is %u, KV_N is %u, Q_S is %u, KV_S is %u, H is %u, D is %u, "
-        "headNumRatio = %d", queryShapeInfo.b, keyShapeInfo.b, queryShapeInfo.n, keyShapeInfo.n, queryShapeInfo.s,
+        "Tiling Info: Q_B is %u, KV_B is %u, Q_N is %u, KV_N is %u, Q_S is %u, KV_S is %u, H is %u, D is %u, "
+        "headNumRatio = %u", queryShapeInfo.b, keyShapeInfo.b, queryShapeInfo.n, keyShapeInfo.n, queryShapeInfo.s,
         S2, queryShapeInfo.h, queryShapeInfo.d, tilingData.promptAttentionBaseParams.get_headNumRatio());
 
     // quant/dequant/antiquant
@@ -3195,7 +3192,7 @@ ge::graphStatus PromptFlashAttentionTilingV2::ComputeTilingKey(uint64_t& tilingK
 
     size_t* workspaces = contextKeyParams.workspaceSize;
     workspaces[0] = GetPFAWorkSpaceSize(tilingData);
-    OPS_LOG_I(contextKeyParams.opName, "The Tiling key is %llu", tilingKey);
+    OPS_LOG_I(contextKeyParams.opName, "The Tiling key is %lu", tilingKey);
     return ge::GRAPH_SUCCESS;
 }
 #endif

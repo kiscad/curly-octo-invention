@@ -83,19 +83,19 @@ bool MatmulV3BaseTiling::CheckAoeTilingEnable(uint32_t aoeTilingEnable, const st
     }
     uint32_t tilingSplitK = aoeTilingEnable % 10; // aoe 的tilingEnable的个位
     if (tilingSplitK == 1 || tilingSplitK > static_cast<uint32_t>(TilingEnableSplitCore::DETERMINISTIC_SPLIT_K)) {
-        OPS_LOG_W(opName, "Invalid tilingEnable which the bit of split k %d is undefined", tilingSplitK);
+        OPS_LOG_W(opName, "Invalid tilingEnable which the bit of split k %u is undefined", tilingSplitK);
         return false;
     }
     tilingEnable_.tilingEnableSplitCore = static_cast<TilingEnableSplitCore>(tilingSplitK);
     uint32_t tilingFullLoad = (aoeTilingEnable / 10) % 10; // aoe 的tilingEnable的十位
     if (tilingFullLoad > static_cast<uint32_t>(TilingEnableFullLoad::BL1_FULL_LOAD)) {
-        OPS_LOG_W(opName, "Invalid tilingEnable which the bit of full load %d is undefined", tilingFullLoad);
+        OPS_LOG_W(opName, "Invalid tilingEnable which the bit of full load %u is undefined", tilingFullLoad);
         return false;
     }
     tilingEnable_.tilingEnableFullLoad = static_cast<TilingEnableFullLoad>(tilingFullLoad);
     uint32_t tilingFixOpti = (aoeTilingEnable / 1000) % 10; // aoe 的tilingEnable的千位
     if (tilingFixOpti > static_cast<uint32_t>(TilingEnableFixOpti::BASE_ENABLE_ALIGNOUT)) {
-        OPS_LOG_W(opName, "Invalid tilingEnable which the bit of fix-Opti %d is undefined", tilingFixOpti);
+        OPS_LOG_W(opName, "Invalid tilingEnable which the bit of fix-Opti %u is undefined", tilingFixOpti);
         return false;
     }
     tilingEnable_.tilingEnableFixOpti = static_cast<TilingEnableFixOpti>(tilingFixOpti);
@@ -282,7 +282,7 @@ static ge::graphStatus OpSpecificCheck(const gert::TilingContext &context, const
                 return ge::GRAPH_SUCCESS;
             }
         }
-        OPS_LOG_E(args.opName, "Unsupported data type: x1[%u], x2[%u], y[%u], bias[%u], hasBias[%u]",
+        OPS_LOG_E(args.opName, "Unsupported data type: x1[%d], x2[%d], y[%d], bias[%d], hasBias[%d]",
                 args.aType, args.bType, args.cType, args.biasType, args.hasBias);
         return ge::GRAPH_FAILED;
     };
@@ -654,19 +654,19 @@ void MatmulV3BaseTiling::CalcNd2NzTiling(uint64_t dtypeSize, uint64_t nValue, ui
 
 void MatmulV3BaseTiling::DoNd2NzVectorTiling() {
     UpdateNd2nzFlag();
-    OPS_LOG_I(args_.opName, "args_.nd2nzA = %d, args_.nd2nzB = %d.", static_cast<uint32_t>(args_.nd2nzA),
+    OPS_LOG_I(args_.opName, "args_.nd2nzA = %u, args_.nd2nzB = %u.", static_cast<uint32_t>(args_.nd2nzA),
         static_cast<uint32_t>(args_.nd2nzB));
     if (args_.nd2nzA) {
         uint64_t nValue = args_.isATrans ? args_.kValue : args_.mValue;
         uint64_t dValue = args_.isATrans ? args_.mValue : args_.kValue;
         CalcNd2NzTiling(aDtypeSize_, nValue, dValue, runInfo_.baseAN, runInfo_.baseAD);
-        OPS_LOG_I(args_.opName, "baseAN is %ld baseAD is %ld", runInfo_.baseAN, runInfo_.baseAD);
+        OPS_LOG_I(args_.opName, "baseAN is %lu baseAD is %lu", runInfo_.baseAN, runInfo_.baseAD);
     }
     if (args_.nd2nzB) {
         uint64_t nValue = args_.isBTrans ? args_.nValue : args_.kValue;
         uint64_t dValue = args_.isBTrans ? args_.kValue : args_.nValue;
         CalcNd2NzTiling(bDtypeSize_, nValue, dValue, runInfo_.baseBN, runInfo_.baseBD);
-        OPS_LOG_I(args_.opName, "baseBN is %ld baseBD is %ld", runInfo_.baseBN, runInfo_.baseBD);
+        OPS_LOG_I(args_.opName, "baseBN is %lu baseBD is %lu", runInfo_.baseBN, runInfo_.baseBD);
     }
 }
 

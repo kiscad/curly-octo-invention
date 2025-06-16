@@ -665,7 +665,7 @@ bool FlashAttentionScoreConstTiling::AnalyzeAttrs()
     }
     OPS_LOG_D(context_, "attrs: scale_value[%f] keep_prob[%f] pre_tockens[%ld] next_tockens[%ld] head_num[%ld]"
                         "input_layout[%s] inner_precise[%d] sparse_mode[%ld] pseType[%ld] seed[%ld] offset[%ld] outDtype[%ld].",
-              scaleValue, keepProb, preTokens, nextTokens, n1Size, inputLayout, implMode, sparseMode, pseType,
+              scaleValue, keepProb, preTokens, nextTokens, n1Size, inputLayout, static_cast<int>(implMode), sparseMode, pseType,
               seed, offset, outDtype);
     return true;
 }
@@ -708,7 +708,7 @@ void FlashAttentionScoreConstTiling::GetActualSeqLenData(
     }
     auto &actualSeqLenShape = actualSeqLenTensor->GetShape().GetStorageShape();
     if (actualSeqLenShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %ld %ld", templateName, actualSeqLenShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %lu %ld", templateName, actualSeqLenShape.GetDimNum(),
                   actualSeqLenShape.GetDim(0));
         return;
     }
@@ -1819,7 +1819,7 @@ SparseEnum FlashAttentionScoreConstTiling::GetPrefixNList(std::ostringstream &fa
 
     auto &prefixShape = prefixN->GetShape().GetStorageShape();
     if (prefixShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %ld.", templateName,
+        OPS_LOG_W(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %lu.", templateName,
                   prefixShape.GetDimNum());
         failReason << "prefixN shape is invalid, DimNum should be 1, but it is " << prefixShape.GetDimNum();
         return SparseEnum::ALL;
@@ -2538,7 +2538,7 @@ protected:
 
         auto &prefixShape = prefixN->GetShape().GetStorageShape();
         if (prefixShape.GetDimNum() != 1) {
-            OPS_LOG_E(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %ld.", templateName,
+            OPS_LOG_E(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %lu.", templateName,
                       prefixShape.GetDimNum());
             return false;
         }

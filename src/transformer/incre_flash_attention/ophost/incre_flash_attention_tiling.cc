@@ -217,7 +217,7 @@ ge::graphStatus IFATiling::SetL2CacheFlag()
         l2CacheOffFlag_ = 1;
     }
 
-    OPS_LOG_D(context_->opName, "l2CacheOffFlag_: %u, kvSize: %llu, kvTypeSize: %u, l2CacheSize: %u", l2CacheOffFlag_,
+    OPS_LOG_D(context_->opName, "l2CacheOffFlag_: %u, kvSize: %lu, kvTypeSize: %u, l2CacheSize: %u", l2CacheOffFlag_,
               kvSize, kvTypeSize, l2CacheSize);
     return ge::GRAPH_SUCCESS;
 }
@@ -406,7 +406,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
                         return ge::GRAPH_FAILED);
 
             qSeqSize_ = tmpQSeqSize;
-            OPS_LOG_I(context_->opName, "TND MAX actualSeqQ:%d", qSeqSize_);
+            OPS_LOG_I(context_->opName, "TND MAX actualSeqQ:%u", qSeqSize_);
         }
     } else {
         qSeqSize_ = sOfQuery;
@@ -568,7 +568,7 @@ ge::graphStatus IFATiling::KvShapePostProcess()
         if ((keyShape == nullptr) || (valueShape == nullptr)) {
             OPS_LOG_E("context_->opName",
                 "kv tensor list length should be greater than or equal to q batch, "
-                "kv tensor list index[%ld] is null, q batch: %ld",
+                "kv tensor list index[%lu] is null, q batch: %ld",
                 i, batchOfQuery);
             return ge::GRAPH_FAILED;
         }
@@ -1522,7 +1522,7 @@ ge::graphStatus IFATiling::Split()
             actual_seq_q[b] = actual_seq_q_tnd[b] - actual_seq_q_tnd[b - 1];
         }
 
-        OPS_LOG_I(context_->opName, "bSize:%d, gSize:%d, n2Size:%d, souter:%d\n", bSize, gSize, n2Size, souter);
+        OPS_LOG_I(context_->opName, "bSize:%u, gSize:%u, n2Size:%u, souter:%u\n", bSize, gSize, n2Size, souter);
 
         // 分核主流程
         // 计算线段总长度和平均长度
@@ -1534,7 +1534,7 @@ ge::graphStatus IFATiling::Split()
             uint32_t bTotalS2Length = s1OuterNum[bIdx] * s2OuterNum[bIdx] * n2Size;         // 线段个数*线段长度*N2=当前batch线段总长度
 
             totalS2Length += bTotalS2Length;                                 // 更新一次总长度
-            OPS_LOG_I(context_->opName, "s1OuterNum[%d]:%d, s2OuterNum[%d]:%d\n", bIdx, s1OuterNum[bIdx], bIdx, s2OuterNum[bIdx]);
+            OPS_LOG_I(context_->opName, "s1OuterNum[%u]:%u, s2OuterNum[%u]:%u\n", bIdx, s1OuterNum[bIdx], bIdx, s2OuterNum[bIdx]);
             if ((s1OuterNum[bIdx] > 0) && (s2OuterNum[bIdx] > 0)) {
                 lastValidBIdx = bIdx;
             }
@@ -1557,7 +1557,7 @@ ge::graphStatus IFATiling::Split()
         tndFDCoreStartKVSplitNum[0] = 0;
         bool needUpdate = false;
 
-        OPS_LOG_I(context_->opName, "totalS2Length:%u, avgS2Length:%u, coreNum_:%u\n", totalS2Length, avgS2Length, coreNum_);
+        OPS_LOG_I(context_->opName, "totalS2Length:%u, avgS2Length:%lu, coreNum_:%lu\n", totalS2Length, avgS2Length, coreNum_);
 
         uint32_t maxKvSplitPart_ = 0;
         uint32_t tndFDCoreArrLen = 0;
@@ -1613,10 +1613,10 @@ ge::graphStatus IFATiling::Split()
         usedCoreNum_ = currCoreIdx;
         tilingDataMla_.tndSplitCoreParams.set_tndFDCoreArrLen(tndFDCoreArrLen);
         OPS_LOG_I(context_->opName, "usedCoreNum_:%d\n", usedCoreNum_);
-        OPS_LOG_I(context_->opName, "tndFDCoreArrLen:%d\n", tndFDCoreArrLen);
-        OPS_LOG_I(context_->opName, "maxKvSplitPart_:%d\n", maxKvSplitPart_);
-        OPS_LOG_I(context_->opName, "avgS2Length:%d\n", avgS2Length);
-        OPS_LOG_I(context_->opName, "sInnerSize_:%d\n", sInnerSize_);
+        OPS_LOG_I(context_->opName, "tndFDCoreArrLen:%u\n", tndFDCoreArrLen);
+        OPS_LOG_I(context_->opName, "maxKvSplitPart_:%u\n", maxKvSplitPart_);
+        OPS_LOG_I(context_->opName, "avgS2Length:%lu\n", avgS2Length);
+        OPS_LOG_I(context_->opName, "sInnerSize_:%u\n", sInnerSize_);
 
         if (IsFlashDecode(coreNum_, perfMode_)) {
             splitKVFlag_ = true;
@@ -2203,7 +2203,7 @@ void IFATiling::FillTilingSplitKV()
     uint32_t sInnerLoopSize_ = (maxActualseq_ + (kvSplitPart_ - 1)) / kvSplitPart_;
     if (pageAttentionFlag_) {
         sInnerLoopSize_ = Align(sInnerLoopSize_, blockSize_);
-        OPS_LOG_D(context_->opName, "PA FlashDecode is enabled, sInnerLoopSize is %d, blockSize is %d",
+        OPS_LOG_D(context_->opName, "PA FlashDecode is enabled, sInnerLoopSize is %u, blockSize is %u",
                   sInnerLoopSize_, blockSize_);
     }
     if (inputKvType_ == ge::DT_INT4) {
@@ -2274,7 +2274,7 @@ void IFATiling::AdjustPABmm1Tiling(uint32_t &bmm1BaseN)
         uint32_t tmpBaseN = increGcd(bmm1BaseN, blockSize_);
         bmm1BaseN = tmpBaseN;
     }
-    OPS_LOG_D(context_->opName, "PA is enabled, blockSize is %d, bmm1 baseN is adjusted to %d", blockSize_, bmm1BaseN);
+    OPS_LOG_D(context_->opName, "PA is enabled, blockSize is %u, bmm1 baseN is adjusted to %u", blockSize_, bmm1BaseN);
 }
 
 void IFATiling::AdjustPABmm2Tiling() const
@@ -2438,7 +2438,7 @@ void IFATiling::FillTilingSplitKVMla()
     uint32_t sInnerLoopSize_ = (maxActualseq_ + (kvSplitPart_ - 1)) / kvSplitPart_;
     if (pageAttentionFlag_) {
         sInnerLoopSize_ = Align(sInnerLoopSize_, blockSize_);
-        OPS_LOG_D(context_->opName, "PA FlashDecode is enabled, sInnerLoopSize is %d, blockSize is %d",
+        OPS_LOG_D(context_->opName, "PA FlashDecode is enabled, sInnerLoopSize is %u, blockSize is %u",
                   sInnerLoopSize_, blockSize_);
     }
     if (inputKvType_ == ge::DT_INT4) {
@@ -2505,7 +2505,7 @@ IfaAmlaMode IFATiling::GetAmlaMode()
     if (inputKvLayout_ != IfaLayout::NZ || antiQuantFlag_ || quantFlag_) {
         return IfaAmlaMode::DISABLE_AMLA;
     }
-    OPS_LOG_I(context_->opName, "input Key and Value format is NZ and blockSize_[%d], nNumOfQInOneGroup_[%d]",
+    OPS_LOG_I(context_->opName, "input Key and Value format is NZ and blockSize_[%u], nNumOfQInOneGroup_[%u]",
         blockSize_, nNumOfQInOneGroup_);
     // 当前暂时只支持 大于24batch G128 MTP1,3 512对齐 走3buf模板
     if ((blockSize_ == 128) && (nNumOfQInOneGroup_ % 16 == 0)) {
@@ -2626,7 +2626,7 @@ ge::graphStatus IFATiling::GenTilingKey()
                                                             (paVal + splitKvVal), antiquantMode_, kvLayoutVal, amlaMode);
     }
 
-    OPS_LOG_I(context_->opName, "IFA tilingKey: %llu.", context_->tilingKey);
+    OPS_LOG_I(context_->opName, "IFA tilingKey: %lu.", context_->tilingKey);
 
     return ge::GRAPH_SUCCESS;
 }

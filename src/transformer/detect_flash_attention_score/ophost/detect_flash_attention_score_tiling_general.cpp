@@ -979,7 +979,7 @@ void FlashAttentionScoreTilingBase::GetActualSeqLenData(int64_t inputIdx, std::a
     }
     auto &actualSeqLenShape = actualSeqLenTensor->GetShape().GetStorageShape();
     if (actualSeqLenShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %ld %ld", templateName, actualSeqLenShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %lu %ld", templateName, actualSeqLenShape.GetDimNum(),
                   actualSeqLenShape.GetDim(0));
         return;
     }

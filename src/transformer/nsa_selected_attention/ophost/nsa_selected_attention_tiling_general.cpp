@@ -203,7 +203,8 @@ ge::graphStatus NsaSelectedAttentionTiling::GetPlatformInfo()
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, aicoreParams_.l0cSize);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L2, l2CacheSize);
     }
-    OPS_LOG_I(context_, "get platform from compileInfo.aivNum(%u) aicNum(%u) ubSize(%lu) l1Size(%lu) l0cSize(%lu).",
+    OPS_LOG_I(context_, 
+        "get platform from compileInfo.aivNum(%u) aicNum(%u) ubSize(%lu) l1Size(%lu) l0cSize(%lu).",
             aivNum, aicNum, aicoreParams_.ubSize, aicoreParams_.l1Size, aicoreParams_.l0cSize);
 
     return ge::GRAPH_SUCCESS;
@@ -241,8 +242,8 @@ ge::graphStatus NsaSelectedAttentionTiling::CheckContext()
     OPS_LOG_E_IF_NULL(context_, attenOutShape, return ge::GRAPH_FAILED)
     OPS_LOG_E_IF_NULL(context_, context_->GetRawTilingData(), return ge::GRAPH_FAILED)
     OPS_LOG_E_IF_NULL(context_, context_->GetRawTilingData()->GetData(), return ge::GRAPH_FAILED)
-    OPS_ERR_IF(context_->GetRawTilingData()->GetCapacity() < tilingData.GetDataSize(),
-            OPS_REPORT_VECTOR_INNER_ERR(opName, "context tiling data capacity %zu < actual tiling data size %zu.",
+    OPS_ERR_IF(
+        context_->GetRawTilingData()->GetCapacity() < tilingData.GetDataSize(), OPS_REPORT_VECTOR_INNER_ERR(opName, "context tiling data capacity %zu < actual tiling data size %zu.",
                                         context_->GetRawTilingData()->GetCapacity(), tilingData.GetDataSize()),
             return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
@@ -251,7 +252,7 @@ ge::graphStatus NsaSelectedAttentionTiling::CheckContext()
 ge::graphStatus NsaSelectedAttentionTiling::GetShapeAttrsInfo()
 {
     opName = context_->GetNodeName();
-    OPS_LOG_D_FULL(opName, "TilingContext: %s.", GetTilingContextDebugStr().c_str());
+    OPS_LOG_D_FULL(opName, "TilingContext: " "%s.", GetTilingContextDebugStr().c_str());
     OPS_ERR_IF(CheckContext() != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid context."),
             return ge::GRAPH_FAILED);
 
@@ -263,7 +264,7 @@ ge::graphStatus NsaSelectedAttentionTiling::GetShapeAttrsInfo()
     alignedD = AlignUp(dSize, FRACTAL_NUM); //192
     alignedD2 = AlignUp(d2Size, FRACTAL_NUM); // 128
 
-    OPS_ERR_IF(alignedD <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedD %ld.", alignedD),
+    OPS_ERR_IF(alignedD <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid alignedD" " %ld.", alignedD),
         return ge::GRAPH_FAILED);
 
     auto &inputParams = tilingData.inputParams;
@@ -278,7 +279,7 @@ ge::graphStatus NsaSelectedAttentionTiling::GetShapeAttrsInfo()
     inputParams.set_alignedS2(alignedS2);
     inputParams.set_selectedBlockSize(selectedBlockSize);
     inputParams.set_selectedBlockCount(selectedBlockCount);
-    OPS_LOG_D(context_, "input params: bn2gs1s2d[%ld, %ld, %ld, %ld, %ld, %ld], scaleValue[%f],"
+    OPS_LOG_D(context_, "input params: bn2gs1s2d[%ld, %ld, %ld, %ld, %ld, %ld], scaleValue[%f]."
             , bSize, n2Size, gSize, s1Size, s2Size,
             dSize, scaleValue);
 
@@ -312,7 +313,7 @@ bool NsaSelectedAttentionTiling::AnalyzeDtype()
     }
 
     bmm2OutDtype = bmm1OutDtype;
-    OPS_LOG_D(context_, "Get high precision flag: %d.", isHighPercision);
+    OPS_LOG_D(context_, "Get high precision flag: " "%d.", isHighPercision);
     return true;
 }
 
@@ -339,11 +340,12 @@ bool NsaSelectedAttentionTiling::AnalyzeAttrs()
     // 当前场景只支持下三角 nexttokens和pretokens忽略
     bool supportedSparseMode = (sparseMode == static_cast<int64_t>(LEFT_UP_CAUSAL)) ||
                                  (sparseMode == static_cast<int64_t>(NO_MASK));
-    OPS_ERR_IF(!supportedSparseMode,
-                OPS_REPORT_VECTOR_INNER_ERR(opName, "Sparse Mode is just support LEFT UP CAUSAL and NO MASK."),
+    OPS_ERR_IF(
+        !supportedSparseMode, OPS_REPORT_VECTOR_INNER_ERR(opName, "Sparse Mode is just support LEFT UP CAUSAL and NO MASK."),
                 return false);
     
-    OPS_LOG_D(context_, "attrs: scale_value[%f] input_layout[%s] inner_precise[%d] sparse_mode[%ld].",
+    OPS_LOG_D(context_, 
+        "attrs: scale_value[%f] input_layout[%s] inner_precise[%d] sparse_mode[%ld].",
             scaleValue, inputLayout, implMode, sparseMode);
     return true;
 }
@@ -357,7 +359,7 @@ bool NsaSelectedAttentionTiling::AnalyzeLayout()
 
     size_t layoutLen = strlen(inputLayout);
 
-    OPS_LOG_D(context_, "Get input_layout [%s].", inputLayout);
+    OPS_LOG_D(context_, "Get input_layout " "[%s].", inputLayout);
     OPS_ERR_IF(topkIndicesShape.GetDim(2) != selectedBlockCount,
             OPS_REPORT_VECTOR_INNER_ERR(opName, "topkIndices tail dim[%s] is not equal selected_block_count.", inputLayout), return false);
     OPS_ERR_IF(queryShape.GetDimNum() != layoutLen || keyShape.GetDimNum() != layoutLen || topkIndicesShape.GetDimNum() != layoutLen,
@@ -384,7 +386,7 @@ void NsaSelectedAttentionTiling::GetActualSeqLenData(int64_t inputIdx, std::arra
     }
     auto &actualSeqLenShape = actualSeqLenTensor->GetShape().GetStorageShape();
     if (actualSeqLenShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %ld %ld", templateName, actualSeqLenShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %lu %ld", templateName, actualSeqLenShape.GetDimNum(),
                 actualSeqLenShape.GetDim(0));
         return;
     }
@@ -502,8 +504,8 @@ ge::graphStatus NsaSelectedAttentionTiling::PostTiling()
     size_t *workspaces = context_->GetWorkspaceSizes(1);
     OPS_LOG_D(context_, "[%s] final workspace size:%zu.",
             templateName, workspaces[0]);
-    OPS_LOG_D_FULL(opName, "[%s] tiling data:%s", templateName, GetTilingDataDebugStr().c_str());
-    OPS_LOG_D(context_, "[%s] tiling data size: %zu", templateName, tilingData.GetDataSize());
+    OPS_LOG_D_FULL(opName, "[%s] tiling data:%s.", templateName, GetTilingDataDebugStr().c_str());
+    OPS_LOG_D(context_, "[%s] tiling data size: %zu.", templateName, tilingData.GetDataSize());
     context_->SetTilingKey(GetTilingKey());
     tilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
     context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());

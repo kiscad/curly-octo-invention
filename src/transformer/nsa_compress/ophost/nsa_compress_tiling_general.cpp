@@ -115,7 +115,7 @@ protected:
         }
         auto &actSeqLenShape = actSeqLenTensor->GetShape().GetStorageShape();
         if (actSeqLenShape.GetDimNum() != 1 || actSeqLenShape.GetDim(Zero) == 0) {
-            OPS_LOG_W(context_, "actSeqLenShape is invalid %ld %ld", actSeqLenShape.GetDimNum(),
+            OPS_LOG_W(context_, "actSeqLenShape is invalid %lu %ld", actSeqLenShape.GetDimNum(),
                       actSeqLenShape.GetDim(Zero));
             return false;
         }
@@ -165,14 +165,14 @@ protected:
             aivNum = ascendcPlatform.GetCoreNumAiv();
             ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
         }
-        OPS_LOG_W(context_, "get platform from compileInfo.aivNum(%u) ubSize(%lu).", aivNum, ubSize);
+        OPS_LOG_W(context_, "get platform from compileInfo.aivNum(%u)" " ubSize(%lu).", aivNum, ubSize);
         return ge::GRAPH_SUCCESS;
     };
     // 2、获取INPUT/OUTPUT/ATTR信息
     ge::graphStatus GetShapeAttrsInfo() override
     {
         opName = context_->GetNodeName();
-        OPS_LOG_W_FULL(opName, "TilingContext: %s.", GetTilingContextDebugStr().c_str());
+        OPS_LOG_W_FULL(opName, "TilingContext:" " %s.", GetTilingContextDebugStr().c_str());
         OPS_ERR_IF(CheckContext() != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid context."),
                    return ge::GRAPH_FAILED);
         OPS_ERR_IF(!AnalyzeInputShape() || !AnalyzeAttrs() || !AnalyzeDtype() || !AnalyzeOptionalInput(),
@@ -308,8 +308,7 @@ protected:
     {
         GetDivisors(aivNum); // 求解aivNum的因子
         GetSplitInfo();
-        OPS_LOG_E_IF(NeedUBMemory > static_cast<uint32_t>(ubSize), context_, return ge::GRAPH_FAILED,
-                     "Unable to process current input size and parameters.");
+        OPS_LOG_E_IF(NeedUBMemory > static_cast<uint32_t>(ubSize), context_, return ge::GRAPH_FAILED, "Unable to process current input size and parameters.");
         GetTilingDataInfo();
 
         tilingData.set_InputDtype(inputDtype);

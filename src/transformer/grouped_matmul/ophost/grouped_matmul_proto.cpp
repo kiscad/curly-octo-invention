@@ -333,7 +333,7 @@ static ge::graphStatus GetNumOfInputs(const gert::InferShapeContext* context, si
             res = GRAPH_FAILED;
         }
     }
-    OPS_LOG_I(context->GetNodeName(), "lenGroupList = %lu", lenGroupList);
+    OPS_LOG_I(context->GetNodeName(), "lenGroupList = %ld", lenGroupList);
 
     return res;
 }

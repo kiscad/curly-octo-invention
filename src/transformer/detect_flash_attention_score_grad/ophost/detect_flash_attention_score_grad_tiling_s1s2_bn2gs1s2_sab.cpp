@@ -208,7 +208,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::SetQKVStartIdx() {
     }
     auto &qStartIdxShape = qStartIdxTensor->GetShape().GetStorageShape();
     if (qStartIdxShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]qStartIdxShape is invalid %ld %ld", TEMPLATE_NAME_SAME_AB, qStartIdxShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]qStartIdxShape is invalid %lu %ld", TEMPLATE_NAME_SAME_AB, qStartIdxShape.GetDimNum(),
                   qStartIdxShape.GetDim(0));
         return;
     }
@@ -227,7 +227,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::SetQKVStartIdx() {
     }
     auto &kvStartIdxShape = kvStartIdxTensor->GetShape().GetStorageShape();
     if (kvStartIdxShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]kvStartIdxShape is invalid %ld %ld", TEMPLATE_NAME_SAME_AB, kvStartIdxShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]kvStartIdxShape is invalid %lu %ld", TEMPLATE_NAME_SAME_AB, kvStartIdxShape.GetDimNum(),
                   kvStartIdxShape.GetDim(0));
         return;
     }
@@ -573,7 +573,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::ProcessSparseMo
 void FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::PrintShapeInfo()
 {
     OPS_LOG_I(context_,
-              "FAG s1s2_bn2gs1s2 with shape b[%u] n2[%u] g[%u] s1[%u] s2[%u] d[%u] preToken[%d] nextToken[%d]!",
+              "FAG s1s2_bn2gs1s2 with shape b[%ld] n2[%ld] g[%ld] s1[%ld] s2[%ld] d[%ld] preToken[%ld] nextToken[%ld]!",
               fBaseParams.b, fBaseParams.n2, fBaseParams.g, fBaseParams.s1, fBaseParams.s2, fBaseParams.d,
               fBaseParams.s1Token, fBaseParams.s2Token);
 }
@@ -653,7 +653,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::GetBaseShapeInf
         fBaseParams.s1 = queryShape->GetStorageShape().GetDim(DIM_2);
         fBaseParams.d = queryShape->GetStorageShape().GetDim(DIM_3);
         fBaseParams.s2 = keyShape->GetStorageShape().GetDim(DIM_2);
-        OPS_LOG_D(context_, "inputLayout == BNSD queryShape", "%ld, %ld, %ld, %ld,",
+        OPS_LOG_D(context_, "inputLayout == BNSD queryShape  %ld, %ld, %ld, %ld,",
                   queryShape->GetStorageShape().GetDim(DIM_0), queryShape->GetStorageShape().GetDim(DIM_1),
                   queryShape->GetStorageShape().GetDim(DIM_2), queryShape->GetStorageShape().GetDim(DIM_3));
     } else if (strcmp(inputLayout, "TND") == 0) {

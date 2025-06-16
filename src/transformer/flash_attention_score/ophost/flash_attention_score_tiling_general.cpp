@@ -1089,7 +1089,7 @@ void FlashAttentionScoreTilingBase::GetActualSeqLenData(int64_t inputIdx, std::a
     }
     auto &actualSeqLenShape = actualSeqLenTensor->GetShape().GetStorageShape();
     if (actualSeqLenShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %ld %ld", templateName, actualSeqLenShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %lu %ld", templateName, actualSeqLenShape.GetDimNum(),
                   actualSeqLenShape.GetDim(0));
         return;
     }
@@ -1303,7 +1303,7 @@ SparseEnum FlashAttentionScoreTilingBase::GetPrefixNList(std::ostringstream &fai
 
     auto &prefixShape = prefixN->GetShape().GetStorageShape();
     if (prefixShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %ld.", templateName,
+        OPS_LOG_W(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %lu.", templateName,
                   prefixShape.GetDimNum());
         failReason << "prefixN shape is invalid, DimNum should be 1, but it is " << prefixShape.GetDimNum();
         return SparseEnum::ALL;
@@ -2361,7 +2361,7 @@ void FlashAttentionScoreTilingBase::SetScalarConst()
         }
     }
     OPS_LOG_I(context_, "SetScalarConst_[s1TemplateType: %d, s2TemplateType: %d, dTemplateType: %d]",
-              s1TemplateType, s2TemplateType, dTemplateType);
+              static_cast<int>(s1TemplateType), static_cast<int>(s2TemplateType), static_cast<int>(dTemplateType));
 }
 
 ge::graphStatus FlashAttentionScoreTilingBase::GetWorkspaceSize()

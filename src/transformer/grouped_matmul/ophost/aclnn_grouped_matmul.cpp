@@ -132,8 +132,7 @@ static aclnnStatus CheckShapeSameLengthTensorList(const aclTensorList *tensorLis
     // tensorType[2] indicates whether to verify innerAxisDimId of tensorList1;if so, check if it's less than or equal to 65535.
     if (tensorType[2] == "true" && innerAxisDimId > -1) {
       int64_t innerAxisValue = (*tensorList1)[i]->GetViewShape().GetDim(innerAxisDimId);
-      CHECK_COND(innerAxisValue <= MAX_INNER_AXIS, ACLNN_ERR_PARAM_INVALID,
-                 "Dim %lu value of %s[%lu] should less or equal to 65535, but now is %lu.",
+      CHECK_COND(innerAxisValue <= MAX_INNER_AXIS, ACLNN_ERR_PARAM_INVALID, "Dim %lu value of %s[%lu] should less or equal to 65535, but now is %ld.",
                  dimIds[0], tensorType[0].c_str(), i, innerAxisValue);
     }
     int64_t dimValue2 = (*tensorList2)[i]->GetViewShape().GetDim(dimIds[1]);
@@ -156,8 +155,7 @@ static aclnnStatus CheckShapeDiffLengthTensorList(const aclTensorList *longTenso
   // tensorType[2] indicates whether to verify innerAxisdimId of tensorList1; if so, check if it's less than or equal to 65535.
   if (tensorType[2] == "true" && innerAxisdimId > -1) {
       int64_t dimValue = (*singleTensorList)[0]->GetViewShape().GetDim(innerAxisdimId);
-      CHECK_COND(dimValue <= MAX_INNER_AXIS, ACLNN_ERR_PARAM_INVALID,
-                 "Dim %lu value of %s[0] should less or equal to 65535, but now is %lu.",
+      CHECK_COND(dimValue <= MAX_INNER_AXIS, ACLNN_ERR_PARAM_INVALID, "Dim %ld value of %s[0] should less or equal to 65535, but now is %ld.",
                  innerAxisdimId, tensorType[1].c_str(), dimValue);
     }
   uint64_t groupNum = longTensorList->Size();
@@ -364,8 +362,8 @@ static aclnnStatus CheckGroupListSplitK(const gmm::GroupedMatmulParams &gmmParam
         int64_t xKDimValue = (*gmmParams.x)[i]->GetViewShape().GetDim(1);
         std::string errorMessage = i == 0 ? "groupListOptional[0]" :
           "groupListOptional[" + std::to_string(i) + "] - groupListOptional[" + std::to_string(i - 1) + "]";
-        CHECK_COND(xKDimValue == (*gmmParams.groupListOptional)[i] - preOffset, ACLNN_ERR_PARAM_INVALID,
-                   "x[%lu] dim 1 value %lu should be equal to %s %ld.",
+        CHECK_COND(
+          xKDimValue == (*gmmParams.groupListOptional)[i] - preOffset, ACLNN_ERR_PARAM_INVALID, "x[%lu] dim 1 value %ld should be equal to %s %ld.",
                    i, xKDimValue, errorMessage.c_str(), (*gmmParams.groupListOptional)[i] - preOffset);
         preOffset = (*gmmParams.groupListOptional)[i];
       }
@@ -376,14 +374,14 @@ static aclnnStatus CheckGroupListSplitK(const gmm::GroupedMatmulParams &gmmParam
         int64_t weightKDimValue = (*gmmParams.weight)[i]->GetViewShape().GetDim(0);
         std::string errorMessage = i == 0 ? "groupListOptional[0]" :
           "groupListOptional[" + std::to_string(i) + "] - groupListOptional[" + std::to_string(i - 1) + "]";
-        CHECK_COND(weightKDimValue == (*gmmParams.groupListOptional)[i] - preOffset, ACLNN_ERR_PARAM_INVALID,
-                   "weight[%lu] dim 0 %lu value should be equal to %s %ld.",
+        CHECK_COND(
+          weightKDimValue == (*gmmParams.groupListOptional)[i] - preOffset, ACLNN_ERR_PARAM_INVALID, "weight[%lu] dim 0 %ld value should be equal to %s %ld.",
                    i, weightKDimValue, errorMessage.c_str(), (*gmmParams.groupListOptional)[i] - preOffset);
         preOffset = (*gmmParams.groupListOptional)[i];
       }
     } else {
-      CHECK_COND((*gmmParams.x)[0]->GetViewShape().GetDim(1) == groupListLastValue, ACLNN_ERR_PARAM_INVALID,
-                 "When splited axis is K, the last value of group list(%ld) must equal with x shape[1] (%lu).",
+      CHECK_COND(
+        (*gmmParams.x)[0]->GetViewShape().GetDim(1) == groupListLastValue, ACLNN_ERR_PARAM_INVALID, "When splited axis is K, the last value of group list(%ld) must equal with x shape[1] (%ld).",
                  groupListLastValue, (*gmmParams.x)[0]->GetViewShape().GetDim(1));
     }
   }
@@ -410,8 +408,8 @@ static aclnnStatus CheckGroupListSplitM(const gmm::GroupedMatmulParams &gmmParam
         int64_t xMDimValue = (*gmmParams.x)[i]->GetViewShape().GetDim(0);
         std::string errorMessage = i == 0 ? "groupListOptional[0]" :
           "groupListOptional[" + std::to_string(i) + "] - groupListOptional[" + std::to_string(i - 1) + "]";
-        CHECK_COND(xMDimValue == (*gmmParams.groupListOptional)[i] - preGoupList, ACLNN_ERR_PARAM_INVALID,
-                   "x[%lu] dim 0 value %lu should be equal to %s %ld.",
+        CHECK_COND(
+          xMDimValue == (*gmmParams.groupListOptional)[i] - preGoupList, ACLNN_ERR_PARAM_INVALID, "x[%lu] dim 0 value %ld should be equal to %s %ld.",
                    i, xMDimValue, errorMessage.c_str(), (*gmmParams.groupListOptional)[i] - preGoupList);
         preGoupList = (*gmmParams.groupListOptional)[i];
       }
@@ -422,14 +420,14 @@ static aclnnStatus CheckGroupListSplitM(const gmm::GroupedMatmulParams &gmmParam
         int64_t yMDimValue = (*gmmParams.y)[i]->GetViewShape().GetDim(0);
         std::string errorMessage = i == 0 ? "groupListOptional[0]" :
           "groupListOptional[" + std::to_string(i) + "] - groupListOptional[" + std::to_string(i - 1) + "]";
-        CHECK_COND(yMDimValue == (*gmmParams.groupListOptional)[i] - preGoupList, ACLNN_ERR_PARAM_INVALID,
-                   "y[%lu] dim 0 value %lu should be equal to %s %ld.",
+        CHECK_COND(
+          yMDimValue == (*gmmParams.groupListOptional)[i] - preGoupList, ACLNN_ERR_PARAM_INVALID, "y[%lu] dim 0 value %ld should be equal to %s %ld.",
                    i, yMDimValue, errorMessage.c_str(), (*gmmParams.groupListOptional)[i] - preGoupList);
         preGoupList = (*gmmParams.groupListOptional)[i];
       }
     } else {
-      CHECK_COND((*gmmParams.x)[0]->GetViewShape().GetDim(0) == groupListLastValue, ACLNN_ERR_PARAM_INVALID,
-                 "When splited axis is M, the last value of group list(%ld) must equal with x shape[0] (%lu).",
+      CHECK_COND(
+        (*gmmParams.x)[0]->GetViewShape().GetDim(0) == groupListLastValue, ACLNN_ERR_PARAM_INVALID, "When splited axis is M, the last value of group list(%ld) must equal with x shape[0] (%ld).",
                  groupListLastValue, (*gmmParams.x)[0]->GetViewShape().GetDim(0));
     }
   }
@@ -1193,8 +1191,8 @@ static aclnnStatus CheckTensorListLength(const aclTensorList *tensorList) {
   if (tensorList != nullptr) {
       groupSize = tensorList->Size();
   }
-  CHECK_COND(groupSize <= MAX_GROUP_LIST_SIZE_ARRAY, ACLNN_ERR_PARAM_INVALID,
-             "Length of tensorList should not exceed %ld, but actually got %ld.",
+  CHECK_COND(
+    groupSize <= MAX_GROUP_LIST_SIZE_ARRAY, ACLNN_ERR_PARAM_INVALID, "Length of tensorList should not exceed %ld, but actually got %lu.",
              MAX_GROUP_LIST_SIZE_ARRAY, groupSize);
   return ACLNN_SUCCESS;
 }
@@ -1809,8 +1807,8 @@ aclnnStatus aclnnGroupedMatmulV3GetWorkspaceSize(const aclTensorList *x, const a
              "only surpport x, y, weight not separated case with groupType is 0 on ASCEND310P.");
   CHECK_COND(PreCheckGroupType(splitItem, groupType) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "PreCheckGroupType failed, groupType is invalid.");
-  CHECK_COND(groupListOptional == nullptr || groupListOptional->GetViewShape().GetDimNum() == 1,
-             ACLNN_ERR_PARAM_INVALID, "When groupList type is tensor, groupList dim only support 1, but now is %ld.",
+  CHECK_COND(
+    groupListOptional == nullptr || groupListOptional->GetViewShape().GetDimNum() == 1, ACLNN_ERR_PARAM_INVALID, "When groupList type is tensor, groupList dim only support 1, but now is %lu.",
              groupListOptional->GetViewShape().GetDimNum());
   return aclnnGroupedMatmulGetWorkspaceSizeCommon(x, weight, biasOptional, scaleOptional, offsetOptional,
                                                   antiquantScaleOptional, antiquantOffsetOptional, nullptr, nullptr,

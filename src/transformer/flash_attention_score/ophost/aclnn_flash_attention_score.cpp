@@ -442,7 +442,7 @@ static aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, c
     if ((actualSeqQLenOptional != nullptr && actualSeqKvLenOptional != nullptr) && 
                     (actualSeqQLenOptional->Size() > 2048 || actualSeqKvLenOptional->Size() > 2048)) {
         OP_LOGW("The input parameter exceeds the operator range, unknown risks exist: " 
-               "actualSeqQLen size and actualSeqKvLen size must <= 2048, but got %ld.", actualSeqQLenOptional->Size());
+               "actualSeqQLen size and actualSeqKvLen size must <= 2048, but got %lu.", actualSeqQLenOptional->Size());
     }
 
     if (shapeInfo.axes.n2 == 0 || shapeInfo.axes.d == 0) {

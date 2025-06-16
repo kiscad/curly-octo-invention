@@ -153,8 +153,8 @@ static bool GetEmptyArgs(EmptyArgs &emptyArgs, gert::TilingContext *context, con
     OPS_ERR_IF((coreNum <= 0),
                 OPS_REPORT_VECTOR_INNER_ERR(context, "platform info is invalid, coreNum=%u.", coreNum), return false);
     auto kernelType = context->GetInputDesc(KEY_INPUT_INDEX)->GetDataType();
-    OPS_ERR_IF((kernelType != ge::DT_FLOAT16 && kernelType != ge::DT_FLOAT && kernelType != ge::DT_BF16),
-                OPS_REPORT_VECTOR_INNER_ERR(context, "kernelType is invalid, kernelType is %u.", kernelType),
+    OPS_ERR_IF(
+        (kernelType != ge::DT_FLOAT16 && kernelType != ge::DT_FLOAT && kernelType != ge::DT_BF16), OPS_REPORT_VECTOR_INNER_ERR(context, "kernelType is invalid, kernelType is %d.", kernelType),
                 return false);
     uint32_t kernelTypeSize = ge::GetSizeByDataType(kernelType);
     OPS_ERR_IF((kernelTypeSize <= 0),

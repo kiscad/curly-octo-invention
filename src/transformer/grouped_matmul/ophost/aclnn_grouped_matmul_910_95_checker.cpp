@@ -323,8 +323,8 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckInt8QuantParams() const
     CHECK_RET(CheckNonGroupQuantShape() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     if (gmmParams_.perTokenScaleOptional != nullptr) {
-        CHECK_COND((*gmmParams_.perTokenScaleOptional)[0]->GetViewShape().GetDimNum() == 1, ACLNN_ERR_PARAM_INVALID,
-                   "In int8 quant case, the dim num of perTokenScaleOptional should be 1, but actual dim num is %ld",
+        CHECK_COND(
+            (*gmmParams_.perTokenScaleOptional)[0]->GetViewShape().GetDimNum() == 1, ACLNN_ERR_PARAM_INVALID, "In int8 quant case, the dim num of perTokenScaleOptional should be 1, but actual dim num is %lu",
                    (*gmmParams_.perTokenScaleOptional)[0]->GetViewShape().GetDimNum());
         auto perTokenMDim = (*gmmParams_.perTokenScaleOptional)[0]->GetViewShape().GetDim(0);
         CHECK_COND(perTokenMDim == (*gmmParams_.x)[0]->GetViewShape().GetDim(0), ACLNN_ERR_PARAM_INVALID,

@@ -553,9 +553,8 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                   (tempQ->GetStorageShape().GetDim(1) != tempOut->GetStorageShape().GetDim(2)) || // S
                                   (tempN != tempOut->GetStorageShape().GetDim(0)) || // N
                                   (tempD != tempOut->GetStorageShape().GetDim(3));   // D
-            OPS_ERR_IF(inOutShapeFlag,
-                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-                                            "Layout is BSH_NBSD and Query shape size[%ld, %ld, %ld], numheads[%d] does NOT match "
+            OPS_ERR_IF(
+                inOutShapeFlag, OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is BSH_NBSD and Query shape size[%ld, %ld, %ld], numheads[%u] does NOT match "
                                             "Attention Out shape size[%ld, %ld, %ld, %ld]!",
                                             tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1),
                                             tempQ->GetStorageShape().GetDim(2), tempN,
@@ -702,7 +701,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
             usingIFA = true;
         }
         OPS_LOG_I(context->GetNodeName(),
-                "usingFIA is %d with inputLayoutStr[%s], Qblocksize[%d], (qRope != nullptr)[%d]",
+                "usingFIA is %d with inputLayoutStr[%s], Qblocksize[%ld], (qRope != nullptr)[%d]",
                 usingIFA, inputLayoutStr.c_str(), s, qRope != nullptr);
     }
     

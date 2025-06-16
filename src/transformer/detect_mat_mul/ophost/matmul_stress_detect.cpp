@@ -45,7 +45,7 @@ static const aclTensor *DetectMatMulCommon(const aclTensor *x1, const aclTensor 
   uint32_t execMode = enableHf32 ? static_cast<uint32_t>(OpExecMode::OP_EXEC_MODE_HF32) : 0U;
   ret = ADD_TO_LAUNCHER_LIST_AICORE(DetectMatMul, OP_INPUT(x1, x2, bias, offsetW), OP_OUTPUT(mm_out),
                                     OP_ATTR(transposeX1, transposeX2, offsetX, enableHf32), OP_MODE(execMode));
-  OP_LOGD("ADD_TO_LAUNCHER_LIST_AICORE ret: %u", ret);
+  OP_LOGD("ADD_TO_LAUNCHER_LIST_AICORE ret: %d", ret);
   OP_CHECK_ADD_TO_LAUNCHER_LIST_AICORE(ret != ACLNN_SUCCESS, return nullptr, "Add to launcher list aicore failed.");
   return mm_out;
 }

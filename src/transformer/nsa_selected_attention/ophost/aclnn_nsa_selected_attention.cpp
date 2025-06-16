@@ -153,7 +153,7 @@ aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, const ac
     if ((actualSeqQLenOptional != nullptr && actualSeqKvLenOptional != nullptr) && 
                     (actualSeqQLenOptional->Size() > 3 * 1024 || actualSeqKvLenOptional->Size() > 3 * 1024)) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, 
-                "actualSeqQLen size and actualSeqKvLen size must <= 3072, but got %ld ", actualSeqQLenOptional->Size());
+                "actualSeqQLen size and actualSeqKvLen size must <= 3072, but got %lu ", actualSeqQLenOptional->Size());
         return ACLNN_ERR_PARAM_INVALID;
     }
 
@@ -166,7 +166,8 @@ aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, const ac
         return ACLNN_ERR_PARAM_INVALID;
     }
 
-    OP_LOGD("Analysis input success. Analysis result: [needReshape]: %d, [needPad]: %d, [padNum]: %lu,"
+    OP_LOGD("Analysis input success. Analysis result: " 
+            "[needReshape]: %d, [needPad]: %d, [padNum]: %lu,"
             "[needTranspose]: %d.",
             shapeInfo.needReshape, shapeInfo.needPad, shapeInfo.padNum, shapeInfo.needTranspose);
     return ACLNN_SUCCESS;

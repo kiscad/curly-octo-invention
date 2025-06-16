@@ -271,7 +271,7 @@ if (actualLenData != nullptr) {
         OPS_ERR_IF(
             actLen < 0, // actualKVSeqLengths必须大于0
             OPS_LOG_E(context_->opName,
-                    "the value of actual_seq_lengths[%u] must be greater than or equal to 0, but it is %ld", i,
+                    "the value of actual_seq_lengths[%d] must be greater than or equal to 0, but it is %ld", i,
                     actLen),
             return ge::GRAPH_FAILED);
         maxActualseq_ =
@@ -651,7 +651,7 @@ ge::graphStatus NsaSelectTiling::GenTilingKey()
 
     context_->tilingKey = layoutVal + inputQVal;
 
-    OPS_LOG_D(context_->opName, "Nsa select tilingKey: %llu", context_->tilingKey);
+    OPS_LOG_D(context_->opName, "Nsa select tilingKey: %lu", context_->tilingKey);
 
     return ge::GRAPH_SUCCESS;
 }

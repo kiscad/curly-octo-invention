@@ -40,7 +40,7 @@ uint64_t NsaSelectedAttentionGradTiling::GetTilingKey() const
     if (tmpData.attenEnable) {
         tilingKey += 2;
     }
-    OPS_LOG_I(context_, "NsaSelectedAttentionGrad DoTiling success, tilingkey is %lu.", tilingKey);
+    OPS_LOG_I(context_, "NsaSelectedAttentionGrad DoTiling success, tilingkey is" " %lu.", tilingKey);
     return tilingKey;
 }
 
@@ -50,7 +50,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetPlatformInfo()
     uint64_t l2CacheSize;
     if (platformInfoPtr == nullptr) {
         auto compileInfoPtr = reinterpret_cast<const NsaSelectedAttentionGradCompileInfo *>(context_->GetCompileInfo());
-        OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context_, "compile_info is null"),
+        OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context_, "compile_info is null."),
                    return ge::GRAPH_FAILED);
         aicoreParams_.blockDim = compileInfoPtr->aivNum;
         aicoreParams_.aicNum = compileInfoPtr->aicNum;
@@ -191,7 +191,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoOpTiling()
 
 void NsaSelectedAttentionGradTiling::PrintShapeInfo()
 {
-    OPS_LOG_I(context_, "NsaSelectedAttentionGrad with shape b[%u] n2[%u] g[%u] s1[%u] s2[%u] d[%u]!",
+    OPS_LOG_I(context_, "NsaSelectedAttentionGrad with shape b[%ld] n2[%ld] g[%ld] s1[%ld] s2[%ld] d[%ld]!",
               tilingData.opInfo.get_B(), tilingData.opInfo.get_N2(), tilingData.opInfo.get_G(),
               tilingData.opInfo.get_S1(), tilingData.opInfo.get_S2(), tilingData.opInfo.get_D());
 }
@@ -325,8 +325,8 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetWorkspaceSize()
 
     // Tiling传递的内存大小、起始地址，统一为字节数，单位为B
     auto blockdim = CalcTschBlockDim(launchBlockDims, aicoreParams_.aicNum, aicoreParams_.blockDim);
-    OPS_ERR_IF(blockdim == 0,
-               OPS_REPORT_VECTOR_INNER_ERR(context_, "blockdim is 0, aicNum is %lu, aivNum is %lu.",
+    OPS_ERR_IF(
+        blockdim == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "blockdim is 0, aicNum is %lu, aivNum is %lu.",
                                            aicoreParams_.aicNum, aicoreParams_.blockDim),
                return ge::GRAPH_FAILED);
     context_->SetBlockDim(blockdim);
@@ -517,7 +517,8 @@ ge::graphStatus NsaSelectedAttentionGradTiling::SetBaseInfo(const gert::Shape &q
     tmpData.s2 = tilingData.opInfo.get_S2();
 
     auto ret = CheckDtypeValid(context_);
-    OPS_ERR_IF(ret != ge::GRAPH_SUCCESS, OPS_LOG_W(context_, "dtype is invalid."), return ret);
+    OPS_ERR_IF(
+        ret != ge::GRAPH_SUCCESS, OPS_LOG_W(context_, "dtype is invalid."), return ret);
 
     return CheckTndShapeValid(context_, tmpData.t1, dimN1, tmpData.d);
 }
@@ -540,7 +541,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetBaseShapeInfo()
 
     auto ret = IsSameShape(kShape, vShape);
     OPS_ERR_IF(
-        !ret, OPS_REPORT_VECTOR_INNER_ERR(context_, "NsaSelectedAttentionGrad different shape keyShape and valueShape"),
+        !ret, OPS_REPORT_VECTOR_INNER_ERR(context_, "NsaSelectedAttentionGrad different shape keyShape and valueShape."),
         return ge::GRAPH_FAILED);
     tmpData.dataTypeSize = FLOAT_PRECISION_SIZE;
     tmpData.queryType = static_cast<uint32_t>(context_->GetInputDesc(QUERY)->GetDataType());

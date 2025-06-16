@@ -200,7 +200,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::DecideBranch()
     tmpData_.queryType = static_cast<uint32_t>(context_->GetInputDesc(QUERY)->GetDataType());
 
     tmpData_.calcMode = HIGH_PRECISION_0;
-    OPS_LOG_D(context_, "calcMode is %d", tmpData_.calcMode);
+    OPS_LOG_D(context_, "calcMode is %u", tmpData_.calcMode);
 
     // assgin params
     if (tmpData_.queryType == ge::DT_FLOAT16) {
@@ -302,7 +302,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::SetQKVStartIdx() {
     }
     auto &qStartIdxShape = qStartIdxTensor->GetShape().GetStorageShape();
     if (qStartIdxShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]qStartIdxShape is invalid %ld %ld", templateNameBn2, qStartIdxShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]qStartIdxShape is invalid %lu %ld", templateNameBn2, qStartIdxShape.GetDimNum(),
                   qStartIdxShape.GetDim(0));
         return;
     }
@@ -321,7 +321,7 @@ void FlashAttentionScoreGradTilingS1s2Bn2::SetQKVStartIdx() {
     }
     auto &kvStartIdxShape = kvStartIdxTensor->GetShape().GetStorageShape();
     if (kvStartIdxShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]kvStartIdxShape is invalid %ld %ld", templateNameBn2, kvStartIdxShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]kvStartIdxShape is invalid %lu %ld", templateNameBn2, kvStartIdxShape.GetDimNum(),
                   kvStartIdxShape.GetDim(0));
         return;
     }
@@ -473,7 +473,7 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::SparseTokenProcess()
             td_.opInfo.set_isSparse(1);
         } else {
             OPS_LOG_I(context_,
-                      "FAG S1s2Bn2 sparseMode[%d] with s1[%u] s2[%u] preToken[%d] nextToken[%d] is not support!",
+                      "FAG S1s2Bn2 sparseMode[%d] with s1[%ld] s2[%ld] preToken[%d] nextToken[%d] is not support!",
                       sparseMode, td_.opInfo.get_S1(), td_.opInfo.get_S2(), preTokens, nextTokens);
         }
         return false;
@@ -491,7 +491,7 @@ bool FlashAttentionScoreGradTilingS1s2Bn2::SparseTokenProcess()
             (preTokens + nextTokens) < 0) {
             OPS_LOG_W(context_,
                       "FAG S1s2Bn2 sparseMode is band, but preToken[%d] or nextToken[%d] is invalid "
-                      "with s1[%u] s2[%u]!",
+                      "with s1[%ld] s2[%ld]!",
                       preTokens, nextTokens, td_.opInfo.get_S1(), td_.opInfo.get_S2());
             return false;
         }
@@ -1043,7 +1043,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoBlockTiling()
               td_.opInfo.get_usedCoreNum());
     for (uint32_t i = 0; i < td_.opInfo.get_usedCoreNum(); i++) {
         OPS_LOG_D(context_->GetNodeName(),
-                  "FlashAttentionScoreGradTilingS1s2Bn2 splite B*N2 CoreIdx: %u begin: %u end: %u.", i,
+                  "FlashAttentionScoreGradTilingS1s2Bn2 splite B*N2 CoreIdx: %u begin: %ld end: %ld.", i,
                   td_.tndSplitCoreParams.get_bN2idxStarts()[i], td_.tndSplitCoreParams.get_bN2idxEnds()[i]);
     }
 
@@ -1095,7 +1095,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2::DoOpTiling()
 
 void FlashAttentionScoreGradTilingS1s2Bn2::PrintShapeInfo()
 {
-    OPS_LOG_I(context_, "FAG S1s2Bn2 with shape b[%u] n2[%u] g[%u] s1[%u] s2[%u] d[%u] preToken[%d] nextToken[%d]!",
+    OPS_LOG_I(context_, "FAG S1s2Bn2 with shape b[%ld] n2[%ld] g[%ld] s1[%ld] s2[%ld] d[%ld] preToken[%ld] nextToken[%ld]!",
               td_.opInfo.get_B(), td_.opInfo.get_N2(), td_.opInfo.get_G(), td_.opInfo.get_S1(), td_.opInfo.get_S2(),
               td_.opInfo.get_D(), td_.opInfo.get_preTokens(), td_.opInfo.get_nextTokens());
 }

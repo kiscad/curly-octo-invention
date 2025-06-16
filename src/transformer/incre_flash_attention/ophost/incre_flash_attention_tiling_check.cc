@@ -110,12 +110,12 @@ ge::graphStatus IFATiling::CheckInputParameterFormat()
     auto kFormat = context_->key.desc->GetOriginFormat();
     auto vFormat = context_->value.desc->GetOriginFormat();
 
-    OPS_ERR_IF((!IsSupportFormat(qFormat)),
-               OPS_LOG_E(context_->opName, "Query format %u should be ND/NCHW/NHWC/NCDHW", qFormat), return ge::GRAPH_FAILED);
-    OPS_ERR_IF((!IsSupportFormat(kFormat)),
-               OPS_LOG_E(context_->opName, "Key format %u should be ND/NCHW/NHWC/NCDHW", kFormat), return ge::GRAPH_FAILED);
-    OPS_ERR_IF((!IsSupportFormat(vFormat)),
-               OPS_LOG_E(context_->opName, "Value format %u should be ND/NCHW/NHWC/NCDHW", vFormat), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(
+        (!IsSupportFormat(qFormat)), OPS_LOG_E(context_->opName, "Query format %d should be ND/NCHW/NHWC/NCDHW", qFormat), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(
+        (!IsSupportFormat(kFormat)), OPS_LOG_E(context_->opName, "Key format %d should be ND/NCHW/NHWC/NCDHW", kFormat), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(
+        (!IsSupportFormat(vFormat)), OPS_LOG_E(context_->opName, "Value format %d should be ND/NCHW/NHWC/NCDHW", vFormat), return ge::GRAPH_FAILED);
     if(context_->attenMask.desc != nullptr){
         auto mFormat = context_->attenMask.desc->GetOriginFormat();
         OPS_ERR_IF((!IsSupportFormat(mFormat)),
@@ -200,13 +200,11 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits()
         OPS_LOG_E(context_->opName, "IFA not support qkv datatype all int8."), return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(
-        ((inputQType_ == ge::DT_FLOAT16) && (inputKvType_ != ge::DT_FLOAT16 && inputKvType_ != ge::DT_INT8 && inputKvType_ != ge::DT_INT4)),
-        OPS_LOG_E(context_->opName, "when input Q type is fp16, KV type %u should be fp16 or int8 or int4", inputKvType_),
+        ((inputQType_ == ge::DT_FLOAT16) && (inputKvType_ != ge::DT_FLOAT16 && inputKvType_ != ge::DT_INT8 && inputKvType_ != ge::DT_INT4)), OPS_LOG_E(context_->opName, "when input Q type is fp16, KV type %d should be fp16 or int8 or int4", inputKvType_),
         return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(
-        ((inputQType_ == ge::DT_BF16) && (inputKvType_ != ge::DT_BF16 && inputKvType_ != ge::DT_INT8 && inputKvType_ != ge::DT_INT4)),
-        OPS_LOG_E(context_->opName, "when input Q type is bf16, KV type %u should be bf16 or int8 or int4", inputKvType_),
+        ((inputQType_ == ge::DT_BF16) && (inputKvType_ != ge::DT_BF16 && inputKvType_ != ge::DT_INT8 && inputKvType_ != ge::DT_INT4)), OPS_LOG_E(context_->opName, "when input Q type is bf16, KV type %d should be bf16 or int8 or int4", inputKvType_),
         return ge::GRAPH_FAILED);
 
     if (pageAttentionFlag_) {
@@ -324,7 +322,7 @@ ge::graphStatus IFATiling::CheckKVShape(const size_t &size, const gert::StorageS
         keyTensorInList->GetStorageShape().GetDim(0) != 1,
         OPS_LOG_E(
             context_->opName,
-            "IFA check input param failed, b of tensor in tensor list should be 1, now b is: %ld, list index: %ld",
+            "IFA check input param failed, b of tensor in tensor list should be 1, now b is: %ld, list index: %lu",
             keyTensorInList->GetStorageShape().GetDim(0), size),
         return ge::GRAPH_FAILED);
     if (CheckKVHeadNum(keyTensorInList) != ge::GRAPH_SUCCESS ||
@@ -1149,8 +1147,7 @@ ge::graphStatus IFATiling::CheckMlaQueryRope()
     auto qRopeShape = context_->queryRope.tensor->GetStorageShape();
 
     auto qShape = context_->query.shape->GetStorageShape();
-    OPS_ERR_IF(qRopeShape.GetDimNum() != qShape.GetDimNum(),
-        OPS_LOG_E(context_->opName, "queryRope(%ld) and query(%ld) dimensions must be the same.",
+    OPS_ERR_IF(qRopeShape.GetDimNum() != qShape.GetDimNum(), OPS_LOG_E(context_->opName, "queryRope(%lu) and query(%lu) dimensions must be the same.",
                   qRopeShape.GetDimNum(), qShape.GetDimNum()),
         return ge::GRAPH_FAILED);
 
@@ -1262,8 +1259,8 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
         OPS_LOG_E(context_->opName, "KeyRope(%ld) and Key(%ld) must have same BlockNum", keyRopeShape.GetDim(0),
                   keyShape.GetDim(0)),
         return ge::GRAPH_FAILED);
-    OPS_ERR_IF(keyRopeShape.GetDimNum() != keyShape.GetDimNum(),
-        OPS_LOG_E(context_->opName, "KeyRope(%ld) and Key(%ld) dimensions must be the same.", keyRopeShape.GetDimNum(),
+    OPS_ERR_IF(
+        keyRopeShape.GetDimNum() != keyShape.GetDimNum(), OPS_LOG_E(context_->opName, "KeyRope(%lu) and Key(%lu) dimensions must be the same.", keyRopeShape.GetDimNum(),
                   keyShape.GetDimNum()),
         return ge::GRAPH_FAILED);
 

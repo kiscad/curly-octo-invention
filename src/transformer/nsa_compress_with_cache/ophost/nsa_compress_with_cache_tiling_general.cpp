@@ -125,7 +125,7 @@ protected:
         OPS_ERR_IF(actSeqLenType != ACT_SEQ_TYPE_COUNT,
                    OPS_REPORT_VECTOR_INNER_ERR(opName, "attrs: actSeqLenType only support 1 now"), return false);
 
-        OPS_LOG_D(context_, "attrs: compressBlockSize[%ld] compressStride[%ld] actSeqLenType[%ld] pageBlockSize[%ld].",
+        OPS_LOG_D(context_, "attrs: compressBlockSize[%u] compressStride[%u] actSeqLenType[%u] pageBlockSize[%u].",
                   compressBlockSize, compressStride, actSeqLenType, pageBlockSize);
         return true;
     }
@@ -215,7 +215,7 @@ protected:
         }
         auto &actSeqLenShape = actSeqLenTensor->GetShape().GetStorageShape();
         if (actSeqLenShape.GetDimNum() != 1) {
-            OPS_LOG_W(context_, "[%s]actSeqLenShape is invalid %ld %ld", opName, actSeqLenShape.GetDimNum(),
+            OPS_LOG_W(context_, "[%s]actSeqLenShape is invalid %lu %ld", opName, actSeqLenShape.GetDimNum(),
                       actSeqLenShape.GetDim(0));
             return;
         }

@@ -304,7 +304,7 @@ ge::graphStatus NsaCompressAttentionTilingBase::CheckContext()
 ge::graphStatus NsaCompressAttentionTilingBase::GetShapeAttrsInfo()
 {
     opName = context_->GetNodeName();
-    OPS_LOG_D_FULL(opName, "TilingContext: %s.", GetTilingContextDebugStr().c_str());
+    OPS_LOG_D_FULL(opName, "TilingContext: " "%s.", GetTilingContextDebugStr().c_str());
     OPS_ERR_IF(CheckContext() != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid context."),
                return ge::GRAPH_FAILED);
 
@@ -333,7 +333,7 @@ ge::graphStatus NsaCompressAttentionTilingBase::GetShapeAttrsInfo()
     inputParams.set_scaleValue(scaleValue);
     inputParams.set_alignedS2(alignedS2);
     inputParams.set_selectBlockCount(selectBlockCount);
-    OPS_LOG_D(context_, "input params: bn2gs1s2d[%ld, %ld, %ld, %ld, %ld, %ld], scaleValue[%f],"
+    OPS_LOG_D(context_, "input params: bn2gs1s2d" "[%ld, %ld, %ld, %ld, %ld, %ld], scaleValue[%f],"
               "alignedS2:%ld, selectBlockCount:%ld.", bSize, n2Size, gSize, s1Size, s2Size,
               dSize, scaleValue, alignedS2, selectBlockCount);
 
@@ -446,7 +446,7 @@ bool NsaCompressAttentionTilingBase::AnalyzeAttrs()
     selectBlockCount = *selectBlockCountPtr;
 
     OPS_ERR_IF(n1Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "Head num is zero."), return false);
-    OPS_LOG_D(context_, "attrs: scale_value[%f] head_num[%ld] input_layout[%s] sparse_mode[%ld], select_block_count[%ld].",
+    OPS_LOG_D(context_, "attrs: scale_value[%f]" " head_num[%ld] input_layout[%s] sparse_mode[%ld], select_block_count[%ld].",
               scaleValue, n1Size, inputLayout, sparseMode, selectBlockCount);
     return true;
 }
@@ -458,7 +458,7 @@ bool NsaCompressAttentionTilingBase::AnalyzeLayout()
     auto &valueShape = context_->GetInputShape(2)->GetStorageShape();
 
     size_t layoutLen = strlen(inputLayout);
-    OPS_LOG_D(context_, "Get input_layout [%s].", inputLayout);
+    OPS_LOG_D(context_, "Get input_layout" " [%s].", inputLayout);
     OPS_ERR_IF(!Analyze3DimLayout(queryShape, keyShape, valueShape, layoutLen) ||
                 !Analyze4DimLayout(queryShape, keyShape, valueShape, layoutLen),
                OPS_REPORT_VECTOR_INNER_ERR(opName, "Get unsupported layout: %s", inputLayout), return false);
@@ -482,7 +482,7 @@ void NsaCompressAttentionTilingBase::GetActualSeqLenData(int64_t inputIdx, std::
     }
     auto &actualSeqLenShape = actualSeqLenTensor->GetShape().GetStorageShape();
     if (actualSeqLenShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %ld %ld", templateName, actualSeqLenShape.GetDimNum(),
+        OPS_LOG_W(context_, "[%s]actualSeqLenShape is invalid %lu %ld", templateName, actualSeqLenShape.GetDimNum(),
                   actualSeqLenShape.GetDim(0));
         return;
     }
@@ -644,10 +644,10 @@ ge::graphStatus NsaCompressAttentionTilingBase::PostTiling()
     context_->SetBlockDim(blockDim);
     size_t *workspaces = context_->GetWorkspaceSizes(1);
 
-    OPS_LOG_D(context_, "[%s] final workspace size:%zu.",
+    OPS_LOG_D(context_, "[%s] final workspace size: %zu.",
               templateName, workspaces[0]);
-    OPS_LOG_D_FULL(opName, "[%s] tiling data:%s", templateName, GetTilingDataDebugStr().c_str());
-    OPS_LOG_D(context_, "[%s] tiling data size: %zu", templateName, tilingData.GetDataSize());
+    OPS_LOG_D_FULL(opName, "[%s] tiling data:%s.", templateName, GetTilingDataDebugStr().c_str());
+    OPS_LOG_D(context_, "[%s] tiling data size: %zu.", templateName, tilingData.GetDataSize());
 
     return ge::GRAPH_SUCCESS;
 }
@@ -867,8 +867,8 @@ protected:
         auto &inputParams = tilingData.inputParams;
         accumS1BlockNum = 0;
         for (int64_t i = 0; i < bSize; i++) {
-            OPS_LOG_D(context_, "[%s]actualSeqLenData data %ld is %ld.", templateName, i, actualSeqLenData[i]);
-            OPS_LOG_D(context_, "[%s]actualSeqLenKvData data %ld is %ld.", templateName, i, actualSeqLenKvData[i]);
+            OPS_LOG_D(context_, "[%s]" "actualSeqLenData data %ld is %ld.", templateName, i, actualSeqLenData[i]);
+            OPS_LOG_D(context_, "[%s]" "actualSeqLenKvData data %ld is %ld.", templateName, i, actualSeqLenKvData[i]);
             accumS1BlockNum += CeilDivision(actualSeqLenData[i], s1BasicBlock);
         }
         int64_t totalSize = accumS1BlockNum * inputParams.get_n2Size();

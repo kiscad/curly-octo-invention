@@ -316,8 +316,8 @@ public:
         auto attenMaskDesc = context_->GetOptionalInputDesc(ATTEN_MASK);
         if (attenMaskDesc != nullptr) {
             auto attenMaskDtype = attenMaskDesc->GetDataType();
-            OPS_ERR_IF((attenMaskDtype != ge::DT_BOOL && attenMaskDtype != ge::DT_UINT8),
-                        OPS_LOG_W(context_, "AttenMaskDtype(%u) is not bool or uint8.", attenMaskDtype),
+            OPS_ERR_IF(
+                (attenMaskDtype != ge::DT_BOOL && attenMaskDtype != ge::DT_UINT8), OPS_LOG_W(context_, "AttenMaskDtype(%d) is not bool or uint8.", attenMaskDtype),
                         return ge::GRAPH_PARAM_INVALID);
         }
         auto ret = MakeAttenMaskShapeDims();
@@ -1129,7 +1129,7 @@ public:
         workspaceSize_ = sysLen + dropOutWorkspaceLen + mm1WorkspaceLen + mm2WorkspaceLen + dqWorkspaceLen +
                          dkWorkspaceLen + dropGmWorkspaceLen + mulGmWorkspaceLen;
 
-        OPS_LOG_D(context_, "Calc workspace size: workspaceSize is %lu, mm1WorkspaceLen is %u.", workspaceSize_,
+        OPS_LOG_D(context_, "Calc workspace size: workspaceSize is %lu, mm1WorkspaceLen is %lu.", workspaceSize_,
                   mm1WorkspaceLen);
         td_.opInfo.set_mm1WorkspaceLen(mm1WorkspaceLen);
         td_.opInfo.set_mm2WorkspaceLen(mm2WorkspaceLen);

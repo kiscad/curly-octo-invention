@@ -430,7 +430,7 @@ void GroupedWeightQuantBatchMatmulTiling::PrintInputParam(const gert::TilingCont
 {
     OPS_LOG_I(context->GetNodeName(),
               "Input params: coreNum: %u, gmm groupNum: %u, groupType: %d, groupListType: %u, splitItem: %ld, "
-              "antiquant-groupSize: %u, mSize: %lu, kSize: %lu, nSize: %lu, nSizeOri: %ld, transA: %s, transB: %s, "
+              "antiquant-groupSize: %u, mSize: %lu, kSize: %lu, nSize: %lu, nSizeOri: %lu, transA: %s, transB: %s, "
               "isSingleX: %s, isSingleWeight: %s, isSingleY: %s, hasBias: %s, weightNzFlag: %s, hasAntiquantOffset: "
               "%s, xDtype: %s, weightDtype: %s",
               coreNum_, groupNum_, static_cast<int8_t>(groupType_), groupListType_, splitItem_, groupSize_, mSize_,
