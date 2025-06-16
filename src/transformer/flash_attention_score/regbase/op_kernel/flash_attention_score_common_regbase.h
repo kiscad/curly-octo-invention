@@ -48,55 +48,6 @@ __aicore__ inline constexpr MatmulConfig GetFACustomCfg(bool enableSetTail = tru
     return mmCfg;
 }
 
-constexpr MatmulConfig CFG_SAMEAB_OPT = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 128, 128, 128, 128, 128, 128);
-
-constexpr MatmulConfig CFG_SAMEB_OPT = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 128, 128, 128, 128, 128, 128);
-
-constexpr MatmulConfig CFG_SAMEAB_OPT_D64_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 128, 128, 64, 128, 128, 64, true);
-
-constexpr MatmulConfig CFG_SAMEB_OPT_D64_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 128, 64, 128, 128, 64, 128, true);
-
-constexpr MatmulConfig CFG_SAMEAB_OPT_D80_S1S2_64_64_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 64, 64, 80, 64, 64, 80, true);
-
-constexpr MatmulConfig CFG_SAMEB_OPT_D80_S1S2_64_64_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 64, 80, 64, 64, 80, 64, true);
-
-constexpr MatmulConfig CFG_SAMEAB_OPT_D80_S1S2_128_128_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 128, 128, 80, 128, 128, 80, true);
-
-constexpr MatmulConfig CFG_SAMEB_OPT_D80_S1S2_128_128_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 128, 80, 128, 128, 80, 128, true);
-
-constexpr MatmulConfig CFG_SAMEAB_OPT_D96_S1S2_128_128_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 128, 128, 96, 128, 128, 96, true);
-
-constexpr MatmulConfig CFG_SAMEB_OPT_D96_S1S2_128_128_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 128, 96, 128, 128, 96, 128, true);
-
-constexpr MatmulConfig CFG_SAMEAB_OPT_D80_S1S2_256_16_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 128*1024/*sharedC1BufferSize*/, 256, 16, 80, 256, 16, 80, true);
-
-constexpr MatmulConfig CFG_SAMEB_OPT_D80_S1S2_256_16_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 128*1024/*sharedC1BufferSize*/, 256, 80, 16, 256, 80, 16, true);
-
-constexpr MatmulConfig CFG_SAMEAB_OPT_D96_S1S2_16_16_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 16, 16, 96, 16, 16, 96, true);
-
-constexpr MatmulConfig CFG_SAMEB_OPT_D96_S1S2_16_16_TAIL = GetFACustomCfg(
-    true, IterateMode::ITERATE_MODE_ALL, true, 64*1024/*sharedC1BufferSize*/, 16, 96, 16, 16, 96, 16, true);
-
-/* ======================================DN高轴reduce场景====================================== */
-constexpr MatmulConfig CFG_SAMEAB_OPT_DN_D64 = GetFACustomCfg(
-    false, IterateMode::ITERATE_MODE_ALL, true, 128*1024/*sharedC1BufferSize*/, 256, 128, 64, 256, 128, 64, true);
-
-constexpr MatmulConfig CFG_SAMEB_OPT_DN_D64 = GetFACustomCfg(
-    false, IterateMode::ITERATE_MODE_ALL, true, 128*1024/*sharedC1BufferSize*/, 128, 64, 256, 128, 64, 128, true);
-
 constexpr uint64_t BLOCK_BYTE = 32;
 constexpr int32_t SOFTMAX_M_ALIGNED_SIZE = 8;
 constexpr int32_t SOFTMAX_K_ALIGNED_SIZE = 64;

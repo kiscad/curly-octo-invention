@@ -61,7 +61,11 @@ __aicore__ constexpr MatmulConfig GetMm1Cfg(
     if (dTemplateType == DTemplateType::Aligned64 && s2TemplateType == S2TemplateType::Aligned256 &&
         s1TemplateType == S1TemplateType::Aligned128 && pseMode == PseTypeEnum::PSE_NONE_TYPE &&
         !hasAtten && !hasDrop) {
-        return CFG_SAMEAB_OPT_DN_D64;
+        // DN高轴reduce场景 SAMEAB场景
+        return GetFACustomCfg(
+            false, IterateMode::ITERATE_MODE_ALL, true/*isC1Shared*/, L0C_SHARED_SIZE_128K/*sharedC1BufferSize*/,
+            (uint16_t)s2TemplateType, (uint16_t)s1TemplateType, (uint16_t)dTemplateType,
+            (uint16_t)s2TemplateType, (uint16_t)s1TemplateType, (uint16_t)dTemplateType, true);
     }
     if ((uint16_t)dTemplateType > (uint16_t)DTemplateType::Aligned128) {
         if ((uint16_t)dTemplateType > (uint16_t)DTemplateType::Aligned256) {
@@ -142,7 +146,11 @@ __aicore__ constexpr MatmulConfig GetMm2Cfg(
     if (dVTemplateType == DTemplateType::Aligned64 && s2TemplateType == S2TemplateType::Aligned256 &&
         s1TemplateType == S1TemplateType::Aligned128 && pseMode == PseTypeEnum::PSE_NONE_TYPE &&
         !hasAtten && !hasDrop) {
-        return CFG_SAMEB_OPT_DN_D64;
+        // DN高轴reduce场景 SAMEB场景
+        return GetFACustomCfg(
+            false, IterateMode::ITERATE_MODE_ALL, true/*isC1Shared*/, L0C_SHARED_SIZE_128K/*sharedC1BufferSize*/,
+            (uint16_t)s1TemplateType, (uint16_t)dVTemplateType, (uint16_t)s2TemplateType,
+            (uint16_t)s1TemplateType, (uint16_t)dVTemplateType, (uint16_t)s2TemplateType >> 1, true);
     }
     if ((uint16_t)dVTemplateType > (uint16_t)DTemplateType::Aligned128) {
         if ((uint16_t)dVTemplateType > (uint16_t)DTemplateType::Aligned256) {
@@ -1038,7 +1046,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             notThirdLast = false;
         }
 
-        int64_t s2LoopLimit;
+        int64_t s2LoopLimit = 0;
         bool notLastThreeLoop = notThirdLast && notSecondLast && notLast;
         bool notLastTwoLoop = notSecondLast && notLast;
         if (notLastThreeLoop) {
@@ -1046,8 +1054,6 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             // s2轴循环计数, 支持sparse和非sparse场景
             this->GetS2LoopRange();
             s2LoopLimit = CeilDiv(this->s2EndIdx - this->s2StartIdx, s2BaseSize) - 1;
-        } else {
-            s2LoopLimit = 0;
         }
         FAFlagData flag = {0};
         if constexpr (implMode == ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION || IsSameType<INPUT_T, float>::value) {
@@ -1067,12 +1073,12 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
                 this->IterateBmm1(runInfo[taskId % 4], flag, isLastBmm1 && (s2LoopCount == s2LoopLimit));
             }
 
-            if (taskId > 0 && notLastTwoLoop) {
+            if (taskId >= 1 && notLastTwoLoop) {
                 this->ProcessVec1(runInfo[(taskId + 3) % 4], scmTensor[taskId & 1]);
             }
 
             if (taskId > 1 && notLast) {
-                this->IterateBmm2(runInfo[(taskId + 2) % 4], scmTensor[1 - taskId & 1]);
+                this->IterateBmm2(runInfo[(taskId + 2) % 4], scmTensor[!(taskId & 1)]);
             }
 
             if (taskId > 2) {
@@ -1502,7 +1508,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
         }
     }
     if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                             IsSameType<INPUT_T, hifloat8_t>::value) {
+                  IsSameType<INPUT_T, hifloat8_t>::value) {
         runInfo.deScaleQOffset = runInfo.boIdx * constInfo.n2G * constInfo.s1BlockCnt +
                                  runInfo.n2oIdx * constInfo.gSize * constInfo.s1BlockCnt +
                                  runInfo.goIdx * constInfo.s1BlockCnt + runInfo.s1oIdx;
