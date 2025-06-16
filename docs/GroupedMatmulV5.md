@@ -115,7 +115,12 @@
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当前不支持n轴分组。
       - Atlas 推理系列产品：当前只支持m轴分组。
       - 昇腾910_95 AI处理器：当前不支持n轴分组。
-  -   groupListType（int64\_t，计算输入）：整数型参数，可取值0或1，0代表groupListOptional中数值为分组轴大小的cumsum结果（累积和），1代表groupListOptional中数值为分组轴上每组大小。
+  -   groupListType（int64\_t，计算输入）：整数型参数，支持的取值如下：
+        * 0: groupListOptional中数值为分组轴大小的cumsum结果（累积和）;
+        * 1: groupListOptional中数值为分组轴上每组大小；
+        * 2：groupListOptional shape为[e, 2]，e表示Group大小，数据排布为[[groupIdx0, groupSize0], [groupIdx1, groupSize1]...]，其中groupSize为分组轴上每组大小。
+        * Atlas 推理系列产品、昇腾910_95 AI处理器：不支持取2。
+        * Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：仅当x和weight参数输入类型为INT8，并且groupType取0（m轴分组）时，支持取2。
   -   actType（int64\_t，计算输入）：整数型参数，代表激活函数类型。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：取值范围为0-5，支持的枚举值如下：
           * 0：GMMActType::GMM_ACT_TYPE_NONE；
@@ -136,7 +141,7 @@
   -   dynQuantScaleOutOptional（aclTensorList\*，计算输出）：Device侧的aclTensorList，当前只支持传入nullptr。
   -   workspaceSize（uint64\_t\*，出参）：返回需要在Device侧申请的workspace大小。
   -   executor（aclOpExecutor\*\*，出参）：返回op执行器，包含了算子计算流程。
-  
+
 - **返回值：**
 
   返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
@@ -170,7 +175,7 @@
     返回aclnnStatus状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
 
 ## 约束说明
-  - 如果传入groupListOptional，当groupListType为0时，groupListOptional必须为非负单调非递减数列，当groupListType为1时，groupListOptional必须为非负数列，且长度不能为1。
+  - 如果传入groupListOptional，当groupListType为0时，groupListOptional必须为非负单调非递减数列，当groupListType为1时，groupListOptional必须为非负数列，且长度不能为1，groupListType为2时，groupListOptional的第二列数据必须为非负数列，且长度不能为1。
   - x和weight中每一组tensor的每一维大小在32字节对齐后都应小于int32的最大值2147483647。
   - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
     - 非量化场景支持的输入类型为：
@@ -204,10 +209,10 @@
         | groupType | 支持场景 | 场景限制 |
         |:---------:|:-------:| :-------|
         | -1 | 多多多 |1）仅支持splitItem为0/1<br>2）x中tensor支持2-6维，weight中tensor需为2维，y中tensor维度和x保持一致<br>3）groupListOptional必须传空<br>4）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>5）x不支持转置 |
-        | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持weight转置<br>6）x不支持转置 |
-        | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等，长度最大为128<br>3）x,weight,y中tensor需为2维<br>4）weight中每个tensor的N轴必须相等<br>5）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置 |
-        | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为2维<br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional，当groupListType为0时，groupListOptional的差值需与x中tensor的第一维一一对应，当groupListType为1时，groupListOptional的数值需与x中tensor的第一维一一对应，且长度最大为128<br>5）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置 |
-        | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，y中tensor需为3维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第二维相等，当groupListType为1时，数值的总和与x中tensor的第二维相等<br>4）groupListOptional第1维最大支持1024， 即最多支持1024个group<br>5）x必须转置，weight不能转置<br>6）bias必须传空|
+        | 0 | 单单单 |1）仅支持splitItem为2/3<br>2）weight中tensor需为3维，x，y中tensor需为2维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等，当groupListType为2时，第二列数值的总和与x中tensor的第一维相等<br>4）groupListOptional第1维最大支持1024，即最多支持1024个group<br>5）支持weight转置<br>6）x不支持转置 |
+        | 0 | 单多单 |1）仅支持splitItem为2/3<br>2）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第一维相等，当groupListType为1时，数值的总和与x中tensor的第一维相等且长度最大为128，当groupListType为2时，第二列数值的总和与x中tensor的第一维相等且长度最大为128<br>3）x,weight,y中tensor需为2维<br>4）weight中每个tensor的N轴必须相等<br>5）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置 |
+        | 0 | 多多单 |1）仅支持splitItem为2/3<br>2）x,weight,y中tensor需为2维<br>3）weight中每个tensor的N轴必须相等<br>4）若传入groupListOptional，当groupListType为0时，groupListOptional的差值需与x中tensor的第一维一一对应，当groupListType为1时，groupListOptional的数值需与x中tensor的第一维一一对应，且长度最大为128，当groupListType为2时，groupListOptional第二列的数值需与x中tensor的第一维一一对应，且长度最大为128<br>5）支持weight转置，但weight的tensorList中每个tensor是否转置需保持统一<br>6）x不支持转置 |
+        | 2 | 单单单 |1）仅支持splitItem为2/3<br>2）x，weight中tensor需为2维，y中tensor需为3维<br>3）必须传groupListOptional，且当groupListType为0时，最后一个值与x中tensor的第二维相等，当groupListType为1时，数值的总和与x中tensor的第二维相等，当groupListType为2时，第二列数值的总和与x中tensor的第二维相等<br>4）groupListOptional第1维最大支持1024， 即最多支持1024个group<br>5）x必须转置，weight不能转置<br>6）bias必须传空|
         | 2 | 单多多 |1）仅支持splitItem为0/1<br>2）x，weight，y中tensor需为2维<br>3）groupListOptional必须传空<br>4）weight长度最大支持128，即最多支持128个group<br>5）x必须转置，weight不能转置<br>6）原始shape中weight每个tensor的第一维之和不应超过x第一维<br>7）bias必须传空 |
     - x和weight中每一组tensor的最后一维大小都应小于65536。$x_i$的最后一维指当x不转置时$x_i$的K轴或当x转置时$x_i$的M轴。$weight_i$的最后一维指当weight不转置时$weight_i$的N轴或当weight转置时$weight_i$的K轴。
     - 仅量化场景 (per-token)、反量化场景支持激活函数计算。
@@ -278,19 +283,19 @@ REG_OP(GroupedMatmul)
   #include <vector>
   #include "acl/acl.h"
   #include "aclnnop/aclnn_grouped_matmul_v5.h"
-  
+
   #define CHECK_RET(cond, return_expr) \
       do {                               \
         if (!(cond)) {                   \
           return_expr;                   \
         }                                \
       } while (0)
-  
+
   #define LOG_PRINT(message, ...)     \
       do {                              \
         printf(message, ##__VA_ARGS__); \
       } while (0)
-  
+
   int64_t GetShapeSize(const std::vector<int64_t>& shape) {
       int64_t shapeSize = 1;
       for (auto i : shape) {
@@ -298,7 +303,7 @@ REG_OP(GroupedMatmul)
       }
       return shapeSize;
   }
-  
+
   int Init(int32_t deviceId, aclrtStream* stream) {
       // 固定写法，AscendCL初始化
       auto ret = aclInit(nullptr);
@@ -309,7 +314,7 @@ REG_OP(GroupedMatmul)
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtCreateStream failed. ERROR: %d\n", ret); return ret);
       return 0;
   }
-  
+
   template <typename T>
   int CreateAclTensor_New(const std::vector<int64_t>& hostData, const std::vector<int64_t>& shape, void** deviceAddr,
                           aclDataType dataType, aclTensor** tensor) {
@@ -317,23 +322,23 @@ REG_OP(GroupedMatmul)
       // 调用aclrtMalloc申请Device侧内存
       auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);
-  
+
       // 调用aclrtMemcpy将Host侧数据拷贝到Device侧内存上
       ret = aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
-  
+
       // 计算连续tensor的strides
       std::vector<int64_t> strides(shape.size(), 1);
       for (int64_t i = shape.size() - 2; i >= 0; i--) {
           strides[i] = shape[i + 1] * strides[i + 1];
       }
-  
+
       // 调用aclCreateTensor接口创建aclTensor
       *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
                                 shape.data(), shape.size(), *deviceAddr);
       return 0;
   }
-  
+
   template <typename T>
   int CreateAclTensor(const std::vector<int64_t>& shape, void** deviceAddr,
                       aclDataType dataType, aclTensor** tensor) {
@@ -341,25 +346,25 @@ REG_OP(GroupedMatmul)
       // 调用aclrtMalloc申请Device侧内存
       auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);
-  
+
       // 调用aclrtMemcpy将Host侧数据拷贝到Device侧内存上
       std::vector<T> hostData(size, 0);
       ret = aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
-  
+
       // 计算连续tensor的strides
       std::vector<int64_t> strides(shape.size(), 1);
       for (int64_t i = shape.size() - 2; i >= 0; i--) {
           strides[i] = shape[i + 1] * strides[i + 1];
       }
-  
+
       // 调用aclCreateTensor接口创建aclTensor
       *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
                                 shape.data(), shape.size(), *deviceAddr);
       return 0;
   }
-  
-  
+
+
   int CreateAclTensorList(const std::vector<std::vector<int64_t>>& shapes, void** deviceAddr,
                           aclDataType dataType, aclTensorList** tensor) {
       int size = shapes.size();
@@ -371,8 +376,8 @@ REG_OP(GroupedMatmul)
       *tensor = aclCreateTensorList(tensors, size);
       return ACL_SUCCESS;
   }
-  
-  
+
+
   int main() {
       // 1. （固定写法）device/stream初始化，参考AscendCL对外接口列表
       // 根据自己的实际device填写deviceId
@@ -381,7 +386,7 @@ REG_OP(GroupedMatmul)
       auto ret = Init(deviceId, &stream);
       // check根据自己的需要处理
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
-  
+
       // 2. 构造输入与输出，需要根据API的接口自定义构造
       std::vector<std::vector<int64_t>> xShape = {{512, 256}};
       std::vector<std::vector<int64_t>> weightShape= {{2, 256, 256}};
@@ -413,11 +418,11 @@ REG_OP(GroupedMatmul)
       int64_t groupType = 0;
       int64_t groupListType = 0;
       int64_t actType = 0;
-  
+
       // 创建tuningconfig aclIntArray
       std::vector<int64_t> tuningConfigData = {512};
       aclIntArray *tuningConfig = aclCreateIntArray(tuningConfigData.data(), 1);
-  
+
       // 创建x aclTensorList
       ret = CreateAclTensorList(xShape, xDeviceAddr, aclDataType::ACL_FLOAT16, &x);
       CHECK_RET(ret == ACL_SUCCESS, return ret);
@@ -433,10 +438,10 @@ REG_OP(GroupedMatmul)
       // 创建group_list aclTensor
       ret = CreateAclTensor_New<int64_t>(groupListData, groupListShape, &groupListDeviceAddr, aclDataType::ACL_INT64, &groupedList);
       CHECK_RET(ret == ACL_SUCCESS, return ret);
-  
+
       uint64_t workspaceSize = 0;
       aclOpExecutor* executor;
-  
+
       // 3. 调用CANN算子库API
       // 调用aclnnGroupedMatmulV5第一段接口
       ret = aclnnGroupedMatmulV5GetWorkspaceSize(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, perTokenScale, groupedList, activationInput, activationQuantScale, activationQuantOffset, splitItem, groupType, groupListType, actType, tuningConfig, y, activationFeatureOut, dynQuantScaleOut, &workspaceSize, &executor);
@@ -450,11 +455,11 @@ REG_OP(GroupedMatmul)
       // 调用aclnnGroupedMatmulV5第二段接口
       ret = aclnnGroupedMatmulV5(workspaceAddr, workspaceSize, executor, stream);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnGroupedMatmul failed. ERROR: %d\n", ret); return ret);
-  
+
       // 4. （固定写法）同步等待任务执行结束
       ret = aclrtSynchronizeStream(stream);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
-  
+
       // 5. 获取输出的值，将Device侧内存上的结果拷贝至Host侧，需要根据具体API的接口定义修改
       for (int i = 0; i < 1; i++) {
           auto size = GetShapeSize(yShape[i]);
@@ -466,13 +471,13 @@ REG_OP(GroupedMatmul)
               LOG_PRINT("result[%ld] is: %d\n", j, resultData[j]);
           }
       }
-  
+
       // 6. 释放aclTensor和aclScalar，需要根据具体API的接口定义修改
       aclDestroyTensorList(x);
       aclDestroyTensorList(weight);
       aclDestroyTensorList(bias);
       aclDestroyTensorList(y);
-  
+
       // 7. 释放device资源，需要根据具体API的接口定义修改
       for (int i = 0; i < 1; i++) {
           aclrtFree(xDeviceAddr[i]);
