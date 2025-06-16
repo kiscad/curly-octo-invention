@@ -12,10 +12,9 @@
  * \file grouped_matmul_host_util.h
  * \brief
  */
-#include <map>
-
 #ifndef GROUPED_MATMUL_HOST_UTIL_H
 #define GROUPED_MATMUL_HOST_UTIL_H
+#include <map>
 
 namespace GroupedMatmul {
 constexpr uint32_t X_INDEX = 0;
@@ -100,12 +99,6 @@ constexpr int64_t FULL_K_MAX_K_THRESHOLD = 384;  // used for fullload k case, by
 constexpr int64_t FULL_K_MIN_K_THRESHOLD = 320;  // used for fullload k case, by experiment
 constexpr uint32_t MIN_NZ_DIM = 4;
 constexpr uint32_t MIN_ND_DIM = 2;
-constexpr uint32_t A3_AIC_NUM = 24;
-
-const std::map<std::array<int64_t, 4>, std::array<int64_t, 2>> A8W8_PRETILING_WHITE_LIST = {   // used for A8W8 preTiling, by experiment
-    {{576, 7168, 4096, 0}, {128, 512}},
-    {{576, 2048, 7168, 1}, {96, 1792}}
-};
 
 const std::map<std::array<int64_t, 5>, int64_t> A8W4_PRETILING_WHITE_LIST = {   // used for A8W4 preTiling, by experiment
 #ifdef TESTS_UT_OPS_TEST_CI_PR
@@ -150,4 +143,4 @@ typename std::enable_if <std::is_integral<T>::value, T>::type FloorAlign(T x, T 
 }
 }  // namespace GroupedMatmul
 
-#endif // GROUPED_MATMUL_HOST_UTIL_H
+#endif  // GROUPED_MATMUL_HOST_UTIL_H

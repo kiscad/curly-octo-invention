@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2024 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -660,7 +660,7 @@ void GMMTiling::GMMSetTilingKey(gert::TilingContext* context) const {
       context->SetTilingKey(transposeWeight_ ? TILING_KEY_A16W8_MSD_TRANS_W : TILING_KEY_A16W8_MSD);
       return;
     }
-    if (isA8W8_ && actType_ == ACT_TYPE_GELU) {
+    if (xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8 && actType_ == ACT_TYPE_GELU) {
       if (transposeWeight_) {
         context->SetTilingKey(TILING_KEY_QUANT_2VECTOR_TRANS_W);
       } else {
@@ -842,7 +842,7 @@ void GMMTiling::FullLoadK(const GMMCompileInfo* compileInfoPtr) {
 ge::graphStatus GMMTiling::CalcStepKaKb(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr,
                                         int64_t mInMM, uint32_t& mmStepKa, uint32_t& mmStepKb) {
   uint64_t availableL1Size = compileInfoPtr->l1Size;
-  if (isA8W8_) {
+  if (xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8) {
     availableL1Size -= baseN_ * sizeof(uint64_t);
   }
   if (hasBias_) {
@@ -920,30 +920,8 @@ ge::graphStatus GMMTiling::GMMSetMMTiling(const gert::TilingContext* context, co
   tilingData.mmTilingData.set_depthB1(mmDepthB1);  // set precomputed mmDepthB1
   tilingData.mmTilingData.set_stepM(stepM);  // set precomputed stepM
   tilingData.mmTilingData.set_stepN(stepN);  // set precomputed stepN
-  SetMMPreTiling();
   OPS_LOG_I(context->GetNodeName(), "GMM_tiling: baseM is %d, baseK is %d, baseN is %d.", baseM_, baseK_, baseN_);
   return ge::GRAPH_SUCCESS;
-}
-
-void GMMTiling::SetMMPreTiling() {
-  uint64_t ispreTiling = 0;
-  int64_t isNz = wFormat_ ==  matmul_tiling::CubeFormat::NZ ? 1 : 0;
-  if (isA8W8_ && groupNum_ == 1 && usedCoreNum_ == A3_AIC_NUM) {
-    ispreTiling = static_cast<uint64_t>(1); // 1: pretiling key
-  } else {
-    tilingData.gmmBaseParams.set_isPreTiling(ispreTiling);
-    return;
-  }
-  std::array<int64_t, 4> mKNList = {maxM_, maxK_, maxN_, isNz}; // 4: input shape info size
-  if (A8W8_PRETILING_WHITE_LIST.count(mKNList)) {
-    int64_t newBaseM = A8W8_PRETILING_WHITE_LIST.at(mKNList)[0];
-    int64_t bestSingleN = A8W8_PRETILING_WHITE_LIST.at(mKNList)[1];
-    tilingData.mmTilingData.set_baseM(newBaseM);  // set pretiling baseM
-    tilingData.mmTilingData.set_singleCoreN(bestSingleN);  // set pretiling singleN
-    ispreTiling = static_cast<uint64_t>(2); // 2: white list pretiling key
-  }
-  tilingData.gmmBaseParams.set_isPreTiling(ispreTiling);
-  return;
 }
 
 ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr) {
@@ -960,7 +938,7 @@ ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const
   // 2048: min n for a16w8 msd to set baseN 512
   if (isA16W8Msd_ && maxN_ >= 2048 && !transposeWeight_) {
     baseN_ = BEST_BASEN_MSD;
-  } else if (isA8W8_ && groupNum_ == 1 && tungingConfigFlag){
+  } else if (xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8 && groupNum_ == 1 && tungingConfigFlag){
     baseN_ = BEST_BASEN_QUANT_ONE_GROUP;
     baseM_ = BEST_BASEM_QUANT_ONE_GROUP;
     baseK_ = BEST_BASEK_QUANT_ONE_GROUP;

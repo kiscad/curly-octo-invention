@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2024 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -101,7 +101,6 @@ class GMMQuantMixCoreCompute : public GMMCompute<mmType, sync> {
     bool sequentialWrite = true;
     bool isPerTokenQuant;
     uint32_t cubeNum;  // Matmul completions on the kernel
-    uint32_t nOffset; // antiquant n offset
 };
 
 template <typename mmType, bool sync>
@@ -115,6 +114,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::Init(GM_ADDR x, GM_
     this->GMMCompute<mmType, sync>::Init(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, groupList,
         perTokenScale, y, workspace, gmmBaseParams, mmTilingData, tPipe);
     isPerTokenQuant = gmmBaseParams->quantParam == 1;
+    sequentialWrite = gmmBaseParams->singleN == 0;
     scaleTensorPtr = scale;
     perTokenScaleTensorPtr = perTokenScale;
     cubeNum = 0;
@@ -149,58 +149,36 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::MMCompute(uint32_t 
         this->xGm.SetGlobalBuffer(GetTensorAddr<AT>(0, this->xTensorPtr) + mnConfig.xBaseOffset);
     }
     GlobalTensor<BT> weightGm = this->SetGlobalBufferW(groupIdx, tailN, mnConfig);
+    if (sequentialWrite) {
+        mnConfig.workSpaceOffset = mnConfig.baseN * mnConfig.baseM * \
+                                   (coreIdx + (cubeNum % PIPELINE_NUM) * this->coreNum);
+    } else {
+        mnConfig.workSpaceOffset = outOffset + mnConfig.yBaseOffset;
+    }
     if ASCEND_IS_AIC {
+        if (this->cubeNum >= PIPELINE_NUM) {
+            CrossCoreWaitFlag(SYNC_AIV_AIC_FLAG);
+        }
         this->mm.SetOrgShape(mnConfig.m, mnConfig.n, mnConfig.k);
         this->mm.SetSingleShape(curSingleM, curSingleN, mnConfig.k);
         this->mm.SetTensorA(this->xGm[xOffset], transposeX);
         this->mm.SetTensorB(weightGm, transposeW);
         this->SetGlobalBufferBias(groupIdx, tailN, mnConfig);
         while (this->mm.Iterate()) {
-            if (sequentialWrite) {
-                mnConfig.workSpaceOffset = mnConfig.baseN * mnConfig.baseM * \
-                                           (coreIdx + (cubeNum % PIPELINE_NUM) * this->coreNum);
-            } else {
-                mnConfig.workSpaceOffset = outOffset + mnConfig.yBaseOffset;
-            }
-            if (this->cubeNum >= PIPELINE_NUM) {
-                CrossCoreWaitFlag(SYNC_AIV_AIC_FLAG);
-            }
             this->mm.GetTensorC(mmOutGm[mnConfig.workSpaceOffset], 0, sequentialWrite);
-            CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_AIC_AIV_FLAG);
-            cubeNum++;
         }
+        CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_AIC_AIV_FLAG);
     }
+    cubeNum++;
 }
 
 template <typename mmType, bool sync>
 __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::VectorCompute(MNConfig& mnConfig) {
-    nOffset = 0;
-    uint32_t tailN = mnConfig.nIdx * mnConfig.singleN;
-    uint32_t curSingleN = mnConfig.nIdx < mnConfig.blockDimN - 1 ? mnConfig.singleN : mnConfig.n - tailN;
-    uint32_t curSingleM = mnConfig.mIdx < mnConfig.blockDimM - 1 ? mnConfig.singleM
-                                                                 : mnConfig.m - mnConfig.mIdx * mnConfig.singleM;
-    int nDim = Ceil(curSingleN, mnConfig.baseN);
-    
-    uint64_t xOffset = mnConfig.mIdx * mnConfig.singleM * mnConfig.k;
-    if constexpr (transposeX) {
-        xOffset = mnConfig.mIdx * mnConfig.singleM;
-    }
-    uint64_t outOffset = mnConfig.mIdx * mnConfig.singleM * mnConfig.n + tailN;
     if ASCEND_IS_AIV {
+        CrossCoreWaitFlag(SYNC_AIC_AIV_FLAG);
         SetPerTokenQuantRefreshedBuffer(mnConfig);
-        for(int i = 0; i < nDim; i++) {
-            if (sequentialWrite) {
-                mnConfig.workSpaceOffset = mnConfig.baseN * mnConfig.baseM * \
-                                           (GetBlockIdx() / GetTaskRation() + (cubeNum % PIPELINE_NUM) * this->coreNum);
-            } else {
-                mnConfig.workSpaceOffset = outOffset + mnConfig.yBaseOffset;
-            }
-            cubeNum++;
-            CrossCoreWaitFlag(SYNC_AIC_AIV_FLAG);
-            Dequant(mnConfig);
-            nOffset += mnConfig.baseN;
-            CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE2>(SYNC_AIV_AIC_FLAG);
-        }
+        Dequant(mnConfig);
+        CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE2>(SYNC_AIV_AIC_FLAG);
     }
 }
 
@@ -258,7 +236,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::VectorTilingCalc(
                               mnConfig.n - mnConfig.nIdx * mnConfig.singleN : mnConfig.singleN;
     curCubeSingleM = mnConfig.mIdx == mnConfig.blockDimM - 1 ?
                               mnConfig.m - mnConfig.mIdx * mnConfig.singleM : mnConfig.singleM;
-    vecBaseN = mnConfig.baseN;
+    vecBaseN = sequentialWrite ? curCubeSingleN : mnConfig.baseN;
     vecBaseM = this->ubCalSize / AlignUp(vecBaseN, static_cast<uint32_t>(UB_BLOCK_DOUBLE_UNIT_SIZE / sizeof(int32_t)));
     vecBaseM = Min(vecBaseM, curCubeSingleM);
 }
@@ -273,12 +251,10 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::Dequant(MNConfig& m
     uint32_t curVecBaseN = vecBaseN;
     uint32_t curVecBaseM;
     uint32_t vecCount = 0;
-    if (nOffset + vecBaseN >= curCubeSingleN) {
-        curVecBaseN = curCubeSingleN - nOffset;
-    }
-    uint32_t rowLength = sequentialWrite ? curVecBaseN : mnConfig.n;
+    uint32_t rowLength = sequentialWrite ? curCubeSingleN : mnConfig.n;
     uint32_t taskRation = GetTaskRation();
-    for (uint32_t offsetN = nOffset; offsetN < curCubeSingleN; offsetN += vecBaseN) {
+    for (uint32_t offsetN = 0; offsetN < curCubeSingleN; offsetN += vecBaseN) {
+        if (unlikely(offsetN + vecBaseN >= curCubeSingleN)) { curVecBaseN = curCubeSingleN - offsetN; }
         uint32_t alignBaseN = AlignUp(curVecBaseN, static_cast<uint32_t>(UB_BLOCK_DOUBLE_UNIT_SIZE / sizeof(int32_t)));
         uint64_t scaleOffset = mnConfig.nIdx * mnConfig.singleN + offsetN;
         DataCopyScale(curVecBaseN, alignBaseN, scaleOffset);
@@ -292,7 +268,7 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::Dequant(MNConfig& m
                 curVecBaseM = curCubeSingleM - offsetM; 
             }
             // use AscendDequant interface to do perchannel dequant
-            uint64_t mmOutOffset = mnConfig.workSpaceOffset + offsetM * static_cast<uint64_t>(rowLength);
+            uint64_t mmOutOffset = mnConfig.workSpaceOffset + offsetM * static_cast<uint64_t>(rowLength) + offsetN;
             LocalTensor<CT> mmOutLocal = vecInQueue.AllocTensor<CT>();
             DataCopyPad2D(mmOutLocal, mmOutGm[mmOutOffset], curVecBaseM, curVecBaseN, rowLength);
             vecInQueue.EnQue(mmOutLocal);
@@ -302,8 +278,6 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::Dequant(MNConfig& m
             DataCopyOut(mnConfig, curVecBaseM, curVecBaseN, alignBaseN, outOffset);
         }
         scaleInQueue.FreeTensor(scaleInUb);
-        // once a base block
-        break;
     }
 }
 

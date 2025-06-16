@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2024 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -47,7 +47,6 @@ TILING_DATA_FIELD_DEF(uint64_t, n);                    // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, vBaseM);               // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, parallNum);            // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, quantGroupNum);        // for A8W4 MSD
-TILING_DATA_FIELD_DEF(uint64_t, isPreTiling);        
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMBaseParamsOp, GMMBaseParams)
 
@@ -205,7 +204,6 @@ protected:
     ge::graphStatus GetPerGroupNum(const gert::TilingContext *context);
     ge::graphStatus CheckMKN(const gert::TilingContext *context);
     void FullLoadK(const GMMCompileInfo *compileInfoPtr);
-    void SetMMPreTiling();
 
 private:
     int32_t mList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
