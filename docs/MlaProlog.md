@@ -4,6 +4,7 @@
 
 ## 支持的产品型号
 - Atlas A2 训练系列产品/Atlas 800I A2 推理产品
+- Atlas A3 训练系列产品/Atlas A3 推理系列产品
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)
 
