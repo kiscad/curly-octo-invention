@@ -1165,7 +1165,7 @@ SparseEnum FlashAttentionScoreTilingBase::GetPrefixNList(std::ostringstream &fai
 
     auto &prefixShape = prefixN->GetShape().GetStorageShape();
     if (prefixShape.GetDimNum() != 1) {
-        OPS_LOG_W(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %ld.", templateName,
+        OPS_LOG_W(context_, "[%s] prefixN shape is invalid, DimNum should be 1, but it is %lu.", templateName,
                   prefixShape.GetDimNum());
         failReason << "prefixN shape is invalid, DimNum should be 1, but it is " << prefixShape.GetDimNum();
         return SparseEnum::ALL;

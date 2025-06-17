@@ -1892,7 +1892,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetSparseBlockInfo
                              fBaseParams.s1Outer +
                          s1oIdx + 1;
         blockEnds[c - 1] = blockStarts[c];
-        OPS_LOG_D("Sparse", "blockStarts[c] = %d:", blockStarts[c]);
+        OPS_LOG_D("Sparse", "blockStarts[c] = %ld:", blockStarts[c]);
     }
     for (uint32_t c = static_cast<uint32_t>(blockOuter); c < CORE_LIST_NUM; c++) {
         blockStarts[c] = 0;

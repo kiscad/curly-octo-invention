@@ -342,7 +342,7 @@ static aclnnStatus CheckQuantScaleAndOffset(const FFNParams &ffnParams, bool has
         }
     } else {
         CHECK_COND(
-            scaleDimNum == 1 && (scaleLengthDim0 == 1 || scaleLengthDim0 == weight1N1), ACLNN_ERR_PARAM_INVALID, "scale dimNum should be 1 and dimValue should be equal to n1 or 1 when no experts, but currently dimNum is %ld, dimValue is %ld",
+            scaleDimNum == 1 && (scaleLengthDim0 == 1 || scaleLengthDim0 == weight1N1), ACLNN_ERR_PARAM_INVALID, "scale dimNum should be 1 and dimValue should be equal to n1 or 1 when no experts, but currently dimNum is %lu, dimValue is %ld",
                    scaleDimNum, scaleLengthDim0);
         if (scaleLengthDim0 == weight1N1 && weight1N1 != 1) { // 1 represents the last dimension of weight1
             CHECK_COND(deqScaleDtype == DataType::DT_UINT64 || deqScaleDtype == DataType::DT_BF16 ||
@@ -591,9 +591,9 @@ static aclnnStatus CheckAntiQuantPergroup(const FFNParams &ffnParams)
         int64_t antiquantScale1GroupValue = ffnParams.antiquantScale1->GetViewShape().GetDim(antiquantParamPergroupIdx);
         int64_t antiquantScale2GroupValue = ffnParams.antiquantScale2->GetViewShape().GetDim(antiquantParamPergroupIdx);
         CHECK_COND(antiquantScale1GroupValue >= 1, ACLNN_ERR_PARAM_INVALID,
-                   "antiquantScale1GroupValue %zu must be greater than or equal to 1.", antiquantScale1GroupValue);
+                   "antiquantScale1GroupValue %ld must be greater than or equal to 1.", antiquantScale1GroupValue);
         CHECK_COND(antiquantScale2GroupValue >= 1, ACLNN_ERR_PARAM_INVALID,
-                   "antiquantScale2GroupValue %zu must be greater than or equal to 1.", antiquantScale2GroupValue);
+                   "antiquantScale2GroupValue %ld must be greater than or equal to 1.", antiquantScale2GroupValue);
         antiquantScale1GroupValue = antiquantScale1GroupValue > 1 ? antiquantScale1GroupValue : 1;
         antiquantScale2GroupValue = antiquantScale2GroupValue > 1 ? antiquantScale2GroupValue : 1;
         CHECK_COND((weight1KDimValue % antiquantScale1GroupValue) == 0, ACLNN_ERR_PARAM_INVALID,

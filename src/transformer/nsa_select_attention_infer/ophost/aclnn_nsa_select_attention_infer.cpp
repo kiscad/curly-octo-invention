@@ -156,7 +156,7 @@ aclnnStatus AnalysisInputNsa(const aclTensor *query, const aclTensor *key, const
     if ((actualQSeqLenOptional != nullptr && actualSeqKvLenOptional != nullptr) && 
                     (actualQSeqLenOptional->Size() > 3 * 1024 || actualSeqKvLenOptional->Size() > 3 * 1024)) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, 
-                "actualSeqQLen size and actualSeqKvLen size must <= 3072, but got %ld ", actualQSeqLenOptional->Size());
+                "actualSeqQLen size and actualSeqKvLen size must <= 3072, but got %lu ", actualQSeqLenOptional->Size());
         return ACLNN_ERR_PARAM_INVALID;
     }
 

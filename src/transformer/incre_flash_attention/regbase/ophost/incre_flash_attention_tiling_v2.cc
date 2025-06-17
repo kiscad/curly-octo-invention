@@ -3125,7 +3125,7 @@ ge::graphStatus IFATilingV2::GenTilingKey() {
   }
   context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
     (paVal + splitKvVal), (pseShiftVal + attenMaskVal + attenMaskBandVal), headDimProfileVal, antiquantModeVal);
-  OPS_LOG_D(context_->opName, "IFA tilingKey:%llu.", context_->tilingKey);
+  OPS_LOG_D(context_->opName, "IFA tilingKey:%lu.", context_->tilingKey);
 
   return ge::GRAPH_SUCCESS;
 }

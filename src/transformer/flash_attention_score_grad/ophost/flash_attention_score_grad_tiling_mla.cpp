@@ -193,7 +193,7 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
 
     int64_t pre_tokens = *context_->GetAttrs()->GetAttrPointer<int64_t>(PRE_TOKENS);
     if (pre_tokens < S_MAX) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla pre_tokens should be greater than %d.", S_MAX);
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla pre_tokens should be greater than %ld.", S_MAX);
         return false;
     }
 
@@ -234,7 +234,7 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
             return false;
         }
         if (actQValue[i] > S_MAX) {
-            OPS_LOG_I(context_, "FlashAttentionScoreGradMla act_qkv_len should be less than %d", S_MAX);
+            OPS_LOG_I(context_, "FlashAttentionScoreGradMla act_qkv_len should be less than %ld", S_MAX);
             return false;
         }
     }

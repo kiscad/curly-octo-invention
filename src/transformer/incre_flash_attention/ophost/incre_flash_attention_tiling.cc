@@ -217,7 +217,7 @@ ge::graphStatus IFATiling::SetL2CacheFlag()
         l2CacheOffFlag_ = 1;
     }
 
-    OPS_LOG_D(context_->opName, "l2CacheOffFlag_: %u, kvSize: %lu, kvTypeSize: %u, l2CacheSize: %u", l2CacheOffFlag_,
+    OPS_LOG_D(context_->opName, "l2CacheOffFlag_: %u, kvSize: %lu, kvTypeSize: %u, l2CacheSize: %lu", l2CacheOffFlag_,
               kvSize, kvTypeSize, l2CacheSize);
     return ge::GRAPH_SUCCESS;
 }
@@ -1484,7 +1484,7 @@ ge::graphStatus IFATiling::Split()
     if (inputLayout_ == IfaLayout::TND) {
         if (isWorkspace_) {
             CalcInnerSize(seqSize_);
-            OPS_LOG_I(context_->opName, "aicNum_(use for usedCoreNum_ and kvSplitPart_):%d\n", aicNum_);
+            OPS_LOG_I(context_->opName, "aicNum_(use for usedCoreNum_ and kvSplitPart_):%u\n", aicNum_);
             usedCoreNum_ = aicNum_;
             splitKVFlag_ = true;
             kvSplit_++;
@@ -1557,14 +1557,14 @@ ge::graphStatus IFATiling::Split()
         tndFDCoreStartKVSplitNum[0] = 0;
         bool needUpdate = false;
 
-        OPS_LOG_I(context_->opName, "totalS2Length:%u, avgS2Length:%lu, coreNum_:%lu\n", totalS2Length, avgS2Length, coreNum_);
+        OPS_LOG_I(context_->opName, "totalS2Length:%lu, avgS2Length:%lu, coreNum_:%u\n", totalS2Length, avgS2Length, coreNum_);
 
         uint32_t maxKvSplitPart_ = 0;
         uint32_t tndFDCoreArrLen = 0;
         for (uint32_t bIdx=0; bIdx<bSize; bIdx++) {
             uint32_t s1 = actual_seq_q[bIdx];
             uint32_t s2 = actual_seq_kv[bIdx];                              // 线段长度
-            OPS_LOG_I(context_->opName, "bIdx:%d, s1:%d, s2:%d\n", bIdx, s1, s2);
+            OPS_LOG_I(context_->opName, "bIdx:%u, s1:%u, s2:%u\n", bIdx, s1, s2);
             for (uint32_t nIdx=0; nIdx<n2Size; nIdx++) {
                 for (uint32_t s1OuterIdx=0; s1OuterIdx<s1OuterNum[bIdx]; s1OuterIdx++) {
                     uint32_t currKvSplitPart = 1;           // [B,N2,S1]确定后，S2被切了几份
@@ -1612,7 +1612,7 @@ ge::graphStatus IFATiling::Split()
 
         usedCoreNum_ = currCoreIdx;
         tilingDataMla_.tndSplitCoreParams.set_tndFDCoreArrLen(tndFDCoreArrLen);
-        OPS_LOG_I(context_->opName, "usedCoreNum_:%d\n", usedCoreNum_);
+        OPS_LOG_I(context_->opName, "usedCoreNum_:%u\n", usedCoreNum_);
         OPS_LOG_I(context_->opName, "tndFDCoreArrLen:%u\n", tndFDCoreArrLen);
         OPS_LOG_I(context_->opName, "maxKvSplitPart_:%u\n", maxKvSplitPart_);
         OPS_LOG_I(context_->opName, "avgS2Length:%lu\n", avgS2Length);
@@ -2295,7 +2295,7 @@ void IFATiling::AdjustPABmm2Tiling() const
     }
     // mm api不支持通过 SetFixSplit 设置baseK，需要直接配置tiling结构体
     tilingData_->bmm2TilingData.set_baseK(targetBaseK);
-    OPS_LOG_D(context_->opName, "PA is enabled, blockSize is %d, bmm2 baseK is adjusted to %d", blockSize_,
+    OPS_LOG_D(context_->opName, "PA is enabled, blockSize is %u, bmm2 baseK is adjusted to %u", blockSize_,
               targetBaseK);
 }
 

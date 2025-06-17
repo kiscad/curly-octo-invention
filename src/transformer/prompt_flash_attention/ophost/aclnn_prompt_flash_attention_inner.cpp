@@ -179,8 +179,8 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
         uint64_t dSize = qShape[1] / headNum;
         uint64_t dSizeV = headNumKV == 0 ? vShape[1] / headNum : vShape[1] / headNumKV;
         if (dSize == 0) {
-            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input query shape is (S[%ld], H[%ld]), input num_head N is %lu, "
-                    "corresponding headsize D = H/N = %ld, is invalid.",
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input query shape is (S[%ld], H[%ld]), input num_head N is %ld, "
+                    "corresponding headsize D = H/N = %lu, is invalid.",
                     qShape[0], qShape[1], headNum, dSize); // 0:S, 1:H
             return ACLNN_ERR_PARAM_INVALID;
         }
@@ -210,8 +210,8 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
         }
 
         if (dSize == 0) {
-            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input query shape is (B[%ld], S[%ld], H[%ld]), input num_head N is %lu, "
-                    "corresponding headsize D = H/N = %ld, is invalid.",
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input query shape is (B[%ld], S[%ld], H[%ld]), input num_head N is %ld, "
+                    "corresponding headsize D = H/N = %lu, is invalid.",
                     qShape[0], qShape[1], qShape[2], headNum, dSize); // 0:B, 1:S, 2:H
             return ACLNN_ERR_PARAM_INVALID;
         }

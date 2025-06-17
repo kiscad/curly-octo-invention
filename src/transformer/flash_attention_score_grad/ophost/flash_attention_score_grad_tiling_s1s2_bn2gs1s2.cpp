@@ -1728,7 +1728,7 @@ ge::graphStatus FlashAttentionScoreGradTilingS1s2Bn2gs1s2::GetSparseBlockInfo()
                 if (gTail < nextSize) {
                     s2oIdx = i;
                     s1oIdx = static_cast<int64_t>(parseInfo[i][BEGIN_IDX]) + gTail - preSize - 1;
-                    OPS_LOG_D("Sparse", " s1oIdx = %ld, s2oIdx = %ld, preSize = %ld, nextSize = %ld", s1oIdx, s2oIdx,
+                    OPS_LOG_D("Sparse", " s1oIdx = %ld, s2oIdx = %ld, preSize = %u, nextSize = %u", s1oIdx, s2oIdx,
                               preSize, nextSize);
                     break;
                 }

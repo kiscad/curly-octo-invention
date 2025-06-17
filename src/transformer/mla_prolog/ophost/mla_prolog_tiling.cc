@@ -1354,7 +1354,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
         auto kvCacheOutDim2 = context_->kvCacheOut.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
         auto kvCacheOutDim3 = context_->kvCacheOut.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_3);
         OPS_ERR_IF((kvCacheOutDim0 != batchSize_) || (kvCacheOutDim1 != numHeadKvSize_) ||
-            (kvCacheOutDim2 != seq2Size_) || (kvCacheOutDim3 != headSizeCkv_), OPS_LOG_E(context_->opName, "shape of kvCacheOut should be [%u, %u, %u, %u], but is [%ld, %lu, %lu, %lu].",
+            (kvCacheOutDim2 != seq2Size_) || (kvCacheOutDim3 != headSizeCkv_), OPS_LOG_E(context_->opName, "shape of kvCacheOut should be [%u, %u, %u, %u], but is [%ld, %ld, %ld, %ld].",
             batchSize_, numHeadKvSize_, seq2Size_, headSizeCkv_, kvCacheOutDim0, kvCacheOutDim1, kvCacheOutDim2, kvCacheOutDim3),
             return ge::GRAPH_FAILED);
 
@@ -1453,7 +1453,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
         auto dequantScaleQNopeDim2 = dequantScaleQNopeShape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
         OPS_ERR_IF(((dequantScaleQNopeDim0 != tokenSize_) || (dequantScaleQNopeDim1 != weightUkDim0) ||
             (dequantScaleQNopeDim2 != MLA_PROLOG_SHAPE_NUM_1)),
-            OPS_LOG_E(context_->opName, "shape of dequantScaleQNope should be [%u, %zu, %u], but is [%zu, %zu, %zu].",
+            OPS_LOG_E(context_->opName, "shape of dequantScaleQNope should be [%u, %ld, %u], but is [%ld, %ld, %ld].",
                 tokenSize_, weightUkDim0, MLA_PROLOG_SHAPE_NUM_1,
                 dequantScaleQNopeDim0, dequantScaleQNopeDim0, dequantScaleQNopeDim2),
                 return ge::GRAPH_FAILED);
@@ -1781,7 +1781,7 @@ ge::graphStatus MlaPrologTiling::GenTilingKey()
                           typeValue * MLA_PROLOG_TYPE_OFFSET + cacheModeValue +
                           static_cast<uint64_t>(enableDequantOpt_) * MLA_PROLOG_ENABLE_DEQUANT_OPT_OFFSET +
                           static_cast<uint64_t>(enableGroupComputeOpt_) * MLA_PROLOG_ENABLE_GROUP_COMPUTE_OPT_OFFSET;
-    OPS_LOG_D(context_->opName, "MlaProlog tilingKey:%llu", context_->tilingKey);
+    OPS_LOG_D(context_->opName, "MlaProlog tilingKey:%lu", context_->tilingKey);
 
     return ge::GRAPH_SUCCESS;
 }
