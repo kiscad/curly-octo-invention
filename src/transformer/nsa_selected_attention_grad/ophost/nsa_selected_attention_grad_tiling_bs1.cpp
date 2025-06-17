@@ -144,13 +144,10 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoBlockTiling()
 
 ge::graphStatus NsaSelectedAttentionGradTiling::DoSftTiling()
 {
-    constexpr int32_t maxProcessDataSize = 10 * 1024;
-    uint32_t typeSize = tmpData.queryType == ge::DT_FLOAT ? B32 : B16;
-    uint32_t dataSize = singleM * singleN * typeSize;
+    constexpr int32_t maxProcessDataSize = 8 * 1024;
 
-    uint32_t loop = CeilCommon(dataSize, maxProcessDataSize);
-    uint32_t sftBaseM = (singleM + loop - 1) / loop;
     uint32_t sftBaseN = singleN;
+    uint32_t sftBaseM = maxProcessDataSize / sftBaseN;
 
     tilingData.splitCoreParams.set_sftBaseM(sftBaseM);
     tilingData.splitCoreParams.set_sftBaseN(sftBaseN);

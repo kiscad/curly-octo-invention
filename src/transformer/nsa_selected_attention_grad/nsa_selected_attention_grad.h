@@ -26,6 +26,15 @@ struct StaticParams {
     uint32_t sftBaseM = 0;
     uint32_t sftBaseN = 0;
 };
+
+template <class T> __aicore__ inline T AlignTo(const T n, const T alignSize)
+{
+    if (alignSize == 0) {
+        return 0;
+    }
+    return (n + alignSize - 1) & (~(alignSize - 1));
+}
+
 static constexpr MatmulConfig MM_CFG = GetNormalConfig(false);
 template <typename T1, const uint32_t INPUT_LAYOUT = 0, const uint32_t ATTEN_ENABLE = 1, typename... Args>
 struct SELECTED_FAG_TYPE {
@@ -372,7 +381,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Ini
     uint32_t ubOffset = 0;
 
     // select&gathers
-    int32_t topkNumber = dimN2 * selectedBlockCount * 2;
+    int32_t topkNumber = AlignTo<int32_t>(selectedBlockCount * 2, BLOCK);
     topkIndicesTensor = vecQue.GetWithOffset<int32_t>(topkNumber, ubOffset);
     gatherTensor = vecQue.GetWithOffset<T1>(191 * 1024 - topkNumber, topkNumber * sizeof(int32_t));
     ubOffset += topkNumber * sizeof(int32_t);
@@ -578,25 +587,20 @@ template <typename FAGT>
 __aicore__ inline void SelectedAttentionGrad<FAGT>::CalSub(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor,
                                                            int32_t baseM, int32_t baseN)
 {
-    /*
-    需要支持：非对齐，bf16/fp16数据类型
-    输入：a(S1,S2) b(S1,P)
-    输出：out(S1,S2)
-    计算逻辑：S1方向repeat，S2方向for
-    当前仅支持（B，N2，G，S1，D) fp16, D不切分,S1<=255;
-    */
-    dstTensor.SetSize(baseM * baseN);
-    int64_t s2_for_time = baseN / BLOCK_FP32 / 8;
-    int64_t s2_for_remain = baseN / BLOCK_FP32 % 8;
-    int64_t mask_sub = 8 * BLOCK_FP32;
+    constexpr static int32_t subMsk = 64;
+    int8_t s2Repeat = baseN / subMsk;
+    int8_t s2RepeatTail = baseN % subMsk;
 
-    for (int64_t i = 0; i < s2_for_time; i++) {
-        Sub(dstTensor[i * mask_sub], dstTensor[i * mask_sub], srcTensor, mask_sub, baseM,
-            {1, 1, 0, (uint8_t)(baseN / BLOCK_FP32), (uint8_t)(baseN / BLOCK_FP32), 1});
+    for (int32_t i = 0; i < baseM; i++) {
+        Sub(dstTensor[i * baseN], dstTensor[i * baseN], srcTensor[i * BLOCK_FP32], subMsk, s2Repeat,
+            {1, 1, 0, 8, 8, 0});
     }
-    if (s2_for_remain) {
-        Sub(dstTensor[s2_for_time * mask_sub], dstTensor[s2_for_time * mask_sub], srcTensor, s2_for_remain * 8, baseM,
-            {1, 1, 0, (uint8_t)(baseN / BLOCK_FP32), (uint8_t)(baseN / BLOCK_FP32), 1});
+
+    if (s2RepeatTail) {
+        for (int32_t i = 0; i < baseM; i++) {
+            Sub(dstTensor[s2Repeat * subMsk + i * baseN], dstTensor[s2Repeat * subMsk + i * baseN],
+                srcTensor[i * BLOCK_FP32], subMsk, 1, {1, 1, 0, 8, 8, 0});
+        }
     }
 }
 
@@ -631,7 +635,7 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmax(const int32_t loo
                                                                const int64_t mm12Addr, const int64_t mm345Addr)
 {
     int64_t dataSize = processM * params.sftBaseN;
-    int64_t maxOffset = loopIdx * processM * BLOCK_FP32;
+    int64_t maxOffset = loopIdx * params.sftBaseM * BLOCK_FP32;
     auto tmpMaxTensor = maxTensor[maxOffset];
     auto tmpSumTensor = sumTensor[maxOffset];
 
@@ -689,7 +693,7 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmaxGrad(const int32_t
                                                                    const int64_t mm12Addr, const int64_t mm345Addr)
 {
     int64_t dataSize = processM * params.sftBaseN;
-    int64_t rowsumOffset = loopIdx * processM * BLOCK_FP32;
+    int64_t rowsumOffset = loopIdx * params.sftBaseM * BLOCK_FP32;
     auto tmpRowSumOutTensor = rowSumOutTensor[rowsumOffset];
 
     DataCopyPad(dPTensor, mm1WorkspaceGm[mm12Addr], {1, static_cast<uint32_t>(dataSize * sizeof(float)), 0, 0, 0},
@@ -715,7 +719,7 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::VectorProcess(int64_t mm12Ad
 {
     CalRowsumAndSftCopyIn();
 
-    int32_t loop = params.singleM / params.sftBaseM;
+    int32_t loop = (params.singleM + params.sftBaseM - 1) / params.sftBaseM;
     int32_t processM = params.sftBaseM;
     int32_t tailM = params.singleM % params.sftBaseM;
     int64_t dataSize = processM * params.sftBaseN;

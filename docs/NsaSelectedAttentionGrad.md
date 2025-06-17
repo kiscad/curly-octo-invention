@@ -117,43 +117,22 @@ Atlas A2 训练系列产品
 - 输出dqOut的shape必须与query的shape一致。
 - 输出dkOut的shape必须与key的shape一致。
 - 输出dvOut的shape必须与value的shape一致。
-- 关于数据shape的约束，以inputLayout的TND举例，注：T=B*S。其中：
-  
+- 关于数据shape的约束，以inputLayout的TND举例。其中：
+  - T：取值范围为1\~2M。T表示所有batch下S的和。
   - B：取值范围为1\~2M。
-  - N：取值范围为1\~128。
-  - G：取值范围为1\~32。
-  - S：取值范围为1\~128K。且对于KV的S >= selectedBlockSize * selectedBlockCount。
-  - D：取值范围为1\~256。
-- 关于softmaxMax与softmaxSum参数的约束：\[T, N, 8\]，注：T=B*S。
-- 关于topkIndices约束：[T, N, selectedBlockCount]，注：T=B*S。
+  - N1：取值范围为1\~128。表示query的headNum。N1必须为N2的整数倍。
+  - N2：取值范围为1\~128。表示key、value的headNum。
+  - G：取值范围为1\~32。G = N1 / N2
+  - S：取值范围为1\~128K。对于key、value的S 必须大于等于selectedBlockSize * selectedBlockCount, 且必须为selectedBlockSize的整数倍。
+  - D：取值范围为192或128，支持K和V的d不相等。
+- 关于softmaxMax与softmaxSum参数的约束：\[T, N, 8\]。
+- 关于topkIndices参数的约束：[T, N, selectedBlockCount]。
 - headNum的取值必须和传入的Query中的N值保持一致。
+- selectedBlockSize 必须为16的整数倍，最大支持64。
+- selectedBlockCount最大支持64。
+- 仅支持TND的inputLayout。
+- 仅支持sparseMode=0或2。
 
-## 算子原型
-
-```c++
-REG_OP(NsaSelectedAttentionGrad)
-    .INPUT(query, TensorType({DT_FLOAT16, DT_BF16}))
-    .INPUT(key, TensorType({DT_FLOAT16, DT_BF16}))
-    .INPUT(value, TensorType({DT_FLOAT16, DT_BF16}))
-    .INPUT(attentionOut, TensorType({DT_FLOAT16, DT_BF16}))
-    .INPUT(attentionOutGrad, TensorType({DT_FLOAT16, DT_BF16}))
-    .INPUT(softmaxMax, TensorType({DT_FLOAT}))
-    .INPUT(softmaxSum, TensorType({DT_FLOAT}))
-    .INPUT(topkIndices, TensorType({DT_INT32}))
-    .OPTIONAL_INPUT(actualSeqQLen, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(actualSeqKVLlen, TensorType({DT_INT64}))
-    .OPTIONAL_INPUT(attenMsk, TensorType({DT_BOOL}))
-    .OUTPUT(dq, TensorType({DT_FLOAT16, DT_BF16}))
-    .OUTPUT(dk, TensorType({DT_FLOAT16, DT_BF16}))
-    .OUTPUT(dv, TensorType({DT_FLOAT16, DT_BF16}))
-    .REQUIRED_ATTR(scaleValue, Float, 1.0)
-    .REQUIRED_ATTR(selectedBlockCount, Int, 1)
-    .REQUIRED_ATTR(selectedBlockSize, Int, 1)
-    .REQUIRED_ATTR(headNum, Int, 1)
-    .REQUIRED_ATTR(inputLayout, String, "TND")
-    .ATTR(sparseMode, Int, 0)
-    .OP_END_FACTORY_REG(NsaSelectedAttentionGrad)
-```
 
 参数解释请参见**算子执行接口**。
 
@@ -169,7 +148,7 @@ REG_OP(NsaSelectedAttentionGrad)
 
   通过aclnn单算子调用示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](common/编译与运行样例.md)。
 
-  ```c++
+```c++
 #include <iostream>
   #include <vector>
   #include "acl/acl.h"
