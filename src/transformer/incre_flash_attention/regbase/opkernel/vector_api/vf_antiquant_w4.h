@@ -135,7 +135,9 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD64(LocalTensor<KV_T>& antiqInUb
     MicroAPI::MaskXor(qTypeMaskHigher64, qTypeMaskLower64, qTypeMaskAll, qTypeMaskAll); // qTypeMaskAll与qTypeMaskLower64异或得到qTypeMaskHigher64
 
     MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddr);
-    MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    if constexpr (hasOffset) {
+      MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    }
     for (uint16_t dealRowIdx = 0; dealRowIdx < loopCnt; dealRowIdx++) {
       MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::LoadDist::DIST_UNPACK4_B8>(
           (MicroAPI::RegTensor<uint8_t>&)vKvData, ubSrcAddr, baseSize);
@@ -277,7 +279,9 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD128(LocalTensor<KV_T>& antiqInU
       __ubuf__ ANTIQ_PARAMS_T* ubOffsetAddrTemp = ubOffsetAddr;
 
       MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddrTemp);
-      MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddrTemp);
+      if constexpr (hasOffset) {
+        MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddrTemp);
+      }
       for (uint16_t dealRowIdx = 0; dealRowIdx < static_cast<uint16_t>(dealRowCount); dealRowIdx++) {
         MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::LoadDist::DIST_UNPACK4_B8>(
             (MicroAPI::RegTensor<uint8_t>&)vKvData, ubSrcTemp, baseSize / 2);
@@ -340,7 +344,9 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD256(LocalTensor<KV_T>& antiqInU
     MicroAPI::UnalignReg u0;
     MicroAPI::UnalignReg u1;
     MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddr);
-    MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    if constexpr (hasOffset) {
+      MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    }
     __ubuf__ Q_T* ubDstAddr1 = ubDstAddr + blockStride * 128;
     for (uint16_t j = 0; j < static_cast<uint16_t>(dealRowCount); j++) {
       // 读入每行的伪量化参数
@@ -424,7 +430,9 @@ __aicore__ inline void AntiquantVFImplW4PerTokenD512(LocalTensor<KV_T>& antiqInU
     MicroAPI::UnalignReg u0;
     MicroAPI::UnalignReg u1;
     MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddr);
-    MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    if constexpr (hasOffset) {
+      MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    }
     __ubuf__ Q_T* ubDstAddr1 = ubDstAddr + blockStride * 128;
     __ubuf__ Q_T* ubDstAddr2 = ubDstAddr + blockStride * 128 * 2;
     __ubuf__ Q_T* ubDstAddr3 = ubDstAddr + blockStride * 128 * 3;

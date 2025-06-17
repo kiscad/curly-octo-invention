@@ -151,7 +151,9 @@ __aicore__ inline void AntiquantVFImplW8PerTokenD64(LocalTensor<KV_T>& antiqInUb
     uint32_t repeatStride = 2;
 
     MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddr);
-    MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    if constexpr (hasOffset) {
+      MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    }
     uint16_t loopCnt = static_cast<uint16_t>((dealRowCount + 1) / 2); // +1是为了兼容处理奇数行
     // 对D64优化，相邻2行合并计算；+1兼容奇数行场景
     for (uint16_t i = 0; i < loopCnt; i++) {
@@ -305,7 +307,9 @@ __aicore__ inline void AntiquantVFImplW8PerTokenD128(LocalTensor<KV_T>& antiqInU
       __ubuf__ ANTIQ_PARAMS_T* ubOffsetAddrTemp = ubOffsetAddr;
 
       MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddrTemp);
-      MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddrTemp);
+      if constexpr (hasOffset) {
+        MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddrTemp);
+      }
       for (uint16_t i = 0; i < static_cast<uint16_t>(dealRowCount); i++) {
         MicroAPI::DataCopy<uint8_t, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::LoadDist::DIST_UNPACK_B8>(
             (MicroAPI::RegTensor<uint8_t>&)vKvData, ubSrcTemp, baseSize);
@@ -373,7 +377,9 @@ __aicore__ inline void AntiquantVFImplW8PerTokenD256(LocalTensor<KV_T>& antiqInU
     MicroAPI::UnalignReg u0;
     MicroAPI::UnalignReg u1;
     MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddr);
-    MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    if constexpr (hasOffset) {
+      MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    }
     __ubuf__ Q_T* ubDstAddr1 = ubDstAddr + blockStride * 128;
     for (uint16_t j = 0; j < static_cast<uint16_t>(dealRowCount); j++) {
       // 读入每行的伪量化参数
@@ -459,7 +465,9 @@ __aicore__ inline void AntiquantVFImplW8PerTokenD512(LocalTensor<KV_T>& antiqInU
     MicroAPI::UnalignReg u0;
     MicroAPI::UnalignReg u1;
     MicroAPI::DataCopyUnAlignPre(u0, ubScaleAddr);
-    MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    if constexpr (hasOffset) {
+      MicroAPI::DataCopyUnAlignPre(u1, ubOffsetAddr);
+    }
     __ubuf__ Q_T* ubDstAddr1 = ubDstAddr + blockStride * 128;
     __ubuf__ Q_T* ubDstAddr2 = ubDstAddr + blockStride * 128 * 2;
     __ubuf__ Q_T* ubDstAddr3 = ubDstAddr + blockStride * 128 * 3;
