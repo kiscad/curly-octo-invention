@@ -318,7 +318,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
     }
 
     if (!ropeFlag_) {
-        OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, " S of Query:%u is invalid, it should be 1", sOfQuery),
+        OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, "In case where MLA is not applied, S of Query:%u is invalid, it should be 1", sOfQuery),
                    return ge::GRAPH_FAILED);
 
     } else if (layout != "TND" && layout != "TND_NTD") {
@@ -362,16 +362,16 @@ ge::graphStatus IFATiling::QKVPreProcess()
         if (isWorkspace_) {     // TND+tiling下沉场景，不做校验
             tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
             OPS_ERR_IF((tSeqSize_ > 1024 * 1024 / qTypeSize),  // T不大于1M
-                       OPS_LOG_E(context_->opName, "%s query T should < 1M", layout.c_str()),
+                       OPS_LOG_E(context_->opName, "%s query T should <= 1M", layout.c_str()),
                        return ge::GRAPH_FAILED);
             qSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
         } else {
             // actualSeqLengths非空校验
             OPS_ERR_IF((context_->actualSeqLengthsQ.tensor == nullptr) || (context_->actualSeqLengthsQ.tensor->GetData<int64_t>() == nullptr),
-                       OPS_LOG_E(context_->opName, "%s actual_seq_lengths_q is null!", layout.c_str()),
+                       OPS_LOG_E(context_->opName, "%s actual_seq_lengths_q should not be null!", layout.c_str()),
                        return ge::GRAPH_FAILED);
             OPS_ERR_IF((context_->actualSeqLengths.tensor == nullptr) || (context_->actualSeqLengths.tensor->GetData<int64_t>() == nullptr),
-                       OPS_LOG_E(context_->opName, "%s actual_seq_lengths_kv is null!", layout.c_str()),
+                       OPS_LOG_E(context_->opName, "%s actual_seq_lengths_kv should not be null!", layout.c_str()),
                        return ge::GRAPH_FAILED);
 
             actualLenQDims_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
@@ -386,7 +386,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
             batchSizeQ_ = batchSize_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
             tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
             OPS_ERR_IF((tSeqSize_ > 1024 * 1024 / qTypeSize),  // T不大于1M
-                       OPS_LOG_E(context_->opName, "%s query T should < 1M", layout.c_str()),
+                       OPS_LOG_E(context_->opName, "%s query T should <= 1M", layout.c_str()),
                        return ge::GRAPH_FAILED);
 
             const int64_t *actualSeqQTnd = context_->actualSeqLengthsQ.tensor->GetData<int64_t>();
@@ -396,7 +396,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
             for (int b = 0; b < static_cast<int>(actualLenQDims_); b++) {
                 actualSeqQ[b] = (b <= 0) ? actualSeqQTnd[0] : (actualSeqQTnd[b] - actualSeqQTnd[b - 1]);
                 OPS_ERR_IF((actualSeqQ[b] < 0) || (actualSeqQ[b] > 16),     // 16 MTP最大QS
-                           OPS_LOG_E(context_->opName, "%s query seq_length(%ld) in batch(%d) should be in range [0, 16].", layout.c_str(), actualSeqQ[b], b),
+                           OPS_LOG_E(context_->opName, "%s QS(%ld) of batch(%d) computed by actual_seq_lengths should be in range [0, 16].", layout.c_str(), actualSeqQ[b], b),
                            return ge::GRAPH_FAILED);
                 tmpQSeqSize = std::max(tmpQSeqSize, actualSeqQ[b]);
             }
@@ -694,7 +694,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
 
         // Q的actual_seq要求非空
         if (context_->actualSeqLengthsQ.tensor == nullptr) {
-            OPS_LOG_E(context_->opName, "TND actual_seq_lengths_q is null!");
+            OPS_LOG_E(context_->opName, "TND actual_seq_lengths_q should not be null!");
             return ge::GRAPH_FAILED;
         }
         actualLenQDims_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
@@ -705,7 +705,7 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
 
         // KV的actual_seq要求非空
         if (context_->actualSeqLengths.tensor == nullptr) {
-            OPS_LOG_E(context_->opName, "TND actual_seq_lengths_kv is null!");
+            OPS_LOG_E(context_->opName, "TND actual_seq_lengths_kv should not be null!");
             return ge::GRAPH_FAILED;
         }
         actualLenDims_ = context_->actualSeqLengths.tensor->GetShapeSize();
