@@ -478,6 +478,77 @@ const auto Tc_MlaPrologV2_Case = ::testing::Values(
                    {Tensor("krCacheOut", {1000, 128, 1, 64}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT)},                                             /* krCacheOut */
                    {},                                             /* query */
                    {})                                             /* queryRope */
+           ),
+    // 强校验拦截
+    // quantScaleCkv
+    MlaPrologV2Case("MlaPrologV2_Tc_013", true,                    /* CaseName, Enable */
+           "",                                                     /* DebugInfo */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfo(false,                                 /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           MlaPrologV2Param(32, 2, 7168, 1536, 512, 64, 128, 64,             /* B, S, He, Hcq, Hckv, N, D, Dr */
+                   1024, 1, 128, 16,                                   /* Skv, Nkv, BlockSize, BlockNum */
+                   CacheModeType::PA_BSND,                         /* CacheModeType */
+                   0.00001f, 0.00001f,                             /* rmsnormEpsilonCq, rmsnormEpsilonCkv */
+                   {Tensor("tokenX", {32, 2, 7168}, "1", ge::DataType::DT_INT8, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT)},                                             /* tokenX */
+                   {Tensor("weightDq", {7168, 1536}, "1", ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT)},                                             /* weightDq */
+                   {Tensor("weightUqQr", {1536, 12288}, "1", ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT)},                                             /* weightUqQr */
+                   {},                                             /* weightUk */
+                   {Tensor("weightDkvKr", {7168, 576}, "1", ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT)},                                             /* weightDkvKr */
+                   {},                                             /* rmsnormGammaCq */
+                   {},                                             /* rmsnormGammaCkv */
+                   {},                                             /* ropeSin */
+                   {},                                             /* ropeCos */
+                   {},                                             /* cacheIndex */
+                   {Tensor("kvCache", {16, 128, 1, 512}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT)},                                             /* kvCache */
+                   {},                                             /* krCache */
+                   {Tensor("dequantScaleX", {64, 1}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* dequantScaleX */
+                   {Tensor("dequantScaleWDq", {1, 1536}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* dequantScaleWDq */
+                   {Tensor("dequantScaleWUqQr", {1, 12288}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* dequantScaleWUqQr */
+                   {Tensor("dequantScaleWDkvKr", {1, 576}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* dequantScaleWDkvKr */
+                   {Tensor("quantScaleCkv", {1}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* quantScaleCkv */
+                   {},                                             /* quantScaleCkr */
+                   {Tensor("smoothScalesCq", {1, 1536}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* smoothScalesCq */
+                   {Tensor("kvCacheOut", {1024, 128, 1, 512}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT)},                                             /* kvCacheOut */
+                   {},                                             /* krCacheOut */
+                   {},                                             /* queryOut */
+                   {})                                             /* queryRopeOut */
+           ),
+    // quantScaleCkr
+    MlaPrologV2Case("MlaPrologV2_Tc_014", true,                    /* CaseName, Enable */
+           "",                                                     /* DebugInfo */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfo(false,                                 /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           MlaPrologV2Param(32, 2, 7168, 1536, 512, 64, 128, 64,             /* B, S, He, Hcq, Hckv, N, D, Dr */
+                   1024, 1, 128, 16,                                   /* Skv, Nkv, BlockSize, BlockNum */
+                   CacheModeType::PA_BSND,                         /* CacheModeType */
+                   0.00001f, 0.00001f,                             /* rmsnormEpsilonCq, rmsnormEpsilonCkv */
+                   {Tensor("tokenX", {32, 2, 7168}, "1", ge::DataType::DT_INT8, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT)},                                             /* tokenX */
+                   {Tensor("weightDq", {7168, 1536}, "1", ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT)},                                             /* weightDq */
+                   {Tensor("weightUqQr", {1536, 12288}, "1", ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT)},                                             /* weightUqQr */
+                   {},                                             /* weightUk */
+                   {Tensor("weightDkvKr", {7168, 576}, "1", ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ, Tensor::TensorType::REQUIRED_INPUT)},                                             /* weightDkvKr */
+                   {},                                             /* rmsnormGammaCq */
+                   {},                                             /* rmsnormGammaCkv */
+                   {},                                             /* ropeSin */
+                   {},                                             /* ropeCos */
+                   {},                                             /* cacheIndex */
+                   {Tensor("kvCache", {16, 128, 1, 512}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_INPUT)},                                             /* kvCache */
+                   {},                                             /* krCache */
+                   {Tensor("dequantScaleX", {64, 1}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* dequantScaleX */
+                   {Tensor("dequantScaleWDq", {1, 1536}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* dequantScaleWDq */
+                   {Tensor("dequantScaleWUqQr", {1, 12288}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* dequantScaleWUqQr */
+                   {Tensor("dequantScaleWDkvKr", {1, 576}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* dequantScaleWDkvKr */
+                   {Tensor("quantScaleCkv", {1, 512}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* quantScaleCkv */
+                   {Tensor("quantScaleCkr", {1}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* quantScaleCkr */
+                   {Tensor("smoothScalesCq", {1, 1536}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)},                                             /* smoothScalesCq */
+                   {},                                             /* kvCacheOut */
+                   {},                                             /* krCacheOut */
+                   {},                                             /* queryOut */
+                   {})                                             /* queryRopeOut */
            )
 );
 INSTANTIATE_TEST_SUITE_P(MlaPrologV2, Ts_MlaPrologV2_Ascend910B2_tc, Tc_MlaPrologV2_Case);

@@ -653,81 +653,103 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
 ge::graphStatus MlaPrologTiling::CheckRequiresParams()
 {
     OPS_ERR_IF((context_->tokenX.shape == nullptr) || (context_->tokenX.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of tokenX is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "tokenX should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->weightDq.shape == nullptr) || (context_->weightDq.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of weightDq is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "weightDq should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->weightUqQr.shape == nullptr) || (context_->weightUqQr.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of weightUqQr is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "weightUqQr should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->weightUk.shape == nullptr) || (context_->weightUk.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of weightUk is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "weightUk should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->weightDkvKr.shape == nullptr) || (context_->weightDkvKr.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of weightDkvKr is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "weightDkvKr should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->rmsnormGammaCq.shape == nullptr) || (context_->rmsnormGammaCq.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of rmsnormGammaCq is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "rmsnormGammaCq should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->rmsnormGammaCkv.shape == nullptr) || (context_->rmsnormGammaCkv.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of rmsnormGammaCkv is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "rmsnormGammaCkv should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->ropeSin.shape == nullptr) || (context_->ropeSin.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of ropeSin is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "ropeSin should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->ropeCos.shape == nullptr) || (context_->ropeCos.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of ropeCos is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "ropeCos should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->cacheIndex.shape == nullptr) || (context_->cacheIndex.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of cacheIndex is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "cacheIndex should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->kvCache.shape == nullptr) || (context_->kvCache.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of kvCache is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "kvCache should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->krCache.shape == nullptr) || (context_->krCache.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of krCache is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "krCache should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->query.shape == nullptr) || (context_->query.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of query is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "query should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->queryRope.shape == nullptr) || (context_->queryRope.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of queryRope is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "queryRope should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->kvCacheOut.shape == nullptr) || (context_->kvCacheOut.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of kvCacheOut is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "kvCacheOut should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->krCacheOut.shape == nullptr) || (context_->krCacheOut.desc == nullptr),
-        OPS_LOG_E(context_->opName, "shape or desc of krCacheOut is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "krCacheOut should not be null."), return ge::GRAPH_FAILED);
     if (!isV1Flag_) {
         OPS_ERR_IF((context_->dequantScaleQNope.shape == nullptr) || (context_->dequantScaleQNope.desc == nullptr),
-            OPS_LOG_E(context_->opName, "shape or desc of dequantScaleQNope is null."), return ge::GRAPH_FAILED);
+            OPS_LOG_E(context_->opName, "dequantScaleQNope should not be null."), return ge::GRAPH_FAILED);
     }
 
     OPS_ERR_IF((context_->rmsNormEspilonCq == nullptr),
-        OPS_LOG_E(context_->opName, "rmsNormEspilonCq is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "rmsNormEspilonCq should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->rmsNormEspilonCkv == nullptr),
-        OPS_LOG_E(context_->opName, "rmsNormEspilonCkv is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "rmsNormEspilonCkv should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->cacheMode == nullptr),
-        OPS_LOG_E(context_->opName, "cacheMode is null."), return ge::GRAPH_FAILED);
+        OPS_LOG_E(context_->opName, "cacheMode should not be null."), return ge::GRAPH_FAILED);
     
     return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus MlaPrologTiling::CheckOptionalParams()
 {
-    // dequantScaleX dequantScaleWDq dequantScaleWDkvKr 全量化不为null
-    if (cqCkvKrPerTokenQuant_) {
+    // dequantScaleX dequantScaleWDq dequantScaleWDkvKr 全量化不为null   非量化+半量化为null
+    if (context_->tokenX.desc->GetDataType() == ge::DT_INT8) {
         OPS_ERR_IF((context_->dequantScaleX.shape == nullptr) || (context_->dequantScaleX.desc == nullptr) ||
                     (context_->dequantScaleWDq.shape == nullptr) || (context_->dequantScaleWDq.desc == nullptr) ||
                     (context_->dequantScaleWDkvKr.shape == nullptr) || (context_->dequantScaleWDkvKr.desc == nullptr),
-            OPS_LOG_E(context_->opName, "shape or desc of [dequantScaleX, dequantScaleWDq, dequantScaleWDkvKr] in full quant should not be null."), return ge::GRAPH_FAILED);
+            OPS_LOG_E(context_->opName, "[dequantScaleX, dequantScaleWDq, dequantScaleWDkvKr] should not be null when tokenX dtype is DT_INT8."), return ge::GRAPH_FAILED);
+    } 
+    if (context_->tokenX.desc->GetDataType() == ge::DT_BF16) {
+        OPS_ERR_IF((context_->dequantScaleX.shape != nullptr) || (context_->dequantScaleX.desc != nullptr) ||
+                    (context_->dequantScaleWDq.shape != nullptr) || (context_->dequantScaleWDq.desc != nullptr) ||
+                    (context_->dequantScaleWDkvKr.shape != nullptr) || (context_->dequantScaleWDkvKr.desc != nullptr),
+            OPS_LOG_E(context_->opName, "[dequantScaleX, dequantScaleWDq, dequantScaleWDkvKr] should be null when tokenX dtype is DT_BF16."), return ge::GRAPH_FAILED);
     }
 
-    // dequantScaleWUqQr 全量化和半量化不为null
-    if (cqCkvKrPerTokenQuant_ || qcQrPerTokenQuant_) {
+    // dequantScaleWUqQr 全量化和半量化不为null   非量化为null
+    if (context_->weightUqQr.desc->GetDataType() == ge::DT_INT8) {
         OPS_ERR_IF((context_->dequantScaleWUqQr.shape == nullptr) || (context_->dequantScaleWUqQr.desc == nullptr),
-            OPS_LOG_E(context_->opName, "shape or desc of dequantScaleWUqQr in full quant and dynamic quant should not be null."), return ge::GRAPH_FAILED);
+            OPS_LOG_E(context_->opName, "dequantScaleWUqQr should not be null when weightUqQr dtype is DT_INT8."), return ge::GRAPH_FAILED);
+    } 
+    if (context_->weightUqQr.desc->GetDataType() == ge::DT_BF16) {
+        OPS_ERR_IF((context_->dequantScaleWUqQr.shape != nullptr) || (context_->dequantScaleWUqQr.desc != nullptr),
+            OPS_LOG_E(context_->opName, "dequantScaleWUqQr should be null when weightUqQr dtype is DT_BF16."), return ge::GRAPH_FAILED);
     }
 
-    // quantScaleCkv kvCache量化不为null
-    if (kvCacheQuantFlag_) {
+    // quantScaleCkv kvCache量化不为null   其他为null
+    if (context_->kvCache.desc->GetDataType() == ge::DT_INT8) {
         OPS_ERR_IF((context_->quantScaleCkv.shape == nullptr) || (context_->quantScaleCkv.desc == nullptr),
-            OPS_LOG_E(context_->opName, "shape or desc of quantScaleCkv in kvCache quant should not be null."), return ge::GRAPH_FAILED);
+            OPS_LOG_E(context_->opName, "quantScaleCkv should not be null when kvCache dtype is DT_INT8."), return ge::GRAPH_FAILED);
+    } 
+    if (context_->kvCache.desc->GetDataType() == ge::DT_BF16) {
+        OPS_ERR_IF((context_->quantScaleCkv.shape != nullptr) || (context_->quantScaleCkv.desc != nullptr),
+            OPS_LOG_E(context_->opName, "quantScaleCkv should be null when kvCache dtype is DT_BF16."), return ge::GRAPH_FAILED);
     }
 
-    // quantScaleCkr 半量化的kvCache量化不为null
-    if (qcQrPerTokenQuant_ && kvCacheQuantFlag_) {
+    // quantScaleCkr 半量化的kvCache量化不为null   其他为null
+    if (context_->krCache.desc->GetDataType() == ge::DT_INT8) {
         OPS_ERR_IF((context_->quantScaleCkr.shape == nullptr) || (context_->quantScaleCkr.desc == nullptr),
-            OPS_LOG_E(context_->opName, "shape or desc of quantScaleCkr in dynamic kvCache quant should not be null."), return ge::GRAPH_FAILED);
+            OPS_LOG_E(context_->opName, "quantScaleCkr should not be null when krCache dtype is DT_INT8."), return ge::GRAPH_FAILED);
+    } 
+    if (context_->krCache.desc->GetDataType() == ge::DT_BF16) {
+        OPS_ERR_IF((context_->quantScaleCkr.shape != nullptr) || (context_->quantScaleCkr.desc != nullptr),
+            OPS_LOG_E(context_->opName, "quantScaleCkr should be null when krCache dtype is DT_BF16."), return ge::GRAPH_FAILED);
     }
 
-    // smoothScalesCq 为null不为null均可
+    // smoothScalesCq  非量化为null  全量化+非量化为不为null均可
+    if (context_->weightUqQr.desc->GetDataType() == ge::DT_BF16) {
+        OPS_ERR_IF((context_->smoothScalesCq.shape != nullptr) || (context_->smoothScalesCq.desc != nullptr),
+            OPS_LOG_E(context_->opName, "smoothScalesCq should be null when weightUqQr dtype is DT_BF16."), return ge::GRAPH_FAILED);
+    }
 
     return ge::GRAPH_SUCCESS;
 }
